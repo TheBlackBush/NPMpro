@@ -323,6 +323,19 @@ const pickCountry = async (page, dialog, search, name) => {
 	await page.getByRole("option", { name }).first().click();
 };
 
+// what a save may not change on its own: the geo fields, the countries and the IP rules with their comments
+const storedRules = async (api, name) => {
+	const { id } = (await api("GET", "/nginx/access-lists")).find((row) => row.name === name);
+	const list = await api("GET", `/nginx/access-lists/${id}?expand=clients,npmpro_countries`);
+	return {
+		mode: list.npmpro_geo_mode,
+		unknown: list.npmpro_geo_unknown,
+		drop: list.npmpro_geo_drop,
+		countries: list.npmpro_countries.map((row) => `${row.country}:${row.npmpro_comment ?? ""}`).sort(),
+		clients: list.clients.map((row) => `${row.directive} ${row.address}:${row.npmpro_comment ?? ""}`),
+	};
+};
+
 // The country rules of an access list: a mode, countries with a comment, the unknown switch following the mode and,
 // when the database is missing, the locked window that still saves (keep on save). Without a database only the window
 // is checked.
@@ -375,6 +388,15 @@ async function accessListCountries({ admin }) {
 			if (list?.npmpro_geo_mode !== "deny" || list.npmpro_geo_unknown !== "auto") {
 				throw new Error(`the list is ${list?.npmpro_geo_mode} and ${list?.npmpro_geo_unknown}`);
 			}
+			// what the save without a database must keep: an explicit unknown value, the drop switch, commented rules
+			await api("PUT", `/nginx/access-lists/${list.id}`, {
+				npmpro_geo_unknown: "block",
+				npmpro_geo_drop: true,
+				clients: [
+					{ address: "10.0.0.0/8", directive: "allow", npmpro_comment: "flow lan" },
+					{ address: "all", directive: "deny", npmpro_comment: "" },
+				],
+			});
 		} else {
 			console.log("no GeoIP database, the window checks only");
 			await api("POST", "/nginx/access-lists", {
@@ -397,6 +419,7 @@ async function accessListCountries({ admin }) {
 				},
 			}),
 		);
+		const before = await storedRules(api, name);
 		try {
 			await page.goto("/access");
 			const dialog = await openCountries(page, name);
@@ -424,11 +447,15 @@ async function accessListCountries({ admin }) {
 			await dialog.locator("input[name=name]").fill("flow-countries-2");
 			await saveWindow(page, "Access List");
 			name = "flow-countries-2";
-			const kept = (await api("GET", "/nginx/access-lists?expand=npmpro_countries")).find(
-				(row) => row.name === name,
-			);
-			if (kept?.npmpro_geo_mode !== "deny" || kept.npmpro_countries.length !== 2) {
-				throw new Error("the country rules were not kept by the save without a database");
+			const kept = await storedRules(api, name);
+			if (
+				kept.mode !== "deny" ||
+				kept.countries.length !== 2 ||
+				JSON.stringify(kept) !== JSON.stringify(before)
+			) {
+				throw new Error(
+					`the save without a database changed the rules: ${JSON.stringify(before)} to ${JSON.stringify(kept)}`,
+				);
 			}
 		} finally {
 			await page.unroute(GEOIP_STATUS_URL);
