@@ -15,7 +15,7 @@ import { useAccessListGeoip, useAccessLists, useListFilters, usePaging } from "s
 import { T } from "src/locale";
 import { showAccessListModal, showDeleteConfirmModal } from "src/modals";
 import { activeFilterCount } from "src/modules/ListFilters";
-import { ACCESS_LISTS, MANAGE } from "src/modules/Permissions";
+import { ACCESS_LISTS, ADMIN, MANAGE, VIEW } from "src/modules/Permissions";
 import { showObjectSuccess } from "src/notifications";
 import { StatusAlert } from "src/pages/Settings/StatusAlert";
 import Table, { useColumns } from "./Table";
@@ -28,10 +28,13 @@ function GeoipBanner({ geoip }) {
 			<T
 				id={geoip.available ? "access-list.countries.banner.fails-open" : "access-list.countries.banner"}
 				data={{ count: geoip.listsWithRules }}
-			/>{" "}
-			<Link to="/settings/geoip" className="underline underline-offset-4">
-				<T id="access-list.countries.settings-link" />
-			</Link>
+			/>
+			<HasPermission section={ADMIN} permission={VIEW} hideError>
+				{" "}
+				<Link to="/settings/geoip" className="underline underline-offset-4">
+					<T id="access-list.countries.settings-link" />
+				</Link>
+			</HasPermission>
 		</StatusAlert>
 	);
 }
