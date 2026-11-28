@@ -4,10 +4,12 @@ import { useFieldArray, useFormContext, useFormState, useWatch } from "react-hoo
 import { Button, DESTRUCTIVE_TEXT } from "src/components/Button";
 import { Flag } from "src/components/Flag";
 import { GeoipCredit } from "src/components/GeoipCredit";
+import { HasPermission } from "src/components/HasPermission";
 import { Input } from "src/components/ui/input";
 import { intl, T } from "src/locale";
 import { geoRestrictions, switchForMode } from "src/modules/AccessListForms";
 import { countryName, isKnownCountry } from "src/modules/Countries";
+import { ADMIN, VIEW } from "src/modules/Permissions";
 import { StatusAlert } from "src/pages/Settings/StatusAlert";
 import { ChoiceField } from "./ChoiceGroup";
 import { CountryPicker } from "./CountryPicker";
@@ -17,6 +19,18 @@ import { SwitchField } from "./SwitchField";
 import { SwitchList } from "./SwitchList";
 
 const MODES = ["off", "allow", "deny"];
+
+// the link to Settings, GeoIP, for the users who can open Settings; the warning before it says what is wrong
+function GeoipSettingsLink() {
+	return (
+		<HasPermission section={ADMIN} permission={VIEW} hideError>
+			{" "}
+			<a href="/settings/geoip" className="underline underline-offset-4">
+				<T id="access-list.countries.settings-link" />
+			</a>
+		</HasPermission>
+	);
+}
 
 // one chosen country: flag, name, an optional comment, the remove button
 function CountryRow({ name, index, code, onRemove }) {
@@ -107,18 +121,14 @@ export function CountryRulesFields({ saved, status }) {
 		<div className="flex flex-col gap-3">
 			{status.available ? null : (
 				<StatusAlert variant="warning" icon={CircleAlert}>
-					<T id="access-list.countries.no-database" />{" "}
-					<a href="/settings/geoip" className="underline underline-offset-4">
-						<T id="access-list.countries.settings-link" />
-					</a>
+					<T id="access-list.countries.no-database" />
+					<GeoipSettingsLink />
 				</StatusAlert>
 			)}
 			{status.available && status.failsOpen && hasRules ? (
 				<StatusAlert variant="warning" icon={CircleAlert}>
-					<T id="access-list.countries.fails-open" />{" "}
-					<a href="/settings/geoip" className="underline underline-offset-4">
-						<T id="access-list.countries.settings-link" />
-					</a>
+					<T id="access-list.countries.fails-open" />
+					<GeoipSettingsLink />
 				</StatusAlert>
 			) : null}
 			<ChoiceField
