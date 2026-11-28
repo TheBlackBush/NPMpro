@@ -11,6 +11,7 @@
 	"access-list.countries.banner": "{count, plural, other {접근 정책 #개}}에 국가 규칙이 있지만 사용할 수 있는 GeoIP 국가 데이터베이스가 없습니다. 모든 방문자가 통과합니다. 설정의 GeoIP에서 제공자를 선택하세요.",
 	"access-list.countries.banner.fails-open": "{count, plural, other {접근 정책 #개}}에 국가 규칙이 있지만 nginx가 GeoIP 데이터베이스 줄을 거부했습니다. 해결될 때까지 모든 방문자가 통과합니다(설정의 GeoIP와 로그 참조).",
 	"access-list.countries.comment": "설명",
+	"access-list.countries.comment-for": "{name} 설명",
 	"access-list.countries.drop": "응답 없이 연결 닫기 (444)",
 	"access-list.countries.drop.hint": "국가로 차단된 방문자에게만 적용됩니다. IP와 비밀번호 거부는 거부 페이지를 유지합니다.",
 	"access-list.countries.empty": "아직 선택한 국가가 없습니다",

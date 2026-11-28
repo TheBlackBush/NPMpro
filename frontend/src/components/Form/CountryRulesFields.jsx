@@ -42,7 +42,7 @@ function CountryRow({ name, index, code, onRemove }) {
 	return (
 		<li className="flex items-start gap-2">
 			<span className="flex h-9 w-44 shrink-0 items-center gap-2 text-sm">
-				{isKnownCountry(code) ? <Flag countryCode={code} tooltip={false} /> : null}
+				{isKnownCountry(code) ? <Flag countryCode={code} decorative /> : null}
 				<span className="min-w-0 truncate" title={code}>
 					{label}
 				</span>
@@ -53,7 +53,7 @@ function CountryRow({ name, index, code, onRemove }) {
 					{...register(`${base}.comment`)}
 					autoComplete="off"
 					maxLength={255}
-					aria-label={intl.formatMessage({ id: "access-list.countries.comment" })}
+					aria-label={intl.formatMessage({ id: "access-list.countries.comment-for" }, { name: label })}
 					placeholder={intl.formatMessage({ id: "access-list.countries.comment" })}
 					aria-invalid={error ? "true" : undefined}
 					aria-describedby={error ? `${name}-${index}-comment-error` : undefined}

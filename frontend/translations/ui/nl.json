@@ -11,6 +11,7 @@
 	"access-list.countries.banner": "{count, plural, one {# toegangslijst heeft} other {# toegangslijsten hebben}} landregels, maar er is geen GeoIP-landendatabase beschikbaar: elke bezoeker komt erdoor. Kies een provider bij Instellingen, GeoIP.",
 	"access-list.countries.banner.fails-open": "{count, plural, one {# toegangslijst heeft} other {# toegangslijsten hebben}} landregels, maar nginx weigerde de GeoIP-databaseregel: elke bezoeker komt erdoor tot dit is opgelost (zie Instellingen, GeoIP en het log).",
 	"access-list.countries.comment": "Opmerking",
+	"access-list.countries.comment-for": "Opmerking bij {name}",
 	"access-list.countries.drop": "De verbinding sluiten zonder antwoord (444)",
 	"access-list.countries.drop.hint": "Alleen voor bezoekers die op land zijn geblokkeerd. Weigeringen op IP en wachtwoord houden de weigerpagina.",
 	"access-list.countries.empty": "Nog geen landen gekozen",
