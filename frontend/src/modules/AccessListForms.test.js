@@ -400,6 +400,50 @@ it("the switch follows every mode change until touched: Allow to Block, Block to
 	assert.equal(switchForMode("deny", "allow", false, { touched: false, savedUnknown: "pass" }), false);
 });
 
+// the window's mode changes on an untouched switch: geoMode and geoBlockUnknown after each one, as CountryRulesFields
+// sets them
+const changeModes = (saved, modes) => {
+	let values = accessListDefaults(saved);
+	for (const mode of modes) {
+		const switchOn = switchForMode(values.geoMode, mode, values.geoBlockUnknown, {
+			touched: false,
+			savedUnknown: saved.npmproGeoUnknown ?? "auto",
+			savedMode: saved.npmproGeoMode ?? "off",
+		});
+		values = { ...values, geoMode: mode, geoBlockUnknown: switchOn };
+	}
+	return values;
+};
+
+it("the untouched switch returns to where it started when the mode returns: Off, Allow, Off and back to the saved mode", () => {
+	// a new list: Off, Allow, Off leaves the values as they started (nothing to ask on close)
+	assert.equal(changeModes(newList, ["allow"]).geoBlockUnknown, true);
+	assert.deepEqual(changeModes(newList, ["allow", "off"]), accessListDefaults(newList));
+	assert.deepEqual(changeModes(newList, ["deny", "allow", "off"]), accessListDefaults(newList));
+	// a saved Allow with an explicit pass: Allow, Off, Allow keeps pass
+	const pass = { ...countryList, npmproGeoUnknown: "pass" };
+	const back = changeModes(pass, ["off", "allow"]);
+	assert.deepEqual(back, accessListDefaults(pass));
+	assert.equal(accessListPayload(back, pass.clients, "pass").npmproGeoUnknown, "pass");
+	assert.equal(changeModes(pass, ["deny", "allow"]).geoBlockUnknown, false);
+	// a saved Block with an explicit block: Block, Off, Block keeps block, Off to Allow follows Allow
+	const block = { ...countryList, npmproGeoMode: "deny", npmproGeoUnknown: "block" };
+	assert.equal(
+		accessListPayload(changeModes(block, ["off", "deny"]), block.clients, "block").npmproGeoUnknown,
+		"block",
+	);
+	assert.equal(changeModes(block, ["off", "allow"]).geoBlockUnknown, true);
+	// a saved auto still follows every change and saves auto
+	for (const modes of [["deny"], ["off", "deny"], ["deny", "off", "allow"]]) {
+		const values = changeModes(countryList, modes);
+		assert.equal(accessListPayload(values, countryList.clients, "auto").npmproGeoUnknown, "auto", modes.join());
+	}
+	// without savedMode the start is not known, the switch stays (as before)
+	assert.equal(switchForMode("allow", "off", true, { touched: false }), true);
+	// a touched switch stays on a return too
+	assert.equal(switchForMode("allow", "off", true, { touched: true, savedMode: "off" }), true);
+});
+
 it("comments: at most 255 characters on rules and countries, a field error each", () => {
 	const long = "x".repeat(256);
 	const ok = "x".repeat(255);

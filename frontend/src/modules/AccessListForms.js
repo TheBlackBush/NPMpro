@@ -93,22 +93,29 @@ export const unknownValue = (mode, switchOn, saved) => {
 };
 
 /**
- * The switch after a mode change. While the user has not touched it, it follows the new mode (on for allow, off for
- * deny, so a save sends "auto") on every change out of off, and on every other change when the saved value is "auto"
- * (a new list has none). An explicit saved "block" or "pass" keeps the switch where it is on a change between allow
- * and deny, and so does a touched switch.
+ * The switch after a mode change. While the user has not touched it, a change back to the saved mode (savedMode) or
+ * to off returns it to where it started, so going somewhere and back changes nothing. Otherwise it follows the new
+ * mode (on for allow, off for deny, so a save sends "auto") on every change out of off, and on every other change
+ * when the saved value is "auto" (a new list has none). An explicit saved "block" or "pass" keeps the switch where it
+ * is on a change between allow and deny, and so does a touched switch.
  *
  * @param   {string}  prevMode       the mode before the change
  * @param   {string}  nextMode       the mode chosen
  * @param   {boolean} switchOn       the switch now
  * @param   {Object}  state          touched: the user changed the switch since the window opened; savedUnknown: the
- *                                   saved npmproGeoUnknown (auto for a new list)
+ *                                   saved npmproGeoUnknown (auto for a new list); savedMode: the saved npmproGeoMode
+ *                                   (off for a new list; without it the starting position is not restored)
  * @returns {boolean}                the switch to show
  */
-export const switchForMode = (prevMode, nextMode, switchOn, { touched, savedUnknown = "auto" }) =>
-	!touched && nextMode !== "off" && (prevMode === "off" || savedUnknown === "auto")
+export const switchForMode = (prevMode, nextMode, switchOn, { touched, savedUnknown = "auto", savedMode }) => {
+	if (touched) return switchOn;
+	if (savedMode !== undefined && (nextMode === savedMode || nextMode === "off")) {
+		return unknownSwitchOn(savedMode, savedUnknown);
+	}
+	return nextMode !== "off" && (prevMode === "off" || savedUnknown === "auto")
 		? unknownSwitchOn(nextMode, "auto")
 		: switchOn;
+};
 
 /**
  * What the Countries tab allows. Without a country database (rule 6 of the backend) a save may keep or remove
