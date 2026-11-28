@@ -11,6 +11,7 @@
 	"access-list.countries.banner": "{count, plural, one {# lista di accesso ha} other {# liste di accesso hanno}} regole per paese, ma nessun database dei paesi GeoIP è disponibile: tutti i visitatori passano. Scegli un provider in Impostazioni, GeoIP.",
 	"access-list.countries.banner.fails-open": "{count, plural, one {# lista di accesso ha} other {# liste di accesso hanno}} regole per paese, ma nginx ha rifiutato la riga del database GeoIP: tutti i visitatori passano finché non viene corretto (vedi Impostazioni, GeoIP e il log).",
 	"access-list.countries.comment": "Commento",
+	"access-list.countries.comment-for": "Commento per {name}",
 	"access-list.countries.drop": "Chiudi la connessione senza risposta (444)",
 	"access-list.countries.drop.hint": "Solo per i visitatori bloccati per paese. I rifiuti per IP e password mantengono la pagina di rifiuto.",
 	"access-list.countries.empty": "Nessun paese scelto finora",

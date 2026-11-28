@@ -11,6 +11,7 @@
 	"access-list.countries.banner": "{count, plural, one {# liste d'accès a} other {# listes d'accès ont}} des règles de pays, mais aucune base de données de pays GeoIP n'est disponible : tous les visiteurs passent. Choisissez un fournisseur dans Paramètres, GeoIP.",
 	"access-list.countries.banner.fails-open": "{count, plural, one {# liste d'accès a} other {# listes d'accès ont}} des règles de pays, mais nginx a refusé la ligne de la base GeoIP : tous les visiteurs passent tant que ce n'est pas corrigé (voir Paramètres, GeoIP et le journal).",
 	"access-list.countries.comment": "Commentaire",
+	"access-list.countries.comment-for": "Commentaire pour {name}",
 	"access-list.countries.drop": "Fermer la connexion sans réponse (444)",
 	"access-list.countries.drop.hint": "Uniquement pour les visiteurs bloqués par pays. Les refus par IP et mot de passe gardent la page de refus.",
 	"access-list.countries.empty": "Aucun pays choisi pour l'instant",

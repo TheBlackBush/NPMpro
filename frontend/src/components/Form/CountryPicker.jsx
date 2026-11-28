@@ -68,7 +68,7 @@ function CountryPicker({ value, onAdd, disabled = false }) {
 									setQuery("");
 								}}
 							>
-								<Flag countryCode={code} tooltip={false} />
+								<Flag countryCode={code} decorative />
 								<span className="min-w-0 flex-1 truncate">{countryName(code, intl.locale)}</span>
 								<span className="text-muted-foreground text-xs">{code}</span>
 							</CommandItem>

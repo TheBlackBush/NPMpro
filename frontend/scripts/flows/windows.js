@@ -342,7 +342,7 @@ async function accessListCountries({ admin }) {
 			await pickCountry(page, dialog, "germ", GERMANY_OPTION);
 			await pickCountry(page, dialog, "fran", FRANCE_OPTION);
 			await dialog
-				.getByRole("textbox", { name: "Comment", exact: true })
+				.getByRole("textbox", { name: "Comment for Germany", exact: true })
 				.filter({ visible: true })
 				.first()
 				.fill("flow office");
@@ -358,7 +358,7 @@ async function accessListCountries({ admin }) {
 			await dialog.getByText("Germany", { exact: true }).waitFor();
 			await dialog.getByText("France", { exact: true }).waitFor();
 			const comment = await dialog
-				.getByRole("textbox", { name: "Comment", exact: true })
+				.getByRole("textbox", { name: "Comment for Germany", exact: true })
 				.filter({ visible: true })
 				.first()
 				.inputValue();

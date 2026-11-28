@@ -11,6 +11,7 @@
 	"access-list.countries.banner": "{count, plural, one {# lista dostępu ma} few {# listy dostępu mają} many {# list dostępu ma} other {# listy dostępu ma}} reguły krajów, ale baza krajów GeoIP jest niedostępna: każdy odwiedzający przechodzi. Wybierz dostawcę w Ustawieniach, GeoIP.",
 	"access-list.countries.banner.fails-open": "{count, plural, one {# lista dostępu ma} few {# listy dostępu mają} many {# list dostępu ma} other {# listy dostępu ma}} reguły krajów, ale nginx odrzucił wiersz bazy GeoIP: każdy odwiedzający przechodzi do czasu naprawy (zobacz Ustawienia, GeoIP i log).",
 	"access-list.countries.comment": "Komentarz",
+	"access-list.countries.comment-for": "Komentarz: {name}",
 	"access-list.countries.drop": "Zamknij połączenie bez odpowiedzi (444)",
 	"access-list.countries.drop.hint": "Tylko dla odwiedzających zablokowanych z powodu kraju. Odmowy według IP i hasła zachowują stronę odmowy.",
 	"access-list.countries.empty": "Nie wybrano jeszcze żadnych krajów",

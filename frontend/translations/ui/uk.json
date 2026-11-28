@@ -11,6 +11,7 @@
 	"access-list.countries.banner": "У {count, plural, one {# списку доступу є} few {# списків доступу є} many {# списків доступу є} other {# списку доступу є}} правила країн, але база країн GeoIP недоступна: пропускаються всі відвідувачі. Виберіть постачальника в розділі «Налаштування», GeoIP.",
 	"access-list.countries.banner.fails-open": "У {count, plural, one {# списку доступу є} few {# списків доступу є} many {# списків доступу є} other {# списку доступу є}} правила країн, але nginx відхилив рядок бази GeoIP: пропускаються всі відвідувачі, доки це не виправлено (див. «Налаштування», GeoIP і журнал).",
 	"access-list.countries.comment": "Коментар",
+	"access-list.countries.comment-for": "Коментар: {name}",
 	"access-list.countries.drop": "Закривати з'єднання без відповіді (444)",
 	"access-list.countries.drop.hint": "Лише для відвідувачів, заблокованих за країною. Відмови за IP і паролем зберігають сторінку відмови.",
 	"access-list.countries.empty": "Країни ще не вибрано",

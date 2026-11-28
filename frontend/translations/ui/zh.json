@@ -11,6 +11,7 @@
 	"access-list.countries.banner": "{count, plural, other {# 个访问列表}}设有国家规则，但没有可用的 GeoIP 国家数据库：所有访客都会通过。请在“设置”的 GeoIP 中选择提供商。",
 	"access-list.countries.banner.fails-open": "{count, plural, other {# 个访问列表}}设有国家规则，但 nginx 拒绝了 GeoIP 数据库行：在修复之前所有访客都会通过（见“设置”的 GeoIP 和日志）。",
 	"access-list.countries.comment": "备注",
+	"access-list.countries.comment-for": "{name} 的备注",
 	"access-list.countries.drop": "不作应答直接关闭连接 (444)",
 	"access-list.countries.drop.hint": "仅适用于因国家被阻止的访客。IP 和密码拒绝仍显示拒绝页面。",
 	"access-list.countries.empty": "尚未选择国家",

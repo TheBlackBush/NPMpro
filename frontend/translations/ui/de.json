@@ -11,6 +11,7 @@
 	"access-list.countries.banner": "{count, plural, one {# Zugriffsliste hat} other {# Zugriffslisten haben}} Länderregeln, aber es ist keine GeoIP-Länderdatenbank verfügbar: Jeder Besucher kommt durch. Wählen Sie unter Einstellungen, GeoIP einen Anbieter.",
 	"access-list.countries.banner.fails-open": "{count, plural, one {# Zugriffsliste hat} other {# Zugriffslisten haben}} Länderregeln, aber nginx hat die GeoIP-Datenbankzeile abgelehnt: Jeder Besucher kommt durch, bis das behoben ist (siehe Einstellungen, GeoIP und das Log).",
 	"access-list.countries.comment": "Kommentar",
+	"access-list.countries.comment-for": "Kommentar zu {name}",
 	"access-list.countries.drop": "Verbindung ohne Antwort schließen (444)",
 	"access-list.countries.drop.hint": "Nur für Besucher, die wegen ihres Landes gesperrt werden. IP- und Passwortablehnungen behalten die Abgelehnt-Seite.",
 	"access-list.countries.empty": "Noch keine Länder gewählt",

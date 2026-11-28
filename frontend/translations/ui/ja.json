@@ -11,6 +11,7 @@
 	"access-list.countries.banner": "{count, plural, other {# 件のアクセスリスト}}に国ルールがありますが、GeoIP 国データベースが利用できません。すべての訪問者が通過します。設定の GeoIP でプロバイダーを選択してください。",
 	"access-list.countries.banner.fails-open": "{count, plural, other {# 件のアクセスリスト}}に国ルールがありますが、nginx が GeoIP データベース行を拒否しました。修正されるまですべての訪問者が通過します（設定の GeoIP とログを参照）。",
 	"access-list.countries.comment": "コメント",
+	"access-list.countries.comment-for": "{name} のコメント",
 	"access-list.countries.drop": "応答せずに接続を閉じる (444)",
 	"access-list.countries.drop.hint": "国でブロックされた訪問者にのみ適用されます。IP とパスワードによる拒否は拒否ページのままです。",
 	"access-list.countries.empty": "国がまだ選択されていません",

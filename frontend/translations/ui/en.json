@@ -11,6 +11,7 @@
 	"access-list.countries.banner": "{count, plural, one {# access list has} other {# access lists have}} country rules, but no GeoIP country database is available: every visitor passes. Choose a provider in Settings, GeoIP.",
 	"access-list.countries.banner.fails-open": "{count, plural, one {# access list has} other {# access lists have}} country rules, but nginx refused the GeoIP database line: every visitor passes until it is fixed (see Settings, GeoIP and the log).",
 	"access-list.countries.comment": "Comment",
+	"access-list.countries.comment-for": "Comment for {name}",
 	"access-list.countries.drop": "Close the connection without an answer (444)",
 	"access-list.countries.drop.hint": "Only for visitors blocked by country. IP and password refusals keep the denied page.",
 	"access-list.countries.empty": "No countries chosen yet",

@@ -43,7 +43,9 @@ function useFlagSvg(code) {
 	return svg;
 }
 
-function Flag({ className, countryCode, tooltip = true }) {
+// decorative: the name or code is in the text next to it (the country picker, the chosen countries), so the flag is
+// hidden from screen readers and has no tooltip
+function Flag({ className, countryCode, tooltip = true, decorative = false }) {
 	const svg = useFlagSvg(countryCode);
 	if (countryCode === "EN") {
 		return <GlobeIcon className={cn("size-5", className)} aria-hidden="true" />;
@@ -56,7 +58,10 @@ function Flag({ className, countryCode, tooltip = true }) {
 	// the thin border keeps a white flag (Japan) visible on a light background; until the file is there an empty box of
 	// the same size holds the place
 	const image = (
-		<span role="img" aria-label={countryCode} className={cn("inline-flex", className)}>
+		<span
+			{...(decorative ? { "aria-hidden": "true" } : { role: "img", "aria-label": countryCode })}
+			className={cn("inline-flex", className)}
+		>
 			<svg
 				xmlns="http://www.w3.org/2000/svg"
 				viewBox={svg?.viewBox ?? VIEW_BOX}
@@ -69,7 +74,7 @@ function Flag({ className, countryCode, tooltip = true }) {
 		</span>
 	);
 	// tooltip={false}: inside something that has its own tooltip (CountryName), so a label has just one
-	return tooltip ? (
+	return tooltip && !decorative ? (
 		<TapTooltip content={countryCode} tap={false}>
 			{image}
 		</TapTooltip>
