@@ -90,6 +90,7 @@ export function CountryRulesFields({ saved, status }) {
 			switchForMode(previous, next, getValues("geoBlockUnknown"), {
 				touched: touched.current,
 				savedUnknown: saved?.npmproGeoUnknown,
+				savedMode: saved?.npmproGeoMode ?? "off",
 			}),
 			{
 				shouldDirty: true,
