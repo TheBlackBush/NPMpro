@@ -444,6 +444,39 @@ it("the untouched switch returns to where it started when the mode returns: Off,
 	assert.equal(switchForMode("allow", "off", true, { touched: true, savedMode: "off" }), true);
 });
 
+it("an untouched save sends the saved list back: countries with comments, the geo fields, rules with comments", () => {
+	const saved = {
+		...countryList,
+		npmproGeoMode: "deny",
+		npmproGeoUnknown: "block",
+		clients: [
+			{ id: 7, directive: "allow", address: "10.0.0.0/8", npmproComment: "Office" },
+			{ id: 8, directive: "deny", address: "all", npmproComment: "" },
+		],
+	};
+	const sent = accessListPayload(accessListDefaults(saved), saved.clients, saved.npmproGeoUnknown);
+	assert.deepEqual(
+		{
+			mode: sent.npmproGeoMode,
+			unknown: sent.npmproGeoUnknown,
+			drop: sent.npmproGeoDrop,
+			countries: sent.npmproCountries,
+			clients: sent.clients,
+		},
+		{
+			mode: "deny",
+			unknown: "block",
+			drop: true,
+			countries: saved.npmproCountries,
+			clients: saved.clients.map(({ directive, address, npmproComment }) => ({
+				directive,
+				address,
+				npmproComment,
+			})),
+		},
+	);
+});
+
 it("comments: at most 255 characters on rules and countries, a field error each", () => {
 	const long = "x".repeat(256);
 	const ok = "x".repeat(255);
