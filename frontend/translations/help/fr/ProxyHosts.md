@@ -29,6 +29,22 @@ Les websockets sont toujours activés.
 
 Un emplacement envoie un chemin de l'hôte (par exemple `/api/`) vers un autre service. Chacun a **Activé**, un chemin avec un type de correspondance facultatif (`=`, `~`, `~*`, `^~` ou `@`), son propre schéma, hôte, port, options, Auth Request et listes d'accès. Sa liste d'accès peut être **Globale**, ce qui utilise les listes de l'hôte. Il n'hérite pas de l'Auth Request de l'hôte. Ajoutez une barre oblique finale à un chemin, sauf si vous voulez une correspondance par préfixe. Les administrateurs peuvent ajouter une configuration nginx propre à chaque emplacement avec le bouton en forme d'engrenage.
 
+### Répartition de charge
+
+**Ajouter un serveur** sous la ligne de destination envoie un hôte (ou un emplacement personnalisé) vers plusieurs serveurs. La liste **Méthode** apparaît à partir de deux serveurs :
+
+- **Tourniquet (round robin)** : les serveurs passent chacun à leur tour (par défaut).
+- **Moins de connexions** : la requête suivante va au serveur qui a le moins de connexions ouvertes. Convient aux requêtes longues et aux websockets.
+- **Hachage IP** : la même adresse client arrive toujours sur le même serveur. Convient aux applications qui gardent les sessions sur un seul serveur.
+- **Hachage** : pareil, mais sur l'adresse du client, l'URI de la requête ou le nom d'hôte.
+- **Aléatoire (deux choix)** : tire deux serveurs au hasard et utilise celui qui a le moins de connexions.
+
+Chaque serveur a les options **Poids** (un poids plus grand reçoit plus de requêtes), **Échecs max.** et **Délai d'échec**, **Secours** (ne reçoit des requêtes que lorsque les autres serveurs sont indisponibles) et **Hors service** (ne reçoit aucune requête). Le secours est refusé avec le hachage IP, le hachage et l'aléatoire.
+
+Les serveurs sont retirés après des requêtes échouées (échecs max. dans le délai d'échec) et reviennent après le délai d'échec. NPMpro n'envoie aucune vérification d'état.
+
+Chaque serveur utilise le schéma et le chemin de l'hôte. Les serveurs supplémentaires ne sont pas possibles avec le schéma `path` ou `empty`, ni avec un hôte de destination commençant par `cu_` ou contenant une variable (`$`). Tant que la mise en tampon des requêtes est désactivée (**Désactiver la mise en tampon des requêtes**), un corps de requête ne peut pas être renvoyé à un autre serveur. Un upstream `cu_` personnalisé reste possible pour les configurations avancées (voir Load balancing dans le wiki).
+
 ### TLS
 
 - **Certificat TLS** : Aucun, Demander un nouveau certificat, ou un certificat existant. Les options ci-dessous demandent un certificat.

@@ -256,6 +256,21 @@
 			]
 		},
 		{
+			"name": "proxy host servers",
+			"route": "/nginx/proxy",
+			"steps": [
+				{ "click": "role=button[name='Add Proxy Host']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "fill": ["input[name='forwardHost']", "10.0.0.5"] },
+				{ "click": "role=button[name='Add server']" },
+				{ "click": "[aria-label='Options of server 2']" },
+				{ "waitFor": "[data-slot=popover-content]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
 			"name": "domain picker open",
 			"route": "/nginx/proxy",
 			"steps": [

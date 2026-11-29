@@ -29,6 +29,22 @@ Websockets sind immer aktiv.
 
 Eine Location leitet einen Pfad des Hosts (zum Beispiel `/api/`) an einen anderen Dienst weiter. Jede hat **Aktiviert**, einen Pfad mit optionalem Match-Typ (`=`, `~`, `~*`, `^~` oder `@`), ein eigenes Schema, einen eigenen Host, Port, eigene Optionen, einen eigenen Auth Request und eigene Zugriffslisten. Ihre Zugriffsliste kann **Global** sein, dann gelten die Listen des Hosts. Sie erbt den Auth Request des Hosts nicht. Hängen Sie an einen Pfad einen Schrägstrich an, außer Sie wollen Präfix-Matching. Administratoren können mit dem Zahnrad-Button eine eigene nginx-Konfiguration pro Location hinzufügen.
 
+### Load Balancing
+
+**Server hinzufügen** unter der Weiterleitungszeile schickt einen Host (oder eine benutzerdefinierte Location) an mehr als einen Server. Die Auswahl **Methode** erscheint ab zwei Servern:
+
+- **Round Robin**: die Server kommen reihum dran (Standard).
+- **Wenigste Verbindungen**: die nächste Anfrage geht an den Server mit den wenigsten offenen Verbindungen. Gut für lange Anfragen und Websockets.
+- **IP-Hash**: dieselbe Client-Adresse landet immer beim selben Server. Gut für Apps, die Sitzungen auf einem Server halten.
+- **Hash**: dasselbe, aber über die Client-Adresse, die Anfrage-URI oder den Hostnamen.
+- **Zufällig (zwei Auswahlen)**: wählt zwei Server zufällig und nimmt den mit weniger Verbindungen.
+
+Jeder Server hat die Optionen **Gewicht** (ein größeres Gewicht erhält mehr Anfragen), **Max. Fehlversuche** und **Fail-Timeout**, **Backup** (erhält nur Anfragen, wenn die anderen Server nicht verfügbar sind) und **Down** (erhält keine Anfragen). Backup wird bei IP-Hash, Hash und Zufällig abgelehnt.
+
+Server werden nach fehlgeschlagenen Anfragen (max. Fehlversuche innerhalb des Fail-Timeouts) aus der Verteilung genommen und kehren nach dem Fail-Timeout zurück. NPMpro sendet keine Health-Checks.
+
+Jeder Server verwendet das Schema und den Pfad des Hosts. Weitere Server sind beim Schema `path` oder `empty` nicht möglich, ebenso nicht bei einem Forward-Host mit `cu_` oder Variable (`$`). Solange das Request Buffering aus ist (**Request Buffering deaktivieren**), kann ein Anfragekörper nicht an einem anderen Server wiederholt werden. Ein eigener `cu_`-Upstream bleibt für fortgeschrittene Setups möglich (siehe Load balancing im Wiki).
+
 ### TLS
 
 - **TLS-Zertifikate**: Keines, Neues Zertifikat anfordern oder ein vorhandenes. Die Optionen darunter brauchen ein Zertifikat.

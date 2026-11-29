@@ -1,3 +1,5 @@
+import { lbResetByScheme } from "./UpstreamServers.js";
+
 /**
  * Returns the translation id explaining why a proxy option is unavailable for the forward scheme,
  * or null if the option can be used. Matches the disabled state of the option toggles.
@@ -26,10 +28,13 @@ const schemeDependentOptions = [
 /**
  * Returns the enabled options that a change to the forward scheme switches off
  */
-const getOptionsResetByScheme = (values, scheme) =>
-	scheme === "empty"
-		? []
-		: schemeDependentOptions.filter((option) => values[option] && getOptionHintId(option, scheme));
+const getOptionsResetByScheme = (values, scheme) => {
+	const options =
+		scheme === "empty"
+			? []
+			: schemeDependentOptions.filter((option) => values[option] && getOptionHintId(option, scheme));
+	return Object.keys(lbResetByScheme(values, scheme)).length > 0 ? [...options, "npmproServers"] : options;
+};
 
 /**
  * The fields a change of a proxy option sets, on a proxy host or a custom location: a
