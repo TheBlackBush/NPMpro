@@ -262,7 +262,7 @@
 				{ "click": "role=button[name='Add Proxy Host']" },
 				{ "waitFor": "[role=dialog]" },
 				{ "click": "role=button[name='Add server']" },
-				{ "click": "[aria-label='Server options']" },
+				{ "click": "[aria-label='Options of server 2']" },
 				{ "waitFor": "[data-slot=popover-content]" },
 				{ "press": "Escape" },
 				{ "press": "Escape" },
