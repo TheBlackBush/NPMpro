@@ -33,6 +33,29 @@ it("keeps the chosen rows and their child rows", () => {
 	assert.equal(selectRows("proxy_hosts", rows, undefined), rows);
 });
 
+it("keeps the extra servers of the chosen host and of its locations only", () => {
+	const rows = {
+		proxy_host: [{ id: 1 }, { id: 2 }],
+		npmpro_location: [
+			{ id: 10, proxy_host_id: 1 },
+			{ id: 11, proxy_host_id: 2 },
+		],
+		npmpro_proxy_host_server: [
+			{ id: 1, proxy_host_id: 1, position: 0, host: "a" },
+			{ id: 2, proxy_host_id: 2, position: 0, host: "b" },
+		],
+		npmpro_location_server: [
+			{ id: 1, location_id: 10, position: 0, host: "c" },
+			{ id: 2, location_id: 11, position: 0, host: "d" },
+		],
+	};
+	const out = selectRows("proxy_hosts", rows, ["2"]);
+	assert.deepEqual(out.npmpro_proxy_host_server, [{ id: 2, proxy_host_id: 2, position: 0, host: "b" }]);
+	assert.deepEqual(out.npmpro_location_server, [{ id: 2, location_id: 11, position: 0, host: "d" }]);
+	// a data set without the tables (a backup from before them) stays without
+	assert.equal("npmpro_location_server" in selectRows("proxy_hosts", { proxy_host: [{ id: 1 }] }, ["1"]), false);
+});
+
 it("finds the certificates, access lists and DNS credentials the chosen rows need", () => {
 	const linked = linkedOf({
 		proxy_hosts: {

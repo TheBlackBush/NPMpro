@@ -26,6 +26,8 @@ const SETTINGS_TYPES = new Set(
 const RECORD_HOST_TABLES = new Set(["proxy_host", "redirection_host", "dead_host"]);
 const LINK_TABLE = "npmpro_proxy_host_access_list";
 const LOCATION_TABLE = "npmpro_location";
+const HOST_SERVER_TABLE = "npmpro_proxy_host_server";
+const LOCATION_SERVER_TABLE = "npmpro_location_server";
 const ROW_ACTIONS = {
 	users: new Set(["add", "replace", "existing", "skip"]),
 	link: new Set(["add", "existing", "skip"]),
@@ -347,6 +349,16 @@ const mergeTypes = async ({
 				locations.set(key(location.id), locationId);
 				maps[LOCATION_TABLE].set(key(location.id), locationId);
 			}
+			for (const server of (prepared.proxy_hosts[HOST_SERVER_TABLE] ?? []).filter(
+				(other) => key(other.proxy_host_id) === key(item.id),
+			)) {
+				await inserter.insertWithNewId(HOST_SERVER_TABLE, { ...server, proxy_host_id: hostId });
+			}
+			for (const server of prepared.proxy_hosts[LOCATION_SERVER_TABLE] ?? []) {
+				const locationId = locations.get(key(server.location_id));
+				if (locationId === undefined) continue;
+				await inserter.insertWithNewId(LOCATION_SERVER_TABLE, { ...server, location_id: locationId });
+			}
 			const links = new Map();
 			for (const link of prepared.proxy_hosts[LINK_TABLE].filter(
 				(other) => key(other.proxy_host_id) === key(item.id),
@@ -382,6 +394,10 @@ const mergeTypes = async ({
 				await updateRow(table, hostId, row);
 				if (item.type === "proxy_hosts") {
 					await trx(LINK_TABLE).where({ proxy_host_id: hostId }).del();
+					await trx(LOCATION_SERVER_TABLE)
+						.whereIn("location_id", trx(LOCATION_TABLE).where({ proxy_host_id: hostId }).select("id"))
+						.del();
+					await trx(HOST_SERVER_TABLE).where({ proxy_host_id: hostId }).del();
 					await trx(LOCATION_TABLE).where({ proxy_host_id: hostId }).del();
 				}
 			}
