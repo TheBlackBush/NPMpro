@@ -403,3 +403,20 @@ it("a limited user keeps a stored unix: server, cannot add another, and may chan
 	});
 	assert.equal(moved.status, 200, moved.text);
 });
+
+it("refuses a $ extra server for an admin and a limited user with the same answer", async () => {
+	const limited = await ctx.api.limited({
+		visibility: "all",
+		proxy_hosts: "manage",
+		access_lists: "view",
+		certificates: "view",
+	});
+	const answers = [];
+	for (const client of [ctx.admin, limited]) {
+		const answer = await client.post(URL, body({ npmpro_servers: [{ host: "$backend" }] }));
+		assert.equal(answer.status, 400, answer.text);
+		answers.push(answer.body.error.message_i18n);
+	}
+	assert.equal(answers[0], answers[1]);
+	assert.notEqual(answers[1], "error.forward-host-variable-admin-only");
+});

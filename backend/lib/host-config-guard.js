@@ -144,8 +144,8 @@ const assertNoUnixSocket = (isAdmin, item, stored, field = "forward_host") => {
 };
 
 /**
- * The extra servers of a host or location: a server host with a request variable ($) or a unix: socket is for
- * administrators, unless a stored server of the same owner has that host (at any position, any port).
+ * The extra servers of a host or location: a unix: socket is for administrators, unless a stored server of the same
+ * owner has that host (at any position, any port). A request variable ($) is refused for everyone by the server rules.
  *
  * @param {Boolean}  isAdmin
  * @param {Object[]} [servers]        the payload's npmpro_servers (undefined: kept, nothing to check)
@@ -157,7 +157,6 @@ const assertServersPlain = (isAdmin, servers, storedServers) => {
 	for (const server of servers) {
 		const host = typeof server?.host === "string" ? server.host : "";
 		if (kept.has(host)) continue;
-		if (host.includes("$")) throw forwardHostVariableError();
 		if (UNIX_SOCKET.test(host)) throw unixSocketError();
 	}
 };
