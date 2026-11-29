@@ -320,6 +320,7 @@ const makeProxy = async (name, extra = {}) => {
 const ADVANCED_LEAK = /secret-advanced-config-text|advanced_config/u;
 const settle = async () => (await import("../internal/host-notify.js")).settledHostReports();
 const URL_SECRETS = /pw123|abc9876/u;
+const SERVER_SECRETS = /server-pw-7788|loc-pw-9911/u;
 const HEADER_SECRETS = /bearer-tok-1122|dXNlcjpiYXNpYy0zMzQ0|plain-auth-5566/u;
 const INVALID_HEADER = /invalid header \*\*\*/u;
 const SECRET_META = /secret-advanced-config-text|advanced_config|locations|"meta"|@/u;
@@ -470,6 +471,47 @@ describe("host config state emit points", () => {
 			const everything = JSON.stringify(event) + logged.join("\n");
 			assert.doesNotMatch(everything, URL_SECRETS);
 			assert.equal(everything.includes(stored), false);
+		} finally {
+			restore();
+		}
+	});
+
+	it("the userinfo of an extra server and of a location's extra server reaches neither the event nor a log line", async () => {
+		const restore = keepLogs();
+		try {
+			const host = await makeProxy("servers.example.com", {
+				npmpro_servers: [{ host: "10.0.0.6", port: 80 }],
+				locations: [
+					{
+						path: "/loc",
+						forward_host: "10.0.0.2",
+						forward_port: 80,
+						forward_scheme: "http",
+						npmpro_servers: [{ host: "10.0.0.7", port: 80 }],
+					},
+				],
+			});
+			// the API takes only a host name or an IP in a server, so the userinfo is written to the rows directly
+			await api
+				.db("npmpro_proxy_host_server")
+				.where({ proxy_host_id: host.id })
+				.update({ host: "srv-user:server-pw-7788@10.0.0.6" });
+			const [location] = await api.db("npmpro_location").where({ proxy_host_id: host.id });
+			await api
+				.db("npmpro_location_server")
+				.where({ location_id: location.id })
+				.update({ host: "loc-user:loc-pw-9911@10.0.0.7" });
+			assert.equal((await admin.post(`/nginx/proxy-hosts/${host.id}/disable`)).status, 200);
+			api.outside.control.failNext =
+				"nginx: [emerg] host not found in upstream server-pw-7788 and loc-pw-9911 in /data/nginx/proxy_host/1.conf";
+			await admin.post(`/nginx/proxy-hosts/${host.id}/enable`);
+			await settle();
+			const [event] = hostEvents("host.config_error", host.id);
+			assert.ok(event, "an event");
+			const everything = JSON.stringify(event) + logged.join("\n");
+			assert.doesNotMatch(everything, SERVER_SECRETS);
+			assert.equal((await admin.delete(`/nginx/proxy-hosts/${host.id}`)).status, 200);
+			await settle();
 		} finally {
 			restore();
 		}

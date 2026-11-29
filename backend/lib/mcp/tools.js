@@ -18,11 +18,16 @@ const WRITE = { readOnlyHint: false, destructiveHint: false };
 const DELETE = { readOnlyHint: false, destructiveHint: true };
 const NO_DELETE = "This token may not delete: turn on Allow delete";
 
+const moreServers = (host) => {
+	const count = Array.isArray(host.npmpro_servers) ? host.npmpro_servers.length : 0;
+	return count > 0 ? ` (+${count} servers)` : "";
+};
+
 const forwardOf = {
-	proxy: (host) => `${host.forward_scheme}://${host.forward_host}:${host.forward_port}`,
+	proxy: (host) => `${host.forward_scheme}://${host.forward_host}:${host.forward_port}${moreServers(host)}`,
 	redirection: (host) => `${host.forward_scheme}://${host.forward_domain_name}`,
 	dead: () => null,
-	stream: (host) => `${host.forwarding_host}:${host.forwarding_port}`,
+	stream: (host) => `${host.forwarding_host}:${host.forwarding_port}${moreServers(host)}`,
 };
 
 // one row per host type: its permission section, the service and the paths of its schemas in the OpenAPI document
