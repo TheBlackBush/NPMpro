@@ -133,6 +133,45 @@ it("a replaced proxy host keeps only the servers of the backup", async () => {
 	}
 });
 
+it("a host replaced from a backup without the balancing columns takes their defaults, as do its locations", async () => {
+	const knex = await open();
+	try {
+		const options = {
+			npmpro_lb_method: "hash",
+			npmpro_lb_hash_key: "$remote_addr",
+			npmpro_lb_weight: 3,
+			npmpro_lb_max_fails: 5,
+			npmpro_lb_fail_timeout: 30,
+			npmpro_lb_backup: 1,
+			npmpro_lb_down: 1,
+		};
+		await knex("proxy_host").insert({ id: 5, domain_names: '["lb.example.com"]', owner_user_id: 1, ...options });
+		await knex("npmpro_location").insert({ id: 2, proxy_host_id: 5, path: "/api", ...options });
+		await knex("npmpro_proxy_host_server").insert(hostServer(1, 5, 0, "extra-a"));
+		// a backup made before load balancing: no balancing columns and no server tables
+		const data = {
+			proxy_hosts: proxyHosts([host(1, "lb.example.com")], [{ id: 1, proxy_host_id: 1, path: "/api" }]),
+		};
+		const { result } = await merge(knex, { data, types: ["proxy_hosts"], choices: { "proxy_hosts:1": "replace" } });
+		const defaults = {
+			npmpro_lb_method: "round_robin",
+			npmpro_lb_hash_key: "",
+			npmpro_lb_weight: 1,
+			npmpro_lb_max_fails: 1,
+			npmpro_lb_fail_timeout: 10,
+			npmpro_lb_backup: 0,
+			npmpro_lb_down: 0,
+		};
+		const columns = Object.keys(defaults);
+		assert.deepEqual(await knex("proxy_host").where({ id: 5 }).first(columns), defaults);
+		const location = result.maps.npmpro_location.get("1");
+		assert.deepEqual(await knex("npmpro_location").where({ id: location }).first(columns), defaults);
+		assert.equal((await knex("npmpro_proxy_host_server").where({ proxy_host_id: 5 })).length, 0);
+	} finally {
+		await knex.destroy();
+	}
+});
+
 it("adds a proxy host with new ids for it, its locations and links, linked to an existing access list", async () => {
 	const knex = await open();
 	try {

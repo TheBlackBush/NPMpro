@@ -1,5 +1,6 @@
 import { global as logger } from "../../logger.js";
 import { withValidPages } from "../landing-pages/backup-rows.js";
+import { LB_DEFAULTS } from "../upstream-servers.js";
 import { freeName } from "./references.js";
 import { clientOf, createInserter, key, movedAvatar, SECRET_TYPES, typeData } from "./restore-db.js";
 import { coerceRow } from "./rows.js";
@@ -391,7 +392,9 @@ const mergeTypes = async ({
 				// a replaced host stays with its owner
 				const target = await trx(table).where({ id: hostId }).first("owner_user_id");
 				if (target) row.owner_user_id = target.owner_user_id;
-				await updateRow(table, hostId, row);
+				// a backup made before load balancing has no balancing columns: the defaults go under it, as its servers
+				// are deleted below
+				await updateRow(table, hostId, item.type === "proxy_hosts" ? { ...LB_DEFAULTS, ...row } : row);
 				if (item.type === "proxy_hosts") {
 					await trx(LINK_TABLE).where({ proxy_host_id: hostId }).del();
 					await trx(LOCATION_SERVER_TABLE)
