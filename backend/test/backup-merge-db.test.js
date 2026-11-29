@@ -102,7 +102,7 @@ it("adds a proxy host with new ids for it, its locations and links, linked to an
 		assert.deepEqual(json(added.domain_names), ["new.example.com"]);
 		assert.equal(added.access_list_id, 9);
 		assert.equal(added.npmpro_nginx_online, 1);
-		const locations = await knex("npmpro_location").orderBy("id");
+		const locations = await knex("npmpro_location").select("id", "proxy_host_id", "path").orderBy("id");
 		assert.deepEqual(locations, [
 			{ id: 1, proxy_host_id: 1, path: "/kept" },
 			{ id: 2, proxy_host_id: newId, path: "/api" },
