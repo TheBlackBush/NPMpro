@@ -105,10 +105,10 @@ function checkStored(row) {
 
 async function checkReopened(page) {
 	const dialog = await openEdit(page);
-	for (const [index, host] of ["10.0.0.6", "10.0.0.7"].entries()) {
-		const value = await dialog.locator(`input[name="npmproServers.${index}.host"]`).inputValue();
-		if (value !== host) throw new Error(`server ${index} shows ${value}`);
-	}
+	const hosts = await Promise.all(
+		[0, 1].map((index) => dialog.locator(`input[name="npmproServers.${index}.host"]`).inputValue()),
+	);
+	if (hosts.join(" ") !== "10.0.0.6 10.0.0.7") throw new Error(`the servers show ${hosts.join(", ")}`);
 	await dialog.getByText("weight 3", { exact: true }).waitFor();
 	await dialog.getByText("backup", { exact: true }).waitFor();
 	if (!(await dialog.locator("#npmproLbMethod").textContent()).includes("Least connections")) {
@@ -178,11 +178,12 @@ async function viewerSees({ browser, base, viewerPassword }) {
 		if ((await dialog.locator('input[name="npmproServers.0.host"]').inputValue()) !== "10.0.0.6") {
 			throw new Error("the View window does not show the server");
 		}
-		for (const name of ["Add server", "Remove server", "Server options"]) {
-			if ((await dialog.getByRole("button", { name, exact: true }).count()) !== 0) {
-				throw new Error(`the View window has a ${name} button`);
-			}
-		}
+		const buttons = ["Add server", "Remove server", "Server options"];
+		const counts = await Promise.all(
+			buttons.map((name) => dialog.getByRole("button", { name, exact: true }).count()),
+		);
+		const shown = buttons.filter((_, index) => counts[index] !== 0);
+		if (shown.length > 0) throw new Error(`the View window has ${shown.join(", ")}`);
 		await assertViewOnly(dialog, "load balancing View window");
 		await page.keyboard.press("Escape");
 		await windowClosed(page);
