@@ -5,3 +5,18 @@ Fonctionnalité relativement récente de Nginx, un Stream permet de rediriger le
 Si vous gérez des serveurs de jeux, FTP ou SSH, cela peut s'avérer très utile.
 
 Des **Étiquettes** (jusqu'à 10) identifient l'hôte ; cliquez sur l'une d'elles dans la liste pour filtrer par elle.
+
+### Répartition de charge
+
+**Ajouter un serveur** sous la ligne de destination envoie un stream vers plusieurs serveurs. La liste **Méthode** apparaît à partir de deux serveurs :
+
+- **Tourniquet (round robin)** : les serveurs passent chacun à leur tour (par défaut).
+- **Moins de connexions** : la connexion suivante va au serveur qui a le moins de connexions ouvertes. Convient aux connexions de longue durée.
+- **Hachage** : la même adresse client arrive toujours sur le même serveur.
+- **Aléatoire (deux choix)** : tire deux serveurs au hasard et utilise celui qui a le moins de connexions.
+
+Chaque serveur a les options **Poids** (un poids plus grand reçoit plus de connexions), **Échecs max.** et **Délai d'échec**, **Secours** (ne reçoit des connexions que lorsque les autres serveurs sont indisponibles) et **Hors service** (ne reçoit aucune connexion). Le secours est refusé avec le hachage et l'aléatoire.
+
+Les serveurs sont retirés après des requêtes échouées (échecs max. dans le délai d'échec) et reviennent après le délai d'échec. NPMpro n'envoie aucune vérification d'état.
+
+TCP et UDP fonctionnent de la même façon ; UDP répartit par session client de datagrammes. Le TLS vers l'upstream et le protocole proxy s'appliquent de la même façon à chaque serveur. Les serveurs supplémentaires ne sont pas possibles pour un stream sur `$server_port`, ni quand l'hôte de destination est un nom `cu_` ou contient une variable (`$`) ; passer le port de destination à `$server_port` les supprime avec un avis. Un upstream `cu_` personnalisé reste possible pour les configurations avancées (voir Load balancing dans le wiki).

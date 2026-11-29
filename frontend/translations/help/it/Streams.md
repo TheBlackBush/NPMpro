@@ -6,3 +6,18 @@ direttamente a un altro computer sulla rete.
 Se gestisci server di gioco, FTP o SSH, questa funzionalità può rivelarsi molto utile.
 
 I **Tag** (fino a 10) etichettano l'host; un clic su uno di essi nell'elenco filtra per quel tag.
+
+### Bilanciamento del carico
+
+**Aggiungi server**, sotto la riga di inoltro, invia uno stream a più di un server. Il menu **Metodo** compare a partire da due server:
+
+- **Round robin**: i server si alternano (predefinito).
+- **Meno connessioni**: la connessione successiva va al server con meno connessioni aperte. Adatto alle connessioni di lunga durata.
+- **Hash**: lo stesso indirizzo client arriva sempre allo stesso server.
+- **Casuale (due scelte)**: sceglie due server a caso e usa quello con meno connessioni.
+
+Ogni server ha le opzioni **Peso** (un peso maggiore riceve più connessioni), **Errori max.** e **Timeout di errore**, **Di riserva** (riceve connessioni solo quando gli altri server non sono disponibili) e **Inattivo** (non riceve connessioni). Il server di riserva è rifiutato con hash e casuale.
+
+I server vengono esclusi dopo richieste non riuscite (errori max. entro il timeout di errore) e rientrano dopo il timeout di errore. NPMpro non invia controlli di integrità.
+
+TCP e UDP funzionano allo stesso modo; UDP bilancia per sessione client di datagrammi. Il TLS verso l'upstream e il protocollo proxy valgono per ogni server allo stesso modo. Non sono possibili server aggiuntivi per uno stream su `$server_port`, né quando l'host di inoltro è un nome `cu_` o contiene una variabile (`$`); passare la porta di inoltro a `$server_port` li rimuove con un avviso. Un upstream `cu_` personalizzato resta possibile per configurazioni avanzate (vedi Load balancing nel wiki).
