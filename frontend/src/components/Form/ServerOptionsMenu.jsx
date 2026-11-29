@@ -33,8 +33,9 @@ export function useServerOptionError(names) {
  * @param {Object}  props.names       { weight, maxFails, failTimeout, backup, down } -> form paths
  * @param {string}  [props.idSuffix]  makes the field ids of the row unique
  * @param {boolean} [props.invalid]   an option has an error
+ * @param {Function} [props.onActiveChange]  called when Backup or Down changes (the method's message depends on them)
  */
-export function ServerOptionsMenu({ names, idSuffix = "", invalid = false }) {
+export function ServerOptionsMenu({ names, idSuffix = "", invalid = false, onActiveChange }) {
 	const { register } = useFormContext();
 	const readOnly = useReadOnly();
 	if (readOnly) return null;
@@ -84,13 +85,13 @@ export function ServerOptionsMenu({ names, idSuffix = "", invalid = false }) {
 					id={id("serverBackup")}
 					label={<T id="upstream.backup" />}
 					hint={<T id="upstream.backup.hint" />}
-					{...register(names.backup)}
+					{...register(names.backup, { onChange: onActiveChange })}
 				/>
 				<SwitchField
 					id={id("serverDown")}
 					label={<T id="upstream.down" />}
 					hint={<T id="upstream.down.hint" />}
-					{...register(names.down)}
+					{...register(names.down, { onChange: onActiveChange })}
 				/>
 			</PopoverContent>
 		</Popover>
