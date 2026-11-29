@@ -319,12 +319,16 @@ export const firstServerReset = (values) => {
 	return reset;
 };
 
+// what an owner that cannot take servers loses: the extra servers, the method and the first server's options
+const lbResetAll = (values) => ({
+	...((values.npmproServers ?? []).length > 0 ? { npmproServers: [] } : {}),
+	...lbResetWithoutServers(values),
+	...firstServerReset(values),
+});
+
 /** what a scheme change resets: the extra servers and the method, when the new scheme cannot take servers */
-export const lbResetByScheme = (values, scheme) => {
-	if (!serversBlocked({ scheme, host: "", port: "" }, "http")) return {};
-	return {
-		...((values.npmproServers ?? []).length > 0 ? { npmproServers: [] } : {}),
-		...lbResetWithoutServers(values),
-		...firstServerReset(values),
-	};
-};
+export const lbResetByScheme = (values, scheme) =>
+	serversBlocked({ scheme, host: "", port: "" }, "http") ? lbResetAll(values) : {};
+
+/** what a stream's forward port change resets: the same as a scheme change, for $server_port */
+export const lbResetByPort = (values, port) => (serversBlocked({ host: "", port }, "stream") ? lbResetAll(values) : {});

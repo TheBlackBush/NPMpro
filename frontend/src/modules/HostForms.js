@@ -9,6 +9,7 @@ import { wantedFromForm } from "./HostDnsRecords.js";
 import { tagsError } from "./HostTags.js";
 import { placeDefaults, placeErrors, placePayload } from "./LandingPageForms.js";
 import { ACCESS_LISTS, CERTIFICATES, hasPermission, VIEW } from "./Permissions.js";
+import { clonedServers, LB_FIELDS, lbDefaults, lbPayload, serverErrors } from "./UpstreamServers.js";
 import { HOST_PATTERN } from "./ValidationRules.js";
 
 // the backend's rules (schema/components/stream-object.json), plus the port range
@@ -417,6 +418,12 @@ export const deadHostValidate = (rules) =>
  */
 export const deadHostPayload = (values) => placePayload("deadHost", requestValues(values));
 
+// the balancing fields of a stream; a clone by a non-admin drops the servers only an admin may keep
+const clonedStreamLb = (data, dropAdminOnly) => {
+	const values = lbDefaults(data);
+	return { ...values, npmproServers: clonedServers(values.npmproServers, { dropAdminOnly }) };
+};
+
 /**
  * The starting values of a stream; its domain names only belong to a requested certificate; a clone's as cloneValues
  * makes them
@@ -434,6 +441,7 @@ export const streamDefaults = (data, options) =>
 			npmproDescription: data.npmproDescription,
 			forwardingHost: data.forwardingHost,
 			forwardingPort: data.forwardingPort,
+			...clonedStreamLb(data, Boolean(options?.isClone) && !options?.isAdmin),
 			tcpForwarding: data.tcpForwarding,
 			udpForwarding: data.udpForwarding,
 			npmproProxyTls: data.npmproProxyTls,
@@ -467,6 +475,7 @@ export const STREAM_TABS = Object.freeze([
 			"npmproDescription",
 			"forwardingHost",
 			"forwardingPort",
+			...LB_FIELDS,
 			"npmproDirectory",
 			"npmproTags",
 			"tcpForwarding",
@@ -488,33 +497,37 @@ export const STREAM_PORT_RANGE_MAX = 1000;
  * TLS tab
  */
 export const streamValidate = (rules, { savedIncomingPort } = {}) =>
-	fieldsValidate((values) => ({
-		incomingPort: (value) => {
-			const text = String(value ?? "").trim();
-			if (text === "") return rules.message("error.required");
-			const match = PORT_RANGE.exec(text);
-			const valid =
-				match &&
-				isPort(match.groups.from) &&
-				(match.groups.to === undefined ||
-					(isPort(match.groups.to) && Number(match.groups.from) <= Number(match.groups.to)));
-			if (!valid) return rules.message("stream.incoming-port.invalid");
-			const size = match.groups.to === undefined ? 1 : Number(match.groups.to) - Number(match.groups.from) + 1;
-			// a stored range keeps saving, as in the backend
-			if (size > STREAM_PORT_RANGE_MAX && text !== savedIncomingPort) {
-				return rules.message("error.stream-port-range-too-wide");
-			}
-		},
-		npmproDescription: rules.validateString(0, 255),
-		npmproTags: (value) => tagsError(rules, value),
-		forwardingHost: (value) => forwardHostError(rules, value),
-		forwardingPort: (value) => {
-			const text = String(value ?? "").trim();
-			if (text === "" || text === "$server_port" || (SINGLE_PORT.test(text) && isPort(text))) return;
-			return rules.message("stream.forward-port.invalid");
-		},
-		...tlsRules(rules, values, { forHttp: false }),
-	}));
+	fieldsValidate(
+		(values) => ({
+			incomingPort: (value) => {
+				const text = String(value ?? "").trim();
+				if (text === "") return rules.message("error.required");
+				const match = PORT_RANGE.exec(text);
+				const valid =
+					match &&
+					isPort(match.groups.from) &&
+					(match.groups.to === undefined ||
+						(isPort(match.groups.to) && Number(match.groups.from) <= Number(match.groups.to)));
+				if (!valid) return rules.message("stream.incoming-port.invalid");
+				const size =
+					match.groups.to === undefined ? 1 : Number(match.groups.to) - Number(match.groups.from) + 1;
+				// a stored range keeps saving, as in the backend
+				if (size > STREAM_PORT_RANGE_MAX && text !== savedIncomingPort) {
+					return rules.message("error.stream-port-range-too-wide");
+				}
+			},
+			npmproDescription: rules.validateString(0, 255),
+			npmproTags: (value) => tagsError(rules, value),
+			forwardingHost: (value) => forwardHostError(rules, value),
+			forwardingPort: (value) => {
+				const text = String(value ?? "").trim();
+				if (text === "" || text === "$server_port" || (SINGLE_PORT.test(text) && isPort(text))) return;
+				return rules.message("stream.forward-port.invalid");
+			},
+			...tlsRules(rules, values, { forHttp: false }),
+		}),
+		(values) => serverErrors(rules, values, "stream"),
+	);
 
 /**
  * Without a certificate "TLS to upstream" would downgrade the stream to plain text
@@ -554,6 +567,7 @@ export function forwardingChanges(values, name, checked) {
  */
 export const streamPayload = (values) => ({
 	...requestValues(values),
+	...lbPayload(values, "stream"),
 	domainNames: values.certificateId === "new" ? values.domainNames : undefined,
 	npmproProxyTls: values.npmproProxyTls && isProxyTlsPossible(values),
 });

@@ -2677,6 +2677,7 @@
 	"stream.forward-host": "转发主机",
 	"stream.forward-host.placeholder": "example.com 或 10.0.0.1 或 2001:db8:3333:4444:5555:6666:7777:8888",
 	"stream.forward-port.invalid": "请输入 1 到 65535 之间的端口、$server_port，或留空",
+	"stream.forward-port.servers-reset": "已移除额外服务器和负载均衡选项：它们不适用于 $server_port。",
 	"stream.incoming-port": "入站端口",
 	"stream.incoming-port.hint": "一个端口，或最多 1000 个端口的范围，例如 8000-8100。NPMpro 正在监听的端口不可用。",
 	"stream.incoming-port.invalid": "请输入 1 到 65535 之间的端口或范围，如 8000-8100",

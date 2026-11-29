@@ -11,6 +11,7 @@ import {
 	LB_FIELDS,
 	lbDefaults,
 	lbPayload,
+	lbResetByPort,
 	lbResetByScheme,
 	lbResetWithoutServers,
 	MAX_EXTRA_SERVERS,
@@ -416,4 +417,23 @@ it("firstServerReset sets back what differs", () => {
 		npmproLbMaxFails: "1",
 		npmproLbDown: false,
 	});
+});
+
+it("lbResetByPort resets for $server_port only, as a scheme change does", () => {
+	const values = {
+		...lbDefaults(),
+		npmproServers: [row()],
+		npmproLbMethod: "least_conn",
+		npmproLbBackup: true,
+		npmproLbWeight: "3",
+	};
+	assert.deepEqual(lbResetByPort(values, "$server_port"), {
+		npmproServers: [],
+		npmproLbMethod: "round_robin",
+		npmproLbWeight: "1",
+		npmproLbBackup: false,
+	});
+	assert.deepEqual(lbResetByPort(values, "8081"), {});
+	assert.deepEqual(lbResetByPort(values, ""), {});
+	assert.deepEqual(lbResetByPort(lbDefaults(), "$server_port"), {});
 });
