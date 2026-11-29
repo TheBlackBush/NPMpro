@@ -128,6 +128,7 @@ it("keeps the relations of each model", () => {
 		"access_lists",
 		"certificate",
 		"locations",
+		"npmpro_servers",
 		"owner",
 	]);
 });
