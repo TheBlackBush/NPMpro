@@ -108,6 +108,9 @@ const badHost = (host) => {
 	return !(NAME_HOST_RE.test(host) || (IPV6_HOST_RE.test(host) && isIP(host.slice(1, -1)) === 6));
 };
 
+// the host nginx connects to: "app.lan/api" (a first host with a path) is app.lan; a socket or an absolute path stays
+const hostPart = (host) => (host.startsWith("/") || host.startsWith("unix") ? host : host.split("/")[0]);
+
 const badExtra = (server) =>
 	badHost(server.host) || !inRange(server.port, 0, 65535) || (isUnix(server.host) && server.port !== 0);
 
@@ -152,10 +155,11 @@ const assertServerRules = (owner, kind) => {
 	const seen = new Set();
 	for (const server of all) {
 		const port = Number(server.port) || 0;
-		const id = `${server.host.toLowerCase()}:${port}`;
+		const name = hostPart(server.host);
+		const id = `${name.toLowerCase()}:${port}`;
 		if (seen.has(id)) {
 			throw invalid("Two servers have the same host and port: {server}.", "error.upstream.duplicate-server", {
-				server: port ? `${server.host}:${port}` : server.host,
+				server: port ? `${name}:${port}` : name,
 			});
 		}
 		seen.add(id);
