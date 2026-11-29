@@ -1,6 +1,6 @@
 // The load balancing flow: a proxy host with extra servers, a method and server options on the host and on a custom
 // location, what the API stores, the rules the window shows, the list's "+N" and search, the View window of a limited
-// user and the scheme reset. The flow creates flow-lb.example.com and removes it.
+// user, the scheme reset, and the first server alone set Down. The flow creates flow-lb.example.com and removes it.
 import {
 	addDomain,
 	assertFields,
@@ -18,14 +18,19 @@ import {
 } from "./lib.js";
 
 const BACKUP_SWITCH = /^Backup/u;
+const DOWN_SWITCH = /^Down/u;
+const NO_ACTIVE_ERROR = "At least one server must be neither backup nor down.";
 const HOST = "flow-lb.example.com";
 const BACKUP_METHOD_ERROR = "Backup servers cannot be used with IP hash, hash or random.";
-const RESET_NOTICE = "Options that do not work with this scheme were turned off.";
+const RESET_NOTICE = "Options and extra servers that do not work with this scheme were turned off or removed.";
 const popover = (page) => page.locator("[data-slot=popover-content]");
 
-// the visible Server options buttons of the open tab: the forward row's first, then one per extra server
+// the options button of a server on the open tab: index 0 is the forward row (server 1), then one per extra server
 const menuButton = (dialog, index) =>
-	dialog.getByRole("button", { name: "Server options", exact: true }).filter({ visible: true }).nth(index);
+	dialog
+		.getByRole("button", { name: `Options of server ${index + 1}`, exact: true })
+		.filter({ visible: true })
+		.first();
 
 async function openMenu(page, dialog, index) {
 	await menuButton(dialog, index).click();
@@ -136,7 +141,7 @@ async function methodRules(page, api, dialog) {
 
 async function removeAndReset(page, api) {
 	let dialog = await openEdit(page);
-	await dialog.getByRole("button", { name: "Remove server", exact: true }).nth(1).click();
+	await dialog.getByRole("button", { name: "Remove server 3", exact: true }).click();
 	await saveWindow(page, "Proxy Host");
 	const row = await storedHost(api);
 	if (row.npmpro_servers?.length !== 1) throw new Error(`the host stores ${row.npmpro_servers?.length} servers`);
@@ -178,10 +183,8 @@ async function viewerSees({ browser, base, viewerPassword }) {
 		if ((await dialog.locator('input[name="npmproServers.0.host"]').inputValue()) !== "10.0.0.6") {
 			throw new Error("the View window does not show the server");
 		}
-		const buttons = ["Add server", "Remove server", "Server options"];
-		const counts = await Promise.all(
-			buttons.map((name) => dialog.getByRole("button", { name, exact: true }).count()),
-		);
+		const buttons = ["Add server", "Remove server", "Options of server"];
+		const counts = await Promise.all(buttons.map((name) => dialog.getByRole("button", { name }).count()));
 		const shown = buttons.filter((_, index) => counts[index] !== 0);
 		if (shown.length > 0) throw new Error(`the View window has ${shown.join(", ")}`);
 		await assertViewOnly(dialog, "load balancing View window");
@@ -191,6 +194,35 @@ async function viewerSees({ browser, base, viewerPassword }) {
 	} finally {
 		await viewer.context.close();
 	}
+}
+
+// the first server alone set Down: removing the last extra server takes the method (IP hash) back to round robin, the
+// message shows under the forward row, Save is refused with the focus on the options button; Down off saves
+async function aloneDown(page, api) {
+	const dialog = await openEdit(page);
+	await dialog.getByRole("button", { name: "Remove server 2", exact: true }).click();
+	await dialog.locator("#npmproLbMethod").waitFor({ state: "detached" });
+	await openMenu(page, dialog, 0);
+	await popover(page).getByRole("switch", { name: DOWN_SWITCH }).click();
+	await closeMenu(page);
+	await dialog.getByText("down", { exact: true }).waitFor();
+	await dialog.getByRole("button", { name: "Save", exact: true }).click();
+	await dialog.getByText(NO_ACTIVE_ERROR).waitFor();
+	await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Options of server 1");
+	if (!(await dialog.isVisible())) throw new Error("the window closed on a refused save");
+	const kept = await storedHost(api);
+	if (kept.npmpro_servers?.length !== 1 || kept.npmpro_lb_down) throw new Error("the refused save changed the host");
+	await openMenu(page, dialog, 0);
+	await popover(page).getByRole("switch", { name: DOWN_SWITCH }).click();
+	await closeMenu(page);
+	await dialog.getByText(NO_ACTIVE_ERROR).waitFor({ state: "detached" });
+	await saveWindow(page, "Proxy Host");
+	const row = await storedHost(api);
+	assertFields(
+		row,
+		{ npmpro_servers: [], npmpro_lb_method: "round_robin", npmpro_lb_down: false },
+		"stored host with one server",
+	);
 }
 
 async function loadBalancing(env) {
@@ -203,6 +235,7 @@ async function loadBalancing(env) {
 		await removeAndReset(page, api);
 		await listAndSearch(page);
 		await viewerSees(env);
+		await aloneDown(page, api);
 	} finally {
 		await cleanUp(api);
 	}
