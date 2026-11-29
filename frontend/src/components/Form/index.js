@@ -34,6 +34,7 @@ export * from "./SettingBadge";
 export * from "./SettingLine";
 export * from "./SSLCertificateField";
 export * from "./SSLOptionsFields";
+export * from "./StreamForwardFields";
 export * from "./SwitchField";
 export * from "./SwitchList";
 export * from "./TagsField";

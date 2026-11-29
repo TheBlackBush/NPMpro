@@ -2677,6 +2677,7 @@
 	"stream.forward-host": "Host de Reenvío",
 	"stream.forward-host.placeholder": "example.com o 10.0.0.1 o 2001:db8:3333:4444:5555:6666:7777:8888",
 	"stream.forward-port.invalid": "Introduce un puerto del 1 al 65535, $server_port, o déjalo vacío",
+	"stream.forward-port.servers-reset": "Se quitaron los servidores adicionales y las opciones de balanceo: no funcionan con $server_port.",
 	"stream.incoming-port": "Puerto de Entrada",
 	"stream.incoming-port.hint": "Un puerto o un rango de como máximo 1000 puertos, por ejemplo 8000-8100. Los puertos en los que escucha NPMpro no están disponibles.",
 	"stream.incoming-port.invalid": "Introduce un puerto del 1 al 65535 o un rango como 8000-8100",

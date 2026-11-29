@@ -24,6 +24,8 @@ import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
 // the columns of the forward row and of every server row (scheme, host, port, buttons): one fixed last column that
 // holds the menu and the remove button, so host and port line up in both
 export const SERVER_GRID = "grid items-start gap-3 sm:grid-cols-[8rem_1fr_7rem_4.5rem]";
+// a stream's forward row has no scheme: host, port, buttons (its server rows start at the left edge)
+export const STREAM_SERVER_GRID = "grid items-start gap-3 sm:grid-cols-[1fr_7rem_4.5rem]";
 // a server row's field: its label only for screen readers from sm up (the forward row's labels name the columns),
 // taken out of the flow so the input sits level with the row's buttons
 const ROW_FIELD = "mb-0 sm:[&>[data-slot=field-label]]:sr-only";
@@ -31,6 +33,7 @@ const ROW_FIELD = "mb-0 sm:[&>[data-slot=field-label]]:sr-only";
 export const HOST_EXAMPLE = "example.com, 192.168.1.10";
 // the badges and option errors of a server start under its host field (past the scheme column and the gap)
 const NOTES_INDENT = "flex flex-col gap-1 sm:ps-[calc(8rem+0.75rem)]";
+const STREAM_NOTES = "flex flex-col gap-1";
 
 // the form paths of one server's options: the first server's on the owner, a row's inside the list
 export const firstServerNames = (base) => ({
@@ -113,18 +116,19 @@ export function useFirstServer(base = "") {
  * @param {Object}      props.server   useFirstServer
  * @param {string|null} props.error    useServerOptionError of the first server
  * @param {string}      props.errorId  the message's id (the options button is described by it)
+ * @param {"http"|"stream"} [props.kind]
  */
-export function FirstServerNotes({ server, error, errorId }) {
+export function FirstServerNotes({ server, error, errorId, kind = "http" }) {
 	if (serverBadges(server).length === 0 && !error) return null;
 	return (
-		<div className={`mt-1 ${NOTES_INDENT}`}>
+		<div className={`mt-1 ${kind === "stream" ? STREAM_NOTES : NOTES_INDENT}`}>
 			<ServerBadges server={server} />
 			{error ? <FieldMessage id={errorId}>{error}</FieldMessage> : null}
 		</div>
 	);
 }
 
-function ServerRow({ path, index, idSuffix, onRemove, onActiveChange, recheckHosts }) {
+function ServerRow({ path, index, idSuffix, kind, onRemove, onActiveChange, recheckHosts }) {
 	const readOnly = useReadOnly();
 	const names = rowNames(path);
 	const server = useWatch({ name: path });
@@ -135,10 +139,11 @@ function ServerRow({ path, index, idSuffix, onRemove, onActiveChange, recheckHos
 	const errorId = optionErrorId(suffix);
 	// the first server is the forward row: the extra rows count from 2
 	const number = { number: index + 2 };
+	const stream = kind === "stream";
 	return (
 		<div className="flex flex-col gap-1 max-sm:rounded-lg max-sm:border max-sm:p-3">
-			<div className={SERVER_GRID}>
-				<div className="hidden sm:block" aria-hidden="true" />
+			<div className={stream ? STREAM_SERVER_GRID : SERVER_GRID}>
+				{stream ? null : <div className="hidden sm:block" aria-hidden="true" />}
 				<TextField
 					name={`${path}.host`}
 					id={`serverHost-${suffix}`}
@@ -186,7 +191,7 @@ function ServerRow({ path, index, idSuffix, onRemove, onActiveChange, recheckHos
 					)}
 				</div>
 			</div>
-			<div className={NOTES_INDENT}>
+			<div className={stream ? STREAM_NOTES : NOTES_INDENT}>
 				{server ? <ServerBadges server={server} /> : null}
 				{optionError ? <FieldMessage id={errorId}>{optionError}</FieldMessage> : null}
 			</div>
@@ -240,6 +245,7 @@ export function UpstreamServersFields({ base = "", idSuffix = "", kind = "http" 
 					path={`${name}.${index}`}
 					index={index}
 					idSuffix={idSuffix}
+					kind={kind}
 					onActiveChange={recheckActive}
 					recheckHosts={() => recheckRows("host")}
 					onRemove={() => {

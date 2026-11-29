@@ -7,11 +7,13 @@ import {
 	SelectField,
 	SSLCertificateField,
 	SSLOptionsFields,
+	StreamForwardFields,
 	SwitchField,
 	SwitchList,
 	TabPane,
 	TagsField,
 	TextField,
+	UpstreamServersFields,
 } from "src/components";
 import { useSetStream, useStream } from "src/hooks";
 import { intl, T } from "src/locale";
@@ -28,6 +30,17 @@ import {
 import { STREAMS } from "src/modules/Permissions";
 import { validations } from "src/modules/Validations";
 import { createHostEditorModal } from "./HostEditorModal";
+
+// field name -> label for the note next to Save (no control has these names); the server options sit in a popover
+const FIELD_LABELS = {
+	npmproServers: "upstream.server-host",
+	npmproLbMethod: "upstream.method",
+	npmproLbWeight: "upstream.server-options",
+	npmproLbMaxFails: "upstream.server-options",
+	npmproLbFailTimeout: "upstream.server-options",
+	npmproLbBackup: "upstream.server-options",
+	npmproLbDown: "upstream.server-options",
+};
 
 // "TLS to upstream": shown off and disabled while it is not possible (no certificate, or UDP), its value kept
 function ProxyTlsSwitch({ possible, udpForwarding }) {
@@ -85,24 +98,8 @@ function StreamFields() {
 					maxLength={255}
 					placeholder={intl.formatMessage({ id: "stream.description.placeholder" })}
 				/>
-				<div className="mb-3 grid items-start gap-3 sm:grid-cols-[2fr_1fr]">
-					<TextField
-						className="mb-0"
-						name="forwardingHost"
-						label={<T id="stream.forward-host" />}
-						type="text"
-						required
-						placeholder={intl.formatMessage({ id: "stream.forward-host.placeholder" })}
-					/>
-					<TextField
-						className="mb-0"
-						name="forwardingPort"
-						label={<T id="host.forward-port" />}
-						type="text"
-						maxLength={12}
-						placeholder={intl.formatMessage({ id: "form.example" }, { example: "8081" })}
-					/>
-				</div>
+				<StreamForwardFields className="mb-3" />
+				<UpstreamServersFields kind="stream" />
 				<div className="mb-3 grid items-start gap-3 sm:grid-cols-2">
 					<DirectoryField className="mb-0" labelId="stream.directory" />
 					<TagsField className="mb-0" />
@@ -166,6 +163,7 @@ const showStreamModal = createHostEditorModal({
 		streamValidate(validations, { savedIncomingPort: isClone ? undefined : data.incomingPort }),
 	payload: streamPayload,
 	Fields: StreamFields,
+	fieldLabels: FIELD_LABELS,
 });
 
 export { showStreamModal };

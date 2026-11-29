@@ -2677,6 +2677,7 @@
 	"stream.forward-host": "Host docelowy",
 	"stream.forward-host.placeholder": "example.com lub 10.0.0.1 lub 2001:db8:3333:4444:5555:6666:7777:8888",
 	"stream.forward-port.invalid": "Wpisz port od 1 do 65535, $server_port lub pozostaw puste",
+	"stream.forward-port.servers-reset": "Usunięto dodatkowe serwery i opcje równoważenia: nie działają z $server_port.",
 	"stream.incoming-port": "Port przychodzący",
 	"stream.incoming-port.hint": "Port lub zakres najwyżej 1000 portów, na przykład 8000-8100. Porty, na których nasłuchuje NPMpro, są niedostępne.",
 	"stream.incoming-port.invalid": "Wpisz port od 1 do 65535 lub zakres, np. 8000-8100",

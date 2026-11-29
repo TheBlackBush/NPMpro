@@ -2677,6 +2677,7 @@
 	"stream.forward-host": "Хост перенаправлення",
 	"stream.forward-host.placeholder": "example.com або 10.0.0.1 або 2001:db8:3333:4444:5555:6666:7777:8888",
 	"stream.forward-port.invalid": "Введіть порт від 1 до 65535, $server_port або залиште порожнім",
+	"stream.forward-port.servers-reset": "Додаткові сервери та параметри балансування видалено: вони не працюють із $server_port.",
 	"stream.incoming-port": "Вхідний порт",
 	"stream.incoming-port.hint": "Порт або діапазон не більше ніж з 1000 портів, наприклад 8000-8100. Порти, які слухає NPMpro, недоступні.",
 	"stream.incoming-port.invalid": "Введіть порт від 1 до 65535 або діапазон, наприклад 8000-8100",
