@@ -22,6 +22,8 @@ import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
 // the columns of the forward row and of every server row (scheme, host, port, buttons): one fixed last column that
 // holds the menu and the remove button, so host and port line up in both
 export const SERVER_GRID = "grid items-start gap-3 sm:grid-cols-[8rem_1fr_7rem_4.5rem]";
+// the badges and option errors of a server start under its host field (past the scheme column and the gap)
+const NOTES_INDENT = "flex flex-col gap-1 sm:ps-[calc(8rem+0.75rem)]";
 
 // the form paths of one server's options: the first server's on the owner, a row's inside the list
 export const firstServerNames = (base) => ({
@@ -73,11 +75,13 @@ export function FirstServerNotes({ base = "", blocked, error }) {
 	const [weight, maxFails, failTimeout, backup, down] = useWatch({
 		name: [names.weight, names.maxFails, names.failTimeout, names.backup, names.down],
 	});
+	const server = { weight, maxFails, failTimeout, backup, down };
+	if ((blocked || serverBadges(server).length === 0) && !error) return null;
 	return (
-		<>
-			{blocked ? null : <ServerBadges server={{ weight, maxFails, failTimeout, backup, down }} />}
+		<div className={`mt-1 ${NOTES_INDENT}`}>
+			{blocked ? null : <ServerBadges server={server} />}
 			{error ? <FieldMessage>{error}</FieldMessage> : null}
-		</>
+		</div>
 	);
 }
 
@@ -133,7 +137,7 @@ function ServerRow({ path, index, idSuffix, onRemove }) {
 					)}
 				</div>
 			</div>
-			<div className="flex flex-col gap-1 sm:ps-[calc(8rem+0.75rem)]">
+			<div className={NOTES_INDENT}>
 				{server ? <ServerBadges server={server} /> : null}
 				{optionError ? <FieldMessage>{optionError}</FieldMessage> : null}
 			</div>
