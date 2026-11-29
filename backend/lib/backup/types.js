@@ -384,7 +384,13 @@ const LEGACY_CROWDSEC_CONF = "crowdsec/crowdsec.conf";
 
 const TYPES = {
 	proxy_hosts: {
-		tables: [{ table: "proxy_host" }, { table: "npmpro_location" }, { table: "npmpro_proxy_host_access_list" }],
+		tables: [
+			{ table: "proxy_host" },
+			{ table: "npmpro_location" },
+			{ table: "npmpro_proxy_host_access_list" },
+			{ table: "npmpro_proxy_host_server" },
+			{ table: "npmpro_location_server" },
+		],
 		files: NO_FILES,
 		secrets: NO_SECRETS,
 	},

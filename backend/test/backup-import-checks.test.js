@@ -334,6 +334,70 @@ it("refuses unix: targets, request variables and regex domains on the hosts of a
 	}
 });
 
+it("checks the extra servers of a proxy host and its locations", async () => {
+	const knex = await database();
+	try {
+		const base = { id: 1, domain_names: '["a.example.com"]', forward_host: "app", forward_port: 80 };
+		const server = (values, extra = {}) => ({
+			id: 1,
+			proxy_host_id: 1,
+			position: 0,
+			host: "b",
+			port: 80,
+			...values,
+			...extra,
+		});
+		const data = (hostServers, locationServers = [], host = {}, location = {}) => ({
+			proxy_hosts: {
+				proxy_host: [{ ...base, ...host }],
+				npmpro_location: [{ id: 5, proxy_host_id: 1, path: "/x/", forward_host: "app", ...location }],
+				npmpro_proxy_host_server: hostServers,
+				npmpro_location_server: locationServers,
+			},
+		});
+		const items = [item("proxy_hosts", 1)];
+		await check(knex, items, data([server({})], [server({ id: 1, location_id: 5, proxy_host_id: undefined })]));
+		await assert.rejects(check(knex, items, data([server({ weight: 0 })])), refuses("npmpro_servers.weight"));
+		await assert.rejects(
+			check(knex, items, data([server({ backup: 1 })], [], { npmpro_lb_method: "ip_hash" })),
+			refuses("npmpro_servers"),
+		);
+		await assert.rejects(
+			check(
+				knex,
+				items,
+				data(
+					[],
+					[{ id: 1, location_id: 5, position: 0, host: "c", port: 80, backup: 1 }],
+					{},
+					{ npmpro_lb_method: "ip_hash" },
+				),
+			),
+			refuses("locations[0].npmpro_servers"),
+		);
+		// an administrator's value check passes a unix: server, a non-admin import is refused unless the stored host has it
+		const unix = data([server({ host: "unix:/run/app.sock", port: 0 })]);
+		await checkItemValues({ plan: { items }, data: unix });
+		await assert.rejects(checkPageImport({ knex, plan: { items }, data: unix }), refuses("npmpro_servers"));
+		await knex("proxy_host").insert({ id: 9, domain_names: '["a.example.com"]', forward_host: "app" });
+		await knex("npmpro_proxy_host_server").insert({
+			id: 1,
+			proxy_host_id: 9,
+			position: 0,
+			host: "unix:/run/app.sock",
+			port: 0,
+		});
+		const replace = item("proxy_hosts", 1, "replace", { type: "proxy_hosts", id: 9 });
+		await check(knex, [replace], unix);
+		await assert.rejects(
+			check(knex, [replace], data([server({ host: "unix:/run/other.sock", port: 0 })])),
+			refuses("npmpro_servers"),
+		);
+	} finally {
+		await knex.destroy();
+	}
+});
+
 it("refuses an imported stream on a port NPMpro listens on or with a range wider than 1000 ports, for everyone", async () => {
 	const knex = await database();
 	try {

@@ -171,6 +171,30 @@
 						"forward_port": {
 							"$ref": "../../../../components/proxy-host-object.json#/properties/forward_port"
 						},
+						"npmpro_servers": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_servers"
+						},
+						"npmpro_lb_method": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_lb_method"
+						},
+						"npmpro_lb_hash_key": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_lb_hash_key"
+						},
+						"npmpro_lb_weight": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_lb_weight"
+						},
+						"npmpro_lb_max_fails": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_lb_max_fails"
+						},
+						"npmpro_lb_fail_timeout": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_lb_fail_timeout"
+						},
+						"npmpro_lb_backup": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_lb_backup"
+						},
+						"npmpro_lb_down": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_lb_down"
+						},
 						"certificate_id": {
 							"$ref": "../../../../components/proxy-host-object.json#/properties/certificate_id"
 						},
@@ -343,7 +367,60 @@
 								"npmpro_http3_support": true,
 								"forward_scheme": "http",
 								"enabled": true,
-								"locations": [],
+								"locations": [
+									{
+										"path": "/api",
+										"location_type": "",
+										"forward_scheme": "http",
+										"forward_host": "192.168.1.21",
+										"forward_port": 8080,
+										"npmpro_servers": [
+											{
+												"host": "192.168.1.22",
+												"port": 8080,
+												"weight": 1,
+												"max_fails": 1,
+												"fail_timeout": 10,
+												"backup": false,
+												"down": false
+											}
+										],
+										"npmpro_lb_method": "round_robin",
+										"npmpro_lb_hash_key": "",
+										"npmpro_lb_weight": 1,
+										"npmpro_lb_max_fails": 1,
+										"npmpro_lb_fail_timeout": 10,
+										"npmpro_lb_backup": false,
+										"npmpro_lb_down": false
+									}
+								],
+								"npmpro_servers": [
+									{
+										"host": "192.168.1.21",
+										"port": 8080,
+										"weight": 1,
+										"max_fails": 1,
+										"fail_timeout": 10,
+										"backup": false,
+										"down": false
+									},
+									{
+										"host": "192.168.1.22",
+										"port": 8080,
+										"weight": 3,
+										"max_fails": 1,
+										"fail_timeout": 10,
+										"backup": true,
+										"down": false
+									}
+								],
+								"npmpro_lb_method": "least_conn",
+								"npmpro_lb_hash_key": "",
+								"npmpro_lb_weight": 2,
+								"npmpro_lb_max_fails": 1,
+								"npmpro_lb_fail_timeout": 10,
+								"npmpro_lb_backup": false,
+								"npmpro_lb_down": false,
 								"hsts_enabled": true,
 								"hsts_subdomains": false,
 								"npmpro_maintenance": false,

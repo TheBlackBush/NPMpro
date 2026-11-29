@@ -11,6 +11,7 @@ import { quoteLocation, serverNames } from "../lib/nginx-quote.js";
 import { fetchOcsp, staplingFileReady } from "../lib/ocsp-fetch.js";
 import { rooted } from "../lib/paths.js";
 import { beautifierOn, effectiveEnv } from "../lib/runtime-config.js";
+import { upstreamBlock } from "../lib/upstream-servers.js";
 import utils from "../lib/utils.js";
 import { nginx as logger } from "../logger.js";
 import { ensureGeoipConf, ensureGeoipLists } from "./geoip-nginx.js";
@@ -328,6 +329,7 @@ const internalNginx = {
 
 		if (["http", "https", "grpc", "grpcs"].includes(host.forward_scheme)) {
 			splitForwardHost(host);
+			host.npmpro_upstream_block = upstreamBlock(host, "http");
 
 			if (setUpstreamName(host, `upstream_${host.id}`)) {
 				renderedUpstreams += await utils.renderTemplate("_upstream.conf", host);
@@ -344,6 +346,7 @@ const internalNginx = {
 			}
 
 			splitForwardHost(location);
+			location.npmpro_upstream_block = upstreamBlock(location, "http");
 
 			if (setUpstreamName(location, `upstream_${host.id}_location_${idx}`)) {
 				renderedUpstreams += await utils.renderTemplate("_upstream.conf", location);
