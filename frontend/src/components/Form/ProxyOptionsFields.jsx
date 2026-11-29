@@ -21,7 +21,7 @@ import { useRecheckDependent } from "./HookForm";
 import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
 import { SwitchField } from "./SwitchField";
 import { SwitchList } from "./SwitchList";
-import { FirstServerNotes, firstServerNames, SERVER_GRID } from "./UpstreamServersFields";
+import { FirstServerNotes, firstServerNames, HOST_EXAMPLE, SERVER_GRID } from "./UpstreamServersFields";
 
 // what a proxy option turns off or on, under the row's path (the option itself is set by register)
 function useApplyOption(base) {
@@ -98,7 +98,7 @@ export function ForwardFields({ base = "", idSuffix = "", className }) {
 					hint={scheme === "path" ? <T id="host.forward-host.path-hint" /> : undefined}
 					className="mb-0"
 					type="text"
-					placeholder="example.com"
+					placeholder={intl.formatMessage({ id: "form.example" }, { example: HOST_EXAMPLE })}
 				/>
 				<TextField
 					name={field("forwardPort")}
