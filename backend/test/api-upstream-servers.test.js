@@ -329,7 +329,39 @@ it("keepLocationServers copies the servers and options of the stored location wi
 	});
 	assert.deepEqual(locations[1].npmpro_servers, [{ host: "b" }]);
 	assert.deepEqual(locations[2], { path: "/z" });
-	assert.deepEqual(locations[3], { path: "/y", npmpro_servers: [] });
+	// sending the servers keeps each option left out, and the other way round
+	assert.deepEqual(locations[3], { path: "/y", npmpro_servers: [], npmpro_lb_method: "hash", npmpro_lb_weight: 4 });
+});
+
+it("a location that sends only its servers keeps its stored method and first server options", async () => {
+	const host = await created(
+		await ctx.admin.post(
+			URL,
+			body({
+				locations: [
+					{
+						path: "/api",
+						forward_host: "10.6.6.1",
+						npmpro_servers: [{ host: "10.6.6.2" }],
+						npmpro_lb_method: "least_conn",
+						npmpro_lb_down: true,
+					},
+				],
+			}),
+		),
+		"create",
+	);
+	const put = await ctx.admin.put(`${URL}/${host.id}`, {
+		locations: [{ path: "/api", forward_host: "10.6.6.1", npmpro_servers: [{ host: "10.6.6.3" }] }],
+	});
+	assert.equal(put.status, 200, put.text);
+	const location = (await ctx.admin.get(`${URL}/${host.id}`)).body.locations[0];
+	assert.equal(location.npmpro_lb_method, "least_conn");
+	assert.equal(location.npmpro_lb_down, true);
+	assert.deepEqual(
+		location.npmpro_servers.map((server) => server.host),
+		["10.6.6.3"],
+	);
 });
 
 it("a limited user keeps a stored unix: server, cannot add another, and may change a kept server's port (R8)", async () => {

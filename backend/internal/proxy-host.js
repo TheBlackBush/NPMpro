@@ -56,8 +56,8 @@ const cleanForwardOptions = (item) => {
 };
 
 /**
- * A location that leaves out its servers and balancing options keeps the ones of the stored location with the same
- * type and path; a location without a match gets the defaults.
+ * A location that leaves out its servers or any balancing option keeps each left-out one from the stored location with
+ * the same type and path; a location without a match gets the defaults.
  *
  * @param {Object[]} [locations]        payload locations (changed in place)
  * @param {Object[]} [storedLocations]
@@ -65,10 +65,9 @@ const cleanForwardOptions = (item) => {
 const keepLocationServers = (locations, storedLocations) => {
 	const stored = new Map((storedLocations ?? []).map((location) => [locationKey(location), location]));
 	for (const location of locations ?? []) {
-		if (location.npmpro_servers !== undefined) continue;
 		const match = stored.get(locationKey(location));
 		if (!match) continue;
-		location.npmpro_servers = match.npmpro_servers;
+		if (location.npmpro_servers === undefined) location.npmpro_servers = match.npmpro_servers;
 		for (const key of Object.keys(LB_DEFAULTS)) {
 			if (location[key] === undefined && match[key] !== undefined) location[key] = match[key];
 		}
