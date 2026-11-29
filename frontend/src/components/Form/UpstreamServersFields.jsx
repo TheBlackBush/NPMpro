@@ -4,10 +4,12 @@ import { DESTRUCTIVE_TEXT } from "src/components/Button";
 import { Badge } from "src/components/ui/badge";
 import { Button } from "src/components/ui/button";
 import { intl, T } from "src/locale";
+import { applyChanges } from "src/modules/HookForm";
 import { optionField } from "src/modules/ProxyOptions";
 import {
 	HASH_KEYS,
 	HTTP_METHODS,
+	lbResetWithoutServers,
 	MAX_EXTRA_SERVERS,
 	newServer,
 	STREAM_METHODS,
@@ -16,7 +18,7 @@ import {
 } from "src/modules/UpstreamServers";
 import { FieldMessage } from "./FieldMessage";
 import { SelectField, TextField } from "./FormField";
-import { useListRecheck, useReadOnly, useRecheckDependent } from "./HookForm";
+import { useFieldError, useListRecheck, useReadOnly, useRecheckDependent } from "./HookForm";
 import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
 
 // the columns of the forward row and of every server row (scheme, host, port, buttons): one fixed last column that
@@ -38,6 +40,28 @@ export const firstServerNames = (base) => ({
 	backup: optionField(base, "npmproLbBackup"),
 	down: optionField(base, "npmproLbDown"),
 });
+
+/**
+ * Re-checks the messages that depend on which servers are active: the method's (backup with IP hash, no active
+ * server with extra servers) and the first server's Backup and Down (no active server with it alone). For a change
+ * of a Backup or Down switch and of the list.
+ *
+ * @param   {string}   [base]  the owner's path, "" for the host
+ * @returns {Function} () => void
+ */
+export function useRecheckActive(base = "") {
+	const method = useRecheckDependent(optionField(base, "npmproLbMethod"));
+	const backup = useRecheckDependent(optionField(base, "npmproLbBackup"));
+	const down = useRecheckDependent(optionField(base, "npmproLbDown"));
+	return () => {
+		method();
+		backup();
+		down();
+	};
+}
+
+/** the id of a server's option message: "host" or a location's key for the first server, then the row's number */
+export const optionErrorId = (suffix) => `serverOptionsError-${suffix}`;
 
 const rowNames = (path) => ({
 	weight: `${path}.weight`,
@@ -68,34 +92,49 @@ export function ServerBadges({ server }) {
 }
 
 /**
- * The badges of the first server (not while the owner is blocked) and its option error, under the forward row
+ * The first server's options as the form holds them now
  *
- * @param {Object}  props
- * @param {string}  [props.base]    the owner's path ("locations.2"), "" for the host
- * @param {boolean} props.blocked   the owner takes no servers: no badges
- * @param {string|null} props.error useServerOptionError of the first server
+ * @param   {string} [base]  the owner's path, "" for the host
+ * @returns {Object} { weight, maxFails, failTimeout, backup, down }
  */
-export function FirstServerNotes({ base = "", blocked, error }) {
+export function useFirstServer(base = "") {
 	const names = firstServerNames(base);
 	const [weight, maxFails, failTimeout, backup, down] = useWatch({
 		name: [names.weight, names.maxFails, names.failTimeout, names.backup, names.down],
 	});
-	const server = { weight, maxFails, failTimeout, backup, down };
-	if ((blocked || serverBadges(server).length === 0) && !error) return null;
+	return { weight, maxFails, failTimeout, backup, down };
+}
+
+/**
+ * The badges of the first server and its option error (also no active server, with the first server alone), under
+ * the forward row. A blocked owner shows them too while an option differs: the message asks to set it back.
+ *
+ * @param {Object}      props
+ * @param {Object}      props.server   useFirstServer
+ * @param {string|null} props.error    useServerOptionError of the first server
+ * @param {string}      props.errorId  the message's id (the options button is described by it)
+ */
+export function FirstServerNotes({ server, error, errorId }) {
+	if (serverBadges(server).length === 0 && !error) return null;
 	return (
 		<div className={`mt-1 ${NOTES_INDENT}`}>
-			{blocked ? null : <ServerBadges server={server} />}
-			{error ? <FieldMessage>{error}</FieldMessage> : null}
+			<ServerBadges server={server} />
+			{error ? <FieldMessage id={errorId}>{error}</FieldMessage> : null}
 		</div>
 	);
 }
 
-function ServerRow({ path, index, idSuffix, onRemove, onActiveChange }) {
+function ServerRow({ path, index, idSuffix, onRemove, onActiveChange, recheckHosts }) {
 	const readOnly = useReadOnly();
 	const names = rowNames(path);
 	const server = useWatch({ name: path });
 	const optionError = useServerOptionError(names);
+	// the port is part of the duplicate check, whose message sits on the host
+	const recheckHost = useRecheckDependent(`${path}.host`);
 	const suffix = `${idSuffix ? `${idSuffix}-` : ""}${index}`;
+	const errorId = optionErrorId(suffix);
+	// the first server is the forward row: the extra rows count from 2
+	const number = { number: index + 2 };
 	return (
 		<div className="flex flex-col gap-1 max-sm:rounded-lg max-sm:border max-sm:p-3">
 			<div className={SERVER_GRID}>
@@ -103,25 +142,33 @@ function ServerRow({ path, index, idSuffix, onRemove, onActiveChange }) {
 				<TextField
 					name={`${path}.host`}
 					id={`serverHost-${suffix}`}
-					label={<T id="upstream.server-host" />}
+					label={<T id="upstream.server-host.row" data={number} />}
 					className={ROW_FIELD}
 					type="text"
 					placeholder={intl.formatMessage({ id: "form.example" }, { example: HOST_EXAMPLE })}
+					registerOptions={{ onChange: recheckHosts }}
 				/>
 				<TextField
 					name={`${path}.port`}
 					id={`serverPort-${suffix}`}
-					label={<T id="host.forward-port" />}
+					label={<T id="upstream.server-port.row" data={number} />}
 					className={ROW_FIELD}
 					type="text"
 					inputMode="numeric"
 					placeholder={intl.formatMessage({ id: "form.example" }, { example: "8081" })}
+					registerOptions={{
+						onChange: () => {
+							recheckHost();
+							recheckHosts();
+						},
+					}}
 				/>
 				<div className="flex gap-1">
 					<ServerOptionsMenu
 						names={names}
+						label={intl.formatMessage({ id: "upstream.server-options.row" }, number)}
 						idSuffix={suffix}
-						invalid={Boolean(optionError)}
+						errorId={optionError ? errorId : undefined}
 						onActiveChange={onActiveChange}
 					/>
 					{readOnly ? null : (
@@ -130,8 +177,8 @@ function ServerRow({ path, index, idSuffix, onRemove, onActiveChange }) {
 							variant="ghost"
 							size="icon"
 							className={DESTRUCTIVE_TEXT}
-							aria-label={intl.formatMessage({ id: "upstream.remove-server" })}
-							title={intl.formatMessage({ id: "upstream.remove-server" })}
+							aria-label={intl.formatMessage({ id: "upstream.remove-server.row" }, number)}
+							title={intl.formatMessage({ id: "upstream.remove-server.row" }, number)}
 							onClick={onRemove}
 						>
 							<XIcon aria-hidden="true" />
@@ -141,7 +188,7 @@ function ServerRow({ path, index, idSuffix, onRemove, onActiveChange }) {
 			</div>
 			<div className={NOTES_INDENT}>
 				{server ? <ServerBadges server={server} /> : null}
-				{optionError ? <FieldMessage>{optionError}</FieldMessage> : null}
+				{optionError ? <FieldMessage id={errorId}>{optionError}</FieldMessage> : null}
 			</div>
 		</div>
 	);
@@ -162,9 +209,10 @@ export function UpstreamServersFields({ base = "", idSuffix = "", kind = "http" 
 	const readOnly = useReadOnly();
 	const name = optionField(base, "npmproServers");
 	const { fields, append, remove } = useFieldArray({ name });
-	const { afterRemove } = useListRecheck(name);
-	// the method's message (backup with IP hash, no active server) depends on the servers' switches and on the list
-	const recheckMethod = useRecheckDependent(optionField(base, "npmproLbMethod"));
+	const { afterRemove, recheckRows } = useListRecheck(name);
+	// the messages of the method and of the first server's switches depend on the servers' switches and on the list
+	const recheckActive = useRecheckActive(base);
+	const methodError = useFieldError(optionField(base, "npmproLbMethod"));
 	const hostName = kind === "stream" ? "forwardingHost" : "forwardHost";
 	const portName = kind === "stream" ? "forwardingPort" : "forwardPort";
 	const [scheme, host, port, method] = useWatch({
@@ -180,8 +228,9 @@ export function UpstreamServersFields({ base = "", idSuffix = "", kind = "http" 
 	const canAdd = !(blocked || readOnly || fields.length >= MAX_EXTRA_SERVERS);
 	const id = (field) => (idSuffix ? `${field}-${idSuffix}` : field);
 
-	// a blocked owner shows the method only to take back one it cannot keep
-	const showMethod = fields.length > 0 || (blocked && method !== "round_robin");
+	// without extra servers the method shows only to take back one that is not round robin (an owner that cannot take
+	// servers, a host made through the API) or to show its message
+	const showMethod = fields.length > 0 || method !== "round_robin" || Boolean(methodError);
 	if (fields.length === 0 && !canAdd && !showMethod) return null;
 	return (
 		<div className="mb-3 flex flex-col gap-3">
@@ -191,11 +240,16 @@ export function UpstreamServersFields({ base = "", idSuffix = "", kind = "http" 
 					path={`${name}.${index}`}
 					index={index}
 					idSuffix={idSuffix}
-					onActiveChange={recheckMethod}
+					onActiveChange={recheckActive}
+					recheckHosts={() => recheckRows("host")}
 					onRemove={() => {
 						remove(index);
+						// a method balances nothing on the first server alone: the last row takes it back to round robin
+						if (fields.length === 1) {
+							applyChanges(setValue, lbResetWithoutServers(base ? getValues(base) : getValues()), base);
+						}
 						afterRemove();
-						recheckMethod();
+						recheckActive();
 					}}
 				/>
 			))}
@@ -207,7 +261,7 @@ export function UpstreamServersFields({ base = "", idSuffix = "", kind = "http" 
 					className="self-start"
 					onClick={() => {
 						append(newServer());
-						recheckMethod();
+						recheckActive();
 					}}
 				>
 					<PlusIcon data-icon="inline-start" aria-hidden="true" />
