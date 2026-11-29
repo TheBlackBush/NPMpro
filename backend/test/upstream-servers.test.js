@@ -158,7 +158,7 @@ describe("assertServerRules", () => {
 		);
 	});
 	it("refuses a $ in an extra server host for everyone", () => {
-		for (const value of ["$backend", "a$b.lan", "$"]) {
+		for (const value of ["$backend", "a$b.lan", "$", "unix:/run/$x.sock"]) {
 			assert.throws(
 				rules(host({ npmpro_servers: [srv(value, 0)] }), "http"),
 				refusal("error.upstream.server-host"),
