@@ -1204,3 +1204,112 @@ it("lets a limited user keep a request variable an administrator set, and refuse
 	assert.equal((await user.put(`${URL}/${stored.id}`, { forward_host: "cu_$http_x_foo" })).status, 200);
 	assert.equal((await user.put(`${URL}/${stored.id}`, { forward_host: "cu_$http_x_bar" })).status, 400);
 });
+
+const ZONE_256K = /zone upstream_\d+ 256k;\n/u;
+const TWO_LOCATION_SERVERS = /server 10\.7\.8\.2:80 resolve;\n {2}server 10\.7\.8\.3:80 resolve;/u;
+const TWO_GRPC_SERVERS = /server g1\.internal:50051 resolve;\n {2}server g2\.internal:50051 resolve;/u;
+const WEIGHT_THREE = /server 10\.0\.3\.60:80 weight=3 resolve;/u;
+const UNIX_SERVER = /server unix:\/run\/a\.sock;\n/u;
+
+const upstreamOf = (config, name) => {
+	const start = config.indexOf(`upstream ${name} {`);
+	return start < 0 ? "" : config.slice(start, config.indexOf("\n}", start) + 2);
+};
+
+it("renders the upstream group of a balanced host", async () => {
+	const host = await make({
+		forward_host: "10.0.3.50",
+		forward_port: 8080,
+		npmpro_lb_method: "least_conn",
+		npmpro_lb_weight: 2,
+		npmpro_servers: [
+			{ host: "10.0.3.51", port: 8080, max_fails: 3, fail_timeout: 30 },
+			{ host: "app.internal", port: 8080, backup: true },
+		],
+	});
+	const config = await configOf(host);
+	const name = `upstream_${host.id}`;
+	assert.equal(
+		upstreamOf(config, name),
+		[
+			`upstream ${name} {`,
+			`  zone ${name} 128k;`,
+			"  least_conn;",
+			"  server 10.0.3.50:8080 weight=2 resolve;",
+			"  server 10.0.3.51:8080 max_fails=3 fail_timeout=30s resolve;",
+			"  server app.internal:8080 backup resolve;",
+			"}",
+		].join("\n"),
+	);
+	assert.match(config, new RegExp(`proxy_pass http://${name};`, "u"));
+});
+
+for (const [lb, line] of [
+	[{ npmpro_lb_method: "hash", npmpro_lb_hash_key: "$http_host" }, "hash $http_host consistent;"],
+	[{ npmpro_lb_method: "ip_hash" }, "ip_hash;"],
+	[{ npmpro_lb_method: "random_two" }, "random two least_conn;"],
+]) {
+	it(`renders the method line ${line} once`, async () => {
+		const host = await make({
+			forward_host: "one.internal",
+			forward_port: 80,
+			npmpro_servers: [
+				{ host: "two.internal", port: 80 },
+				{ host: "three.internal", port: 80 },
+			],
+			...lb,
+		});
+		const group = upstreamOf(await configOf(host), `upstream_${host.id}`);
+		assert.equal(count(group, new RegExp(line.replace(/[$]/gu, "\\$"), "gu")), 1);
+		assert.match(group, ZONE_256K);
+	});
+}
+
+it("renders the group of a location and no block for a disabled one", async () => {
+	const host = await make({
+		locations: [
+			{ path: "/off", npmpro_enabled: false, forward_host: "10.7.8.1", forward_port: 80 },
+			{
+				path: "/on",
+				forward_host: "10.7.8.2",
+				forward_port: 80,
+				npmpro_servers: [{ host: "10.7.8.3", port: 80 }],
+			},
+		],
+	});
+	const config = await configOf(host);
+	assert.ok(!config.includes(`upstream_${host.id}_location_0`));
+	const group = upstreamOf(config, `upstream_${host.id}_location_1`);
+	assert.match(group, TWO_LOCATION_SERVERS);
+});
+
+it("renders the group of a gRPC host", async () => {
+	const host = await make({
+		forward_scheme: "grpcs",
+		forward_host: "g1.internal",
+		forward_port: 50051,
+		npmpro_servers: [{ host: "g2.internal", port: 50051 }],
+	});
+	const config = await configOf(host);
+	assert.match(config, new RegExp(`grpc_pass grpcs://upstream_${host.id};`, "u"));
+	assert.match(upstreamOf(config, `upstream_${host.id}`), TWO_GRPC_SERVERS);
+});
+
+it("renders the group for a changed first-server weight and today's block again after reset", async () => {
+	const host = await make({ forward_host: "10.0.3.60", forward_port: 80, npmpro_lb_weight: 3 });
+	assert.match(upstreamOf(await configOf(host), `upstream_${host.id}`), WEIGHT_THREE);
+	assert.equal((await ctx.admin.put(`${URL}/${host.id}`, { npmpro_lb_weight: 1 })).status, 200);
+	const plain = await make({ forward_host: "10.0.3.60", forward_port: 80 });
+	const normal = (id, config) => upstreamOf(config, `upstream_${id}`).replaceAll(`upstream_${id}`, "upstream_X");
+	assert.equal(normal(host.id, await configOf(host)), normal(plain.id, await configOf(plain)));
+});
+
+it("renders an admin's unix server without resolve", async () => {
+	const host = await make({
+		forward_host: "10.0.3.70",
+		forward_port: 80,
+		npmpro_servers: [{ host: "unix:/run/a.sock" }],
+	});
+	const group = upstreamOf(await configOf(host), `upstream_${host.id}`);
+	assert.match(group, UNIX_SERVER);
+});
