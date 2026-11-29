@@ -19,6 +19,10 @@ import { SelectField, TextField } from "./FormField";
 import { useListRecheck, useReadOnly } from "./HookForm";
 import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
 
+// the columns of the forward row and of every server row (scheme, host, port, buttons): one fixed last column that
+// holds the menu and the remove button, so host and port line up in both
+export const SERVER_GRID = "grid items-start gap-3 sm:grid-cols-[8rem_1fr_7rem_4.5rem]";
+
 // the form paths of one server's options: the first server's on the owner, a row's inside the list
 export const firstServerNames = (base) => ({
 	weight: optionField(base, "npmproLbWeight"),
@@ -85,7 +89,7 @@ function ServerRow({ path, index, idSuffix, onRemove }) {
 	const suffix = `${idSuffix ? `${idSuffix}-` : ""}${index}`;
 	return (
 		<div className="flex flex-col gap-1 max-sm:rounded-lg max-sm:border max-sm:p-3">
-			<div className="grid items-start gap-3 sm:grid-cols-[8rem_1fr_7rem_auto]">
+			<div className={SERVER_GRID}>
 				<div className="hidden sm:block" aria-hidden="true" />
 				<TextField
 					name={`${path}.host`}
@@ -112,7 +116,7 @@ function ServerRow({ path, index, idSuffix, onRemove }) {
 					inputMode="numeric"
 					placeholder={intl.formatMessage({ id: "form.example" }, { example: "8081" })}
 				/>
-				<div className={"flex gap-1"}>
+				<div className="flex gap-1">
 					<ServerOptionsMenu names={names} idSuffix={suffix} invalid={Boolean(optionError)} />
 					{readOnly ? null : (
 						<Button

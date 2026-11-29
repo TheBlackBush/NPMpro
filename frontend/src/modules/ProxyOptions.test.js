@@ -67,6 +67,9 @@ it("names the servers a scheme change to path clears", () => {
 	assert.deepEqual(getOptionsResetByScheme(values, "path"), ["npmproServers"]);
 	assert.deepEqual(getOptionsResetByScheme(values, "https"), []);
 	assert.deepEqual(getOptionsResetByScheme({ npmproServers: [] }, "path"), []);
+	assert.deepEqual(getOptionsResetByScheme({ npmproServers: [], npmproLbMethod: "least_conn" }, "path"), [
+		"npmproServers",
+	]);
 });
 
 // the switches as the proxy host window's Details tab had them on develop (ProxyHostModal.jsx, OptionSwitch)

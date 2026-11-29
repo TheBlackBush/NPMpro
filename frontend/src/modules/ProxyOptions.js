@@ -33,7 +33,7 @@ const getOptionsResetByScheme = (values, scheme) => {
 		scheme === "empty"
 			? []
 			: schemeDependentOptions.filter((option) => values[option] && getOptionHintId(option, scheme));
-	return "npmproServers" in lbResetByScheme(values, scheme) ? [...options, "npmproServers"] : options;
+	return Object.keys(lbResetByScheme(values, scheme)).length > 0 ? [...options, "npmproServers"] : options;
 };
 
 /**

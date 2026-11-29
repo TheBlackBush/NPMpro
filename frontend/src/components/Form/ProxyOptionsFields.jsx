@@ -21,7 +21,7 @@ import { useRecheckDependent } from "./HookForm";
 import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
 import { SwitchField } from "./SwitchField";
 import { SwitchList } from "./SwitchList";
-import { FirstServerNotes, firstServerNames } from "./UpstreamServersFields";
+import { FirstServerNotes, firstServerNames, SERVER_GRID } from "./UpstreamServersFields";
 
 // what a proxy option turns off or on, under the row's path (the option itself is set by register)
 function useApplyOption(base) {
@@ -67,7 +67,7 @@ export function ForwardFields({ base = "", idSuffix = "", className }) {
 
 	return (
 		<div className={className}>
-			<div className="grid items-start gap-3 sm:grid-cols-[8rem_1fr_7rem_auto]">
+			<div className={SERVER_GRID}>
 				<SelectField
 					name={field("forwardScheme")}
 					id={id("forwardScheme")}
