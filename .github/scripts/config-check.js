@@ -428,6 +428,9 @@ const hosts = [
 			npmpro_servers: [
 				{ host: "127.0.0.2", port: 8080, weight: 2 },
 				{ host: "localhost", port: 8082, backup: true },
+				{ host: "127.0.0.4", port: 8083, max_fails: 3, fail_timeout: 30 },
+				{ host: "127.0.0.5", port: 8084, down: true },
+				{ host: "[::1]", port: 8085 },
 			],
 		},
 	],
