@@ -996,3 +996,62 @@ it("restores the extra servers of a host and its location with their order and b
 	assert.match(config, LEAST_CONN);
 	assert.match(config, WEIGHTED_SERVER);
 });
+
+it("restores and merges the extra servers of a stream under the stream's id", async () => {
+	const created = await admin.post("/nginx/streams", {
+		incoming_port: 5301,
+		forwarding_host: "10.0.9.1",
+		forwarding_port: 5000,
+		tcp_forwarding: true,
+		npmpro_lb_method: "least_conn",
+		npmpro_servers: [
+			{ host: "10.0.9.2", port: 5001 },
+			{ host: "10.0.9.3", port: 5002, weight: 3 },
+		],
+	});
+	assert.equal(created.status, 201, created.text);
+	const stored = (await admin.get(`/nginx/streams/${created.body.id}`)).body;
+	assert.equal(stored.npmpro_servers.length, 2);
+	const entry = await keep({ types: ["streams"] });
+	const serverCount = async () => (await api.db("npmpro_stream_server").count({ count: "*" }).first()).count;
+
+	// a replace restore brings the servers back
+	assert.equal((await admin.delete(`/nginx/streams/${created.body.id}`)).status, 200);
+	assert.equal(await serverCount(), 0);
+	const replaced = await inspect(entry.name);
+	const done = await admin.post(`${BASE}/restore/${replaced.token}`, { types: ["streams"], confirm: true });
+	assert.equal(done.status, 200, done.text);
+	const restored = (await admin.get(`/nginx/streams/${created.body.id}`)).body;
+	assert.deepEqual(restored.npmpro_servers, stored.npmpro_servers);
+	assert.equal(restored.npmpro_lb_method, "least_conn");
+
+	// a merge adds the deleted stream again with its servers under its new id
+	assert.equal((await admin.delete(`/nginx/streams/${created.body.id}`)).status, 200);
+	const dummy = await admin.post("/nginx/streams", {
+		incoming_port: 5302,
+		forwarding_host: "10.0.9.9",
+		forwarding_port: 1,
+		tcp_forwarding: true,
+	});
+	assert.equal(dummy.status, 201, dummy.text);
+	const merging = await inspect(entry.name);
+	const plan = await admin.post(`${BASE}/restore/${merging.token}/plan`, { mode: "merge", types: ["streams"] });
+	assert.equal(plan.status, 200, plan.text);
+	const merged = await admin.post(`${BASE}/restore/${merging.token}`, {
+		mode: "merge",
+		types: ["streams"],
+		plan_hash: plan.body.hash,
+	});
+	assert.equal(merged.status, 200, merged.text);
+	const back = (await admin.get("/nginx/streams")).body.find((stream) => String(stream.incoming_port) === "5301");
+	assert.ok(back);
+	assert.deepEqual(
+		back.npmpro_servers.map((server) => [server.host, server.port, server.weight]),
+		[
+			["10.0.9.2", 5001, 1],
+			["10.0.9.3", 5002, 3],
+		],
+	);
+	const rows = await api.db("npmpro_stream_server").select("stream_id");
+	assert.deepEqual([...new Set(rows.map((row) => row.stream_id))], [back.id]);
+});
