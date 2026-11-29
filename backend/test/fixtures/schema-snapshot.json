@@ -97,6 +97,12 @@
 	},
 	{
 		"type": "index",
+		"name": "npmpro_location_server_owner_position",
+		"table": "npmpro_location_server",
+		"sql": "CREATE UNIQUE INDEX `npmpro_location_server_owner_position` on `npmpro_location_server` (`location_id`, `position`)"
+	},
+	{
+		"type": "index",
 		"name": "npmpro_notification_delivery_due",
 		"table": "npmpro_notification_delivery",
 		"sql": "CREATE INDEX `npmpro_notification_delivery_due` on `npmpro_notification_delivery` (`status`, `next_try_on`)"
@@ -130,6 +136,12 @@
 		"name": "npmpro_password_token_user",
 		"table": "npmpro_password_token",
 		"sql": "CREATE INDEX `npmpro_password_token_user` on `npmpro_password_token` (`user_id`)"
+	},
+	{
+		"type": "index",
+		"name": "npmpro_proxy_host_server_owner_position",
+		"table": "npmpro_proxy_host_server",
+		"sql": "CREATE UNIQUE INDEX `npmpro_proxy_host_server_owner_position` on `npmpro_proxy_host_server` (`proxy_host_id`, `position`)"
 	},
 	{
 		"type": "index",
@@ -327,7 +339,13 @@
 		"type": "table",
 		"name": "npmpro_location",
 		"table": "npmpro_location",
-		"sql": "CREATE TABLE \"npmpro_location\" (`id` integer not null primary key autoincrement, `proxy_host_id` integer not null, \"npmpro_enabled\" integer not null default '1', `path` text not null, `location_type` varchar(255) not null default '', `forward_scheme` varchar(255) not null default 'http', `forward_host` varchar(255) not null default '', `forward_port` integer not null default '0', \"npmpro_noindex\" integer not null default '0', \"npmpro_crowdsec_appsec\" integer not null default '0', \"npmpro_proxy_request_buffering\" integer not null default '0', \"npmpro_proxy_response_buffering\" integer not null default '0', \"npmpro_upstream_compression\" integer not null default '0', \"npmpro_fancyindex\" integer not null default '0', \"npmpro_x_frame_options\" varchar(255) not null default 'SAMEORIGIN', \"npmpro_auth_request\" varchar(255) not null default 'none', \"npmpro_auth_request_upstream\" varchar(255) not null default '', `advanced_config` text not null default '', \"npmpro_access_list_type\" varchar(255) not null default 'global')"
+		"sql": "CREATE TABLE \"npmpro_location\" (`id` integer not null primary key autoincrement, `proxy_host_id` integer not null, \"npmpro_enabled\" integer not null default '1', `path` text not null, `location_type` varchar(255) not null default '', `forward_scheme` varchar(255) not null default 'http', `forward_host` varchar(255) not null default '', `forward_port` integer not null default '0', \"npmpro_noindex\" integer not null default '0', \"npmpro_crowdsec_appsec\" integer not null default '0', \"npmpro_proxy_request_buffering\" integer not null default '0', \"npmpro_proxy_response_buffering\" integer not null default '0', \"npmpro_upstream_compression\" integer not null default '0', \"npmpro_fancyindex\" integer not null default '0', \"npmpro_x_frame_options\" varchar(255) not null default 'SAMEORIGIN', \"npmpro_auth_request\" varchar(255) not null default 'none', \"npmpro_auth_request_upstream\" varchar(255) not null default '', `advanced_config` text not null default '', \"npmpro_access_list_type\" varchar(255) not null default 'global', `npmpro_lb_method` varchar(16) not null default 'round_robin', `npmpro_lb_hash_key` varchar(16) not null default '', `npmpro_lb_weight` integer not null default '1', `npmpro_lb_max_fails` integer not null default '1', `npmpro_lb_fail_timeout` integer not null default '10', `npmpro_lb_backup` boolean not null default '0', `npmpro_lb_down` boolean not null default '0')"
+	},
+	{
+		"type": "table",
+		"name": "npmpro_location_server",
+		"table": "npmpro_location_server",
+		"sql": "CREATE TABLE `npmpro_location_server` (`id` integer not null primary key autoincrement, `location_id` integer not null, `position` integer not null default '0', `host` varchar(255) not null, `port` integer not null default '0', `weight` integer not null default '1', `max_fails` integer not null default '1', `fail_timeout` integer not null default '10', `backup` boolean not null default '0', `down` boolean not null default '0', foreign key(`location_id`) references `npmpro_location`(`id`) on delete CASCADE)"
 	},
 	{
 		"type": "table",
@@ -355,6 +373,12 @@
 	},
 	{
 		"type": "table",
+		"name": "npmpro_proxy_host_server",
+		"table": "npmpro_proxy_host_server",
+		"sql": "CREATE TABLE `npmpro_proxy_host_server` (`id` integer not null primary key autoincrement, `proxy_host_id` integer not null, `position` integer not null default '0', `host` varchar(255) not null, `port` integer not null default '0', `weight` integer not null default '1', `max_fails` integer not null default '1', `fail_timeout` integer not null default '10', `backup` boolean not null default '0', `down` boolean not null default '0', foreign key(`proxy_host_id`) references `proxy_host`(`id`) on delete CASCADE)"
+	},
+	{
+		"type": "table",
 		"name": "npmpro_webhook",
 		"table": "npmpro_webhook",
 		"sql": "CREATE TABLE `npmpro_webhook` (`id` integer not null primary key autoincrement, `created_on` datetime not null, `modified_on` datetime not null, `name` varchar(100) not null, `url` text not null, `url_hint` varchar(253) not null, `secret` text not null, `previous_secret` text null, `previous_secret_until` datetime null, `events` text not null, `enabled` boolean not null default '1', `verify_tls` boolean not null default '1', `disabled_reason` varchar(16) null, `failing_since` datetime null, `last_success_on` datetime null)"
@@ -363,7 +387,7 @@
 		"type": "table",
 		"name": "proxy_host",
 		"table": "proxy_host",
-		"sql": "CREATE TABLE \"proxy_host\" (`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL, `created_on` datetime NOT NULL, `modified_on` datetime NOT NULL, `owner_user_id` integer NOT NULL, `is_deleted` integer NOT NULL DEFAULT '0', `domain_names` json NOT NULL, `forward_host` varchar(255) NOT NULL, `forward_port` integer NOT NULL DEFAULT '0', `access_list_id` integer NOT NULL DEFAULT '0', `certificate_id` integer NOT NULL DEFAULT '0', `ssl_forced` integer NOT NULL DEFAULT '0', `caching_enabled` integer NOT NULL DEFAULT '0', `block_exploits` integer NOT NULL DEFAULT '0', `advanced_config` text NOT NULL DEFAULT '', `meta` json NOT NULL, `allow_websocket_upgrade` integer NOT NULL DEFAULT '0', `http2_support` integer NOT NULL DEFAULT '0', `forward_scheme` varchar(255) NOT NULL DEFAULT 'http', `enabled` integer NOT NULL DEFAULT '1', `locations` json NOT NULL DEFAULT '[]', `hsts_enabled` integer NOT NULL DEFAULT '0', `hsts_subdomains` integer NOT NULL DEFAULT '0', `trust_forwarded_proto` tinyint NOT NULL DEFAULT '0', \"npmpro_proxy_request_buffering\" integer NOT NULL DEFAULT '0', \"npmpro_proxy_response_buffering\" integer NOT NULL DEFAULT '0', \"npmpro_noindex\" integer NOT NULL DEFAULT '0', \"npmpro_x_frame_options\" varchar(255) NOT NULL DEFAULT 'SAMEORIGIN', \"npmpro_auth_request\" varchar(255) NOT NULL DEFAULT 'none', \"npmpro_http3_support\" integer NOT NULL DEFAULT '0', \"npmpro_crowdsec_appsec\" integer NOT NULL DEFAULT '0', \"npmpro_upstream_compression\" integer NOT NULL DEFAULT '0', \"npmpro_fancyindex\" integer NOT NULL DEFAULT '0', \"npmpro_location_config\" text NOT NULL DEFAULT '', \"npmpro_access_list_type\" varchar(255) NOT NULL DEFAULT 'public', \"npmpro_auth_request_upstream\" varchar(255) NOT NULL DEFAULT '', \"npmpro_nginx_online\" integer NOT NULL DEFAULT '0', \"npmpro_nginx_err\" text NOT NULL DEFAULT '', \"npmpro_directory\" varchar(255) NOT NULL DEFAULT '', \"npmpro_mtls_certificate_id\" integer NOT NULL DEFAULT '0', \"npmpro_mtls_verify_client_optional\" integer NOT NULL DEFAULT '0', \"npmpro_mtls_bypass_auth_request\" integer NOT NULL DEFAULT '0', `npmpro_maintenance` integer not null default '0', `npmpro_page_not_found` varchar(16) not null default 'upstream', `npmpro_page_not_found_html` text null, `npmpro_page_upstream` varchar(16) not null default 'global', `npmpro_page_upstream_html` text null, `npmpro_page_maintenance` varchar(16) not null default 'global', `npmpro_page_maintenance_html` text null, `npmpro_description` varchar(255) not null default '', `npmpro_tags` json not null default '[]')"
+		"sql": "CREATE TABLE \"proxy_host\" (`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL, `created_on` datetime NOT NULL, `modified_on` datetime NOT NULL, `owner_user_id` integer NOT NULL, `is_deleted` integer NOT NULL DEFAULT '0', `domain_names` json NOT NULL, `forward_host` varchar(255) NOT NULL, `forward_port` integer NOT NULL DEFAULT '0', `access_list_id` integer NOT NULL DEFAULT '0', `certificate_id` integer NOT NULL DEFAULT '0', `ssl_forced` integer NOT NULL DEFAULT '0', `caching_enabled` integer NOT NULL DEFAULT '0', `block_exploits` integer NOT NULL DEFAULT '0', `advanced_config` text NOT NULL DEFAULT '', `meta` json NOT NULL, `allow_websocket_upgrade` integer NOT NULL DEFAULT '0', `http2_support` integer NOT NULL DEFAULT '0', `forward_scheme` varchar(255) NOT NULL DEFAULT 'http', `enabled` integer NOT NULL DEFAULT '1', `locations` json NOT NULL DEFAULT '[]', `hsts_enabled` integer NOT NULL DEFAULT '0', `hsts_subdomains` integer NOT NULL DEFAULT '0', `trust_forwarded_proto` tinyint NOT NULL DEFAULT '0', \"npmpro_proxy_request_buffering\" integer NOT NULL DEFAULT '0', \"npmpro_proxy_response_buffering\" integer NOT NULL DEFAULT '0', \"npmpro_noindex\" integer NOT NULL DEFAULT '0', \"npmpro_x_frame_options\" varchar(255) NOT NULL DEFAULT 'SAMEORIGIN', \"npmpro_auth_request\" varchar(255) NOT NULL DEFAULT 'none', \"npmpro_http3_support\" integer NOT NULL DEFAULT '0', \"npmpro_crowdsec_appsec\" integer NOT NULL DEFAULT '0', \"npmpro_upstream_compression\" integer NOT NULL DEFAULT '0', \"npmpro_fancyindex\" integer NOT NULL DEFAULT '0', \"npmpro_location_config\" text NOT NULL DEFAULT '', \"npmpro_access_list_type\" varchar(255) NOT NULL DEFAULT 'public', \"npmpro_auth_request_upstream\" varchar(255) NOT NULL DEFAULT '', \"npmpro_nginx_online\" integer NOT NULL DEFAULT '0', \"npmpro_nginx_err\" text NOT NULL DEFAULT '', \"npmpro_directory\" varchar(255) NOT NULL DEFAULT '', \"npmpro_mtls_certificate_id\" integer NOT NULL DEFAULT '0', \"npmpro_mtls_verify_client_optional\" integer NOT NULL DEFAULT '0', \"npmpro_mtls_bypass_auth_request\" integer NOT NULL DEFAULT '0', `npmpro_maintenance` integer not null default '0', `npmpro_page_not_found` varchar(16) not null default 'upstream', `npmpro_page_not_found_html` text null, `npmpro_page_upstream` varchar(16) not null default 'global', `npmpro_page_upstream_html` text null, `npmpro_page_maintenance` varchar(16) not null default 'global', `npmpro_page_maintenance_html` text null, `npmpro_description` varchar(255) not null default '', `npmpro_tags` json not null default '[]', `npmpro_lb_method` varchar(16) not null default 'round_robin', `npmpro_lb_hash_key` varchar(16) not null default '', `npmpro_lb_weight` integer not null default '1', `npmpro_lb_max_fails` integer not null default '1', `npmpro_lb_fail_timeout` integer not null default '10', `npmpro_lb_backup` boolean not null default '0', `npmpro_lb_down` boolean not null default '0')"
 	},
 	{
 		"type": "table",

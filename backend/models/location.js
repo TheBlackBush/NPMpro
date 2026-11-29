@@ -2,6 +2,7 @@ import { Model } from "objection";
 import db from "../db.js";
 import { convertBoolFieldsToInt, convertIntFieldsToBool } from "../lib/helpers.js";
 import AccessList from "./access_list.js";
+import { LocationServer } from "./upstream_server.js";
 
 Model.knex(db());
 
@@ -13,6 +14,8 @@ const boolFields = [
 	"npmpro_proxy_response_buffering",
 	"npmpro_upstream_compression",
 	"npmpro_fancyindex",
+	"npmpro_lb_backup",
+	"npmpro_lb_down",
 ];
 
 class Location extends Model {
@@ -32,6 +35,17 @@ class Location extends Model {
 
 	static get relationMappings() {
 		return {
+			npmpro_servers: {
+				relation: Model.HasManyRelation,
+				modelClass: LocationServer,
+				join: {
+					from: "npmpro_location.id",
+					to: "npmpro_location_server.location_id",
+				},
+				modify: (qb) => {
+					qb.orderBy("npmpro_location_server.position");
+				},
+			},
 			access_lists: {
 				relation: Model.ManyToManyRelation,
 				modelClass: AccessList,

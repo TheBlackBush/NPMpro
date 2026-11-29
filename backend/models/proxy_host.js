@@ -3,6 +3,7 @@ import AccessList from "./access_list.js";
 import Certificate from "./certificate.js";
 import HostModel from "./host-model.js";
 import Location from "./location.js";
+import { ProxyHostServer } from "./upstream_server.js";
 import User from "./user.js";
 
 class ProxyHost extends HostModel {
@@ -18,6 +19,8 @@ class ProxyHost extends HostModel {
 		"npmpro_proxy_response_buffering",
 		"npmpro_upstream_compression",
 		"npmpro_fancyindex",
+		"npmpro_lb_backup",
+		"npmpro_lb_down",
 		"npmpro_nginx_online",
 		"npmpro_mtls_verify_client_optional",
 		"npmpro_mtls_bypass_auth_request",
@@ -92,6 +95,17 @@ class ProxyHost extends HostModel {
 				join: {
 					from: "proxy_host.certificate_id",
 					to: "certificate.id",
+				},
+			},
+			npmpro_servers: {
+				relation: Model.HasManyRelation,
+				modelClass: ProxyHostServer,
+				join: {
+					from: "proxy_host.id",
+					to: "npmpro_proxy_host_server.proxy_host_id",
+				},
+				modify: (qb) => {
+					qb.orderBy("npmpro_proxy_host_server.position");
 				},
 			},
 			locations: {
