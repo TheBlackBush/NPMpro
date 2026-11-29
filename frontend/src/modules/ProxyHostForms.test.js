@@ -514,3 +514,20 @@ it("refuses backup with IP hash on the host and on a location row", () => {
 	assert.equal(errors.npmproLbMethod, message);
 	assert.equal(errors.locations[0].npmproLbMethod, message);
 });
+
+it("puts a duplicate server of the second location on that row only", () => {
+	const row = (path, servers) => ({
+		...newLocation(),
+		path,
+		forwardScheme: "http",
+		forwardHost: "l.lan",
+		forwardPort: "8081",
+		npmproServers: servers,
+	});
+	const server = (host) => ({ ...apiServer, host, port: "" });
+	const rows = locationErrors(rules, [row("/a", [server("b.lan")]), row("/b", [server("c.lan"), server("c.lan")])]);
+	assert.equal(rows[0], undefined);
+	assert.deepEqual(Object.keys(rows[1]), ["npmproServers"]);
+	assert.equal(rows[1].npmproServers[0], undefined);
+	assert.deepEqual(Object.keys(rows[1].npmproServers[1]), ["host"]);
+});
