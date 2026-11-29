@@ -3,6 +3,7 @@ import { normalizeServers } from "../lib/upstream-servers.js";
 const TABLES = {
 	proxy_host: { table: "npmpro_proxy_host_server", column: "proxy_host_id" },
 	location: { table: "npmpro_location_server", column: "location_id" },
+	stream: { table: "npmpro_stream_server", column: "stream_id" },
 };
 
 const toRow = (server, column, ownerId, position) => ({

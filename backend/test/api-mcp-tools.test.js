@@ -386,3 +386,27 @@ it("the proxy host summary counts the extra servers, and shows no suffix without
 	assert.equal(forwards[plain.id], "http://10.0.0.1:80");
 	assert.equal(forwards[many.id], "http://10.0.0.1:80 (+2 servers)");
 });
+
+it("the stream summary counts the extra servers, and shows no suffix without them", async () => {
+	const token = await adminToken();
+	const plain = await run(token, "create_stream", {
+		incoming_port: 5311,
+		forwarding_host: "10.0.0.1",
+		forwarding_port: 80,
+		tcp_forwarding: true,
+	});
+	const many = await run(token, "create_stream", {
+		incoming_port: 5312,
+		forwarding_host: "10.0.0.1",
+		forwarding_port: 80,
+		tcp_forwarding: true,
+		npmpro_servers: [
+			{ host: "10.0.0.2", port: 80 },
+			{ host: "10.0.0.3", port: 80 },
+		],
+	});
+	const streams = await run(token, "list_hosts", { type: "stream" });
+	const forwards = Object.fromEntries(streams.items.map((item) => [item.id, item.forward]));
+	assert.equal(forwards[plain.id], "10.0.0.1:80");
+	assert.equal(forwards[many.id], "10.0.0.1:80 (+2 servers)");
+});
