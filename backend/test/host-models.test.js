@@ -121,8 +121,12 @@ for (const name of Object.keys(FILES)) {
 }
 
 it("keeps the relations of each model", () => {
-	for (const name of ["dead", "redirection", "stream"]) {
-		assert.deepEqual(Object.keys(models[name].relationMappings).sort(), ["certificate", "owner"]);
+	for (const [name, relations] of [
+		["dead", ["certificate", "owner"]],
+		["redirection", ["certificate", "owner"]],
+		["stream", ["certificate", "npmpro_servers", "owner"]],
+	]) {
+		assert.deepEqual(Object.keys(models[name].relationMappings).sort(), relations);
 	}
 	assert.deepEqual(Object.keys(models.proxy.relationMappings).sort(), [
 		"access_lists",

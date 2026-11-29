@@ -9,6 +9,7 @@ import { up as createPasswordTokens } from "../../migrations/20261127130000_pass
 import { up as createWebhooks } from "../../migrations/20261128120000_webhooks.js";
 import { up as addAccessListCountries } from "../../migrations/20261129120000_access_list_countries.js";
 import { up as addLoadBalancing } from "../../migrations/20261130120000_load_balancing.js";
+import { up as addStreamLoadBalancing } from "../../migrations/20261201120000_stream_load_balancing.js";
 
 export const createSchema = async (knex) => {
 	const hostTable = (name, extra = () => {}) =>
@@ -135,6 +136,7 @@ export const createSchema = async (knex) => {
 	await createWebhooks(knex);
 	await addAccessListCountries(knex);
 	await addLoadBalancing(knex);
+	await addStreamLoadBalancing(knex);
 	await knex.schema.createTable("setting", (t) => {
 		t.string("id").primary();
 		t.string("name").notNull().defaultTo("");

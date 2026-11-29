@@ -34,6 +34,7 @@ const KNOWN = [
 	"npmpro_password_token",
 	"npmpro_proxy_host_access_list",
 	"npmpro_proxy_host_server",
+	"npmpro_stream_server",
 	"npmpro_webhook",
 	"proxy_host",
 	"session_revocation",
