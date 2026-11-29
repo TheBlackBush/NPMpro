@@ -99,6 +99,7 @@ jobs:
             test/ddns-store-mysql.test.js \
             test/ddns-store-postgres.test.js \
             test/dns-domain-servers.test.js \
+            test/load-balancing-servers.test.js \
             test/notify-servers.test.js \
             test/oidc-identity-servers.test.js \
             test/rename-migration-servers.test.js \
