@@ -179,6 +179,8 @@ it("a limited user keeps an admin-set unix: server and cannot add one", async ()
 	);
 	const kept = await limited.put(`${URL}/${stream.id}`, { npmpro_servers: stream.npmpro_servers });
 	assert.equal(kept.status, 200, kept.text);
+	assert.deepEqual(kept.body.npmpro_servers, stream.npmpro_servers);
+	assert.deepEqual((await ctx.admin.get(`${URL}/${stream.id}`)).body.npmpro_servers, stream.npmpro_servers);
 	const added = await limited.put(`${URL}/${stream.id}`, {
 		npmpro_servers: [...stream.npmpro_servers, { host: "unix:/run/b.sock", port: 0 }],
 	});
@@ -186,4 +188,63 @@ it("a limited user keeps an admin-set unix: server and cannot add one", async ()
 	assert.equal(added.body.error.message_i18n, "error.unix-upstream-admin-only");
 	const fresh = await limited.post(URL, body({ npmpro_servers: [{ host: "unix:/run/c.sock", port: 0 }] }));
 	assert.equal(fresh.status, 400);
+});
+
+it("refuses switching a stream with servers to $server_port or a cu_ host, and keeps row, servers and config", async () => {
+	const stream = await created(
+		await ctx.admin.post(URL, body({ npmpro_servers: SERVERS, npmpro_lb_method: "least_conn" })),
+		"create",
+	);
+	const config = await ctx.api.read(`data/nginx/stream/${stream.id}.conf`);
+	const stored = (await ctx.admin.get(`${URL}/${stream.id}`)).body;
+	const refusals = [
+		[{ forwarding_port: "$server_port" }, "error.upstream.server-port-variable"],
+		[{ forwarding_host: "cu_pool" }, "error.upstream.custom-upstream"],
+	];
+	for (const [change, key] of refusals) {
+		const put = await ctx.admin.put(`${URL}/${stream.id}`, change);
+		assert.equal(put.status, 400, put.text);
+		assert.equal(put.body.error.message_i18n, key);
+		assert.deepEqual((await ctx.admin.get(`${URL}/${stream.id}`)).body, stored);
+		assert.equal(await ctx.api.read(`data/nginx/stream/${stream.id}.conf`), config);
+	}
+});
+
+it("refuses a non-default method or first-server option on a $server_port or cu_ stream", async () => {
+	const targets = [
+		[{ forwarding_port: "$server_port" }, "error.upstream.server-port-variable"],
+		[{ forwarding_host: "cu_pool" }, "error.upstream.custom-upstream"],
+	];
+	const options = [{ npmpro_lb_method: "least_conn" }, { npmpro_lb_weight: 5 }, { npmpro_lb_down: true }];
+	for (const [target, key] of targets) {
+		for (const option of options) {
+			const answer = await ctx.admin.post(URL, body({ ...target, ...option }));
+			assert.equal(answer.status, 400, answer.text);
+			assert.equal(answer.body.error.message_i18n, key);
+		}
+	}
+});
+
+it("returns a stream once when two of its servers match, with expand and the owner's list", async () => {
+	const stream = await created(
+		await ctx.admin.post(
+			URL,
+			body({
+				npmpro_servers: [
+					{ host: "twin-a.lan", port: 80 },
+					{ host: "twin-b.lan", port: 80 },
+				],
+			}),
+		),
+		"create",
+	);
+	const found = await ctx.admin.get(`${URL}?query=twin-&expand=owner,certificate`);
+	assert.equal(found.status, 200, found.text);
+	assert.deepEqual(
+		found.body.map((item) => item.id),
+		[stream.id],
+	);
+	assert.equal(found.body[0].npmpro_servers.length, 2);
+	const limited = await ctx.api.limited({ visibility: "user", streams: "manage", certificates: "view" });
+	assert.deepEqual((await limited.get(`${URL}?query=twin-`)).body, []);
 });
