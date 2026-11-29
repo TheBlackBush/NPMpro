@@ -317,6 +317,12 @@
 			"steps": [
 				{ "click": "role=button[name='Add Stream']" },
 				{ "waitFor": "[role=dialog]" },
+				{ "fill": ["input[name='forwardingHost']", "10.0.0.5"] },
+				{ "fill": ["input[name='forwardingPort']", "22"] },
+				{ "click": "role=button[name='Add server']" },
+				{ "click": "[aria-label='Options of server 2']" },
+				{ "waitFor": "[data-slot=popover-content]" },
+				{ "press": "Escape" },
 				{ "click": "[role=dialog] [role=tab][data-tab=tls]" },
 				{ "click": "[role=dialog] [role=tab][data-tab=advanced]" },
 				{ "click": "[role=dialog] [role=tab][data-tab=details]" },
