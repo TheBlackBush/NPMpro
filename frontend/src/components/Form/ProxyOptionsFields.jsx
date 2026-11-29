@@ -51,6 +51,7 @@ export function ForwardFields({ base = "", idSuffix = "", className }) {
 	const blocked = serversBlocked({ scheme, host: forwardHost, port: forwardPort }) !== null;
 	const optionError = useServerOptionError(firstServerNames(base));
 	const recheckHost = useRecheckDependent(field("forwardHost"));
+	const recheckMethod = useRecheckDependent(field("npmproLbMethod"));
 	const applyOption = useApplyOption(base);
 	const [resetNotice, setResetNotice] = useState(false);
 	const hostRequired = scheme !== "empty";
@@ -114,6 +115,7 @@ export function ForwardFields({ base = "", idSuffix = "", className }) {
 							names={firstServerNames(base)}
 							idSuffix={idSuffix || "host"}
 							invalid={Boolean(optionError)}
+							onActiveChange={recheckMethod}
 						/>
 					)}
 				</div>

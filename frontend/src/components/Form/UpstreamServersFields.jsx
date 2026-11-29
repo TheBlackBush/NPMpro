@@ -16,7 +16,7 @@ import {
 } from "src/modules/UpstreamServers";
 import { FieldMessage } from "./FieldMessage";
 import { SelectField, TextField } from "./FormField";
-import { useListRecheck, useReadOnly } from "./HookForm";
+import { useListRecheck, useReadOnly, useRecheckDependent } from "./HookForm";
 import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
 
 // the columns of the forward row and of every server row (scheme, host, port, buttons): one fixed last column that
@@ -85,7 +85,7 @@ export function FirstServerNotes({ base = "", blocked, error }) {
 	);
 }
 
-function ServerRow({ path, index, idSuffix, onRemove }) {
+function ServerRow({ path, index, idSuffix, onRemove, onActiveChange }) {
 	const readOnly = useReadOnly();
 	const names = rowNames(path);
 	const server = useWatch({ name: path });
@@ -121,7 +121,12 @@ function ServerRow({ path, index, idSuffix, onRemove }) {
 					placeholder={intl.formatMessage({ id: "form.example" }, { example: "8081" })}
 				/>
 				<div className="flex gap-1">
-					<ServerOptionsMenu names={names} idSuffix={suffix} invalid={Boolean(optionError)} />
+					<ServerOptionsMenu
+						names={names}
+						idSuffix={suffix}
+						invalid={Boolean(optionError)}
+						onActiveChange={onActiveChange}
+					/>
 					{readOnly ? null : (
 						<Button
 							type="button"
@@ -161,6 +166,8 @@ export function UpstreamServersFields({ base = "", idSuffix = "", kind = "http" 
 	const name = optionField(base, "npmproServers");
 	const { fields, append, remove } = useFieldArray({ name });
 	const { afterRemove } = useListRecheck(name);
+	// the method's message (backup with IP hash, no active server) depends on the servers' switches and on the list
+	const recheckMethod = useRecheckDependent(optionField(base, "npmproLbMethod"));
 	const hostName = kind === "stream" ? "forwardingHost" : "forwardHost";
 	const portName = kind === "stream" ? "forwardingPort" : "forwardPort";
 	const [scheme, host, port, method] = useWatch({
@@ -187,9 +194,11 @@ export function UpstreamServersFields({ base = "", idSuffix = "", kind = "http" 
 					path={`${name}.${index}`}
 					index={index}
 					idSuffix={idSuffix}
+					onActiveChange={recheckMethod}
 					onRemove={() => {
 						remove(index);
 						afterRemove();
+						recheckMethod();
 					}}
 				/>
 			))}
@@ -199,7 +208,10 @@ export function UpstreamServersFields({ base = "", idSuffix = "", kind = "http" 
 					variant="outline"
 					size="sm"
 					className="self-start"
-					onClick={() => append(newServer())}
+					onClick={() => {
+						append(newServer());
+						recheckMethod();
+					}}
 				>
 					<PlusIcon data-icon="inline-start" aria-hidden="true" />
 					<T id="upstream.add-server" />

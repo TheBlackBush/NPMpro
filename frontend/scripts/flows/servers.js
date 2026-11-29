@@ -128,9 +128,6 @@ async function methodRules(page, api, dialog) {
 	await openMenu(page, dialog, 0);
 	await popover(page).getByRole("switch", { name: BACKUP_SWITCH }).click();
 	await closeMenu(page);
-	// the method's message goes only when the select is left again (it is not rechecked when the switch changes)
-	await dialog.locator("#npmproLbMethod").focus();
-	await page.keyboard.press("Tab");
 	await dialog.getByText(BACKUP_METHOD_ERROR).waitFor({ state: "detached" });
 	await saveWindow(page, "Proxy Host");
 	const row = await storedHost(api);
