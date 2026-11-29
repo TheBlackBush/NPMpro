@@ -73,6 +73,8 @@ describe("serversBlocked", () => {
 		assert.equal(serversBlocked(host({ forward_host: "cu_x" }), "http"), "custom");
 		assert.equal(serversBlocked(stream({ forwarding_port: "$server_port" }), "stream"), "server-port");
 		assert.equal(serversBlocked(stream({ forwarding_host: "cu_x" }), "stream"), "custom");
+		assert.equal(serversBlocked(host({ forward_host: "$up" }), "http"), "variable");
+		assert.equal(serversBlocked(stream({ forwarding_host: "$up" }), "stream"), "variable");
 		assert.equal(serversBlocked(host({ forward_scheme: "grpcs" }), "http"), null);
 		assert.equal(serversBlocked({ forward_host: "a" }, "http"), null);
 	});
@@ -93,6 +95,18 @@ describe("assertServerRules", () => {
 			rules(stream({ forwarding_port: "$server_port", npmpro_servers: extra }), "stream"),
 			refusal("error.upstream.server-port-variable"),
 		);
+	});
+	it("refuses extra servers and options for a first host with a variable", () => {
+		for (const [owner, kind] of [
+			[host({ forward_host: "$up", npmpro_servers: [srv("b.lan")] }), "http"],
+			[host({ forward_host: "$up", npmpro_lb_method: "least_conn" }), "http"],
+			[host({ forward_host: "a$up", npmpro_lb_weight: 2 }), "http"],
+			[stream({ forwarding_host: "$up", npmpro_servers: [srv("b.lan")] }), "stream"],
+		]) {
+			assert.throws(rules(owner, kind), refusal("error.upstream.variable-host"));
+		}
+		assert.doesNotThrow(rules(host({ forward_host: "$up" }), "http"));
+		assert.equal(upstreamBlock(host({ forward_host: "$up" }), "http"), null);
 	});
 	it("refuses a group option for an owner that cannot take one", () => {
 		assert.throws(
@@ -143,8 +157,17 @@ describe("assertServerRules", () => {
 			refusal("error.upstream.server-host"),
 		);
 	});
-	it("accepts names, addresses, variables and sockets", () => {
-		for (const value of ["b.lan", "10.0.0.2", "my_host-1.lan", "[fd00::1]", "$backend", "unix:/run/x.sock"]) {
+	it("refuses a $ in an extra server host for everyone", () => {
+		for (const value of ["$backend", "a$b.lan", "$"]) {
+			assert.throws(
+				rules(host({ npmpro_servers: [srv(value, 0)] }), "http"),
+				refusal("error.upstream.server-host"),
+				value,
+			);
+		}
+	});
+	it("accepts names, addresses and sockets", () => {
+		for (const value of ["b.lan", "10.0.0.2", "my_host-1.lan", "[fd00::1]", "unix:/run/x.sock"]) {
 			const port = value.startsWith("unix:") ? 0 : 80;
 			assert.doesNotThrow(rules(host({ npmpro_servers: [srv(value, port)] }), "http"), value);
 		}

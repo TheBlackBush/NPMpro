@@ -345,7 +345,7 @@ it("a limited user keeps a stored unix: server, cannot add another, and may chan
 			body({
 				npmpro_servers: [
 					{ host: "unix:/run/a.sock", port: 0 },
-					{ host: "$up", port: 8080 },
+					{ host: "b.lan", port: 8080 },
 				],
 			}),
 		),
@@ -365,7 +365,7 @@ it("a limited user keeps a stored unix: server, cannot add another, and may chan
 	assert.equal(added.body.error.message_i18n, "error.unix-upstream-admin-only");
 	const moved = await limited.put(`${URL}/${host.id}`, {
 		npmpro_servers: [
-			{ host: "$up", port: 9090 },
+			{ host: "b.lan", port: 9090 },
 			{ host: "unix:/run/a.sock", port: 0 },
 		],
 	});
