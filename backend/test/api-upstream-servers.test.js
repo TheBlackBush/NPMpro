@@ -331,3 +331,43 @@ it("keepLocationServers copies the servers and options of the stored location wi
 	assert.deepEqual(locations[2], { path: "/z" });
 	assert.deepEqual(locations[3], { path: "/y", npmpro_servers: [] });
 });
+
+it("a limited user keeps a stored unix: server, cannot add another, and may change a kept server's port (R8)", async () => {
+	const limited = await ctx.api.limited({
+		visibility: "all",
+		proxy_hosts: "manage",
+		access_lists: "view",
+		certificates: "view",
+	});
+	const host = await created(
+		await ctx.admin.post(
+			URL,
+			body({
+				npmpro_servers: [
+					{ host: "unix:/run/a.sock", port: 0 },
+					{ host: "$up", port: 8080 },
+				],
+			}),
+		),
+		"create",
+	);
+	const kept = await limited.put(`${URL}/${host.id}`, { npmpro_servers: host.npmpro_servers, advanced_config: "" });
+	assert.equal(kept.status, 200, kept.text);
+	const described = await limited.put(`${URL}/${host.id}`, {
+		npmpro_servers: host.npmpro_servers,
+		domain_names: host.domain_names,
+	});
+	assert.equal(described.status, 200, described.text);
+	const added = await limited.put(`${URL}/${host.id}`, {
+		npmpro_servers: [...host.npmpro_servers, { host: "unix:/run/b.sock", port: 0 }],
+	});
+	assert.equal(added.status, 400);
+	assert.equal(added.body.error.message_i18n, "error.unix-upstream-admin-only");
+	const moved = await limited.put(`${URL}/${host.id}`, {
+		npmpro_servers: [
+			{ host: "$up", port: 9090 },
+			{ host: "unix:/run/a.sock", port: 0 },
+		],
+	});
+	assert.equal(moved.status, 200, moved.text);
+});
