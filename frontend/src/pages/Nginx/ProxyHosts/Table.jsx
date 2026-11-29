@@ -46,13 +46,14 @@ export function useColumns() {
 				header: intl.formatMessage({ id: "column.destination" }),
 				cell: (info) => {
 					const more = moreServersLabel(info.row.original);
+					const moreText = more
+						? intl.formatMessage({ id: "upstream.more-servers" }, { count: more.count })
+						: "";
+					// "+2" is read as its words ("2 more servers")
 					const badge = more ? (
-						<Badge
-							variant="secondary"
-							className="ms-2"
-							title={intl.formatMessage({ id: "upstream.more-servers" }, { count: more.count })}
-						>
-							{more.text}
+						<Badge variant="secondary" className="ms-2" title={moreText}>
+							<span aria-hidden="true">{more.text}</span>
+							<span className="sr-only">{moreText}</span>
 						</Badge>
 					) : null;
 					if (info.row.original.forwardScheme === "path" || !info.getValue()) {
