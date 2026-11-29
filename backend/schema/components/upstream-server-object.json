@@ -1,0 +1,62 @@
+{
+	"type": "object",
+	"description": "An extra server of the upstream group, after the first one in forward_host and forward_port (forwarding_host and forwarding_port on a stream). Only values that differ from nginx's defaults are rendered.",
+	"additionalProperties": false,
+	"required": [
+		"host"
+	],
+	"properties": {
+		"host": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 253,
+			"pattern": "^(?:unix:/[^\\s;{}\"'\\\\#]+|[^\\s/;{}\"'\\\\#]+)$",
+			"example": "10.0.0.6",
+			"description": "Host name or IP address of the server, without a scheme, a path or a `cu_` name (the scheme and the path are the owner's). `unix:` sockets and request variables (`$`) are for administrators."
+		},
+		"port": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 65535,
+			"default": 0,
+			"example": 8080,
+			"description": "Port of the server, 0 for none (as forward_port)."
+		},
+		"weight": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 100,
+			"default": 1,
+			"example": 1,
+			"description": "Share of the requests (nginx weight), 1 to 100."
+		},
+		"max_fails": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 100,
+			"default": 1,
+			"example": 1,
+			"description": "Failed attempts within fail_timeout after which the server is taken out for fail_timeout; 0 turns the accounting off. Passive only: NPMpro sends no health probes."
+		},
+		"fail_timeout": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 3600,
+			"default": 10,
+			"example": 10,
+			"description": "Seconds: the window for max_fails and how long the server stays out."
+		},
+		"backup": {
+			"type": "boolean",
+			"default": false,
+			"example": false,
+			"description": "Gets requests only when every other server is unavailable. Not with the ip_hash, hash or random_two methods."
+		},
+		"down": {
+			"type": "boolean",
+			"default": false,
+			"example": false,
+			"description": "Marked unavailable: gets no requests."
+		}
+	}
+}

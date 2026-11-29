@@ -257,5 +257,6 @@ export {
 	assertUniqueLocations,
 	CONFIG_FIELDS,
 	isInsideWebroot,
+	locationKey,
 	sameConfig,
 };
