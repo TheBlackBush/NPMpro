@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
-import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
 import { applyChanges } from "src/modules/HookForm";
 import { hostRecheckOnScheme } from "src/modules/ProxyHostForms";
@@ -15,11 +14,14 @@ import {
 	proxyOptionRows,
 	X_FRAME_OPTIONS,
 } from "src/modules/ProxyOptions";
+import { lbResetByScheme, serversBlocked } from "src/modules/UpstreamServers";
 import { SelectField, TextField } from "./FormField";
 import { FormSection } from "./FormSection";
 import { useRecheckDependent } from "./HookForm";
+import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
 import { SwitchField } from "./SwitchField";
 import { SwitchList } from "./SwitchList";
+import { FirstServerNotes, firstServerNames } from "./UpstreamServersFields";
 
 // what a proxy option turns off or on, under the row's path (the option itself is set by register)
 function useApplyOption(base) {
@@ -40,10 +42,14 @@ function useApplyOption(base) {
  * @param {string} [props.className]  of the row (the host window passes its bottom margin)
  */
 export function ForwardFields({ base = "", idSuffix = "", className }) {
-	const { getValues } = useFormContext();
+	const { getValues, setValue } = useFormContext();
 	const field = (name) => optionField(base, name);
 	const id = (name) => optionId(name, idSuffix);
-	const scheme = useWatch({ name: field("forwardScheme") });
+	const [scheme, forwardHost, forwardPort] = useWatch({
+		name: [field("forwardScheme"), field("forwardHost"), field("forwardPort")],
+	});
+	const blocked = serversBlocked({ scheme, host: forwardHost, port: forwardPort }) !== null;
+	const optionError = useServerOptionError(firstServerNames(base));
 	const recheckHost = useRecheckDependent(field("forwardHost"));
 	const applyOption = useApplyOption(base);
 	const [resetNotice, setResetNotice] = useState(false);
@@ -51,54 +57,68 @@ export function ForwardFields({ base = "", idSuffix = "", className }) {
 
 	const onScheme = (event) => {
 		const next = event.target.value;
-		setResetNotice(getOptionsResetByScheme(base ? getValues(base) : getValues(), next).length > 0);
+		const owner = base ? getValues(base) : getValues();
+		setResetNotice(getOptionsResetByScheme(owner, next).length > 0);
 		applyOption("forwardScheme", next);
+		applyChanges(setValue, lbResetByScheme(owner, next), base);
 		// scheme is still the scheme before this change
 		if (hostRecheckOnScheme(scheme, next)) recheckHost();
 	};
 
 	return (
-		<div className={cn("grid items-start gap-3 sm:grid-cols-[8rem_1fr_7rem]", className)}>
-			<SelectField
-				name={field("forwardScheme")}
-				id={id("forwardScheme")}
-				label={<T id="host.forward-scheme" />}
-				required
-				hint={
-					resetNotice ? (
-						<span className="text-warning">
-							<T id="host.forward-scheme.options-reset" />
-						</span>
-					) : undefined
-				}
-				className="mb-0"
-				registerOptions={{ onChange: onScheme }}
-			>
-				{FORWARD_SCHEME_OPTIONS.map((option) => (
-					<option key={option.value} value={option.value}>
-						{option.label ?? intl.formatMessage({ id: option.labelId })}
-					</option>
-				))}
-			</SelectField>
-			<TextField
-				name={field("forwardHost")}
-				id={id("forwardHost")}
-				label={<T id="proxy-host.forward-host-path" />}
-				required={hostRequired}
-				hint={scheme === "path" ? <T id="host.forward-host.path-hint" /> : undefined}
-				className="mb-0"
-				type="text"
-				placeholder="example.com"
-			/>
-			<TextField
-				name={field("forwardPort")}
-				id={id("forwardPort")}
-				label={<T id="host.forward-port" />}
-				className="mb-0"
-				type="text"
-				inputMode="numeric"
-				placeholder={intl.formatMessage({ id: "form.example" }, { example: "8081" })}
-			/>
+		<div className={className}>
+			<div className="grid items-start gap-3 sm:grid-cols-[8rem_1fr_7rem_auto]">
+				<SelectField
+					name={field("forwardScheme")}
+					id={id("forwardScheme")}
+					label={<T id="host.forward-scheme" />}
+					required
+					hint={
+						resetNotice ? (
+							<span className="text-warning">
+								<T id="host.forward-scheme.options-reset" />
+							</span>
+						) : undefined
+					}
+					className="mb-0"
+					registerOptions={{ onChange: onScheme }}
+				>
+					{FORWARD_SCHEME_OPTIONS.map((option) => (
+						<option key={option.value} value={option.value}>
+							{option.label ?? intl.formatMessage({ id: option.labelId })}
+						</option>
+					))}
+				</SelectField>
+				<TextField
+					name={field("forwardHost")}
+					id={id("forwardHost")}
+					label={<T id="proxy-host.forward-host-path" />}
+					required={hostRequired}
+					hint={scheme === "path" ? <T id="host.forward-host.path-hint" /> : undefined}
+					className="mb-0"
+					type="text"
+					placeholder="example.com"
+				/>
+				<TextField
+					name={field("forwardPort")}
+					id={id("forwardPort")}
+					label={<T id="host.forward-port" />}
+					className="mb-0"
+					type="text"
+					inputMode="numeric"
+					placeholder={intl.formatMessage({ id: "form.example" }, { example: "8081" })}
+				/>
+				<div className="sm:mt-6">
+					{blocked ? null : (
+						<ServerOptionsMenu
+							names={firstServerNames(base)}
+							idSuffix={idSuffix || "host"}
+							invalid={Boolean(optionError)}
+						/>
+					)}
+				</div>
+			</div>
+			<FirstServerNotes base={base} blocked={blocked} error={optionError} />
 		</div>
 	);
 }

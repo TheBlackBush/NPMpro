@@ -62,6 +62,13 @@ it("names the enabled options a scheme change switches off (the notice under the
 	assert.deepEqual(getOptionsResetByScheme(values, "empty"), []);
 });
 
+it("names the servers a scheme change to path clears", () => {
+	const values = { npmproServers: [{ host: "b.lan" }] };
+	assert.deepEqual(getOptionsResetByScheme(values, "path"), ["npmproServers"]);
+	assert.deepEqual(getOptionsResetByScheme(values, "https"), []);
+	assert.deepEqual(getOptionsResetByScheme({ npmproServers: [] }, "path"), []);
+});
+
 // the switches as the proxy host window's Details tab had them on develop (ProxyHostModal.jsx, OptionSwitch)
 function developRows({ forwardScheme: scheme, npmproProxyRequestBuffering: requestBuffering }) {
 	const httpOnly = scheme !== "http" && scheme !== "https";
