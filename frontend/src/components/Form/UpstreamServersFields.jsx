@@ -22,6 +22,8 @@ import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
 // the columns of the forward row and of every server row (scheme, host, port, buttons): one fixed last column that
 // holds the menu and the remove button, so host and port line up in both
 export const SERVER_GRID = "grid items-start gap-3 sm:grid-cols-[8rem_1fr_7rem_4.5rem]";
+// the example in the host field of the forward row and of every server row: a name and an IP address
+export const HOST_EXAMPLE = "example.com, 192.168.1.10";
 // the badges and option errors of a server start under its host field (past the scheme column and the gap)
 const NOTES_INDENT = "flex flex-col gap-1 sm:ps-[calc(8rem+0.75rem)]";
 
@@ -105,7 +107,7 @@ function ServerRow({ path, index, idSuffix, onRemove, onActiveChange }) {
 					}
 					className="mb-0"
 					type="text"
-					placeholder="example.com"
+					placeholder={intl.formatMessage({ id: "form.example" }, { example: HOST_EXAMPLE })}
 				/>
 				<TextField
 					name={`${path}.port`}
