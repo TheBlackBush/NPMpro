@@ -3,6 +3,7 @@ import { getDirectory, useStreams } from "src/hooks";
 import { showStreamModal } from "src/modals";
 import { labelSearchText } from "src/modules/HostSearch";
 import { HOST_TYPES } from "src/modules/HostTypes";
+import { serversSearchText } from "src/modules/UpstreamServers";
 import Table, { useColumns } from "./Table";
 
 export const streamList = {
@@ -16,7 +17,7 @@ export const streamList = {
 	remove: deleteStream,
 	showModal: showStreamModal,
 	searchText: (item) =>
-		`${item.incomingPort} ${item.forwardingHost}:${item.forwardingPort} ${labelSearchText(item)} ${getDirectory(item) ?? ""}`,
+		`${item.incomingPort} ${item.forwardingHost}:${item.forwardingPort} ${serversSearchText(item)} ${labelSearchText(item)} ${getDirectory(item) ?? ""}`,
 	deleteSubject: (stream) =>
 		stream
 			? `${stream.incomingPort} → ${stream.forwardingHost}${stream.forwardingPort ? `:${stream.forwardingPort}` : ""}`
