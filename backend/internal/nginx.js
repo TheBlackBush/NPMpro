@@ -451,6 +451,8 @@ const internalNginx = {
 
 		if (host.locations) host.locations = await internalNginx.renderLocations(host);
 
+		if (host_type === "stream") host.npmpro_upstream_block = upstreamBlock(host, "stream");
+
 		const config_text = await utils.renderTemplate(`${host_type}.conf`, host);
 
 		// the beautifier switch of the render's env (advanced.config_beautifier, also inside a runtime save)

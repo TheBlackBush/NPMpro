@@ -1154,6 +1154,62 @@ it("writes a UDP stream without TCP options and its upstream with the proxy_pass
 	assert.doesNotMatch(config, /deferred|so_keepalive|\sssl\s/u);
 });
 
+it("renders the server group of a TCP stream with least_conn and of a UDP stream with hash", async () => {
+	const tcp = await created(
+		await ctx.admin.post("/nginx/streams", {
+			incoming_port: "9810",
+			forwarding_host: "10.0.7.1",
+			forwarding_port: "80",
+			tcp_forwarding: true,
+			npmpro_lb_method: "least_conn",
+			npmpro_servers: [{ host: "10.0.7.2", port: 80, weight: 2 }],
+		}),
+		"tcp group",
+	);
+	const config = await read(`data/nginx/stream/${tcp.id}.conf`);
+	assert.match(
+		config,
+		new RegExp(
+			`upstream stream_upstream_${tcp.id} \\{\\s+zone stream_upstream_${tcp.id} 128k;\\s+least_conn;\\s+server 10\\.0\\.7\\.1:80 resolve;\\s+server 10\\.0\\.7\\.2:80 weight=2 resolve;\\s+\\}`,
+			"u",
+		),
+	);
+	assert.match(config, new RegExp(`proxy_pass stream_upstream_${tcp.id};`, "u"));
+
+	const udp = await created(
+		await ctx.admin.post("/nginx/streams", {
+			incoming_port: "9811",
+			forwarding_host: "10.0.7.3",
+			forwarding_port: "53",
+			udp_forwarding: true,
+			tcp_forwarding: false,
+			npmpro_lb_method: "hash",
+			npmpro_servers: [{ host: "10.0.7.4", port: 53 }],
+		}),
+		"udp group",
+	);
+	const udpConfig = await read(`data/nginx/stream/${udp.id}.conf`);
+	assert.ok(udpConfig.includes("hash $remote_addr consistent;"));
+	assert.ok(udpConfig.includes("listen 0.0.0.0:9811 udp reuseport;"));
+	assert.match(udpConfig, new RegExp(`proxy_pass stream_upstream_${udp.id};`, "u"));
+});
+
+it("renders random two least_conn for a stream group", async () => {
+	const stream = await created(
+		await ctx.admin.post("/nginx/streams", {
+			incoming_port: "9812",
+			tcp_forwarding: true,
+			forwarding_host: "10.0.7.5",
+			forwarding_port: "80",
+			npmpro_lb_method: "random_two",
+			npmpro_servers: [{ host: "10.0.7.6", port: 80 }],
+		}),
+		"random group",
+	);
+	const config = await read(`data/nginx/stream/${stream.id}.conf`);
+	assert.ok(config.includes("random two least_conn;"));
+});
+
 const limitedManager = () =>
 	ctx.api.limited({ visibility: "user", proxy_hosts: "manage", access_lists: "view", certificates: "view" });
 
