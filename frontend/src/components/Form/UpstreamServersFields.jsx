@@ -22,6 +22,9 @@ import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
 // the columns of the forward row and of every server row (scheme, host, port, buttons): one fixed last column that
 // holds the menu and the remove button, so host and port line up in both
 export const SERVER_GRID = "grid items-start gap-3 sm:grid-cols-[8rem_1fr_7rem_4.5rem]";
+// a server row's field: its label only for screen readers from sm up (the forward row's labels name the columns),
+// taken out of the flow so the input sits level with the row's buttons
+const ROW_FIELD = "mb-0 sm:[&>[data-slot=field-label]]:sr-only";
 // the example in the host field of the forward row and of every server row: a name and an IP address
 export const HOST_EXAMPLE = "example.com, 192.168.1.10";
 // the badges and option errors of a server start under its host field (past the scheme column and the gap)
@@ -100,24 +103,16 @@ function ServerRow({ path, index, idSuffix, onRemove, onActiveChange }) {
 				<TextField
 					name={`${path}.host`}
 					id={`serverHost-${suffix}`}
-					label={
-						<span className="sm:sr-only">
-							<T id="upstream.server-host" />
-						</span>
-					}
-					className="mb-0"
+					label={<T id="upstream.server-host" />}
+					className={ROW_FIELD}
 					type="text"
 					placeholder={intl.formatMessage({ id: "form.example" }, { example: HOST_EXAMPLE })}
 				/>
 				<TextField
 					name={`${path}.port`}
 					id={`serverPort-${suffix}`}
-					label={
-						<span className="sm:sr-only">
-							<T id="host.forward-port" />
-						</span>
-					}
-					className="mb-0"
+					label={<T id="host.forward-port" />}
+					className={ROW_FIELD}
 					type="text"
 					inputMode="numeric"
 					placeholder={intl.formatMessage({ id: "form.example" }, { example: "8081" })}

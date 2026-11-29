@@ -109,7 +109,11 @@ export function ForwardFields({ base = "", idSuffix = "", className }) {
 					inputMode="numeric"
 					placeholder={intl.formatMessage({ id: "form.example" }, { example: "8081" })}
 				/>
-				<div className="sm:mt-6">
+				<div className="flex flex-col gap-2">
+					{/* as high as a field label and its gap, so the button sits level with the inputs */}
+					<span aria-hidden="true" className="invisible hidden text-sm leading-none sm:block">
+						.
+					</span>
 					{blocked ? null : (
 						<ServerOptionsMenu
 							names={firstServerNames(base)}
