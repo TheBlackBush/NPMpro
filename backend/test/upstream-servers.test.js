@@ -245,6 +245,33 @@ describe("assertServerRules", () => {
 			refusal("error.upstream.duplicate-server", { server: "a.lan" }),
 		);
 	});
+	it("compares a first host with a path on its host part", () => {
+		assert.throws(
+			rules(
+				host({ forward_host: "App.lan/api", forward_port: 8080, npmpro_servers: [srv("app.lan", 8080)] }),
+				"http",
+			),
+			refusal("error.upstream.duplicate-server", { server: "app.lan:8080" }),
+		);
+		assert.doesNotThrow(
+			rules(
+				host({ forward_host: "app.lan/api", forward_port: 8080, npmpro_servers: [srv("app.lan", 8081)] }),
+				"http",
+			),
+		);
+		// a socket keeps its slashes; port 0 and the port the scheme implies stay different (R15)
+		assert.doesNotThrow(
+			rules(
+				host({
+					forward_host: "unix:/run/a.sock",
+					forward_port: 0,
+					npmpro_servers: [srv("unix:/run/b.sock", 0)],
+				}),
+				"http",
+			),
+		);
+		assert.doesNotThrow(rules(host({ forward_port: 0, npmpro_servers: [srv("a.lan", 80)] }), "http"));
+	});
 });
 
 describe("upstreamBlock", () => {
