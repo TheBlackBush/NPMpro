@@ -6,7 +6,7 @@ NPMpro can spread the requests of a proxy host or a custom location over several
 
 Under the forward row of a proxy host (Details tab) or of a custom location, **Add server** adds another server. Each server row has a host, a port, an options button and a remove button.
 
-- The **Method** select appears as soon as there are two or more servers. Its default is round robin.
+- The **Method** select appears as soon as there are two or more servers. Its default is round robin. Removing the last extra server sets the method back to round robin.
 - Each server's options button opens **Server options**: **Weight**, **Max fails**, **Fail timeout** (seconds), **Backup** and **Down**. Options that differ from the defaults show as small badges on the row, such as "weight 3" or "backup", so you can see the setup without opening each server.
 - With the **Hash** method, a **Hash key** select appears: **Client address**, **Request URI** or **Host name**.
 - View-only users see the servers, the method and the badges, but cannot change them.
@@ -38,7 +38,7 @@ Servers are taken out after failed requests (max fails within the fail timeout) 
 ## Requests and retries
 
 - Every server uses the host's scheme and path, so `https://` servers are all reached over HTTPS and a custom location's path goes to each server.
-- A request that cannot connect to a server, or times out, goes to the next server. An error answer (a 5xx) from a server is passed on to the visitor as it is.
+- A request that cannot connect to a server, or times out, goes to the next server. A POST, PATCH or LOCK request that already reached a server is not sent again, also after a timeout: it gets the error. An error answer (a 5xx) from a server is passed on to the visitor as it is.
 - SNI is the visitor's host name, for HTTPS upstreams, as it was before. Certificates of HTTPS upstreams are not verified, as before, so a self-signed certificate works.
 - **Disable Request Buffering** (see Hosts in [Usage](Usage)) sends the request body as it arrives. A body that has already started to go to one server cannot be sent again to another, so a failed request is not retried on a second server. Keep buffering on unless you stream or upload big files.
 
@@ -57,7 +57,7 @@ A proxy host or a custom location cannot have extra servers when:
 - its forward host is a `cu_` name (use your own upstream block instead, see below);
 - its forward host holds a variable (`$`), because nginx does not expand variables in a server group.
 
-Such a host keeps its one server. The first server's own options must also stay at their defaults, and the method must stay round robin, while the host cannot take servers. Switching the scheme to `path` or `empty` in the form clears the extra servers and resets the method and the options.
+Such a host keeps its one server. The first server's own options must also stay at their defaults, and the method must stay round robin, while the host cannot take servers. Switching the scheme to `path` or `empty` in the form clears the extra servers and resets the method and the options. A `cu_` name or a `$` typed into the forward host clears nothing: the form shows what to remove, and while a first-server option still differs from its default, the options button offers **Set back to defaults**.
 
 ## Hosts that already exist
 
