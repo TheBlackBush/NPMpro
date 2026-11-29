@@ -1,0 +1,246 @@
+import { PlusIcon, XIcon } from "lucide-react";
+import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
+import { DESTRUCTIVE_TEXT } from "src/components/Button";
+import { Badge } from "src/components/ui/badge";
+import { Button } from "src/components/ui/button";
+import { intl, T } from "src/locale";
+import { optionField } from "src/modules/ProxyOptions";
+import {
+	HASH_KEYS,
+	HTTP_METHODS,
+	MAX_EXTRA_SERVERS,
+	newServer,
+	STREAM_METHODS,
+	serverBadges,
+	serversBlocked,
+} from "src/modules/UpstreamServers";
+import { FieldMessage } from "./FieldMessage";
+import { SelectField, TextField } from "./FormField";
+import { useListRecheck, useReadOnly } from "./HookForm";
+import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
+
+// the form paths of one server's options: the first server's on the owner, a row's inside the list
+export const firstServerNames = (base) => ({
+	weight: optionField(base, "npmproLbWeight"),
+	maxFails: optionField(base, "npmproLbMaxFails"),
+	failTimeout: optionField(base, "npmproLbFailTimeout"),
+	backup: optionField(base, "npmproLbBackup"),
+	down: optionField(base, "npmproLbDown"),
+});
+
+const rowNames = (path) => ({
+	weight: `${path}.weight`,
+	maxFails: `${path}.maxFails`,
+	failTimeout: `${path}.failTimeout`,
+	backup: `${path}.backup`,
+	down: `${path}.down`,
+});
+
+/**
+ * The small labels of a server whose options differ from the defaults
+ *
+ * @param {Object} props
+ * @param {Object} props.server  the server's current values (weight, maxFails, failTimeout, backup, down)
+ */
+export function ServerBadges({ server }) {
+	const badges = serverBadges(server);
+	if (badges.length === 0) return null;
+	return (
+		<div className="flex flex-wrap gap-1.5">
+			{badges.map((badge) => (
+				<Badge key={badge.id} variant="secondary">
+					<T id={badge.id} data={badge.values} />
+				</Badge>
+			))}
+		</div>
+	);
+}
+
+/**
+ * The badges of the first server (not while the owner is blocked) and its option error, under the forward row
+ *
+ * @param {Object}  props
+ * @param {string}  [props.base]    the owner's path ("locations.2"), "" for the host
+ * @param {boolean} props.blocked   the owner takes no servers: no badges
+ * @param {string|null} props.error useServerOptionError of the first server
+ */
+export function FirstServerNotes({ base = "", blocked, error }) {
+	const names = firstServerNames(base);
+	const [weight, maxFails, failTimeout, backup, down] = useWatch({
+		name: [names.weight, names.maxFails, names.failTimeout, names.backup, names.down],
+	});
+	return (
+		<>
+			{blocked ? null : <ServerBadges server={{ weight, maxFails, failTimeout, backup, down }} />}
+			{error ? <FieldMessage>{error}</FieldMessage> : null}
+		</>
+	);
+}
+
+function ServerRow({ path, index, idSuffix, onRemove }) {
+	const readOnly = useReadOnly();
+	const names = rowNames(path);
+	const server = useWatch({ name: path });
+	const optionError = useServerOptionError(names);
+	const suffix = `${idSuffix ? `${idSuffix}-` : ""}${index}`;
+	return (
+		<div className="flex flex-col gap-1 max-sm:rounded-lg max-sm:border max-sm:p-3">
+			<div className="grid items-start gap-3 sm:grid-cols-[8rem_1fr_7rem_auto]">
+				<div className="hidden sm:block" aria-hidden="true" />
+				<TextField
+					name={`${path}.host`}
+					id={`serverHost-${suffix}`}
+					label={
+						<span className="sm:sr-only">
+							<T id="upstream.server-host" />
+						</span>
+					}
+					className="mb-0"
+					type="text"
+					placeholder="example.com"
+				/>
+				<TextField
+					name={`${path}.port`}
+					id={`serverPort-${suffix}`}
+					label={
+						<span className="sm:sr-only">
+							<T id="host.forward-port" />
+						</span>
+					}
+					className="mb-0"
+					type="text"
+					inputMode="numeric"
+					placeholder={intl.formatMessage({ id: "form.example" }, { example: "8081" })}
+				/>
+				<div className={"flex gap-1"}>
+					<ServerOptionsMenu names={names} idSuffix={suffix} invalid={Boolean(optionError)} />
+					{readOnly ? null : (
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon"
+							className={DESTRUCTIVE_TEXT}
+							aria-label={intl.formatMessage({ id: "upstream.remove-server" })}
+							title={intl.formatMessage({ id: "upstream.remove-server" })}
+							onClick={onRemove}
+						>
+							<XIcon aria-hidden="true" />
+						</Button>
+					)}
+				</div>
+			</div>
+			<div className="flex flex-col gap-1 sm:ps-[calc(8rem+0.75rem)]">
+				{server ? <ServerBadges server={server} /> : null}
+				{optionError ? <FieldMessage>{optionError}</FieldMessage> : null}
+			</div>
+		</div>
+	);
+}
+
+/**
+ * The extra servers of a proxy host or location (the first server stays in the forward row) and, with one or more,
+ * the balancing method, the hash key and the passive health note. Add server is hidden when the owner cannot take
+ * servers (serversBlocked), in a view-only window and at the limit.
+ *
+ * @param {Object} props
+ * @param {string} [props.base]      the owner's path ("locations.2"), "" for the host
+ * @param {string} [props.idSuffix]  the owner's key, "" for the host
+ * @param {"http"|"stream"} [props.kind]
+ */
+export function UpstreamServersFields({ base = "", idSuffix = "", kind = "http" }) {
+	const { getValues, setValue } = useFormContext();
+	const readOnly = useReadOnly();
+	const name = optionField(base, "npmproServers");
+	const { fields, append, remove } = useFieldArray({ name });
+	const { afterRemove } = useListRecheck(name);
+	const hostName = kind === "stream" ? "forwardingHost" : "forwardHost";
+	const portName = kind === "stream" ? "forwardingPort" : "forwardPort";
+	const [scheme, host, port, method] = useWatch({
+		name: [
+			optionField(base, "forwardScheme"),
+			optionField(base, hostName),
+			optionField(base, portName),
+			optionField(base, "npmproLbMethod"),
+		],
+	});
+	const blocked = serversBlocked({ scheme, host, port }, kind) !== null;
+	const methods = kind === "stream" ? STREAM_METHODS : HTTP_METHODS;
+	const canAdd = !(blocked || readOnly || fields.length >= MAX_EXTRA_SERVERS);
+	const id = (field) => (idSuffix ? `${field}-${idSuffix}` : field);
+
+	// a blocked owner shows the method only to take back one it cannot keep
+	const showMethod = fields.length > 0 || (blocked && method !== "round_robin");
+	if (fields.length === 0 && !canAdd && !showMethod) return null;
+	return (
+		<div className="mb-3 flex flex-col gap-3">
+			{fields.map((field, index) => (
+				<ServerRow
+					key={field.id}
+					path={`${name}.${index}`}
+					index={index}
+					idSuffix={idSuffix}
+					onRemove={() => {
+						remove(index);
+						afterRemove();
+					}}
+				/>
+			))}
+			{canAdd ? (
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className="self-start"
+					onClick={() => append(newServer())}
+				>
+					<PlusIcon data-icon="inline-start" aria-hidden="true" />
+					<T id="upstream.add-server" />
+				</Button>
+			) : null}
+			{showMethod ? (
+				<div className="grid items-start gap-3 sm:grid-cols-2">
+					<SelectField
+						name={optionField(base, "npmproLbMethod")}
+						id={id("npmproLbMethod")}
+						label={<T id="upstream.method" />}
+						className="mb-0"
+						registerOptions={{
+							onChange: (event) => {
+								// the hash key has a value as soon as the method needs one
+								const keyName = optionField(base, "npmproLbHashKey");
+								if (event.target.value === "hash" && kind === "http" && !getValues(keyName)) {
+									setValue(keyName, "$remote_addr", { shouldDirty: true });
+								}
+							},
+						}}
+					>
+						{methods.map((entry) => (
+							<option key={entry.value} value={entry.value}>
+								{intl.formatMessage({ id: entry.labelId })}
+							</option>
+						))}
+					</SelectField>
+					{kind === "http" && method === "hash" ? (
+						<SelectField
+							name={optionField(base, "npmproLbHashKey")}
+							id={id("npmproLbHashKey")}
+							label={<T id="upstream.hash-key" />}
+							className="mb-0"
+						>
+							{HASH_KEYS.map((entry) => (
+								<option key={entry.value} value={entry.value}>
+									{intl.formatMessage({ id: entry.labelId })}
+								</option>
+							))}
+						</SelectField>
+					) : null}
+				</div>
+			) : null}
+			{fields.length > 0 && !blocked ? (
+				<p className="text-muted-foreground text-xs">
+					<T id="upstream.passive-health" />
+				</p>
+			) : null}
+		</div>
+	);
+}

@@ -17,6 +17,7 @@ import {
 import { tagsError } from "./HostTags.js";
 import { htmlName, PLACE_FIELDS, placeDefaults, placeErrors, placePayload } from "./LandingPageForms.js";
 import { hasOwnUpstream } from "./ProxyOptions.js";
+import { clonedServers, LB_FIELDS, lbDefaults, lbPayload, serverErrors } from "./UpstreamServers.js";
 
 // the backend's rules (schema/components/proxy-host-object.json, lib/host-config-guard.js)
 const PATH = /^\S{1,255}$/u;
@@ -71,6 +72,7 @@ export const newLocation = (location = {}) => ({
 	npmproAuthRequest: "global",
 	npmproAuthRequestUpstream: "",
 	npmproAccessListType: "global",
+	...lbDefaults(),
 	...location,
 });
 
@@ -196,6 +198,7 @@ export function locationErrors(rules, rows, savedRows = []) {
 		if (port !== "" && port !== "0" && !(PORT.test(port) && Number(port) >= 1 && Number(port) <= 65535)) {
 			error.forwardPort = rules.message("error.number-range", { min: 1, max: 65535 });
 		}
+		Object.assign(error, serverErrors(rules, row));
 		if (hasOwnUpstream(row.npmproAuthRequest) && row.npmproAuthRequestUpstream) {
 			const upstream = rules.validateUpstreamUrl()(row.npmproAuthRequestUpstream);
 			if (upstream) error.npmproAuthRequestUpstream = upstream;
@@ -207,6 +210,12 @@ export function locationErrors(rules, rows, savedRows = []) {
 	});
 	return errors.some(Boolean) ? errors : undefined;
 }
+
+// the balancing fields of a host or location; a clone by a non-admin drops the servers only an admin may keep
+const clonedLb = (owner, dropAdminOnly) => {
+	const values = lbDefaults(owner);
+	return { ...values, npmproServers: clonedServers(values.npmproServers, { dropAdminOnly }) };
+};
 
 /**
  * The starting values of a proxy host in the window's order. A clone starts without domain names (the backend refuses
@@ -228,6 +237,7 @@ export function proxyHostDefaults(data, { isClone = false, isAdmin = false } = {
 		forwardScheme: data.forwardScheme,
 		forwardHost: clonedPath(data.forwardScheme, data.forwardHost),
 		forwardPort: portText(data.forwardPort),
+		...clonedLb(data, dropConfig),
 		npmproNoindex: data.npmproNoindex,
 		npmproCrowdsecAppsec: data.npmproCrowdsecAppsec,
 		npmproProxyRequestBuffering: data.npmproProxyRequestBuffering,
@@ -246,6 +256,7 @@ export function proxyHostDefaults(data, { isClone = false, isAdmin = false } = {
 				...(dropConfig ? { advancedConfig: "" } : {}),
 				forwardHost: clonedPath(location.forwardScheme, location.forwardHost),
 				forwardPort: portText(location.forwardPort),
+				...clonedLb(location, dropConfig),
 				npmproAccessListIds: accessLists.map((accessList) => accessList.id),
 			}),
 		),
@@ -279,6 +290,7 @@ export const PROXY_HOST_TABS = Object.freeze([
 			"forwardScheme",
 			"forwardHost",
 			"forwardPort",
+			...LB_FIELDS,
 			"npmproDirectory",
 			"npmproTags",
 			"npmproNoindex",
@@ -328,6 +340,7 @@ export const proxyHostValidate = (rules, { savedLocations = [] } = {}) =>
 			if (values.npmproAccessListType === "custom" && !(values.npmproAccessListIds?.length > 0)) {
 				errors.npmproAccessListIds = rules.message("error.required");
 			}
+			Object.assign(errors, serverErrors(rules, values));
 			Object.assign(errors, placeErrors(rules, "proxyHost", values));
 			const rows = locationErrors(rules, values.locations, savedLocations);
 			return rows ? mergeErrors(errors, { locations: rows }) : errors;
@@ -345,5 +358,10 @@ export const proxyHostPayload = (values) => ({
 	...placePayload("proxyHost", requestValues(values)),
 	npmproAccessListIds: values.npmproAccessListType === "public" ? [] : values.npmproAccessListIds,
 	forwardPort: Number(values.forwardPort) || 0,
-	locations: values.locations.map((location) => ({ ...location, forwardPort: Number(location.forwardPort) || 0 })),
+	...lbPayload(values),
+	locations: values.locations.map((location) => ({
+		...location,
+		forwardPort: Number(location.forwardPort) || 0,
+		...lbPayload(location),
+	})),
 });

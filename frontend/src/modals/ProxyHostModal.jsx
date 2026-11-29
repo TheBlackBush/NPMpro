@@ -20,6 +20,7 @@ import {
 	TabPane,
 	TagsField,
 	TextField,
+	UpstreamServersFields,
 } from "src/components";
 import { useAccessLists, useProxyHost, useSetProxyHost } from "src/hooks";
 import { intl, T } from "src/locale";
@@ -41,6 +42,13 @@ import { createHostEditorModal } from "./HostEditorModal";
 const FIELD_LABELS = {
 	locations: "column.custom-locations",
 	npmproAccessListIds: "proxy-host.global-access-lists",
+	// the server rows and the options of the first server (their fields sit in a popover, closed)
+	npmproServers: "upstream.server-host",
+	npmproLbMethod: "upstream.method",
+	npmproLbHashKey: "upstream.hash-key",
+	npmproLbWeight: "upstream.server-options",
+	npmproLbMaxFails: "upstream.server-options",
+	npmproLbFailTimeout: "upstream.server-options",
 };
 
 // the "*" of the Custom locations tab: a location with a path. Its own watch, so typing in a location row re-renders
@@ -88,6 +96,7 @@ function ProxyHostFields({ isAdmin, hostId }) {
 						placeholder={intl.formatMessage({ id: "host.description.placeholder" })}
 					/>
 					<ForwardFields className="mb-3" />
+					<UpstreamServersFields />
 					<div className="mb-3 grid items-start gap-3 sm:grid-cols-2">
 						<DirectoryField className="mb-0" labelId="proxy-host.directory" />
 						<TagsField className="mb-0" />
