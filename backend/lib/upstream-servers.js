@@ -25,7 +25,7 @@ const BRACKETED_RE = /^\[(?<inner>.*)\]$/u;
 const UNIX_RE = /^\s*unix:/iu;
 const NAME_HOST_RE = /^[A-Za-z0-9._-]+$/u;
 const IPV6_HOST_RE = /^\[[0-9A-Fa-f:.]+\]$/u;
-const UNIX_PATH_RE = /^unix:\/[^\s;{}#'"\\]*$/u;
+const UNIX_PATH_RE = /^unix:\/[^\s;{}#'"\\$]*$/u;
 
 const BLOCKED = {
 	scheme: ["Extra servers need the http, https, grpc or grpcs scheme.", "error.upstream.not-for-scheme"],

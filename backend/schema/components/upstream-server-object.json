@@ -10,9 +10,9 @@
 			"type": "string",
 			"minLength": 1,
 			"maxLength": 253,
-			"pattern": "^(?:unix:/[^\\s;{}\"'\\\\#]+|[^\\s/;{}\"'\\\\#]+)$",
+			"pattern": "^(?:unix:/[^\\s;{}\"'\\\\#$]+|[^\\s/;{}\"'\\\\#$]+)$",
 			"example": "10.0.0.6",
-			"description": "Host name or IP address of the server, without a scheme, a path or a `cu_` name (the scheme and the path are the owner's). `unix:` sockets and request variables (`$`) are for administrators."
+			"description": "Host name or IP address of the server, without a scheme, a path or a `cu_` name (the scheme and the path are the owner's). No request variable (`$`): a name, an IPv4 address, a bracketed IPv6 address or `unix:/path`; `unix:` sockets are for administrators."
 		},
 		"port": {
 			"type": "integer",
