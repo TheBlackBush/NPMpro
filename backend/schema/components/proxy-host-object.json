@@ -9,6 +9,14 @@
 		"domain_names",
 		"forward_host",
 		"forward_port",
+		"npmpro_servers",
+		"npmpro_lb_method",
+		"npmpro_lb_hash_key",
+		"npmpro_lb_weight",
+		"npmpro_lb_max_fails",
+		"npmpro_lb_fail_timeout",
+		"npmpro_lb_backup",
+		"npmpro_lb_down",
 		"npmpro_access_list_type",
 		"certificate_id",
 		"ssl_forced",
@@ -74,6 +82,76 @@
 			"default": 0,
 			"example": 8080,
 			"description": "Port of the upstream server, 0 to 65535. With the `path` scheme a value above 0 hands PHP files to the PHP-FPM socket of that number; 0 serves files only."
+		},
+		"npmpro_servers": {
+			"type": "array",
+			"maxItems": 31,
+			"items": {
+				"$ref": "./upstream-server-object.json"
+			},
+			"default": [],
+			"description": "The extra servers of the upstream group, in order, after the first one in forward_host and forward_port. Omitted on update: the stored ones stay. Not for the path or empty scheme or a cu_ host."
+		},
+		"npmpro_lb_method": {
+			"type": "string",
+			"enum": [
+				"round_robin",
+				"least_conn",
+				"ip_hash",
+				"hash",
+				"random_two"
+			],
+			"default": "round_robin",
+			"example": "round_robin",
+			"description": "How the requests are shared: `round_robin` by weight, `least_conn` to the server with the fewest active connections, `ip_hash` by client address, `hash` by the key in npmpro_lb_hash_key, `random_two` picks two at random and takes the one with fewer connections. `ip_hash`, `hash` and `random_two` take no backup server."
+		},
+		"npmpro_lb_hash_key": {
+			"type": "string",
+			"enum": [
+				"",
+				"$remote_addr",
+				"$request_uri",
+				"$http_host"
+			],
+			"default": "",
+			"example": "",
+			"description": "The key of the hash method; ignored and stored empty for the other methods."
+		},
+		"npmpro_lb_weight": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 100,
+			"default": 1,
+			"example": 1,
+			"description": "The first server's own share of the requests (nginx weight), 1 to 100."
+		},
+		"npmpro_lb_max_fails": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 100,
+			"default": 1,
+			"example": 1,
+			"description": "The first server's own failed attempts within fail_timeout after which it is taken out for fail_timeout; 0 turns the accounting off. Passive only: NPMpro sends no health probes."
+		},
+		"npmpro_lb_fail_timeout": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 3600,
+			"default": 10,
+			"example": 10,
+			"description": "The first server's own fail timeout in seconds: the window for max_fails and how long it stays out."
+		},
+		"npmpro_lb_backup": {
+			"type": "boolean",
+			"default": false,
+			"example": false,
+			"description": "The first server's own backup flag: it gets requests only when every other server is unavailable. Not with the ip_hash, hash or random_two methods."
+		},
+		"npmpro_lb_down": {
+			"type": "boolean",
+			"default": false,
+			"example": false,
+			"description": "The first server's own down flag: marked unavailable, it gets no requests."
 		},
 		"npmpro_access_list_ids": {
 			"$ref": "../common.json#/properties/npmpro_access_list_ids"
@@ -306,6 +384,31 @@
 					"forward_port": {
 						"$ref": "#/properties/forward_port",
 						"description": "Upstream port of the location, with the same rules as the host's forward_port."
+					},
+					"npmpro_servers": {
+						"$ref": "#/properties/npmpro_servers",
+						"description": "The extra servers of the location's upstream group, in order. Omitted: the stored ones of the location with the same type and path stay. Not for the path or empty scheme or a cu_ host."
+					},
+					"npmpro_lb_method": {
+						"$ref": "#/properties/npmpro_lb_method"
+					},
+					"npmpro_lb_hash_key": {
+						"$ref": "#/properties/npmpro_lb_hash_key"
+					},
+					"npmpro_lb_weight": {
+						"$ref": "#/properties/npmpro_lb_weight"
+					},
+					"npmpro_lb_max_fails": {
+						"$ref": "#/properties/npmpro_lb_max_fails"
+					},
+					"npmpro_lb_fail_timeout": {
+						"$ref": "#/properties/npmpro_lb_fail_timeout"
+					},
+					"npmpro_lb_backup": {
+						"$ref": "#/properties/npmpro_lb_backup"
+					},
+					"npmpro_lb_down": {
+						"$ref": "#/properties/npmpro_lb_down"
 					},
 					"npmpro_noindex": {
 						"$ref": "#/properties/npmpro_noindex"
