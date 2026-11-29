@@ -18,6 +18,7 @@ import { FormField, TextField } from "./FormField";
 import { FormSection } from "./FormSection";
 import { useListRecheck, useReadOnly, useRecheckDependent } from "./HookForm";
 import { ForwardFields, ProxyOptionsFields } from "./ProxyOptionsFields";
+import { UpstreamServersFields } from "./UpstreamServersFields";
 
 // the nginx location modifiers; the empty one is a plain prefix match
 const LOCATION_TYPES = ["", "@", "= ", "~ ", "~* ", "^~ "].map((value) => ({ value, label: value.trim() || "\u00a0" }));
@@ -156,6 +157,7 @@ function LocationRow({
 						</NoticeAlert>
 					) : null}
 					<ForwardFields base={base} idSuffix={rowKey} />
+					<UpstreamServersFields base={base} idSuffix={rowKey} />
 					<ProxyOptionsFields base={base} idSuffix={rowKey} />
 					{locationAuthNotice(hostAuthRequest, row) ? (
 						<NoticeAlert role="status">
