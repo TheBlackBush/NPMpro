@@ -145,6 +145,12 @@
 	},
 	{
 		"type": "index",
+		"name": "npmpro_stream_server_owner_position",
+		"table": "npmpro_stream_server",
+		"sql": "CREATE UNIQUE INDEX `npmpro_stream_server_owner_position` on `npmpro_stream_server` (`stream_id`, `position`)"
+	},
+	{
+		"type": "index",
 		"name": "npmpro_user_oidc_identity",
 		"table": "user",
 		"sql": "CREATE UNIQUE INDEX `npmpro_user_oidc_identity` on `user` (`npmpro_oidc_issuer`, `npmpro_oidc_subject`)"
@@ -379,6 +385,12 @@
 	},
 	{
 		"type": "table",
+		"name": "npmpro_stream_server",
+		"table": "npmpro_stream_server",
+		"sql": "CREATE TABLE `npmpro_stream_server` (`id` integer not null primary key autoincrement, `stream_id` integer not null, `position` integer not null default '0', `host` varchar(255) not null, `port` integer not null default '0', `weight` integer not null default '1', `max_fails` integer not null default '1', `fail_timeout` integer not null default '10', `backup` boolean not null default '0', `down` boolean not null default '0', foreign key(`stream_id`) references `stream`(`id`) on delete CASCADE)"
+	},
+	{
+		"type": "table",
 		"name": "npmpro_webhook",
 		"table": "npmpro_webhook",
 		"sql": "CREATE TABLE `npmpro_webhook` (`id` integer not null primary key autoincrement, `created_on` datetime not null, `modified_on` datetime not null, `name` varchar(100) not null, `url` text not null, `url_hint` varchar(253) not null, `secret` text not null, `previous_secret` text null, `previous_secret_until` datetime null, `events` text not null, `enabled` boolean not null default '1', `verify_tls` boolean not null default '1', `disabled_reason` varchar(16) null, `failing_since` datetime null, `last_success_on` datetime null)"
@@ -411,7 +423,7 @@
 		"type": "table",
 		"name": "stream",
 		"table": "stream",
-		"sql": "CREATE TABLE \"stream\" (`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL, `created_on` datetime NOT NULL, `modified_on` datetime NOT NULL, `owner_user_id` integer NOT NULL, `is_deleted` integer NOT NULL DEFAULT '0', `incoming_port` varchar(11) NOT NULL, `forwarding_host` varchar(255) NOT NULL, `forwarding_port` varchar(12) NOT NULL DEFAULT '', `tcp_forwarding` integer NOT NULL DEFAULT '0', `udp_forwarding` integer NOT NULL DEFAULT '0', `meta` json NOT NULL, `enabled` integer NOT NULL DEFAULT '1', `certificate_id` integer NOT NULL DEFAULT '0', \"npmpro_proxy_protocol_forwarding\" integer NOT NULL DEFAULT '0', \"npmpro_proxy_tls\" integer NOT NULL DEFAULT '0', \"npmpro_description\" varchar(255) NOT NULL DEFAULT '', \"npmpro_advanced_config\" text NOT NULL DEFAULT '', \"npmpro_nginx_online\" integer not null default '0', \"npmpro_nginx_err\" text not null default '', \"npmpro_directory\" varchar(255) not null default '', \"npmpro_mtls_certificate_id\" integer not null default '0', \"npmpro_mtls_verify_client_optional\" integer not null default '0', `npmpro_tags` json not null default '[]')"
+		"sql": "CREATE TABLE \"stream\" (`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL, `created_on` datetime NOT NULL, `modified_on` datetime NOT NULL, `owner_user_id` integer NOT NULL, `is_deleted` integer NOT NULL DEFAULT '0', `incoming_port` varchar(11) NOT NULL, `forwarding_host` varchar(255) NOT NULL, `forwarding_port` varchar(12) NOT NULL DEFAULT '', `tcp_forwarding` integer NOT NULL DEFAULT '0', `udp_forwarding` integer NOT NULL DEFAULT '0', `meta` json NOT NULL, `enabled` integer NOT NULL DEFAULT '1', `certificate_id` integer NOT NULL DEFAULT '0', \"npmpro_proxy_protocol_forwarding\" integer NOT NULL DEFAULT '0', \"npmpro_proxy_tls\" integer NOT NULL DEFAULT '0', \"npmpro_description\" varchar(255) NOT NULL DEFAULT '', \"npmpro_advanced_config\" text NOT NULL DEFAULT '', \"npmpro_nginx_online\" integer not null default '0', \"npmpro_nginx_err\" text not null default '', \"npmpro_directory\" varchar(255) not null default '', \"npmpro_mtls_certificate_id\" integer not null default '0', \"npmpro_mtls_verify_client_optional\" integer not null default '0', `npmpro_tags` json not null default '[]', `npmpro_lb_method` varchar(16) not null default 'round_robin', `npmpro_lb_hash_key` varchar(16) not null default '', `npmpro_lb_weight` integer not null default '1', `npmpro_lb_max_fails` integer not null default '1', `npmpro_lb_fail_timeout` integer not null default '10', `npmpro_lb_backup` boolean not null default '0', `npmpro_lb_down` boolean not null default '0')"
 	},
 	{
 		"type": "table",
