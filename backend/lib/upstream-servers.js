@@ -1,12 +1,12 @@
 import { isIP } from "node:net";
 import errs from "./error.js";
 
-export const MAX_SERVERS = 32; // the first server and up to 31 extra
-export const HTTP_METHODS = ["round_robin", "least_conn", "ip_hash", "hash", "random_two"];
-export const STREAM_METHODS = ["round_robin", "least_conn", "hash", "random_two"];
-export const HASH_KEYS = ["$remote_addr", "$request_uri", "$http_host"];
+const MAX_SERVERS = 32; // the first server and up to 31 extra
+const HTTP_METHODS = ["round_robin", "least_conn", "ip_hash", "hash", "random_two"];
+const STREAM_METHODS = ["round_robin", "least_conn", "hash", "random_two"];
+const HASH_KEYS = ["$remote_addr", "$request_uri", "$http_host"];
 const NO_BACKUP = new Set(["ip_hash", "hash", "random_two"]);
-export const LB_DEFAULTS = Object.freeze({
+const LB_DEFAULTS = Object.freeze({
 	npmpro_lb_method: "round_robin",
 	npmpro_lb_hash_key: "",
 	npmpro_lb_weight: 1,
@@ -21,8 +21,27 @@ const KINDS = {
 };
 const SCHEMES = ["http", "https", "grpc", "grpcs"];
 
+const BRACKETED_RE = /^\[(?<inner>.*)\]$/u;
+const UNIX_RE = /^\s*unix:/iu;
+const NAME_HOST_RE = /^(?:[A-Za-z0-9._-]+|\$[A-Za-z0-9_]+)$/u;
+const IPV6_HOST_RE = /^\[[0-9A-Fa-f:.]+\]$/u;
+const UNIX_PATH_RE = /^unix:\/[^\s;{}#'"\\]*$/u;
+
+const BLOCKED = {
+	scheme: ["Extra servers need the http, https, grpc or grpcs scheme.", "error.upstream.not-for-scheme"],
+	custom: ["A custom upstream (cu_) takes no extra servers.", "error.upstream.custom-upstream"],
+	"server-port": [
+		"A stream that forwards to $server_port takes no extra servers.",
+		"error.upstream.server-port-variable",
+	],
+};
+
+const invalid = (message, key, values) => new errs.ValidationError(message, key, values ? { values } : undefined);
+
+const isUnix = (host) => UNIX_RE.test(host);
+
 /** An extra server as it is stored and returned: the seven fields, defaults filled */
-export const normalizeServer = (server) => ({
+const normalizeServer = (server) => ({
 	host: String(server?.host ?? ""),
 	port: Number(server?.port) || 0,
 	weight: Number(server?.weight ?? 1),
@@ -31,10 +50,10 @@ export const normalizeServer = (server) => ({
 	backup: Boolean(server?.backup),
 	down: Boolean(server?.down),
 });
-export const normalizeServers = (servers) => (Array.isArray(servers) ? servers.map(normalizeServer) : []);
+const normalizeServers = (servers) => (Array.isArray(servers) ? servers.map(normalizeServer) : []);
 
 /** The first server of an owner in the same shape (the stream port stays text: "", digits or $server_port) */
-export const firstServer = (owner, kind) => ({
+const firstServer = (owner, kind) => ({
 	host: String(owner[KINDS[kind].host] ?? ""),
 	port: owner[KINDS[kind].port],
 	weight: Number(owner.npmpro_lb_weight ?? 1),
@@ -45,7 +64,7 @@ export const firstServer = (owner, kind) => ({
 });
 
 /** Why an owner cannot take extra servers, or null: "scheme", "custom" (cu_) or "server-port" ($server_port) */
-export const serversBlocked = (owner, kind) => {
+const serversBlocked = (owner, kind) => {
 	if (kind === "http" && !SCHEMES.includes(owner.forward_scheme ?? "http")) return "scheme";
 	if (kind === "stream" && owner.forwarding_port === "$server_port") return "server-port";
 	if (String(owner[KINDS[kind].host] ?? "").startsWith("cu_")) return "custom";
@@ -53,7 +72,7 @@ export const serversBlocked = (owner, kind) => {
 };
 
 /** Fills the LB fields an owner lacks with LB_DEFAULTS, normalizes npmpro_servers and the hash key (in place) */
-export const cleanLbFields = (owner, kind) => {
+const cleanLbFields = (owner, kind) => {
 	for (const key of Object.keys(LB_DEFAULTS)) owner[key] ??= LB_DEFAULTS[key];
 	owner.npmpro_servers = normalizeServers(owner.npmpro_servers);
 	if (kind === "stream") {
@@ -68,44 +87,45 @@ export const cleanLbFields = (owner, kind) => {
 	owner.npmpro_lb_down = Boolean(owner.npmpro_lb_down);
 };
 
-const isUnix = (host) => /^\s*unix:/iu.test(host);
+const inRange = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
-const BLOCKED = {
-	scheme: ["Extra servers need the http, https, grpc or grpcs scheme.", "error.upstream.not-for-scheme"],
-	custom: ["A custom upstream (cu_) takes no extra servers.", "error.upstream.custom-upstream"],
-	"server-port": [
-		"A stream that forwards to $server_port takes no extra servers.",
-		"error.upstream.server-port-variable",
-	],
+const badOptions = (server) =>
+	!(inRange(server.weight, 1, 100) && inRange(server.max_fails, 0, 100) && inRange(server.fail_timeout, 1, 3600));
+
+const isPlain = (server) =>
+	server.weight === 1 && server.max_fails === 1 && server.fail_timeout === 10 && !server.backup && !server.down;
+
+// an extra server: a name, an IPv4 address or a $variable, a bracketed IPv6 address, or unix:/path
+const badHost = (host) => {
+	if (host.startsWith("cu_")) return true;
+	if (isUnix(host)) return !UNIX_PATH_RE.test(host);
+	return !(NAME_HOST_RE.test(host) || (IPV6_HOST_RE.test(host) && isIP(host.slice(1, -1)) === 6));
 };
 
-const invalid = (message, key, values) => new errs.ValidationError(message, key, values ? { values } : undefined);
-
-const badHost = (host) => host === "" || host.startsWith("cu_") || (!isUnix(host) && host.includes("/"));
-
-const outOfRange = (server) =>
-	!(server.weight >= 1 && server.weight <= 100) ||
-	!(server.max_fails >= 0 && server.max_fails <= 100) ||
-	!(server.fail_timeout >= 1 && server.fail_timeout <= 3600);
+const badExtra = (server) =>
+	badHost(server.host) || !inRange(server.port, 0, 65535) || (isUnix(server.host) && server.port !== 0);
 
 /** Throws a ValidationError for the first broken rule (order below) */
-export const assertServerRules = (owner, kind) => {
+const assertServerRules = (owner, kind) => {
 	const extras = normalizeServers(owner.npmpro_servers);
 	const first = firstServer(owner, kind);
 	const method = owner.npmpro_lb_method ?? LB_DEFAULTS.npmpro_lb_method;
-	const blocked = extras.length > 0 ? serversBlocked(owner, kind) : null;
-	if (blocked) throw invalid(...BLOCKED[blocked]);
+	const blocked = serversBlocked(owner, kind);
+	// an owner that cannot take a group keeps round robin and the default options of its one server
+	if (blocked && (extras.length > 0 || method !== "round_robin" || !isPlain(first))) {
+		throw invalid(...BLOCKED[blocked]);
+	}
 	if (extras.length > MAX_SERVERS - 1) {
 		throw invalid("At most 32 servers: the first and 31 more.", "error.upstream.too-many");
 	}
-	if (extras.some((server) => badHost(server.host))) {
+	if (extras.some(badExtra)) {
 		throw invalid(
 			"A server is a host name or an IP address with an optional port, without a path or a custom upstream name.",
 			"error.upstream.server-host",
 		);
 	}
 	const all = [first, ...extras];
-	if (all.some(outOfRange)) {
+	if (all.some(badOptions)) {
 		throw invalid(
 			"A server option is out of range: weight 1 to 100, max fails 0 to 100, fail timeout 1 to 3600 seconds.",
 			"error.upstream.server-option",
@@ -136,7 +156,7 @@ export const assertServerRules = (owner, kind) => {
 	}
 };
 
-const unbracketed = (host) => host.replace(/^\[(.*)\]$/u, "$1");
+const unbracketed = (host) => host.replace(BRACKETED_RE, "$<inner>");
 const isLiteral = (host) => isIP(unbracketed(host)) !== 0;
 const address = (server) => {
 	const port = String(server.port ?? "");
@@ -159,14 +179,13 @@ const methodLine = (owner, kind) =>
 		random_two: "random two least_conn;",
 	})[owner.npmpro_lb_method] ?? "";
 
-/** null when the owner renders today's single-server block, else { zone, method, servers } (see Rendering) */
-export const upstreamBlock = (owner, kind) => {
+/** null when the owner renders today's single-server block (also an owner that cannot take a group), else { zone, method, servers } */
+const upstreamBlock = (owner, kind) => {
+	if (serversBlocked(owner, kind)) return null;
 	const extras = normalizeServers(owner.npmpro_servers);
 	const first = firstServer(owner, kind);
-	const plain =
-		first.weight === 1 && first.max_fails === 1 && first.fail_timeout === 10 && !first.backup && !first.down;
 	const method = owner.npmpro_lb_method ?? "round_robin";
-	if (extras.length === 0 && method === "round_robin" && plain) return null;
+	if (extras.length === 0 && method === "round_robin" && isPlain(first)) return null;
 	const all = [first, ...extras];
 	const hostnames = all.filter((server) => !isUnix(server.host) && !isLiteral(server.host)).length;
 	return {
@@ -174,4 +193,19 @@ export const upstreamBlock = (owner, kind) => {
 		method: methodLine(owner, kind),
 		servers: all.map((server) => [address(server), ...params(server)].join(" ")),
 	};
+};
+
+export {
+	assertServerRules,
+	cleanLbFields,
+	firstServer,
+	HASH_KEYS,
+	HTTP_METHODS,
+	LB_DEFAULTS,
+	MAX_SERVERS,
+	normalizeServer,
+	normalizeServers,
+	STREAM_METHODS,
+	serversBlocked,
+	upstreamBlock,
 };
