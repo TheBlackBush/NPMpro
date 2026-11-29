@@ -29,6 +29,22 @@ Websockets staan altijd aan.
 
 Een locatie stuurt één pad van de host (bijvoorbeeld `/api/`) naar een andere dienst. Elke heeft **Ingeschakeld**, een pad met een optioneel overeenkomsttype (`=`, `~`, `~*`, `^~` of `@`), een eigen schema, host, poort, opties, Auth-verzoek en toegangslijsten. De toegangslijst kan **Globaal** zijn, dan gelden de lijsten van de host. Een locatie erft het Auth-verzoek van de host niet. Voeg een slash aan een pad toe, tenzij u prefix-overeenkomst wilt. Beheerders kunnen met de tandwielknop per locatie eigen nginx-configuratie toevoegen.
 
+### Load balancing
+
+**Server toevoegen** onder de doorstuurregel stuurt een host (of een eigen locatie) naar meer dan één server. De keuzelijst **Methode** verschijnt vanaf twee servers:
+
+- **Round robin**: de servers komen om de beurt aan bod (standaard).
+- **Minste verbindingen**: het volgende verzoek gaat naar de server met de minste open verbindingen. Goed voor lange verzoeken en websockets.
+- **IP-hash**: hetzelfde clientadres komt altijd bij dezelfde server uit. Goed voor apps die sessies op één server bewaren.
+- **Hash**: hetzelfde, maar op het clientadres, de verzoek-URI of de hostnaam.
+- **Willekeurig (twee keuzes)**: kiest twee servers willekeurig en gebruikt die met minder verbindingen.
+
+Elke server heeft de opties **Gewicht** (een groter gewicht krijgt meer verzoeken), **Max. fouten** en **Time-out bij falen**, **Reserve** (krijgt alleen verzoeken als de andere servers niet beschikbaar zijn) en **Uit** (krijgt geen verzoeken). Reserve wordt geweigerd bij IP-hash, hash en willekeurig.
+
+Servers worden uit de rotatie gehaald na mislukte verzoeken (max. fouten binnen de time-out bij falen) en komen na die time-out terug. NPMpro stuurt geen gezondheidscontroles.
+
+Elke server gebruikt het schema en het pad van de host. Extra servers zijn niet mogelijk bij het schema `path` of `empty`, en niet bij een doorstuurhost die met `cu_` begint of een variabele (`$`) bevat. Zolang het bufferen van verzoeken uit staat (**Request Buffering uitschakelen**), kan een verzoekbody niet op een andere server worden herhaald. Een eigen `cu_`-upstream blijft mogelijk voor geavanceerde opstellingen (zie Load balancing in de wiki).
+
 ### TLS
 
 - **TLS-certificaat**: Geen, Een nieuw certificaat aanvragen, of een bestaand. De opties hieronder hebben een certificaat nodig.

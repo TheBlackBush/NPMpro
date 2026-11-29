@@ -29,6 +29,22 @@ I websocket sono sempre attivi.
 
 Un percorso (location) invia un percorso dell'host (ad esempio `/api/`) a un altro servizio. Ognuno ha **Abilitato**, un percorso con un tipo di corrispondenza facoltativo (`=`, `~`, `~*`, `^~` o `@`), un proprio schema, host, porta, opzioni, Auth Request e liste di accesso. La sua lista di accesso può essere **Globale**, che usa le liste dell'host. Non eredita l'Auth Request dell'host. Aggiungi una barra finale al percorso, a meno che tu non voglia la corrispondenza per prefisso. Gli amministratori possono aggiungere una configurazione nginx personalizzata per ogni percorso con il pulsante a forma di ingranaggio.
 
+### Bilanciamento del carico
+
+**Aggiungi server**, sotto la riga di inoltro, invia un host (o una location personalizzata) a più di un server. Il menu **Metodo** compare a partire da due server:
+
+- **Round robin**: i server si alternano (predefinito).
+- **Meno connessioni**: la richiesta successiva va al server con meno connessioni aperte. Adatto a richieste lunghe e websocket.
+- **Hash IP**: lo stesso indirizzo client arriva sempre allo stesso server. Adatto alle app che tengono le sessioni su un solo server.
+- **Hash**: lo stesso, ma sull'indirizzo del client, sull'URI della richiesta o sul nome host.
+- **Casuale (due scelte)**: sceglie due server a caso e usa quello con meno connessioni.
+
+Ogni server ha le opzioni **Peso** (un peso maggiore riceve più richieste), **Errori max.** e **Timeout di errore**, **Di riserva** (riceve richieste solo quando gli altri server non sono disponibili) e **Inattivo** (non riceve richieste). Il server di riserva è rifiutato con hash IP, hash e casuale.
+
+I server vengono esclusi dopo richieste non riuscite (errori max. entro il timeout di errore) e rientrano dopo il timeout di errore. NPMpro non invia controlli di integrità.
+
+Ogni server usa lo schema e il percorso dell'host. Non sono possibili server aggiuntivi con lo schema `path` o `empty`, né con un host di inoltro che inizia con `cu_` o contiene una variabile (`$`). Finché il buffering delle richieste è disattivato (**Disattiva il buffering delle richieste**), il corpo di una richiesta non può essere ritentato su un altro server. Un upstream `cu_` personalizzato resta possibile per configurazioni avanzate (vedi Load balancing nel wiki).
+
 ### TLS
 
 - **Certificato TLS**: Nessuno, Richiedi un nuovo certificato, oppure uno esistente. Le opzioni qui sotto richiedono un certificato.

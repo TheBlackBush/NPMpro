@@ -29,6 +29,22 @@ Os websockets estão sempre ativos.
 
 Uma location envia um caminho do host (por exemplo `/api/`) para outro serviço. Cada uma tem **Ativado**, um caminho com um tipo de correspondência opcional (`=`, `~`, `~*`, `^~` ou `@`), o seu próprio esquema, host, porta, opções, Auth Request e listas de acesso. A sua lista de acesso pode ser **Global**, que usa as listas do host. Não herda o Auth Request do host. Acrescente uma barra final a um caminho, a não ser que queira correspondência por prefixo. Os administradores podem acrescentar configuração nginx personalizada por location com o botão da roda dentada.
 
+### Balanceamento de carga
+
+**Adicionar servidor**, abaixo da linha de encaminhamento, envia um host (ou uma location personalizada) para mais do que um servidor. O seletor **Método** aparece a partir de dois servidores:
+
+- **Round robin**: os servidores recebem por turnos (predefinição).
+- **Menos ligações**: o pedido seguinte vai para o servidor com menos ligações abertas. Bom para pedidos longos e websockets.
+- **Hash de IP**: o mesmo endereço de cliente chega sempre ao mesmo servidor. Bom para aplicações que mantêm as sessões num só servidor.
+- **Hash**: o mesmo, mas sobre o endereço do cliente, o URI do pedido ou o nome do host.
+- **Aleatório (duas escolhas)**: escolhe dois servidores ao acaso e usa o que tem menos ligações.
+
+Cada servidor tem as opções **Peso** (um peso maior recebe mais pedidos), **Falhas máx.** e **Tempo de falha**, **Reserva** (só recebe pedidos quando os outros servidores estão indisponíveis) e **Inativo** (não recebe pedidos). A reserva é recusada com hash de IP, hash e aleatório.
+
+Os servidores são retirados após pedidos falhados (falhas máx. dentro do tempo de falha) e voltam depois do tempo de falha. O NPMpro não envia verificações de estado.
+
+Cada servidor usa o esquema e o caminho do host. Não é possível adicionar servidores com o esquema `path` ou `empty`, nem com um host de encaminhamento que comece por `cu_` ou contenha uma variável (`$`). Enquanto o buffering de pedidos está desativado (**Desativar Buffering de Pedidos**), o corpo de um pedido não pode ser repetido noutro servidor. Um upstream `cu_` personalizado continua possível para configurações avançadas (ver Load balancing na wiki).
+
 ### TLS
 
 - **Certificado TLS**: Nenhum, Pedir um novo certificado, ou um existente. As opções abaixo precisam de um certificado.

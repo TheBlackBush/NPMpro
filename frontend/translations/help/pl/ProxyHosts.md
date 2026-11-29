@@ -29,6 +29,22 @@ Websockety są zawsze włączone.
 
 Lokalizacja kieruje jedną ścieżkę hosta (na przykład `/api/`) do innej usługi. Każda ma **Włączono**, ścieżkę z opcjonalnym typem dopasowania (`=`, `~`, `~*`, `^~` lub `@`), własny schemat, host, port, opcje, Auth Request i listy dostępu. Jej lista dostępu może być **Globalna**, co używa list hosta. Nie dziedziczy Auth Request hosta. Dodaj ukośnik na końcu ścieżki, chyba że chcesz dopasowania prefiksu. Administratorzy mogą dodać własną konfigurację nginx dla każdej lokalizacji przyciskiem z kołem zębatym.
 
+### Równoważenie obciążenia
+
+**Dodaj serwer** pod wierszem przekazywania wysyła host (lub własną lokalizację) do więcej niż jednego serwera. Lista **Metoda** pojawia się od dwóch serwerów:
+
+- **Round robin**: serwery obsługują żądania po kolei (domyślnie).
+- **Najmniej połączeń**: następne żądanie trafia do serwera z najmniejszą liczbą otwartych połączeń. Dobre dla długich żądań i websocketów.
+- **Hasz IP**: ten sam adres klienta zawsze trafia do tego samego serwera. Dobre dla aplikacji, które trzymają sesje na jednym serwerze.
+- **Hasz**: to samo, ale według adresu klienta, URI żądania lub nazwy hosta.
+- **Losowo (dwa wybory)**: losuje dwa serwery i używa tego z mniejszą liczbą połączeń.
+
+Każdy serwer ma opcje **Waga** (większa waga dostaje więcej żądań), **Maks. błędów** i **Limit czasu awarii**, **Zapasowy** (otrzymuje żądania tylko wtedy, gdy pozostałe serwery są niedostępne) oraz **Wyłączony** (nie otrzymuje żądań). Serwer zapasowy jest odrzucany przy haszu IP, haszu i losowaniu.
+
+Serwery są wyłączane z obsługi po nieudanych żądaniach (maks. błędów w limicie czasu awarii) i wracają po upływie limitu czasu awarii. NPMpro nie wysyła kontroli stanu.
+
+Każdy serwer używa schematu i ścieżki hosta. Dodatkowe serwery nie są możliwe przy schemacie `path` lub `empty` ani dla hosta przekazywania zaczynającego się od `cu_` lub zawierającego zmienną (`$`). Dopóki buforowanie żądań jest wyłączone (**Wyłącz buforowanie żądań**), treść żądania nie może być ponowiona na innym serwerze. Własny upstream `cu_` nadal jest możliwy w zaawansowanych konfiguracjach (zobacz Load balancing w wiki).
+
 ### TLS
 
 - **Certyfikat TLS**: Brak, Poproś o nowy certyfikat lub istniejący. Poniższe opcje wymagają certyfikatu.
