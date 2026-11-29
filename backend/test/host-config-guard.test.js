@@ -381,3 +381,44 @@ it("non-admins cannot add a regular expression domain, keep a stored one; admins
 		);
 	}
 });
+
+it("non-admin extra servers: unix: hosts refused unless a stored server of the owner has the host", () => {
+	const stored = {
+		npmpro_servers: [
+			{ host: "a.lan" },
+			{ host: "unix:/run/a.sock", port: 0 },
+			{ host: "unix:/run/up.sock", port: 0 },
+		],
+	};
+	const send = (npmpro_servers, current = stored) =>
+		assertHostConfig(user, "proxy_host", { npmpro_servers }, current);
+	assert.throws(() => send([{ host: "unix:/run/new.sock" }]), UNIX_REFUSED);
+	// a $ server is refused for everyone by the server rules, so the guard gives no admin-only answer for it
+	assert.doesNotThrow(() => send([{ host: "$other" }]));
+	assert.doesNotThrow(() =>
+		send([{ host: "unix:/run/a.sock" }, { host: "unix:/run/up.sock", port: 0 }, { host: "b.lan" }]),
+	);
+	assert.doesNotThrow(() => assertHostConfig(user, "proxy_host", {}, stored));
+	assert.doesNotThrow(() =>
+		assertHostConfig(admin, "proxy_host", { npmpro_servers: [{ host: "unix:/run/new.sock" }] }),
+	);
+	assert.throws(() => assertHostConfig(user, "proxy_host", { npmpro_servers: [{ host: "unix:/x" }] }), UNIX_REFUSED);
+});
+
+it("non-admin location servers are checked against the matched location only", () => {
+	const stored = {
+		locations: [
+			{ path: "/a", npmpro_servers: [{ host: "unix:/run/a.sock" }] },
+			{ path: "/b", npmpro_servers: [] },
+		],
+	};
+	const send = (path) =>
+		assertHostConfig(
+			user,
+			"proxy_host",
+			{ locations: [{ path, npmpro_servers: [{ host: "unix:/run/a.sock" }] }] },
+			stored,
+		);
+	assert.doesNotThrow(() => send("/a"));
+	assert.throws(() => send("/b"), UNIX_REFUSED);
+});

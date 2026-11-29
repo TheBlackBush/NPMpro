@@ -1,12 +1,15 @@
 import errs from "../lib/error.js";
 import { upstreamConflicts } from "../lib/forward-auth.js";
+import { locationKey } from "../lib/host-config-guard.js";
 import { PROXY_HOST_EXPAND, PROXY_HOST_GRAPH } from "../lib/host-expand.js";
 import { assertPageFields, keepSavedPages } from "../lib/landing-pages/html.js";
+import { assertServerRules, cleanLbFields, LB_DEFAULTS } from "../lib/upstream-servers.js";
 import locationModel from "../models/location.js";
 import proxyHostModel from "../models/proxy_host.js";
 import internalHost from "./host.js";
 import createHostService from "./host-service.js";
 import internalProxyHostAccessList from "./proxy-host-access-list.js";
+import { deleteLocationServers, deleteServers, replaceServers } from "./upstream-server-rows.js";
 
 const replaceLocationsAndAccessLists = async (trx, proxyHostId, data) => {
 	const insertAccessLists = async (locationId, accessListIds) => {
@@ -23,13 +26,14 @@ const replaceLocationsAndAccessLists = async (trx, proxyHostId, data) => {
 	};
 
 	await trx("npmpro_proxy_host_access_list").where("proxy_host_id", proxyHostId).delete();
+	await deleteLocationServers(trx, proxyHostId);
 	await locationModel.query(trx).where("proxy_host_id", proxyHostId).delete();
 	await insertAccessLists(0, data.npmpro_access_list_ids);
-	for (const { id, npmpro_access_list_ids: accessListIds, ...location } of data.locations ?? []) {
-		await insertAccessLists(
-			(await locationModel.query(trx).insert({ ...location, proxy_host_id: proxyHostId })).id,
-			accessListIds,
-		);
+	for (const { id, npmpro_access_list_ids: accessListIds, npmpro_servers: servers, ...location } of data.locations ??
+		[]) {
+		const newId = (await locationModel.query(trx).insert({ ...location, proxy_host_id: proxyHostId })).id;
+		await insertAccessLists(newId, accessListIds);
+		await replaceServers(trx, "location", newId, servers);
 	}
 };
 
@@ -49,6 +53,25 @@ const cleanForwardOptions = (item) => {
 	if (!item.npmpro_crowdsec_appsec) item.npmpro_proxy_request_buffering = false;
 	// none has no upstream, global uses the host's
 	if (["none", "global"].includes(item.npmpro_auth_request ?? "none")) item.npmpro_auth_request_upstream = "";
+};
+
+/**
+ * A location that leaves out its servers or any balancing option keeps each left-out one from the stored location with
+ * the same type and path; a location without a match gets the defaults.
+ *
+ * @param {Object[]} [locations]        payload locations (changed in place)
+ * @param {Object[]} [storedLocations]
+ */
+const keepLocationServers = (locations, storedLocations) => {
+	const stored = new Map((storedLocations ?? []).map((location) => [locationKey(location), location]));
+	for (const location of locations ?? []) {
+		const match = stored.get(locationKey(location));
+		if (!match) continue;
+		if (location.npmpro_servers === undefined) location.npmpro_servers = match.npmpro_servers;
+		for (const key of Object.keys(LB_DEFAULTS)) {
+			if (location[key] === undefined && match[key] !== undefined) location[key] = match[key];
+		}
+	}
 };
 
 const internalProxyHost = createHostService({
@@ -72,6 +95,11 @@ const internalProxyHost = createHostService({
 			// an API request that leaves out a location's Auth Request means Same as host
 			for (const location of cleaned.locations ?? []) location.npmpro_auth_request ??= "global";
 			for (const item of [cleaned, ...(cleaned.locations ?? [])]) cleanForwardOptions(item);
+			keepLocationServers(cleaned.locations, existingRow?.locations);
+			for (const item of [cleaned, ...(cleaned.locations ?? [])]) {
+				cleanLbFields(item, "http");
+				assertServerRules(item, "http");
+			}
 			// a host stored with such a pair keeps saving while that pair stays (in any location order); any other
 			// conflict is refused
 			const sameSet = (left, right) => left.toSorted().join("\n") === right.toSorted().join("\n");
@@ -93,25 +121,30 @@ const internalProxyHost = createHostService({
 		insertRow: (data) =>
 			proxyHostModel.transaction(async (trx) => {
 				const insertedRow = await proxyHostModel.query(trx).insertAndFetch(data);
+				await replaceServers(trx, "proxy_host", insertedRow.id, data.npmpro_servers);
 				await replaceLocationsAndAccessLists(trx, insertedRow.id, data);
 				return insertedRow;
 			}),
 		patchRow: (data) =>
 			proxyHostModel.transaction(async (trx) => {
 				await proxyHostModel.query(trx).where({ id: data.id }).patch(data);
+				await replaceServers(trx, "proxy_host", data.id, data.npmpro_servers);
 				await replaceLocationsAndAccessLists(trx, data.id, data);
 			}),
 		deleteRow: (row) =>
 			proxyHostModel.transaction(async (trx) => {
 				await trx("npmpro_proxy_host_access_list").where("proxy_host_id", row.id).delete();
+				await deleteLocationServers(trx, row.id);
 				await locationModel.query(trx).where("proxy_host_id", row.id).delete();
+				await deleteServers(trx, "proxy_host", row.id);
 				await proxyHostModel.query(trx).deleteById(row.id);
 			}),
 		removeOptions: (row) => ({ also: () => internalProxyHostAccessList.delete(row) }),
 		allowGraph: PROXY_HOST_GRAPH,
-		baseGraph: "[access_lists, locations.access_lists]",
-		listGraph: "[owner,access_lists,certificate,locations.access_lists]",
+		baseGraph: "[access_lists, locations.[access_lists, npmpro_servers], npmpro_servers]",
+		listGraph: "[owner,access_lists,certificate,locations.[access_lists,npmpro_servers],npmpro_servers]",
 	},
 });
 
+export { keepLocationServers };
 export default internalProxyHost;

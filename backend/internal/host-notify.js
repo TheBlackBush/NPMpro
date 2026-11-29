@@ -45,8 +45,8 @@ const credentialsIn = (text) =>
 	typeof text === "string" ? [...text.matchAll(CREDENTIAL_VALUE)].map((match) => match.groups.value) : [];
 
 /**
- * The values of a host that must not reach an event: the userinfo of a forward host (and of its locations), the
- * passwords of its access lists and values that look like credentials in its advanced config
+ * The values of a host that must not reach an event: the userinfo of a forward host and of every extra server (and of
+ * its locations), the passwords of its access lists and values that look like credentials in its advanced config
  *
  * @param   {Object}  host
  * @returns {String[]}
@@ -55,7 +55,13 @@ const secretsOfHost = (host) => {
 	const parts = [host, ...(Array.isArray(host.locations) ? host.locations : [])];
 	const lists = [...(host.access_lists ?? []), host.access_list].filter(Boolean);
 	return [
-		...parts.flatMap((part) => [...userinfoOf(part.forward_host), ...credentialsIn(part.advanced_config)]),
+		...parts.flatMap((part) => [
+			...userinfoOf(part.forward_host),
+			...(Array.isArray(part.npmpro_servers) ? part.npmpro_servers : []).flatMap((server) =>
+				userinfoOf(server?.host),
+			),
+			...credentialsIn(part.advanced_config),
+		]),
 		...lists.flatMap((list) =>
 			(list.items ?? []).flatMap((item) =>
 				[item.password, item.username].filter((value) => typeof value === "string"),

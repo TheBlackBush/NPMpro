@@ -39,6 +39,16 @@ const sqlite = async () => {
 		t.integer("location_id");
 		t.integer("access_list_id");
 	});
+	for (const [table, column] of [
+		["npmpro_proxy_host_server", "proxy_host_id"],
+		["npmpro_location_server", "location_id"],
+	]) {
+		await knex.schema.createTable(table, (t) => {
+			t.increments("id");
+			t.integer(column);
+			t.string("host");
+		});
+	}
 	await knex.schema.createTable("npmpro_dns_credential", (t) => {
 		t.increments("id");
 		t.string("name");
@@ -224,6 +234,14 @@ it("exports only the chosen items and marks the backup partial", async () => {
 		{ id: 1, proxy_host_id: 1 },
 		{ id: 2, proxy_host_id: 2 },
 	]);
+	await knex("npmpro_proxy_host_server").insert([
+		{ id: 1, proxy_host_id: 1, host: "a" },
+		{ id: 2, proxy_host_id: 2, host: "b" },
+	]);
+	await knex("npmpro_location_server").insert([
+		{ id: 1, location_id: 1, host: "c" },
+		{ id: 2, location_id: 2, host: "d" },
+	]);
 	await knex("certificate").insert([
 		{ id: 4, provider: "other" },
 		{ id: 5, provider: "other" },
@@ -238,6 +256,8 @@ it("exports only the chosen items and marks the backup partial", async () => {
 		[2],
 	);
 	assert.deepEqual(proxy.npmpro_location, [{ id: 2, proxy_host_id: 2 }]);
+	assert.deepEqual(proxy.npmpro_proxy_host_server, [{ id: 2, proxy_host_id: 2, host: "b" }]);
+	assert.deepEqual(proxy.npmpro_location_server, [{ id: 2, location_id: 2, host: "d" }]);
 	assert.ok(existsSync(path.join(paths.stageDir, "files/tls/certbot/archive/npm-4/cert1.pem")));
 	assert.ok(!existsSync(path.join(paths.stageDir, "files/tls/certbot/archive/npm-5")));
 	assert.ok(!existsSync(path.join(paths.stageDir, "files/tls/certbot/archive/npm-1")));

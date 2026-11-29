@@ -6,7 +6,10 @@ const ITEM_TYPES = {
 		children: [
 			["npmpro_location", "proxy_host_id"],
 			["npmpro_proxy_host_access_list", "proxy_host_id"],
+			["npmpro_proxy_host_server", "proxy_host_id"],
 		],
+		// [table, its column, the child table the column points into]: kept with the kept rows of that child table
+		grandchildren: [["npmpro_location_server", "location_id", "npmpro_location"]],
 	},
 	redirection_hosts: { table: "redirection_host", children: [] },
 	dead_hosts: { table: "dead_host", children: [] },
@@ -91,6 +94,11 @@ const selectRows = (typeId, rowsByTable, ids) => {
 		if (Array.isArray(rowsByTable[childTable])) {
 			out[childTable] = rowsByTable[childTable].filter((row) => kept.has(String(row[column])));
 		}
+	}
+	for (const [grandTable, column, childTable] of ITEM_TYPES[typeId].grandchildren ?? []) {
+		if (!Array.isArray(rowsByTable[grandTable])) continue;
+		const keptChildren = new Set((out[childTable] ?? []).map((row) => String(row.id)));
+		out[grandTable] = rowsByTable[grandTable].filter((row) => keptChildren.has(String(row[column])));
 	}
 	// a partial export (a page export, chosen items) carries no account rows: the email is the administrator's, and a
 	// merge adopts the account folders it brings

@@ -35,6 +35,18 @@ const aliasPrefixError = () =>
 		"error.path-scheme-alias-prefix",
 	);
 
+const forwardHostVariableError = () =>
+	new errs.ValidationError(
+		"Only administrators can use a request variable ($) in the forward host.",
+		"error.forward-host-variable-admin-only",
+	);
+
+const unixSocketError = () =>
+	new errs.ValidationError(
+		"Only administrators can forward to a unix socket (unix:).",
+		"error.unix-upstream-admin-only",
+	);
+
 // anything but printable ASCII (whitespace, control and non-ASCII characters) and what nginx treats specially
 const UNSAFE_PATH_CHARS = /[^\x21-\x7e]|[$;{}"'\\#]/u;
 
@@ -110,10 +122,7 @@ const assertPathScheme = (isAdmin, item, stored) => {
 const assertForwardHostPlain = (isAdmin, item, stored, field = "forward_host") => {
 	if (isAdmin || typeof item[field] !== "string" || !item[field].includes("$")) return;
 	if (item[field] === stored?.[field]) return;
-	throw new errs.ValidationError(
-		"Only administrators can use a request variable ($) in the forward host.",
-		"error.forward-host-variable-admin-only",
-	);
+	throw forwardHostVariableError();
 };
 
 // nginx reads the unix: prefix of an address without regard to case
@@ -131,10 +140,25 @@ const UNIX_SOCKET = /^\s*unix:/iu;
 const assertNoUnixSocket = (isAdmin, item, stored, field = "forward_host") => {
 	if (isAdmin || typeof item[field] !== "string" || !UNIX_SOCKET.test(item[field])) return;
 	if (item[field] === stored?.[field]) return;
-	throw new errs.ValidationError(
-		"Only administrators can forward to a unix socket (unix:).",
-		"error.unix-upstream-admin-only",
-	);
+	throw unixSocketError();
+};
+
+/**
+ * The extra servers of a host or location: a unix: socket is for administrators, unless a stored server of the same
+ * owner has that host (at any position, any port). A request variable ($) is refused for everyone by the server rules.
+ *
+ * @param {Boolean}  isAdmin
+ * @param {Object[]} [servers]        the payload's npmpro_servers (undefined: kept, nothing to check)
+ * @param {Object[]} [storedServers]
+ */
+const assertServersPlain = (isAdmin, servers, storedServers) => {
+	if (isAdmin || !Array.isArray(servers)) return;
+	const kept = new Set((storedServers ?? []).map((server) => server?.host));
+	for (const server of servers) {
+		const host = typeof server?.host === "string" ? server.host : "";
+		if (kept.has(host)) continue;
+		if (UNIX_SOCKET.test(host)) throw unixSocketError();
+	}
 };
 
 /**
@@ -201,6 +225,7 @@ const assertLocations = (isAdmin, locations, storedLocations = []) => {
 			assertForwardHostPlain(false, location, match);
 			assertNoUnixSocket(false, location, match);
 			assertPathScheme(false, location, match);
+			assertServersPlain(false, payload.npmpro_servers, match?.npmpro_servers);
 		}
 		assertAliasPrefix(location, match);
 	}
@@ -238,6 +263,7 @@ const assertHostConfig = (access, hostType, data, stored) => {
 		assertForwardHostPlain(isAdmin, data, stored);
 		assertNoUnixSocket(isAdmin, data, stored);
 		assertPathScheme(isAdmin, data, stored);
+		assertServersPlain(isAdmin, data.npmpro_servers, stored?.npmpro_servers);
 		assertLocations(isAdmin, data.locations, stored?.locations);
 	}
 	if (hostType === "redirection_host") assertNoUnixSocket(isAdmin, data, stored, "forward_domain_name");
@@ -254,8 +280,10 @@ export {
 	assertNoRegexDomain,
 	assertNoUnixSocket,
 	assertPathScheme,
+	assertServersPlain,
 	assertUniqueLocations,
 	CONFIG_FIELDS,
 	isInsideWebroot,
+	locationKey,
 	sameConfig,
 };
