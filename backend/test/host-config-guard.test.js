@@ -383,7 +383,13 @@ it("non-admins cannot add a regular expression domain, keep a stored one; admins
 });
 
 it("non-admin extra servers: unix: and $ hosts refused unless a stored server of the owner has the host", () => {
-	const stored = { npmpro_servers: [{ host: "a.lan" }, { host: "unix:/run/a.sock", port: 0 }, { host: "$up" }] };
+	const stored = {
+		npmpro_servers: [
+			{ host: "a.lan" },
+			{ host: "unix:/run/a.sock", port: 0 },
+			{ host: "unix:/run/up.sock", port: 0 },
+		],
+	};
 	const send = (npmpro_servers, current = stored) =>
 		assertHostConfig(user, "proxy_host", { npmpro_servers }, current);
 	assert.throws(() => send([{ host: "unix:/run/new.sock" }]), UNIX_REFUSED);
@@ -391,7 +397,9 @@ it("non-admin extra servers: unix: and $ hosts refused unless a stored server of
 		status: 400,
 		message_i18n: "error.forward-host-variable-admin-only",
 	});
-	assert.doesNotThrow(() => send([{ host: "unix:/run/a.sock" }, { host: "$up", port: 81 }, { host: "b.lan" }]));
+	assert.doesNotThrow(() =>
+		send([{ host: "unix:/run/a.sock" }, { host: "unix:/run/up.sock", port: 0 }, { host: "b.lan" }]),
+	);
 	assert.doesNotThrow(() => assertHostConfig(user, "proxy_host", {}, stored));
 	assert.doesNotThrow(() =>
 		assertHostConfig(admin, "proxy_host", { npmpro_servers: [{ host: "unix:/run/new.sock" }] }),

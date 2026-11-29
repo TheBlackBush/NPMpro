@@ -23,13 +23,17 @@ const SCHEMES = ["http", "https", "grpc", "grpcs"];
 
 const BRACKETED_RE = /^\[(?<inner>.*)\]$/u;
 const UNIX_RE = /^\s*unix:/iu;
-const NAME_HOST_RE = /^(?:[A-Za-z0-9._-]+|\$[A-Za-z0-9_]+)$/u;
+const NAME_HOST_RE = /^[A-Za-z0-9._-]+$/u;
 const IPV6_HOST_RE = /^\[[0-9A-Fa-f:.]+\]$/u;
 const UNIX_PATH_RE = /^unix:\/[^\s;{}#'"\\]*$/u;
 
 const BLOCKED = {
 	scheme: ["Extra servers need the http, https, grpc or grpcs scheme.", "error.upstream.not-for-scheme"],
 	custom: ["A custom upstream (cu_) takes no extra servers.", "error.upstream.custom-upstream"],
+	variable: [
+		"A forward host with a variable ($) takes no extra servers or balancing options.",
+		"error.upstream.variable-host",
+	],
 	"server-port": [
 		"A stream that forwards to $server_port takes no extra servers.",
 		"error.upstream.server-port-variable",
@@ -63,11 +67,13 @@ const firstServer = (owner, kind) => ({
 	down: Boolean(owner.npmpro_lb_down),
 });
 
-/** Why an owner cannot take extra servers, or null: "scheme", "custom" (cu_) or "server-port" ($server_port) */
+/** Why an owner cannot take extra servers, or null: "scheme", "custom" (cu_), "variable" ($ in the host) or "server-port" ($server_port) */
 const serversBlocked = (owner, kind) => {
 	if (kind === "http" && !SCHEMES.includes(owner.forward_scheme ?? "http")) return "scheme";
 	if (kind === "stream" && owner.forwarding_port === "$server_port") return "server-port";
-	if (String(owner[KINDS[kind].host] ?? "").startsWith("cu_")) return "custom";
+	const host = String(owner[KINDS[kind].host] ?? "");
+	if (host.startsWith("cu_")) return "custom";
+	if (host.includes("$")) return "variable";
 	return null;
 };
 
@@ -95,7 +101,7 @@ const badOptions = (server) =>
 const isPlain = (server) =>
 	server.weight === 1 && server.max_fails === 1 && server.fail_timeout === 10 && !server.backup && !server.down;
 
-// an extra server: a name, an IPv4 address or a $variable, a bracketed IPv6 address, or unix:/path
+// an extra server: a name, an IPv4 address, a bracketed IPv6 address, or unix:/path
 const badHost = (host) => {
 	if (host.startsWith("cu_")) return true;
 	if (isUnix(host)) return !UNIX_PATH_RE.test(host);

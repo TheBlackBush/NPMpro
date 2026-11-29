@@ -1205,7 +1205,6 @@ it("lets a limited user keep a request variable an administrator set, and refuse
 	assert.equal((await user.put(`${URL}/${stored.id}`, { forward_host: "cu_$http_x_bar" })).status, 400);
 });
 
-const ZONE_256K = /zone upstream_\d+ 256k;\n/u;
 const TWO_LOCATION_SERVERS = /server 10\.7\.8\.2:80 resolve;\n {2}server 10\.7\.8\.3:80 resolve;/u;
 const TWO_GRPC_SERVERS = /server g1\.internal:50051 resolve;\n {2}server g2\.internal:50051 resolve;/u;
 const WEIGHT_THREE = /server 10\.0\.3\.60:80 weight=3 resolve;/u;
@@ -1244,12 +1243,15 @@ it("renders the upstream group of a balanced host", async () => {
 	assert.match(config, new RegExp(`proxy_pass http://${name};`, "u"));
 });
 
+const groupText = (name, zone, lines) =>
+	[`upstream ${name} {`, `  zone ${name} ${zone};`, ...lines.map((line) => `  ${line}`), "}"].join("\n");
+
 for (const [lb, line] of [
 	[{ npmpro_lb_method: "hash", npmpro_lb_hash_key: "$http_host" }, "hash $http_host consistent;"],
 	[{ npmpro_lb_method: "ip_hash" }, "ip_hash;"],
 	[{ npmpro_lb_method: "random_two" }, "random two least_conn;"],
 ]) {
-	it(`renders the method line ${line} once`, async () => {
+	it(`renders the whole block with the method line ${line}`, async () => {
 		const host = await make({
 			forward_host: "one.internal",
 			forward_port: 80,
@@ -1259,11 +1261,75 @@ for (const [lb, line] of [
 			],
 			...lb,
 		});
-		const group = upstreamOf(await configOf(host), `upstream_${host.id}`);
-		assert.equal(count(group, new RegExp(line.replace(/[$]/gu, "\\$"), "gu")), 1);
-		assert.match(group, ZONE_256K);
+		const name = `upstream_${host.id}`;
+		assert.equal(
+			upstreamOf(await configOf(host), name),
+			groupText(name, "256k", [
+				line,
+				"server one.internal:80 resolve;",
+				"server two.internal:80 resolve;",
+				"server three.internal:80 resolve;",
+			]),
+		);
 	});
 }
+
+it("renders a group for the host and today's block for a plain location", async () => {
+	const host = await make({
+		forward_host: "10.0.4.1",
+		forward_port: 80,
+		npmpro_servers: [{ host: "10.0.4.2", port: 80 }],
+		locations: [{ path: "/plain", forward_host: "10.0.4.9", forward_port: 81 }],
+	});
+	const config = await configOf(host);
+	const main = `upstream_${host.id}`;
+	const loc = `${main}_location_0`;
+	assert.equal(
+		upstreamOf(config, main),
+		groupText(main, "128k", ["server 10.0.4.1:80 resolve;", "server 10.0.4.2:80 resolve;"]),
+	);
+	assert.equal(upstreamOf(config, loc), groupText(loc, "128k", ["server 10.0.4.9:81 resolve;"]));
+});
+
+it("gives each location upstream its own servers", async () => {
+	const host = await make({
+		forward_host: "10.0.5.1",
+		forward_port: 80,
+		locations: [
+			{
+				path: "/a",
+				forward_host: "10.0.5.10",
+				forward_port: 80,
+				npmpro_lb_method: "least_conn",
+				npmpro_servers: [{ host: "10.0.5.11", port: 80 }],
+			},
+			{
+				path: "/b",
+				forward_host: "10.0.5.20",
+				forward_port: 80,
+				npmpro_servers: [
+					{ host: "10.0.5.21", port: 80 },
+					{ host: "10.0.5.22", port: 80 },
+				],
+			},
+		],
+	});
+	const config = await configOf(host);
+	const first = `upstream_${host.id}_location_0`;
+	const second = `upstream_${host.id}_location_1`;
+	assert.equal(
+		upstreamOf(config, first),
+		groupText(first, "128k", ["least_conn;", "server 10.0.5.10:80 resolve;", "server 10.0.5.11:80 resolve;"]),
+	);
+	assert.equal(
+		upstreamOf(config, second),
+		groupText(second, "128k", [
+			"server 10.0.5.20:80 resolve;",
+			"server 10.0.5.21:80 resolve;",
+			"server 10.0.5.22:80 resolve;",
+		]),
+	);
+});
 
 it("renders the group of a location and no block for a disabled one", async () => {
 	const host = await make({

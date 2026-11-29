@@ -988,6 +988,7 @@
 	"error.upstream.server-option": "A server option is out of range: weight 1 to 100, max fails 0 to 100, fail timeout 1 to 3600 seconds.",
 	"error.upstream.server-port-variable": "A stream that forwards to $server_port takes no extra servers.",
 	"error.upstream.too-many": "At most 32 servers: the first and 31 more.",
+	"error.upstream.variable-host": "A forward host with a variable ($) takes no extra servers or balancing options.",
 	"error.webhook-delivery-not-failed": "Only a failed delivery can be sent again.",
 	"error.webhook-disabled": "The webhook is turned off. Turn it on first.",
 	"error.webhook-host-blocked": "NPMpro may not send requests to {host}: it is, or resolves to, an address that is not allowed. An http:// URL only works for addresses on your local network.",
