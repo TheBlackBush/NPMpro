@@ -30,9 +30,13 @@ for (const [name, label] of [
 				forward_host: "h",
 				forward_port: 80,
 				meta: "{}",
+				// MySQL in strict mode keeps no default for text and json columns
+				advanced_config: "",
+				locations: "[]",
+				npmpro_tags: "[]",
 			});
 			ctx.hostId = (await ctx.knex("proxy_host").first()).id;
-			await ctx.knex("npmpro_location").insert({ proxy_host_id: ctx.hostId, path: "/a" });
+			await ctx.knex("npmpro_location").insert({ proxy_host_id: ctx.hostId, path: "/a", advanced_config: "" });
 			ctx.locationId = (await ctx.knex("npmpro_location").first()).id;
 			const { up } = await import("../migrations/20261130120000_load_balancing.js");
 			await up(ctx.knex);
