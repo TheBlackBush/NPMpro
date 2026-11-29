@@ -29,6 +29,22 @@ Los websockets siempre están activados.
 
 Una ubicación envía una ruta del host (por ejemplo `/api/`) a otro servicio. Cada una tiene **Habilitado**, una ruta con un tipo de coincidencia opcional (`=`, `~`, `~*`, `^~` o `@`), su propio esquema, host, puerto, opciones, Auth Request y listas de acceso. Su lista de acceso puede ser **Global**, que usa las listas del host. No hereda el Auth Request del host. Añade una barra final a una ruta salvo que quieras coincidencia por prefijo. Los administradores pueden añadir configuración de nginx propia por ubicación con el botón del engranaje.
 
+### Balanceo de carga
+
+**Añadir servidor**, bajo la fila de reenvío, envía un host (o una ubicación personalizada) a más de un servidor. El selector **Método** aparece a partir de dos servidores:
+
+- **Round robin**: los servidores se turnan (por defecto).
+- **Menos conexiones**: la siguiente solicitud va al servidor con menos conexiones abiertas. Bueno para solicitudes largas y websockets.
+- **Hash de IP**: la misma dirección de cliente llega siempre al mismo servidor. Bueno para aplicaciones que guardan las sesiones en un solo servidor.
+- **Hash**: lo mismo, pero sobre la dirección del cliente, la URI de la solicitud o el nombre de host.
+- **Aleatorio (dos opciones)**: elige dos servidores al azar y usa el que tiene menos conexiones.
+
+Cada servidor tiene las opciones **Peso** (un peso mayor recibe más solicitudes), **Fallos máx.** y **Tiempo de fallo**, **Respaldo** (solo recibe solicitudes cuando los demás servidores no están disponibles) e **Inactivo** (no recibe solicitudes). El respaldo se rechaza con hash de IP, hash y aleatorio.
+
+Los servidores se retiran tras solicitudes fallidas (fallos máx. dentro del tiempo de fallo) y vuelven pasado el tiempo de fallo. NPMpro no envía comprobaciones de estado.
+
+Cada servidor usa el esquema y la ruta del host. No se pueden añadir servidores con el esquema `path` o `empty`, ni con un host de reenvío que empiece por `cu_` o contenga una variable (`$`). Mientras el almacenamiento en búfer de solicitudes está desactivado (**Desactivar el búfer de solicitudes**), el cuerpo de una solicitud no se puede reintentar en otro servidor. Un upstream `cu_` propio sigue siendo posible para configuraciones avanzadas (ver Load balancing en la wiki).
+
 ### TLS
 
 - **Certificado TLS**: Ninguno, Solicitar un certificado nuevo, o uno existente. Las opciones de abajo necesitan un certificado.

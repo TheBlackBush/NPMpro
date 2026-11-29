@@ -11,8 +11,9 @@ import {
 	statusColumn,
 } from "src/components/Table/hostColumns";
 import { appColumnHelper as columnHelper } from "src/components/Table/useAppTable";
+import { Badge } from "src/components/ui/badge";
 import { intl } from "src/locale";
-import { forwardSummary } from "src/modules/Forward";
+import { forwardSummary, moreServersLabel } from "src/modules/Forward";
 import { PROXY_HOSTS } from "src/modules/Permissions";
 
 const ROW = { permission: PROXY_HOSTS, object: "proxy-host", rowName: (host) => host.domainNames[0] ?? `#${host.id}` };
@@ -33,16 +34,43 @@ export function useColumns() {
 			domainsColumn(),
 			columnHelper.accessor(forwardSummary, {
 				id: "forwardHost",
-				meta: { mobile: "summary", summaryText: (row) => forwardSummary(row) || null },
+				meta: {
+					mobile: "summary",
+					summaryText: (row) => {
+						const more = moreServersLabel(row);
+						const summary = forwardSummary(row);
+						if (!summary && !more) return null;
+						return more ? `${summary} ${more.text}`.trim() : summary;
+					},
+				},
 				header: intl.formatMessage({ id: "column.destination" }),
 				cell: (info) => {
+					const more = moreServersLabel(info.row.original);
+					const moreText = more
+						? intl.formatMessage({ id: "upstream.more-servers" }, { count: more.count })
+						: "";
+					// "+2" is read as its words ("2 more servers")
+					const badge = more ? (
+						<Badge variant="secondary" className="ms-2" title={moreText}>
+							<span aria-hidden="true">{more.text}</span>
+							<span className="sr-only">{moreText}</span>
+						</Badge>
+					) : null;
 					if (info.row.original.forwardScheme === "path" || !info.getValue()) {
-						return info.getValue();
+						return (
+							<>
+								{info.getValue()}
+								{badge}
+							</>
+						);
 					}
 					return (
-						<a href={info.getValue()} target="_blank" rel="noopener">
-							{info.getValue()}
-						</a>
+						<>
+							<a href={info.getValue()} target="_blank" rel="noopener">
+								{info.getValue()}
+							</a>
+							{badge}
+						</>
 					);
 				},
 			}),

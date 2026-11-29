@@ -19,6 +19,7 @@ import {
 	proxyHostValidate,
 	replacesAcmeChallenge,
 } from "./ProxyHostForms.js";
+import { LB_FIELDS } from "./UpstreamServers.js";
 import { createValidations } from "./ValidationRules.js";
 
 const rules = createValidations(createIntl({ locale: "en", messages: en }));
@@ -96,6 +97,7 @@ it("starts a new proxy host with complete values in the window's order", () => {
 		"forwardScheme",
 		"forwardHost",
 		"forwardPort",
+		...LB_FIELDS,
 		"npmproNoindex",
 		"npmproCrowdsecAppsec",
 		"npmproProxyRequestBuffering",
@@ -436,4 +438,102 @@ it("keeps the tags on a clone, places them on the Details tab and refuses a bad 
 		npmproTags: ["a/b"],
 	});
 	assert.ok(errors.npmproTags);
+});
+
+const apiServer = { host: "b.lan", port: 8081, weight: 3, maxFails: 2, failTimeout: 20, backup: true, down: false };
+const unixServer = {
+	host: "unix:/run/app.sock",
+	port: 0,
+	weight: 1,
+	maxFails: 1,
+	failTimeout: 10,
+	backup: false,
+	down: false,
+};
+const balancedHost = {
+	...newHost,
+	forwardHost: "a.lan",
+	forwardPort: 80,
+	npmproServers: [apiServer, unixServer],
+	npmproLbWeight: 5,
+	locations: [
+		{ ...savedLocation, forwardScheme: "http", forwardHost: "l.lan", npmproServers: [apiServer, unixServer] },
+	],
+};
+
+it("starts a host and its locations with the servers and options, ports as text", () => {
+	const values = proxyHostDefaults(balancedHost);
+	assert.equal(values.npmproLbWeight, "5");
+	assert.equal(values.npmproServers.length, 2);
+	assert.deepEqual(values.npmproServers[0], {
+		...apiServer,
+		port: "8081",
+		weight: "3",
+		maxFails: "2",
+		failTimeout: "20",
+	});
+	assert.equal(values.npmproServers[1].port, "");
+	assert.equal(values.locations[0].npmproServers.length, 2);
+	assert.equal(values.locations[0].npmproLbMethod, "round_robin");
+	assert.deepEqual(newLocation().npmproServers, []);
+	assert.equal(newLocation().npmproLbFailTimeout, "10");
+});
+
+it("copies the servers on a clone, a non-admin clone drops the socket servers of the host and every location", () => {
+	const admin = proxyHostDefaults(balancedHost, { isClone: true, isAdmin: true });
+	assert.equal(admin.npmproServers.length, 2);
+	assert.equal(admin.locations[0].npmproServers.length, 2);
+	const user = proxyHostDefaults(balancedHost, { isClone: true, isAdmin: false });
+	assert.deepEqual(
+		user.npmproServers.map((server) => server.host),
+		["b.lan"],
+	);
+	assert.deepEqual(
+		user.locations[0].npmproServers.map((server) => server.host),
+		["b.lan"],
+	);
+});
+
+it("sends the servers and options of the host and of each location as numbers", () => {
+	const payload = proxyHostPayload(proxyHostDefaults(balancedHost));
+	assert.equal(payload.npmproLbWeight, 5);
+	assert.deepEqual(payload.npmproServers[0], apiServer);
+	assert.deepEqual(payload.npmproServers[1], unixServer);
+	assert.equal(payload.locations[0].npmproServers[0].port, 8081);
+	assert.equal(payload.locations[0].npmproLbMethod, "round_robin");
+});
+
+it("lists the balancing fields on the Details tab", () => {
+	const details = PROXY_HOST_TABS.find((tab) => tab.id === "details");
+	for (const field of LB_FIELDS) assert.equal(details.fields.includes(field), true, field);
+});
+
+it("refuses backup with IP hash on the host and on a location row", () => {
+	const values = proxyHostDefaults({
+		...balancedHost,
+		domainNames: ["a.example.com"],
+		npmproLbMethod: "ip_hash",
+		locations: [{ ...balancedHost.locations[0], npmproLbMethod: "ip_hash", path: "/api" }],
+	});
+	const errors = proxyHostValidate(rules)(values);
+	const message = rules.message("error.upstream.backup-method");
+	assert.equal(errors.npmproLbMethod, message);
+	assert.equal(errors.locations[0].npmproLbMethod, message);
+});
+
+it("puts a duplicate server of the second location on that row only", () => {
+	const row = (path, servers) => ({
+		...newLocation(),
+		path,
+		forwardScheme: "http",
+		forwardHost: "l.lan",
+		forwardPort: "8081",
+		npmproServers: servers,
+	});
+	const server = (host) => ({ ...apiServer, host, port: "" });
+	const rows = locationErrors(rules, [row("/a", [server("b.lan")]), row("/b", [server("c.lan"), server("c.lan")])]);
+	assert.equal(rows[0], undefined);
+	assert.deepEqual(Object.keys(rows[1]), ["npmproServers"]);
+	assert.equal(rows[1].npmproServers[0], undefined);
+	assert.deepEqual(Object.keys(rows[1].npmproServers[1]), ["host"]);
 });

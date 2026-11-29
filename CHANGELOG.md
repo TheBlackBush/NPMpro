@@ -82,7 +82,7 @@ below as its release notes.
   in three columns: the routes with a search, what each route does and needs, and its curl, Node and Python code with
   Try it as you or as a pasted token; it starts with a Getting started guide and follows the app's light or dark theme.
 - **nginx:** the DNS resolver nginx uses for upstream names is a setting (Settings, nginx, DNS resolver, or `NGINX_RESOLVER`, `NGINX_RESOLVER_HOSTS`, `NGINX_RESOLVER_IPV6`, `NGINX_RESOLVER_VALID`).
-- **Proxy hosts:** a proxy host and each custom location can forward to several servers through the API (`npmpro_servers`), with round robin, least connections, IP hash, hash or random two and per server weight, max fails, fail timeout, backup and down; passive health only.
+- **Proxy hosts:** several servers per proxy host and custom location, in the form and through the API (`npmpro_servers`), with round robin, least connections, IP hash, hash or random two, per server weight, max fails, fail timeout, backup and down (shown as badges in the form), passive health only, and "+N" in the destination column.
 
 ### Changed
 

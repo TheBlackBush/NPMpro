@@ -1,4 +1,5 @@
 import { createProxyHost, getProxyHost, getProxyHosts, updateProxyHost } from "src/api/backend";
+import { lbDefaults } from "src/modules/UpstreamServers";
 import { createHostHooks } from "./hostHooks";
 
 const {
@@ -45,6 +46,7 @@ const {
 		npmproAuthRequest: "none",
 		npmproAuthRequestUpstream: "",
 		npmproAccessListType: "public",
+		...lbDefaults(),
 	}),
 });
 

@@ -29,6 +29,22 @@ Websockets are always on.
 
 A location sends one path of the host (for example `/api/`) to a different service. Each has **Enabled**, a path with an optional match type (`=`, `~`, `~*`, `^~` or `@`), its own scheme, host, port, options, Auth Request and access lists. Its access list can be **Global**, which uses the host's lists. It does not inherit the host's Auth Request. Add a trailing slash to a path unless you want prefix matching. Administrators can add custom nginx config per location with the gear button.
 
+### Load balancing
+
+**Add server** below the forward row sends a host (or a custom location) to more than one server. The **Method** select appears from two servers:
+
+- **Round robin**: the servers take turns (default).
+- **Least connections**: the next request goes to the server with the fewest open connections. Good for long requests and websockets.
+- **IP hash**: the same client address always reaches the same server. Good for apps that keep sessions on one server.
+- **Hash**: the same, but on the client address, the request URI or the host name.
+- **Random (two choices)**: picks two servers at random and uses the one with fewer connections.
+
+Each server has the options **Weight** (a bigger weight gets more requests), **Max fails** and **Fail timeout**, **Backup** (gets requests only when the other servers are unavailable) and **Down** (gets no requests). Backup is refused with IP hash, hash and random.
+
+Servers are taken out after failed requests (max fails within the fail timeout) and come back after the fail timeout. NPMpro sends no health checks.
+
+Every server uses the host's scheme and path. Extra servers are not possible for the `path` or `empty` scheme, or for a `cu_` or variable (`$`) forward host. While request buffering is off (**Disable Request Buffering**), a request body cannot be retried on another server. A custom `cu_` upstream stays possible for advanced setups (see Load balancing in the wiki).
+
 ### TLS
 
 - **TLS Certificate**: None, Request a new Certificate, or an existing one. The options below need a certificate.
