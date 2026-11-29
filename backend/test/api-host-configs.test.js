@@ -1154,60 +1154,112 @@ it("writes a UDP stream without TCP options and its upstream with the proxy_pass
 	assert.doesNotMatch(config, /deferred|so_keepalive|\sssl\s/u);
 });
 
-it("renders the server group of a TCP stream with least_conn and of a UDP stream with hash", async () => {
-	const tcp = await created(
-		await ctx.admin.post("/nginx/streams", {
-			incoming_port: "9810",
-			forwarding_host: "10.0.7.1",
-			forwarding_port: "80",
-			tcp_forwarding: true,
-			npmpro_lb_method: "least_conn",
-			npmpro_servers: [{ host: "10.0.7.2", port: 80, weight: 2 }],
-		}),
-		"tcp group",
-	);
-	const config = await read(`data/nginx/stream/${tcp.id}.conf`);
-	assert.match(
-		config,
-		new RegExp(
-			`upstream stream_upstream_${tcp.id} \\{\\s+zone stream_upstream_${tcp.id} 128k;\\s+least_conn;\\s+server 10\\.0\\.7\\.1:80 resolve;\\s+server 10\\.0\\.7\\.2:80 weight=2 resolve;\\s+\\}`,
-			"u",
-		),
-	);
-	assert.match(config, new RegExp(`proxy_pass stream_upstream_${tcp.id};`, "u"));
+const streamGroup = async (fields) => {
+	const stream = await created(await ctx.admin.post("/nginx/streams", { tcp_forwarding: true, ...fields }), "group");
+	const config = await read(`data/nginx/stream/${stream.id}.conf`);
+	const start = config.indexOf(`  upstream stream_upstream_${stream.id} {`);
+	const group = start < 0 ? "" : config.slice(start, config.indexOf("\n  }\n", start) + 4);
+	return { stream, config, group };
+};
 
-	const udp = await created(
-		await ctx.admin.post("/nginx/streams", {
-			incoming_port: "9811",
-			forwarding_host: "10.0.7.3",
-			forwarding_port: "53",
-			udp_forwarding: true,
-			tcp_forwarding: false,
-			npmpro_lb_method: "hash",
-			npmpro_servers: [{ host: "10.0.7.4", port: 53 }],
-		}),
-		"udp group",
+it("renders the whole server group of a TCP stream with least_conn", async () => {
+	const { stream, config, group } = await streamGroup({
+		incoming_port: "9810",
+		forwarding_host: "10.0.7.1",
+		forwarding_port: "80",
+		npmpro_lb_method: "least_conn",
+		npmpro_servers: [{ host: "10.0.7.2", port: 80, weight: 2 }],
+	});
+	assert.equal(
+		group,
+		`  upstream stream_upstream_${stream.id} {
+    zone stream_upstream_${stream.id} 128k;
+    least_conn;
+    server 10.0.7.1:80 resolve;
+    server 10.0.7.2:80 weight=2 resolve;
+  }`,
 	);
-	const udpConfig = await read(`data/nginx/stream/${udp.id}.conf`);
-	assert.ok(udpConfig.includes("hash $remote_addr consistent;"));
-	assert.ok(udpConfig.includes("listen 0.0.0.0:9811 udp reuseport;"));
-	assert.match(udpConfig, new RegExp(`proxy_pass stream_upstream_${udp.id};`, "u"));
+	assert.match(config, new RegExp(`proxy_pass stream_upstream_${stream.id};`, "u"));
 });
 
-it("renders random two least_conn for a stream group", async () => {
-	const stream = await created(
-		await ctx.admin.post("/nginx/streams", {
-			incoming_port: "9812",
-			tcp_forwarding: true,
-			forwarding_host: "10.0.7.5",
-			forwarding_port: "80",
-			npmpro_lb_method: "random_two",
-			npmpro_servers: [{ host: "10.0.7.6", port: 80 }],
-		}),
-		"random group",
+it("renders the whole server group of a UDP stream with hash on the client", async () => {
+	const { stream, config, group } = await streamGroup({
+		incoming_port: "9811",
+		forwarding_host: "10.0.7.3",
+		forwarding_port: "53",
+		tcp_forwarding: false,
+		udp_forwarding: true,
+		npmpro_lb_method: "hash",
+		npmpro_servers: [{ host: "10.0.7.4", port: 53 }],
+	});
+	assert.equal(
+		group,
+		`  upstream stream_upstream_${stream.id} {
+    zone stream_upstream_${stream.id} 128k;
+    hash $remote_addr consistent;
+    server 10.0.7.3:53 resolve;
+    server 10.0.7.4:53 resolve;
+  }`,
 	);
-	const config = await read(`data/nginx/stream/${stream.id}.conf`);
-	assert.ok(config.includes("random two least_conn;"));
+	assert.ok(config.includes("listen 0.0.0.0:9811 udp reuseport;"));
+	assert.match(config, new RegExp(`proxy_pass stream_upstream_${stream.id};`, "u"));
+});
+
+it("renders the whole server group of a stream with random two", async () => {
+	const { stream, group } = await streamGroup({
+		incoming_port: "9812",
+		forwarding_host: "10.0.7.5",
+		forwarding_port: "80",
+		npmpro_lb_method: "random_two",
+		npmpro_servers: [{ host: "10.0.7.6", port: 80 }],
+	});
+	assert.equal(
+		group,
+		`  upstream stream_upstream_${stream.id} {
+    zone stream_upstream_${stream.id} 128k;
+    random two least_conn;
+    server 10.0.7.5:80 resolve;
+    server 10.0.7.6:80 resolve;
+  }`,
+	);
+});
+
+it("sizes the zone of a stream group by its hostname servers and gives unix: servers no resolve (R9, R10)", async () => {
+	const names = await streamGroup({
+		incoming_port: "9813",
+		forwarding_host: "a.example.com",
+		forwarding_port: "80",
+		npmpro_servers: [
+			{ host: "b.example.com", port: 80 },
+			{ host: "c.example.com", port: 80 },
+			{ host: "10.0.7.7", port: 80 },
+		],
+	});
+	assert.equal(
+		names.group,
+		`  upstream stream_upstream_${names.stream.id} {
+    zone stream_upstream_${names.stream.id} 256k;
+    server a.example.com:80 resolve;
+    server b.example.com:80 resolve;
+    server c.example.com:80 resolve;
+    server 10.0.7.7:80 resolve;
+  }`,
+	);
+
+	const unix = await streamGroup({
+		incoming_port: "9814",
+		forwarding_host: "10.0.7.8",
+		forwarding_port: "80",
+		npmpro_servers: [{ host: "unix:/run/backend.sock", port: 0 }],
+	});
+	assert.equal(
+		unix.group,
+		`  upstream stream_upstream_${unix.stream.id} {
+    zone stream_upstream_${unix.stream.id} 128k;
+    server 10.0.7.8:80 resolve;
+    server unix:/run/backend.sock;
+  }`,
+	);
 });
 
 const limitedManager = () =>
