@@ -61,12 +61,27 @@ const sqlite = async () => {
 		t.integer("certificate_id").notNull().defaultTo(0);
 		t.integer("npmpro_mtls_certificate_id").notNull().defaultTo(0);
 		t.json("meta").notNull();
+		t.string("npmpro_lb_method").notNull().defaultTo("round_robin");
+		t.integer("npmpro_lb_weight").notNull().defaultTo(1);
 	});
 	await knex.schema.createTable("npmpro_location", (t) => {
 		t.increments("id");
 		t.integer("proxy_host_id").notNull();
 		t.text("path").notNull();
+		t.string("npmpro_lb_method").notNull().defaultTo("round_robin");
 	});
+	for (const [table, column] of [
+		["npmpro_proxy_host_server", "proxy_host_id"],
+		["npmpro_location_server", "location_id"],
+	]) {
+		await knex.schema.createTable(table, (t) => {
+			t.increments("id");
+			t.integer(column).notNull();
+			t.integer("position").notNull();
+			t.string("host").notNull();
+			t.integer("port").notNull().defaultTo(0);
+		});
+	}
 	await knex.schema.createTable("npmpro_proxy_host_access_list", (t) => {
 		t.integer("proxy_host_id").notNull();
 		t.integer("location_id").notNull().defaultTo(0);
@@ -172,6 +187,42 @@ it("replaces the locations and access list links with the proxy hosts and drops 
 		[[6, "/new"]],
 	);
 	assert.equal((await knex("npmpro_proxy_host_access_list")).length, 0);
+	await knex.destroy();
+});
+
+it("restores the extra servers of hosts and locations, and a backup from before them leaves none", async () => {
+	const knex = await sqlite();
+	await knex("npmpro_location").insert({ id: 4, proxy_host_id: 1, path: "/old" });
+	await knex("npmpro_proxy_host_server").insert({ id: 1, proxy_host_id: 1, position: 0, host: "old-a", port: 80 });
+	await knex("npmpro_location_server").insert({ id: 1, location_id: 4, position: 0, host: "old-b", port: 80 });
+	const data = hostsData([host(5, { npmpro_lb_method: "least_conn", npmpro_lb_weight: 2 })], {
+		npmpro_location: [{ id: 6, proxy_host_id: 5, path: "/new", npmpro_lb_method: "least_conn" }],
+		npmpro_proxy_host_server: [
+			{ id: 3, proxy_host_id: 5, position: 0, host: "a", port: 81 },
+			{ id: 4, proxy_host_id: 5, position: 1, host: "b", port: 82 },
+		],
+		npmpro_location_server: [{ id: 2, location_id: 6, position: 0, host: "c", port: 83 }],
+	});
+	await replaceTypes({ knex, data, types: ["proxy_hosts"], adminUserId: 1, box, now: NOW });
+	assert.deepEqual(
+		(await knex("npmpro_proxy_host_server").orderBy("position")).map((row) => [row.proxy_host_id, row.host]),
+		[
+			[5, "a"],
+			[5, "b"],
+		],
+	);
+	assert.deepEqual(
+		(await knex("npmpro_location_server")).map((row) => [row.location_id, row.host]),
+		[[6, "c"]],
+	);
+	const owner = await knex("proxy_host").where({ id: 5 }).first();
+	assert.equal(owner.npmpro_lb_method, "least_conn");
+	assert.equal(owner.npmpro_lb_weight, 2);
+	// a backup made before the tables: no servers afterwards
+	const older = { proxy_hosts: { proxy_host: [host(5)], npmpro_location: [], npmpro_proxy_host_access_list: [] } };
+	await replaceTypes({ knex, data: older, types: ["proxy_hosts"], adminUserId: 1, box, now: NOW });
+	assert.equal((await knex("npmpro_proxy_host_server")).length, 0);
+	assert.equal((await knex("npmpro_location_server")).length, 0);
 	await knex.destroy();
 });
 

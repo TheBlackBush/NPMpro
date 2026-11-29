@@ -8,17 +8,21 @@ import dnsCredentialSchema from "../../schema/components/dns-credential-object.j
 import proxyHostSchema from "../../schema/components/proxy-host-object.json" with { type: "json" };
 import redirectionHostSchema from "../../schema/components/redirection-host-object.json" with { type: "json" };
 import streamSchema from "../../schema/components/stream-object.json" with { type: "json" };
+import serverSchema from "../../schema/components/upstream-server-object.json" with { type: "json" };
 import { normalizeDomainName } from "../dns-domain-name.js";
 import {
 	assertConfigFields,
 	assertHostConfig,
 	assertLocations,
+	assertServersPlain,
 	assertUniqueLocations,
 	CONFIG_FIELDS,
+	locationKey,
 } from "../host-config-guard.js";
 import { PAGE_HTML_FIELDS } from "../landing-pages/types.js";
 import { effectiveEnv } from "../runtime-config.js";
 import { assertIncomingPort, reservedPortClash } from "../stream-rules.js";
+import { assertServerRules, cleanLbFields } from "../upstream-servers.js";
 import { BackupError } from "./format.js";
 import { ITEM_TYPES } from "./select.js";
 
@@ -27,6 +31,8 @@ import { ITEM_TYPES } from "./select.js";
 
 const WRITES = new Set(["add", "replace"]);
 const LOCATION_TABLE = "npmpro_location";
+const HOST_SERVER_TABLE = "npmpro_proxy_host_server";
+const LOCATION_SERVER_TABLE = "npmpro_location_server";
 const DOMAIN_SOURCES = new Set(["typed", "fetched"]);
 // the host types, the key of their config guard rules, the schema their API create and update use and their forward
 // target field
@@ -194,6 +200,41 @@ const locationsOf = (typeId, row, data) =>
 			)
 		: [];
 
+// the extra server rows of one owner in their order, as the API's npmpro_servers
+const serversOf = (data, table, column, ownerId) =>
+	(data.proxy_hosts?.[table] ?? [])
+		.filter((server) => String(server[column]) === String(ownerId))
+		.sort((a, b) => Number(a.position) - Number(b.position));
+
+// the proxy host and each location with its extra server rows, as the API payload holds them
+const withServers = (data, row, locations) => ({
+	host: { ...row, npmpro_servers: serversOf(data, HOST_SERVER_TABLE, "proxy_host_id", row.id) },
+	locations: locations.map((location) => ({
+		...location,
+		npmpro_servers: serversOf(data, LOCATION_SERVER_TABLE, "location_id", location.id),
+	})),
+});
+
+// the server rows pass the server schema, and the group of each owner the rules the API applies
+const checkServers = (data, row, locations) => {
+	const owners = withServers(data, row, locations);
+	const checkOwner = (owner, field) => {
+		for (const server of owner.npmpro_servers) checkSchema(serverSchema, server, { prefix: "npmpro_servers." });
+		const copy = { ...owner, npmpro_servers: owner.npmpro_servers.map((server) => ({ ...server })) };
+		try {
+			cleanLbFields(copy, "http");
+			assertServerRules(copy, "http");
+		} catch (error) {
+			if (error instanceof FieldError) throw error;
+			throw new FieldError(field);
+		}
+	};
+	checkOwner(owners.host, "npmpro_servers");
+	for (const [index, location] of owners.locations.entries()) {
+		checkOwner(location, `locations[${index}].npmpro_servers`);
+	}
+};
+
 // the incoming port rules of a stream save: a range of at most 1000 ports, and an enabled stream not on a port nginx
 // itself listens on for a protocol the stream uses (the next reload would fail for the whole instance). An import
 // writes a new row or overwrites one with the backup's values, so a stored port is no exception here
@@ -247,6 +288,7 @@ const checkRowValues = ({ typeId, row, data }) => {
 		} catch {
 			throw new FieldError("locations");
 		}
+		if (typeId === "proxy_hosts") checkServers(data, row, locations);
 		if (typeId === "streams") checkStreamPort(row);
 		return;
 	}
@@ -308,6 +350,29 @@ const checkRowAdminOnly = ({ typeId, row, data, stored }) => {
 			throw new FieldError(`locations[${index}].${guardField(error, "forward_host") ?? "path"}`);
 		}
 	}
+	if (typeId === "proxy_hosts") checkServersPlain(data, row, stored);
+};
+
+// extra servers with a $ or unix: host are for administrators, unless the replaced host or location has that host
+const checkServersPlain = (data, row, stored) => {
+	const owners = withServers(data, row, locationsOf("proxy_hosts", row, data));
+	try {
+		assertServersPlain(false, owners.host.npmpro_servers, stored?.npmpro_servers);
+	} catch {
+		throw new FieldError("npmpro_servers");
+	}
+	const storedLocations = new Map((stored?.locations ?? []).map((location) => [locationKey(location), location]));
+	for (const [index, location] of owners.locations.entries()) {
+		try {
+			assertServersPlain(
+				false,
+				location.npmpro_servers,
+				storedLocations.get(locationKey(location))?.npmpro_servers,
+			);
+		} catch {
+			throw new FieldError(`locations[${index}].npmpro_servers`);
+		}
+	}
 };
 
 // the instance row a replace overwrites, with a proxy host's locations, for the "keeps the stored value" rules
@@ -316,6 +381,12 @@ const storedRow = async (knex, item) => {
 	const row = await knex(table).where({ id: item.target.id }).first();
 	if (row && item.type === "proxy_hosts") {
 		row.locations = await knex(LOCATION_TABLE).where({ proxy_host_id: item.target.id }).orderBy("id");
+		row.npmpro_servers = await knex(HOST_SERVER_TABLE).where({ proxy_host_id: item.target.id }).orderBy("position");
+		for (const location of row.locations) {
+			location.npmpro_servers = await knex(LOCATION_SERVER_TABLE)
+				.where({ location_id: location.id })
+				.orderBy("position");
+		}
 	}
 	return row;
 };

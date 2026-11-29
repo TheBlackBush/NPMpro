@@ -21,6 +21,98 @@ const connect = () =>
 		},
 	});
 
+it("adds a proxy host's extra servers under the new host and location ids (Postgres)", {
+	skip,
+	timeout: 60_000,
+}, async () => {
+	const knex = connect();
+	try {
+		await knex.raw("drop schema public cascade");
+		await knex.raw("create schema public");
+		await createSchema(knex);
+		await knex("proxy_host").insert({ id: 1, domain_names: JSON.stringify(["one.example.com"]) });
+		await knex("npmpro_location").insert({ id: 1, proxy_host_id: 1, path: "/kept" });
+		await knex("npmpro_proxy_host_server").insert({ id: 1, proxy_host_id: 1, position: 0, host: "kept", port: 80 });
+		const data = {
+			proxy_hosts: {
+				proxy_host: [
+					{
+						id: 1,
+						owner_user_id: 1,
+						domain_names: ["new.example.com"],
+						certificate_id: 0,
+						npmpro_mtls_certificate_id: 0,
+						access_list_id: 0,
+						enabled: 1,
+						meta: {},
+					},
+				],
+				npmpro_location: [{ id: 1, proxy_host_id: 1, path: "/api" }],
+				npmpro_proxy_host_access_list: [],
+				npmpro_proxy_host_server: [{ id: 1, proxy_host_id: 1, position: 0, host: "s1", port: 81 }],
+				npmpro_location_server: [{ id: 1, location_id: 1, position: 0, host: "l1", port: 82 }],
+			},
+		};
+		const instance = {
+			proxy_host: await knex("proxy_host").select("id", "domain_names"),
+			redirection_host: [],
+			dead_host: [],
+			stream: [],
+			certificate: [],
+			access_list: [],
+			npmpro_dns_credential: [],
+			user: await knex("user").select("id", "email"),
+			setting: [],
+			files: {},
+		};
+		const scope = {
+			adminUserId: 1,
+			importerId: 1,
+			page: false,
+			canView: () => true,
+			canManage: () => true,
+			canEdit: () => true,
+			visibleOwnerId: null,
+		};
+		const plan = planMerge({ data, instance, stageFiles: {}, types: ["proxy_hosts"], scope, secrets: true });
+		const result = await mergeTypes({
+			knex,
+			data,
+			plan,
+			adminUserId: 1,
+			importerId: 1,
+			box,
+			secrets: true,
+			now: 1,
+		});
+		const hostId = result.maps.proxy_host.get("1");
+		const locationId = result.maps.npmpro_location.get("1");
+		assert.notEqual(hostId, 1);
+		assert.notEqual(locationId, 1);
+		assert.deepEqual(
+			(await knex("npmpro_proxy_host_server").select("proxy_host_id", "host").orderBy("id")).map((row) => [
+				row.proxy_host_id,
+				row.host,
+			]),
+			[
+				[1, "kept"],
+				[hostId, "s1"],
+			],
+		);
+		assert.deepEqual(
+			(await knex("npmpro_location_server").select("location_id", "host")).map((row) => [
+				row.location_id,
+				row.host,
+			]),
+			[[locationId, "l1"]],
+		);
+	} finally {
+		await knex.raw("drop schema public cascade").catch(() => undefined);
+		await knex.raw("create schema public").catch(() => undefined);
+		await knex.destroy();
+	}
+});
+
 it("adds rows with free ids after rows were inserted with explicit ids (Postgres)", {
 	skip,
 	timeout: 60_000,

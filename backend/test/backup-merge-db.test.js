@@ -60,6 +60,79 @@ const host = (id, domain, extra = {}) => ({
 
 const json = (value) => (typeof value === "string" ? JSON.parse(value) : value);
 
+const hostServer = (id, hostId, position, name) => ({ id, proxy_host_id: hostId, position, host: name, port: 80 });
+const locationServer = (id, locationId, position, name) => ({
+	id,
+	location_id: locationId,
+	position,
+	host: name,
+	port: 81,
+});
+const serverRows = (knex, table, column) => knex(table).select(column, "position", "host").orderBy("id");
+
+it("adds the extra servers of a proxy host and its locations under the new ids", async () => {
+	const knex = await open();
+	try {
+		await knex("proxy_host").insert({ id: 1, domain_names: '["one.example.com"]' });
+		await knex("npmpro_location").insert({ id: 1, proxy_host_id: 1, path: "/kept" });
+		await knex("npmpro_proxy_host_server").insert(hostServer(1, 1, 0, "kept-a"));
+		await knex("npmpro_location_server").insert(locationServer(1, 1, 0, "kept-b"));
+		const data = {
+			proxy_hosts: {
+				...proxyHosts([host(1, "new.example.com")], [{ id: 1, proxy_host_id: 1, path: "/api" }]),
+				npmpro_proxy_host_server: [hostServer(1, 1, 0, "s1"), hostServer(2, 1, 1, "s2")],
+				npmpro_location_server: [locationServer(1, 1, 0, "l1"), locationServer(2, 99, 0, "orphan")],
+			},
+		};
+		const { result } = await merge(knex, { data, types: ["proxy_hosts"] });
+		const newId = result.maps.proxy_host.get("1");
+		const newLocation = result.maps.npmpro_location.get("1");
+		assert.deepEqual(await serverRows(knex, "npmpro_proxy_host_server", "proxy_host_id"), [
+			{ proxy_host_id: 1, position: 0, host: "kept-a" },
+			{ proxy_host_id: newId, position: 0, host: "s1" },
+			{ proxy_host_id: newId, position: 1, host: "s2" },
+		]);
+		assert.deepEqual(await serverRows(knex, "npmpro_location_server", "location_id"), [
+			{ location_id: 1, position: 0, host: "kept-b" },
+			{ location_id: newLocation, position: 0, host: "l1" },
+		]);
+	} finally {
+		await knex.destroy();
+	}
+});
+
+it("a replaced proxy host keeps only the servers of the backup", async () => {
+	const knex = await open();
+	try {
+		await knex("proxy_host").insert({ id: 7, domain_names: '["old.example.com"]', owner_user_id: 1 });
+		await knex("npmpro_location").insert({ id: 4, proxy_host_id: 7, path: "/old" });
+		await knex("npmpro_proxy_host_server").insert(hostServer(1, 7, 0, "old-a"));
+		await knex("npmpro_location_server").insert(locationServer(1, 4, 0, "old-b"));
+		const data = {
+			proxy_hosts: {
+				...proxyHosts([host(1, "old.example.com")], [{ id: 1, proxy_host_id: 1, path: "/new" }]),
+				npmpro_proxy_host_server: [hostServer(1, 1, 0, "new-a")],
+				npmpro_location_server: [locationServer(1, 1, 0, "new-b")],
+			},
+		};
+		const { plan, result } = await merge(knex, {
+			data,
+			types: ["proxy_hosts"],
+			choices: { "proxy_hosts:1": "replace" },
+		});
+		assert.equal(plan.items.find((item) => item.key === "proxy_hosts:1").action, "replace");
+		const newLocation = result.maps.npmpro_location.get("1");
+		assert.deepEqual(await serverRows(knex, "npmpro_proxy_host_server", "proxy_host_id"), [
+			{ proxy_host_id: 7, position: 0, host: "new-a" },
+		]);
+		assert.deepEqual(await serverRows(knex, "npmpro_location_server", "location_id"), [
+			{ location_id: newLocation, position: 0, host: "new-b" },
+		]);
+	} finally {
+		await knex.destroy();
+	}
+});
+
 it("adds a proxy host with new ids for it, its locations and links, linked to an existing access list", async () => {
 	const knex = await open();
 	try {

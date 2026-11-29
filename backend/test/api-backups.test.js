@@ -10,6 +10,8 @@ import { withDatabaseType } from "./support/mmdb.js";
 // and import of page items and the restore plan, on backups made in the test.
 
 const BASE = "/backups";
+const LEAST_CONN = /least_conn;/u;
+const WEIGHTED_SERVER = /server 10\.0\.8\.3:8082 weight=3 resolve;/u;
 const PASSPHRASE = "a long passphrase 1";
 const OCTET = { "content-type": "application/octet-stream" };
 const ALL_TYPES = [
@@ -952,4 +954,45 @@ it("keeps the whole-instance backup routes for administrators, and lets page use
 	assert.equal((await raw(hidden, `${BASE}/import?kind=proxy_hosts`, file.bytes)).status, 403);
 	const imported = await raw(manager, `${BASE}/import?kind=proxy_hosts`, file.bytes);
 	assert.equal(imported.status, 200, imported.text);
+});
+
+it("restores the extra servers of a host and its location with their order and balancing fields", async () => {
+	const created = await admin.post("/nginx/proxy-hosts", {
+		domain_names: ["lb-backup.example.com"],
+		forward_scheme: "http",
+		forward_host: "10.0.8.1",
+		forward_port: 8080,
+		npmpro_lb_method: "least_conn",
+		npmpro_lb_weight: 2,
+		npmpro_servers: [
+			{ host: "10.0.8.2", port: 8081 },
+			{ host: "10.0.8.3", port: 8082, weight: 3 },
+		],
+		locations: [
+			{
+				path: "/api",
+				forward_host: "10.0.8.4",
+				forward_port: 9000,
+				npmpro_servers: [{ host: "10.0.8.5", port: 9001 }],
+			},
+		],
+	});
+	assert.equal(created.status, 201, created.text);
+	const stored = (await admin.get(`/nginx/proxy-hosts/${created.body.id}`)).body;
+	assert.equal(stored.npmpro_servers.length, 2);
+	const entry = await keep();
+	assert.equal((await admin.delete(`/nginx/proxy-hosts/${created.body.id}`)).status, 200);
+	assert.equal((await api.db("npmpro_proxy_host_server").count({ count: "*" }).first()).count, 0);
+	const { token } = await inspect(entry.name);
+	const done = await admin.post(`${BASE}/restore/${token}`, { types: ["proxy_hosts"], confirm: true });
+	assert.equal(done.status, 200, done.text);
+	const restored = (await admin.get(`/nginx/proxy-hosts/${created.body.id}`)).body;
+	assert.deepEqual(restored.npmpro_servers, stored.npmpro_servers);
+	assert.equal(restored.npmpro_lb_method, "least_conn");
+	assert.equal(restored.npmpro_lb_weight, 2);
+	assert.deepEqual(restored.locations[0].npmpro_servers, stored.locations[0].npmpro_servers);
+	assert.equal(restored.locations[0].npmpro_servers[0].host, "10.0.8.5");
+	const config = await readFile(path.join(api.root, `data/nginx/proxy_host/${created.body.id}.conf`), "utf8");
+	assert.match(config, LEAST_CONN);
+	assert.match(config, WEIGHTED_SERVER);
 });
