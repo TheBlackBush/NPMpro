@@ -310,6 +310,74 @@ const hosts = [
 	["proxy-hosts", "proxy with its own proxy_intercept_errors in the location config", { ...plainProxy("own-intercept"), npmpro_location_config: "proxy_intercept_errors off;" }],
 	["proxy-hosts", "proxy with its own error_page at server level", { ...plainProxy("own-error-page"), advanced_config: "error_page 418 /teapot.html;" }],
 	[
+		"proxy-hosts",
+		"proxy with three servers, least connections and server options",
+		{
+			...plainProxy("lb"),
+			npmpro_lb_method: "least_conn",
+			npmpro_lb_weight: 2,
+			npmpro_servers: [
+				{ host: "127.0.0.2", port: 8080, max_fails: 3, fail_timeout: 30 },
+				{ host: "localhost", port: 8082, backup: true },
+				{ host: "127.0.0.3", port: 8080, down: true },
+			],
+		},
+	],
+	[
+		"proxy-hosts",
+		"proxy with hash on the request URI",
+		{
+			...plainProxy("lb-hash"),
+			npmpro_lb_method: "hash",
+			npmpro_lb_hash_key: "$request_uri",
+			npmpro_servers: [
+				{ host: "127.0.0.2", port: 8080 },
+				{ host: "127.0.0.3", port: 8080 },
+			],
+		},
+	],
+	[
+		"proxy-hosts",
+		"proxy with IP hash",
+		{
+			...plainProxy("lb-iphash"),
+			npmpro_lb_method: "ip_hash",
+			npmpro_servers: [
+				{ host: "127.0.0.2", port: 8080 },
+				{ host: "127.0.0.3", port: 8080, down: true },
+			],
+		},
+	],
+	[
+		"proxy-hosts",
+		"grpcs proxy with random two",
+		{
+			...plainProxy("lb-grpcs"),
+			forward_scheme: "grpcs",
+			npmpro_lb_method: "random_two",
+			npmpro_servers: [
+				{ host: "127.0.0.2", port: 8080 },
+				{ host: "127.0.0.3", port: 8080 },
+			],
+		},
+	],
+	[
+		"proxy-hosts",
+		"proxy with a location of two servers",
+		{
+			...plainProxy("lb-location"),
+			locations: [
+				{
+					path: "/lb",
+					forward_scheme: "https",
+					forward_host: "127.0.0.1",
+					forward_port: 8443,
+					npmpro_servers: [{ host: "127.0.0.4", port: 8443, weight: 5 }],
+				},
+			],
+		},
+	],
+	[
 		"redirection-hosts",
 		"redirection",
 		{
@@ -391,6 +459,16 @@ const brokenState = await stateOf("proxy-hosts", broken.id);
 if (brokenState.npmpro_nginx_online !== false) failures.push("negative control: a broken directive came back online");
 else console.log("negative control: refused as it should be");
 await must("DELETE", `/nginx/proxy-hosts/${broken.id}`);
+
+// the balancing control: a group nginx refuses (a backup server with IP hash) must be refused by the API, before nginx
+const refusedGroup = await call("POST", "/nginx/proxy-hosts", {
+	...plainProxy("lb-refused"),
+	npmpro_lb_method: "ip_hash",
+	npmpro_servers: [{ host: "127.0.0.2", port: 8080, backup: true }],
+});
+if (refusedGroup.status !== 400 || refusedGroup.json?.error?.message_i18n !== "error.upstream.backup-method") {
+	failures.push(`negative control: a group nginx refuses was accepted (${refusedGroup.status} ${refusedGroup.text})`);
+} else console.log("negative control: a group nginx refuses was refused as it should be");
 
 // the variant on disk is the database one: NPMpro's own geoip_country line loaded the fixture
 await geoipState();
