@@ -59,40 +59,44 @@ const FIRST_OPTIONS = {
 	down: "npmproLbDown",
 };
 const OPTION_DEFAULTS = { weight: 1, maxFails: 1, failTimeout: 10, backup: false, down: false };
+// the form keeps the number options as text (what a text field writes), so typing the same value again changes nothing
+const optionText = (value, fallback) => String(value ?? fallback);
 // the form's field names of the first server per kind
 const FORWARD = {
 	http: { host: "forwardHost", port: "forwardPort" },
 	stream: { host: "forwardingHost", port: "forwardingPort" },
 };
 
-export const newServer = () => ({
-	host: "",
-	port: "",
-	weight: 1,
-	maxFails: 1,
-	failTimeout: 10,
-	backup: false,
-	down: false,
-});
-
 const serverValues = (server = {}) => ({
 	host: String(server.host ?? ""),
 	port: server.port ? String(server.port) : "",
-	weight: server.weight ?? 1,
-	maxFails: server.maxFails ?? 1,
-	failTimeout: server.failTimeout ?? 10,
+	weight: optionText(server.weight, OPTION_DEFAULTS.weight),
+	maxFails: optionText(server.maxFails, OPTION_DEFAULTS.maxFails),
+	failTimeout: optionText(server.failTimeout, OPTION_DEFAULTS.failTimeout),
 	backup: Boolean(server.backup),
 	down: Boolean(server.down),
 });
 
-/** the form values of an owner (API data in camelCase): ports as text, defaults for missing fields */
+/** a new extra server row: empty host and port, the default options (as text, as the fields write them) */
+export const newServer = () => serverValues();
+
+/** the first server's options at their defaults, as the form keeps them */
+export const firstServerDefaults = () => ({
+	npmproLbWeight: String(OPTION_DEFAULTS.weight),
+	npmproLbMaxFails: String(OPTION_DEFAULTS.maxFails),
+	npmproLbFailTimeout: String(OPTION_DEFAULTS.failTimeout),
+	npmproLbBackup: false,
+	npmproLbDown: false,
+});
+
+/** the form values of an owner (API data in camelCase): ports and options as text, defaults for missing fields */
 export const lbDefaults = (data = {}) => ({
 	npmproServers: Array.isArray(data.npmproServers) ? data.npmproServers.map(serverValues) : [],
 	npmproLbMethod: data.npmproLbMethod ?? "round_robin",
 	npmproLbHashKey: data.npmproLbHashKey ?? "",
-	npmproLbWeight: data.npmproLbWeight ?? 1,
-	npmproLbMaxFails: data.npmproLbMaxFails ?? 1,
-	npmproLbFailTimeout: data.npmproLbFailTimeout ?? 10,
+	npmproLbWeight: optionText(data.npmproLbWeight, OPTION_DEFAULTS.weight),
+	npmproLbMaxFails: optionText(data.npmproLbMaxFails, OPTION_DEFAULTS.maxFails),
+	npmproLbFailTimeout: optionText(data.npmproLbFailTimeout, OPTION_DEFAULTS.failTimeout),
 	npmproLbBackup: Boolean(data.npmproLbBackup),
 	npmproLbDown: Boolean(data.npmproLbDown),
 });
@@ -132,7 +136,7 @@ export const serversBlocked = ({ scheme, host, port }, kind = "http") => {
 	return null;
 };
 
-const BLOCKED_MESSAGE = {
+export const BLOCKED_MESSAGE = {
 	scheme: "error.upstream.not-for-scheme",
 	custom: "error.upstream.custom-upstream",
 	variable: "error.upstream.variable-host",
@@ -167,8 +171,14 @@ const hostBad = (host) => {
 	}
 };
 
-const portBad = (port) => {
+// an extra server's port as typed: "" or "0" is none (the backend stores 0 for none)
+const portText = (port) => {
 	const text = String(port ?? "").trim();
+	return text === "0" ? "" : text;
+};
+
+const portBad = (port) => {
+	const text = portText(port);
 	return text !== "" && !(PORT.test(text) && Number(text) >= 1 && Number(text) <= 65535);
 };
 
@@ -222,7 +232,7 @@ export function serverErrors(rules, values, kind = "http") {
 				);
 			}
 			if (portBad(server.port)) rows[index].port = rules.message("error.number-range", { min: 1, max: 65535 });
-			else if (UNIX.test(host) && String(server.port ?? "").trim() !== "") {
+			else if (UNIX.test(host) && portText(server.port) !== "") {
 				rows[index].port = rules.message("error.upstream.server-host");
 			}
 			for (const option of Object.keys(RANGES)) {
@@ -245,7 +255,10 @@ export function serverErrors(rules, values, kind = "http") {
 		else if (NO_BACKUP.includes(method) && all.some((server) => server.backup)) {
 			errors.npmproLbMethod = rules.message("error.upstream.backup-method");
 		} else if (all.every((server) => server.backup || server.down)) {
-			errors.npmproLbMethod = rules.message("error.upstream.no-active-server");
+			// with extra servers the method's message; with the first server alone on the switch that turned it off
+			const field =
+				extras.length > 0 ? "npmproLbMethod" : values.npmproLbDown ? "npmproLbDown" : "npmproLbBackup";
+			errors[field] = rules.message("error.upstream.no-active-server");
 		}
 		if (kind === "http" && method === "hash" && !HASH_KEYS.some((key) => key.value === values.npmproLbHashKey)) {
 			errors.npmproLbHashKey = rules.message("error.upstream.hash-key-required");
@@ -271,9 +284,6 @@ export function serverErrors(rules, values, kind = "http") {
 	return Object.keys(errors).length > 0 ? errors : undefined;
 }
 
-/** the list's "+N": the number of extra servers of a row */
-export const extraServerCount = (row) => (Array.isArray(row?.npmproServers) ? row.npmproServers.length : 0);
-
 const hostsOf = (owner) =>
 	Array.isArray(owner?.npmproServers) ? owner.npmproServers.map((server) => server.host) : [];
 
@@ -287,19 +297,34 @@ export const clonedServers = (servers, { dropAdminOnly }) =>
 		(server) => !dropAdminOnly || !(UNIX.test(String(server.host)) || String(server.host).includes("$")),
 	);
 
-/** what a scheme change resets: the extra servers and the method, when the new scheme cannot take servers */
-export const lbResetByScheme = (values, scheme) => {
-	if (!serversBlocked({ scheme, host: "", port: "" }, "http")) return {};
+/** what removing the last extra server resets: the method and the hash key (a method balances nothing on one server) */
+export const lbResetWithoutServers = (values) => {
 	const reset = {};
-	if ((values.npmproServers ?? []).length > 0) reset.npmproServers = [];
 	if ((values.npmproLbMethod ?? "round_robin") !== "round_robin") reset.npmproLbMethod = "round_robin";
 	if ((values.npmproLbHashKey ?? "") !== "") reset.npmproLbHashKey = "";
+	return reset;
+};
+
+/** the first server's options that differ from the defaults, set back to them */
+export const firstServerReset = (values) => {
+	const defaults = firstServerDefaults();
+	const reset = {};
 	for (const [option, field] of Object.entries(FIRST_OPTIONS)) {
 		const current =
 			typeof OPTION_DEFAULTS[option] === "boolean"
 				? Boolean(values[field])
 				: Number(values[field] ?? OPTION_DEFAULTS[option]);
-		if (current !== OPTION_DEFAULTS[option]) reset[field] = OPTION_DEFAULTS[option];
+		if (current !== OPTION_DEFAULTS[option]) reset[field] = defaults[field];
 	}
 	return reset;
+};
+
+/** what a scheme change resets: the extra servers and the method, when the new scheme cannot take servers */
+export const lbResetByScheme = (values, scheme) => {
+	if (!serversBlocked({ scheme, host: "", port: "" }, "http")) return {};
+	return {
+		...((values.npmproServers ?? []).length > 0 ? { npmproServers: [] } : {}),
+		...lbResetWithoutServers(values),
+		...firstServerReset(values),
+	};
 };

@@ -14,14 +14,28 @@ import {
 	proxyOptionRows,
 	X_FRAME_OPTIONS,
 } from "src/modules/ProxyOptions";
-import { lbResetByScheme, serversBlocked } from "src/modules/UpstreamServers";
+import {
+	BLOCKED_MESSAGE,
+	firstServerReset,
+	lbResetByScheme,
+	serverBadges,
+	serversBlocked,
+} from "src/modules/UpstreamServers";
 import { SelectField, TextField } from "./FormField";
 import { FormSection } from "./FormSection";
-import { useRecheckDependent } from "./HookForm";
+import { useListRecheck, useRecheckDependent } from "./HookForm";
 import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
 import { SwitchField } from "./SwitchField";
 import { SwitchList } from "./SwitchList";
-import { FirstServerNotes, firstServerNames, HOST_EXAMPLE, SERVER_GRID } from "./UpstreamServersFields";
+import {
+	FirstServerNotes,
+	firstServerNames,
+	HOST_EXAMPLE,
+	optionErrorId,
+	SERVER_GRID,
+	useFirstServer,
+	useRecheckActive,
+} from "./UpstreamServersFields";
 
 // what a proxy option turns off or on, under the row's path (the option itself is set by register)
 function useApplyOption(base) {
@@ -42,29 +56,49 @@ function useApplyOption(base) {
  * @param {string} [props.className]  of the row (the host window passes its bottom margin)
  */
 export function ForwardFields({ base = "", idSuffix = "", className }) {
-	const { getValues, setValue } = useFormContext();
+	const { getValues, setValue, setFocus, trigger } = useFormContext();
 	const field = (name) => optionField(base, name);
 	const id = (name) => optionId(name, idSuffix);
 	const [scheme, forwardHost, forwardPort] = useWatch({
 		name: [field("forwardScheme"), field("forwardHost"), field("forwardPort")],
 	});
-	const blocked = serversBlocked({ scheme, host: forwardHost, port: forwardPort }) !== null;
-	const optionError = useServerOptionError(firstServerNames(base));
+	const blocked = serversBlocked({ scheme, host: forwardHost, port: forwardPort });
+	const firstNames = firstServerNames(base);
+	const firstServer = useFirstServer(base);
+	const optionError = useServerOptionError(firstNames);
+	const errorId = optionErrorId(idSuffix || "host");
 	const recheckHost = useRecheckDependent(field("forwardHost"));
-	const recheckMethod = useRecheckDependent(field("npmproLbMethod"));
+	const recheckActive = useRecheckActive(base);
+	// the extra servers are compared with the first server (a duplicate)
+	const { recheckRows } = useListRecheck(field("npmproServers"));
 	const applyOption = useApplyOption(base);
-	const [resetNotice, setResetNotice] = useState(false);
+	// the notice under the scheme after a change turned something off: null, options only, or servers too
+	const [resetNotice, setResetNotice] = useState(null);
 	const hostRequired = scheme !== "empty";
+	const ownerValues = () => (base ? getValues(base) : getValues());
 
 	const onScheme = (event) => {
 		const next = event.target.value;
-		const owner = base ? getValues(base) : getValues();
-		setResetNotice(getOptionsResetByScheme(owner, next).length > 0);
+		const owner = ownerValues();
+		const lbReset = lbResetByScheme(owner, next);
+		if (Object.keys(lbReset).length > 0) setResetNotice("host.forward-scheme.servers-reset");
+		else if (getOptionsResetByScheme(owner, next).length > 0) setResetNotice("host.forward-scheme.options-reset");
+		else setResetNotice(null);
 		applyOption("forwardScheme", next);
-		applyChanges(setValue, lbResetByScheme(owner, next), base);
+		applyChanges(setValue, lbReset, base);
 		// scheme is still the scheme before this change
 		if (hostRecheckOnScheme(scheme, next)) recheckHost();
 	};
+
+	// a cu_ or $ host keeps the first server's options (a typo is not a reason to lose them); while one differs from
+	// its default the menu stays, to set them back
+	const onResetOptions = () => {
+		applyChanges(setValue, firstServerReset(ownerValues()), base);
+		void trigger(Object.values(firstNames));
+		// the menu goes with the last option that differed
+		setFocus(field("forwardHost"));
+	};
+	const showMenu = !blocked || serverBadges(firstServer).length > 0;
 
 	return (
 		<div className={className}>
@@ -77,7 +111,7 @@ export function ForwardFields({ base = "", idSuffix = "", className }) {
 					hint={
 						resetNotice ? (
 							<span className="text-warning">
-								<T id="host.forward-scheme.options-reset" />
+								<T id={resetNotice} />
 							</span>
 						) : undefined
 					}
@@ -99,6 +133,7 @@ export function ForwardFields({ base = "", idSuffix = "", className }) {
 					className="mb-0"
 					type="text"
 					placeholder={intl.formatMessage({ id: "form.example" }, { example: HOST_EXAMPLE })}
+					registerOptions={{ onChange: () => recheckRows("host") }}
 				/>
 				<TextField
 					name={field("forwardPort")}
@@ -108,23 +143,27 @@ export function ForwardFields({ base = "", idSuffix = "", className }) {
 					type="text"
 					inputMode="numeric"
 					placeholder={intl.formatMessage({ id: "form.example" }, { example: "8081" })}
+					registerOptions={{ onChange: () => recheckRows("host") }}
 				/>
 				<div className="flex flex-col gap-2">
 					{/* as high as a field label and its gap, so the button sits level with the inputs */}
 					<span aria-hidden="true" className="invisible hidden font-medium text-sm leading-snug sm:block">
 						.
 					</span>
-					{blocked ? null : (
+					{showMenu ? (
 						<ServerOptionsMenu
-							names={firstServerNames(base)}
+							names={firstNames}
+							label={intl.formatMessage({ id: "upstream.server-options.row" }, { number: 1 })}
 							idSuffix={idSuffix || "host"}
-							invalid={Boolean(optionError)}
-							onActiveChange={recheckMethod}
+							errorId={optionError ? errorId : undefined}
+							onActiveChange={recheckActive}
+							blockedMessage={blocked ? intl.formatMessage({ id: BLOCKED_MESSAGE[blocked] }) : undefined}
+							onReset={onResetOptions}
 						/>
-					)}
+					) : null}
 				</div>
 			</div>
-			<FirstServerNotes base={base} blocked={blocked} error={optionError} />
+			<FirstServerNotes server={firstServer} error={optionError} errorId={errorId} />
 		</div>
 	);
 }

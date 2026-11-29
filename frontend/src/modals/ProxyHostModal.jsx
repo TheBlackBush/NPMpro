@@ -49,6 +49,8 @@ const FIELD_LABELS = {
 	npmproLbWeight: "upstream.server-options",
 	npmproLbMaxFails: "upstream.server-options",
 	npmproLbFailTimeout: "upstream.server-options",
+	npmproLbBackup: "upstream.server-options",
+	npmproLbDown: "upstream.server-options",
 };
 
 // the "*" of the Custom locations tab: a location with a path. Its own watch, so typing in a location row re-renders

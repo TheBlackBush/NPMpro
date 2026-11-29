@@ -463,14 +463,20 @@ const balancedHost = {
 
 it("starts a host and its locations with the servers and options, ports as text", () => {
 	const values = proxyHostDefaults(balancedHost);
-	assert.equal(values.npmproLbWeight, 5);
+	assert.equal(values.npmproLbWeight, "5");
 	assert.equal(values.npmproServers.length, 2);
-	assert.deepEqual(values.npmproServers[0], { ...apiServer, port: "8081" });
+	assert.deepEqual(values.npmproServers[0], {
+		...apiServer,
+		port: "8081",
+		weight: "3",
+		maxFails: "2",
+		failTimeout: "20",
+	});
 	assert.equal(values.npmproServers[1].port, "");
 	assert.equal(values.locations[0].npmproServers.length, 2);
 	assert.equal(values.locations[0].npmproLbMethod, "round_robin");
 	assert.deepEqual(newLocation().npmproServers, []);
-	assert.equal(newLocation().npmproLbFailTimeout, 10);
+	assert.equal(newLocation().npmproLbFailTimeout, "10");
 });
 
 it("copies the servers on a clone, a non-admin clone drops the socket servers of the host and every location", () => {

@@ -4,13 +4,15 @@ import { createIntl } from "react-intl";
 import en from "../../translations/ui/en.json" with { type: "json" };
 import {
 	clonedServers,
-	extraServerCount,
+	firstServerDefaults,
+	firstServerReset,
 	HASH_KEYS,
 	HTTP_METHODS,
 	LB_FIELDS,
 	lbDefaults,
 	lbPayload,
 	lbResetByScheme,
+	lbResetWithoutServers,
 	MAX_EXTRA_SERVERS,
 	newServer,
 	STREAM_METHODS,
@@ -56,26 +58,41 @@ it("lbDefaults turns the API data into form values", () => {
 	assert.deepEqual(values.npmproServers[0], {
 		host: "b.lan",
 		port: "8080",
-		weight: 3,
-		maxFails: 2,
-		failTimeout: 30,
+		weight: "3",
+		maxFails: "2",
+		failTimeout: "30",
 		backup: true,
 		down: false,
 	});
 	assert.deepEqual(values.npmproServers[1], { ...newServer(), host: "unix:/s.sock" });
 	assert.equal(values.npmproLbMethod, "hash");
 	assert.equal(values.npmproLbHashKey, "$request_uri");
-	assert.equal(values.npmproLbWeight, 5);
+	// the options are text, as the fields write them: typing the stored value again leaves the form unchanged
+	assert.equal(values.npmproLbWeight, "5");
+	assert.equal(values.npmproLbMaxFails, "1");
 	assert.equal(values.npmproLbBackup, true);
+	assert.equal(lbDefaults({ npmproLbMaxFails: 0 }).npmproLbMaxFails, "0");
 	assert.deepEqual(lbDefaults(), {
 		npmproServers: [],
 		npmproLbMethod: "round_robin",
 		npmproLbHashKey: "",
-		npmproLbWeight: 1,
-		npmproLbMaxFails: 1,
-		npmproLbFailTimeout: 10,
+		...firstServerDefaults(),
+	});
+	assert.deepEqual(firstServerDefaults(), {
+		npmproLbWeight: "1",
+		npmproLbMaxFails: "1",
+		npmproLbFailTimeout: "10",
 		npmproLbBackup: false,
 		npmproLbDown: false,
+	});
+	assert.deepEqual(newServer(), {
+		host: "",
+		port: "",
+		weight: "1",
+		maxFails: "1",
+		failTimeout: "10",
+		backup: false,
+		down: false,
 	});
 });
 
@@ -110,6 +127,17 @@ it("lbPayload sends numbers and the hash key only for hash", () => {
 	assert.deepEqual(bare.npmproServers, []);
 	assert.equal(bare.npmproLbMethod, "round_robin");
 	assert.equal(lbPayload({ npmproServers: [{}] }).npmproServers[0].host, "");
+	// the form's text options go out as numbers
+	assert.deepEqual(lbPayload(lbDefaults({ npmproServers: [{ host: "b.lan", weight: 4 }] })).npmproServers[0], {
+		host: "b.lan",
+		port: 0,
+		weight: 4,
+		maxFails: 1,
+		failTimeout: 10,
+		backup: false,
+		down: false,
+	});
+	assert.equal(lbPayload(lbDefaults()).npmproLbFailTimeout, 10);
 });
 
 it("serversBlocked", () => {
@@ -174,7 +202,7 @@ it("serverErrors: a row's host and port", () => {
 		const errors = serverErrors(rules, base({ npmproServers: [row({ host })] }));
 		assert.equal(errors.npmproServers[0].host, text("error.upstream.server-host"), host);
 	}
-	const ports = ["0", "65536", "x", "1.5"].map((port) =>
+	const ports = ["65536", "x", "1.5", "-1"].map((port) =>
 		serverErrors(rules, base({ npmproServers: [row({ port })] })),
 	);
 	for (const errors of ports)
@@ -183,6 +211,9 @@ it("serverErrors: a row's host and port", () => {
 		serverErrors(rules, base({ npmproServers: [row({ port: "" }), row({ host: "c.lan", port: "65535" })] })),
 		undefined,
 	);
+	// a typed 0 is no port, as the backend takes it
+	assert.equal(serverErrors(rules, base({ npmproServers: [row({ port: "0" })] })), undefined);
+	assert.equal(serverErrors(rules, base({ npmproServers: [row({ host: "unix:/s.sock", port: " 0 " })] })), undefined);
 	const unix = serverErrors(rules, base({ npmproServers: [row({ host: "unix:/s.sock", port: "80" })] }));
 	assert.equal(unix.npmproServers[0].port, text("error.upstream.server-host"));
 });
@@ -245,10 +276,25 @@ it("serverErrors: method, hash key, backup and active servers", () => {
 		text("error.upstream.no-active-server"),
 	);
 	assert.equal(serverErrors(rules, base({ npmproLbDown: true, npmproServers: [row()] })), undefined);
-	assert.equal(
-		serverErrors(rules, base({ npmproLbDown: true })).npmproLbMethod,
-		text("error.upstream.no-active-server"),
+	// the first server alone: the message sits on the switch that turned it off (its notes under the forward row)
+	assert.deepEqual(serverErrors(rules, base({ npmproLbDown: true })), {
+		npmproLbDown: text("error.upstream.no-active-server"),
+	});
+	assert.deepEqual(serverErrors(rules, base({ npmproLbBackup: true })), {
+		npmproLbBackup: text("error.upstream.no-active-server"),
+	});
+	assert.deepEqual(serverErrors(rules, base({ npmproLbBackup: true, npmproLbDown: true })), {
+		npmproLbDown: text("error.upstream.no-active-server"),
+	});
+	// the same in a location row (the same fields under the row)
+	assert.deepEqual(
+		serverErrors(rules, { ...lbDefaults(), forwardScheme: "http", forwardHost: "10.0.1.5", npmproLbDown: true }),
+		{ npmproLbDown: text("error.upstream.no-active-server") },
 	);
+	// a method left on one server keeps its own message there
+	assert.deepEqual(serverErrors(rules, base({ npmproLbBackup: true, npmproLbMethod: "ip_hash" })), {
+		npmproLbMethod: text("error.upstream.backup-method"),
+	});
 });
 
 it("serverErrors: a duplicate lands on the later row", () => {
@@ -306,10 +352,7 @@ it("serverErrors: an owner that cannot take servers", () => {
 	assert.equal(serverErrors(rules, base({ forwardHost: "cu_up" })), undefined);
 });
 
-it("extraServerCount and serversSearchText", () => {
-	assert.equal(extraServerCount({ npmproServers: [{}, {}] }), 2);
-	assert.equal(extraServerCount({}), 0);
-	assert.equal(extraServerCount(undefined), 0);
+it("serversSearchText", () => {
 	const rowData = {
 		npmproServers: [{ host: "b.lan" }, { host: "c.lan" }],
 		locations: [{ npmproServers: [{ host: "d.lan" }] }, {}],
@@ -347,9 +390,30 @@ it("lbResetByScheme resets only what differs", () => {
 			"path",
 		),
 		{
-			npmproLbWeight: 1,
-			npmproLbFailTimeout: 10,
+			npmproLbWeight: "1",
+			npmproLbFailTimeout: "10",
 			npmproLbBackup: false,
 		},
 	);
+});
+
+it("lbResetWithoutServers resets the method and the hash key", () => {
+	assert.deepEqual(lbResetWithoutServers({ npmproLbMethod: "hash", npmproLbHashKey: "$http_host" }), {
+		npmproLbMethod: "round_robin",
+		npmproLbHashKey: "",
+	});
+	assert.deepEqual(lbResetWithoutServers({ npmproLbMethod: "ip_hash", npmproLbHashKey: "" }), {
+		npmproLbMethod: "round_robin",
+	});
+	assert.deepEqual(lbResetWithoutServers(lbDefaults()), {});
+	assert.deepEqual(lbResetWithoutServers({}), {});
+});
+
+it("firstServerReset sets back what differs", () => {
+	assert.deepEqual(firstServerReset(lbDefaults()), {});
+	assert.deepEqual(firstServerReset({}), {});
+	assert.deepEqual(firstServerReset({ ...lbDefaults(), npmproLbMaxFails: "0", npmproLbDown: true }), {
+		npmproLbMaxFails: "1",
+		npmproLbDown: false,
+	});
 });
