@@ -13,7 +13,7 @@ const ITEM_TYPES = {
 	},
 	redirection_hosts: { table: "redirection_host", children: [] },
 	dead_hosts: { table: "dead_host", children: [] },
-	streams: { table: "stream", children: [] },
+	streams: { table: "stream", children: [["npmpro_stream_server", "stream_id"]] },
 	certificates: { table: "certificate", children: [] },
 	access_lists: {
 		table: "access_list",

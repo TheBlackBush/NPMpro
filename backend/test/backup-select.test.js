@@ -56,6 +56,20 @@ it("keeps the extra servers of the chosen host and of its locations only", () =>
 	assert.equal("npmpro_location_server" in selectRows("proxy_hosts", { proxy_host: [{ id: 1 }] }, ["1"]), false);
 });
 
+it("keeps the extra servers of the chosen stream only", () => {
+	const rows = {
+		stream: [{ id: 1 }, { id: 2 }],
+		npmpro_stream_server: [
+			{ id: 1, stream_id: 1, position: 0, host: "a" },
+			{ id: 2, stream_id: 2, position: 0, host: "b" },
+		],
+	};
+	assert.deepEqual(selectRows("streams", rows, ["2"]), {
+		stream: [{ id: 2 }],
+		npmpro_stream_server: [{ id: 2, stream_id: 2, position: 0, host: "b" }],
+	});
+});
+
 it("finds the certificates, access lists and DNS credentials the chosen rows need", () => {
 	const linked = linkedOf({
 		proxy_hosts: {
