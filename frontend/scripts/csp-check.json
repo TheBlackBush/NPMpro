@@ -261,6 +261,7 @@
 			"steps": [
 				{ "click": "role=button[name='Add Proxy Host']" },
 				{ "waitFor": "[role=dialog]" },
+				{ "fill": ["input[name='forwardHost']", "10.0.0.5"] },
 				{ "click": "role=button[name='Add server']" },
 				{ "click": "[aria-label='Options of server 2']" },
 				{ "waitFor": "[data-slot=popover-content]" },
