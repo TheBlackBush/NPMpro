@@ -22,21 +22,22 @@ for (const [name, label] of [
 			await resetEngine(name);
 			ctx.knex = knexFactory({ client: engine.client, connection: engine.connection() });
 			await runMigrations(ctx.knex);
-			await ctx.knex("proxy_host").insert({
-				created_on: NOW,
-				modified_on: NOW,
-				owner_user_id: 1,
-				domain_names: "[]",
-				forward_host: "h",
-				forward_port: 80,
-				meta: "{}",
-				// MySQL in strict mode keeps no default for text and json columns
-				advanced_config: "",
-				locations: "[]",
-				npmpro_tags: "[]",
+			// MySQL in strict mode keeps no default for text and json columns: these bare rows go in without it
+			await ctx.knex.transaction(async (trx) => {
+				if (name === "mysql") await trx.raw("SET SESSION sql_mode = ''");
+				await trx("proxy_host").insert({
+					created_on: NOW,
+					modified_on: NOW,
+					owner_user_id: 1,
+					domain_names: "[]",
+					forward_host: "h",
+					forward_port: 80,
+					meta: "{}",
+				});
+				const host = await trx("proxy_host").first();
+				await trx("npmpro_location").insert({ proxy_host_id: host.id, path: "/a" });
 			});
 			ctx.hostId = (await ctx.knex("proxy_host").first()).id;
-			await ctx.knex("npmpro_location").insert({ proxy_host_id: ctx.hostId, path: "/a", advanced_config: "" });
 			ctx.locationId = (await ctx.knex("npmpro_location").first()).id;
 			const { up } = await import("../migrations/20261130120000_load_balancing.js");
 			await up(ctx.knex);
