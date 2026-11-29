@@ -667,7 +667,7 @@ it("stream: a non-admin clone drops the unix: and $ servers", () => {
 	assert.deepEqual(hosts({ isClone: false, isAdmin: false }), ["unix:/run/x.sock", "a$b", "10.0.0.2"]);
 });
 
-it("stream: the server rules (duplicate, $server_port, a port range counts as no port)", () => {
+it("stream: the server rules (duplicate, $server_port, an empty port counts as no port)", () => {
 	const validate = streamValidate(rules);
 	const filled = { ...streamDefaults(streamBalanced), incomingPort: "80" };
 	assert.deepEqual(validate(filled), {});
