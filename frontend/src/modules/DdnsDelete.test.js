@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { deleteChoice, deleteFailure } from "./DdnsDelete.js";
+
+const cloudflare = { id: "cloudflare", label: "Cloudflare", removes: true };
+
+describe("deleteChoice", () => {
+	it("offers nothing for an alias", () => {
+		assert.deepEqual(deleteChoice({ kind: "alias", origin: "created" }, cloudflare), {
+			offered: false,
+			ticked: false,
+			textId: "ddns.delete.alias",
+			values: {},
+		});
+	});
+	it("offers nothing for a provider without a delete call", () => {
+		const choice = deleteChoice(
+			{ kind: "address", origin: "created" },
+			{ id: "duckdns", label: "DuckDNS", removes: false },
+		);
+		assert.deepEqual(choice, {
+			offered: false,
+			ticked: false,
+			textId: "ddns.delete.no-delete-call",
+			values: { provider: "DuckDNS" },
+		});
+		assert.equal(deleteChoice({ kind: "address" }, undefined).offered, false);
+		assert.equal(deleteChoice({ kind: "address", provider: "custom" }, undefined).values.provider, "custom");
+	});
+	it("ticks the box for a record NPMpro created, with the types and the date", () => {
+		const base = { kind: "address", origin: "created", originOn: "2026-11-01T10:00:00.000Z" };
+		for (const [ipVersion, types] of [
+			["ipv4", "a"],
+			["ipv6", "aaaa"],
+			["both", "both"],
+		]) {
+			assert.deepEqual(deleteChoice({ ...base, ipVersion }, cloudflare), {
+				offered: true,
+				ticked: true,
+				textId: "ddns.delete.created",
+				values: { types, provider: "Cloudflare", date: "2026-11-01T10:00:00.000Z" },
+			});
+		}
+		assert.equal(deleteChoice(base, cloudflare).values.types, "a");
+		assert.equal(deleteChoice({ ...base, originOn: undefined }, cloudflare).values.date, null);
+	});
+	it("leaves the box unticked for an adopted record and an unknown creator", () => {
+		for (const origin of ["adopted", null, undefined]) {
+			assert.deepEqual(deleteChoice({ kind: "address", origin }, cloudflare), {
+				offered: true,
+				ticked: false,
+				textId: "ddns.delete.not-created",
+				values: { provider: "Cloudflare" },
+			});
+		}
+	});
+});
+
+describe("deleteFailure", () => {
+	const answer = (key) => ({
+		payload: { error: { message_i18n: key, message_values: { message: "boom", provider: "Cloudflare" } } },
+	});
+	it("reads both keys", () => {
+		assert.deepEqual(deleteFailure(answer("error.ddns-delete-failed")), {
+			kind: "failed",
+			message: "boom",
+			provider: "Cloudflare",
+		});
+		assert.deepEqual(deleteFailure(answer("error.ddns-delete-changed")), {
+			kind: "changed",
+			message: "boom",
+			provider: "Cloudflare",
+		});
+		assert.deepEqual(deleteFailure({ payload: { error: { message_i18n: "error.ddns-delete-failed" } } }), {
+			kind: "failed",
+			message: undefined,
+			provider: undefined,
+		});
+	});
+	it("gives null for another error and for a network error", () => {
+		assert.equal(deleteFailure(answer("error.ddns-delete-alias")), null);
+		assert.equal(deleteFailure(new Error("HTTP 502")), null);
+		assert.equal(deleteFailure(undefined), null);
+	});
+});

@@ -204,6 +204,7 @@ const toPublic = (row, access, labels) => {
 		host_type: row.host_type ?? null,
 		host_id: row.host_id ?? null,
 		origin: row.origin ?? null,
+		origin_on: meta?.origin_on ?? null,
 		host_label: isManaged(row) ? (labels?.get(hostKey(row.host_type, row.host_id)) ?? null) : null,
 		orphan: isOrphan(row),
 		// the first update after a save runs now: the state follows when it ends
