@@ -9,6 +9,7 @@ const HOST = "https://api.cloudflare.com";
 const ZONES = "/client/v4/zones?page=1&per_page=50";
 const json = { headers: { "content-type": "application/json" } };
 const FIELD = "dns_cloudflare_api_token";
+const DO_DOMAINS = /^\/v2\/domains/u;
 const realLog = console.log;
 
 let api;
@@ -59,16 +60,19 @@ const dump = async () => {
 	for (const { name } of tables) parts.push(JSON.stringify(await api.db(name).select()));
 	return parts.join("\n");
 };
-const guarded = async (call) => {
+const fail = (message) => {
+	throw new Error(message);
+};
+const guarded = async (path, body) => {
 	const audits = await countRows(api, "audit_log");
 	const stored = await countRows(api, "npmpro_dns_credential");
 	logs = [];
-	const res = await call();
-	assert.equal(await countRows(api, "audit_log"), audits, "an audit row was written");
-	assert.equal(await countRows(api, "npmpro_dns_credential"), stored, "a credential row was added");
-	assert.ok(!(await dump()).includes(TYPED), "the typed token was stored");
-	assert.ok(!logs.join("\n").includes(TYPED), "the typed token was logged");
-	assert.ok(!res.text.includes(TYPED), "the answer holds the typed token");
+	const res = await admin.post(path, body);
+	if ((await countRows(api, "audit_log")) !== audits) fail("an audit row was written");
+	if ((await countRows(api, "npmpro_dns_credential")) !== stored) fail("a credential row was added");
+	if ((await dump()).includes(TYPED)) fail("the typed token was stored");
+	if (logs.join("\n").includes(TYPED)) fail("the typed token was logged");
+	if (res.text.includes(TYPED)) fail("the answer holds the typed token");
 	return res;
 };
 
@@ -87,7 +91,7 @@ after(async () => {
 
 it("tests a new Cloudflare token without saving it", async () => {
 	zones(["a.example", "b.example"], { authorization: `Bearer ${TYPED}` });
-	const res = await guarded(() => admin.post(TEST, { provider: "cloudflare", fields: typed() }));
+	const res = await guarded(TEST, { provider: "cloudflare", fields: typed() });
 	assert.equal(res.status, 200, res.text);
 	assert.equal(res.body.supported, true);
 	assert.equal(res.body.state, "works");
@@ -98,7 +102,10 @@ it("tests a new Cloudflare token without saving it", async () => {
 it("reads one A record at the first domain that is a zone", async () => {
 	zones(["a.example"]);
 	intercept("/client/v4/zones?name=a.example", 200, { success: true, result: [{ id: "z1", name: "a.example" }] });
-	intercept("/client/v4/zones/z1/dns_records?type=A&name.exact=a.example", 200, { success: true, result: [] });
+	intercept(["/client/v4/zones/z1/dns_records", "?type=A&name.exact=a.example"].join(""), 200, {
+		success: true,
+		result: [],
+	});
 	const res = await admin.post(TEST, { provider: "cloudflare", fields: typed(), domains: ["nope!", "A.example."] });
 	assert.equal(res.status, 200, res.text);
 	assert.equal(res.body.state, "works");
@@ -111,7 +118,7 @@ it("scrubs the posted token from a provider message and keeps it out of storage 
 		success: false,
 		errors: [{ code: 10000, message: `bad token ${TYPED}` }],
 	});
-	const res = await guarded(() => admin.post(TEST, { provider: "cloudflare", fields: typed() }));
+	const res = await guarded(TEST, { provider: "cloudflare", fields: typed() });
 	assert.equal(res.status, 200, res.text);
 	assert.ok(res.body.message.includes("***"));
 });
@@ -122,7 +129,7 @@ it("scrubs the token of an ini body too", async () => {
 		success: false,
 		errors: [{ code: 10000, message: `bad token ${TYPED}` }],
 	});
-	const res = await guarded(() => admin.post(TEST, { provider: "cloudflare", ini: `${FIELD} = ${TYPED}\n` }));
+	const res = await guarded(TEST, { provider: "cloudflare", ini: `${FIELD} = ${TYPED}\n` });
 	assert.equal(res.status, 200, res.text);
 	assert.ok(res.body.message.includes("***"));
 });
@@ -133,7 +140,7 @@ it("scrubs the token from the 400 of provider-domains, fields and ini", async ()
 		{ provider: "cloudflare", ini: `${FIELD} = ${TYPED}` },
 	]) {
 		intercept(ZONES, 403, { success: false, errors: [{ code: 10000, message: `bad token ${TYPED}` }] });
-		const res = await guarded(() => admin.post(DOMAINS, body));
+		const res = await guarded(DOMAINS, body);
 		assert.equal(res.status, 400, res.text);
 		assert.equal(res.body.error.message_i18n, "error.dns-zones-forbidden");
 		assert.ok(res.body.error.message.includes("***"));
@@ -147,6 +154,25 @@ it("fills a blank secret from the stored credential of the same provider", async
 	assert.equal(res.status, 200, res.text);
 	assert.equal(res.body.state, "works");
 	assert.ok(!res.text.includes(TOKEN));
+});
+
+it("scrubs a stored secret filled in through id when the provider echoes it", async () => {
+	const mine = await credential(admin);
+	const audits = await countRows(api, "audit_log");
+	logs = [];
+	for (const path of [TEST, DOMAINS]) {
+		intercept(ZONES, 403, { success: false, errors: [{ code: 10000, message: `bad token ${TOKEN}` }] });
+		intercept("/client/v4/user/tokens/verify", 401, {
+			success: false,
+			errors: [{ code: 10000, message: `bad token ${TOKEN}` }],
+		});
+		const res = await admin.post(path, { provider: "cloudflare", fields: typed(""), id: mine.id });
+		assert.ok(!res.text.includes(TOKEN), `${path} answered the stored token`);
+		assert.ok(res.text.includes("***"), `${path} did not scrub`);
+	}
+	assert.equal(await countRows(api, "audit_log"), audits);
+	assert.ok(!logs.join("\n").includes(TOKEN), "the stored token was logged");
+	assert.ok(!(await dump()).includes(TOKEN), "the stored token is in clear in a table");
 });
 
 it("never carries the stored secret to another provider", async () => {
@@ -204,7 +230,7 @@ it("treats a stored value that cannot be decrypted as no stored secret", async (
 	api.outside.dns.set("api.digitalocean.com", "198.51.100.21");
 	api.outside.http
 		.get("https://api.digitalocean.com")
-		.intercept({ path: /^\/v2\/domains/u, method: "GET", headers: { authorization: `Bearer ${TYPED}` } })
+		.intercept({ path: DO_DOMAINS, method: "GET", headers: { authorization: `Bearer ${TYPED}` } })
 		.reply(200, { domains: [], links: {}, meta: { total: 0 } }, json);
 	const field = (value) => [{ key: "dns_digitalocean_token", value }];
 	const worked = await admin.post(TEST, { provider: "digitalocean", fields: field(TYPED), id: mine.id });

@@ -114,7 +114,7 @@
 			}
 		},
 		"400": {
-			"description": "The values are refused (an unknown provider, a missing or invalid field, or both `fields` and `ini`), or the provider refused the credential (`error.dns-zones-forbidden`, `error.dns-zones-blocked`, `error.dns-zones-not-https` or `error.dns-zones-failed` for the domains call)",
+			"description": "The values are refused: an unknown provider, a missing or invalid field, or both `fields` and `ini`. A provider that refuses or fails the read is a state of a 200 answer, not an error",
 			"content": {
 				"application/json": {
 					"schema": {
