@@ -476,12 +476,17 @@ const anyUpdating = (records) => (records ?? []).some((record) => record.updatin
  *
  * @param   {Object}  record  camelCase record of the API
  * @param   {number}  now     milliseconds
- * @returns {{ kind: "ok" | "updated" | "pending" | "failed" | "disabled", at: string | null, nextTry: string | null,
- *             proxied: boolean }}
- *          at: when it was last checked (last changed for "updated"); nextTry: a retry time still ahead
+ * @returns {{ kind: "ok" | "updated" | "pending" | "failed" | "delete-failed" | "disabled", at: string | null,
+ *             nextTry: string | null, proxied: boolean, deleteFailed?: "changed" | "failed" }}
+ *          at: when it was last checked (last changed for "updated"); nextTry: a retry time still ahead; delete-failed:
+ *          a row a delete at the provider kept, disabled, with how it failed (deleteFailed)
  */
 const recordStateOf = (record, now) => {
 	const proxied = record.proxied === true;
+	if (!record.enabled && record.deleteFailed) {
+		const deleteFailed = record.deleteFailed === "changed" ? "changed" : "failed";
+		return { kind: "delete-failed", deleteFailed, at: null, nextTry: null, proxied };
+	}
 	if (!record.enabled || record.state === "disabled") return { kind: "disabled", at: null, nextTry: null, proxied };
 	const next = timeOf(record.nextTryOn);
 	const nextTry = next !== null && next > now ? record.nextTryOn : null;
