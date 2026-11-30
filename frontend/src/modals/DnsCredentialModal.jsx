@@ -1,6 +1,6 @@
 import { Activity } from "lucide-react";
 import { useRef, useState } from "react";
-import { useController, useFormContext, useFormState, useWatch } from "react-hook-form";
+import { useController, useFormContext, useWatch } from "react-hook-form";
 import {
 	ApiErrorContent,
 	AppModal,
@@ -42,7 +42,7 @@ import { windowTitleId } from "src/modules/HostForms";
 import { CERTIFICATES, MANAGE } from "src/modules/Permissions";
 import { sectionAccent } from "src/modules/SectionAccents";
 import { validations } from "src/modules/Validations";
-import { showApiError, showObjectSuccess } from "src/notifications";
+import { showObjectSuccess } from "src/notifications";
 import { sectionIcon } from "src/shell/useNavItems";
 
 // DNS credentials has no menu link of its own: the certificates icon in the DNS credentials accent
@@ -126,11 +126,11 @@ function CredentialValues({ providers, data }) {
 	);
 }
 
-// the Test button: one read through the values in the window (nothing stored), the result as a line beside it
-function TestCredential({ id, isNew, providers }) {
+// the Test button: one read through the values in the window (nothing stored), the result as a line beside it;
+// savedSignature: the signature of the saved credential's values, null for a new one
+function TestCredential({ id, providers, savedSignature }) {
 	const { getValues, trigger } = useFormContext();
 	const values = useWatch();
-	const { isDirty } = useFormState();
 	const { mutateAsync, isPending } = useTestDnsCredentialValues();
 	// each outcome keeps the signature of the values it belongs to: another value, no longer shown
 	const [result, setResult] = useState(null);
@@ -168,9 +168,9 @@ function TestCredential({ id, isNew, providers }) {
 				);
 				setResult({ answer, signature: sentSignature, at: new Date().toISOString() });
 			} catch (err) {
+				// shown once, beside the button (as a failed Load domains is)
 				setResult(null);
 				setFailure({ signature: sentSignature, node: <ApiErrorContent error={err} /> });
-				showApiError(err);
 			}
 		} finally {
 			running.current = false;
@@ -211,9 +211,9 @@ function TestCredential({ id, isNew, providers }) {
 						<span className="text-muted-foreground">
 							<T
 								id={
-									isNew || isDirty
-										? "dns-credentials.test.tested-unsaved"
-										: "dns-credentials.test.tested"
+									shown.signature === savedSignature
+										? "dns-credentials.test.tested"
+										: "dns-credentials.test.tested-unsaved"
 								}
 								data={{ time: formatDateTime(shown.at) }}
 							/>
@@ -336,7 +336,13 @@ const DnsCredentialModal = EasyModal.create(
 								/>
 								<ProviderSelect providers={providers} options={options} locked={locked} />
 								<CredentialValues providers={providers} data={data} />
-								{readOnly ? null : <TestCredential id={id} isNew={isNew} providers={providers} />}
+								{readOnly ? null : (
+									<TestCredential
+										id={id}
+										providers={providers}
+										savedSignature={isNew ? null : valuesSignature(initialValuesFor(data))}
+									/>
+								)}
 								<DnsDomainPickList
 									providers={providers}
 									id={id}
