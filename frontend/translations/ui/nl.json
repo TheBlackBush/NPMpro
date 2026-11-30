@@ -987,6 +987,7 @@
 	"error.upstream.server-host": "Een server is een hostnaam of IP-adres met een optionele poort, zonder pad en zonder eigen upstreamnaam.",
 	"error.upstream.server-option": "Een serveroptie valt buiten het bereik: weight 1 tot 100, max fails 0 tot 100, fail timeout 1 tot 3600 seconden.",
 	"error.upstream.server-port-variable": "Een stream die doorstuurt naar $server_port accepteert geen extra servers.",
+	"error.upstream.stream-port": "Een streamserver heeft een poort van 1 tot 65535 nodig.",
 	"error.upstream.too-many": "Maximaal 32 servers: de eerste en 31 extra.",
 	"error.upstream.variable-host": "Een doorstuurhost met een variabele ($) accepteert geen extra servers of balanceringsopties.",
 	"error.webhook-delivery-not-failed": "Alleen een mislukte bezorging kan opnieuw worden verzonden.",
