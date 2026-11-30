@@ -651,21 +651,53 @@ async function fetchDomains({ admin }) {
 		if ((await zoneList(page).getByRole("option").count()) !== 100)
 			throw new Error(`the long list has ${await zoneList(page).getByRole("option").count()} rows`);
 		await page.getByText("50 more domains are not shown", { exact: false }).waitFor();
-		// 101 names (one stored, one ticked, 99 typed in one go): the window refuses the save itself, no request
+		// the text typed to find a zone is a filter: a tick clears it, and text left in the field when Save is clicked
+		// is not saved as a typed name (only Enter adds a typed name)
+		const input = ZONES_DIALOG(page).locator("#dnsDomains");
+		await input.fill("z120.example");
+		await zoneOption(page, "flow-z120.example").waitFor();
+		// one zone row (beside it "Add z120.example", as the text is a valid name)
+		const zoneRows = () => zoneList(page).getByRole("option", { name: ZONE_NAME }).count();
+		if ((await zoneRows()) !== 1) throw new Error(`the filtered list has ${await zoneRows()} zone rows`);
+		await zoneOption(page, "flow-z120.example").click();
+		await page.waitForFunction(() => document.querySelector("#dnsDomains")?.value === "");
+		await zoneList(page).waitFor();
+		if ((await zoneRows()) !== 100) throw new Error("the list did not show every row again after a tick");
+		await input.fill("z121.example");
+		await zoneOption(page, "flow-z121.example").waitFor();
+		await ZONES_DIALOG(page).getByRole("button", { name: "Save", exact: true }).click();
+		await windowClosed(page);
+		const filtered = saves.at(-1);
+		if (
+			JSON.stringify(filtered.domains) !== '["flow-typed-cf.example","flow-z120.example"]' ||
+			JSON.stringify(filtered.fetched_domains) !== '["flow-z120.example"]'
+		)
+			throw new Error(`the save body after a filtered tick: ${JSON.stringify(filtered)}`);
+
+		// 101 new names (one ticked, 100 typed in one go) beside the two stored: the window refuses the save itself,
+		// no request
+		await openAddDomains(page, "flow-fetch-cf");
+		await zoneList(page).waitFor();
 		await zoneOption(page, "flow-z000.example").click();
-		const many = Array.from({ length: 99 }, (_, i) => `flow-m${String(i).padStart(2, "0")}.example`);
-		await ZONES_DIALOG(page).locator("#dnsDomains").fill(many.join(","));
-		await ZONES_DIALOG(page).locator("#dnsDomains").press("Enter");
+		const many = Array.from({ length: 100 }, (_, i) => `flow-m${String(i).padStart(3, "0")}.example`);
+		await input.fill(many.join(","));
+		await input.press("Enter");
 		await page.keyboard.press("Escape");
 		await settled(page);
 		const count = (await chipTexts(page)).length;
-		if (count !== 101) throw new Error(`the field holds ${count} names`);
+		if (count !== 103) throw new Error(`the field holds ${count} names`);
 		const before = saves.length;
 		await ZONES_DIALOG(page).getByRole("button", { name: "Save", exact: true }).click();
-		await ZONES_DIALOG(page).getByText("At most 100 domains per credential.", { exact: true }).waitFor();
-		if (saves.length !== before) throw new Error("a request was sent for 101 names");
+		await ZONES_DIALOG(page)
+			.getByText("At most 100 new domains per save. Save, then add the rest.", { exact: true })
+			.waitFor();
+		if (saves.length !== before) throw new Error("a request was sent for 101 new names");
 		if (!(await ZONES_DIALOG(page).isVisible())) throw new Error("the window closed on a refused save");
-		await cancel(true);
+		// one name less: 100 new names are saved beside the stored ones
+		await ZONES_DIALOG(page).getByRole("button", { name: "Remove flow-m099.example", exact: true }).click();
+		await ZONES_DIALOG(page).getByRole("button", { name: "Save", exact: true }).click();
+		await windowClosed(page);
+		if (saves.at(-1).domains.length !== 102) throw new Error(`the save sent ${saves.at(-1).domains.length} names`);
 
 		// 6. an empty list
 		answer = { status: 200, body: ZONES_EMPTY };
@@ -714,6 +746,8 @@ const CHECKED_TOAST = /Checked \d+ names?:/u;
 const TEST_ROUTE = "**/api/nginx/dns-credentials/test";
 const TESTED_SAVED = /^Tested \S/u;
 const TESTED_UNSAVED = /, not saved yet$/u;
+// the works line of the mocked answer (3 domains on its page)
+const WORKS = "Works: 3 domains readable.";
 const CHALLENGES_ROUTE = "**/api/nginx/dns-credentials/*/challenges";
 const CAA_CHECK_ROUTE = "**/api/nginx/certificates/caa-check";
 const CAA_LIST_ROUTE = "**/api/nginx/certificates/caa";
@@ -808,6 +842,11 @@ async function checkCredentials({ admin, browser, base, viewerPassword }) {
 		await dialog.getByText(TESTED_SAVED).waitFor();
 		if ((await dialog.getByText("not saved yet", { exact: false }).count()) !== 0)
 			throw new Error("a saved credential's Test says it is not saved");
+		// a domain added does not change the tested values: still no "not saved yet"
+		await addChip(dialog, "flow-check-added.example");
+		await dialog.getByText(TESTED_SAVED).waitFor();
+		if ((await dialog.getByText("not saved yet", { exact: false }).count()) !== 0)
+			throw new Error("a domain edit made the saved credential's Test 'not saved yet'");
 		await dialog.locator("input[id^=dnsCredentialField-]").last().fill("flow-changed-key");
 		await dialog
 			.getByText("NPMpro does not send requests to this address.", { exact: true })
@@ -844,27 +883,27 @@ async function checkCredentials({ admin, browser, base, viewerPassword }) {
 			await page.getByRole("option", { name: "Cloudflare", exact: true }).click();
 			await fresh.locator("input[id^=dnsCredentialField-]").first().fill("flow-new-token");
 			await fresh.getByRole("button", { name: "Test", exact: true }).click();
-			await fresh.getByText("Reading works.", { exact: false }).waitFor();
+			await fresh.getByText(WORKS, { exact: false }).waitFor();
 			await fresh.getByText(TESTED_UNSAVED).waitFor();
 			if (tests.length !== 1 || tests[0].id !== undefined || tests[0].provider !== "cloudflare")
 				throw new Error(`the Test body: ${JSON.stringify(tests)}`);
 			await fresh.locator("input[id^=dnsCredentialField-]").first().fill("flow-new-token-2");
-			await fresh.getByText("Reading works.", { exact: false }).waitFor({ state: "detached" });
+			await fresh.getByText(WORKS, { exact: false }).waitFor({ state: "detached" });
 			// a provider change clears a result too
 			await fresh.getByRole("button", { name: "Test", exact: true }).click();
-			await fresh.getByText("Reading works.", { exact: false }).waitFor();
+			await fresh.getByText(WORKS, { exact: false }).waitFor();
 			await fresh.locator("#dnsCredentialProvider").click();
 			await page.getByRole("option", { name: "Porkbun", exact: true }).click();
-			await fresh.getByText("Reading works.", { exact: false }).waitFor({ state: "detached" });
+			await fresh.getByText(WORKS, { exact: false }).waitFor({ state: "detached" });
 			// and so do the INI choice and an INI edit
 			await fresh.locator("#dnsCredentialProvider").click();
 			await page.getByRole("option", { name: "Cloudflare", exact: true }).click();
 			await fresh.getByText("INI text", { exact: true }).click();
 			await fresh.locator("#dnsCredentialIni").fill("dns_cloudflare_api_token=flow-ini-token");
 			await fresh.getByRole("button", { name: "Test", exact: true }).click();
-			await fresh.getByText("Reading works.", { exact: false }).waitFor();
+			await fresh.getByText(WORKS, { exact: false }).waitFor();
 			await fresh.locator("#dnsCredentialIni").fill("dns_cloudflare_api_token=flow-ini-token-2");
-			await fresh.getByText("Reading works.", { exact: false }).waitFor({ state: "detached" });
+			await fresh.getByText(WORKS, { exact: false }).waitFor({ state: "detached" });
 			await fresh.getByText("Fields", { exact: true }).click();
 			await fresh.locator("#dnsCredentialProvider").click();
 			await page.getByRole("option", { name: "Namecheap", exact: true }).click();
