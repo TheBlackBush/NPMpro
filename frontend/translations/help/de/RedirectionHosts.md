@@ -15,6 +15,17 @@ Verwenden Sie **Klonen** im Menü des Hosts, um einen Host in ein neues Fenster 
 - **Tags**: bis zu 10 Labels, zum Beispiel "Production" oder "Heimlabor". Tag eingeben und Enter drücken; die Tags, die schon an einem Host stehen, werden vorgeschlagen. Ein Klick auf einen Tag in der Liste zeigt nur Hosts mit diesem Tag.
 - **Pfad beibehalten** (standardmäßig aus): hängt den ursprünglichen Pfad und die Query an das Ziel an. Damit geht `old.example/a?b=1` an `new.example/a?b=1`. Ohne landet jeder Besucher am Anfang des Ziels.
 
+### DNS
+
+- **Auf dem Tab Details**: eine **DNS**-Zeile fasst die Namen zusammen: wie viele diese Instanz erreichen, woandershin zeigen oder keine Adresse haben und wie viele noch nicht geprüft sind. **DNS-Tab öffnen** springt zum Tab.
+- **Tab DNS**: eine Zeile pro Domainname mit seinem Status (ein Symbol und ein Wort) und, falls der Host einen hat, dem Eintrag, den NPMpro dafür führt. Ein neuer Host muss zuerst gespeichert werden, bevor seine Namen geprüft werden können.
+- **Erneut prüfen**: liest das DNS der Namen noch einmal und zeigt, wann zuletzt geprüft wurde. Die Prüfung liest nur; sie ändert nichts.
+- **Eintrag anlegen**: Benutzer, die DNS-Einträge verwalten dürfen, können einen Namen anhaken. Speichern legt dann seinen Eintrag beim DNS-Anbieter an, und die Zeile sagt, was angelegt wird. Kann NPMpro nicht bestätigen, dass dieser Server antwortet, bestätigen Sie, dass die Ports 80 und 443 ihn erreichen.
+- **Zeilenmenü** (die drei Punkte): **Übernehmen und aktualisieren**, **Nicht anfassen** und **Beim Anbieter erneut löschen**, soweit sie für den Eintrag des Namens gelten.
+- **Namen, die dieser Host nicht mehr hat**: Einträge von Namen, die aus dem Host entfernt wurden, mit denselben Aktionen.
+
+Beim Anbieter ändert sich nichts, solange kein Name angehakt ist.
+
 ### TLS
 
 - **TLS-Zertifikate**: Keines, Neues Zertifikat anfordern oder ein vorhandenes. Die Optionen darunter brauchen ein Zertifikat.
