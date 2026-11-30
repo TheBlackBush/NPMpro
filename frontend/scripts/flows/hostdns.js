@@ -47,6 +47,7 @@ const SAVE_ADVICE = "Save the host, then check again";
 const CHANGED = "The names changed since this check";
 const SAVE_FIRST = "Save the host first to check";
 const OPEN_TAB = "Open the DNS tab";
+const NO_NAMES = "Add a domain name on the Details tab to see its DNS here.";
 const FAKE_MANAGED = 900_001;
 const FAKE_ORPHAN = 900_002;
 const FIRST_CHECK = "2026-11-29T10:00:00.000Z";
@@ -174,6 +175,25 @@ const checkButton = (dialog) => dialog.locator("[data-dns-check-button]");
 // two animation frames: what a render would have sent by now has been sent
 const settle = (page) =>
 	page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+// more frames than the DNS tab waits for its error box: a focus move it would make has been made by now
+const settleLong = (page) =>
+	page.evaluate(
+		() =>
+			new Promise((done) => {
+				let left = 20;
+				const next = () => {
+					left -= 1;
+					if (left <= 0) done();
+					else requestAnimationFrame(next);
+				};
+				requestAnimationFrame(next);
+			}),
+	);
+const activeTab = (page) =>
+	page.evaluate(() => {
+		const active = document.activeElement;
+		return active?.getAttribute("role") === "tab" ? active.dataset.tab : `${active?.tagName}#${active?.id}`;
+	});
 
 async function closeWindow(page, dialog) {
 	await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
@@ -228,6 +248,43 @@ async function askAndCancel(page, { trigger, title, sent }) {
 const expectCount = (what, seen, wanted) => {
 	if (seen.count !== wanted) throw new Error(`${what}: ${seen.count} plan requests, expected ${wanted}`);
 };
+
+// 0: a new host window with no names yet: the DNS tab says to add a name instead of an empty table; the link puts the
+// focus on the pane and the pane stays a Tab stop (its tabindex is left as it was)
+async function noNames({ admin }) {
+	const { page } = admin;
+	await page.goto("/nginx/proxy");
+	await page.getByRole("button", { name: "Add Proxy Host", exact: true }).first().click();
+	await windowTitled(page, "Add Proxy Host");
+	const dialog = page.getByRole("dialog");
+	await summaryOf(dialog).waitFor();
+	// leave the empty Domain Names first: its required message shows on blur and moves the link down
+	await dialog.locator("input[name=forwardHost]").click();
+	await dialog.getByRole("button", { name: OPEN_TAB, exact: true }).click();
+	await page.waitForFunction(
+		() =>
+			document.querySelector("[role=dialog] [role=tab][data-tab=dns]")?.getAttribute("aria-selected") === "true",
+	);
+	await settleLong(page);
+	const landed = await page.evaluate(
+		() => document.querySelector('[role=dialog] [role=tabpanel][id$="-content-dns"]') === document.activeElement,
+	);
+	if (!landed) throw new Error(`the link put the focus on ${await activeTab(page)}, not on the DNS pane`);
+	const tabIndex = await paneOf(dialog).getAttribute("tabindex");
+	if (tabIndex !== "0") throw new Error(`the DNS pane's tabindex is ${tabIndex} after the link, expected 0`);
+	// the pane is still reached with Tab from its tab
+	await tabOf(dialog).focus();
+	await page.keyboard.press("Tab");
+	const reached = await page.evaluate(
+		() => document.activeElement === document.querySelector('[role=dialog] [role=tabpanel][id$="-content-dns"]'),
+	);
+	if (!reached) throw new Error(`Tab from the DNS tab went to ${await activeTab(page)}, not to its pane`);
+	await paneOf(dialog).locator("[data-dns-empty]").filter({ hasText: NO_NAMES }).waitFor();
+	if ((await dialog.locator("[data-dns-records]").filter({ visible: true }).count()) !== 0)
+		throw new Error("a window with no names shows the names table");
+	await closeWindow(page, dialog);
+	console.log("host dns record: a window with no names says to add one, its pane stays a Tab stop");
+}
 
 // 1: a new host with two names: Details says to save first, the tab lists both names with Check again off, the plan
 // loads when the tab is first opened (not before), a tick shows the probe, the confirmation box and what Save creates,
@@ -376,6 +433,26 @@ async function tickAndSave({ admin }, hostId) {
 		} finally {
 			page.off("request", watch);
 		}
+		// the focus moved once for that save: arrowing from Details onto the DNS tab, or clicking it again, leaves the
+		// focus on the tab (the reach box still waits for its tick)
+		await dialog.locator("[role=tab][data-tab=details]").click();
+		await summaryOf(dialog).waitFor();
+		await dialog.locator("[role=tab][data-tab=details]").focus();
+		await page.keyboard.press("ArrowRight");
+		await page.waitForFunction(
+			() =>
+				document.querySelector("[role=dialog] [role=tab][data-tab=dns]")?.getAttribute("aria-selected") ===
+				"true",
+		);
+		await settleLong(page);
+		if ((await activeTab(page)) !== "dns")
+			throw new Error(`ArrowRight onto the DNS tab moved the focus to ${await activeTab(page)}`);
+		await dialog.locator("[role=tab][data-tab=details]").click();
+		await summaryOf(dialog).waitFor();
+		await tabOf(dialog).click();
+		await settleLong(page);
+		if ((await activeTab(page)) !== "dns")
+			throw new Error(`a click on the DNS tab moved the focus to ${await activeTab(page)}`);
 		await confirm.click();
 		await lineA.locator("[data-dns-reach-error]").waitFor({ state: "detached" });
 		await tabOf(dialog).getByText("1", { exact: true }).waitFor({ state: "detached" });
@@ -439,8 +516,8 @@ async function summaryAndCheck({ admin }, hostId) {
 	try {
 		const dialog = await openHost(page, NAME_A);
 		const summary = summaryOf(dialog);
-		await summary.locator("[data-dns-state=here]").getByText("1 Reaches this instance", { exact: true }).waitFor();
-		await summary.locator("[data-dns-state=none]").getByText("1 No address", { exact: true }).waitFor();
+		await summary.locator("[data-dns-state=here]").getByText("Reaches this instance: 1", { exact: true }).waitFor();
+		await summary.locator("[data-dns-state=none]").getByText("No address: 1", { exact: true }).waitFor();
 		if ((await summary.locator("[data-dns-state=elsewhere]").count()) !== 0)
 			throw new Error("the summary shows a state no name has");
 		await openDnsTab(page, dialog);
@@ -461,7 +538,7 @@ async function summaryAndCheck({ admin }, hostId) {
 			throw new Error(`Check again sent ${JSON.stringify(checks.sent)}`);
 		// Details again: the line follows the new check
 		await dialog.locator("[role=tab][data-tab=details]").click();
-		await summary.locator("[data-dns-state=elsewhere]").getByText("1 Points elsewhere", { exact: true }).waitFor();
+		await summary.locator("[data-dns-state=elsewhere]").getByText("Points elsewhere: 1", { exact: true }).waitFor();
 		if ((await summary.locator("[data-dns-state=here]").count()) !== 0)
 			throw new Error("the summary kept the old state");
 		if ((await summary.getByText(CHANGED).count()) !== 0) throw new Error("the names changed without a change");
@@ -841,6 +918,7 @@ async function hostDnsRecord(env) {
 			forward_host: "127.0.0.1",
 			forward_port: 8080,
 		});
+		await noNames(env);
 		await newHost(env, host);
 		await tickAndSave(env, host.id);
 		await summaryAndCheck(env, host.id);

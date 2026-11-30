@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import en from "../../translations/ui/en.json" with { type: "json" };
 import { ticksOf, wantedFromForm, withChange, withoutTick, withTick } from "./HostDnsRecords.js";
 import { DNS_TAB, dropsOnSave, leftOverRows, summaryOf, tabRows } from "./HostDnsTab.js";
 
@@ -268,5 +269,14 @@ describe("dropsOnSave", () => {
 		assert.equal(dropsOnSave([{ name: "a.example.com", state: "ok", origin: "adopted" }], []), false);
 		assert.equal(dropsOnSave(records, [], true), false);
 		assert.equal(dropsOnSave(undefined, undefined), false);
+	});
+});
+
+describe("host-dns.summary.count", () => {
+	it("reads as the state's label, then its count", () => {
+		const text = en["host-dns.summary.count"]
+			.replace("{state}", en["dns-check.state.here"])
+			.replace("{count}", "2");
+		assert.equal(text, "Reaches this instance: 2");
 	});
 });

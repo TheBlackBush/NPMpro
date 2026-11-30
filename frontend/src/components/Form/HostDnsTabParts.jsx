@@ -2,6 +2,7 @@ import { Globe } from "lucide-react";
 import { Button } from "src/components/Button";
 import { StatusBadge } from "src/components/StatusBadge";
 import { Checkbox } from "src/components/ui/checkbox";
+import { TableHead, TableHeader, TableRow } from "src/components/ui/table";
 import { formatDateTime, intl, T } from "src/locale";
 import { namesChanged } from "src/modules/DnsCheck";
 import { reachPending, reachText, refusedTicks } from "src/modules/HostDnsRecords";
@@ -315,5 +316,60 @@ export function CheckBar({ entry, formNames, hostId, pending, readOnly, onCheck 
 				</span>
 			)}
 		</div>
+	);
+}
+
+// the header row of the names table; the Create record column only for a user who may tick
+export function NamesHeader({ canManage, className }) {
+	return (
+		<TableHeader className={className} role="rowgroup">
+			<TableRow role="row">
+				<TableHead role="columnheader">
+					<T id="host-dns.column.name" />
+				</TableHead>
+				<TableHead role="columnheader">
+					<T id="host-dns.column.state" />
+				</TableHead>
+				{canManage ? (
+					<TableHead role="columnheader">
+						<T id="host-dns.column.create" />
+					</TableHead>
+				) : null}
+				<TableHead role="columnheader">
+					<span className="sr-only">
+						<T id="host-dns.column.actions" />
+					</span>
+				</TableHead>
+			</TableRow>
+		</TableHeader>
+	);
+}
+
+// one live region for the probe texts, outside the table and there from the start, so each is announced
+export function ProbeLiveRegion({ shown, probes }) {
+	return (
+		<div className="sr-only" aria-live="polite">
+			{shown.map((one) => (
+				<p key={one.name.toLowerCase()}>
+					{one.name}: <ProbeText probe={probes[one.name.toLowerCase()]} />
+				</p>
+			))}
+		</div>
+	);
+}
+
+// the notes under the names table: what a tick does, and that Save deletes the records of unticked kept names
+export function TabNotes({ dropsRecords }) {
+	return (
+		<>
+			<p className={`${NOTE} mt-3 mb-0`}>
+				<T id="host-dns.tab.note" />
+			</p>
+			{dropsRecords ? (
+				<p className={`${NOTE} mt-2 mb-0`} data-dns-off-note>
+					<T id="host-dns.off-note" />
+				</p>
+			) : null}
+		</>
 	);
 }
