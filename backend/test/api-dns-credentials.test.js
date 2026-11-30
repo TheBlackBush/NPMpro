@@ -516,6 +516,30 @@ it("expands the domains on the list and one credential as names only", async () 
 	assert.deepEqual(list.body.find((row) => row.id === created.id).domains, ["a.example", "b.example"]);
 });
 
+it("saves the domains picked from the provider's list as fetched", async () => {
+	const sourcesOf = async (id) => Object.fromEntries((await domainRows(id)).map((row) => [row.name, row.source]));
+	const created = await create({
+		...cloudflare(),
+		domains: ["a.ex4.example", "B.ex4.example"],
+		fetched_domains: ["b.ex4.example", "c.ex4.example"],
+	});
+	assert.deepEqual(await sourcesOf(created.id), { "a.ex4.example": "typed", "b.ex4.example": "fetched" });
+	const url = `${BASE}/${created.id}`;
+	const kept = await admin.put(url, { domains: ["a.ex4.example", "b.ex4.example", "d.ex4.example"] });
+	assert.equal(kept.status, 200, kept.text);
+	assert.deepEqual(await sourcesOf(created.id), {
+		"a.ex4.example": "typed",
+		"b.ex4.example": "fetched",
+		"d.ex4.example": "typed",
+	});
+	const added = await admin.put(url, {
+		domains: ["a.ex4.example", "b.ex4.example", "e.ex4.example"],
+		fetched_domains: ["e.ex4.example"],
+	});
+	assert.equal(added.status, 200, added.text);
+	assert.equal((await sourcesOf(created.id))["e.ex4.example"], "fetched");
+});
+
 it("deletes its domains with the credential; a credential in use keeps both", async () => {
 	const free = await create({ ...cloudflare(), domains: ["gone.example", "gone2.example"] });
 	const done = await admin.delete(`${BASE}/${free.id}`);

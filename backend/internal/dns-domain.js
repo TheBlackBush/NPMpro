@@ -330,11 +330,13 @@ const internalDnsDomain = {
 	withOwnerLock: (ownerUserId, fn) => ownerLock(ownerUserId, fn),
 
 	/**
-	 * Sets a credential's domains to names, inside trx; the caller holds the owner's lock (withOwnerLock)
+	 * Sets a credential's domains to names, inside trx; the caller holds the owner's lock (withOwnerLock). A fresh name
+	 * that is also in fetched (names picked from the provider's list) is stored as fetched, any other as typed; a name
+	 * in fetched only is ignored and a kept name keeps its stored source.
 	 *
 	 * @returns {Promise<{ added: string[], removed: string[] }>}
 	 */
-	replaceLocked: async (credential, names, trx) => {
+	replaceLocked: async (credential, names, trx, fetched = []) => {
 		const rows = await dnsDomainModel.query(trx).where("dns_credential_id", credential.id);
 		const { fresh, kept } = await planNames(credential, names, new Set(rows.map((row) => row.name)), trx);
 		const removed = rows.filter((row) => !kept.has(row.name));
@@ -347,7 +349,8 @@ const internalDnsDomain = {
 				)
 				.delete();
 		}
-		await insertNames(credential.id, fresh, () => "typed", trx);
+		const fetchedNames = new Set(fetched.map((input) => normalizeDomainName(input).name));
+		await insertNames(credential.id, fresh, (name) => (fetchedNames.has(name) ? "fetched" : "typed"), trx);
 		return { added: fresh, removed: removed.map((row) => row.name) };
 	},
 

@@ -156,7 +156,7 @@ const internalDnsCredential = {
 				const domainChanges =
 					data.domains === undefined
 						? NO_CHANGES
-						: await internalDnsDomain.replaceLocked(inserted, data.domains, trx);
+						: await internalDnsDomain.replaceLocked(inserted, data.domains, trx, data.fetched_domains);
 				return { row: inserted, changes: domainChanges };
 			}),
 		);
@@ -201,7 +201,7 @@ const internalDnsCredential = {
 				const domainChanges =
 					data.domains === undefined
 						? NO_CHANGES
-						: await internalDnsDomain.replaceLocked(patched, data.domains, trx);
+						: await internalDnsDomain.replaceLocked(patched, data.domains, trx, data.fetched_domains);
 				return { saved: patched, changes: domainChanges };
 			}),
 		);
