@@ -649,6 +649,7 @@
 	"dns-check.badge": "DNS",
 	"dns-check.badge-label": "Перевірка DNS: {state}",
 	"dns-check.changed": "Імена змінилися після цієї перевірки. Збережіть хост і перевірте знову.",
+	"dns-check.changed-view": "Імена змінилися після цієї перевірки.",
 	"dns-check.check-dns": "Перевірити DNS",
 	"dns-check.checked-on": "Перевірено {date}.",
 	"dns-check.not-checked": "Ще не перевірялося",

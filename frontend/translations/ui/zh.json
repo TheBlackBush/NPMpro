@@ -649,6 +649,7 @@
 	"dns-check.badge": "DNS",
 	"dns-check.badge-label": "DNS 检查：{state}",
 	"dns-check.changed": "自此次检查以来名称已更改。请先保存主机，然后再次检查。",
+	"dns-check.changed-view": "自此次检查以来名称已更改。",
 	"dns-check.check-dns": "检查 DNS",
 	"dns-check.checked-on": "检查于 {date}。",
 	"dns-check.not-checked": "尚未检查",

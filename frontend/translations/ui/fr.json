@@ -649,6 +649,7 @@
 	"dns-check.badge": "DNS",
 	"dns-check.badge-label": "Vérification DNS : {state}",
 	"dns-check.changed": "Les noms ont changé depuis cette vérification. Enregistrez l'hôte, puis vérifiez à nouveau.",
+	"dns-check.changed-view": "Les noms ont changé depuis cette vérification.",
 	"dns-check.check-dns": "Vérifier le DNS",
 	"dns-check.checked-on": "Vérifié le {date}.",
 	"dns-check.not-checked": "Pas encore vérifié",
