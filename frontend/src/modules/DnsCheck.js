@@ -79,7 +79,7 @@ const CHECK_TONES = {
 	skipped: "muted",
 };
 // the worst state of a host first: what a list badge shows for the host
-const WORST_FIRST = ["none", "elsewhere", "partly", "unknown", "here"];
+export const WORST_FIRST = ["none", "elsewhere", "partly", "unknown", "here"];
 const REASONS = [
 	"skipped-pattern",
 	"lookup-timeout",

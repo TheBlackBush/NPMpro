@@ -6,6 +6,7 @@
 import { dnsChallengeRules } from "./CertificateForms.js";
 import { fieldsValidate } from "./HookForm.js";
 import { wantedFromForm } from "./HostDnsRecords.js";
+import { DNS_TAB } from "./HostDnsTab.js";
 import { tagsError } from "./HostTags.js";
 import { placeDefaults, placeErrors, placePayload } from "./LandingPageForms.js";
 import { ACCESS_LISTS, CERTIFICATES, hasPermission, VIEW } from "./Permissions.js";
@@ -323,10 +324,9 @@ export const REDIRECTION_HOST_TABS = Object.freeze([
 			"npmproDirectory",
 			"npmproTags",
 			"preservePath",
-			// the host record option's boxes (its DNS card is under the names; the field has no input of its own)
-			"npmproDnsRecords",
 		],
 	},
+	DNS_TAB,
 	{ id: "tls", labelId: "column.ssl", fields: TLS_TAB_FIELDS },
 	advancedTab("advancedConfig"),
 ]);
@@ -381,17 +381,9 @@ export const DEAD_HOST_TABS = Object.freeze([
 	{
 		id: "details",
 		labelId: "column.details",
-		fields: [
-			"domainNames",
-			"npmproDescription",
-			"npmproDirectory",
-			"npmproTags",
-			// the host record option's boxes (its DNS card is under the names; the field has no input of its own)
-			"npmproDnsRecords",
-			"npmproPage",
-			"npmproPageHtml",
-		],
+		fields: ["domainNames", "npmproDescription", "npmproDirectory", "npmproTags", "npmproPage", "npmproPageHtml"],
 	},
+	DNS_TAB,
 	{ id: "tls", labelId: "column.ssl", fields: TLS_TAB_FIELDS },
 	advancedTab("advancedConfig"),
 ]);

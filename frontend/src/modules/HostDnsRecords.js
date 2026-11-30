@@ -54,7 +54,7 @@ const REACH_IDS = {
 };
 
 const lower = (name) => String(name ?? "").toLowerCase();
-const sameName = (a, b) => lower(a) === lower(b);
+export const sameName = (a, b) => lower(a) === lower(b);
 
 /**
  * The TTL a new record gets: the TTL an existing record keeps, else 300 raised to the provider's lowest TTL
