@@ -4,6 +4,8 @@ import { EngineFailure } from "../lib/ddns/engine-failure.js";
 import { firstUpdateRunning } from "../lib/ddns/first-update.js";
 import { isIpv6Suffix } from "../lib/ddns/ipv6.js";
 import { isPreset, PRESET_FIELDS, presetSecrets } from "../lib/ddns/presets.js";
+import { CHANGED_AT_PROVIDER, canDelete, deleteAtProvider, FAMILIES } from "../lib/ddns/provider-delete.js";
+import { providerFetch } from "../lib/ddns/provider-fetch.js";
 import { providerById, updaterFor } from "../lib/ddns/providers/index.js";
 import { credentialFields, secretValuesOf } from "../lib/dns-credential-values.js";
 import { ownerLock } from "../lib/dns-domain-lock.js";
@@ -836,27 +838,58 @@ const internalDdnsRecord = {
 		return await publicOf(await internalDdnsRecord.rowOf(access, saved.id, { expand: data.expand }), access);
 	},
 
-	/** Deletes a record; a host's record only when it is an orphan ("Forget": the row goes, the provider is not called) */
-	delete: async (access, { id }) => {
+	/**
+	 * Deletes a record; a host's record only when it is an orphan ("Forget": the row goes, the provider is not called).
+	 * With atProvider the A and AAAA NPMpro last wrote are deleted at the provider first, under the record lock (it
+	 * waits for a running update); a failure or a changed value keeps the row, disabled, with the error.
+	 */
+	delete: async (access, { id, atProvider = false }) => {
 		access.can("certificates:manage");
 		const row = await internalDdnsRecord.rowOf(access, id);
-		if (!isOrphan(row)) assertNotManaged(row);
 		if (row.provider === CUSTOM) assertCustomAdmin(access);
+		if (atProvider) await assertDeletableAtProvider(row);
+		else if (!isOrphan(row)) assertNotManaged(row);
 		const credential = await credentialOf(row);
+		let provider = null;
+		let written = null;
 		await recordLock(id, async () => {
 			// a host's record may have stopped being an orphan while this waited for the lock
 			const current = await ddnsRecordModel.query().findById(id);
 			if (!current) throw new errs.ItemNotFoundError(id);
-			if (!isOrphan(current)) assertNotManaged(current);
+			if (atProvider) {
+				// the record may have been changed while this waited: the checks run again on what the lock sees
+				const found = await assertDeletableAtProvider(plain(current));
+				provider = found.label;
+				written = await deleteAtProviderLocked(plain(current), found.updater);
+				if (written.kept) return;
+			} else if (!isOrphan(current)) {
+				assertNotManaged(current);
+			}
 			await deleteRow(id);
 		});
+		if (!atProvider) {
+			await internalAuditLog.add(access, {
+				action: "deleted",
+				object_type: "ddns-record",
+				object_id: id,
+				meta: { ...auditMeta(row, credential), at_provider: { asked: false } },
+			});
+			return await publicOf(row, access);
+		}
+		const results = written.results.map(({ type, outcome }) => ({ type, outcome }));
 		await internalAuditLog.add(access, {
-			action: "deleted",
+			action: written.kept ? "delete-failed" : "deleted",
 			object_type: "ddns-record",
 			object_id: id,
-			meta: auditMeta(row, credential),
+			meta: {
+				...auditMeta(row, credential),
+				at_provider: { asked: true, results, ...(written.kept ? { error: written.key } : {}) },
+			},
 		});
-		return await publicOf(row, access);
+		if (written.kept) {
+			throw refusal(written.message, written.key, { message: written.message, provider });
+		}
+		return { ...(await publicOf(row, access)), at_provider: { results } };
 	},
 
 	/**
@@ -921,6 +954,80 @@ const clearRecordStates = async (id) => {
 			`Dynamic DNS record ${id}: could not clear its notification states: ${String(error?.message ?? error).slice(0, 200)}`,
 		);
 	}
+};
+
+const CREDENTIAL_NOT_OPENED = "The DNS credential of this record could not be opened";
+
+/**
+ * A delete at the provider is for a manual record of a provider with a delete call: refused for a host's record, an
+ * alias and a provider without one (a preset and a custom HTTP record have none), whatever the window shows.
+ *
+ * @returns {Promise<{ updater: Object, label: String }>}
+ * @throws  {errs.ValidationError}  error.ddns-delete-host-row, error.ddns-delete-alias, error.ddns-delete-not-supported
+ */
+const assertDeletableAtProvider = async (row) => {
+	if (isManaged(row)) {
+		throw refusal("A host's record is deleted at the provider through its host", "error.ddns-delete-host-row");
+	}
+	if (row.kind === "alias") {
+		throw refusal("NPMpro does not delete alias (CNAME) records at a provider", "error.ddns-delete-alias");
+	}
+	const credential = await credentialOf(row);
+	const updater = credential ? updaterFor(credential.provider) : null;
+	if (!canDelete(updater)) {
+		throw refusal("This provider has no delete call NPMpro can use", "error.ddns-delete-not-supported");
+	}
+	return { updater, label: updater.label };
+};
+
+/**
+ * Deletes what a row wrote at its provider; the record lock is held. A row with nothing written is done without
+ * opening the credential. Every address gone: kept false; else the row is patched disabled and failed (the engine
+ * never recreates an address a delete removed) and kept true, with the scrubbed message and the key of the answer.
+ *
+ * @returns {Promise<{ kept: Boolean, results: Object[], message?: String, key?: String }>}
+ */
+const deleteAtProviderLocked = async (row, updater) => {
+	const wrote = FAMILIES.some(([, key]) => typeof row[key] === "string" && row[key] !== "");
+	if (!wrote) return { kept: false, results: [] };
+	let results = [];
+	let message = null;
+	try {
+		const { fields, secrets } = await ddnsStore.openCredential(row);
+		const done = await deleteAtProvider({
+			row,
+			provider: updater,
+			fields,
+			secrets,
+			fetch: (url, options) => providerFetch(url, { ...options, secrets }),
+			clear: (key) => ddnsStore.saveRecord(row.id, { [key]: null }),
+		});
+		({ results } = done);
+		message = done.error;
+	} catch (error) {
+		logger.warn(
+			`Dynamic DNS record ${row.id}: its credential could not be opened: ${String(error?.message).slice(0, 200)}`,
+		);
+		message = CREDENTIAL_NOT_OPENED;
+	}
+	const changed = message === null && results.some((one) => one.outcome === "changed");
+	if (message === null && !changed) return { kept: false, results };
+	if (changed) message = CHANGED_AT_PROVIDER;
+	const {
+		error_i18n: _key,
+		error_values: _values,
+		note_i18n: _note,
+		...meta
+	} = (await ddnsStore.getRecord(row.id)).meta ?? {};
+	await ddnsStore.saveRecord(row.id, {
+		enabled: false,
+		state: "failed",
+		error: message,
+		failures: 0,
+		next_try_on: null,
+		meta: { ...meta, delete_failed: true },
+	});
+	return { kept: true, results, message, key: changed ? "error.ddns-delete-changed" : "error.ddns-delete-failed" };
 };
 
 /** Deletes a row and its history (SQLite does not run the foreign key's cascade: the history goes in code) */

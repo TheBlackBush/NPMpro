@@ -23,6 +23,17 @@
 			},
 			"required": true,
 			"example": 1
+		},
+		{
+			"in": "query",
+			"name": "at_provider",
+			"description": "Also delete the record at the provider: only the A and AAAA values NPMpro last wrote; refused for host records, alias records and providers without a delete call. On a failure the record stays, disabled, with the error",
+			"schema": {
+				"type": "boolean",
+				"default": false
+			},
+			"required": false,
+			"example": true
 		}
 	],
 	"responses": {
@@ -67,7 +78,29 @@
 					}
 				}
 			}
+		},
+		"400": {
+			"description": "The delete at the provider was refused or did not finish. error.ddns-delete-host-row: a host's record is deleted through its host. error.ddns-delete-alias: alias (CNAME) records are not deleted at a provider. error.ddns-delete-not-supported: the provider has no delete call NPMpro can use (also presets and custom HTTP records). error.ddns-delete-failed: the provider refused or could not be reached, error.ddns-delete-changed: the record at the provider holds another value and was left there; in both cases the record stays, disabled, with the error and the addresses already deleted cleared, and a new delete tries the rest. Any other value of at_provider than true or false is a 400 too",
+			"content": {
+				"application/json": {
+					"examples": {
+						"changed": {
+							"value": {
+								"error": {
+									"code": 400,
+									"message": "The record at the provider holds another value now; NPMpro left it there",
+									"message_i18n": "error.ddns-delete-changed",
+									"message_values": {
+										"message": "The record at the provider holds another value now; NPMpro left it there",
+										"provider": "Cloudflare"
+									}
+								}
+							}
+						}
+					}
+				}
+			}
 		}
 	},
-	"description": "Deletes the record from NPMpro for good, with its history. The record at the DNS provider is left as it is.\n\nNeeds: Certificates manage and the token's Allow delete switch"
+	"description": "Deletes the record from NPMpro for good, with its history. The record at the DNS provider is left as it is, unless at_provider is true: then the A and AAAA values NPMpro last wrote are deleted there first, and only when the provider still holds exactly that value. With at_provider the answer also holds at_provider.results (one entry per address: type and outcome gone, changed or failed).\n\nNeeds: Certificates manage and the token's Allow delete switch"
 }
