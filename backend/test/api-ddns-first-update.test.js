@@ -7,6 +7,8 @@ const CF = "https://api.cloudflare.com";
 const TOKEN = "cf-token-SECRET-first-1234567890";
 const PUBLIC_IP = "81.2.69.160";
 const OLD_IP = "81.2.69.100";
+const PUBLIC_IPV6 = "2a00:1450:4001::1";
+const OLD_IPV6 = "2a00:1450:4001::99";
 const ZONE_LOOKUP = /^\/client\/v4\/zones\?name=/u;
 const RECORD_LOOKUP = /^\/client\/v4\/zones\/zone1\/dns_records\?/u;
 const json = { headers: { "content-type": "application/json" } };
@@ -19,7 +21,7 @@ let resumeDdns;
 let firstUpdates;
 let credentials = 0;
 const echo = { status: 200, body: `${PUBLIC_IP}\n` };
-const cloudflare = { patches: [], posts: [], lookups: 0, failWith: null, exists: false };
+const cloudflare = { patches: [], posts: [], lookups: 0, failWith: null, exists: false, existsAaaa: false };
 
 const makeCredential = async () => {
 	credentials += 1;
@@ -51,13 +53,25 @@ const finished = async (id) => {
 
 before(async () => {
 	api = await startApi({
-		env: { DDNS_IPV4_SERVICES: "https://ip1.test https://ip2.test", DDNS_COOLDOWN: "10m" },
+		env: {
+			DDNS_IPV4_SERVICES: "https://ip1.test https://ip2.test",
+			DDNS_IPV6_SERVICES: "https://ip6a.test https://ip6b.test",
+			DDNS_COOLDOWN: "10m",
+		},
 	});
 	({ pauseDdns, resumeDdns, firstUpdates } = await import("../internal/ddns.js"));
 	admin = await api.admin();
 	api.outside.dns.set("ip1.test", "198.51.100.50");
 	api.outside.dns.set("ip2.test", "198.51.100.51");
 	api.outside.dns.set("api.cloudflare.com", "198.51.100.20");
+	for (const host of ["ip6a.test", "ip6b.test"]) {
+		api.outside.dns.set(host, "198.51.100.52");
+		api.outside.http
+			.get(`https://${host}`)
+			.intercept({ path: "/", method: "GET" })
+			.reply(() => ({ statusCode: 200, data: `${PUBLIC_IPV6}\n` }))
+			.persist();
+	}
 	for (const host of ["ip1.test", "ip2.test"]) {
 		api.outside.http
 			.get(`https://${host}`)
@@ -76,14 +90,16 @@ before(async () => {
 		.delay(SLOW_MS)
 		.persist();
 	pool.intercept({ path: RECORD_LOOKUP, method: "GET" })
-		.reply(() => ({
-			statusCode: 200,
-			data: {
-				success: true,
-				result: cloudflare.exists ? [{ id: "rec1", content: OLD_IP, ttl: 1, proxied: false }] : [],
-			},
-			responseOptions: json,
-		}))
+		.reply((options) => {
+			const aaaa = new URL(options.path, CF).searchParams.get("type") === "AAAA";
+			const there = aaaa ? cloudflare.existsAaaa : cloudflare.exists;
+			const content = aaaa ? OLD_IPV6 : OLD_IP;
+			return {
+				statusCode: 200,
+				data: { success: true, result: there ? [{ id: "rec1", content, ttl: 1, proxied: false }] : [] },
+				responseOptions: json,
+			};
+		})
 		.persist();
 	pool.intercept({ path: "/client/v4/zones/zone1/dns_records", method: "POST" })
 		.reply((options) => {
@@ -103,6 +119,7 @@ afterEach(async () => {
 	cloudflare.patches.length = 0;
 	cloudflare.posts.length = 0;
 	cloudflare.exists = false;
+	cloudflare.existsAaaa = false;
 	cloudflare.lookups = 0;
 	cloudflare.failWith = null;
 	echo.status = 200;
@@ -183,13 +200,19 @@ it("a rename writes at once inside the cooldown, a TTL change waits for it, enab
 	const recent = new Date(Date.now() - 60_000);
 	await api.db("npmpro_ddns_record").where({ id: record.id }).update({ last_changed_on: recent });
 
+	// the new name holds another value at the provider: an overwrite, which the cooldown would hold back
+	cloudflare.exists = true;
 	const renamed = await admin.put(`${RECORDS}/${record.id}`, { name: "new.example.com" });
 	assert.equal(renamed.status, 200, renamed.text);
 	assert.equal(renamed.body.origin, null);
 	const afterRename = await finished(record.id);
 	assert.equal(afterRename.state, "ok");
-	assert.equal(afterRename.origin, "created");
-	assert.equal(cloudflare.posts.length, 1);
+	assert.equal(afterRename.origin, "adopted");
+	assert.deepEqual(
+		cloudflare.patches.map((body) => body.content),
+		[PUBLIC_IP],
+	);
+	cloudflare.patches.length = 0;
 
 	await api
 		.db("npmpro_ddns_record")
@@ -223,12 +246,18 @@ it("a change of the credential or of the zone sets the marker and writes without
 		.where({ id: record.id })
 		.update({ last_changed_on: new Date(Date.now() - 60_000) });
 	cloudflare.posts.length = 0;
+	// what the new credential finds holds another value: an overwrite the cooldown would hold back
+	cloudflare.exists = true;
 	const moved = await admin.put(`${RECORDS}/${record.id}`, { dns_credential_id: second.id, zone: "example.com" });
 	assert.equal(moved.status, 200, moved.text);
 	assert.equal(moved.body.origin, null);
 	assert.equal(moved.body.updating, true);
-	assert.equal((await finished(record.id)).origin, "created");
-	assert.equal(cloudflare.posts.length, 1);
+	const afterMove = await finished(record.id);
+	assert.equal(afterMove.state, "ok");
+	assert.equal(afterMove.origin, "adopted");
+	assert.equal(cloudflare.patches.length, 1);
+	cloudflare.patches.length = 0;
+	cloudflare.exists = false;
 
 	const bare = await admin.post("/nginx/dns-credentials", {
 		name: "Bare credential",
@@ -242,9 +271,43 @@ it("a change of the credential or of the zone sets the marker and writes without
 		.where({ id: zoned.id })
 		.update({ last_changed_on: new Date(Date.now() - 60_000) });
 	cloudflare.posts.length = 0;
+	cloudflare.exists = true;
 	const rezoned = await admin.put(`${RECORDS}/${zoned.id}`, { zone: "b.example.org" });
 	assert.equal(rezoned.status, 200, rezoned.text);
 	assert.equal(rezoned.body.origin, null);
-	assert.equal((await finished(zoned.id)).origin, "created");
-	assert.equal(cloudflare.posts.length, 1);
+	const afterZone = await finished(zoned.id);
+	assert.equal(afterZone.state, "ok");
+	assert.equal(afterZone.origin, "adopted");
+	assert.equal(cloudflare.patches.length, 1);
+});
+
+it("a change of the record types starts the origin again: an AAAA found at the provider is never counted created", async () => {
+	const made = await makeCredential();
+	const record = await add({ name: "both.example.com", dns_credential_id: made.id, ip_version: "ipv4" });
+	assert.equal((await finished(record.id)).origin, "created");
+	// the A is NPMpro's now; the user's own AAAA is already at the provider (outside the cooldown: it is written now)
+	await api.db("npmpro_ddns_record").where({ id: record.id }).update({ last_changed_on: null });
+	cloudflare.exists = true;
+	cloudflare.existsAaaa = true;
+	const both = await admin.put(`${RECORDS}/${record.id}`, { ip_version: "both" });
+	assert.equal(both.status, 200, both.text);
+	assert.equal(both.body.origin, null);
+	assert.equal(both.body.origin_on, null);
+	const done = await finished(record.id);
+	assert.equal(done.state, "ok", JSON.stringify(done));
+	assert.equal(done.last_ipv6, PUBLIC_IPV6);
+	assert.notEqual(done.origin, "created");
+	assert.equal(done.origin, "adopted");
+	const row = await api.db("npmpro_ddns_record").where({ id: record.id }).first();
+	assert.equal(JSON.parse(row.meta).origin_pending, undefined);
+
+	// the same for a record saved disabled: the next run learns the origin again
+	const off = await add({ name: "kind.example.com", dns_credential_id: made.id, ip_version: "ipv4" });
+	await finished(off.id);
+	await api.db("npmpro_ddns_record").where({ id: off.id }).update({ origin: "created" });
+	const disabled = await admin.put(`${RECORDS}/${off.id}`, { enabled: false, ip_version: "ipv6" });
+	assert.equal(disabled.status, 200, disabled.text);
+	assert.equal(disabled.body.origin, null);
+	const stored = await api.db("npmpro_ddns_record").where({ id: off.id }).first();
+	assert.equal(JSON.parse(stored.meta).origin_pending, true);
 });
