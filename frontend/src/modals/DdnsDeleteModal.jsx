@@ -13,7 +13,7 @@ import {
 	AlertDialogTitle,
 } from "src/components/ui/alert-dialog";
 import { Checkbox } from "src/components/ui/checkbox";
-import { DDNS_KEYS } from "src/hooks";
+import { DDNS_KEYS, useDdnsProviders } from "src/hooks";
 import { formatDateTime, intl, T } from "src/locale";
 import { deleteChoice, deleteFailure } from "src/modules/DdnsDelete";
 import EasyModal, { useWindowFocusReturn } from "src/modules/easyModal";
@@ -31,13 +31,21 @@ const INVALIDATIONS = [...DDNS_KEYS, ["dns-credentials"], ["dns-credential"]];
  * reason when the provider cannot delete). When the provider fails or holds another value, the window stays with the
  * error: Try again, or Remove only NPMpro's row.
  */
-const DdnsDeleteModal = EasyModal.create(({ record, provider, visible, remove }) => {
+const DdnsDeleteModal = EasyModal.create(({ record, visible, remove }) => {
 	const queryClient = useQueryClient();
 	const giveFocusBack = useWindowFocusReturn();
 	const boxId = useId();
 	const noteId = useId();
-	const choice = deleteChoice(record, provider);
-	const [ticked, setTicked] = useState(choice.ticked);
+	// the window can open before the providers are there: it offers nothing until they are
+	const { data: providers, isPending: providersPending } = useDdnsProviders();
+	const choice = deleteChoice(
+		record,
+		providers?.find((p) => p.id === record.provider),
+		providersPending,
+	);
+	// null until the user ticks or unticks: the box then follows the default of the record
+	const [userTicked, setUserTicked] = useState(null);
+	const ticked = userTicked ?? choice.ticked;
 	const [error, setError] = useState(null);
 	const [failure, setFailure] = useState(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -106,9 +114,9 @@ const DdnsDeleteModal = EasyModal.create(({ record, provider, visible, remove })
 						checked={checked}
 						disabled={!choice.offered || isSubmitting || failure !== null}
 						aria-describedby={noteId}
-						onCheckedChange={(value) => setTicked(value === true)}
+						onCheckedChange={(value) => setUserTicked(value === true)}
 					/>
-					<div className={choice.offered ? "" : "opacity-70"}>
+					<div>
 						<label htmlFor={boxId} className="font-medium">
 							<T id="ddns.delete.at-provider" />
 						</label>

@@ -8,20 +8,32 @@ const TYPES = { ipv4: "a", ipv6: "aaaa", both: "both" };
  *
  * @param   {Object}  record    the record (camelCase): kind, ipVersion, origin, originOn
  * @param   {Object}  provider  its entry of GET /nginx/ddns/providers (removes, label)
+ * @param   {boolean} [loading] the providers are not loaded yet: nothing is offered and the text says so
  * @returns {{ offered: boolean, ticked: boolean, textId: string, values: Object }}
  */
-export function deleteChoice(record, provider) {
+export function deleteChoice(record, provider, loading = false) {
+	if (loading) return { offered: false, ticked: false, textId: "ddns.delete.loading", values: {} };
 	if (record?.kind === "alias") return { offered: false, ticked: false, textId: "ddns.delete.alias", values: {} };
 	const label = provider?.label ?? record?.provider ?? "";
 	if (provider?.removes !== true) {
 		return { offered: false, ticked: false, textId: "ddns.delete.no-delete-call", values: { provider: label } };
 	}
 	if (record?.origin === "created") {
+		const types = TYPES[record.ipVersion ?? "ipv4"] ?? "a";
+		// an older row has no date: the text goes without it
+		if (!record.originOn) {
+			return {
+				offered: true,
+				ticked: true,
+				textId: "ddns.delete.created-undated",
+				values: { types, provider: label },
+			};
+		}
 		return {
 			offered: true,
 			ticked: true,
 			textId: "ddns.delete.created",
-			values: { types: TYPES[record.ipVersion ?? "ipv4"] ?? "a", provider: label, date: record.originOn ?? null },
+			values: { types, provider: label, date: record.originOn },
 		};
 	}
 	return { offered: true, ticked: false, textId: "ddns.delete.not-created", values: { provider: label } };
