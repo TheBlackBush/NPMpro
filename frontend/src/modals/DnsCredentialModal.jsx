@@ -144,6 +144,9 @@ function TestCredential({ id, isNew, providers }) {
 	const state = testStateOf(shown?.answer);
 	const running = useRef(false);
 
+	// no provider chosen yet: nothing to test
+	if (!values.provider) return null;
+
 	const run = async () => {
 		// the button keeps focus while a test runs, so a second click is refused here
 		if (running.current) return;
@@ -193,31 +196,35 @@ function TestCredential({ id, isNew, providers }) {
 						<T id={available.reasonId} />
 					</span>
 				) : null}
-				{/* the result is announced where it appears */}
-				<div role="status" aria-live="polite" className="contents text-sm">
-					{state ? (
-						<>
-							<StatusBadge tone={state.tone} className="whitespace-normal text-start">
-								<T id={state.messageId} data={state.values} />
-							</StatusBadge>
-							<span className="text-muted-foreground">
-								<T
-									id={
-										isNew || isDirty
-											? "dns-credentials.test.tested-unsaved"
-											: "dns-credentials.test.tested"
-									}
-									data={{ time: formatDateTime(shown.at) }}
-								/>
-							</span>
-						</>
-					) : null}
-					{failed ? <span className="text-destructive">{failed}</span> : null}
-				</div>
 			</div>
-			{state?.detail ? (
-				<div className="wrap-anywhere mt-1 text-sm text-muted-foreground">{state.detail}</div>
-			) : null}
+			{/* the result and its detail are announced together, where they appear */}
+			<div
+				role="status"
+				aria-live="polite"
+				className="mt-2 empty:mt-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+			>
+				{state ? (
+					<>
+						<StatusBadge tone={state.tone} className="whitespace-normal text-start">
+							<T id={state.messageId} data={state.values} />
+						</StatusBadge>
+						<span className="text-muted-foreground">
+							<T
+								id={
+									isNew || isDirty
+										? "dns-credentials.test.tested-unsaved"
+										: "dns-credentials.test.tested"
+								}
+								data={{ time: formatDateTime(shown.at) }}
+							/>
+						</span>
+						{state.detail ? (
+							<span className="wrap-anywhere basis-full text-muted-foreground">{state.detail}</span>
+						) : null}
+					</>
+				) : null}
+				{failed ? <span className="text-destructive">{failed}</span> : null}
+			</div>
 		</div>
 	);
 }

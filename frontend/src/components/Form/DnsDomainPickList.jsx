@@ -5,7 +5,7 @@ import { ApiErrorContent } from "src/components/ErrorAlert";
 import { Button } from "src/components/ui/button";
 import { useLoadProviderDomains } from "src/hooks";
 import { T } from "src/locale";
-import { keepFetched, pickOptions, valuesBody } from "src/modules/DnsCredentialForms";
+import { keepFetched, pickOptions, valuesBody, valuesSignature } from "src/modules/DnsCredentialForms";
 import { normalizeDnsDomain } from "src/modules/DnsDomainForms";
 import { fetchState, hintIdOf } from "src/modules/FetchDomains";
 import { DnsDomainNamesField } from "./DnsDomainNamesField";
@@ -32,8 +32,8 @@ function ZoneOption(option) {
 	);
 }
 
-// the note under the field for what the load answered (a list shows no note unless it is cut)
-function LoadNote({ state, error, hidden }) {
+// the note under the field for what the load answered (a list has none)
+function LoadNote({ state, error }) {
 	const needs = error?.payload?.error?.message_values?.needs;
 	if (state.kind === "not-supported") return <T id="dns-domains.load.unsupported" />;
 	if (state.kind === "empty") return <T id="dns-domains.fetch.empty" />;
@@ -53,10 +53,14 @@ function LoadNote({ state, error, hidden }) {
 			</>
 		);
 	}
-	if (state.kind !== "list") return null;
+	return null;
+}
+
+// the cut of a long list, shown under the open list (not an option)
+function CutNote({ truncated, hidden }) {
 	return (
 		<>
-			{state.truncated ? (
+			{truncated ? (
 				<span className="block">
 					<T id="dns-domains.fetch.truncated" />
 				</span>
@@ -93,17 +97,20 @@ export function DnsDomainPickList({
 	focusOnOpen = false,
 }) {
 	const { getValues, trigger } = useFormContext();
-	const providerId = useWatch({ name: "provider" });
+	const [providerId, useIni, oneOfGroup, ini, fieldValues] = useWatch({
+		name: ["provider", "useIni", "oneOfGroup", "ini", "fieldValues"],
+	});
+	const signature = valuesSignature({ provider: providerId, useIni, oneOfGroup, ini, fieldValues });
 	const provider = providers.find((p) => p.id === providerId);
 	const supported = provider?.listsDomains === true;
 	const readOnly = useReadOnly();
 	const { mutateAsync, isPending } = useLoadProviderDomains();
-	// { provider, answer, error } of the last load; shown only while the provider is the one it was loaded for
+	// { signature, answer, error } of the last load; shown only while provider, fields and INI are the loaded ones
 	const [loaded, setLoaded] = useState(null);
 	const [query, setQuery] = useState("");
 	const openRef = useRef(null);
 	const running = useRef(false);
-	const current = loaded?.provider === providerId ? loaded : null;
+	const current = loaded?.signature === signature ? loaded : null;
 	const { options, hidden } = pickOptions(current?.answer, query);
 
 	const load = async () => {
@@ -113,11 +120,18 @@ export function DnsDomainPickList({
 		try {
 			if (!(await trigger(["provider", "fieldValues", "ini"]))) return;
 			const values = getValues();
+			const loadedFor = valuesSignature(values);
 			try {
-				const answer = await mutateAsync(valuesBody(values, id, provider));
-				setLoaded({ provider: values.provider, answer, error: null });
+				const answer = await mutateAsync(
+					valuesBody(
+						values,
+						id,
+						providers.find((p) => p.id === values.provider),
+					),
+				);
+				setLoaded({ signature: loadedFor, answer, error: null });
 			} catch (err) {
-				setLoaded({ provider: values.provider, answer: null, error: err });
+				setLoaded({ signature: loadedFor, answer: null, error: err });
 			}
 		} finally {
 			running.current = false;
@@ -135,7 +149,11 @@ export function DnsDomainPickList({
 	useLayoutEffect(() => {
 		loadRef.current = load;
 	});
+	// once per opening: a provider that flips later does not load again
+	const startedRef = useRef(false);
 	useEffect(() => {
+		if (startedRef.current) return;
+		startedRef.current = true;
 		if (autoLoad && supported) loadRef.current();
 		else if (focusOnOpen) document.querySelector("#dnsDomains")?.focus();
 	}, [autoLoad, focusOnOpen, supported]);
@@ -153,11 +171,11 @@ export function DnsDomainPickList({
 
 	const state = fetchState(current?.answer ?? undefined, current?.error ?? undefined, providerId);
 	// no load yet reads as "loading" in fetchState: that is not a note
-	const note = current ? <LoadNote state={state} error={current.error} hidden={hidden} /> : null;
+	const note = current ? <LoadNote state={state} error={current.error} /> : null;
 	const hint = (
 		<>
 			<T id="dns-domains.names.hint" />
-			{supported ? null : (
+			{supported || !providerId ? null : (
 				<>
 					{" "}
 					<T id="dns-domains.load.unsupported" />
@@ -177,6 +195,11 @@ export function DnsDomainPickList({
 			hint={hint}
 			options={options}
 			loading={isPending}
+			footer={
+				state.kind === "list" && (state.truncated || hidden > 0) ? (
+					<CutNote truncated={state.truncated} hidden={hidden} />
+				) : null
+			}
 			checklist
 			openRef={openRef}
 			renderOption={ZoneOption}

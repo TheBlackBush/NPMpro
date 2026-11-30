@@ -54,6 +54,7 @@ import { SingleCombobox } from "./ComboboxSingle";
  * @param {Function} [props.chipLabel]       multiple: (value) => the text of that value's chip (default: its label)
  * @param {boolean}  [props.checklist]       multiple: the options already chosen stay listed with a ticked box, a pick
  *                                           removes or adds its value, and the list stays open (the input keeps the focus)
+ * @param {*}        [props.footer]          multiple: a note under the open list (not an option)
  * @param {Object}   [props.openRef]         multiple: its current is set to () => void, which opens the list and focuses
  *                                           the input
  * @param {string}   [props.className]       of the wrapper
@@ -93,6 +94,7 @@ export function Combobox({
 	chipProps,
 	chipLabel,
 	checklist = false,
+	footer,
 	openRef,
 	...rest
 }) {
@@ -150,6 +152,7 @@ export function Combobox({
 					chipProps={chipProps}
 					chipLabel={chipLabel}
 					checklist={checklist}
+					footer={footer}
 					openRef={openRef}
 				/>
 			) : (
