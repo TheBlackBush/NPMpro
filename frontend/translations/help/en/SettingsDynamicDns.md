@@ -10,3 +10,7 @@ A variable set on the container wins over the UI and locks the field (the field 
 - **DNS servers for checks**: used only to look up a record's name before the provider is asked (split horizon); the address services and the providers always use the container's resolvers. Empty uses the container's resolvers here too. An IPv4 address, or an IPv6 address in brackets, with an optional port. Variable: `DDNS_RESOLVER` (space separated).
 
 Records are added on the Dynamic DNS tab with a DNS credential of a provider that can update records.
+
+A saved record is updated at once in the background: it shows Updating, then the result. During a restore or a database move, or while the public address is unknown, the update waits for the next cycle.
+
+Deleting a record asks **Also delete it at the provider**. The box is ticked when NPMpro created the record, and unticked when the record was already there before or NPMpro cannot tell (older records). It is disabled, with the reason, for providers without a delete call (for example DuckDNS, Namecheap or custom HTTP) and for alias records. Only Cloudflare, DigitalOcean, Hetzner Cloud, Gandi, OVH, deSEC and Porkbun can delete. Only an address NPMpro wrote and that is still there is deleted; a record that holds another value is left at the provider. If the delete fails, the record stays switched off with **Try again** or **Remove only NPMpro's row**.
