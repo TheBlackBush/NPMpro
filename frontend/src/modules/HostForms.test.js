@@ -30,7 +30,7 @@ import {
 	windowTitleId,
 } from "./HostForms.js";
 import { tabOfPath } from "./ModalTabs.js";
-import { LB_FIELDS } from "./UpstreamServers.js";
+import { LB_FIELDS, newServer } from "./UpstreamServers.js";
 import { createValidations } from "./ValidationRules.js";
 
 const rules = createValidations(createIntl({ locale: "en", messages: en }));
@@ -162,6 +162,10 @@ it("stream: the same errors as the Formik fields", () => {
 	const filled = { ...fresh, incomingPort: "8080", forwardingHost: "10.0.0.1" };
 	assert.deepEqual(validate(filled), {});
 	assert.deepEqual(validate({ ...filled, incomingPort: "8000-8100", forwardingPort: "$server_port" }), {});
+	// a stream group needs every port: the forward port and the extra server's
+	const portless = validate({ ...filled, npmproServers: [{ ...newServer(), host: "10.0.0.2" }] });
+	assert.deepEqual(portless.forwardingPort, "A stream server needs a port from 1 to 65535.");
+	assert.deepEqual(portless.npmproServers, [{ port: "A stream server needs a port from 1 to 65535." }]);
 	assert.deepEqual(
 		validate({ ...filled, incomingPort: "70000", forwardingPort: "0", npmproDescription: "d".repeat(256) }),
 		{
