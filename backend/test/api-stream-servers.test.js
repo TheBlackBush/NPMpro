@@ -270,3 +270,17 @@ it("returns a stream once when two of its servers match, with expand and the own
 	const limited = await ctx.api.limited({ visibility: "user", streams: "manage", certificates: "view" });
 	assert.deepEqual((await limited.get(`${URL}?query=twin-`)).body, []);
 });
+
+it("writes the server group again when a disabled stream is enabled", async () => {
+	const stream = await created(
+		await ctx.admin.post(URL, body({ npmpro_servers: SERVERS, npmpro_lb_method: "least_conn" })),
+		"create",
+	);
+	const file = `data/nginx/stream/${stream.id}.conf`;
+	const lines = ["least_conn;", "server 10.0.9.7:8000 resolve;", "server db2.lan:8001 weight=3 resolve;"];
+	assert.equal((await ctx.admin.post(`${URL}/${stream.id}/disable`)).status, 200);
+	await assert.rejects(ctx.api.read(file));
+	assert.equal((await ctx.admin.post(`${URL}/${stream.id}/enable`)).status, 200);
+	const config = await ctx.api.read(file);
+	for (const line of lines) assert.ok(config.includes(line), `${line}\n${config}`);
+});
