@@ -27,7 +27,7 @@ const SEARCH_FROM = 8;
  */
 export function AddDomainsMenu({ size }) {
 	const [open, setOpen] = useState(false);
-	const { data } = useDnsCredentials();
+	const { data, isPending } = useDnsCredentials();
 	const { data: providers } = useDnsProviders();
 	const credentials = data ?? [];
 	const providerName = (id) => providers?.find((p) => p.id === id)?.name ?? id;
@@ -38,19 +38,21 @@ export function AddDomainsMenu({ size }) {
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
-				<Button color="primary" size={size} aria-haspopup="listbox" aria-expanded={open}>
+				<Button color="primary" size={size}>
 					<Plus data-icon="inline-start" aria-hidden="true" />
 					<T id="dns-domains.add" />
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent align="end" className="w-72 p-0">
 				<Command>
-					{credentials.length >= SEARCH_FROM ? (
+					{/* always there, so the arrow keys and Enter reach the list (focus lands on the input and the screen
+					    reader gets the active option); below SEARCH_FROM it is only visually hidden */}
+					<div className={credentials.length >= SEARCH_FROM ? undefined : "sr-only"}>
 						<CommandInput
 							aria-label={intl.formatMessage({ id: "dns-domains.add.search" })}
 							placeholder={intl.formatMessage({ id: "dns-domains.add.search" })}
 						/>
-					) : null}
+					</div>
 					<CommandList aria-label={intl.formatMessage({ id: "dns-domains.add.choose" })}>
 						<CommandEmpty>
 							<T id="dns-domains.add.none-found" />
@@ -75,6 +77,11 @@ export function AddDomainsMenu({ size }) {
 									</CommandItem>
 								))}
 							</CommandGroup>
+						) : null}
+						{isPending ? (
+							<div className="px-2 py-1.5 text-muted-foreground text-sm" role="status">
+								<T id="dns-domains.add.loading" />
+							</div>
 						) : null}
 						{credentials.length > 0 ? <CommandSeparator /> : null}
 						<CommandGroup forceMount>
