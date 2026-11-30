@@ -197,7 +197,7 @@ export function hiddenTlsFields(values, { forHttp = true } = {}) {
 
 /**
  * The values without the request fields a save does not send: all of them without a requested certificate, the DNS
- * challenge box without the DNS challenge, the host record option until the DNS card was touched
+ * challenge box without the DNS challenge, the host record option until the DNS tab was touched
  *
  * @param   {Object} values
  * @returns {Object}
@@ -211,7 +211,7 @@ function tlsRequestValues(values) {
 	return values.npmproDnsChallenge ? values : without(values, DNS_FIELDS);
 }
 
-// the host record option: left out until the DNS card was touched, else the ticked names (wantedFromForm)
+// the host record option: left out until the DNS tab was touched, else the ticked names (wantedFromForm)
 function withDnsRecords(values, request) {
 	if (!("npmproDnsRecords" in request)) return request;
 	const rest = without(request, ["npmproDnsRecords"]);

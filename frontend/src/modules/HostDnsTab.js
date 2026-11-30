@@ -3,7 +3,7 @@
 // summary only draw it. The rules of a name's boxes and states stay in HostDnsRecords.js and DnsCheck.js.
 
 import { cardLines, nameLine, namesChanged, WORST_FIRST } from "./DnsCheck.js";
-import { nameRow, sameName } from "./HostDnsRecords.js";
+import { deletesOnSave, nameRow, sameName } from "./HostDnsRecords.js";
 
 /** The DNS tab of a host window, between Details and the next tab */
 export const DNS_TAB = Object.freeze({ id: "dns", labelId: "host-dns.tab", fields: ["npmproDnsRecords"] });
@@ -73,3 +73,16 @@ export const leftOverRows = (records, names) =>
 	(records ?? []).filter(
 		(record) => record.state === "orphan" && !(names ?? []).some((name) => sameName(name, record.name)),
 	);
+
+/**
+ * Whether a save deletes records at the provider: a stored record NPMpro created whose name has no tick (unticked, or a
+ * name removed from the form, which the server releases too). Never in a View window.
+ *
+ * @param   {Object[]} [records]   the host's stored record rows
+ * @param   {Object[]} [ticks]     the field's entries (or ticksOf of the records)
+ * @param   {boolean}  [readOnly]
+ * @returns {boolean}
+ */
+export const dropsOnSave = (records, ticks, readOnly = false) =>
+	!readOnly &&
+	deletesOnSave((records ?? []).filter((record) => !(ticks ?? []).some((one) => sameName(one.name, record.name))));

@@ -9,6 +9,10 @@ import { useFormTabs, useReadOnly } from "./HookForm";
 
 const NO_ENTRIES = {};
 
+// the controls a link to another tab may focus: enabled ones only (focus() on a disabled control does nothing)
+const FOCUSABLE =
+	"input:not(:disabled), button:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])";
+
 const ActiveTabContext = createContext(null);
 
 /**
@@ -21,7 +25,7 @@ function useActiveTab() {
 }
 
 /**
- * Opens a tab of the form and puts the focus on its first focusable element (a link to another tab); a no-op outside
+ * Opens a tab of the form and puts the focus on its first focusable element (a link to another tab), else on the pane itself; a no-op outside
  * a HookForm with ModalTabs or for a tab that cannot be opened
  *
  * @returns {(id: string) => void}
@@ -30,10 +34,14 @@ function useOpenTab() {
 	const registry = useFormTabs();
 	return (id) =>
 		registry?.current?.open(id, () => {
-			document
-				.querySelector(`[role="tabpanel"][id$="-content-${id}"]`)
-				?.querySelector("input, button, select, textarea, a[href], [tabindex]:not([tabindex='-1'])")
-				?.focus();
+			const pane = document.querySelector(`[role="tabpanel"][id$="-content-${id}"]`);
+			const target = pane?.querySelector(FOCUSABLE);
+			if (target) target.focus();
+			else if (pane) {
+				// nothing in the pane can take the focus (a disabled control only): the pane itself, so it never drops to the body
+				pane.tabIndex = -1;
+				pane.focus();
+			}
 		});
 }
 

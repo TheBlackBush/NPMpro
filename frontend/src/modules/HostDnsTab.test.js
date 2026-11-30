@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { wantedFromForm, withChange, withoutTick, withTick } from "./HostDnsRecords.js";
-import { DNS_TAB, leftOverRows, summaryOf, tabRows } from "./HostDnsTab.js";
+import { ticksOf, wantedFromForm, withChange, withoutTick, withTick } from "./HostDnsRecords.js";
+import { DNS_TAB, dropsOnSave, leftOverRows, summaryOf, tabRows } from "./HostDnsTab.js";
 
 const rights = { canTick: true, readOnly: false, ipv6Address: null, hostDisabled: false };
 const result = (name, state, extra = {}) => ({ name, state, ipv4: { found: [] }, ipv6: { found: [] }, ...extra });
@@ -249,5 +249,24 @@ describe("the payload wantedFromForm builds from the ticks the tab sets", () => 
 		const summary = summaryOf(edited, check);
 		assert.equal(summary.changed, true);
 		assert.equal(summary.unchecked, 1);
+	});
+});
+
+describe("dropsOnSave", () => {
+	const created = (name) => ({ name, state: "ok", origin: "created" });
+	it("is true for a created record whose box is unticked", () => {
+		assert.equal(dropsOnSave([created("a.example.com")], []), true);
+	});
+	it("is true for a created record of a name removed from the form (the server releases it)", () => {
+		const records = [created("a.example.com"), created("gone.example.com")];
+		const ticks = ticksOf(records, ["a.example.com"]);
+		assert.equal(dropsOnSave(records, ticks), true);
+	});
+	it("is false while every created record is ticked, for adopted records and in a View window", () => {
+		const records = [created("a.example.com")];
+		assert.equal(dropsOnSave(records, ticksOf(records, ["a.example.com"])), false);
+		assert.equal(dropsOnSave([{ name: "a.example.com", state: "ok", origin: "adopted" }], []), false);
+		assert.equal(dropsOnSave(records, [], true), false);
+		assert.equal(dropsOnSave(undefined, undefined), false);
 	});
 });

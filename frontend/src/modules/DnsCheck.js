@@ -162,7 +162,7 @@ export function nameLine(result) {
 const lower = (name) => String(name).toLowerCase();
 
 /**
- * The lines of the DNS card: one per name of the form, in the form's order, with the host's result for it (null for a
+ * The lines of the DNS tab: one per name of the form, in the form's order, with the host's result for it (null for a
  * name that was not checked)
  *
  * @param   {string[]|undefined} formNames

@@ -1,7 +1,11 @@
+import { Globe } from "lucide-react";
 import { Button } from "src/components/Button";
+import { StatusBadge } from "src/components/StatusBadge";
 import { Checkbox } from "src/components/ui/checkbox";
-import { intl, T } from "src/locale";
+import { formatDateTime, intl, T } from "src/locale";
+import { namesChanged } from "src/modules/DnsCheck";
 import { reachPending, reachText, refusedTicks } from "src/modules/HostDnsRecords";
+import { tabRows } from "src/modules/HostDnsTab";
 import { showWarning } from "src/notifications";
 
 const NOTE = "text-sm text-muted-foreground";
@@ -30,7 +34,7 @@ export const ACTIONS = {
 
 /**
  * After a host save: a warning that names each ticked name the answer refused or failed, with its reason (the window
- * may close; the card shows the state when the host is opened again). Nothing when every ticked name was taken.
+ * may close; the DNS tab shows the state when the host is opened again). Nothing when every ticked name was taken.
  *
  * @param {Array<{ name: string }>|undefined} wanted  the request's npmproDnsRecords
  * @param {Array<Object>|undefined} states  the answer's npmproDnsRecords
@@ -163,5 +167,152 @@ export function PlanState({ loading, failed, retry }) {
 		<p className={`${NOTE} mb-2 empty:mb-0`} aria-live="polite" data-dns-plan-loading={loading || undefined}>
 			{loading ? <T id="host-dns.plan-loading" /> : null}
 		</p>
+	);
+}
+
+// the state cell: the check's line (state, addresses, how it was found, why not), then the record row's state
+export function StateCell({ line, row, record }) {
+	return (
+		<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+			{line ? (
+				<StatusBadge tone={line.tone} data-dns-state={line.state}>
+					<T id={line.stateId} />
+				</StatusBadge>
+			) : (
+				<span className="text-muted-foreground">
+					<T id="dns-check.not-checked" />
+				</span>
+			)}
+			{line?.proxied ? (
+				<StatusBadge tone="info" dot={false}>
+					<T id="dns-check.proxied" />
+				</StatusBadge>
+			) : null}
+			{line?.addresses.length ? (
+				<span className="font-mono text-xs text-muted-foreground wrap-anywhere">
+					{line.addresses.join(", ")}
+				</span>
+			) : null}
+			{line?.via ? (
+				<span className="text-muted-foreground">
+					<T id={line.via.id} data={line.via.values} />
+				</span>
+			) : null}
+			{line?.reason ? (
+				<span className="text-muted-foreground">
+					<T id={line.reason.id} />
+					{line.reason.detail ? `: ${line.reason.detail}` : null}
+				</span>
+			) : null}
+			{row.line ? <RecordState row={row} record={record} /> : null}
+		</div>
+	);
+}
+
+// the state of the stored record row, with the provider's text
+export function RecordState({ row, record }) {
+	return (
+		<>
+			<StatusBadge tone={row.line.tone} data-dns-record-state={record?.state}>
+				<T id={row.line.id} data={row.line.values} />
+			</StatusBadge>
+			{row.line.detail ? <span className="text-muted-foreground wrap-anywhere">{row.line.detail}</span> : null}
+		</>
+	);
+}
+
+/**
+ * The rows of names the host no longer has whose record is still at the provider, each with its actions as buttons
+ *
+ * @param {Object} props
+ * @param {Object[]} props.records     the orphan rows (leftOverRows)
+ * @param {Object[]} props.allRecords  the host's stored record rows
+ * @param {{ canTick: boolean, readOnly: boolean }} props.rights
+ * @param {(action: string, record: Object) => void} props.onAsk  opens the question of an action
+ */
+export function LeftOverList({ records, allRecords, rights, onAsk }) {
+	if (records.length === 0) return null;
+	return (
+		<section className="mt-4">
+			<h3 className="mb-2 text-sm font-medium">
+				<T id="host-dns.left-over" />
+			</h3>
+			<ul className="m-0 list-none divide-y rounded-md border p-0" data-dns-left-over>
+				{records.map((record) => {
+					const orphan = tabRows({ names: [record.name], records: allRecords, ticks: [], rights })[0];
+					return (
+						<li
+							key={record.name.toLowerCase()}
+							className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm"
+							data-dns-record={record.name}
+						>
+							<span className="font-mono wrap-anywhere">{record.name}</span>
+							{orphan.row.line ? <RecordState row={orphan.row} record={record} /> : null}
+							{orphan.actions.map((action) => (
+								<Button
+									key={action}
+									type="button"
+									variant="outline"
+									size="xs"
+									data-dns-record-action={action}
+									aria-label={intl.formatMessage(
+										{ id: "host-dns.action-label" },
+										{
+											action: intl.formatMessage({ id: ACTIONS[action].titleId }),
+											name: record.name,
+										},
+									)}
+									onClick={() => onAsk(action, record)}
+								>
+									<T id={ACTIONS[action].titleId} />
+								</Button>
+							))}
+						</li>
+					);
+				})}
+			</ul>
+		</section>
+	);
+}
+
+/**
+ * The top line of the DNS tab: when the host was checked (and that its names changed since), the Check again button
+ * and, for a host not saved yet, why the button is off
+ *
+ * @param {Object} props
+ * @param {Object} [props.entry]       the host's last check
+ * @param {string[]} props.formNames   the form's domain names
+ * @param {number} [props.hostId]      the saved host's id; none for a new host
+ * @param {boolean} props.pending      a check is running
+ * @param {() => void} props.onCheck
+ */
+export function CheckBar({ entry, formNames, hostId, pending, onCheck }) {
+	return (
+		<div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+			<p className={`${NOTE} m-0`}>
+				{entry ? (
+					<>
+						<T id="dns-check.checked-on" data={{ date: formatDateTime(entry.checkedOn) }} />
+						{namesChanged(formNames, entry.names) ? (
+							<>
+								{" "}
+								<T id="dns-check.changed" />
+							</>
+						) : null}
+					</>
+				) : (
+					<T id="dns-check.not-checked" />
+				)}
+			</p>
+			<Button size="sm" onClick={onCheck} isLoading={pending} disabled={!hostId} data-dns-check-button>
+				<Globe data-icon="inline-start" aria-hidden="true" />
+				<T id="host-dns.check-again" />
+			</Button>
+			{hostId ? null : (
+				<span className={NOTE} data-dns-tab-save-first>
+					<T id="host-dns.save-first" />
+				</span>
+			)}
+		</div>
 	);
 }
