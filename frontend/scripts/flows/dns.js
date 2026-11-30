@@ -1035,7 +1035,7 @@ async function checkCleanup({ admin }) {
 	}
 }
 
-// 4: the DNS card of a host window, the badge and Check DNS in the list, and the View window of a limited user
+// 4: the DNS tab of a host window, the badge and Check DNS in the list, and the View window of a limited user
 async function checkHost({ admin, browser, base, viewerPassword }) {
 	const { page, api } = admin;
 	try {
@@ -1049,9 +1049,13 @@ async function checkHost({ admin, browser, base, viewerPassword }) {
 		await rowAction(page, CHECK_HOST, "Edit");
 		await windowTitled(page, "Edit Proxy Host");
 		let dialog = page.getByRole("dialog");
+		// Details: the summary says nothing is checked and links to the DNS tab, which lists the name
+		const summary = dialog.locator("[data-dns-summary]");
+		await summary.getByText("1 not checked", { exact: true }).waitFor();
+		await summary.getByRole("button", { name: "Open the DNS tab", exact: true }).click();
 		const line = dialog.locator(`[data-dns-name="${CHECK_HOST}"]`);
 		await line.waitFor();
-		await dialog.getByText("Not checked yet", { exact: true }).waitFor();
+		await line.getByText("Not checked yet", { exact: true }).waitFor();
 		await dialog.locator("[data-dns-check-button]").click();
 		const state = line.locator("[data-dns-state]");
 		await state.waitFor();
@@ -1059,6 +1063,9 @@ async function checkHost({ admin, browser, base, viewerPassword }) {
 		if (!["here", "partly", "elsewhere", "none", "unknown"].includes(result))
 			throw new Error(`the check line shows ${result}`);
 		console.log(`dns check: ${CHECK_HOST} is ${result}`);
+		// the line on Details follows the check
+		await dialog.locator("[role=tab][data-tab=details]").click();
+		await summary.locator(`[data-dns-state=${result}]`).waitFor();
 		await closeWindow(page, dialog);
 		// the list shows the badge of the result in the host's own row (other hosts may be on the page too; a row holds a
 		// second, hidden copy of its cells for the phone layout, so the visible one is waited for)
@@ -1085,6 +1092,7 @@ async function checkHost({ admin, browser, base, viewerPassword }) {
 			await rowAction(viewer.page, CHECK_HOST, "View");
 			await windowTitled(viewer.page, "View Proxy Host");
 			dialog = viewer.page.getByRole("dialog");
+			await dialog.locator("[role=tab][data-tab=dns]").click();
 			const check = dialog.locator("[data-dns-check-button]");
 			await check.waitFor();
 			if (await check.isDisabled()) throw new Error("Check is disabled in the View window");
