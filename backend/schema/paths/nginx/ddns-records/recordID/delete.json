@@ -38,7 +38,7 @@
 	],
 	"responses": {
 		"200": {
-			"description": "The record that was deleted",
+			"description": "The record that was deleted; with at_provider=true also at_provider.results",
 			"content": {
 				"application/json": {
 					"examples": {
@@ -69,7 +69,15 @@
 								"error": null,
 								"error_i18n": null,
 								"error_values": null,
-								"proxied": false
+								"proxied": false,
+								"at_provider": {
+									"results": [
+										{
+											"type": "A",
+											"outcome": "gone"
+										}
+									]
+								}
 							}
 						}
 					},
@@ -80,7 +88,7 @@
 			}
 		},
 		"400": {
-			"description": "The delete at the provider was refused or did not finish. error.ddns-delete-host-row: a host's record is deleted through its host. error.ddns-delete-alias: alias (CNAME) records are not deleted at a provider. error.ddns-delete-not-supported: the provider has no delete call NPMpro can use (also presets and custom HTTP records). error.ddns-delete-failed: the provider refused or could not be reached, error.ddns-delete-changed: the record at the provider holds another value and was left there; in both cases the record stays, disabled, with the error and the addresses already deleted cleared, and a new delete tries the rest. Any other value of at_provider than true or false is a 400 too",
+			"description": "The delete at the provider was refused or did not finish. error.ddns-delete-host-row: a host's record is deleted through its host. error.ddns-delete-alias: alias (CNAME) records are not deleted at a provider. error.ddns-delete-not-supported: the provider has no delete call NPMpro can use (also presets and custom HTTP records). error.ddns-delete-failed: the provider refused or could not be reached, error.ddns-delete-changed: the record at the provider holds another value and was left there, error.ddns-delete-credential: the record's DNS credential could not be opened, error.ddns-delete-not-finished: the delete stopped after the provider answered; in each case the record stays, disabled, with the error and the addresses already deleted cleared, and a new delete tries the rest. Any other value of at_provider than true or false is a 400 too",
 			"content": {
 				"application/json": {
 					"examples": {
