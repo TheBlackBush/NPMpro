@@ -4,6 +4,7 @@
  * a DOM.
  */
 import { fieldsValidate, mergeErrors } from "./HookForm.js";
+import { DNS_TAB } from "./HostDnsTab.js";
 import {
 	advancedTab,
 	CERTIFICATE_REQUEST_DEFAULTS,
@@ -304,10 +305,9 @@ export const PROXY_HOST_TABS = Object.freeze([
 			"npmproAuthRequestUpstream",
 			"npmproAccessListType",
 			"npmproAccessListIds",
-			// the host record option's boxes (its DNS card is under the names; the field has no input of its own)
-			"npmproDnsRecords",
 		],
 	},
+	DNS_TAB,
 	{ id: "locations", labelId: "column.custom-locations", fields: ["locations"] },
 	{ id: "tls", labelId: "column.ssl", fields: TLS_TAB_FIELDS },
 	{

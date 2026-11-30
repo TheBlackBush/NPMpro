@@ -246,10 +246,12 @@ it("puts every field of the redirection host, 404 host and stream windows on exa
 	assert.deepEqual(misplacedFields(DEAD_HOST_TABS, deadHostDefaults(newRedirection)), []);
 	assert.deepEqual(misplacedFields(STREAM_TABS, streamDefaults(newStream)), []);
 	for (const tabs of [REDIRECTION_HOST_TABS, DEAD_HOST_TABS, STREAM_TABS]) {
+		const dns = tabs === STREAM_TABS ? [] : [["dns", "host-dns.tab", false]];
 		assert.deepEqual(
 			tabs.map((tab) => [tab.id, tab.labelId, Boolean(tab.end)]),
 			[
 				["details", "column.details", false],
+				...dns,
 				["tls", "column.ssl", false],
 				["advanced", "domains.advanced", false],
 			],
@@ -258,9 +260,14 @@ it("puts every field of the redirection host, 404 host and stream windows on exa
 	// a stream's domain names belong to its requested certificate, a redirection host's to its details
 	assert.equal(tabOfPath(STREAM_TABS, "domainNames"), "tls");
 	assert.equal(tabOfPath(REDIRECTION_HOST_TABS, "domainNames"), "details");
-	// a host record box with a message opens the Details tab, where the DNS card is
-	assert.equal(tabOfPath(REDIRECTION_HOST_TABS, "npmproDnsRecords[0].reachConfirmed"), "details");
-	assert.equal(tabOfPath(DEAD_HOST_TABS, "npmproDnsRecords[1].reachConfirmed"), "details");
+	// a host record box with a message opens the DNS tab, right after Details
+	assert.equal(tabOfPath(REDIRECTION_HOST_TABS, "npmproDnsRecords[0].reachConfirmed"), "dns");
+	assert.equal(tabOfPath(DEAD_HOST_TABS, "npmproDnsRecords[1].reachConfirmed"), "dns");
+	for (const tabs of [REDIRECTION_HOST_TABS, DEAD_HOST_TABS])
+		assert.deepEqual(
+			tabs.slice(0, 3).map((tab) => tab.id),
+			["details", "dns", "tls"],
+		);
 	assert.equal(tabOfPath(STREAM_TABS, "npmproAdvancedConfig"), "advanced");
 	// the group sits on the Details tab of every host window (UX-03)
 	for (const tabs of [REDIRECTION_HOST_TABS, DEAD_HOST_TABS, STREAM_TABS]) {
