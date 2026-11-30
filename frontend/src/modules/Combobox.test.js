@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
 	appendEntries,
 	canCreate,
+	commitsOnLeave,
 	commitTyped,
 	createFirstActive,
 	exactFirst,
@@ -10,11 +11,13 @@ import {
 	groupsOf,
 	isEmptyValue,
 	LINE_ENTRIES,
+	listPool,
 	orderKeys,
 	partitionEntries,
 	removeLast,
 	splitEntries,
 	tabStep,
+	toggleValue,
 } from "./Combobox.js";
 import { domainSuggestions } from "./DomainSuggestions.js";
 
@@ -228,4 +231,79 @@ it("tabStep commits typed text with a commitRef and keeps refused text; without 
 	assert.equal(tabStep({ ...base, text: "" }), "keep");
 	assert.equal(tabStep({ ...base, locked: true, text: "a.test" }), "keep");
 	assert.equal(tabStep({ ...base, commits: false, text: "a.test" }), "clear");
+});
+
+describe("listPool and toggleValue (checklist)", () => {
+	const options = [{ value: "a.test" }, { value: "b.test" }, { value: "c.test" }];
+	const getValue = (option) => option.value;
+	it("hides the chosen options without checklist", () => {
+		assert.deepEqual(listPool(options, ["b.test"], getValue).map(getValue), ["a.test", "c.test"]);
+		assert.deepEqual(listPool(options, ["b.test"], getValue, { checklist: false }).map(getValue), [
+			"a.test",
+			"c.test",
+		]);
+		assert.equal("checked" in listPool(options, [], getValue)[0], false);
+	});
+	it("keeps every option under checklist and marks the chosen ones", () => {
+		const pool = listPool(options, ["b.test"], getValue, { checklist: true });
+		assert.deepEqual(pool.map(getValue), ["a.test", "b.test", "c.test"]);
+		assert.deepEqual(
+			pool.map((option) => option.checked),
+			[false, true, false],
+		);
+		assert.equal(options[1].checked, undefined);
+	});
+	it("compares values as strings", () => {
+		const pool = listPool([{ value: 1 }, { value: 2 }], ["2"], getValue, { checklist: true });
+		assert.deepEqual(
+			pool.map((option) => option.checked),
+			[false, true],
+		);
+	});
+	it("toggleValue removes a chosen value and adds another at the end, keeping the order of the others", () => {
+		assert.deepEqual(toggleValue(["a", "b", "c"], "b"), ["a", "c"]);
+		assert.deepEqual(toggleValue(["a", "c"], "b"), ["a", "c", "b"]);
+		assert.deepEqual(toggleValue([], "a"), ["a"]);
+	});
+	it("ticks the row of a value kept in another case, and a pick unticks that value", () => {
+		const pool = listPool(options, ["B.Test"], getValue, { checklist: true });
+		assert.deepEqual(
+			pool.map((option) => option.checked),
+			[false, true, false],
+		);
+		assert.deepEqual(toggleValue(["a.test", "B.Test"], "b.test"), ["a.test"]);
+		const exact = (entry) => String(entry);
+		assert.deepEqual(toggleValue(["B.Test"], "b.test", exact), ["B.Test", "b.test"]);
+		assert.deepEqual(
+			listPool(options, ["B.Test"], getValue, { checklist: true, normalize: exact }).map(
+				(option) => option.checked,
+			),
+			[false, false, false],
+		);
+	});
+	it("keeps the case-sensitive rule without checklist", () => {
+		assert.deepEqual(listPool(options, ["B.Test"], getValue).map(getValue), ["a.test", "b.test", "c.test"]);
+	});
+});
+
+describe("commitsOnLeave", () => {
+	const base = { text: "shop.example", creatable: true, locked: false };
+	it("adds typed text on leaving a creatable field", () => {
+		assert.equal(commitsOnLeave(base), true);
+		assert.equal(commitsOnLeave({ ...base, checklist: false, listed: 3 }), true);
+	});
+	it("never adds the filter text of a checklist that lists rows for it", () => {
+		assert.equal(commitsOnLeave({ ...base, checklist: true, listed: 1 }), false);
+		assert.equal(commitsOnLeave({ ...base, checklist: true, listed: 100 }), false);
+	});
+	it("adds the text of a checklist that lists no row for it, as a typed name", () => {
+		assert.equal(commitsOnLeave({ ...base, checklist: true, listed: 0 }), true);
+		assert.equal(commitsOnLeave({ ...base, checklist: true }), true);
+	});
+	it("adds nothing without text, for a field that is not creatable, or locked", () => {
+		assert.equal(commitsOnLeave({ ...base, text: "  " }), false);
+		assert.equal(commitsOnLeave({ ...base, text: undefined }), false);
+		assert.equal(commitsOnLeave({ ...base, creatable: false }), false);
+		assert.equal(commitsOnLeave({ ...base, locked: true }), false);
+	});
 });

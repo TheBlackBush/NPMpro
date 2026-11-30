@@ -8,7 +8,15 @@ import { Button } from "src/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "src/components/ui/popover";
 import { cn } from "src/lib/utils";
 import { intl } from "src/locale";
-import { appendEntries, createFirstActive, partitionEntries, removeLast, WORD_ENTRIES } from "src/modules/Combobox";
+import {
+	appendEntries,
+	commitsOnLeave,
+	createFirstActive,
+	partitionEntries,
+	removeLast,
+	toggleValue,
+	WORD_ENTRIES,
+} from "src/modules/Combobox";
 import {
 	ComboboxItems,
 	CREATE_KEY,
@@ -89,6 +97,9 @@ export function MultipleCombobox({
 	chipClassName,
 	chipProps,
 	chipLabel,
+	checklist = false,
+	footer,
+	openRef,
 }) {
 	const values = Array.isArray(value) ? value : [];
 	const [open, setOpen] = useState(false);
@@ -109,6 +120,8 @@ export function MultipleCombobox({
 		createText,
 		filter,
 		createFirst,
+		checklist,
+		normalize,
 	};
 	const list = listFor({ ...listArgs, query });
 	// nothing to list: an empty creatable field (domain names) stays closed until something is typed
@@ -166,13 +179,36 @@ export function MultipleCombobox({
 		if (rejected.length === 0) setOpen(false);
 		return rejected;
 	};
+	// whether the typed text becomes an entry on leaving the field or on a save: in a checklist with rows for it, the
+	// text is a filter and only Enter adds it
+	const leaveCommits = () => commitsOnLeave({ text: query, creatable, locked, checklist, listed: list.items.length });
 	// the form commits typed text before a save (HookForm's usePendingEntry): the refused parts, none without text
 	useLayoutEffect(() => {
 		if (!commitRef) return;
-		commitRef.current = () => (creatable && !locked && query.trim() !== "" ? commit(query) : []);
+		commitRef.current = () => (leaveCommits() ? commit(query) : []);
+	});
+	// the caller opens the list from outside (Load domains after its answer)
+	useLayoutEffect(() => {
+		if (!openRef) return;
+		openRef.current = () => {
+			if (locked) return;
+			setOpen(true);
+			focusRef.current?.focus();
+		};
+		return () => {
+			openRef.current = null;
+		};
 	});
 	const pick = (option) => {
 		const picked = getOptionValue(option);
+		if (checklist) {
+			// a ticked row is unticked, the list stays open and the input keeps the focus; the filter text goes, so it
+			// is never taken for a typed name
+			onChange(toggleValue(values, picked, normalize));
+			changeQuery("");
+			focusRef.current?.focus();
+			return;
+		}
 		if (!values.includes(picked)) onChange([...values, picked]);
 		changeQuery("");
 		setOpen(false);
@@ -221,8 +257,8 @@ export function MultipleCombobox({
 	const onInputBlur = (event) => {
 		// a tap on the list (touch browsers may move the focus there): the item's click still has to arrive
 		if (contentRef.current?.contains(event.relatedTarget)) return;
-		// a typed value is not lost when the user moves on (to Save)
-		if (creatable && query.trim() !== "" && !locked) commit(query);
+		// a typed value is not lost when the user moves on (to Save); a checklist's filter text is not a value
+		if (leaveCommits()) commit(query);
 		setOpen(false);
 		onBlur?.(event);
 	};
@@ -331,12 +367,14 @@ export function MultipleCombobox({
 						getOptionLabel={getOptionLabel}
 						getOptionValue={getOptionValue}
 						createFirst={createFirst}
+						checklist={checklist}
 						onPick={pick}
 						onCreate={() => {
 							commit(query);
 							focusRef.current?.focus();
 						}}
 					/>
+					{footer ? <div className="border-t px-3 py-2 text-sm text-muted-foreground">{footer}</div> : null}
 				</PopoverContent>
 			</Popover>
 		</CommandRoot>

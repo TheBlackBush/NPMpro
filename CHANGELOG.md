@@ -105,6 +105,7 @@ below as its release notes.
 - **Certificates:** the container starts without a reachable ACME server: the account registers at the first
   certificate request, renewals keep the CA that issued each certificate, and the profile and OCSP Must-Staple apply
   per CA.
+- **DNS credentials:** Test and Load domains in the credential window, also for a new credential (nothing is stored before Save); Add domains on the Domains tab opens the chosen credential's window.
 
 ### Security
 

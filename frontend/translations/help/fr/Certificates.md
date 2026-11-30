@@ -32,6 +32,8 @@ les identifiants enregistrés ne pourront pas être lus après une restauration.
 Les fournisseurs sans formulaire utilisent la zone de texte INI, dans laquelle vous collez le contenu du
 fichier d'identifiants de ce fournisseur.
 
+**Tester** dans la fenêtre de l’identifiant vérifie la clé avant l’enregistrement, pour un nouvel identifiant comme pour un identifiant enregistré. Il ne fait que lire chez le fournisseur ; rien n’est stocké avant d’appuyer sur Enregistrer, et la note « Testé ..., pas encore enregistré » s’affiche pour un identifiant nouveau ou modifié, tandis qu’un identifiant enregistré et inchangé n’affiche que l’heure du test. Les fournisseurs sans appel de lecture ne peuvent pas être testés.
+
 #### Domaines
 
 Un identifiant liste les domaines (zones DNS) qu'il gère, par exemple `example.com`. L'onglet **Domaines** de la page Certificats liste les domaines de tous vos identifiants.
@@ -43,6 +45,10 @@ Utilisez cette option pour importer votre propre certificat TLS, fourni par votr
 Le champ **Noms de domaine** propose les domaines de vos identifiants DNS et les noms que des hôtes et des certificats utilisent déjà (les noms d'un flux viennent de son certificat). Vous pouvez toujours saisir un autre nom : `Ajouter <nom>` vient en premier, et Entrée ajoute ce que vous avez saisi.
 
 Avec le challenge DNS, la fenêtre propose l'identifiant DNS dont les domaines couvrent tous les noms et en donne la raison. Vous pouvez le changer à tout moment, et un identifiant choisi par vous est conservé.
+
+**Charger les domaines** dans le champ **Domaines** de la fenêtre de l’identifiant liste les domaines du fournisseur en un seul appel. Cochez ceux que cet identifiant gère ; saisir un nom fonctionne toujours. Un domaine d’un autre identifiant ne peut pas être choisi, et 100 domaines au plus sont affichés à la fois (saisissez une partie du nom pour trouver les autres). Le texte saisi pour chercher n’est qu’un filtre : appuyez sur Entrée pour l’ajouter comme nom. Un enregistrement ajoute 100 nouveaux domaines au plus ; enregistrez, puis ajoutez les autres (les domaines que l’identifiant a déjà ne comptent pas).
+
+**Ajouter des domaines** dans l’onglet **Domaines** demande à quel identifiant vont les domaines et ouvre la fenêtre de cet identifiant ; il n’y a plus de fenêtre séparée.
 
 ### Autorité de certification
 
