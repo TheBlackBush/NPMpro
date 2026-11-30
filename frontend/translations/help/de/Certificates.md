@@ -50,7 +50,7 @@ Das Feld **Domains** schlägt die Domains deiner DNS-Zugangsdaten und die Namen 
 
 Bei der DNS-Challenge schlägt das Fenster die DNS-Zugangsdaten vor, deren Domains alle Namen abdecken, und nennt den Grund. Du kannst sie jederzeit ändern, und von dir selbst gewählte Zugangsdaten bleiben erhalten.
 
-**Domains laden** im Feld **Domains** des Fensters der Zugangsdaten listet die Domains des Anbieters mit einem Aufruf auf. Haken Sie die an, die diese Zugangsdaten verwalten; das Eintippen eines Namens funktioniert weiterhin. Eine Domain, die zu anderen Zugangsdaten gehört, lässt sich nicht auswählen, und es werden höchstens 100 Domains gleichzeitig angezeigt (tippen Sie einen Teil des Namens, um die übrigen zu finden).
+**Domains laden** im Feld **Domains** des Fensters der Zugangsdaten listet die Domains des Anbieters mit einem Aufruf auf. Haken Sie die an, die diese Zugangsdaten verwalten; das Eintippen eines Namens funktioniert weiterhin. Eine Domain, die zu anderen Zugangsdaten gehört, lässt sich nicht auswählen, und es werden höchstens 100 Domains gleichzeitig angezeigt (tippen Sie einen Teil des Namens, um die übrigen zu finden). Text, den Sie zum Suchen eingeben, ist nur ein Filter: Drücken Sie die Eingabetaste, um ihn als Namen hinzuzufügen. Ein Speichern fügt höchstens 100 neue Domains hinzu; speichern Sie und fügen Sie dann die übrigen hinzu (die Domains, die die Zugangsdaten schon haben, zählen nicht).
 
 **Domains hinzufügen** im Tab **Domains** fragt, zu welchen Zugangsdaten die Domains gehören, und öffnet deren Fenster; ein eigenes Fenster dafür gibt es nicht mehr.
 

@@ -40,7 +40,7 @@ Het veld **Domeinnamen** stelt de domeinen van je DNS-inloggegevens voor en de n
 
 Bij de DNS-challenge stelt het venster de DNS-inloggegevens voor waarvan de domeinen alle namen dekken en legt uit waarom. Je kunt ze op elk moment wijzigen, en inloggegevens die je zelf koos blijven behouden.
 
-**Domeinen laden** in het veld **Domeinen** van het venster van de inloggegevens toont de domeinen van de provider met één aanroep. Vink de domeinen aan die deze inloggegevens beheren; een naam typen werkt nog steeds. Een domein van andere inloggegevens kan niet worden gekozen, en er worden maximaal 100 domeinen tegelijk getoond (typ een deel van de naam om de rest te vinden).
+**Domeinen laden** in het veld **Domeinen** van het venster van de inloggegevens toont de domeinen van de provider met één aanroep. Vink de domeinen aan die deze inloggegevens beheren; een naam typen werkt nog steeds. Een domein van andere inloggegevens kan niet worden gekozen, en er worden maximaal 100 domeinen tegelijk getoond (typ een deel van de naam om de rest te vinden). Tekst die u typt om te zoeken is alleen een filter: druk op Enter om hem als naam toe te voegen. Eén keer opslaan voegt maximaal 100 nieuwe domeinen toe; sla op en voeg daarna de rest toe (de domeinen die de inloggegevens al hebben tellen niet mee).
 
 **Domeinen toevoegen** op het tabblad **Domeinen** vraagt aan welke inloggegevens de domeinen worden toegevoegd en opent het venster van die inloggegevens; er is geen apart venster meer.
 
