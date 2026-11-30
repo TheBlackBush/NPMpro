@@ -516,9 +516,9 @@ it("limits the names one save adds to 100; a credential holding more saves uncha
 	assert.equal(over.status, 400, over.text);
 	assert.equal(over.body.error.message_i18n, "error.dns-domain-too-many");
 	assert.equal(await countRows(api, "npmpro_dns_credential"), credentials);
-	// the schema bounds the whole list at 10000 names, and a list that full saves unchanged (long names: the body
-	// limit of the route takes it)
-	const long = (n) => `${"x".repeat(60)}.${"y".repeat(60)}.${"z".repeat(60)}.n${n}.ex5.example`;
+	// the schema bounds the whole list at 10000 names, and a list that full saves unchanged (within the 1 MB body
+	// limit nginx and the route allow)
+	const long = (n) => `host-${n}.ex5.example`;
 	const full = Array.from({ length: 10000 - 250 }, (_, n) => long(n));
 	await api.db.batchInsert(
 		"npmpro_dns_domain",

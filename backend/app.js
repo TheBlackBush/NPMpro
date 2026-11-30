@@ -24,8 +24,8 @@ app.use(
 	["/api/settings/landing-pages", "/api/nginx/proxy-hosts", "/api/nginx/dead-hosts", "/api/nginx/access-lists"],
 	express.json({ limit: "16mb" }),
 );
-// a DNS credential's domain list (up to 10000 names of up to 253 characters) travels in its save body
-app.use("/api/nginx/dns-credentials", express.json({ limit: "4mb" }));
+// a DNS credential's domain list (up to 10000 names) travels in its save body: 1 MB, the cap nginx puts on /api
+app.use("/api/nginx/dns-credentials", express.json({ limit: "1mb" }));
 // the MCP endpoint answers an unparsable body as a JSON-RPC parse error
 app.use("/api/mcp", express.json(), parseErrorHandler);
 app.use(express.json());
