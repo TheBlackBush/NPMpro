@@ -79,16 +79,12 @@ it("says unsupported for a provider without a read call", () => {
 	});
 });
 
-it("enables the button for a supported provider and a saved form", () => {
-	assert.deepEqual(testAvailability({ supported: true, dirty: false }), { disabled: false, reasonId: null });
+it("enables the button for a supported provider, changed form or not", () => {
+	assert.deepEqual(testAvailability({ supported: true }), { disabled: false, reasonId: null });
 });
 
-it("disables the button while the form is changed, and for an unsupported provider first", () => {
-	assert.deepEqual(testAvailability({ supported: true, dirty: true }), {
-		disabled: true,
-		reasonId: "dns-credentials.test.save-first",
-	});
-	assert.deepEqual(testAvailability({ supported: false, dirty: true }), {
+it("disables the button for an unsupported provider and says why", () => {
+	assert.deepEqual(testAvailability({ supported: false }), {
 		disabled: true,
 		reasonId: "dns-credentials.test.unsupported",
 	});
