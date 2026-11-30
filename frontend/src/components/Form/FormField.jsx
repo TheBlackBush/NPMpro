@@ -236,7 +236,7 @@ function SelectField({
 			// a click on the label focuses the trigger (Space or Enter then opens the list), it does not open it
 			onLabelClick={(event) => {
 				event.preventDefault();
-				document.getElementById(id)?.focus();
+				document.querySelector(`#${CSS.escape(id)}`)?.focus();
 			}}
 		>
 			{(control) => (

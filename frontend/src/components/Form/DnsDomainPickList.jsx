@@ -112,6 +112,13 @@ export function DnsDomainPickList({
 	const running = useRef(false);
 	const current = loaded?.signature === signature ? loaded : null;
 	const { options, hidden } = pickOptions(current?.answer, query);
+	// other values: the names picked from the old list no longer count as the provider's (the list went with them)
+	const valuesRef = useRef(signature);
+	useEffect(() => {
+		if (valuesRef.current === signature) return;
+		valuesRef.current = signature;
+		fetchedRef.current = new Set();
+	}, [signature, fetchedRef]);
 
 	const load = async () => {
 		// the button keeps focus while the call runs, so a second click is refused here

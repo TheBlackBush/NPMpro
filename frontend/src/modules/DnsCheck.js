@@ -23,7 +23,8 @@ const MESSAGES = {
 };
 
 /**
- * @param   {{ supported: boolean, state: string|null, needs: string|null, message: string|null }|undefined} answer
+ * @param   {{ supported: boolean, state: string|null, zonesSeen?: number, needs: string|null,
+ *            message: string|null }|undefined} answer
  *          the answer in camelCase
  * @returns {{ state: string, tone: "success"|"destructive"|"warning"|"muted", messageId: string,
  *            values: Object, detail: string|null }|null}  null before an answer
@@ -40,11 +41,14 @@ export function testStateOf(answer) {
 	// a missing right names the right; without one the general refusal is shown
 	const named = state === "missing-right" && typeof answer.needs === "string" && answer.needs !== "";
 	const shown = state === "missing-right" && !named ? "refused" : state;
+	let values = named ? { hint: answer.needs } : {};
+	// works says how many domains the provider's first page listed
+	if (state === "works") values = { count: Number.isInteger(answer.zonesSeen) ? answer.zonesSeen : 0 };
 	return {
 		state,
 		tone: TONES[state],
 		messageId: MESSAGES[shown],
-		values: named ? { hint: answer.needs } : {},
+		values,
 		detail:
 			state !== "works" && typeof answer.message === "string" && answer.message !== "" ? answer.message : null,
 	};
