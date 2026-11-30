@@ -241,7 +241,7 @@ const createDdnsEngine = ({
 	const cooldownOf = (ctx) => {
 		const lastWrite = toMs(ctx.record.last_changed_on);
 		const { cooldownMs } = settings();
-		if (lastWrite === null || lastWrite + cooldownMs <= now()) return null;
+		if (ctx.ignoreCooldown || lastWrite === null || lastWrite + cooldownMs <= now()) return null;
 		const waitUntil = lastWrite + cooldownMs;
 		if (ctx.strictCooldown) {
 			throw Object.assign(
@@ -404,7 +404,30 @@ const createDdnsEngine = ({
 		return patch;
 	};
 
-	const failurePatch = (record, err, secrets, { countTry }) => {
+	// a manual record's creator (item 46): while meta.origin_pending, each record type's first outcome is kept in
+	// meta.origin_types (created, or found: a record was already there); once every type of the record has one, origin is
+	// set (created when every type was created, else adopted) with origin_on, and the two keys go. A zoneless provider
+	// never reads, so it never knows: its first finished run clears the marker and origin stays null.
+	const typesSeen = (record, done) => {
+		const seen = { ...(record.meta?.origin_types ?? {}) };
+		for (const { unit, result } of done) {
+			if (seen[unit.type] !== undefined) continue;
+			seen[unit.type] = result.outcome === "created" ? "created" : "found";
+		}
+		return seen;
+	};
+
+	const originFields = (record, { done, units, provider }, at) => {
+		if (record.meta?.origin_pending !== true || record.host_type) return null;
+		if (provider?.zoneless === true) return { origin: null, meta: {} };
+		const seen = typesSeen(record, done);
+		if (!units.every((unit) => seen[unit.type] !== undefined))
+			return { meta: { origin_types: seen }, pending: true };
+		const created = units.every((unit) => seen[unit.type] === "created");
+		return { origin: created ? "created" : "adopted", meta: { origin_on: new Date(at).toISOString() } };
+	};
+
+	const failurePatch = (record, err, secrets, { countTry, done }) => {
 		const failures = (record.failures ?? 0) + (countTry ? 1 : 0);
 		const delay = Math.min(settings().periodMs * 2 ** Math.max(failures - 1, 0), MAX_BACKOFF_MS);
 		// a provider error may carry meta the next run needs (OVH: the zone refresh is still to do); only the
@@ -423,6 +446,10 @@ const createDdnsEngine = ({
 		const stop = err instanceof DdnsProviderError && err.stop === true;
 		if (stop) meta.stopped = true;
 		patch.meta = meta;
+		// a type created before the failure stays "created" while the marker stays
+		if (record.meta?.origin_pending === true && !record.host_type && done.length > 0) {
+			meta.origin_types = typesSeen(record, done);
+		}
 		if (countTry) {
 			patch.failures = failures;
 			const floor = err instanceof DdnsProviderError ? (err.retryAfterMs ?? 0) : 0;
@@ -436,7 +463,11 @@ const createDdnsEngine = ({
 	 * Runs one record (under its lock): { skipped } when it is gone, disabled, stopped by its provider (unless
 	 * runStopped) or has no address, else the outcome
 	 */
-	const processRecord = (id, found, { ignoreDue, strictCooldown, countTry, runStopped = false }) =>
+	const processRecord = (
+		id,
+		found,
+		{ ignoreDue, strictCooldown, countTry, runStopped = false, ignoreCooldown = false },
+	) =>
 		recordLock(id, async () => {
 			const record = await store.getRecord(id);
 			if (!record || record.enabled === false || isPausedByHost(record)) return { skipped: "record" };
@@ -445,11 +476,13 @@ const createDdnsEngine = ({
 
 			let secrets = [];
 			const done = [];
+			let units = [];
 			let waitUntil = null;
-			const ctx = { record, meta: { ...record.meta }, strictCooldown };
+			const ctx = { record, meta: { ...record.meta }, strictCooldown, ignoreCooldown };
 			try {
-				const units = unitsOf(record, found);
-				if (units === null) return { skipped: "address" };
+				const wanted = unitsOf(record, found);
+				if (wanted === null) return { skipped: "address" };
+				units = wanted;
 				ctx.addresses = {
 					ipv4: units.find((unit) => unit.family === 4)?.wanted,
 					ipv6: units.find((unit) => unit.family === 6)?.wanted,
@@ -481,7 +514,7 @@ const createDdnsEngine = ({
 					await writeHistory(id, rows);
 					return { failed: true };
 				}
-				const patch = failurePatch(record, err, secrets, { countTry });
+				const patch = failurePatch(record, err, secrets, { countTry, done });
 				const rows = changesOf(done, patch);
 				if (record.state !== "failed") rows.push({ kind: "failed", message: patch.error });
 				await saveRun(record, patch);
@@ -492,6 +525,14 @@ const createDdnsEngine = ({
 			const patch = { last_checked_on: new Date(now()) };
 			patch.meta = storedMeta(ctx.meta);
 			if (ctx.note) patch.meta.note_i18n = ctx.note;
+			const origin = originFields(record, { done, units, provider: ctx.provider }, now());
+			if (origin) {
+				delete patch.meta.origin_pending;
+				delete patch.meta.origin_types;
+				Object.assign(patch.meta, origin.meta);
+				if (origin.pending) patch.meta.origin_pending = true;
+				else patch.origin = origin.origin;
+			}
 			const rows = changesOf(done, patch);
 			if (waitUntil === null) {
 				Object.assign(patch, { state: "ok", failures: 0, next_try_on: null, error: null });
@@ -585,9 +626,12 @@ const createDdnsEngine = ({
 		 * scheduled try; the cooldown holds (a 400 with error.ddns-cooldown and message_values.next_write_on)
 		 *
 		 * @param   {number} id
+		 * @param   {{ ignoreCooldown?: boolean, strictCooldown?: boolean }} [options]  ignoreCooldown: no cooldown at
+		 *          all (a record's first write after its name changed); strictCooldown false: the cycle's behaviour
+		 *          (a waiting outcome with next_try_on)
 		 * @returns {Promise<Object>} the record
 		 */
-		updateRecord: (id) =>
+		updateRecord: (id, { ignoreCooldown = false, strictCooldown = true } = {}) =>
 			runNow(async () => {
 				const record = await store.getRecord(id);
 				if (!record) throw new errs.ItemNotFoundError(id);
@@ -600,9 +644,10 @@ const createDdnsEngine = ({
 				const found = await detectFamilies([record]);
 				const result = await processRecord(id, found, {
 					ignoreDue: true,
-					strictCooldown: true,
+					strictCooldown,
 					countTry: false,
 					runStopped: true,
+					ignoreCooldown,
 				});
 				if (result.skipped === "address") {
 					const unknown = [...found.values()].filter((one) => !confirmed(one));
