@@ -38,8 +38,12 @@ function useOpenTab() {
 			const target = pane?.querySelector(FOCUSABLE);
 			if (target) target.focus();
 			else if (pane) {
-				// nothing in the pane can take the focus (a disabled control only): the pane itself, so it never drops to the body
-				pane.tabIndex = -1;
+				// nothing in the pane can take the focus (a disabled control only): the pane itself, so it never drops to the
+				// body. Radix renders the pane with tabindex 0, which stays; a pane without one gets -1 until it loses the focus
+				if (!pane.hasAttribute("tabindex")) {
+					pane.tabIndex = -1;
+					pane.addEventListener("blur", () => pane.removeAttribute("tabindex"), { once: true });
+				}
 				pane.focus();
 			}
 		});

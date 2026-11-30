@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { get, useFormContext, useFormState, useWatch } from "react-hook-form";
 import { RowActions } from "src/components/RowActions";
 import { Checkbox } from "src/components/ui/checkbox";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "src/components/ui/table";
+import { Table, TableBody, TableCell, TableRow } from "src/components/ui/table";
 import {
 	useCanManage,
 	useCheckHostDns,
@@ -23,7 +23,18 @@ import { CERTIFICATES } from "src/modules/Permissions";
 import { STACK_MODES } from "src/modules/TableStack";
 import { showApiError, showSuccess, showWarning } from "src/notifications";
 import { useReadOnly } from "./HookForm";
-import { ACTIONS, CheckBar, LeftOverList, PlanState, ProbeText, StateCell, TickDetails } from "./HostDnsTabParts";
+import {
+	ACTIONS,
+	CheckBar,
+	LeftOverList,
+	NamesHeader,
+	PlanState,
+	ProbeLiveRegion,
+	ProbeText,
+	StateCell,
+	TabNotes,
+	TickDetails,
+} from "./HostDnsTabParts";
 import { useKeepUpdated } from "./KeepUpdatedHint";
 import { useActiveTab } from "./ModalTabs";
 
@@ -39,15 +50,15 @@ const NAME_ROW = "border-0 max-md:flex max-md:flex-wrap max-md:items-center max-
 const NAME_CELL = "whitespace-normal align-top max-md:p-0";
 
 /**
- * The DNS tab of a host window: one table row per name of the form with the check's state, the state of its record,
- * the box "Create record" and a menu of the row's actions (Keep updated in the proxy window, Adopt and update, Leave
- * alone, Delete at the provider again). A ticked name shows its details under the row (the reach probe, what Save will
- * create, the options). Below the table: the rows of names the host no longer has. The check reads the saved host; a
- * new host says to save first. Check again works in a View window too (it changes nothing). The form field
- * npmproDnsRecords holds the ticks once the user touched a box (modules/HostDnsRecords.js wantedFromForm sends them); a
- * save writes at the provider after the host is saved. A ticked name whose probe did not show this server reachable
- * refuses the save until its box "I checked from outside" is ticked. The provider reads for the boxes (the plan) load
- * when the tab is first opened, for a user who may tick.
+ * The DNS tab of a host window: one table row per name of the form with the check's state, the state of its record, the
+ * box "Create record" and a menu of the row's actions (Keep updated in the proxy window, Adopt and update, Leave alone,
+ * Delete at the provider again); a window with no names yet says where they come from. A ticked name shows its details
+ * under the row (the reach probe, what Save will create, the options). Below the table: the rows of names the host no
+ * longer has. The check reads the saved host; a new host says to save first. Check again works in a View window too (it
+ * changes nothing). The form field npmproDnsRecords holds the ticks once the user touched a box
+ * (modules/HostDnsRecords.js wantedFromForm sends them); a save writes at the provider after the host is saved. A
+ * ticked name whose probe did not show this server reachable refuses the save until its box "I checked from outside" is
+ * ticked. The provider reads for the boxes (the plan) load when the tab is first opened, for a user who may tick.
  *
  * @param {Object} props
  * @param {"proxy"|"redirection"|"dead"} props.type
@@ -120,14 +131,18 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 	const onlyHere = Object.keys(errors).every((key) => key === "npmproDnsRecords");
 	const firstError = onlyHere ? unique.findIndex((name) => errorAt(name) !== null) : -1;
 	const isActive = active === DNS_TAB.id;
+	// once per refused save: opening the tab again later (a click, the arrow keys) leaves the focus on the tab
+	const focusedFor = useRef(0);
 	useEffect(() => {
-		if (!isActive || submitCount === 0 || firstError < 0) return;
+		if (!isActive || submitCount === 0 || firstError < 0 || focusedFor.current === submitCount) return;
 		let frames = 0;
 		let handle = null;
 		const focus = () => {
 			const box = document.querySelector(`#dns-reach-${firstError}`);
-			if (box?.offsetParent) box.focus();
-			else if (frames < FOCUS_FRAMES) {
+			if (box?.offsetParent) {
+				box.focus();
+				focusedFor.current = submitCount;
+			} else if (frames < FOCUS_FRAMES) {
 				frames += 1;
 				handle = requestAnimationFrame(focus);
 			}
@@ -248,151 +263,125 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 					retry={() => void planQuery.refetch()}
 				/>
 			) : null}
-			{/* one live region for the probe texts, outside the table and there from the start, so each is announced */}
-			<div className="sr-only" aria-live="polite">
-				{rows.filter(showsProbe).map((one) => (
-					<p key={one.name.toLowerCase()}>
-						{one.name}: <ProbeText probe={probes[one.name.toLowerCase()]} />
-					</p>
-				))}
-			</div>
-			<div className="md:rounded-md md:border">
-				<Table role="table" className={STACK.table} data-dns-records>
-					<TableHeader className={STACK.headerHidden} role="rowgroup">
-						<TableRow role="row">
-							<TableHead role="columnheader">
-								<T id="host-dns.column.name" />
-							</TableHead>
-							<TableHead role="columnheader">
-								<T id="host-dns.column.state" />
-							</TableHead>
-							{canManage ? (
-								<TableHead role="columnheader">
-									<T id="host-dns.column.create" />
-								</TableHead>
-							) : null}
-							<TableHead role="columnheader">
-								<span className="sr-only">
-									<T id="host-dns.column.actions" />
-								</span>
-							</TableHead>
-						</TableRow>
-					</TableHeader>
-					{rows.map((one, index) => {
-						const { name, line, row, entry: tickEntry } = one;
-						const record = records.find((stored) => sameName(stored.name, name));
-						const probe = probes[name.toLowerCase()];
-						const id = `dns-tick-${type}-${index}`;
-						const blockedNote = Boolean(row.blocked && !tickEntry && !row.line);
-						const existingNote = Boolean(row.existing && !row.line);
-						const details = Boolean(tickEntry && !row.managed);
-						const probeShown = showsProbe(one);
-						const items = menuItems(one, record);
-						return (
-							<TableBody
-								key={name.toLowerCase()}
-								className={NAME_BODY}
-								role="rowgroup"
-								data-dns-record={name}
-							>
-								<TableRow className={NAME_ROW} role="row" data-dns-name={name}>
-									<TableCell
-										className={cn(
-											NAME_CELL,
-											"font-mono wrap-anywhere md:min-w-48 max-md:basis-full",
-										)}
-										role="cell"
-									>
-										{name}
-									</TableCell>
-									<TableCell className={NAME_CELL} role="cell">
-										<StateCell line={line} row={row} record={record} />
-										{existingNote ? (
-											<p id={`${id}-note`} className={`${NOTE} mt-1 mb-0`} data-dns-existing>
-												<T id={row.existing.id} data={row.existing.values} />
-											</p>
-										) : null}
-									</TableCell>
-									{canManage ? (
+			<ProbeLiveRegion shown={rows.filter(showsProbe)} probes={probes} />
+			{/* a window with no names yet says where they come from instead of showing an empty table */}
+			{rows.length === 0 ? (
+				<p className={`${NOTE} mb-0`} data-dns-empty>
+					<T id="host-dns.no-names" />
+				</p>
+			) : (
+				<div className="md:rounded-md md:border">
+					<Table role="table" className={STACK.table} data-dns-records>
+						<NamesHeader canManage={canManage} className={STACK.headerHidden} />
+						{rows.map((one, index) => {
+							const { name, line, row, entry: tickEntry } = one;
+							const record = records.find((stored) => sameName(stored.name, name));
+							const probe = probes[name.toLowerCase()];
+							const id = `dns-tick-${type}-${index}`;
+							const blockedNote = Boolean(row.blocked && !tickEntry && !row.line);
+							const existingNote = Boolean(row.existing && !row.line);
+							const details = Boolean(tickEntry && !row.managed);
+							const probeShown = showsProbe(one);
+							const items = menuItems(one, record);
+							return (
+								<TableBody
+									key={name.toLowerCase()}
+									className={NAME_BODY}
+									role="rowgroup"
+									data-dns-record={name}
+								>
+									<TableRow className={NAME_ROW} role="row" data-dns-name={name}>
+										<TableCell
+											className={cn(
+												NAME_CELL,
+												"font-mono wrap-anywhere md:min-w-48 max-md:basis-full",
+											)}
+											role="cell"
+										>
+											{name}
+										</TableCell>
 										<TableCell className={NAME_CELL} role="cell">
-											{row.tickable || tickEntry ? (
-												<div className="flex items-center gap-2">
-													<Checkbox
-														id={id}
-														checked={Boolean(tickEntry)}
-														disabled={readOnly || !(row.tickable || tickEntry)}
-														aria-label={intl.formatMessage(
-															{ id: "host-dns.create-label" },
-															{ name },
-														)}
-														aria-describedby={existingNote ? `${id}-note` : undefined}
-														onCheckedChange={(value) =>
-															value === true ? tick(name) : untick(name)
-														}
-													/>
-													{/* the header row is hidden below md: the box says what it does there */}
-													<label htmlFor={id} className="text-sm md:hidden">
-														<T id="host-dns.column.create" />
-													</label>
-												</div>
-											) : null}
-											{blockedNote ? (
-												<p className={`${NOTE} m-0`} data-dns-blocked>
-													<T id={row.blocked.id} data={row.blocked.values} />
-													{row.blocked.detail ? `: ${row.blocked.detail}` : null}
+											<StateCell line={line} row={row} record={record} />
+											{existingNote ? (
+												<p id={`${id}-note`} className={`${NOTE} mt-1 mb-0`} data-dns-existing>
+													<T id={row.existing.id} data={row.existing.values} />
 												</p>
 											) : null}
 										</TableCell>
-									) : null}
-									<TableCell className={cn(NAME_CELL, "max-md:ml-auto")} role="cell">
-										<RowActions
-											label={intl.formatMessage({ id: "host-dns.row-actions" }, { name })}
-											focusKey={`${type}-dns-${index}`}
-											title={name}
-											items={items}
-										/>
-									</TableCell>
-								</TableRow>
-								{probeShown ? (
-									<TableRow className="border-0 hover:bg-transparent max-md:block" role="row">
-										<TableCell
-											colSpan={canManage ? 4 : 3}
-											className="p-0 whitespace-normal max-md:block"
-											role="cell"
-										>
-											<span className={`${NOTE} block pb-2 pl-2 max-md:pl-0`}>
-												<ProbeText probe={probe} />
-											</span>
-											{details ? (
-												<div className="pb-3 max-md:pb-0">
-													<TickDetails
-														index={index}
-														entry={tickEntry}
-														row={row}
-														reach={tickEntry.reach ?? probe}
-														now={now}
-														error={errorAt(name)}
-														onChange={change}
-														disabled={readOnly}
-													/>
-												</div>
-											) : null}
+										{canManage ? (
+											<TableCell className={NAME_CELL} role="cell">
+												{row.tickable || tickEntry ? (
+													<div className="flex items-center gap-2">
+														<Checkbox
+															id={id}
+															checked={Boolean(tickEntry)}
+															disabled={readOnly || !(row.tickable || tickEntry)}
+															aria-label={intl.formatMessage(
+																{ id: "host-dns.create-label" },
+																{ name },
+															)}
+															aria-describedby={existingNote ? `${id}-note` : undefined}
+															onCheckedChange={(value) =>
+																value === true ? tick(name) : untick(name)
+															}
+														/>
+														{/* the header row is hidden below md: the box says what it does there */}
+														<label htmlFor={id} className="text-sm md:hidden">
+															<T id="host-dns.column.create" />
+														</label>
+													</div>
+												) : null}
+												{blockedNote ? (
+													<p className={`${NOTE} m-0`} data-dns-blocked>
+														<T id={row.blocked.id} data={row.blocked.values} />
+														{row.blocked.detail ? `: ${row.blocked.detail}` : null}
+													</p>
+												) : null}
+											</TableCell>
+										) : null}
+										<TableCell className={cn(NAME_CELL, "max-md:ml-auto")} role="cell">
+											<RowActions
+												label={intl.formatMessage({ id: "host-dns.row-actions" }, { name })}
+												focusKey={`${type}-dns-${index}`}
+												title={name}
+												items={items}
+											/>
 										</TableCell>
 									</TableRow>
-								) : null}
-							</TableBody>
-						);
-					})}
-				</Table>
-			</div>
-			<p className={`${NOTE} mt-3 mb-0`}>
-				<T id="host-dns.tab.note" />
-			</p>
-			{dropsRecords ? (
-				<p className={`${NOTE} mt-2 mb-0`} data-dns-off-note>
-					<T id="host-dns.off-note" />
-				</p>
-			) : null}
+									{probeShown ? (
+										<TableRow className="border-0 hover:bg-transparent max-md:block" role="row">
+											<TableCell
+												colSpan={canManage ? 4 : 3}
+												className="p-0 whitespace-normal max-md:block"
+												role="cell"
+											>
+												<span className={`${NOTE} block pb-2 pl-2 max-md:pl-0`}>
+													<ProbeText probe={probe} />
+												</span>
+												{details ? (
+													<div className="pb-3 max-md:pb-0">
+														<TickDetails
+															index={index}
+															entry={tickEntry}
+															row={row}
+															reach={tickEntry.reach ?? probe}
+															now={now}
+															error={errorAt(name)}
+															onChange={change}
+															disabled={readOnly}
+														/>
+													</div>
+												) : null}
+											</TableCell>
+										</TableRow>
+									) : null}
+								</TableBody>
+							);
+						})}
+					</Table>
+				</div>
+			)}
+			<TabNotes dropsRecords={dropsRecords} />
 			<LeftOverList
 				records={leftOver}
 				allRecords={records}
