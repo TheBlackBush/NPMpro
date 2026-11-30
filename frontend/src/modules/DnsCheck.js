@@ -53,14 +53,12 @@ export function testStateOf(answer) {
 /**
  * Whether the Test button may run, and why not
  *
- * @param   {{ supported: boolean, dirty: boolean }} options  supported: the provider has a read call to test with;
- *          dirty: the form holds a change that is not saved (the test reads the saved values)
+ * @param   {{ supported: boolean }} options  supported: the provider has a read call to test with (the test
+ *          posts the form's values, so a changed form does not disable it)
  * @returns {{ disabled: boolean, reasonId: string|null }}
  */
-export function testAvailability({ supported, dirty }) {
-	if (!supported) return { disabled: true, reasonId: `${ID}.unsupported` };
-	if (dirty) return { disabled: true, reasonId: `${ID}.save-first` };
-	return { disabled: false, reasonId: null };
+export function testAvailability({ supported }) {
+	return { disabled: !supported, reasonId: supported ? null : `${ID}.unsupported` };
 }
 
 // The host check (POST and GET /nginx/dns-check/hosts): what a name's result shows, which result a host list shows

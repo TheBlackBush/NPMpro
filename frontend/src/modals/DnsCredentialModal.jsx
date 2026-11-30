@@ -35,6 +35,7 @@ import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
 import { credentialFieldValues, dnsCredentialValidate } from "src/modules/CertificateForms";
 import { testAvailability, testStateOf } from "src/modules/DnsCheck";
+import { defaultGroup, toPayload } from "src/modules/DnsCredentialForms";
 import { dnsDomainNamesRule, takenNames } from "src/modules/DnsDomainForms";
 import EasyModal from "src/modules/easyModal";
 import { windowTitleId } from "src/modules/HostForms";
@@ -50,30 +51,6 @@ const Icon = sectionIcon("certificates");
 
 const showDnsCredentialModal = (id, options = {}) => {
 	EasyModal.show(DnsCredentialModal, { id, ...options });
-};
-
-const defaultGroup = (provider, credential) => {
-	if (!provider?.oneOf?.length) {
-		return "";
-	}
-	const saved = (credential?.fields ?? []).find((f) => f.isSet || f.value);
-	const group = provider.fields?.find((f) => f.key === saved?.key)?.group;
-	return group || provider.oneOf[0];
-};
-
-const toPayload = (values, id, provider) => {
-	const base = {
-		id: id === "new" ? undefined : id,
-		name: values.name,
-		provider: values.provider,
-		domains: values.domains,
-	};
-	if (!provider?.fields || values.useIni) return { ...base, ini: values.ini };
-	const activeGroup = provider.oneOf ? values.oneOfGroup : null;
-	const fields = provider.fields
-		.filter((field) => !field.group || field.group === activeGroup)
-		.map((field) => ({ key: field.key, value: values.fieldValues[field.key] ?? "" }));
-	return { ...base, fields };
 };
 
 const DOMAIN_EXPAND = ["credential"];
@@ -155,7 +132,10 @@ function TestCredential({ id, supported }) {
 	const { mutateAsync, isPending } = useTestDnsCredential();
 	const [answer, setAnswer] = useState(null);
 	const [failure, setFailure] = useState(null);
-	const { disabled, reasonId } = testAvailability({ supported, dirty: isDirty });
+	const available = testAvailability({ supported });
+	// until the window posts its own values the test reads the saved ones, so a changed form still waits for Save
+	const disabled = available.disabled || isDirty;
+	const reasonId = available.reasonId ?? (isDirty ? "dns-credentials.test.save-first" : null);
 	const shown = testStateOf(answer);
 	const running = useRef(false);
 

@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createDnsDomains, getDnsDomains, getProviderDomains, updateDnsDomain } from "src/api/backend";
+import {
+	createDnsDomains,
+	getDnsDomains,
+	getProviderDomains,
+	getProviderDomainsForValues,
+	updateDnsDomain,
+} from "src/api/backend";
 
 // a save of domains changes the credentials' Domains column, the window of a credential, the picker and the Keep
 // updated suggestions of Dynamic DNS (a name is suggested with the credential whose domain covers it)
@@ -34,6 +40,9 @@ const useProviderDomains = (id) =>
 		refetchOnWindowFocus: false,
 	});
 
+// Load domains with the window's values: a mutation, so every click is one provider call and nothing is cached
+const useLoadProviderDomains = () => useMutation({ mutationFn: getProviderDomainsForValues });
+
 const useDomainMutation = (mutationFn) => {
 	const queryClient = useQueryClient();
 	return useMutation({
@@ -45,4 +54,11 @@ const useDomainMutation = (mutationFn) => {
 const useCreateDnsDomains = () => useDomainMutation(createDnsDomains);
 const useMoveDnsDomain = () => useDomainMutation(updateDnsDomain);
 
-export { DOMAIN_KEYS, useCreateDnsDomains, useDnsDomains, useMoveDnsDomain, useProviderDomains };
+export {
+	DOMAIN_KEYS,
+	useCreateDnsDomains,
+	useDnsDomains,
+	useLoadProviderDomains,
+	useMoveDnsDomain,
+	useProviderDomains,
+};
