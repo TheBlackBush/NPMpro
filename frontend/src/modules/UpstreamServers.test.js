@@ -149,6 +149,7 @@ it("serversBlocked", () => {
 	assert.equal(serversBlocked({ scheme: "http", host: "$host", port: "80" }), "variable");
 	assert.equal(serversBlocked({ host: "a", port: "$server_port" }, "stream"), "server-port");
 	assert.equal(serversBlocked({ host: "$h", port: "$server_port" }, "stream"), "server-port");
+	assert.equal(serversBlocked({ host: "a", port: " $server_port " }, "stream"), "server-port");
 	assert.equal(serversBlocked({ host: "cu_x", port: "1" }, "stream"), "custom");
 	assert.equal(serversBlocked({ scheme: "grpcs", host: "a", port: "1" }), null);
 	assert.equal(serversBlocked({ host: "a" }), null);
@@ -468,6 +469,8 @@ it("lbResetByPort resets for $server_port only, as a scheme change does", () => 
 		npmproLbWeight: "1",
 		npmproLbBackup: false,
 	});
+	// a pasted port with spaces resets too: the request validator trims it
+	assert.deepEqual(lbResetByPort(values, "$server_port "), lbResetByPort(values, "$server_port"));
 	assert.deepEqual(lbResetByPort(values, "8081"), {});
 	assert.deepEqual(lbResetByPort(values, ""), {});
 	assert.deepEqual(lbResetByPort(lbDefaults(), "$server_port"), {});
