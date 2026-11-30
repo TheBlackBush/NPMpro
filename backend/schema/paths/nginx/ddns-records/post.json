@@ -280,6 +280,7 @@
 								"last_checked_on": null,
 								"last_changed_on": null,
 								"next_try_on": null,
+								"updating": true,
 								"failures": 0,
 								"error": null,
 								"error_i18n": null,

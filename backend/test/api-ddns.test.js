@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, it } from "node:test";
 import { startApi } from "./support/api.js";
+import { holdFirstUpdates } from "./support/ddns-first-update.js";
 
 const RECORDS = "/nginx/ddns-records";
 const CF = "https://api.cloudflare.com";
@@ -85,6 +86,7 @@ const mockCloudflare = () => {
 
 before(async () => {
 	api = await startApi({ env: { DDNS_IPV4_SERVICES: "https://ip1.test https://ip2.test" } });
+	await holdFirstUpdates();
 	admin = await api.admin();
 	api.outside.dns.set("ip1.test", "198.51.100.50");
 	api.outside.dns.set("ip2.test", "198.51.100.51");
@@ -305,7 +307,9 @@ it("changes a record: a new name clears what was learned, turning it off and on 
 	assert.equal(renamed.body.error, null);
 	assert.equal(renamed.body.error_i18n, null);
 	assert.equal(renamed.body.last_ipv4, null);
-	assert.equal((await api.db("npmpro_ddns_record").where({ id: record.id }).first()).meta, null);
+	// what was learned goes; only the marker for the next run's origin stays
+	const stored = await api.db("npmpro_ddns_record").where({ id: record.id }).first();
+	assert.deepEqual(JSON.parse(stored.meta), { origin_pending: true });
 	const off = await admin.put(`${RECORDS}/${record.id}`, { enabled: false });
 	assert.equal(off.body.state, "disabled");
 	assert.equal((await auditRows("disabled")).length, 1);

@@ -1,6 +1,7 @@
 import { refusalOf, secretsOfUrl } from "../lib/ddns/custom-url.js";
 import { fromDbTime, toDbTime } from "../lib/ddns/db-time.js";
 import { EngineFailure } from "../lib/ddns/engine-failure.js";
+import { firstUpdateRunning } from "../lib/ddns/first-update.js";
 import { isIpv6Suffix } from "../lib/ddns/ipv6.js";
 import { isPreset, PRESET_FIELDS, presetSecrets } from "../lib/ddns/presets.js";
 import { providerById, updaterFor } from "../lib/ddns/providers/index.js";
@@ -203,7 +204,15 @@ const toPublic = (row, access, labels) => {
 		origin: row.origin ?? null,
 		host_label: isManaged(row) ? (labels?.get(hostKey(row.host_type, row.host_id)) ?? null) : null,
 		orphan: isOrphan(row),
+		// the first update after a save runs now: the state follows when it ends
+		updating: firstUpdateRunning(row.id),
 	};
+};
+
+/** Starts the first update of a saved record in the background (lazy: ddns.js imports this file) */
+const startFirstUpdate = async (id, options) => {
+	const { firstUpdates } = await import("./ddns.js");
+	void firstUpdates.start(id, options);
 };
 
 /** toPublic of one row, with its host label */
@@ -732,6 +741,9 @@ const internalDdnsRecord = {
 					...values,
 					state: values.enabled ? "pending" : "disabled",
 					failures: 0,
+					// who made the record at the provider is learned by the first run
+					origin: null,
+					meta: { ...(values.meta ?? {}), origin_pending: true },
 				});
 			}),
 		);
@@ -741,6 +753,7 @@ const internalDdnsRecord = {
 			object_id: row.id,
 			meta: auditMeta(row, credential),
 		});
+		if (row.enabled) await startFirstUpdate(row.id, { ignoreCooldown: true });
 		return toPublic(row, access);
 	},
 
@@ -755,7 +768,7 @@ const internalDdnsRecord = {
 				? await internalDnsCredential.get(access, { id: data.dns_credential_id })
 				: null;
 		const underOwner = (fn) => (movesTo === null ? fn() : ownerLock(movesTo.owner_user_id, fn));
-		const { saved, credential, toggled } = await underOwner(() =>
+		const { saved, credential, toggled, pendingNow, renamed } = await underOwner(() =>
 			recordLock(data.id, () =>
 				nameLock("names", async () => {
 					// the record may have been changed or deleted while this waited for the locks
@@ -770,7 +783,7 @@ const internalDdnsRecord = {
 					const turnedOn = values.enabled && !row.enabled;
 					if (!values.enabled) patch.state = "disabled";
 					else if (identityChanged || configChanged || turnedOn) patch.state = "pending";
-					if (identityChanged) Object.assign(patch, { meta: null });
+					if (identityChanged) Object.assign(patch, { meta: { origin_pending: true }, origin: null });
 					// the addresses and the check time belong to the old name or kind
 					if (identityChanged || values.kind !== row.kind) {
 						Object.assign(patch, { last_ipv4: null, last_ipv6: null, last_checked_on: null });
@@ -793,7 +806,13 @@ const internalDdnsRecord = {
 						patch.meta = rest;
 					}
 					const done = await ddnsRecordModel.query().patchAndFetchById(row.id, patch);
-					return { saved: done, credential: next, toggled: row.enabled !== done.enabled };
+					return {
+						saved: done,
+						credential: next,
+						toggled: row.enabled !== done.enabled,
+						pendingNow: patch.state === "pending",
+						renamed: identityChanged,
+					};
 				}),
 			),
 		);
@@ -810,6 +829,10 @@ const internalDdnsRecord = {
 			object_id: saved.id,
 			meta,
 		});
+		// a save that left the record pending runs it at once; a change of name, credential or zone has no cooldown
+		if (saved.enabled && pendingNow) {
+			await startFirstUpdate(saved.id, renamed ? { ignoreCooldown: true } : { strictCooldown: false });
+		}
 		return await publicOf(await internalDdnsRecord.rowOf(access, saved.id, { expand: data.expand }), access);
 	},
 
