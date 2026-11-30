@@ -40,6 +40,8 @@ the saved credentials cannot be read after a restore.
 Providers without a form use the INI text box, where you paste the content of the
 credentials file for that provider.
 
+**Test** in the credential's window checks the key before you save, for a new credential and for a saved one. It only reads from the provider; nothing is stored before you press Save, and the note "Tested ..., not saved yet" shows for a new or changed credential, while an unchanged saved credential shows only the test time. Providers without a read call cannot be tested.
+
 #### Domains
 
 A credential lists the domains (DNS zones) it manages, such as `example.com`. The **Domains** tab of the Certificates page lists the domains of all your credentials.
@@ -47,6 +49,10 @@ A credential lists the domains (DNS zones) it manages, such as `example.com`. Th
 The **Domain Names** field suggests the domains of your DNS credentials and the names hosts and certificates already use (the names of a stream come from its certificate). Typing any other name still works: `Add <name>` comes first, and Enter adds what you typed.
 
 With the DNS challenge, the window suggests the DNS credential whose domains cover all the names and says why. You can change it at any time, and a credential you picked yourself is kept.
+
+**Load domains** in the **Domains** field of the credential's window lists the provider's domains in one call. Tick the ones this credential manages; typing a name still works. A domain that belongs to another credential cannot be picked, and at most 100 domains are shown at once (type part of a name to find the others). Text typed to find a domain is only a filter: press Enter to add it as a name. One save adds at most 100 new domains; save, then add the rest (the domains the credential already has do not count).
+
+**Add domains** on the **Domains** tab asks which credential the domains go to and opens that credential's window; there is no separate window for it.
 
 ### Custom Certificate
 

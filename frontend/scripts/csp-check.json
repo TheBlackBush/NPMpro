@@ -387,11 +387,11 @@
 			]
 		},
 		{
-			"name": "add domains window",
+			"name": "domains add menu",
 			"route": "/certificates/domains",
 			"steps": [
 				{ "click": "role=button[name='Add domains']" },
-				{ "waitFor": "[data-dns-domains-window]" },
+				{ "waitFor": "[cmdk-list]" },
 				{ "press": "Escape" }
 			]
 		},
@@ -406,15 +406,19 @@
 			]
 		},
 		{
-			"name": "add domains window with zones",
+			"name": "dns credential load domains",
 			"route": "/certificates/dns-credentials",
 			"steps": [
-				{ "seedDnsCredential": true },
-				{ "emptyProviderDomains": true },
-				{ "reload": true },
-				{ "click": "role=button[name='Actions for flow-csp-dns'] >> visible=true" },
-				{ "click": "role=menuitem[name='Add domains']" },
-				{ "waitFor": "[data-fetch-domains][data-fetch-state=empty]" },
+				{ "providerDomains": true },
+				{ "click": "role=button[name='Add DNS credential']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "fill": ["#dnsCredentialName", "flow-csp-load"] },
+				{ "click": "#dnsCredentialProvider" },
+				{ "click": "role=option[name='Cloudflare']" },
+				{ "fill": ["input[id^=dnsCredentialField-]", "flow-csp-token"] },
+				{ "click": "role=button[name='Load domains']" },
+				{ "waitFor": "[role=listbox]" },
+				{ "press": "Escape" },
 				{ "press": "Escape" }
 			]
 		},

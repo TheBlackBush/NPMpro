@@ -50,6 +50,25 @@ router
 	});
 
 /**
+ * /api/nginx/dns-credentials/test and /provider-domains: Test and Load domains with the credential window's values
+ * (nothing stored); declared before /:credential_id, whose id check would refuse the word
+ */
+router
+	.route("/test")
+	.all(jwtdecode())
+	.post(async (req, res) => {
+		const payload = apiValidator(getValidationSchema("/nginx/dns-credentials/test", "post"), req.body);
+		res.status(200).send(await internalDnsCredential.testValues(res.locals.access, payload));
+	});
+router
+	.route("/provider-domains")
+	.all(jwtdecode())
+	.post(async (req, res) => {
+		const payload = apiValidator(getValidationSchema("/nginx/dns-credentials/provider-domains", "post"), req.body);
+		res.status(200).send(await internalDnsProviderDomains.getForValues(res.locals.access, payload));
+	});
+
+/**
  * /api/nginx/dns-credentials/123
  */
 router

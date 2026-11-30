@@ -1,16 +1,16 @@
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import { deleteDnsDomain } from "src/api/backend";
-import { Button, ErrorAlert, HasPermission, ListPage, ListToolbar, LoadingPage } from "src/components";
+import { ErrorAlert, HasPermission, ListPage, ListToolbar, LoadingPage } from "src/components";
 import { DOMAIN_KEYS, useDnsDomains, useListFilters, usePaging } from "src/hooks";
 import { T } from "src/locale";
-import { showDeleteConfirmModal, showDnsDomainModal, showDnsDomainsModal } from "src/modals";
+import { showDeleteConfirmModal, showDnsDomainModal } from "src/modals";
 import { DNS_DOMAIN_LIST_EXPAND } from "src/modules/CertificateTabs";
 import { displayDomain } from "src/modules/DnsDomainForms";
 import { activeFilterCount } from "src/modules/ListFilters";
 import { CERTIFICATES, MANAGE } from "src/modules/Permissions";
 import { showObjectSuccess } from "src/notifications";
 import { CertificateTabs } from "../Tabs";
+import { AddDomainsMenu } from "./AddDomainsMenu";
 import Table, { useColumns } from "./Table";
 
 export default function TableWrapper() {
@@ -46,12 +46,7 @@ export default function TableWrapper() {
 			tabs={<CertificateTabs />}
 			actions={
 				<HasPermission section={CERTIFICATES} permission={MANAGE} hideError>
-					{data?.length ? (
-						<Button color="primary" size="sm" onClick={() => showDnsDomainsModal()}>
-							<Plus data-icon="inline-start" aria-hidden="true" />
-							<T id="dns-domains.add" />
-						</Button>
-					) : null}
+					{data?.length ? <AddDomainsMenu size="sm" /> : null}
 				</HasPermission>
 			}
 			toolbar={
