@@ -682,7 +682,6 @@
 	"dns-credentials.test.failed": "The provider answered with an error.",
 	"dns-credentials.test.missing-right": "The key works but lacks a right: {hint}",
 	"dns-credentials.test.refused": "The provider refused the key or a right is missing.",
-	"dns-credentials.test.save-first": "Save the credential first",
 	"dns-credentials.test.tested": "Tested {time}",
 	"dns-credentials.test.tested-unsaved": "Tested {time}, not saved yet",
 	"dns-credentials.test.unreachable": "The provider did not answer.",
