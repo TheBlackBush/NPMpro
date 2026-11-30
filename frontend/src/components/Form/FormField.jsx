@@ -34,6 +34,7 @@ import { useBadgesFit } from "./useBadgesFit";
  * @param {"inline"|"block"} [props.line]  one SettingLine of a Settings card: the control on the right (inline) or
  *                                           under the name (block); without it the stacked field
  * @param {*}           [props.aside]        beside the control of a line
+ * @param {*}           [props.labelAction]  a control at the end of the label row (a stacked field with no badges)
  * @param {Function}    props.children       (control) => the control, with control = { id, aria-invalid,
  *                                           aria-describedby, aria-required } to spread on it
  */
@@ -49,6 +50,7 @@ function FormField({
 	onLabelClick,
 	line,
 	aside,
+	labelAction,
 	children,
 }) {
 	const hasBadges = Children.toArray(badges).length > 0;
@@ -115,6 +117,11 @@ function FormField({
 				<div ref={rowRef} className="flex items-center gap-2">
 					{labelNode}
 					{inline ? badgesRow : null}
+				</div>
+			) : labelAction ? (
+				<div className="flex items-center justify-between gap-2">
+					{labelNode}
+					{labelAction}
 				</div>
 			) : (
 				labelNode

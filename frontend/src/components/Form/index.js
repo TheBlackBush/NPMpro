@@ -14,6 +14,7 @@ export * from "./DnsChallengeNote";
 export * from "./DnsCredentialSelect";
 export * from "./DnsCredentialValuesFields";
 export * from "./DnsDomainNamesField";
+export * from "./DnsDomainPickList";
 export * from "./DomainNamesField";
 export * from "./FormErrorNote";
 export * from "./FormField";
