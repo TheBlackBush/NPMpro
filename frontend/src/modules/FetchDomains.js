@@ -1,5 +1,5 @@
-// The zone section of the Add domains window: what an answer of GET /nginx/dns-credentials/{id}/provider-domains (or its
-// error) shows, which zones start ticked and the body of the save. Pure.
+// The domain list of the credential window: what an answer of the provider-domains call (or its error) shows and the
+// hint of a refused credential. Pure.
 
 import { displayDomain } from "./DnsDomainForms.js";
 
@@ -40,76 +40,3 @@ export function fetchState(answer, error, provider) {
 
 // the most names one save takes, typed and ticked together (the API's limit)
 export const MAX_NAMES = 100;
-
-const byDisplay = (a, b) => displayDomain(a.name).localeCompare(displayDomain(b.name));
-
-/**
- * @param   {{ name: string, state: string }[]|undefined} zones
- * @param   {number} room  how many more names one save takes (MAX_NAMES minus the typed names)
- * @returns {Set<string>}  the first new zones in display order, at most room of them
- */
-export function autoSelection(zones, room = MAX_NAMES) {
-	const fresh = (zones ?? []).filter((zone) => zone.state === "new").sort(byDisplay);
-	return new Set(fresh.slice(0, Math.max(0, room)).map((zone) => zone.name));
-}
-
-/**
- * @param   {number} typedCount   typed names
- * @param   {number} tickedCount  ticked zones
- * @param   {number} newCount     new zones the provider lists
- * @returns {{ full: boolean, over: boolean, more: boolean }}  full: no more zone can be ticked; over: a save is
- *          refused; more: the provider has more new zones than one save can take
- */
-export function limitState(typedCount, tickedCount, newCount) {
-	const total = typedCount + tickedCount;
-	return {
-		full: total >= MAX_NAMES,
-		over: total > MAX_NAMES,
-		more: newCount > Math.max(0, MAX_NAMES - typedCount),
-	};
-}
-
-/**
- * Whether closing the window would lose something the user did: typed names, text not yet a name, or ticks that
- * differ from the ones the window made itself. Choosing a credential and the auto-ticked zones alone are no work.
- *
- * @param   {{ typed: string[]|undefined, pending: boolean, ticked: Set<string>, auto: Set<string> }} state
- * @returns {boolean}
- */
-export function hasUnsavedWork({ typed, pending, ticked, auto }) {
-	if ((typed?.length ?? 0) > 0 || pending) return true;
-	if (ticked.size !== auto.size) return true;
-	for (const name of ticked) if (!auto.has(name)) return true;
-	return false;
-}
-
-const TRAILING_DOT = /\.$/u;
-const nameKey = (name) => name.trim().toLowerCase().replace(TRAILING_DOT, "");
-
-/**
- * The body of the one create request of the window: the typed names and the ticked zones, each name once. A name
- * both typed and ticked goes with the typed ones (the user typed it). An empty list is left out (the API needs at
- * least one name in total).
- *
- * @param   {number} dnsCredentialId
- * @param   {string[]} typed   the typed names
- * @param   {Iterable<string>} ticked  the ticked zone names
- * @returns {{ dnsCredentialId: number, names?: string[], fetchedNames?: string[] }}
- */
-export function saveBody(dnsCredentialId, typed, ticked) {
-	const seen = new Set();
-	const once = (list) =>
-		list.filter((name) => {
-			const key = nameKey(name);
-			if (seen.has(key)) return false;
-			seen.add(key);
-			return true;
-		});
-	const names = once(typed ?? []);
-	const fetchedNames = once([...ticked]);
-	return {
-		dnsCredentialId,
-		...(names.length > 0 && { names }),
-		...(fetchedNames.length > 0 && { fetchedNames }),
-	};
-}
