@@ -12,8 +12,8 @@
 // (a number: that many access lists named flow-csp-NN are created through the API, so a list has a paging
 // bar; they are removed when the action ends), seedDnsCredential (true: a Cloudflare credential named
 // flow-csp-dns is created through the API and removed when the action ends), seedProxyHost (true: a proxy host
-// flow-csp.example is created through the API and removed when the action ends), emptyProviderDomains (true: the zone
-// list a provider answers is stubbed as empty, so no provider is called), routeChallenges (true: the challenge list of
+// flow-csp.example is created through the API and removed when the action ends), providerDomains (true: the answer of
+// Load domains is stubbed with two zones, so no provider is called), routeChallenges (true: the challenge list of
 // a credential is stubbed with three records and a zone that failed, so the cleanup window shows its list, notes and
 // confirm step without a provider call; a delete is never sent), seedWebhook (true: a webhook flow-csp-hook is created
 // through the API and removed when the action ends) or reload (the page is reloaded).
@@ -305,12 +305,19 @@ try {
 				if (step.seedDnsCredential) await seedDnsCredential();
 				if (step.seedProxyHost) await seedProxyHost();
 				if (step.seedWebhook) await seedWebhook();
-				if (step.emptyProviderDomains)
-					await page.route("**/api/nginx/dns-credentials/*/provider-domains", (route) =>
+				if (step.providerDomains)
+					await page.route("**/api/nginx/dns-credentials/provider-domains", (route) =>
 						route.fulfill({
 							status: 200,
 							contentType: "application/json",
-							body: JSON.stringify({ supported: true, truncated: false, zones: [] }),
+							body: JSON.stringify({
+								supported: true,
+								truncated: false,
+								zones: [
+									{ name: "flow-csp-a.example", state: "new" },
+									{ name: "flow-csp-b.example", state: "new" },
+								],
+							}),
 						}),
 					);
 				if (step.routeChallenges)
