@@ -1016,3 +1016,101 @@ describe("ddns engine: state callback", () => {
 		assert.match(errors[0], LAYER_BROKE);
 	});
 });
+
+describe("ddns engine: update options", () => {
+	it("ignoreCooldown writes inside the cooldown that strict refuses", async () => {
+		const wrote = new Date(START - MIN);
+		const make = () =>
+			harness({
+				cooldownMs: 10 * MIN,
+				zone: { A: [IP4_NEW] },
+				records: [recordRow({ last_changed_on: wrote, state: "ok" })],
+			});
+		const strict = make();
+		await assert.rejects(strict.engine.updateRecord(1), (err) => err.message_i18n === "error.ddns-cooldown");
+		const h = make();
+		await h.engine.updateRecord(1, { ignoreCooldown: true });
+		assert.equal(writes(h).length, 1);
+		assert.equal(h.row().state, "ok");
+	});
+
+	it("strictCooldown false answers waiting with next_try_on instead of an error", async () => {
+		const wrote = new Date(START - MIN);
+		const h = harness({
+			cooldownMs: 10 * MIN,
+			zone: { A: [IP4_NEW] },
+			records: [recordRow({ last_changed_on: wrote, state: "ok" })],
+		});
+		await h.engine.updateRecord(1, { strictCooldown: false });
+		assert.equal(writes(h).length, 0);
+		assert.equal(h.row().next_try_on.getTime(), START - MIN + 10 * MIN);
+	});
+});
+
+describe("ddns engine: origin of a manual record", () => {
+	const pending = (over = {}) => recordRow({ meta: { origin_pending: true }, ...over });
+
+	it("sets created when the record was not there, and drops the marker", async () => {
+		const h = harness({ records: [pending()] });
+		await h.engine.updateRecord(1);
+		assert.equal(h.row().origin, "created");
+		assert.equal(typeof h.row().meta.origin_on, "string");
+		assert.equal(h.row().meta.origin_pending, undefined);
+		assert.equal(h.row().meta.origin_types, undefined);
+		assert.equal(h.historyRows[0].kind, "created");
+	});
+
+	it("sets adopted when another value was found, or the wanted value", async () => {
+		const other = harness({ records: [pending()], zone: { A: [IP4_NEW] } });
+		await other.engine.updateRecord(1);
+		assert.equal(other.row().origin, "adopted");
+		assert.equal(other.row().meta.origin_pending, undefined);
+		const same = harness({ records: [pending()], zone: { A: [IP4] } });
+		await same.engine.updateRecord(1);
+		assert.equal(same.row().origin, "adopted");
+		assert.equal(typeof same.row().meta.origin_on, "string");
+	});
+
+	it("sets adopted for both when only one type was created", async () => {
+		const h = harness({ records: [pending({ ip_version: "both" })], zone: { AAAA: [IP6] } });
+		await h.engine.updateRecord(1);
+		assert.equal(h.row().origin, "adopted");
+	});
+
+	it("keeps a type created before a failure as created across runs", async () => {
+		const h = harness({
+			records: [pending({ ip_version: "both" })],
+			zone: { writeError: new Error("refused"), writeErrorType: "AAAA" },
+			resolver: (_name, type) => (type === "A" ? [IP4] : null),
+		});
+		await h.engine.updateRecord(1, { ignoreCooldown: true });
+		assert.equal(h.row().state, "failed");
+		assert.deepEqual(h.row().meta.origin_types, { A: "created" });
+		assert.equal(h.row().meta.origin_pending, true);
+		assert.equal(h.row().origin, undefined);
+		delete h.dns.writeError;
+		await h.engine.updateRecord(1, { ignoreCooldown: true });
+		assert.equal(h.row().state, "ok");
+		assert.equal(h.row().origin, "created");
+		assert.equal(h.row().meta.origin_pending, undefined);
+		assert.equal(h.row().meta.origin_types, undefined);
+	});
+
+	it("clears the marker of a zoneless provider and leaves origin null", async () => {
+		const h = harness({ zoneless: true, records: [pending({ origin: null })], resolver: () => null });
+		await h.engine.updateRecord(1);
+		assert.equal(h.row().origin, null);
+		assert.equal(h.row().meta.origin_pending, undefined);
+		assert.equal(h.row().meta.origin_on, undefined);
+	});
+
+	it("leaves origin alone for a row without the marker and for a host row", async () => {
+		const old = harness({ records: [recordRow({ origin: "adopted" })] });
+		await old.engine.updateRecord(1);
+		assert.equal(old.row().origin, "adopted");
+		const host = harness({ records: [recordRow({ host_type: "proxy", meta: { origin_pending: true } })] });
+		await host.engine.updateRecord(1);
+		assert.equal(host.row().origin, undefined);
+		assert.equal(host.row().meta.origin_pending, true);
+	});
+});

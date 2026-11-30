@@ -1,8 +1,11 @@
 import { refusalOf, secretsOfUrl } from "../lib/ddns/custom-url.js";
 import { fromDbTime, toDbTime } from "../lib/ddns/db-time.js";
 import { EngineFailure } from "../lib/ddns/engine-failure.js";
+import { firstUpdateRunning } from "../lib/ddns/first-update.js";
 import { isIpv6Suffix } from "../lib/ddns/ipv6.js";
 import { isPreset, PRESET_FIELDS, presetSecrets } from "../lib/ddns/presets.js";
+import { CHANGED_AT_PROVIDER, canDelete, deleteAtProvider, FAMILIES } from "../lib/ddns/provider-delete.js";
+import { providerFetch } from "../lib/ddns/provider-fetch.js";
 import { providerById, updaterFor } from "../lib/ddns/providers/index.js";
 import { credentialFields, secretValuesOf } from "../lib/dns-credential-values.js";
 import { ownerLock } from "../lib/dns-domain-lock.js";
@@ -164,6 +167,12 @@ const hostLabelsOf = async (rows, access) => {
 	return labels;
 };
 
+// how a delete at the provider that kept the row ended; a row from before the kinds were stored says failed
+const deleteFailedOf = (meta) => {
+	if (!meta?.delete_failed) return null;
+	return meta.delete_failed === "changed" ? "changed" : "failed";
+};
+
 /**
  * The API form of a row: no meta or secret, ISO times, the engine's translatable error and note, and the proxied flag
  *
@@ -201,9 +210,20 @@ const toPublic = (row, access, labels) => {
 		host_type: row.host_type ?? null,
 		host_id: row.host_id ?? null,
 		origin: row.origin ?? null,
+		origin_on: meta?.origin_on ?? null,
+		// a delete at the provider that failed kept the row, disabled: changed (another value there) or failed
+		delete_failed: deleteFailedOf(meta),
 		host_label: isManaged(row) ? (labels?.get(hostKey(row.host_type, row.host_id)) ?? null) : null,
 		orphan: isOrphan(row),
+		// the first update after a save runs now: the state follows when it ends
+		updating: firstUpdateRunning(row.id),
 	};
+};
+
+/** Starts the first update of a saved record in the background (lazy: ddns.js imports this file) */
+const startFirstUpdate = async (id, options) => {
+	const { firstUpdates } = await import("./ddns.js");
+	void firstUpdates.start(id, options);
 };
 
 /** toPublic of one row, with its host label */
@@ -732,6 +752,9 @@ const internalDdnsRecord = {
 					...values,
 					state: values.enabled ? "pending" : "disabled",
 					failures: 0,
+					// who made the record at the provider is learned by the first run
+					origin: null,
+					meta: { ...(values.meta ?? {}), origin_pending: true },
 				});
 			}),
 		);
@@ -741,6 +764,7 @@ const internalDdnsRecord = {
 			object_id: row.id,
 			meta: auditMeta(row, credential),
 		});
+		if (row.enabled) await startFirstUpdate(row.id, { ignoreCooldown: true });
 		return toPublic(row, access);
 	},
 
@@ -755,7 +779,7 @@ const internalDdnsRecord = {
 				? await internalDnsCredential.get(access, { id: data.dns_credential_id })
 				: null;
 		const underOwner = (fn) => (movesTo === null ? fn() : ownerLock(movesTo.owner_user_id, fn));
-		const { saved, credential, toggled } = await underOwner(() =>
+		const { saved, credential, toggled, pendingNow, renamed } = await underOwner(() =>
 			recordLock(data.id, () =>
 				nameLock("names", async () => {
 					// the record may have been changed or deleted while this waited for the locks
@@ -770,7 +794,9 @@ const internalDdnsRecord = {
 					const turnedOn = values.enabled && !row.enabled;
 					if (!values.enabled) patch.state = "disabled";
 					else if (identityChanged || configChanged || turnedOn) patch.state = "pending";
-					if (identityChanged) Object.assign(patch, { meta: null });
+					if (identityChanged) Object.assign(patch, { meta: { origin_pending: true }, origin: null });
+					// other record types: a type found at the provider must never count as one NPMpro created
+					const typesChanged = values.kind !== row.kind || values.ip_version !== row.ip_version;
 					// the addresses and the check time belong to the old name or kind
 					if (identityChanged || values.kind !== row.kind) {
 						Object.assign(patch, { last_ipv4: null, last_ipv6: null, last_checked_on: null });
@@ -782,10 +808,15 @@ const internalDdnsRecord = {
 							error_values: _values,
 							note_i18n: _note,
 							stopped: _stopped,
+							delete_failed: _deleteFailed,
 							...rest
 						} = row.meta ?? {};
 						Object.assign(patch, { failures: 0, next_try_on: null, error: null });
 						if (!identityChanged) patch.meta = rest;
+					}
+					if (typesChanged && !identityChanged) {
+						const { origin_on: _on, origin_types: _types, ...kept } = patch.meta ?? row.meta ?? {};
+						Object.assign(patch, { meta: { ...kept, origin_pending: true }, origin: null });
 					}
 					// a new URL answers "Enter the URL again" of a restore (enabling stays the user's choice)
 					if ("secret" in values && !("meta" in patch) && MISSING_KEYS.has(row.meta?.error_i18n)) {
@@ -793,7 +824,13 @@ const internalDdnsRecord = {
 						patch.meta = rest;
 					}
 					const done = await ddnsRecordModel.query().patchAndFetchById(row.id, patch);
-					return { saved: done, credential: next, toggled: row.enabled !== done.enabled };
+					return {
+						saved: done,
+						credential: next,
+						toggled: row.enabled !== done.enabled,
+						pendingNow: patch.state === "pending",
+						renamed: identityChanged,
+					};
 				}),
 			),
 		);
@@ -810,30 +847,65 @@ const internalDdnsRecord = {
 			object_id: saved.id,
 			meta,
 		});
+		// a save that left the record pending runs it at once; a change of name, credential or zone has no cooldown
+		if (saved.enabled && pendingNow) {
+			await startFirstUpdate(saved.id, renamed ? { ignoreCooldown: true } : { strictCooldown: false });
+		}
 		return await publicOf(await internalDdnsRecord.rowOf(access, saved.id, { expand: data.expand }), access);
 	},
 
-	/** Deletes a record; a host's record only when it is an orphan ("Forget": the row goes, the provider is not called) */
-	delete: async (access, { id }) => {
+	/**
+	 * Deletes a record; a host's record only when it is an orphan ("Forget": the row goes, the provider is not called).
+	 * With atProvider the A and AAAA NPMpro last wrote are deleted at the provider first, under the record lock (it
+	 * waits for a running update); a failure or a changed value keeps the row, disabled, with the error.
+	 */
+	delete: async (access, { id, atProvider = false }) => {
 		access.can("certificates:manage");
 		const row = await internalDdnsRecord.rowOf(access, id);
-		if (!isOrphan(row)) assertNotManaged(row);
 		if (row.provider === CUSTOM) assertCustomAdmin(access);
+		if (atProvider) await assertDeletableAtProvider(row);
+		else if (!isOrphan(row)) assertNotManaged(row);
 		const credential = await credentialOf(row);
+		let provider = null;
+		let written = null;
 		await recordLock(id, async () => {
 			// a host's record may have stopped being an orphan while this waited for the lock
 			const current = await ddnsRecordModel.query().findById(id);
 			if (!current) throw new errs.ItemNotFoundError(id);
-			if (!isOrphan(current)) assertNotManaged(current);
+			if (atProvider) {
+				// the record may have been changed while this waited: the checks run again on what the lock sees
+				const found = await assertDeletableAtProvider(plain(current));
+				provider = found.label;
+				written = await deleteAtProviderLocked(plain(current), found.updater);
+				if (written.kept) return;
+			} else if (!isOrphan(current)) {
+				assertNotManaged(current);
+			}
 			await deleteRow(id);
 		});
+		if (!atProvider) {
+			await internalAuditLog.add(access, {
+				action: "deleted",
+				object_type: "ddns-record",
+				object_id: id,
+				meta: { ...auditMeta(row, credential), at_provider: { asked: false } },
+			});
+			return await publicOf(row, access);
+		}
+		const results = written.results.map(({ type, outcome }) => ({ type, outcome }));
 		await internalAuditLog.add(access, {
-			action: "deleted",
+			action: written.kept ? "delete-failed" : "deleted",
 			object_type: "ddns-record",
 			object_id: id,
-			meta: auditMeta(row, credential),
+			meta: {
+				...auditMeta(row, credential),
+				at_provider: { asked: true, results, ...(written.kept ? { error: written.key } : {}) },
+			},
 		});
-		return await publicOf(row, access);
+		if (written.kept) {
+			throw refusal(written.message, written.key, { message: written.message, provider });
+		}
+		return { ...(await publicOf(row, access)), at_provider: { results } };
 	},
 
 	/**
@@ -898,6 +970,114 @@ const clearRecordStates = async (id) => {
 			`Dynamic DNS record ${id}: could not clear its notification states: ${String(error?.message ?? error).slice(0, 200)}`,
 		);
 	}
+};
+
+// the two failures NPMpro itself names, with their keys (the provider's own message goes in error.ddns-delete-failed)
+const DELETE_NOT_FINISHED = { message: "The delete did not finish: try again", key: "error.ddns-delete-not-finished" };
+const CREDENTIAL_NOT_OPENED = {
+	message: "The DNS credential of this record could not be opened",
+	key: "error.ddns-delete-credential",
+};
+
+/**
+ * A delete at the provider is for a manual record of a provider with a delete call: refused for a host's record, an
+ * alias and a provider without one (a preset and a custom HTTP record have none), whatever the window shows.
+ *
+ * @returns {Promise<{ updater: Object, label: String }>}
+ * @throws  {errs.ValidationError}  error.ddns-delete-host-row, error.ddns-delete-alias, error.ddns-delete-not-supported
+ */
+const assertDeletableAtProvider = async (row) => {
+	if (isManaged(row)) {
+		throw refusal("A host's record is deleted at the provider through its host", "error.ddns-delete-host-row");
+	}
+	if (row.kind === "alias") {
+		throw refusal("NPMpro does not delete alias (CNAME) records at a provider", "error.ddns-delete-alias");
+	}
+	const credential = await credentialOf(row);
+	const updater = credential ? updaterFor(credential.provider) : null;
+	if (!canDelete(updater)) {
+		throw refusal("This provider has no delete call NPMpro can use", "error.ddns-delete-not-supported");
+	}
+	return { updater, label: updater.label };
+};
+
+/**
+ * Deletes what a row wrote at its provider; the record lock is held. A row with nothing written is done without
+ * opening the credential. Every address gone: kept false; else the row is patched disabled and failed (the engine
+ * never recreates an address a delete removed) and kept true, with the scrubbed message and the key of the answer.
+ *
+ * @returns {Promise<{ kept: Boolean, results: Object[], message?: String, key?: String }>}
+ */
+const deleteAtProviderLocked = async (row, updater) => {
+	const wrote = FAMILIES.some(([, key]) => typeof row[key] === "string" && row[key] !== "");
+	if (!wrote) return { kept: false, results: [] };
+	let results = [];
+	let message = null;
+	// set for a failure NPMpro names itself: its message and key
+	let own = null;
+	let opened = null;
+	try {
+		opened = await ddnsStore.openCredential(row);
+	} catch (error) {
+		logger.warn(
+			`Dynamic DNS record ${row.id}: its credential could not be opened: ${String(error?.message).slice(0, 200)}`,
+		);
+		own = CREDENTIAL_NOT_OPENED;
+	}
+	if (opened !== null) {
+		const { fields, secrets } = opened;
+		// the addresses cleared so far were found gone at the provider: kept when a later step throws
+		const cleared = [];
+		try {
+			const done = await deleteAtProvider({
+				row,
+				provider: updater,
+				fields,
+				secrets,
+				fetch: (url, options) => providerFetch(url, { ...options, secrets }),
+				clear: async (key) => {
+					cleared.push(key);
+					await ddnsStore.saveRecord(row.id, { [key]: null });
+				},
+			});
+			({ results } = done);
+			message = done.error;
+		} catch (error) {
+			logger.warn(
+				`Dynamic DNS record ${row.id}: the delete stopped after the provider answered: ${String(error?.message).slice(0, 200)}`,
+			);
+			results = FAMILIES.filter(([, key]) => cleared.includes(key)).map(([type]) => ({ type, outcome: "gone" }));
+			own = DELETE_NOT_FINISHED;
+		}
+	}
+	const changed = own === null && message === null && results.some((one) => one.outcome === "changed");
+	if (own === null && message === null && !changed) return { kept: false, results };
+	let errorKey = "error.ddns-delete-failed";
+	let values = { message };
+	if (own !== null) ({ message, key: errorKey } = own);
+	if (changed) [message, errorKey] = [CHANGED_AT_PROVIDER, "error.ddns-delete-changed"];
+	if (errorKey !== "error.ddns-delete-failed") values = null;
+	// the old error keys go: the list shows this delete's error (the row is kept, disabled)
+	const {
+		error_i18n: _key,
+		error_values: _values,
+		note_i18n: _note,
+		...meta
+	} = (await ddnsStore.getRecord(row.id)).meta ?? {};
+	await ddnsStore.saveRecord(row.id, {
+		enabled: false,
+		state: "failed",
+		error: message,
+		failures: 0,
+		next_try_on: null,
+		meta: {
+			...meta,
+			delete_failed: changed ? "changed" : "failed",
+			error_i18n: errorKey,
+			...(values ? { error_values: values } : {}),
+		},
+	});
+	return { kept: true, results, message, key: errorKey };
 };
 
 /** Deletes a row and its history (SQLite does not run the foreign key's cascade: the history goes in code) */

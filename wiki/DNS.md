@@ -106,7 +106,9 @@ A record has a full name (`home.example.com`), a credential, a zone (taken from 
 - **Address (A, AAAA):** follows the public IP. The IP version is IPv4, IPv6 or both. IPv6 is off unless a record asks for it. An optional IPv6 suffix replaces the last 64 bits of the detected address, for a stable address of one host in the network.
 - **Alias (CNAME):** points the name at a fixed target name and follows no address. The usual pairing is one address record such as `home.example.com` plus an alias such as `*.example.com` pointing to `home.example.com`: only the address record ever changes.
 
-A wildcard name (`*.example.com`) is possible only on Cloudflare and DigitalOcean; the other providers refuse it when you save, and so do alias (CNAME) records on OVH, deSEC, Porkbun, DuckDNS and the providers below that take no credential. A record that is missing at the provider is created. On Cloudflare the proxied setting is never changed: a new record is not proxied, and an existing one keeps what it has. A name whose record set at the provider has more than one value is never touched: the record is marked Failed instead. A name that already has a record of the other type at the provider (an address where an alias is wanted, or the reverse) is saved, and its first check marks it Failed with a message that says which record is in the way; nothing is written until that record is removed or the kind is changed. Deleting a record in NPMpro leaves the DNS entry at the provider as it is.
+A wildcard name (`*.example.com`) is possible only on Cloudflare and DigitalOcean; the other providers refuse it when you save, and so do alias (CNAME) records on OVH, deSEC, Porkbun, DuckDNS and the providers below that take no credential. A record that is missing at the provider is created. On Cloudflare the proxied setting is never changed: a new record is not proxied, and an existing one keeps what it has. A name whose record set at the provider has more than one value is never touched: the record is marked Failed instead. A name that already has a record of the other type at the provider (an address where an alias is wanted, or the reverse) is saved, and its first check marks it Failed with a message that says which record is in the way; nothing is written until that record is removed or the kind is changed. Deleting a record is covered in [Deleting a record](#deleting-a-record).
+
+A save updates the record at once in the background: the list shows **Updating**, then **Up to date**, **Updated** or **Failed** with the provider's message. A new record, and one whose name, credential or zone changed, skips the [cooldown](#the-check); another saved change (record type, IP version, target, TTL, secret or enabling) is written at once too, unless the record was written within the cooldown, and then it waits for it. While Dynamic DNS is paused (a restore or a database move) or this instance's public address is not known yet, the record stays **Pending** until the next check.
 
 ### Providers
 
@@ -152,7 +154,7 @@ Each record keeps its last 50 changes: created, changed (old and new value), fai
 The state of a record is one of:
 
 - **Pending:** waiting for its first check.
-- **Updating:** shown in this browser while its **Update now** runs.
+- **Updating:** shown after a save or while **Update now** runs, until the result is known.
 - **Up to date:** the record at the provider is what it should be (with the age of the last check).
 - **Updated:** changed at the provider within the last 24 hours (with the time of the change).
 - **Failed:** the last check failed; the message says why, and the next try is shown.
@@ -167,6 +169,14 @@ Checks are paused while a backup is restored or merged or the database is moved,
 ### Who may use it
 
 Dynamic DNS uses the Certificates permission: view to see records and their history, manage to add, change, Update now, Check now and delete. A user limited to their own items sees only the records of their own credentials.
+
+### Deleting a record
+
+Delete asks whether to **also delete it at the provider**. The box is ticked when NPMpro created the record (it remembers this from this version on), and unticked when the record was already at the provider or NPMpro cannot tell (every record from before this version, and records whose types changed): tick it only if you want the record gone. NPMpro deletes only the A and AAAA values it last wrote; a record whose value changed at the provider is left there, and one that is already gone counts as deleted.
+
+Only Cloudflare, DigitalOcean, Hetzner Cloud, Gandi, OVH, deSEC and Porkbun can delete at the provider. For every other provider (DuckDNS, Namecheap or Custom HTTP, for example) the box is disabled with the reason, and so it is for alias (CNAME) records, which are never deleted at a provider.
+
+If the delete at the provider fails, the record stays, switched off, and its row shows **Failed** with the provider's error. The window and the row's menu then offer **Try again** (**Delete at the provider again** in the menu) and **Remove only NPMpro's row**. When the record at the provider holds another value, only **Remove only NPMpro's row** is offered.
 
 ## DNS records for a host
 
