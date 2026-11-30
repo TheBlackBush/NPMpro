@@ -87,6 +87,7 @@ below as its release notes.
 
 ### Changed
 
+- **CrowdSec:** the stream flood scenario of the NPMpro items bans only clients above 40 connections per second to one stream (its count drops by 40 every second, not by one), so steady stream clients such as DNS resolvers or database pools are not banned.
 - **Access lists:** a host with several access lists ends with deny all unless every list on the host ends with allow all.
 - **Access lists:** an access list whose only rule is deny all now refuses every visitor; it left the host open before.
 - **GeoIP:** installs without MaxMind credentials switch to DB-IP Lite; the active provider is credited under the traffic map and in Settings, GeoIP; the footer credits both providers.
