@@ -70,7 +70,7 @@ import EasyModal from "src/modules/easyModal";
 import { windowTitleId } from "src/modules/HostForms";
 import { CERTIFICATES, MANAGE } from "src/modules/Permissions";
 import { sectionAccent } from "src/modules/SectionAccents";
-import { showObjectSuccess } from "src/notifications";
+import { showObjectSuccess, showSuccess } from "src/notifications";
 import { ddnsErrorText } from "src/pages/Certificates/DynamicDns/errorText";
 import { sectionIcon } from "src/shell/useNavItems";
 import { showDeadHostModal } from "./DeadHostModal";
@@ -636,10 +636,15 @@ const DdnsRecordModal = EasyModal.create(({ id, prefill, visible, remove }) => {
 		const normalized = normalizeRecordName(values.name);
 		const covering = normalized.error ? null : zoneFor(normalized.name, values.credentialId, zones.match);
 		try {
-			await setRecord(
+			const saved = await setRecord(
 				ddnsRecordPayload(values, stored, covering === null, chosenProvider(values, providers, credentials)),
 			);
-			showObjectSuccess("ddns-record", "saved");
+			// the first update runs on the server after the answer: the window closes at once, the list shows it
+			if (saved?.updating === true) {
+				showSuccess(intl.formatMessage({ id: "ddns.toast.saved-updating" }, { name: saved.name }));
+			} else {
+				showObjectSuccess("ddns-record", "saved");
+			}
 			remove();
 		} catch (err) {
 			setErrorMsg(<ApiErrorContent error={err} />);

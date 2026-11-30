@@ -56,7 +56,7 @@ function RecordActions({
 					icon: RefreshCw,
 					onSelect: () => onUpdateNow?.(record.id),
 					hidden: !keys.includes("update-now"),
-					disabled: updating,
+					disabled: updating || record.updating === true,
 				},
 				{
 					key: "open-host",
@@ -110,7 +110,7 @@ function RecordActions({
 }
 
 function RecordState({ record, updating }) {
-	if (updating) {
+	if (updating || record.updating === true) {
 		return (
 			<StatusBadge tone="info" pulse>
 				<T id="ddns.state.updating" />

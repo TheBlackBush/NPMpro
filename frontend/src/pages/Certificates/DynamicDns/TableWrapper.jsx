@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { deleteDdnsRecord, removeHostDnsRecordAtProvider } from "src/api/backend";
 import { Button, ErrorAlert, HasPermission, ListPage, ListToolbar, LoadingPage } from "src/components";
 import {
@@ -33,6 +33,20 @@ export default function TableWrapper() {
 	const [updatingId, setUpdatingId] = useState(null);
 	const updateNow = useUpdateDdnsRecordNow();
 	const setRecord = useSetDdnsRecord();
+
+	// ids seen updating on the server: when the poll shows one failed, the failure is announced once
+	const seenUpdating = useRef(new Set());
+	useEffect(() => {
+		for (const record of data ?? []) {
+			if (record.updating === true) {
+				seenUpdating.current.add(record.id);
+			} else if (seenUpdating.current.delete(record.id) && recordStateOf(record, Date.now()).kind === "failed") {
+				showError(
+					ddnsErrorText(record) ?? intl.formatMessage({ id: "ddns.toast.failed" }, { name: record.name }),
+				);
+			}
+		}
+	}, [data]);
 
 	const needle = filters.q.trim().toLowerCase();
 	const displayed = (data ?? []).filter(

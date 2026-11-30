@@ -580,6 +580,7 @@
 	"ddns.toast.failed": "{name} could not be updated",
 	"ddns.toast.ok": "{name} is up to date",
 	"ddns.toast.pending": "{name} is waiting for its first check",
+	"ddns.toast.saved-updating": "{name} is saved and being updated",
 	"ddns.toast.updated": "{name} was updated",
 	"ddns.ttl": "TTL",
 	"ddns.ttl.hint": "Seconds, from the provider's minimum to 86400. Empty keeps the provider's default.",
