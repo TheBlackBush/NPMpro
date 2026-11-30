@@ -43,7 +43,7 @@ Il campo **Nomi di Dominio** suggerisce i domini delle tue credenziali DNS e i n
 
 Con la challenge DNS, la finestra suggerisce la credenziale DNS i cui domini coprono tutti i nomi e ne indica il motivo. Puoi cambiarla in qualsiasi momento e una credenziale scelta da te viene mantenuta.
 
-**Carica domini** nel campo **Domini** della finestra della credenziale elenca i domini del provider con una sola chiamata. Spunta quelli gestiti da questa credenziale; digitare un nome funziona ancora. Un dominio di un'altra credenziale non si può scegliere, e vengono mostrati al massimo 100 domini alla volta (digita parte del nome per trovare gli altri).
+**Carica domini** nel campo **Domini** della finestra della credenziale elenca i domini del provider con una sola chiamata. Spunta quelli gestiti da questa credenziale; digitare un nome funziona ancora. Un dominio di un'altra credenziale non si può scegliere, e vengono mostrati al massimo 100 domini alla volta (digita parte del nome per trovare gli altri). Il testo digitato per cercare è solo un filtro: premi Invio per aggiungerlo come nome. Un salvataggio aggiunge al massimo 100 nuovi domini; salva, poi aggiungi gli altri (i domini che la credenziale ha già non contano).
 
 **Aggiungi domini** nella scheda **Domini** chiede a quale credenziale vanno i domini e apre la finestra di quella credenziale; non esiste più una finestra separata.
 

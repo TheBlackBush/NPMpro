@@ -50,7 +50,7 @@ The **Domain Names** field suggests the domains of your DNS credentials and the 
 
 With the DNS challenge, the window suggests the DNS credential whose domains cover all the names and says why. You can change it at any time, and a credential you picked yourself is kept.
 
-**Load domains** in the **Domains** field of the credential's window lists the provider's domains in one call. Tick the ones this credential manages; typing a name still works. A domain that belongs to another credential cannot be picked, and at most 100 domains are shown at once (type part of a name to find the others).
+**Load domains** in the **Domains** field of the credential's window lists the provider's domains in one call. Tick the ones this credential manages; typing a name still works. A domain that belongs to another credential cannot be picked, and at most 100 domains are shown at once (type part of a name to find the others). Text typed to find a domain is only a filter: press Enter to add it as a name. One save adds at most 100 new domains; save, then add the rest (the domains the credential already has do not count).
 
 **Add domains** on the **Domains** tab asks which credential the domains go to and opens that credential's window; there is no separate window for it.
 

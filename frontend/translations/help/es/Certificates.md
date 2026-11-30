@@ -50,7 +50,7 @@ El campo **Nombres de Dominio** sugiere los dominios de tus credenciales DNS y l
 
 Con el desafío DNS, la ventana sugiere la credencial DNS cuyos dominios cubren todos los nombres e indica el motivo. Puedes cambiarla en cualquier momento, y una credencial elegida por ti se conserva.
 
-**Cargar dominios** en el campo **Dominios** de la ventana de la credencial lista los dominios del proveedor en una sola llamada. Marca los que gestiona esta credencial; escribir un nombre sigue funcionando. Un dominio de otra credencial no se puede elegir, y se muestran como máximo 100 dominios a la vez (escribe parte del nombre para encontrar el resto).
+**Cargar dominios** en el campo **Dominios** de la ventana de la credencial lista los dominios del proveedor en una sola llamada. Marca los que gestiona esta credencial; escribir un nombre sigue funcionando. Un dominio de otra credencial no se puede elegir, y se muestran como máximo 100 dominios a la vez (escribe parte del nombre para encontrar el resto). El texto que escribes para buscar es solo un filtro: pulsa Intro para añadirlo como nombre. Un guardado añade como máximo 100 dominios nuevos; guarda y luego añade el resto (los dominios que la credencial ya tiene no cuentan).
 
 **Añadir dominios** en la pestaña **Dominios** pregunta a qué credencial van los dominios y abre la ventana de esa credencial; ya no hay una ventana aparte.
 

@@ -41,7 +41,7 @@ Pole **Nazwy domen** podpowiada domeny Twoich danych uwierzytelniających DNS or
 
 Przy weryfikacji DNS okno podpowiada dane uwierzytelniające DNS, których domeny obejmują wszystkie nazwy, i podaje powód. Można je zmienić w dowolnej chwili, a wybrane przez Ciebie dane zostają zachowane.
 
-**Wczytaj domeny** w polu **Domeny** okna danych uwierzytelniających wyświetla domeny dostawcy jednym wywołaniem. Zaznacz te, którymi zarządzają te dane; wpisywanie nazwy nadal działa. Domeny należącej do innych danych uwierzytelniających nie można wybrać, a naraz wyświetlanych jest najwyżej 100 domen (wpisz część nazwy, aby znaleźć pozostałe).
+**Wczytaj domeny** w polu **Domeny** okna danych uwierzytelniających wyświetla domeny dostawcy jednym wywołaniem. Zaznacz te, którymi zarządzają te dane; wpisywanie nazwy nadal działa. Domeny należącej do innych danych uwierzytelniających nie można wybrać, a naraz wyświetlanych jest najwyżej 100 domen (wpisz część nazwy, aby znaleźć pozostałe). Tekst wpisany do wyszukiwania jest tylko filtrem: naciśnij Enter, aby dodać go jako nazwę. Jeden zapis dodaje najwyżej 100 nowych domen; zapisz, a potem dodaj pozostałe (domeny, które te dane już mają, się nie liczą).
 
 **Dodaj domeny** na karcie **Domeny** pyta, do których danych uwierzytelniających trafią domeny, i otwiera okno tych danych; osobnego okna już nie ma.
 
