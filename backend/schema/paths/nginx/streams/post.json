@@ -58,6 +58,30 @@
 						"forwarding_port": {
 							"$ref": "../../../components/stream-object.json#/properties/forwarding_port"
 						},
+						"npmpro_servers": {
+							"$ref": "../../../components/stream-object.json#/properties/npmpro_servers"
+						},
+						"npmpro_lb_method": {
+							"$ref": "../../../components/stream-object.json#/properties/npmpro_lb_method"
+						},
+						"npmpro_lb_hash_key": {
+							"$ref": "../../../components/stream-object.json#/properties/npmpro_lb_hash_key"
+						},
+						"npmpro_lb_weight": {
+							"$ref": "../../../components/stream-object.json#/properties/npmpro_lb_weight"
+						},
+						"npmpro_lb_max_fails": {
+							"$ref": "../../../components/stream-object.json#/properties/npmpro_lb_max_fails"
+						},
+						"npmpro_lb_fail_timeout": {
+							"$ref": "../../../components/stream-object.json#/properties/npmpro_lb_fail_timeout"
+						},
+						"npmpro_lb_backup": {
+							"$ref": "../../../components/stream-object.json#/properties/npmpro_lb_backup"
+						},
+						"npmpro_lb_down": {
+							"$ref": "../../../components/stream-object.json#/properties/npmpro_lb_down"
+						},
 						"tcp_forwarding": {
 							"$ref": "../../../components/stream-object.json#/properties/tcp_forwarding"
 						},
@@ -161,6 +185,14 @@
 								"incoming_port": "5432",
 								"forwarding_host": "10.0.0.5",
 								"forwarding_port": "5432",
+								"npmpro_servers": [],
+								"npmpro_lb_method": "round_robin",
+								"npmpro_lb_hash_key": "",
+								"npmpro_lb_weight": 1,
+								"npmpro_lb_max_fails": 1,
+								"npmpro_lb_fail_timeout": 10,
+								"npmpro_lb_backup": false,
+								"npmpro_lb_down": false,
 								"tcp_forwarding": true,
 								"udp_forwarding": false,
 								"npmpro_proxy_protocol_forwarding": 0,

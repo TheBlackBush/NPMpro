@@ -398,6 +398,61 @@ it("checks the extra servers of a proxy host and its locations", async () => {
 	}
 });
 
+it("checks the extra servers of a stream", async () => {
+	const knex = await database();
+	try {
+		const base = {
+			id: 1,
+			incoming_port: "5400",
+			forwarding_host: "db",
+			forwarding_port: "5432",
+			tcp_forwarding: 1,
+			enabled: 1,
+		};
+		const server = (values) => ({ id: 1, stream_id: 1, position: 0, host: "b", port: 5433, ...values });
+		const data = (servers, stream = {}) => ({
+			streams: { stream: [{ ...base, ...stream }], npmpro_stream_server: servers },
+		});
+		const items = [item("streams", 1)];
+		await check(knex, items, data([server({})]));
+		await assert.rejects(check(knex, items, data([server({ port: 70000 })])), refuses("npmpro_servers.port"));
+		await assert.rejects(
+			check(knex, items, data([server({})], { forwarding_port: "$server_port", incoming_port: "5400-5410" })),
+			refuses("npmpro_servers"),
+		);
+		await assert.rejects(
+			check(knex, items, data([server({ backup: 1 })], { npmpro_lb_method: "hash" })),
+			refuses("npmpro_servers"),
+		);
+		// nginx's stream module has no default port: a server without one, or a group whose first server has none
+		await assert.rejects(check(knex, items, data([server({ port: 0 })])), refuses("npmpro_servers"));
+		await assert.rejects(
+			check(knex, items, data([server({})], { forwarding_port: "" })),
+			refuses("npmpro_servers"),
+		);
+		// an administrator's value check passes a unix: server, a non-admin import is refused unless the stored stream has it
+		const unix = data([server({ host: "unix:/run/app.sock", port: 0 })]);
+		await checkItemValues({ plan: { items }, data: unix });
+		await assert.rejects(checkPageImport({ knex, plan: { items }, data: unix }), refuses("npmpro_servers"));
+		await knex("stream").insert({ id: 9, incoming_port: "5409", forwarding_host: "db" });
+		await knex("npmpro_stream_server").insert({
+			id: 1,
+			stream_id: 9,
+			position: 0,
+			host: "unix:/run/app.sock",
+			port: 0,
+		});
+		const replace = item("streams", 1, "replace", { type: "streams", id: 9 });
+		await check(knex, [replace], unix);
+		await assert.rejects(
+			check(knex, [replace], data([server({ host: "unix:/run/other.sock", port: 0 })])),
+			refuses("npmpro_servers"),
+		);
+	} finally {
+		await knex.destroy();
+	}
+});
+
 it("refuses an imported stream on a port NPMpro listens on or with a range wider than 1000 ports, for everyone", async () => {
 	const knex = await database();
 	try {

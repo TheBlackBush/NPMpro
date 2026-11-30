@@ -126,10 +126,13 @@ export const lbPayload = (values, kind = "http") => ({
 	npmproLbDown: Boolean(values.npmproLbDown),
 });
 
-/** null, "scheme", "custom" (cu_), "variable" ($ in the host) or "server-port" (stream on $server_port), as the backend */
+/**
+ * null, "scheme", "custom" (cu_), "variable" ($ in the host) or "server-port" (stream on $server_port), as the backend;
+ * the port is compared trimmed, as the request validator trims it
+ */
 export const serversBlocked = ({ scheme, host, port }, kind = "http") => {
 	if (kind === "http" && !SCHEMES.includes(scheme ?? "http")) return "scheme";
-	if (kind === "stream" && port === "$server_port") return "server-port";
+	if (kind === "stream" && String(port ?? "").trim() === "$server_port") return "server-port";
 	const text = String(host ?? "");
 	if (text.startsWith("cu_")) return "custom";
 	if (text.includes("$")) return "variable";
@@ -190,10 +193,15 @@ const optionBad = (value, { min, max }) => {
 // the host nginx connects to: a first host "app.lan/api" is app.lan; a socket or an absolute path stays
 const hostPart = (host) => (host.startsWith("/") || host.startsWith("unix") ? host : host.split("/")[0]);
 
+// whether the owner renders an upstream group: extra servers, a method or a first-server option that is not the default
+const takesGroup = (values, extras, method) =>
+	extras.length > 0 || method !== "round_robin" || Object.keys(firstServerReset(values)).length > 0;
+
 /**
  * The errors of the balancing fields, or undefined: { npmproServers: [row errors, undefined for a clean row],
- * npmproLbMethod, npmproLbHashKey, npmproLbWeight, npmproLbMaxFails, npmproLbFailTimeout }, as the backend's
- * assertServerRules but every broken field and on the field the user fixes.
+ * forwardingPort (a stream group without a first port), npmproLbMethod, npmproLbHashKey, npmproLbWeight,
+ * npmproLbMaxFails, npmproLbFailTimeout }, as the backend's assertServerRules but every broken field and on the
+ * field the user fixes.
  *
  * @param   {Object} rules   createValidations(intl)
  * @param   {Object} values  the window values: the forward fields (forwardScheme, forwardHost, forwardPort; a stream
@@ -234,12 +242,23 @@ export function serverErrors(rules, values, kind = "http") {
 			if (portBad(server.port)) rows[index].port = rules.message("error.number-range", { min: 1, max: 65535 });
 			else if (UNIX.test(host) && portText(server.port) !== "") {
 				rows[index].port = rules.message("error.upstream.server-host");
+			} else if (kind === "stream" && !UNIX.test(host) && portText(server.port) === "") {
+				// nginx's stream module has no default port
+				rows[index].port = rules.message("error.upstream.stream-port");
 			}
 			for (const option of Object.keys(RANGES)) {
 				if (optionBad(server[option], RANGES[option]))
 					rows[index][option] = rules.message("error.number-range", RANGES[option]);
 			}
 		});
+		if (
+			kind === "stream" &&
+			!UNIX.test(firstHost) &&
+			portText(firstPort) === "" &&
+			takesGroup(values, extras, method)
+		) {
+			errors.forwardingPort = rules.message("error.upstream.stream-port");
+		}
 		for (const option of Object.keys(RANGES)) {
 			if (optionBad(values[FIRST_OPTIONS[option]], RANGES[option])) {
 				errors[FIRST_OPTIONS[option]] = rules.message("error.number-range", RANGES[option]);
@@ -319,12 +338,16 @@ export const firstServerReset = (values) => {
 	return reset;
 };
 
+// what an owner that cannot take servers loses: the extra servers, the method and the first server's options
+const lbResetAll = (values) => ({
+	...((values.npmproServers ?? []).length > 0 ? { npmproServers: [] } : {}),
+	...lbResetWithoutServers(values),
+	...firstServerReset(values),
+});
+
 /** what a scheme change resets: the extra servers and the method, when the new scheme cannot take servers */
-export const lbResetByScheme = (values, scheme) => {
-	if (!serversBlocked({ scheme, host: "", port: "" }, "http")) return {};
-	return {
-		...((values.npmproServers ?? []).length > 0 ? { npmproServers: [] } : {}),
-		...lbResetWithoutServers(values),
-		...firstServerReset(values),
-	};
-};
+export const lbResetByScheme = (values, scheme) =>
+	serversBlocked({ scheme, host: "", port: "" }, "http") ? lbResetAll(values) : {};
+
+/** what a stream's forward port change resets: the same as a scheme change, for $server_port */
+export const lbResetByPort = (values, port) => (serversBlocked({ host: "", port }, "stream") ? lbResetAll(values) : {});

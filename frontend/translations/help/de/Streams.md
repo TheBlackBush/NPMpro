@@ -6,3 +6,18 @@ direkt an einen anderen Computer im Netzwerk weiterzuleiten.
 Wenn Sie Spielserver, FTP- oder SSH-Server betreiben, kann dies sehr nützlich sein.
 
 **Tags** (bis zu 10) kennzeichnen den Host; ein Klick auf einen Tag in der Liste filtert danach.
+
+### Load Balancing
+
+**Server hinzufügen** unter der Weiterleitungszeile schickt einen Stream an mehr als einen Server. Die Auswahl **Methode** erscheint ab zwei Servern:
+
+- **Round Robin**: die Server kommen reihum dran (Standard).
+- **Wenigste Verbindungen**: die nächste Verbindung geht an den Server mit den wenigsten offenen Verbindungen. Gut für langlebige Verbindungen.
+- **Hash**: dieselbe Client-Adresse landet immer beim selben Server.
+- **Zufällig (zwei Auswahlen)**: wählt zwei Server zufällig und nimmt den mit weniger Verbindungen.
+
+Jeder Server hat die Optionen **Gewicht** (ein größeres Gewicht erhält mehr Verbindungen), **Max. Fehlversuche** und **Fail-Timeout**, **Backup** (erhält nur Verbindungen, wenn die anderen Server nicht verfügbar sind) und **Down** (erhält keine Verbindungen). Backup wird bei Hash und Zufällig abgelehnt. Jeder Server braucht einen Port, auch der Weiterleitungsport (ein `unix:`-Socket hat keinen).
+
+Server werden nach fehlgeschlagenen Anfragen (max. Fehlversuche innerhalb des Fail-Timeouts) aus der Verteilung genommen und kehren nach dem Fail-Timeout zurück. NPMpro sendet keine Health-Checks.
+
+TCP und UDP funktionieren gleich; UDP verteilt pro Client-Sitzung von Datagrammen. TLS zum Upstream und das Proxy-Protokoll gelten für jeden Server gleich. Weitere Server sind bei einem Stream auf `$server_port` nicht möglich, ebenso nicht, wenn der Forward-Host ein `cu_`-Name ist oder eine Variable (`$`) enthält; beim Wechsel des Forward-Ports auf `$server_port` werden sie mit einem Hinweis entfernt. Ein eigener `cu_`-Upstream bleibt für fortgeschrittene Setups möglich (siehe Load balancing im Wiki).

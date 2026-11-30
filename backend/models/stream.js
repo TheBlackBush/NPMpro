@@ -1,6 +1,7 @@
 import { Model } from "objection";
 import Certificate from "./certificate.js";
 import HostModel from "./host-model.js";
+import { StreamServer } from "./upstream_server.js";
 import User from "./user.js";
 
 class Stream extends HostModel {
@@ -11,6 +12,8 @@ class Stream extends HostModel {
 		"npmpro_proxy_tls",
 		"npmpro_nginx_online",
 		"npmpro_mtls_verify_client_optional",
+		"npmpro_lb_backup",
+		"npmpro_lb_down",
 	];
 
 	static droppedColumns = ["is_deleted", "meta"];
@@ -41,6 +44,17 @@ class Stream extends HostModel {
 				join: {
 					from: "stream.certificate_id",
 					to: "certificate.id",
+				},
+			},
+			npmpro_servers: {
+				relation: Model.HasManyRelation,
+				modelClass: StreamServer,
+				join: {
+					from: "stream.id",
+					to: "npmpro_stream_server.stream_id",
+				},
+				modify: (qb) => {
+					qb.orderBy("npmpro_stream_server.position");
 				},
 			},
 		};

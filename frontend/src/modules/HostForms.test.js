@@ -30,6 +30,7 @@ import {
 	windowTitleId,
 } from "./HostForms.js";
 import { tabOfPath } from "./ModalTabs.js";
+import { LB_FIELDS, newServer } from "./UpstreamServers.js";
 import { createValidations } from "./ValidationRules.js";
 
 const rules = createValidations(createIntl({ locale: "en", messages: en }));
@@ -161,6 +162,10 @@ it("stream: the same errors as the Formik fields", () => {
 	const filled = { ...fresh, incomingPort: "8080", forwardingHost: "10.0.0.1" };
 	assert.deepEqual(validate(filled), {});
 	assert.deepEqual(validate({ ...filled, incomingPort: "8000-8100", forwardingPort: "$server_port" }), {});
+	// a stream group needs every port: the forward port and the extra server's
+	const portless = validate({ ...filled, npmproServers: [{ ...newServer(), host: "10.0.0.2" }] });
+	assert.deepEqual(portless.forwardingPort, "A stream server needs a port from 1 to 65535.");
+	assert.deepEqual(portless.npmproServers, [{ port: "A stream server needs a port from 1 to 65535." }]);
 	assert.deepEqual(
 		validate({ ...filled, incomingPort: "70000", forwardingPort: "0", npmproDescription: "d".repeat(256) }),
 		{
@@ -222,7 +227,7 @@ it("starts every window with complete values in the window's order", () => {
 		Object.values(stream).some((value) => value === undefined),
 		false,
 	);
-	assert.deepEqual(Object.keys(stream).slice(11, 17), [
+	assert.deepEqual(Object.keys(stream).slice(19, 25), [
 		"npmproReuseKey",
 		"npmproDnsChallenge",
 		"domainNames",
@@ -619,4 +624,65 @@ it("refuses a description over 255 characters in the redirection and 404 windows
 		});
 		assert.match(errors.npmproDescription, DESCRIPTION_LIMIT);
 	}
+});
+
+const streamBalanced = {
+	...newStream,
+	forwardingHost: "10.0.0.1",
+	forwardingPort: "8081",
+	npmproServers: [
+		{ host: "10.0.0.2", port: 8081, weight: 2, maxFails: 1, failTimeout: 10, backup: false, down: false },
+	],
+	npmproLbMethod: "hash",
+	npmproLbWeight: 3,
+};
+
+it("stream: the balancing fields have defaults, sit on the details tab and are sent as numbers", () => {
+	const empty = streamDefaults(newStream);
+	assert.deepEqual(empty.npmproServers, []);
+	assert.equal(empty.npmproLbMethod, "round_robin");
+	assert.equal(empty.npmproLbWeight, "1");
+	for (const field of LB_FIELDS) assert.ok(STREAM_TABS[0].fields.includes(field), field);
+	const values = { ...streamDefaults(streamBalanced), incomingPort: "80" };
+	assert.equal(values.npmproServers[0].weight, "2");
+	assert.equal(values.npmproLbWeight, "3");
+	const payload = streamPayload(values);
+	assert.equal(payload.npmproServers[0].weight, 2);
+	assert.equal(payload.npmproServers[0].port, 8081);
+	assert.equal(payload.npmproLbWeight, 3);
+	// the hash of a stream is the client address, whatever the form holds
+	assert.equal(payload.npmproLbMethod, "hash");
+	assert.equal(payload.npmproLbHashKey, "$remote_addr");
+	assert.equal(streamPayload({ ...values, npmproLbMethod: "least_conn", npmproLbHashKey: "x" }).npmproLbHashKey, "");
+});
+
+it("stream: a non-admin clone drops the unix: and $ servers", () => {
+	const data = {
+		...streamBalanced,
+		npmproServers: [
+			{ ...streamBalanced.npmproServers[0], host: "unix:/run/x.sock", port: 0 },
+			{ ...streamBalanced.npmproServers[0], host: "a$b" },
+			streamBalanced.npmproServers[0],
+		],
+	};
+	const hosts = (options) => streamDefaults(data, options).npmproServers.map((server) => server.host);
+	assert.deepEqual(hosts({ isClone: true, isAdmin: false }), ["10.0.0.2"]);
+	assert.deepEqual(hosts({ isClone: true, isAdmin: true }), ["unix:/run/x.sock", "a$b", "10.0.0.2"]);
+	assert.deepEqual(hosts({ isClone: false, isAdmin: false }), ["unix:/run/x.sock", "a$b", "10.0.0.2"]);
+});
+
+it("stream: the server rules (duplicate, $server_port, an empty port counts as no port)", () => {
+	const validate = streamValidate(rules);
+	const filled = { ...streamDefaults(streamBalanced), incomingPort: "80" };
+	assert.deepEqual(validate(filled), {});
+	const same = { ...filled, npmproServers: [{ ...filled.npmproServers[0], host: "10.0.0.1", port: "8081" }] };
+	assert.deepEqual(validate(same).npmproServers[0].host, "Two servers have the same host and port: 10.0.0.1:8081.");
+	// a first port that is empty or not a number compares as 0, in the backend too
+	const noPort = { ...same, forwardingPort: "" };
+	assert.equal(validate(noPort).npmproServers, undefined);
+	const bothNoPort = { ...noPort, npmproServers: [{ ...same.npmproServers[0], port: "" }] };
+	assert.equal(validate(bothNoPort).npmproServers[0].host, "Two servers have the same host and port: 10.0.0.1.");
+	const variable = { ...filled, forwardingPort: "$server_port" };
+	assert.equal(validate(variable).npmproServers[0].host, rules.message("error.upstream.server-port-variable"));
+	assert.equal(validate({ ...variable, npmproServers: [], npmproLbMethod: "round_robin" }).npmproServers, undefined);
 });

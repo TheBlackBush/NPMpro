@@ -33,6 +33,7 @@ const WRITES = new Set(["add", "replace"]);
 const LOCATION_TABLE = "npmpro_location";
 const HOST_SERVER_TABLE = "npmpro_proxy_host_server";
 const LOCATION_SERVER_TABLE = "npmpro_location_server";
+const STREAM_SERVER_TABLE = "npmpro_stream_server";
 const DOMAIN_SOURCES = new Set(["typed", "fetched"]);
 // the host types, the key of their config guard rules, the schema their API create and update use and their forward
 // target field
@@ -201,34 +202,42 @@ const locationsOf = (typeId, row, data) =>
 		: [];
 
 // the extra server rows of one owner in their order, as the API's npmpro_servers
-const serversOf = (data, table, column, ownerId) =>
-	(data.proxy_hosts?.[table] ?? [])
+const serversOf = (rows, column, ownerId) =>
+	(rows ?? [])
 		.filter((server) => String(server[column]) === String(ownerId))
 		.sort((a, b) => Number(a.position) - Number(b.position));
 
 // the proxy host and each location with its extra server rows, as the API payload holds them
 const withServers = (data, row, locations) => ({
-	host: { ...row, npmpro_servers: serversOf(data, HOST_SERVER_TABLE, "proxy_host_id", row.id) },
+	host: { ...row, npmpro_servers: serversOf(data.proxy_hosts?.[HOST_SERVER_TABLE], "proxy_host_id", row.id) },
 	locations: locations.map((location) => ({
 		...location,
-		npmpro_servers: serversOf(data, LOCATION_SERVER_TABLE, "location_id", location.id),
+		npmpro_servers: serversOf(data.proxy_hosts?.[LOCATION_SERVER_TABLE], "location_id", location.id),
 	})),
 });
 
+// a stream with its extra server rows, as the API payload holds them
+const streamWithServers = (data, row) => ({
+	...row,
+	npmpro_servers: serversOf(data.streams?.[STREAM_SERVER_TABLE], "stream_id", row.id),
+});
+
 // the server rows pass the server schema, and the group of each owner the rules the API applies
+const checkOwnerServers = (owner, field, kind) => {
+	for (const server of owner.npmpro_servers) checkSchema(serverSchema, server, { prefix: "npmpro_servers." });
+	const copy = { ...owner, npmpro_servers: owner.npmpro_servers.map((server) => ({ ...server })) };
+	try {
+		cleanLbFields(copy, kind);
+		assertServerRules(copy, kind);
+	} catch (error) {
+		if (error instanceof FieldError) throw error;
+		throw new FieldError(field);
+	}
+};
+
 const checkServers = (data, row, locations) => {
 	const owners = withServers(data, row, locations);
-	const checkOwner = (owner, field) => {
-		for (const server of owner.npmpro_servers) checkSchema(serverSchema, server, { prefix: "npmpro_servers." });
-		const copy = { ...owner, npmpro_servers: owner.npmpro_servers.map((server) => ({ ...server })) };
-		try {
-			cleanLbFields(copy, "http");
-			assertServerRules(copy, "http");
-		} catch (error) {
-			if (error instanceof FieldError) throw error;
-			throw new FieldError(field);
-		}
-	};
+	const checkOwner = (owner, field) => checkOwnerServers(owner, field, "http");
 	checkOwner(owners.host, "npmpro_servers");
 	for (const [index, location] of owners.locations.entries()) {
 		checkOwner(location, `locations[${index}].npmpro_servers`);
@@ -289,7 +298,10 @@ const checkRowValues = ({ typeId, row, data }) => {
 			throw new FieldError("locations");
 		}
 		if (typeId === "proxy_hosts") checkServers(data, row, locations);
-		if (typeId === "streams") checkStreamPort(row);
+		if (typeId === "streams") {
+			checkStreamPort(row);
+			checkOwnerServers(streamWithServers(data, row), "npmpro_servers", "stream");
+		}
 		return;
 	}
 	checkSchema(LINKED[typeId], row);
@@ -351,6 +363,13 @@ const checkRowAdminOnly = ({ typeId, row, data, stored }) => {
 		}
 	}
 	if (typeId === "proxy_hosts") checkServersPlain(data, row, stored);
+	if (typeId === "streams") {
+		try {
+			assertServersPlain(false, streamWithServers(data, row).npmpro_servers, stored?.npmpro_servers);
+		} catch {
+			throw new FieldError("npmpro_servers");
+		}
+	}
 };
 
 // extra servers with a $ or unix: host are for administrators, unless the replaced host or location has that host
@@ -387,6 +406,9 @@ const storedRow = async (knex, item) => {
 				.where({ location_id: location.id })
 				.orderBy("position");
 		}
+	}
+	if (row && item.type === "streams") {
+		row.npmpro_servers = await knex(STREAM_SERVER_TABLE).where({ stream_id: item.target.id }).orderBy("position");
 	}
 	return row;
 };

@@ -396,7 +396,11 @@ const TYPES = {
 	},
 	redirection_hosts: { tables: [{ table: "redirection_host" }], files: NO_FILES, secrets: NO_SECRETS },
 	dead_hosts: { tables: [{ table: "dead_host" }], files: NO_FILES, secrets: NO_SECRETS },
-	streams: { tables: [{ table: "stream" }], files: NO_FILES, secrets: NO_SECRETS },
+	streams: {
+		tables: [{ table: "stream" }, { table: "npmpro_stream_server" }],
+		files: NO_FILES,
+		secrets: NO_SECRETS,
+	},
 	certificates: {
 		// certificate first: its count is the type's count
 		tables: [{ table: "certificate" }, { table: "npmpro_acme_account" }],

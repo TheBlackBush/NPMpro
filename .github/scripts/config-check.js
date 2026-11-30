@@ -415,6 +415,54 @@ const hosts = [
 			udp_forwarding: false,
 		},
 	],
+	[
+		"streams",
+		"stream TCP with three servers and least connections",
+		{
+			incoming_port: "9601",
+			forwarding_host: "127.0.0.1",
+			forwarding_port: "8080",
+			tcp_forwarding: true,
+			udp_forwarding: false,
+			npmpro_lb_method: "least_conn",
+			npmpro_servers: [
+				{ host: "127.0.0.2", port: 8080, weight: 2 },
+				{ host: "localhost", port: 8082, backup: true },
+				{ host: "127.0.0.4", port: 8083, max_fails: 3, fail_timeout: 30 },
+				{ host: "127.0.0.5", port: 8084, down: true },
+				{ host: "[::1]", port: 8085 },
+			],
+		},
+	],
+	[
+		"streams",
+		"stream UDP with hash on the client",
+		{
+			incoming_port: "9602",
+			forwarding_host: "127.0.0.1",
+			forwarding_port: "5300",
+			tcp_forwarding: false,
+			udp_forwarding: true,
+			npmpro_lb_method: "hash",
+			npmpro_servers: [{ host: "127.0.0.2", port: 5300 }],
+		},
+	],
+	[
+		"streams",
+		"stream TCP and UDP with random two",
+		{
+			incoming_port: "9603",
+			forwarding_host: "127.0.0.1",
+			forwarding_port: "8080",
+			tcp_forwarding: true,
+			udp_forwarding: true,
+			npmpro_lb_method: "random_two",
+			npmpro_servers: [
+				{ host: "127.0.0.2", port: 8080 },
+				{ host: "127.0.0.3", port: 8080 },
+			],
+		},
+	],
 ];
 
 const failures = [];
