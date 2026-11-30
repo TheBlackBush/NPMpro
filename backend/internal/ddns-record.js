@@ -956,6 +956,7 @@ const clearRecordStates = async (id) => {
 	}
 };
 
+const DELETE_NOT_FINISHED = "The delete did not finish: try again";
 const CREDENTIAL_NOT_OPENED = "The DNS credential of this record could not be opened";
 
 /**
@@ -992,23 +993,40 @@ const deleteAtProviderLocked = async (row, updater) => {
 	if (!wrote) return { kept: false, results: [] };
 	let results = [];
 	let message = null;
+	let opened = null;
 	try {
-		const { fields, secrets } = await ddnsStore.openCredential(row);
-		const done = await deleteAtProvider({
-			row,
-			provider: updater,
-			fields,
-			secrets,
-			fetch: (url, options) => providerFetch(url, { ...options, secrets }),
-			clear: (key) => ddnsStore.saveRecord(row.id, { [key]: null }),
-		});
-		({ results } = done);
-		message = done.error;
+		opened = await ddnsStore.openCredential(row);
 	} catch (error) {
 		logger.warn(
 			`Dynamic DNS record ${row.id}: its credential could not be opened: ${String(error?.message).slice(0, 200)}`,
 		);
 		message = CREDENTIAL_NOT_OPENED;
+	}
+	if (opened !== null) {
+		const { fields, secrets } = opened;
+		// the addresses cleared so far were found gone at the provider: kept when a later step throws
+		const cleared = [];
+		try {
+			const done = await deleteAtProvider({
+				row,
+				provider: updater,
+				fields,
+				secrets,
+				fetch: (url, options) => providerFetch(url, { ...options, secrets }),
+				clear: async (key) => {
+					cleared.push(key);
+					await ddnsStore.saveRecord(row.id, { [key]: null });
+				},
+			});
+			({ results } = done);
+			message = done.error;
+		} catch (error) {
+			logger.warn(
+				`Dynamic DNS record ${row.id}: the delete stopped after the provider answered: ${String(error?.message).slice(0, 200)}`,
+			);
+			results = FAMILIES.filter(([, key]) => cleared.includes(key)).map(([type]) => ({ type, outcome: "gone" }));
+			message = DELETE_NOT_FINISHED;
+		}
 	}
 	const changed = message === null && results.some((one) => one.outcome === "changed");
 	if (message === null && !changed) return { kept: false, results };

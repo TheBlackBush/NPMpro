@@ -13,11 +13,13 @@ const ZONE_LOOKUP = /^\/client\/v4\/zones\?name=/u;
 const RECORD_LOOKUP = /^\/client\/v4\/zones\/zone1\/dns_records\?/u;
 const json = { headers: { "content-type": "application/json" } };
 const SLOW_MS = 150;
-const LOCK_WAIT_MS = 40;
+const SETTLE_MS = 100;
 
 let api;
 let admin;
 let firstUpdates;
+let recordLock;
+let ddnsStore;
 let credentials = 0;
 let shared = null;
 const calls = [];
@@ -63,6 +65,7 @@ before(async () => {
 		env: { DDNS_IPV4_SERVICES: "https://ip1.test https://ip2.test", DDNS_COOLDOWN: "10m" },
 	});
 	({ firstUpdates } = await import("../internal/ddns.js"));
+	({ recordLock, ddnsStore } = await import("../internal/ddns-record.js"));
 	admin = await api.admin();
 	api.outside.dns.set("ip1.test", "198.51.100.50");
 	api.outside.dns.set("ip2.test", "198.51.100.51");
@@ -302,7 +305,8 @@ it("waits for a running update of the record and never lets the engine rewrite a
 	cloudflare.remote.A = OTHER_IP;
 	calls.length = 0;
 	const update = admin.post(`${RECORDS}/${record.id}/update`);
-	await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS));
+	// the engine holds the record lock once it reads the record at the provider
+	await until(() => calls.includes("GET A"));
 	const [deleted, updated] = await Promise.all([del(record.id), update]);
 	assert.equal(updated.status, 200, updated.text);
 	assert.equal(deleted.status, 200, deleted.text);
@@ -326,4 +330,41 @@ it("answers 400 for a value that is not true or false, and 403 for a view-only u
 	assert.equal(refused.status, 403, refused.text);
 	assert.deepEqual(calls, []);
 	assert.notEqual(await rowOf(record.id), undefined);
+});
+
+it("judges the row the lock sees: a row that became an alias while the delete waited is refused, calling nothing", async () => {
+	const record = await ready();
+	let sent;
+	await recordLock(record.id, async () => {
+		sent = del(record.id);
+		await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+		await api.db("npmpro_ddns_record").where({ id: record.id }).update({ kind: "alias", target: "lb.example.net" });
+	});
+	const refused = await sent;
+	assert.equal(refused.status, 400, refused.text);
+	assert.equal(refused.body.error.message_i18n, "error.ddns-delete-alias");
+	assert.deepEqual(calls, []);
+	assert.equal((await rowOf(record.id)).last_ipv4, PUBLIC_IP);
+});
+
+it("keeps the results and the row, disabled, when saving a cleared address fails after the provider deleted it", async () => {
+	const record = await ready();
+	const save = ddnsStore.saveRecord;
+	ddnsStore.saveRecord = (id, patch) =>
+		"last_ipv4" in patch && patch.last_ipv4 === null ? Promise.reject(new Error("disk full")) : save(id, patch);
+	let failed;
+	try {
+		failed = await del(record.id);
+	} finally {
+		ddnsStore.saveRecord = save;
+	}
+	assert.equal(failed.status, 400, failed.text);
+	assert.equal(failed.body.error.message_i18n, "error.ddns-delete-failed");
+	assert.equal(failed.body.error.message.includes("credential"), false);
+	assert.deepEqual(calls, ["GET A", "DELETE A"]);
+	const kept = await read(record.id);
+	assert.equal(kept.enabled, false);
+	assert.equal(kept.state, "failed");
+	const [entry] = await audits("delete-failed");
+	assert.deepEqual(JSON.parse(entry.meta).at_provider.results, [{ type: "A", outcome: "gone" }]);
 });
