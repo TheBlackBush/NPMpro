@@ -126,10 +126,13 @@ export const lbPayload = (values, kind = "http") => ({
 	npmproLbDown: Boolean(values.npmproLbDown),
 });
 
-/** null, "scheme", "custom" (cu_), "variable" ($ in the host) or "server-port" (stream on $server_port), as the backend */
+/**
+ * null, "scheme", "custom" (cu_), "variable" ($ in the host) or "server-port" (stream on $server_port), as the backend;
+ * the port is compared trimmed, as the request validator trims it
+ */
 export const serversBlocked = ({ scheme, host, port }, kind = "http") => {
 	if (kind === "http" && !SCHEMES.includes(scheme ?? "http")) return "scheme";
-	if (kind === "stream" && port === "$server_port") return "server-port";
+	if (kind === "stream" && String(port ?? "").trim() === "$server_port") return "server-port";
 	const text = String(host ?? "");
 	if (text.startsWith("cu_")) return "custom";
 	if (text.includes("$")) return "variable";
