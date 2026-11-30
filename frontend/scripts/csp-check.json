@@ -406,6 +406,19 @@
 			]
 		},
 		{
+			"name": "ddns delete question",
+			"route": "/certificates/dynamic-dns",
+			"steps": [
+				{ "seedDdnsRecord": true },
+				{ "reload": true },
+				{ "click": "role=button[name='Actions for flow-csp.flow-csp-ddns.example'] >> visible=true" },
+				{ "click": "role=menuitem[name='Delete']" },
+				{ "waitFor": "[role=alertdialog]" },
+				{ "press": "Escape" },
+				{ "gone": "[role=alertdialog]" }
+			]
+		},
+		{
 			"name": "dns credential load domains",
 			"route": "/certificates/dns-credentials",
 			"steps": [
