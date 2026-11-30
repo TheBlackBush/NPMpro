@@ -9,4 +9,7 @@ const PROXY_HOST_EXPAND = [
 ];
 const PROXY_HOST_GRAPH = `[${PROXY_HOST_EXPAND.join(",")}]`;
 
-export { PROXY_HOST_EXPAND, PROXY_HOST_GRAPH };
+// A stream is fetched with its certificate and the extra servers of its group.
+const STREAM_GRAPH = "[certificate,npmpro_servers]";
+
+export { PROXY_HOST_EXPAND, PROXY_HOST_GRAPH, STREAM_GRAPH };

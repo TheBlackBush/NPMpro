@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { rm } from "node:fs/promises";
+import path from "node:path";
 import { after, before, it } from "node:test";
 import { startApi } from "./support/api.js";
 import { addCertificate, countRows, created, fileExists, listDir, readConfig } from "./support/hosts.js";
@@ -1207,7 +1209,7 @@ it("renders the whole server group of a UDP stream with hash on the client", asy
 
 it("renders the whole server group of a stream with random two", async () => {
 	const { stream, group } = await streamGroup({
-		incoming_port: "9812",
+		incoming_port: "9815",
 		forwarding_host: "10.0.7.5",
 		forwarding_port: "80",
 		npmpro_lb_method: "random_two",
@@ -1486,4 +1488,28 @@ it("renders an admin's unix server without resolve", async () => {
 	});
 	const group = upstreamOf(await configOf(host), `upstream_${host.id}`);
 	assert.match(group, UNIX_SERVER);
+});
+
+it("a full regeneration writes the whole server group of a stream", async () => {
+	const { stream, group } = await streamGroup({
+		incoming_port: "9820",
+		forwarding_host: "10.0.7.5",
+		forwarding_port: "80",
+		npmpro_servers: [{ host: "10.0.7.6", port: 80 }],
+	});
+	assert.match(group, /server 10\.0\.7\.6:80 resolve;/u);
+	const file = `data/nginx/stream/${stream.id}.conf`;
+	await rm(path.join(ctx.api.root, file));
+	const { loadEnabledHosts, regenerateAllHostsNow } = await import("../internal/regenerate.js");
+	await regenerateAllHostsNow(await loadEnabledHosts());
+	const config = await read(file);
+	assert.match(config, new RegExp(`upstream stream_upstream_${stream.id} \\{`, "u"));
+	assert.match(config, /server 10\.0\.7\.6:80 resolve;/u);
+});
+
+it("fetches the servers of a stream for the runtime settings re-render like the ones of a proxy host", async () => {
+	const { HOST_TYPES } = await import("../internal/runtime-hosts.js");
+	const graphOf = (type) => HOST_TYPES.find(([, name]) => name === type)[2];
+	assert.match(graphOf("stream"), /npmpro_servers/u);
+	assert.match(graphOf("proxy_host"), /npmpro_servers/u);
 });
