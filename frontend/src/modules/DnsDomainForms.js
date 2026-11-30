@@ -3,7 +3,8 @@
 
 import { decodePunycode, isValidAceLabel, toAscii } from "./Punycode.js";
 
-// the most names one save takes, typed and ticked together (the API's limit)
+// the most names one save adds to a credential, typed and ticked together (the API's limit); the names the credential
+// already holds do not count
 export const MAX_NAMES = 100;
 const MAX_NAME = 253;
 const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/u;
@@ -80,8 +81,9 @@ export function takenNames(names, { credentialId, ownerUserId, domains }) {
 }
 
 /**
- * The rule of a DnsDomainNamesField: at most MAX_NAMES entries, every entry a DNS domain, none on another credential of the owner. A stored
- * entry (the names the credential already holds) is never refused, as the backend keeps it on a save.
+ * The rule of a DnsDomainNamesField: at most MAX_NAMES new entries (the names the credential already holds do not
+ * count), every entry a DNS domain, none on another credential of the owner. A stored entry (the names the credential
+ * already holds) is never refused, as the backend keeps it on a save.
  *
  * @param   {Object}   rules     createValidations(intl)
  * @param   {Map}      taken     takenNames(...)
@@ -91,8 +93,9 @@ export function takenNames(names, { credentialId, ownerUserId, domains }) {
 export const dnsDomainNamesRule =
 	(rules, taken, stored = []) =>
 	(values) => {
-		if ((values?.length ?? 0) > MAX_NAMES) return rules.message("dns-domains.limit", { count: MAX_NAMES });
 		const kept = new Set(stored);
+		const added = (values ?? []).filter((entry) => !(kept.has(entry) || kept.has(normalizeDnsDomain(entry).name)));
+		if (added.length > MAX_NAMES) return rules.message("dns-domains.added-limit", { count: MAX_NAMES });
 		for (const entry of values ?? []) {
 			const { error } = kept.has(entry) ? {} : normalizeDnsDomain(entry);
 			if (error) return rules.message(error, { domain: entry });

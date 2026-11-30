@@ -55,9 +55,12 @@ export function toPayload(values, id, provider, fetched = new Set()) {
 	};
 }
 
+// the most domains a Test sends (the route's limit): it reads a record at the first of them its zone page lists
+export const MAX_TEST_DOMAINS = 100;
+
 /**
  * The body of Test and Load domains: provider and fields | ini, the id of a saved credential (a blank secret means
- * the stored one), the domains for Test
+ * the stored one), the first MAX_TEST_DOMAINS domains for Test
  *
  * @param   {Object} values
  * @param   {string|number} id
@@ -70,7 +73,7 @@ export function valuesBody(values, id, provider, { domains = false } = {}) {
 		...(id === "new" ? {} : { id }),
 		provider: values.provider,
 		...valueFields(values, provider),
-		...(domains ? { domains: values.domains } : {}),
+		...(domains ? { domains: (values.domains ?? []).slice(0, MAX_TEST_DOMAINS) } : {}),
 	};
 }
 
