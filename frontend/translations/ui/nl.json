@@ -722,6 +722,7 @@
 	"dns-domains.fetch.other": "op {credential}",
 	"dns-domains.fetch.truncated": "De provider heeft meer dan 1000 domeinen; de eerste 1000 worden getoond.",
 	"dns-domains.gone": "Dit domein bestaat niet meer. Het is mogelijk verwijderd.",
+	"dns-domains.limit": "Maximaal {count} domeinen per inloggegevens.",
 	"dns-domains.load": "Domeinen laden",
 	"dns-domains.load.hint": "Domeinen laden toont de domeinen van de provider in dit veld. Vink de domeinen aan die deze inloggegevens beheren.",
 	"dns-domains.load.loading": "Domeinen van de provider laden",

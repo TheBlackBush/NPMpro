@@ -651,7 +651,7 @@ async function fetchDomains({ admin }) {
 		if ((await zoneList(page).getByRole("option").count()) !== 100)
 			throw new Error(`the long list has ${await zoneList(page).getByRole("option").count()} rows`);
 		await page.getByText("50 more domains are not shown", { exact: false }).waitFor();
-		// 101 names (one stored, one ticked, 99 typed in one go): the save is refused and the window stays open
+		// 101 names (one stored, one ticked, 99 typed in one go): the window refuses the save itself, no request
 		await zoneOption(page, "flow-z000.example").click();
 		const many = Array.from({ length: 99 }, (_, i) => `flow-m${String(i).padStart(2, "0")}.example`);
 		await ZONES_DIALOG(page).locator("#dnsDomains").fill(many.join(","));
@@ -662,11 +662,9 @@ async function fetchDomains({ admin }) {
 		if (count !== 101) throw new Error(`the field holds ${count} names`);
 		const before = saves.length;
 		await ZONES_DIALOG(page).getByRole("button", { name: "Save", exact: true }).click();
-		await ZONES_DIALOG(page).getByText("must NOT have more than 100 items", { exact: false }).first().waitFor();
-		if (saves.length !== before + 1) throw new Error("the save of 101 names was not sent once");
+		await ZONES_DIALOG(page).getByText("At most 100 domains per credential.", { exact: true }).waitFor();
+		if (saves.length !== before) throw new Error("a request was sent for 101 names");
 		if (!(await ZONES_DIALOG(page).isVisible())) throw new Error("the window closed on a refused save");
-		if ((await api("GET", "/nginx/dns-domains")).some((row) => row.name.startsWith("flow-m")))
-			throw new Error("a name of the refused save was stored");
 		await cancel(true);
 
 		// 6. an empty list

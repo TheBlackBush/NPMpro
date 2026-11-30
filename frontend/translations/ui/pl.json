@@ -722,6 +722,7 @@
 	"dns-domains.fetch.other": "na {credential}",
 	"dns-domains.fetch.truncated": "Dostawca ma ponad 1000 domen; wyświetlono pierwsze 1000.",
 	"dns-domains.gone": "Ta domena już nie istnieje. Mogła zostać usunięta.",
+	"dns-domains.limit": "Maksymalnie {count} domen na jedne dane dostępowe.",
 	"dns-domains.load": "Wczytaj domeny",
 	"dns-domains.load.hint": "Wczytaj domeny wyświetla domeny dostawcy w tym polu. Zaznacz te, którymi zarządzają te dane uwierzytelniające.",
 	"dns-domains.load.loading": "Wczytywanie domen dostawcy",

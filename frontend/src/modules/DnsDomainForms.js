@@ -3,6 +3,8 @@
 
 import { decodePunycode, isValidAceLabel, toAscii } from "./Punycode.js";
 
+// the most names one save takes, typed and ticked together (the API's limit)
+export const MAX_NAMES = 100;
 const MAX_NAME = 253;
 const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/u;
 const TRAILING_DOT = /\.$/u;
@@ -78,7 +80,7 @@ export function takenNames(names, { credentialId, ownerUserId, domains }) {
 }
 
 /**
- * The rule of a DnsDomainNamesField: every entry a DNS domain, none on another credential of the owner. A stored
+ * The rule of a DnsDomainNamesField: at most MAX_NAMES entries, every entry a DNS domain, none on another credential of the owner. A stored
  * entry (the names the credential already holds) is never refused, as the backend keeps it on a save.
  *
  * @param   {Object}   rules     createValidations(intl)
@@ -89,6 +91,7 @@ export function takenNames(names, { credentialId, ownerUserId, domains }) {
 export const dnsDomainNamesRule =
 	(rules, taken, stored = []) =>
 	(values) => {
+		if ((values?.length ?? 0) > MAX_NAMES) return rules.message("dns-domains.limit", { count: MAX_NAMES });
 		const kept = new Set(stored);
 		for (const entry of values ?? []) {
 			const { error } = kept.has(entry) ? {} : normalizeDnsDomain(entry);

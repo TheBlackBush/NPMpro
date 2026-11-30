@@ -722,6 +722,7 @@
 	"dns-domains.fetch.other": "bei {credential}",
 	"dns-domains.fetch.truncated": "Der Anbieter hat mehr als 1000 Domains; die ersten 1000 werden aufgelistet.",
 	"dns-domains.gone": "Diese Domain existiert nicht mehr. Möglicherweise wurde sie gelöscht.",
+	"dns-domains.limit": "Höchstens {count} Domains pro Zugangsdaten-Eintrag.",
 	"dns-domains.load": "Domains laden",
 	"dns-domains.load.hint": "Domains laden listet die Domains des Anbieters in diesem Feld auf. Haken Sie die an, die diese Zugangsdaten verwalten.",
 	"dns-domains.load.loading": "Domains des Anbieters werden geladen",
