@@ -2,7 +2,8 @@ import { useWatch } from "react-hook-form";
 import {
 	DirectoryField,
 	DomainNamesField,
-	HostDnsCard,
+	HostDnsSummary,
+	HostDnsTab,
 	ModalTabs,
 	NginxConfigField,
 	PageChoiceField,
@@ -38,7 +39,9 @@ function DeadHostFields({ isAdmin, hostId }) {
 				<ReadOnlyFields>
 					<DomainNamesField {...domainNamesOptions({ certificateId, npmproDnsChallenge })} />
 				</ReadOnlyFields>
-				<HostDnsCard type="dead" hostId={hostId} />
+				<div className="mb-3">
+					<HostDnsSummary type="dead" hostId={hostId} />
+				</div>
 				<ReadOnlyFields>
 					<TextField
 						name="npmproDescription"
@@ -63,6 +66,9 @@ function DeadHostFields({ isAdmin, hostId }) {
 						/>
 					</PageLines>
 				</ReadOnlyFields>
+			</TabPane>
+			<TabPane id="dns" selfReadOnly>
+				<HostDnsTab type="dead" hostId={hostId} />
 			</TabPane>
 			<TabPane id="tls">
 				<SSLCertificateField label="ssl-certificate" allowNew />
