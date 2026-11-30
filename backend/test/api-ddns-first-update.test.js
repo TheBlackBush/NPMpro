@@ -212,3 +212,39 @@ it("a rename writes at once inside the cooldown, a TTL change waits for it, enab
 	assert.equal((await finished(record.id)).state, "ok");
 	assert.equal(cloudflare.patches.length, 1);
 });
+
+it("a change of the credential or of the zone sets the marker and writes without the cooldown", async () => {
+	const first = await makeCredential();
+	const second = await makeCredential();
+	const record = await add({ name: "move.example.com", dns_credential_id: first.id });
+	await finished(record.id);
+	await api
+		.db("npmpro_ddns_record")
+		.where({ id: record.id })
+		.update({ last_changed_on: new Date(Date.now() - 60_000) });
+	cloudflare.posts.length = 0;
+	const moved = await admin.put(`${RECORDS}/${record.id}`, { dns_credential_id: second.id, zone: "example.com" });
+	assert.equal(moved.status, 200, moved.text);
+	assert.equal(moved.body.origin, null);
+	assert.equal(moved.body.updating, true);
+	assert.equal((await finished(record.id)).origin, "created");
+	assert.equal(cloudflare.posts.length, 1);
+
+	const bare = await admin.post("/nginx/dns-credentials", {
+		name: "Bare credential",
+		provider: "cloudflare",
+		fields: [{ key: "dns_cloudflare_api_token", value: TOKEN }],
+	});
+	const zoned = await add({ name: "a.b.example.org", dns_credential_id: bare.body.id, zone: "example.org" });
+	await finished(zoned.id);
+	await api
+		.db("npmpro_ddns_record")
+		.where({ id: zoned.id })
+		.update({ last_changed_on: new Date(Date.now() - 60_000) });
+	cloudflare.posts.length = 0;
+	const rezoned = await admin.put(`${RECORDS}/${zoned.id}`, { zone: "b.example.org" });
+	assert.equal(rezoned.status, 200, rezoned.text);
+	assert.equal(rezoned.body.origin, null);
+	assert.equal((await finished(zoned.id)).origin, "created");
+	assert.equal(cloudflare.posts.length, 1);
+});
