@@ -42,7 +42,27 @@ describe("deleteChoice", () => {
 			});
 		}
 		assert.equal(deleteChoice(base, cloudflare).values.types, "a");
-		assert.equal(deleteChoice({ ...base, originOn: undefined }, cloudflare).values.date, null);
+	});
+	it("uses a text without the date for a created record that has none", () => {
+		for (const originOn of [undefined, null]) {
+			assert.deepEqual(
+				deleteChoice({ kind: "address", origin: "created", ipVersion: "ipv6", originOn }, cloudflare),
+				{
+					offered: true,
+					ticked: true,
+					textId: "ddns.delete.created-undated",
+					values: { types: "aaaa", provider: "Cloudflare" },
+				},
+			);
+		}
+	});
+	it("offers nothing while the providers load", () => {
+		assert.deepEqual(deleteChoice({ kind: "address", origin: "created" }, undefined, true), {
+			offered: false,
+			ticked: false,
+			textId: "ddns.delete.loading",
+			values: {},
+		});
 	});
 	it("leaves the box unticked for an adopted record and an unknown creator", () => {
 		for (const origin of ["adopted", null, undefined]) {

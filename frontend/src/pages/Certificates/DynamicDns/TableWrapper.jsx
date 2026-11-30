@@ -4,7 +4,6 @@ import { deleteDdnsRecord, removeHostDnsRecordAtProvider } from "src/api/backend
 import { Button, ErrorAlert, HasPermission, ListPage, ListToolbar, LoadingPage } from "src/components";
 import {
 	DDNS_KEYS,
-	useDdnsProviders,
 	useDdnsRecords,
 	useListFilters,
 	usePaging,
@@ -38,7 +37,6 @@ export default function TableWrapper() {
 	const { filters, setFilter, clear } = useListFilters();
 	const { isFetching, isPending, isError, error, data } = useDdnsRecords(DDNS_RECORD_LIST_EXPAND);
 	const [updatingId, setUpdatingId] = useState(null);
-	const { data: providers } = useDdnsProviders();
 	const updateNow = useUpdateDdnsRecordNow();
 	const setRecord = useSetDdnsRecord();
 
@@ -213,7 +211,7 @@ export default function TableWrapper() {
 					onDelete={(id) => {
 						const record = data?.find((item) => item.id === id);
 						if (!record) return;
-						showDdnsDeleteModal({ record, provider: providers?.find((p) => p.id === record.provider) });
+						showDdnsDeleteModal({ record });
 					}}
 				/>
 			)}
