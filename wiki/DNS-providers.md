@@ -7,7 +7,7 @@ certificate, wildcards included); the other columns are what NPMpro adds on top.
 |---|---|---|
 | DNS challenge | 86 of 90 (4 deprecated plugins no longer install) | certbot proves the domain through the provider's DNS with a saved [DNS credential](DNS#dns-challenge) |
 | Credential form | 19 | the credential has labelled fields (secrets hidden); the others take the plugin's INI text as its documentation shows it |
-| Fetch domains | 13 | the Add domains window lists the provider's zones to tick ([Domains from the provider](DNS#domains-from-the-provider)); for the others type the domains |
+| Fetch domains | 13 | Load domains in the credential window lists the provider's zones to tick ([Domains from the provider](DNS#domains-from-the-provider)); for the others type the domains |
 | Test | 13 | the **Test** button of a saved credential reads one page of the zone list and, where the provider can read records, one record, and says whether the key works ([Test a credential](DNS#test-a-credential)) |
 | Cleanup | 7 | **Clean up challenge records** lists and deletes leftover `_acme-challenge` TXT records ([Leftover challenge records](DNS#leftover-challenge-records)) |
 | Dynamic DNS | 8, and 3 presets | NPMpro keeps an address record (A/AAAA) at the public IP, or an alias (CNAME) pointing at a name ([Dynamic DNS](DNS#dynamic-dns)); wildcard records (`*.example.com`) only on Cloudflare and DigitalOcean. Namecheap, No-IP and Dynu are presets with their own account details (no DNS credential), and Custom HTTP (administrators only) calls a URL you set; these keep an address record only |

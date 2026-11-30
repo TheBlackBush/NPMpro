@@ -19,7 +19,7 @@ What NPMpro offers, grouped by topic. Each group links to the page that explains
 
 ## DNS
 - DNS domains: each saved DNS credential knows the domains (zones) it manages, in the Domains tab of Certificates & DNS and in the credential window ([Domains](DNS#domains))
-- Fetch domains: for Cloudflare, DigitalOcean, Hetzner Cloud, Gandi, OVH, PowerDNS, Linode, Vultr, deSEC, bunny.net, Porkbun, IONOS and GoDaddy credentials the Add domains window lists the provider's zones to tick ([Domains from the provider](DNS#domains-from-the-provider))
+- Fetch domains: for Cloudflare, DigitalOcean, Hetzner Cloud, Gandi, OVH, PowerDNS, Linode, Vultr, deSEC, bunny.net, Porkbun, IONOS and GoDaddy credentials Load domains in the credential window lists the provider's zones to tick ([Domains from the provider](DNS#domains-from-the-provider))
 - suggestions while you type: Domain Names fields offer names under your domains and the names your hosts and certificates use, and the DNS challenge suggests the credential whose domains cover the names ([Suggestions while you type](DNS#suggestions-while-you-type), [DNS challenge](DNS#dns-challenge))
 - dynamic DNS: the Dynamic DNS tab of Certificates & DNS keeps records that point a name at the public IP of this instance, so a connection with a changing address stays reachable ([Dynamic DNS](DNS#dynamic-dns))
 - dynamic DNS records: address records (A, AAAA; IPv4, IPv6 or both, with an optional IPv6 suffix for one host) and alias records (CNAME), for example one address record plus a wildcard alias `*.example.com` pointing at it; wildcard names on Cloudflare and DigitalOcean
