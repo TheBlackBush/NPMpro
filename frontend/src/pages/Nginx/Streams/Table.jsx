@@ -14,6 +14,7 @@ import {
 import { appColumnHelper as columnHelper } from "src/components/Table/useAppTable";
 import { Badge } from "src/components/ui/badge";
 import { intl, T } from "src/locale";
+import { moreServersLabel } from "src/modules/Forward";
 import { STREAMS } from "src/modules/Permissions";
 
 const ROW = {
@@ -77,9 +78,29 @@ export function useColumns() {
 			}),
 			columnHelper.accessor(streamDestination, {
 				id: "destination",
-				meta: { mobile: "summary", summaryText: streamDestination },
+				meta: {
+					mobile: "summary",
+					summaryText: (row) => {
+						const more = moreServersLabel(row);
+						return more ? `${streamDestination(row)} ${more.text}` : streamDestination(row);
+					},
+				},
 				header: intl.formatMessage({ id: "column.destination" }),
-				cell: (info) => <BreakableHost value={info.getValue()} />,
+				cell: (info) => {
+					const more = moreServersLabel(info.row.original);
+					if (!more) return <BreakableHost value={info.getValue()} />;
+					const moreText = intl.formatMessage({ id: "upstream.more-servers" }, { count: more.count });
+					// "+2" is read as its words ("2 more servers")
+					return (
+						<>
+							<BreakableHost value={info.getValue()} />
+							<Badge variant="secondary" className="ms-2" title={moreText}>
+								<span aria-hidden="true">{more.text}</span>
+								<span className="sr-only">{moreText}</span>
+							</Badge>
+						</>
+					);
+				},
 			}),
 			columnHelper.accessor((row) => streamProtocols(row).join(" "), {
 				id: "protocol",

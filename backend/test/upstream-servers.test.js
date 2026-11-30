@@ -208,6 +208,34 @@ describe("assertServerRules", () => {
 			);
 		}
 	});
+	it("needs a port on every stream server of a group that is not a socket (HTTP keeps 0 for none)", () => {
+		for (const port of [0, undefined]) {
+			assert.throws(
+				rules(stream({ npmpro_servers: [{ host: "b.lan", port }] }), "stream"),
+				refusal("error.upstream.stream-port"),
+			);
+		}
+		for (const owner of [
+			stream({ forwarding_port: "", npmpro_servers: [srv("b.lan", 81)] }),
+			stream({ forwarding_port: "", npmpro_lb_method: "least_conn" }),
+			stream({ forwarding_port: "", npmpro_lb_weight: 2 }),
+		]) {
+			assert.throws(rules(owner, "stream"), refusal("error.upstream.stream-port"));
+		}
+		assert.doesNotThrow(rules(stream({ forwarding_port: "" }), "stream"));
+		assert.doesNotThrow(rules(stream({ npmpro_servers: [srv("unix:/run/b.sock", 0)] }), "stream"));
+		assert.doesNotThrow(
+			rules(
+				stream({
+					forwarding_host: "unix:/run/a.sock",
+					forwarding_port: "",
+					npmpro_servers: [srv("b.lan", 81)],
+				}),
+				"stream",
+			),
+		);
+		assert.doesNotThrow(rules(host({ forward_port: 0, npmpro_servers: [srv("b.lan", 0)] }), "http"));
+	});
 	it("checks the method and the hash key", () => {
 		assert.throws(rules(stream({ npmpro_lb_method: "ip_hash" }), "stream"), refusal("error.upstream.method"));
 		assert.throws(rules(host({ npmpro_lb_method: "hash" }), "http"), refusal("error.upstream.hash-key-required"));

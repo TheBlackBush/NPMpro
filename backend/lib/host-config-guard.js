@@ -270,6 +270,7 @@ const assertHostConfig = (access, hostType, data, stored) => {
 	if (hostType === "stream") {
 		assertForwardHostPlain(isAdmin, data, stored, "forwarding_host");
 		assertNoUnixSocket(isAdmin, data, stored, "forwarding_host");
+		assertServersPlain(isAdmin, data.npmpro_servers, stored?.npmpro_servers);
 	}
 };
 

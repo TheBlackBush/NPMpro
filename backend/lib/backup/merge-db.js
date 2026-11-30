@@ -29,6 +29,9 @@ const LINK_TABLE = "npmpro_proxy_host_access_list";
 const LOCATION_TABLE = "npmpro_location";
 const HOST_SERVER_TABLE = "npmpro_proxy_host_server";
 const LOCATION_SERVER_TABLE = "npmpro_location_server";
+const STREAM_SERVER_TABLE = "npmpro_stream_server";
+// the host types with balancing columns and server rows
+const HAS_BALANCING = new Set(["proxy_hosts", "streams"]);
 const ROW_ACTIONS = {
 	users: new Set(["add", "replace", "existing", "skip"]),
 	link: new Set(["add", "existing", "skip"]),
@@ -373,6 +376,14 @@ const mergeTypes = async ({
 			await inserter.insert(LINK_TABLE, [...links.values()]);
 		};
 
+		const writeStreamServers = async (item, hostId) => {
+			for (const server of (prepared.streams[STREAM_SERVER_TABLE] ?? []).filter(
+				(other) => key(other.stream_id) === key(item.id),
+			)) {
+				await inserter.insertWithNewId(STREAM_SERVER_TABLE, { ...server, stream_id: hostId });
+			}
+		};
+
 		const writeHost = async (item) => {
 			if (item.action === "skip") return;
 			const { table } = ITEM_TYPES[item.type];
@@ -394,7 +405,7 @@ const mergeTypes = async ({
 				if (target) row.owner_user_id = target.owner_user_id;
 				// a backup made before load balancing has no balancing columns: the defaults go under it, as its servers
 				// are deleted below
-				await updateRow(table, hostId, item.type === "proxy_hosts" ? { ...LB_DEFAULTS, ...row } : row);
+				await updateRow(table, hostId, HAS_BALANCING.has(item.type) ? { ...LB_DEFAULTS, ...row } : row);
 				if (item.type === "proxy_hosts") {
 					await trx(LINK_TABLE).where({ proxy_host_id: hostId }).del();
 					await trx(LOCATION_SERVER_TABLE)
@@ -403,9 +414,11 @@ const mergeTypes = async ({
 					await trx(HOST_SERVER_TABLE).where({ proxy_host_id: hostId }).del();
 					await trx(LOCATION_TABLE).where({ proxy_host_id: hostId }).del();
 				}
+				if (item.type === "streams") await trx(STREAM_SERVER_TABLE).where({ stream_id: hostId }).del();
 			}
 			maps[table].set(key(item.id), hostId);
 			if (item.type === "proxy_hosts") await writeProxyChildren(item, hostId);
+			if (item.type === "streams") await writeStreamServers(item, hostId);
 			count(item.type);
 		};
 

@@ -9,6 +9,14 @@
 		"incoming_port",
 		"forwarding_host",
 		"forwarding_port",
+		"npmpro_servers",
+		"npmpro_lb_method",
+		"npmpro_lb_hash_key",
+		"npmpro_lb_weight",
+		"npmpro_lb_max_fails",
+		"npmpro_lb_fail_timeout",
+		"npmpro_lb_backup",
+		"npmpro_lb_down",
 		"tcp_forwarding",
 		"udp_forwarding",
 		"npmpro_proxy_protocol_forwarding",
@@ -59,7 +67,74 @@
 			"maxLength": 12,
 			"default": "",
 			"example": 80,
-			"description": "Port of the upstream server. `$server_port` forwards to the port the visitor connected to (the way to forward a range). Empty leaves the port out of the upstream address."
+			"description": "Port of the upstream server. `$server_port` forwards to the port the visitor connected to (the way to forward a range). Empty leaves the port out of the upstream address; a stream with extra servers, a balancing method or first-server options needs a port here unless the host is a `unix:` socket."
+		},
+		"npmpro_servers": {
+			"type": "array",
+			"maxItems": 31,
+			"items": {
+				"$ref": "./upstream-server-object.json"
+			},
+			"default": [],
+			"description": "The extra servers of the upstream group, in order, after the first one in forwarding_host and forwarding_port. Each port is a whole number from 1 to 65535 (0 for a `unix:` socket): nginx has no default port for a stream server. Omitted on update: the stored ones stay. Not for a stream on $server_port or a cu_ host."
+		},
+		"npmpro_lb_method": {
+			"type": "string",
+			"enum": [
+				"round_robin",
+				"least_conn",
+				"hash",
+				"random_two"
+			],
+			"default": "round_robin",
+			"example": "round_robin",
+			"description": "How the connections are shared: `round_robin` by weight, `least_conn` to the server with the fewest active connections, `hash` by the client address, `random_two` picks two at random and takes the one with fewer connections. `hash` and `random_two` take no backup server."
+		},
+		"npmpro_lb_hash_key": {
+			"type": "string",
+			"enum": [
+				"",
+				"$remote_addr"
+			],
+			"default": "",
+			"example": "",
+			"description": "Set by NPMpro: $remote_addr for the hash method, empty otherwise."
+		},
+		"npmpro_lb_weight": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 100,
+			"default": 1,
+			"example": 1,
+			"description": "The first server's own share of the connections (nginx weight), 1 to 100."
+		},
+		"npmpro_lb_max_fails": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 100,
+			"default": 1,
+			"example": 1,
+			"description": "The first server's own failed attempts within fail_timeout after which it is taken out for fail_timeout; 0 turns the accounting off. Passive only: NPMpro sends no health probes."
+		},
+		"npmpro_lb_fail_timeout": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 3600,
+			"default": 10,
+			"example": 10,
+			"description": "The first server's own fail timeout in seconds: the window for max_fails and how long it stays out."
+		},
+		"npmpro_lb_backup": {
+			"type": "boolean",
+			"default": false,
+			"example": false,
+			"description": "The first server's own backup flag: it gets connections only when every other server is unavailable. Not with the hash or random_two methods."
+		},
+		"npmpro_lb_down": {
+			"type": "boolean",
+			"default": false,
+			"example": false,
+			"description": "The first server's own down flag: marked unavailable, it gets no connections."
 		},
 		"tcp_forwarding": {
 			"type": "boolean",

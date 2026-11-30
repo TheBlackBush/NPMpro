@@ -82,6 +82,19 @@ const sqlite = async () => {
 			t.integer("port").notNull().defaultTo(0);
 		});
 	}
+	await knex.schema.createTable("stream", (t) => {
+		t.increments("id");
+		t.integer("owner_user_id").notNull().defaultTo(1);
+		t.string("incoming_port").notNull().defaultTo("");
+		t.string("npmpro_lb_method").notNull().defaultTo("round_robin");
+	});
+	await knex.schema.createTable("npmpro_stream_server", (t) => {
+		t.increments("id");
+		t.integer("stream_id").notNull();
+		t.integer("position").notNull();
+		t.string("host").notNull();
+		t.integer("port").notNull().defaultTo(0);
+	});
 	await knex.schema.createTable("npmpro_proxy_host_access_list", (t) => {
 		t.integer("proxy_host_id").notNull();
 		t.integer("location_id").notNull().defaultTo(0);
@@ -223,6 +236,42 @@ it("restores the extra servers of hosts and locations, and a backup from before 
 	await replaceTypes({ knex, data: older, types: ["proxy_hosts"], adminUserId: 1, box, now: NOW });
 	assert.equal((await knex("npmpro_proxy_host_server")).length, 0);
 	assert.equal((await knex("npmpro_location_server")).length, 0);
+	await knex.destroy();
+});
+
+it("restores the extra servers of streams, and a backup from before them leaves none", async () => {
+	const knex = await sqlite();
+	await knex("stream").insert({ id: 1, incoming_port: "5000" });
+	await knex("npmpro_stream_server").insert({ id: 1, stream_id: 1, position: 0, host: "old", port: 80 });
+	const stream = (extra = {}) => ({ id: 5, owner_user_id: 1, incoming_port: "5001", ...extra });
+	const data = {
+		streams: {
+			stream: [stream({ npmpro_lb_method: "least_conn" })],
+			npmpro_stream_server: [
+				{ id: 3, stream_id: 5, position: 0, host: "a", port: 81 },
+				{ id: 4, stream_id: 5, position: 1, host: "b", port: 82 },
+			],
+		},
+	};
+	await replaceTypes({ knex, data, types: ["streams"], adminUserId: 1, box, now: NOW });
+	assert.deepEqual(
+		(await knex("npmpro_stream_server").orderBy("position")).map((row) => [row.stream_id, row.host, row.port]),
+		[
+			[5, "a", 81],
+			[5, "b", 82],
+		],
+	);
+	assert.equal((await knex("stream").where({ id: 5 }).first()).npmpro_lb_method, "least_conn");
+	// a backup made before the table: no servers afterwards
+	const older = { streams: { stream: [stream()] } };
+	const stage = await mkdtemp(path.join(os.tmpdir(), "npmpro-restore-db-"));
+	await mkdir(path.join(stage, "data"));
+	await writeFile(path.join(stage, "data", "streams.json"), JSON.stringify(older.streams));
+	const loaded = await loadStageData(stage, ["streams"]);
+	await rm(stage, { recursive: true });
+	assert.deepEqual(loaded.streams.npmpro_stream_server, []);
+	await replaceTypes({ knex, data: loaded, types: ["streams"], adminUserId: 1, box, now: NOW });
+	assert.equal((await knex("npmpro_stream_server")).length, 0);
 	await knex.destroy();
 });
 
@@ -552,7 +601,9 @@ it("loads the stage data of the chosen types and refuses tables of another type"
 	await mkdir(path.join(stageDir, "data"));
 	await writeFile(path.join(stageDir, "data", "streams.json"), JSON.stringify({ stream: [{ id: 1 }] }));
 	await writeFile(path.join(stageDir, "data", "dead_hosts.json"), JSON.stringify({ user: [{ id: 1 }] }));
-	assert.deepEqual(await loadStageData(stageDir, ["streams", "custom_nginx"]), { streams: { stream: [{ id: 1 }] } });
+	assert.deepEqual(await loadStageData(stageDir, ["streams", "custom_nginx"]), {
+		streams: { stream: [{ id: 1 }], npmpro_stream_server: [] },
+	});
 	await assert.rejects(loadStageData(stageDir, ["dead_hosts"]), (error) => error.code === "invalid-archive");
 	await assert.rejects(loadStageData(stageDir, ["redirection_hosts"]), (error) => error.code === "invalid-archive");
 	await rm(stageDir, { recursive: true });

@@ -133,6 +133,73 @@ it("a replaced proxy host keeps only the servers of the backup", async () => {
 	}
 });
 
+const streamServer = (id, streamId, position, name) => ({ id, stream_id: streamId, position, host: name, port: 82 });
+const streamRow = (id, port, extra = {}) => ({
+	id,
+	owner_user_id: 1,
+	incoming_port: port,
+	enabled: 1,
+	tcp_forwarding: 1,
+	meta: {},
+	...extra,
+});
+
+it("adds the extra servers of a stream under its new id", async () => {
+	const knex = await open();
+	try {
+		await knex("stream").insert({ id: 1, incoming_port: "5000" });
+		await knex("npmpro_stream_server").insert(streamServer(1, 1, 0, "kept"));
+		const data = {
+			streams: {
+				stream: [streamRow(1, "5001")],
+				npmpro_stream_server: [
+					streamServer(1, 1, 0, "s1"),
+					streamServer(2, 1, 1, "s2"),
+					streamServer(3, 99, 0, "orphan"),
+				],
+			},
+		};
+		const { result } = await merge(knex, { data, types: ["streams"] });
+		const newId = result.maps.stream.get("1");
+		assert.notEqual(newId, 1);
+		assert.deepEqual(await serverRows(knex, "npmpro_stream_server", "stream_id"), [
+			{ stream_id: 1, position: 0, host: "kept" },
+			{ stream_id: newId, position: 0, host: "s1" },
+			{ stream_id: newId, position: 1, host: "s2" },
+		]);
+	} finally {
+		await knex.destroy();
+	}
+});
+
+it("a replaced stream keeps only the servers of the backup, and one from an older backup takes the balancing defaults", async () => {
+	const knex = await open();
+	try {
+		await knex("stream").insert({
+			id: 7,
+			incoming_port: "5007",
+			npmpro_lb_method: "least_conn",
+			npmpro_lb_weight: 4,
+		});
+		await knex("npmpro_stream_server").insert(streamServer(1, 7, 0, "old"));
+		const replaced = {
+			streams: { stream: [streamRow(1, "5007")], npmpro_stream_server: [streamServer(1, 1, 0, "new")] },
+		};
+		await merge(knex, { data: replaced, types: ["streams"], choices: { "streams:1": "replace" } });
+		assert.deepEqual(await serverRows(knex, "npmpro_stream_server", "stream_id"), [
+			{ stream_id: 7, position: 0, host: "new" },
+		]);
+		// a backup made before load balancing: no balancing columns and no server table
+		const older = { streams: { stream: [streamRow(1, "5007")] } };
+		await merge(knex, { data: older, types: ["streams"], choices: { "streams:1": "replace" } });
+		const row = await knex("stream").where({ id: 7 }).first("npmpro_lb_method", "npmpro_lb_weight");
+		assert.deepEqual(row, { npmpro_lb_method: "round_robin", npmpro_lb_weight: 1 });
+		assert.equal((await knex("npmpro_stream_server").where({ stream_id: 7 })).length, 0);
+	} finally {
+		await knex.destroy();
+	}
+});
+
 it("a host replaced from a backup without the balancing columns takes their defaults, as do its locations", async () => {
 	const knex = await open();
 	try {
