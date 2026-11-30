@@ -10,11 +10,13 @@ import {
 	groupsOf,
 	isEmptyValue,
 	LINE_ENTRIES,
+	listPool,
 	orderKeys,
 	partitionEntries,
 	removeLast,
 	splitEntries,
 	tabStep,
+	toggleValue,
 } from "./Combobox.js";
 import { domainSuggestions } from "./DomainSuggestions.js";
 
@@ -228,4 +230,35 @@ it("tabStep commits typed text with a commitRef and keeps refused text; without 
 	assert.equal(tabStep({ ...base, text: "" }), "keep");
 	assert.equal(tabStep({ ...base, locked: true, text: "a.test" }), "keep");
 	assert.equal(tabStep({ ...base, commits: false, text: "a.test" }), "clear");
+});
+
+describe("listPool and toggleValue (checklist)", () => {
+	const options = [{ value: "a.test" }, { value: "b.test" }, { value: "c.test" }];
+	const getValue = (option) => option.value;
+	it("hides the chosen options without checklist", () => {
+		assert.deepEqual(listPool(options, ["b.test"], getValue).map(getValue), ["a.test", "c.test"]);
+		assert.deepEqual(listPool(options, ["b.test"], getValue, false).map(getValue), ["a.test", "c.test"]);
+		assert.equal("checked" in listPool(options, [], getValue)[0], false);
+	});
+	it("keeps every option under checklist and marks the chosen ones", () => {
+		const pool = listPool(options, ["b.test"], getValue, true);
+		assert.deepEqual(pool.map(getValue), ["a.test", "b.test", "c.test"]);
+		assert.deepEqual(
+			pool.map((option) => option.checked),
+			[false, true, false],
+		);
+		assert.equal(options[1].checked, undefined);
+	});
+	it("compares values as strings", () => {
+		const pool = listPool([{ value: 1 }, { value: 2 }], ["2"], getValue, true);
+		assert.deepEqual(
+			pool.map((option) => option.checked),
+			[false, true],
+		);
+	});
+	it("toggleValue removes a chosen value and adds another at the end, keeping the order of the others", () => {
+		assert.deepEqual(toggleValue(["a", "b", "c"], "b"), ["a", "c"]);
+		assert.deepEqual(toggleValue(["a", "c"], "b"), ["a", "c", "b"]);
+		assert.deepEqual(toggleValue([], "a"), ["a"]);
+	});
 });

@@ -248,3 +248,30 @@ export function tabStep({ commits, text, creatable, locked, isValidNew }) {
 	const done = commitTyped({ text, creatable, locked, isValidNew });
 	return done?.value === undefined ? "keep" : { value: done.value };
 }
+
+/**
+ * The options a multiple list shows: without checklist the ones not yet chosen (today's rule), with checklist all of
+ * them, each with checked
+ *
+ * @param   {Object[]} options
+ * @param   {Array}    values
+ * @param   {Function} getValue   (option) => its value
+ * @param   {boolean}  [checklist]
+ * @returns {Object[]}            the options, with checked: boolean under checklist
+ */
+export function listPool(options, values, getValue, checklist = false) {
+	const chosen = new Set(values.map(String));
+	if (!checklist) return options.filter((option) => !chosen.has(String(getValue(option))));
+	return options.map((option) => ({ ...option, checked: chosen.has(String(getValue(option))) }));
+}
+
+/**
+ * Checklist: the value after a pick, the option removed when it was chosen, added otherwise
+ *
+ * @param   {Array} values
+ * @param   {*}     picked
+ * @returns {Array}
+ */
+export function toggleValue(values, picked) {
+	return values.includes(picked) ? values.filter((value) => value !== picked) : [...values, picked];
+}

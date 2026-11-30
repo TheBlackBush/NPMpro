@@ -1,7 +1,8 @@
+import { CheckIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { CommandEmpty, CommandGroup, CommandItem, CommandList } from "src/components/ui/command";
 import { intl } from "src/locale";
-import { canCreate, exactFirst, filterOptions, groupsOf, orderKeys } from "src/modules/Combobox";
+import { canCreate, exactFirst, filterOptions, groupsOf, listPool, orderKeys } from "src/modules/Combobox";
 
 // the cmdk value of the "Add ..." item; option items are "o:" and their value
 export const CREATE_KEY = "create:";
@@ -46,10 +47,10 @@ export function listFor({
 	createText,
 	filter = true,
 	createFirst = false,
+	checklist = false,
 }) {
-	const chosen = new Set(values.map(String));
-	// a multiple field does not offer what it already holds
-	const pool = multiple ? options.filter((option) => !chosen.has(String(getOptionValue(option)))) : options;
+	// a multiple field does not offer what it already holds, except as a checklist (ticked rows that stay listed)
+	const pool = multiple ? listPool(options, values, getOptionValue, checklist) : options;
 	const trimmed = query.trim();
 	const labels = values.map((value) => labelOf(value, options, getOptionLabel, getOptionValue));
 	const offer =
@@ -92,6 +93,7 @@ export function ComboboxItems({
 	onPick,
 	onCreate,
 	createFirst = false,
+	checklist = false,
 }) {
 	const createItem = list.createLabel ? (
 		<CommandItem value={CREATE_KEY} onSelect={onCreate}>
@@ -105,9 +107,18 @@ export function ComboboxItems({
 				key={key}
 				value={key}
 				disabled={Boolean(option.disabled)}
-				data-checked={key === selectedKey}
+				data-checked={checklist ? undefined : key === selectedKey}
+				aria-checked={checklist ? Boolean(option.checked) : undefined}
 				onSelect={() => onPick(option)}
 			>
+				{checklist ? (
+					<span
+						data-checked={option.checked ? "" : undefined}
+						className="flex size-4 shrink-0 items-center justify-center rounded-sm border border-input data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground"
+					>
+						{option.checked ? <CheckIcon className="size-3" aria-hidden="true" /> : null}
+					</span>
+				) : null}
 				<div className="min-w-0 flex-1">{renderOption ? renderOption(option) : getOptionLabel(option)}</div>
 			</CommandItem>
 		);
