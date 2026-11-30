@@ -7,7 +7,7 @@
 # The items are part of this file, so nothing else is downloaded; cscli installs the hub items they need.
 set -eu
 
-ITEMS_COMMIT="39fa787"
+ITEMS_COMMIT="46fbcff"
 CONF="${CROWDSEC_CONFIG_DIR:-/etc/crowdsec}"
 CONF="${CONF%/}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
@@ -414,7 +414,7 @@ description: "Detect clients that open too many connections to an NPMpro stream"
 filter: "evt.Meta.log_type == 'npmpro_stream-log'"
 groupby: "evt.Meta.source_ip + '/' + (evt.Meta.stream_id not in ['', '-'] ? evt.Meta.stream_id : evt.Meta.target_port)"
 capacity: 40
-leakspeed: "1s"
+leakspeed: "25ms"
 blackhole: 1m
 labels:
   service: tcp
