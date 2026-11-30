@@ -183,7 +183,7 @@ const LIST_SETTLE = "[cmdk-group-heading]";
 
 const chipsOf = (dialog) =>
 	dialog
-		.locator("[data-slot=combobox-chips] [data-window-start-skip]")
+		.locator("[data-slot=combobox-chips] [data-slot=badge]")
 		.evaluateAll((list) => list.map((el) => el.textContent.trim()));
 
 const optionNamed = (page, text) => page.getByRole("option").filter({ hasText: text });
@@ -464,9 +464,21 @@ const stubZones = (page) =>
 	);
 
 const ZONES_DIALOG = credentialWindow;
-const zoneList = (page) => page.getByRole("listbox").last();
+// no request to the provider may come: the wait for one is expected to run out
+const noLoad = async (page, what) => {
+	const came = await page
+		.waitForRequest((request) => request.url().includes("/dns-credentials/provider-domains"), { timeout: 1500 })
+		.then(
+			() => true,
+			() => false,
+		);
+	if (came) throw new Error(`${what} asked the provider for domains`);
+};
+const ZONE_NAME = /^flow-[fz]\d/u;
+// the list of zones (not the provider list that may still be closing)
+const zoneList = (page) => page.getByRole("listbox").filter({ has: page.getByRole("option", { name: ZONE_NAME }) });
 const zoneOption = (page, name) => zoneList(page).getByRole("option", { name: new RegExp(`^${name}`, "u") });
-const zoneChips = (page) => ZONES_DIALOG(page).locator("[data-slot=combobox-chips] [data-window-start-skip]");
+const zoneChips = (page) => ZONES_DIALOG(page).locator("[data-slot=combobox-chips] [data-slot=badge]");
 const chipTexts = (page) => zoneChips(page).evaluateAll((list) => list.map((el) => el.textContent.trim()));
 
 async function fetchDomains({ admin }) {
@@ -525,6 +537,7 @@ async function fetchDomains({ admin }) {
 		// request holds the credential's id and no secret
 		await openAddDomains(page, "flow-fetch-cf");
 		await zoneOption(page, "flow-f1.example").waitFor();
+		await noLoad(page, "the settled window (a second load)");
 		if (loads.length !== 1) throw new Error(`the window made ${loads.length} loads`);
 		const first = loads[0];
 		if (first.id !== cf.id) throw new Error(`the load body has no id: ${JSON.stringify(first)}`);
@@ -533,6 +546,16 @@ async function fetchDomains({ admin }) {
 		await page.keyboard.press("Escape");
 		await cancel();
 
+		// Edit of a saved Cloudflare credential does not load on open
+		loads.length = 0;
+		await page.goto("/certificates/dns-credentials");
+		await rowAction(page, "flow-fetch-cf", "Edit");
+		await windowTitled(page, "Edit DNS credential");
+		await noLoad(page, "Edit");
+		if (loads.length !== 0) throw new Error("Edit loaded the provider's domains");
+		await cancel();
+		await page.goto("/certificates/domains");
+
 		// 3. a new Cloudflare credential (the lost-click trap: Name and token are filled before Load domains): the list
 		// has three rows, the zone on another credential is disabled and says where; ticking keeps the list open
 		loads.length = 0;
@@ -540,6 +563,7 @@ async function fetchDomains({ admin }) {
 		await page.getByRole("option", { name: "New credential", exact: true }).click();
 		await windowTitled(page, "Add DNS credential");
 		await page.waitForFunction(() => document.activeElement?.id === "dnsCredentialName");
+		await noLoad(page, "New credential");
 		const dialog = ZONES_DIALOG(page);
 		await dialog.locator("#dnsCredentialName").fill("flow-fetch-new");
 		await dialog.locator("#dnsCredentialProvider").click();
@@ -552,6 +576,11 @@ async function fetchDomains({ admin }) {
 		if (!((await zoneOption(page, "flow-f3.example").getAttribute("aria-disabled")) === "true"))
 			throw new Error("a zone on another credential can be ticked");
 		await zoneList(page).getByText("on flow-elsewhere", { exact: true }).waitFor();
+		// a click on it ticks nothing
+		await zoneOption(page, "flow-f3.example").click({ force: true });
+		await settled(page);
+		if ((await chipTexts(page)).length !== 0)
+			throw new Error(`the zone on another credential was ticked: ${JSON.stringify(await chipTexts(page))}`);
 		const body = loads.at(-1);
 		if (
 			body.id !== undefined ||
@@ -622,8 +651,23 @@ async function fetchDomains({ admin }) {
 		if ((await zoneList(page).getByRole("option").count()) !== 100)
 			throw new Error(`the long list has ${await zoneList(page).getByRole("option").count()} rows`);
 		await page.getByText("50 more domains are not shown", { exact: false }).waitFor();
+		// 101 names (one stored, one ticked, 99 typed in one go): the save is refused and the window stays open
+		await zoneOption(page, "flow-z000.example").click();
+		const many = Array.from({ length: 99 }, (_, i) => `flow-m${String(i).padStart(2, "0")}.example`);
+		await ZONES_DIALOG(page).locator("#dnsDomains").fill(many.join(","));
+		await ZONES_DIALOG(page).locator("#dnsDomains").press("Enter");
 		await page.keyboard.press("Escape");
-		await cancel();
+		await settled(page);
+		const count = (await chipTexts(page)).length;
+		if (count !== 101) throw new Error(`the field holds ${count} names`);
+		const before = saves.length;
+		await ZONES_DIALOG(page).getByRole("button", { name: "Save", exact: true }).click();
+		await ZONES_DIALOG(page).getByText("must NOT have more than 100 items", { exact: false }).first().waitFor();
+		if (saves.length !== before + 1) throw new Error("the save of 101 names was not sent once");
+		if (!(await ZONES_DIALOG(page).isVisible())) throw new Error("the window closed on a refused save");
+		if ((await api("GET", "/nginx/dns-domains")).some((row) => row.name.startsWith("flow-m")))
+			throw new Error("a name of the refused save was stored");
+		await cancel(true);
 
 		// 6. an empty list
 		answer = { status: 200, body: ZONES_EMPTY };
@@ -782,7 +826,14 @@ async function checkCredentials({ admin, browser, base, viewerPassword }) {
 			return route.fulfill({
 				status: 200,
 				contentType: "application/json",
-				body: JSON.stringify({ supported: true, state: "works", needs: null, message: null, zones_seen: 3 }),
+				body: JSON.stringify({
+					supported: true,
+					state: "works",
+					needs: null,
+					message: null,
+					zones_seen: 3,
+					checked_on: new Date().toISOString(),
+				}),
 			});
 		});
 		try {
@@ -801,6 +852,22 @@ async function checkCredentials({ admin, browser, base, viewerPassword }) {
 				throw new Error(`the Test body: ${JSON.stringify(tests)}`);
 			await fresh.locator("input[id^=dnsCredentialField-]").first().fill("flow-new-token-2");
 			await fresh.getByText("Reading works.", { exact: false }).waitFor({ state: "detached" });
+			// a provider change clears a result too
+			await fresh.getByRole("button", { name: "Test", exact: true }).click();
+			await fresh.getByText("Reading works.", { exact: false }).waitFor();
+			await fresh.locator("#dnsCredentialProvider").click();
+			await page.getByRole("option", { name: "Porkbun", exact: true }).click();
+			await fresh.getByText("Reading works.", { exact: false }).waitFor({ state: "detached" });
+			// and so do the INI choice and an INI edit
+			await fresh.locator("#dnsCredentialProvider").click();
+			await page.getByRole("option", { name: "Cloudflare", exact: true }).click();
+			await fresh.getByText("INI text", { exact: true }).click();
+			await fresh.locator("#dnsCredentialIni").fill("dns_cloudflare_api_token=flow-ini-token");
+			await fresh.getByRole("button", { name: "Test", exact: true }).click();
+			await fresh.getByText("Reading works.", { exact: false }).waitFor();
+			await fresh.locator("#dnsCredentialIni").fill("dns_cloudflare_api_token=flow-ini-token-2");
+			await fresh.getByText("Reading works.", { exact: false }).waitFor({ state: "detached" });
+			await fresh.getByText("Fields", { exact: true }).click();
 			await fresh.locator("#dnsCredentialProvider").click();
 			await page.getByRole("option", { name: "Namecheap", exact: true }).click();
 			const none = fresh.getByRole("button", { name: "Test", exact: true });

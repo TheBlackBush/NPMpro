@@ -90,14 +90,6 @@ const chooseCredential = async (page, name) => {
 async function dynamicDns({ admin, browser, base }) {
 	const { page, api, errors } = admin;
 	let managerId;
-	// no real provider is called: a stub answers anything that would reach the provider routes of the API
-	await page.route("**/api/nginx/dns-credentials/*/provider-domains", (route) =>
-		route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({ supported: true, truncated: false, zones: [] }),
-		}),
-	);
 	try {
 		await requireLockedServices(api);
 		await api(
@@ -307,7 +299,6 @@ async function dynamicDns({ admin, browser, base }) {
 		if (errors.length > 0) throw new Error(`page error: ${errors[0]}`);
 	} finally {
 		if (managerId !== undefined) await api("DELETE", `/users/${managerId}`).catch(() => undefined);
-		await page.unroute("**/api/nginx/dns-credentials/*/provider-domains").catch(() => undefined);
 		await cleanUp(api);
 	}
 }
