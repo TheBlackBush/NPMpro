@@ -649,6 +649,7 @@
 	"dns-check.badge": "DNS",
 	"dns-check.badge-label": "DNSチェック: {state}",
 	"dns-check.changed": "このチェックの後で名前が変更されました。ホストを保存してから、もう一度チェックしてください。",
+	"dns-check.changed-view": "このチェックの後で名前が変更されました。",
 	"dns-check.check-dns": "DNSをチェック",
 	"dns-check.checked-on": "{date} にチェック済み。",
 	"dns-check.not-checked": "未チェック",

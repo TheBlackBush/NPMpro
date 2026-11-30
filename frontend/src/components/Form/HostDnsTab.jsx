@@ -233,7 +233,14 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 
 	return (
 		<>
-			<CheckBar entry={entry} formNames={formNames} hostId={hostId} pending={isPending} onCheck={run} />
+			<CheckBar
+				entry={entry}
+				formNames={formNames}
+				hostId={hostId}
+				pending={isPending}
+				readOnly={readOnly}
+				onCheck={run}
+			/>
 			{opened && canManage && !readOnly ? (
 				<PlanState
 					loading={!plan && planQuery.isFetching && !planQuery.isError}

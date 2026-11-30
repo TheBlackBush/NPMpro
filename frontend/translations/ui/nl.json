@@ -649,6 +649,7 @@
 	"dns-check.badge": "DNS",
 	"dns-check.badge-label": "DNS-controle: {state}",
 	"dns-check.changed": "De namen zijn gewijzigd sinds deze controle. Sla de host op en controleer opnieuw.",
+	"dns-check.changed-view": "De namen zijn gewijzigd sinds deze controle.",
 	"dns-check.check-dns": "DNS controleren",
 	"dns-check.checked-on": "Gecontroleerd op {date}.",
 	"dns-check.not-checked": "Nog niet gecontroleerd",

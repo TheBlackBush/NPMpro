@@ -5,6 +5,7 @@ import { useHostDnsChecks } from "src/hooks";
 import { intl, T } from "src/locale";
 import { checkOfHost, nameLine } from "src/modules/DnsCheck";
 import { DNS_TAB, summaryOf } from "src/modules/HostDnsTab";
+import { useReadOnly } from "./HookForm";
 import { useOpenTab } from "./ModalTabs";
 
 /**
@@ -20,6 +21,7 @@ export function HostDnsSummary({ type, hostId }) {
 	const names = useWatch({ name: "domainNames" });
 	const { data: checks } = useHostDnsChecks();
 	const open = useOpenTab();
+	const readOnly = useReadOnly();
 	const summary = summaryOf(names, hostId ? checkOfHost(checks, type, hostId) : undefined);
 	return (
 		<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-dns-summary>
@@ -46,7 +48,7 @@ export function HostDnsSummary({ type, hostId }) {
 					) : null}
 					{summary.changed ? (
 						<span className="text-muted-foreground">
-							<T id="dns-check.changed" />
+							<T id={readOnly ? "dns-check.changed-view" : "dns-check.changed"} />
 						</span>
 					) : null}
 				</>

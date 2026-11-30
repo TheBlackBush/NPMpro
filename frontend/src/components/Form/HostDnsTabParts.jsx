@@ -284,9 +284,10 @@ export function LeftOverList({ records, allRecords, rights, onAsk }) {
  * @param {string[]} props.formNames   the form's domain names
  * @param {number} [props.hostId]      the saved host's id; none for a new host
  * @param {boolean} props.pending      a check is running
+ * @param {boolean} props.readOnly     a View window: names that changed are not said to need a save
  * @param {() => void} props.onCheck
  */
-export function CheckBar({ entry, formNames, hostId, pending, onCheck }) {
+export function CheckBar({ entry, formNames, hostId, pending, readOnly, onCheck }) {
 	return (
 		<div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
 			<p className={`${NOTE} m-0`}>
@@ -296,7 +297,7 @@ export function CheckBar({ entry, formNames, hostId, pending, onCheck }) {
 						{namesChanged(formNames, entry.names) ? (
 							<>
 								{" "}
-								<T id="dns-check.changed" />
+								<T id={readOnly ? "dns-check.changed-view" : "dns-check.changed"} />
 							</>
 						) : null}
 					</>
