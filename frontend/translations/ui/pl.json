@@ -987,6 +987,7 @@
 	"error.upstream.server-host": "Serwer to nazwa hosta lub adres IP z opcjonalnym portem, bez ścieżki i bez nazwy własnego upstreamu.",
 	"error.upstream.server-option": "Opcja serwera jest poza zakresem: weight od 1 do 100, max fails od 0 do 100, fail timeout od 1 do 3600 sekund.",
 	"error.upstream.server-port-variable": "Stream przekazujący do $server_port nie przyjmuje dodatkowych serwerów.",
+	"error.upstream.stream-port": "Serwer streamu wymaga portu od 1 do 65535.",
 	"error.upstream.too-many": "Najwyżej 32 serwery: pierwszy i 31 kolejnych.",
 	"error.upstream.variable-host": "Host docelowy ze zmienną ($) nie przyjmuje dodatkowych serwerów ani opcji równoważenia.",
 	"error.webhook-delivery-not-failed": "Ponownie wysłać można tylko nieudane dostarczenie.",

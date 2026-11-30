@@ -987,6 +987,7 @@
 	"error.upstream.server-host": "Um servidor é um nome de host ou um endereço IP com porta opcional, sem caminho nem nome de upstream personalizado.",
 	"error.upstream.server-option": "Uma opção de servidor está fora do intervalo: weight 1 a 100, max fails 0 a 100, fail timeout 1 a 3600 segundos.",
 	"error.upstream.server-port-variable": "Um stream que encaminha para $server_port não aceita servidores adicionais.",
+	"error.upstream.stream-port": "Um servidor de stream precisa de uma porta de 1 a 65535.",
 	"error.upstream.too-many": "No máximo 32 servidores: o primeiro e mais 31.",
 	"error.upstream.variable-host": "Um host de encaminhamento com variável ($) não aceita servidores adicionais nem opções de balanceamento.",
 	"error.webhook-delivery-not-failed": "Só uma entrega falhada pode ser enviada de novo.",

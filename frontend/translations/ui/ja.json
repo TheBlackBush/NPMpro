@@ -987,6 +987,7 @@
 	"error.upstream.server-host": "サーバーはホスト名または IP アドレスで、ポートは省略可能です。パスやカスタム upstream 名は指定できません。",
 	"error.upstream.server-option": "サーバーのオプションが範囲外です: weight は 1 から 100、max fails は 0 から 100、fail timeout は 1 から 3600 秒です。",
 	"error.upstream.server-port-variable": "$server_port に転送するストリームには追加サーバーを指定できません。",
+	"error.upstream.stream-port": "ストリームのサーバーには 1 から 65535 のポートが必要です。",
 	"error.upstream.too-many": "サーバーは最大 32 台です: 最初の 1 台と追加 31 台まで。",
 	"error.upstream.variable-host": "変数 ($) を使った転送先ホストには、追加サーバーや負荷分散オプションを指定できません。",
 	"error.webhook-delivery-not-failed": "再送できるのは失敗した配信だけです。",

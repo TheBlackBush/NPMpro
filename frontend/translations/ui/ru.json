@@ -987,6 +987,7 @@
 	"error.upstream.server-host": "Сервер задаётся именем хоста или IP-адресом с необязательным портом, без пути и без имени пользовательского upstream.",
 	"error.upstream.server-option": "Параметр сервера вне допустимого диапазона: weight от 1 до 100, max fails от 0 до 100, fail timeout от 1 до 3600 секунд.",
 	"error.upstream.server-port-variable": "Stream, который пересылает на $server_port, не принимает дополнительных серверов.",
+	"error.upstream.stream-port": "Серверу stream нужен порт от 1 до 65535.",
 	"error.upstream.too-many": "Не более 32 серверов: первый и ещё 31.",
 	"error.upstream.variable-host": "Хост пересылки с переменной ($) не принимает дополнительных серверов и параметров балансировки.",
 	"error.webhook-delivery-not-failed": "Повторно отправить можно только неудачную доставку.",
