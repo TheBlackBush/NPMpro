@@ -722,6 +722,7 @@
 	"dns-domains.fetch.other": "on {credential}",
 	"dns-domains.fetch.truncated": "The provider has more than 1000 domains; the first 1000 are listed.",
 	"dns-domains.gone": "This domain no longer exists. It may have been deleted.",
+	"dns-domains.limit": "At most {count} domains per credential.",
 	"dns-domains.load": "Load domains",
 	"dns-domains.load.hint": "Load domains lists the provider's domains in this field. Tick the ones this credential manages.",
 	"dns-domains.load.loading": "Loading the provider's domains",

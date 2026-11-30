@@ -722,6 +722,7 @@
 	"dns-domains.fetch.other": "{credential} 上",
 	"dns-domains.fetch.truncated": "プロバイダーのドメインが 1000 件を超えています。最初の 1000 件を表示します。",
 	"dns-domains.gone": "このドメインは存在しません。削除された可能性があります。",
+	"dns-domains.limit": "1つの認証情報に設定できるドメインは最大 {count} 個です。",
 	"dns-domains.load": "ドメインを読み込む",
 	"dns-domains.load.hint": "「ドメインを読み込む」は、プロバイダーのドメインをこのフィールドに一覧表示します。この認証情報が管理するものにチェックを入れてください。",
 	"dns-domains.load.loading": "プロバイダーのドメインを読み込み中",

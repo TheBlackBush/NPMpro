@@ -722,6 +722,7 @@
 	"dns-domains.fetch.other": "su {credential}",
 	"dns-domains.fetch.truncated": "Il provider ha più di 1000 domini; vengono elencati i primi 1000.",
 	"dns-domains.gone": "Questo dominio non esiste più. Potrebbe essere stato eliminato.",
+	"dns-domains.limit": "Al massimo {count} domini per credenziale.",
 	"dns-domains.load": "Carica domini",
 	"dns-domains.load.hint": "Carica domini elenca in questo campo i domini del provider. Spunta quelli gestiti da questa credenziale.",
 	"dns-domains.load.loading": "Caricamento dei domini del provider",

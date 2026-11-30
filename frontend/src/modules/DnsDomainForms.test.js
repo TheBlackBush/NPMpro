@@ -86,3 +86,13 @@ it("shows a stored name in Unicode and leaves every other name as it is", () => 
 	assert.equal(displayDomain(undefined), "");
 	assert.equal(normalizeDnsDomain(displayDomain("xn--bcher-kva.de")).name, "xn--bcher-kva.de");
 });
+
+it("refuses more than 100 names with the limit message", () => {
+	const rules = { message: (id, values) => ({ id, values }) };
+	const names = (count) => Array.from({ length: count }, (_, i) => `n${i}.example`);
+	assert.equal(dnsDomainNamesRule(rules, new Map())(names(100)), undefined);
+	assert.deepEqual(dnsDomainNamesRule(rules, new Map())(names(101)), {
+		id: "dns-domains.limit",
+		values: { count: 100 },
+	});
+});

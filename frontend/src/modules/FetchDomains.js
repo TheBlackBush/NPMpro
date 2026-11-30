@@ -37,6 +37,3 @@ export function fetchState(answer, error, provider) {
 	const rows = [...answer.zones].sort((a, b) => displayDomain(a.name).localeCompare(displayDomain(b.name)));
 	return { kind: rows.length ? "list" : "empty", rows, hintId: null, truncated: Boolean(answer.truncated) };
 }
-
-// the most names one save takes, typed and ticked together (the API's limit)
-export const MAX_NAMES = 100;

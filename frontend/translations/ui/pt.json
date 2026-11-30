@@ -722,6 +722,7 @@
 	"dns-domains.fetch.other": "em {credential}",
 	"dns-domains.fetch.truncated": "O provedor tem mais de 1000 domínios; os primeiros 1000 são listados.",
 	"dns-domains.gone": "Este domínio já não existe. Pode ter sido eliminado.",
+	"dns-domains.limit": "No máximo {count} domínios por credencial.",
 	"dns-domains.load": "Carregar domínios",
 	"dns-domains.load.hint": "Carregar domínios lista os domínios do provedor neste campo. Marque os que esta credencial gere.",
 	"dns-domains.load.loading": "A carregar os domínios do provedor",

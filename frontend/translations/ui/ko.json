@@ -722,6 +722,7 @@
 	"dns-domains.fetch.other": "{credential}에 있음",
 	"dns-domains.fetch.truncated": "제공업체에 도메인이 1000개를 초과합니다. 처음 1000개만 나열합니다.",
 	"dns-domains.gone": "이 도메인은 더 이상 없습니다. 삭제되었을 수 있습니다.",
+	"dns-domains.limit": "자격 증명 하나에 도메인은 최대 {count}개까지 가능합니다.",
 	"dns-domains.load": "도메인 불러오기",
 	"dns-domains.load.hint": "도메인 불러오기는 공급자의 도메인을 이 필드에 나열합니다. 이 자격 증명이 관리하는 도메인을 선택하세요.",
 	"dns-domains.load.loading": "공급자의 도메인을 불러오는 중",
