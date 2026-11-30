@@ -460,6 +460,17 @@ const isStoppedRecord = (record) => Boolean(record?.enabled) && record.state ===
  */
 const providerSwitchReset = () => ({ username: "", password: "", domain: "", url: "", expect: "", method: "GET" });
 
+// how often the list asks again while a record's first update runs (D7); otherwise the 30 second poll applies
+const FIRST_UPDATE_POLL_MS = 2000;
+
+/**
+ * Whether the server is running the first update of a record (the list polls faster until it ends)
+ *
+ * @param   {Array<{ updating?: boolean }> | null | undefined}  records
+ * @returns {boolean}
+ */
+const anyUpdating = (records) => (records ?? []).some((record) => record.updating === true);
+
 /**
  * What the list shows for a record
  *
@@ -526,6 +537,7 @@ const ddnsApiErrorOf = (err, formatTime) => {
 };
 
 export {
+	anyUpdating,
 	chosenProvider,
 	ddnsApiErrorOf,
 	ddnsErrorOf,
@@ -533,6 +545,7 @@ export {
 	ddnsRecordPayload,
 	ddnsRecordValidate,
 	ddnsRulesInput,
+	FIRST_UPDATE_POLL_MS,
 	IP_VERSIONS,
 	isIpv6Suffix,
 	isStoppedRecord,

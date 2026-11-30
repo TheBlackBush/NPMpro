@@ -3,12 +3,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import { it } from "node:test";
 import en from "../../translations/ui/en.json" with { type: "json" };
 import {
+	anyUpdating,
 	ddnsApiErrorOf,
 	ddnsErrorOf,
 	ddnsMessageValues,
 	ddnsRecordPayload,
 	ddnsRecordValidate,
 	ddnsRulesInput,
+	FIRST_UPDATE_POLL_MS,
 	isIpv6Suffix,
 	isStoppedRecord,
 	minTtlOf,
@@ -591,4 +593,13 @@ it("tells a failed record that waits for the user after an account refusal", () 
 	assert.equal(isStoppedRecord({ ...base, state: "ok" }), false);
 	assert.equal(isStoppedRecord({ ...base, enabled: false }), false);
 	assert.equal(isStoppedRecord(null), false);
+});
+
+it("anyUpdating is true only when a record is updating", () => {
+	assert.equal(anyUpdating(undefined), false);
+	assert.equal(anyUpdating(null), false);
+	assert.equal(anyUpdating([]), false);
+	assert.equal(anyUpdating([{ updating: false }, {}]), false);
+	assert.equal(anyUpdating([{ updating: false }, { updating: true }]), true);
+	assert.equal(FIRST_UPDATE_POLL_MS, 2000);
 });
