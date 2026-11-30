@@ -54,6 +54,8 @@ export const AUDIT_ACTIONS = Object.freeze([
 	"password-reset",
 	"invitation-accepted",
 	"mail-failed",
+	"delete-failed",
+	"orphaned",
 ]);
 
 /**

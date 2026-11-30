@@ -199,6 +199,14 @@
 			"example": null,
 			"description": "Who made the record at the provider: `created` (NPMpro made it), `adopted` (it was there before), null (unknown: a record from before this version, a zoneless provider, or one not yet run)"
 		},
+		"origin_on": {
+			"type": [
+				"string",
+				"null"
+			],
+			"example": null,
+			"description": "When NPMpro made the record at the provider (an ISO time), with `origin` created; null otherwise"
+		},
 		"host_label": {
 			"type": [
 				"string",

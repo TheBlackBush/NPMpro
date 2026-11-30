@@ -145,6 +145,9 @@ after(() => api?.stop());
 
 it("deletes the A at the provider, then the row and its history, audited without a value", async () => {
 	const record = await ready();
+	// the delete question reads who made the record and when
+	assert.equal(record.origin, "created");
+	assert.equal(Number.isNaN(Date.parse(record.origin_on)), false);
 	assert.equal((await historyOf(record.id)).length > 0, true);
 	const done = await del(record.id);
 	assert.equal(done.status, 200, done.text);

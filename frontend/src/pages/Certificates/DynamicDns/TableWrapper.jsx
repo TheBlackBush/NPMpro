@@ -4,6 +4,7 @@ import { deleteDdnsRecord, removeHostDnsRecordAtProvider } from "src/api/backend
 import { Button, ErrorAlert, HasPermission, ListPage, ListToolbar, LoadingPage } from "src/components";
 import {
 	DDNS_KEYS,
+	useDdnsProviders,
 	useDdnsRecords,
 	useListFilters,
 	usePaging,
@@ -11,7 +12,13 @@ import {
 	useUpdateDdnsRecordNow,
 } from "src/hooks";
 import { intl, T } from "src/locale";
-import { showDdnsHistoryModal, showDdnsRecordModal, showDeleteConfirmModal, showHostOfRecord } from "src/modals";
+import {
+	showDdnsDeleteModal,
+	showDdnsHistoryModal,
+	showDdnsRecordModal,
+	showDeleteConfirmModal,
+	showHostOfRecord,
+} from "src/modals";
 import { DDNS_RECORD_LIST_EXPAND } from "src/modules/CertificateTabs";
 import { recordStateOf } from "src/modules/DdnsForms";
 import { hostRecordInvalidations } from "src/modules/DdnsManaged";
@@ -31,6 +38,7 @@ export default function TableWrapper() {
 	const { filters, setFilter, clear } = useListFilters();
 	const { isFetching, isPending, isError, error, data } = useDdnsRecords(DDNS_RECORD_LIST_EXPAND);
 	const [updatingId, setUpdatingId] = useState(null);
+	const { data: providers } = useDdnsProviders();
 	const updateNow = useUpdateDdnsRecordNow();
 	const setRecord = useSetDdnsRecord();
 
@@ -204,16 +212,8 @@ export default function TableWrapper() {
 					}
 					onDelete={(id) => {
 						const record = data?.find((item) => item.id === id);
-						showDeleteConfirmModal({
-							title: <T id="object.delete" tData={{ object: "ddns-record" }} />,
-							onConfirm: async () => {
-								await deleteDdnsRecord(id);
-								showObjectSuccess("ddns-record", "deleted");
-							},
-							invalidations: [...DDNS_KEYS, ["dns-credentials"], ["dns-credential"]],
-							children: <T id="ddns.delete.content" />,
-							subject: record?.name,
-						});
+						if (!record) return;
+						showDdnsDeleteModal({ record, provider: providers?.find((p) => p.id === record.provider) });
 					}}
 				/>
 			)}
