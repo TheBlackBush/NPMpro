@@ -16,7 +16,7 @@ Las **Etiquetas** (hasta 10) identifican el host; se hace clic en una de ellas e
 - **Hash**: la misma dirección de cliente llega siempre al mismo servidor.
 - **Aleatorio (dos opciones)**: elige dos servidores al azar y usa el que tiene menos conexiones.
 
-Cada servidor tiene las opciones **Peso** (un peso mayor recibe más conexiones), **Fallos máx.** y **Tiempo de fallo**, **Respaldo** (solo recibe conexiones cuando los demás servidores no están disponibles) e **Inactivo** (no recibe conexiones). El respaldo se rechaza con hash y aleatorio.
+Cada servidor tiene las opciones **Peso** (un peso mayor recibe más conexiones), **Fallos máx.** y **Tiempo de fallo**, **Respaldo** (solo recibe conexiones cuando los demás servidores no están disponibles) e **Inactivo** (no recibe conexiones). El respaldo se rechaza con hash y aleatorio. Cada servidor necesita un puerto, también el puerto de reenvío (un socket `unix:` no lleva ninguno).
 
 Los servidores se retiran tras solicitudes fallidas (fallos máx. dentro del tiempo de fallo) y vuelven pasado el tiempo de fallo. NPMpro no envía comprobaciones de estado.
 
