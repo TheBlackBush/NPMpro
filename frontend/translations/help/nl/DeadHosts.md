@@ -9,3 +9,14 @@ Een ander voordeel van het hebben van deze host is het volgen van de logboeken v
 Een optionele **Beschrijving** (één regel) zegt waar de host voor dient; ze staat in de lijst onder de domeinnamen. **Tags** (maximaal 10) labelen de host; klik op een tag in de lijst om erop te filteren.
 
 **Pagina** (404) kiest wat bezoekers zien: **Globale instelling** (de 404-pagina van Instellingen, Landingspagina's), de **404-foutpagina** of een **Aangepaste pagina** alleen voor deze host (plak of upload één HTML-bestand).
+
+### DNS
+
+- **Op het tabblad Details**: een **DNS**-regel vat de namen samen: hoeveel er deze instantie bereiken, elders naartoe wijzen of geen adres hebben, en hoeveel nog niet gecontroleerd zijn. **DNS-tab openen** gaat naar het tabblad.
+- **Tabblad DNS**: één rij per domeinnaam met de status (een pictogram en een woord) en, als de host er een heeft, het record dat NPMpro ervoor bijhoudt. Een nieuwe host moet eerst worden opgeslagen voordat zijn namen gecontroleerd kunnen worden.
+- **Opnieuw controleren**: leest de DNS van de namen opnieuw en toont wanneer ze voor het laatst zijn gecontroleerd. De controle leest alleen; ze wijzigt niets.
+- **Record aanmaken**: gebruikers die DNS-records mogen beheren, kunnen een naam aanvinken. Opslaan maakt dan zijn record aan bij de DNS-provider, en de rij zegt wat er wordt aangemaakt. Kan NPMpro niet bevestigen dat deze server antwoordt, dan bevestig je zelf dat poort 80 en 443 hem bereiken.
+- **Rijmenu** (de drie puntjes): **Overnemen en bijwerken**, **Met rust laten** en **Opnieuw bij de provider verwijderen**, voor zover ze gelden voor het record van de naam.
+- **Namen die deze host niet meer heeft**: records van namen die uit de host zijn gehaald, met dezelfde acties.
+
+Er verandert niets bij de provider zolang geen naam is aangevinkt.
