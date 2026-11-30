@@ -75,21 +75,14 @@ export function valuesBody(values, id, provider, { domains = false } = {}) {
 }
 
 /**
- * A text that changes when provider, group, fields, INI or the first domain change: a Test result belongs to one
- * signature (the first domain is the zone Test reads when the provider has no list call)
+ * A text that changes when provider, group, fields or INI change: a Test result and a loaded list belong to one
+ * signature
  *
  * @param   {Object} values
  * @returns {string}
  */
 export function valuesSignature(values) {
-	return JSON.stringify([
-		values.provider,
-		values.useIni,
-		values.oneOfGroup,
-		values.ini,
-		values.fieldValues,
-		values.domains?.[0] ?? "",
-	]);
+	return JSON.stringify([values.provider, values.useIni, values.oneOfGroup, values.ini, values.fieldValues]);
 }
 
 /**

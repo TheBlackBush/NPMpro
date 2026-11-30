@@ -97,6 +97,7 @@ export function MultipleCombobox({
 	chipProps,
 	chipLabel,
 	checklist = false,
+	footer,
 	openRef,
 }) {
 	const values = Array.isArray(value) ? value : [];
@@ -366,6 +367,7 @@ export function MultipleCombobox({
 							focusRef.current?.focus();
 						}}
 					/>
+					{footer ? <div className="border-t px-3 py-2 text-sm text-muted-foreground">{footer}</div> : null}
 				</PopoverContent>
 			</Popover>
 		</CommandRoot>

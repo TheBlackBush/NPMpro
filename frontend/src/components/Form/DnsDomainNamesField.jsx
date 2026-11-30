@@ -28,6 +28,7 @@ export function DnsDomainNamesField({
 	loading,
 	checklist,
 	openRef,
+	footer,
 	emptyText,
 	labelAction,
 	renderOption,
@@ -61,6 +62,7 @@ export function DnsDomainNamesField({
 					loading={loading}
 					checklist={checklist}
 					openRef={openRef}
+					footer={footer}
 					emptyText={emptyText}
 					renderOption={renderOption}
 					// the options already answer the query (the pick list cuts them), so they are listed as given

@@ -90,22 +90,18 @@ describe("valuesBody", () => {
 
 describe("valuesSignature", () => {
 	const values = { ...base, fieldValues: { email: "e" } };
-	it("is equal for equal values and ignores the name and domains after the first", () => {
+	it("is equal for equal values and ignores the name and domains", () => {
 		assert.equal(valuesSignature(values), valuesSignature({ ...values, fieldValues: { email: "e" } }));
 		assert.equal(valuesSignature(values), valuesSignature({ ...values, name: "other" }));
-		assert.equal(
-			valuesSignature({ ...values, domains: ["a.com"] }),
-			valuesSignature({ ...values, domains: ["a.com", "b.com"] }),
-		);
+		assert.equal(valuesSignature(values), valuesSignature({ ...values, domains: ["z.com"] }));
 	});
-	it("changes with provider, group, a field, the INI or the first domain", () => {
+	it("changes with provider, group, a field or the INI", () => {
 		const sig = valuesSignature(values);
 		assert.notEqual(sig, valuesSignature({ ...values, provider: "y" }));
 		assert.notEqual(sig, valuesSignature({ ...values, oneOfGroup: "token" }));
 		assert.notEqual(sig, valuesSignature({ ...values, fieldValues: { email: "f" } }));
 		assert.notEqual(sig, valuesSignature({ ...values, ini: "a=2" }));
 		assert.notEqual(sig, valuesSignature({ ...values, useIni: true }));
-		assert.notEqual(sig, valuesSignature({ ...values, domains: ["z.com"] }));
 	});
 });
 
