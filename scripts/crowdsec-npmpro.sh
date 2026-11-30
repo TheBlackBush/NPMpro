@@ -7,14 +7,17 @@
 # The items are part of this file, so nothing else is downloaded; cscli installs the hub items they need.
 set -eu
 
-ITEMS_COMMIT="46fbcff"
+ITEMS_COMMIT="fddcd23"
 CONF="${CROWDSEC_CONFIG_DIR:-/etc/crowdsec}"
 CONF="${CONF%/}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 HUB_COLLECTIONS="crowdsecurity/base-http-scenarios crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/appsec-wordpress crowdsecurity/wordpress"
 HUB_PARSERS="crowdsecurity/syslog-logs crowdsecurity/dateparse-enrich"
 HUB_SCENARIOS="crowdsecurity/nginx-req-limit-exceeded"
-LOCAL_FILES="parsers/s01-parse/npmpro-logs.yaml scenarios/npmpro-login-bf.yaml scenarios/npmpro-bad-requests.yaml scenarios/npmpro-stream-flood.yaml scenarios/npmpro-tls-probe.yaml scenarios/npmpro-stream-tls-probe.yaml contexts/npmpro.yaml"
+LOCAL_FILES="parsers/s01-parse/npmpro-logs.yaml scenarios/npmpro-login-bf.yaml scenarios/npmpro-bad-requests.yaml scenarios/npmpro-tls-probe.yaml scenarios/npmpro-stream-tls-probe.yaml contexts/npmpro.yaml"
+# local items of older versions of this script that no longer exist: install and --remove delete them
+OLD_FILES="scenarios/npmpro-stream-flood.yaml"
+OLD_HUB_SCENARIOS="TheBlackBush/npmpro-stream-flood"
 # an acquisition line with the old log type, also quoted or with a comment after it
 OLD_TYPE='^([[:space:]]*type:[[:space:]]*["'"'"']?)npmplus(["'"'"']?[[:space:]]*(#.*)?)$'
 NEW_TYPE='^[[:space:]]*type:[[:space:]]*["'"'"']?npmpro["'"'"']?[[:space:]]*(#.*)?$'
@@ -96,9 +99,35 @@ acquisition_backups() {
 	done
 }
 
+# deletes the items of older versions that this version no longer has: the local file and, if it was ever
+# installed from the hub, the hub item
+remove_old() {
+	for scenario in $OLD_HUB_SCENARIOS; do
+		if cscli scenarios list -o raw </dev/null 2>/dev/null | cut -d, -f1 | grep -qx "$scenario"; then
+			if cscli scenarios remove "$scenario" </dev/null >/dev/null 2>&1; then
+				say "  removed the hub scenario $scenario"
+			else
+				warn "could not remove the hub scenario $scenario: run cscli scenarios remove $scenario"
+			fi
+		fi
+	done
+	for file in $OLD_FILES; do
+		target="$CONF/$file"
+		[ -e "$target" ] || continue
+		if [ -L "$target" ] || ! grep -qi npmpro "$target"; then
+			warn "$target is not an NPMpro item written by this script (a link, or other content): left in place"
+			continue
+		fi
+		backup "$file"
+		rm -f "$target"
+		say "  removed $target (this item no longer exists)"
+	done
+}
+
 remove() {
 	check_container
 	say "Removing the local NPMpro items from $CONF"
+	remove_old
 	for file in $LOCAL_FILES; do
 		target="$CONF/$file"
 		[ -e "$target" ] || continue
@@ -151,6 +180,7 @@ install() {
 	# shellcheck disable=SC2086
 	cscli scenarios install $HUB_SCENARIOS </dev/null || fail "cscli could not install the scenario $HUB_SCENARIOS; nothing local was changed yet, run this script again"
 	say "Local items:"
+	remove_old
 	write_items
 	if context_supported; then
 		write_context
@@ -182,9 +212,18 @@ filter: "evt.Parsed.program startsWith 'npmpro'"
 onsuccess: next_stage
 name: TheBlackBush/npmpro-logs
 description: "Parse NPMpro access logs (classic and JSON), stream logs (classic and JSON), the limit_req lines of the error log and the TLS handshake log"
+## Every pattern is anchored at the start of the line (^). nginx writes the Referer and some header lines of the error
+## log as the client sent them, quotes included, so a client can put a whole access or error line into one: anchored,
+## a pattern only matches a line nginx wrote, never a copy inside such a field.
+pattern_syntax:
+  ## the message of a limit_req line, written by nginx; the client address is the first ", client: " after it
+  NPMPRO_LIMIT_REQ: 'limiting requests, excess: [0-9]+\.[0-9]+ by zone "[^"]*"'
+  ## the message of a TLS handshake line; it never holds a quote, while a header line that nginx copies into an info
+  ## line does ("client sent invalid header line: \"...\""), so such a line cannot pass for a handshake line
+  NPMPRO_TLS_MESSAGE: '[^"]*?'
 nodes:
   - grok:
-      pattern: '\[%{HTTPDATE:time_local}\] %{DATA:host}(?::%{NONNEGINT})? %{IPORHOST:remote_addr} %{NUMBER} "%{WORD:verb} %{DATA:request} HTTP/%{NUMBER:http_version}" %{NUMBER:status} %{NUMBER} "%{NOTDQUOTE:http_referer}" "%{NOTDQUOTE:http_user_agent}" "%{NOTDQUOTE:remote_user}"(?: "%{NOTDQUOTE}" (?:%{NOTSPACE})? (?:%{NOTSPACE})? (?:%{NOTSPACE})? (?:%{NOTSPACE})?(?: (?:%{NONNEGINT:server_port})?(?: "%{NOTDQUOTE:server_name}" %{NOTSPACE:host_id} %{NOTSPACE:request_id} %{NONNEGINT:connection} "%{NOTDQUOTE:upstream_status}" "%{NOTDQUOTE:upstream_response_time}")?)?)?'
+      pattern: '^\[%{HTTPDATE:time_local}\] %{DATA:host}(?::%{NONNEGINT})? %{IPORHOST:remote_addr} %{NUMBER} "%{WORD:verb} %{DATA:request} HTTP/%{NUMBER:http_version}" %{NUMBER:status} %{NUMBER} "%{NOTDQUOTE:http_referer}" "%{NOTDQUOTE:http_user_agent}" "%{NOTDQUOTE:remote_user}"(?: "%{NOTDQUOTE}" (?:%{NOTSPACE})? (?:%{NOTSPACE})? (?:%{NOTSPACE})? (?:%{NOTSPACE})?(?: (?:%{NONNEGINT:server_port})?(?: "%{NOTDQUOTE:server_name}" %{NOTSPACE:host_id} %{NOTSPACE:request_id} %{NONNEGINT:connection} "%{NOTDQUOTE:upstream_status}" "%{NOTDQUOTE:upstream_response_time}")?)?)?'
       apply_on: message
       statics:
         - meta: log_type
@@ -203,7 +242,7 @@ nodes:
             expression: evt.Parsed.remote_user
   ## Parse malformed requests
   - grok:
-      pattern: '\[%{HTTPDATE:time_local}\] %{DATA:host}(?::%{NONNEGINT})? %{IPORHOST:remote_addr} %{NUMBER} "%{DATA:request}" %{NUMBER:status} %{NUMBER} "%{NOTDQUOTE:http_referer}" "%{NOTDQUOTE:http_user_agent}" "%{NOTDQUOTE:remote_user}"(?: "%{NOTDQUOTE}" (?:%{NOTSPACE})? (?:%{NOTSPACE})? (?:%{NOTSPACE})? (?:%{NOTSPACE})?(?: (?:%{NONNEGINT:server_port})?(?: "%{NOTDQUOTE:server_name}" %{NOTSPACE:host_id} %{NOTSPACE:request_id} %{NONNEGINT:connection} "%{NOTDQUOTE:upstream_status}" "%{NOTDQUOTE:upstream_response_time}")?)?)?'
+      pattern: '^\[%{HTTPDATE:time_local}\] %{DATA:host}(?::%{NONNEGINT})? %{IPORHOST:remote_addr} %{NUMBER} "%{DATA:request}" %{NUMBER:status} %{NUMBER} "%{NOTDQUOTE:http_referer}" "%{NOTDQUOTE:http_user_agent}" "%{NOTDQUOTE:remote_user}"(?: "%{NOTDQUOTE}" (?:%{NOTSPACE})? (?:%{NOTSPACE})? (?:%{NOTSPACE})? (?:%{NOTSPACE})?(?: (?:%{NONNEGINT:server_port})?(?: "%{NOTDQUOTE:server_name}" %{NOTSPACE:host_id} %{NOTSPACE:request_id} %{NONNEGINT:connection} "%{NOTDQUOTE:upstream_status}" "%{NOTDQUOTE:upstream_response_time}")?)?)?'
       apply_on: message
     statics:
       - meta: log_type
@@ -229,6 +268,8 @@ nodes:
         expression: evt.Unmarshaled.npmpro.remote_addr
       - parsed: status
         expression: evt.Unmarshaled.npmpro.status
+      - parsed: protocol
+        expression: evt.Unmarshaled.npmpro.protocol
       - parsed: stream_id
         expression: evt.Unmarshaled.npmpro.stream_id
     onsuccess: next_stage
@@ -281,7 +322,7 @@ nodes:
       ## split the request line; a request that does not match keeps `request` as the raw field
       - filter: "evt.Parsed.npmpro_format == 'json'"
         grok:
-          pattern: '%{WORD:verb} %{DATA:request} HTTP/%{NUMBER:http_version}'
+          pattern: '^%{WORD:verb} %{DATA:request} HTTP/%{NUMBER:http_version}$'
           expression: evt.Unmarshaled.npmpro.request
       ## a failed basic auth (this node has no filter, so it always succeeds: the result of a parent node is the result of its last child)
       - statics:
@@ -299,12 +340,14 @@ nodes:
         - target: evt.StrTime
           expression: evt.Parsed.time_local
     onsuccess: next_stage
-  ## Parse the limit_req lines of the error log. Failed basic auth lines are not parsed on purpose:
+  ## Parse the limit_req lines of the error log. The message comes right after the connection number, so a Referer
+  ## that holds ", client: <ip>" (it comes after the real client) is never read as the client.
+  ## Failed basic auth lines are not parsed on purpose:
   ## the access log has the 401 line of the same request, and parsing both would count it twice.
   ## (tls.log repeats the error lines of the default site and the admin UI: they are counted from error.log only)
   - filter: "evt.Parsed.message contains 'limiting requests, excess' && !(evt.Line.Src endsWith '/tls.log' || evt.Line.Src == 'tls.log')"
     grok:
-      pattern: '(%{IPORHOST} )?%{NGINXERRTIME:time} \[%{LOGLEVEL}\] %{NONNEGINT}#%{NONNEGINT}: (\*%{NONNEGINT} )?%{GREEDYDATA:message}, client: %{IPORHOST:remote_addr}, server: %{DATA}, request: "%{WORD:verb} ([^/]+)?%{DATA:request}( HTTP/%{NUMBER:http_version})?"(?:, subrequest: "%{NOTDQUOTE}")?(?:, upstream: "%{NOTDQUOTE}")?(?:, host: "%{DATA:target_fqdn}(?::%{NONNEGINT})?")?'
+      pattern: '^(%{IPORHOST} )?%{NGINXERRTIME:time} \[%{LOGLEVEL}\] %{NONNEGINT}#%{NONNEGINT}: (\*%{NONNEGINT} )?%{NPMPRO_LIMIT_REQ:message}, client: %{IPORHOST:remote_addr}, server: %{DATA}, request: "%{WORD:verb} ([^/]+)?%{DATA:request}( HTTP/%{NUMBER:http_version})?"(?:, subrequest: "%{NOTDQUOTE}")?(?:, upstream: "%{NOTDQUOTE}")?(?:, host: "%{DATA:target_fqdn}(?::%{NONNEGINT})?")?'
       apply_on: message
     statics:
       - meta: log_type
@@ -320,7 +363,7 @@ nodes:
   ## the ones handled "while handling frames". The other lines of the file are unparsed on purpose.
   - filter: "evt.Parsed.message contains ' [info] ' && (evt.Parsed.message contains ' while SSL handshaking, client: ' || evt.Parsed.message contains ' handshake rejected while ' || evt.Parsed.message contains ' while handling frames, client: ' || evt.Parsed.message contains ' client sent plain HTTP request to HTTPS port while ')"
     grok:
-      pattern: '%{NGINXERRTIME:time} \[info\] %{NONNEGINT}#%{NONNEGINT}: \*%{NONNEGINT:connection} (?:SSL_do_handshake\(\) failed \(SSL: error:[0-9a-fA-F]+:SSL routines:[A-Za-z_]+:%{WORD:tls_error}(?:[: ][^)]*)?\)|%{DATA:tls_message}) while %{DATA:tls_stage}, client: %{IPORHOST:remote_addr}, server: (?:\S+:%{NONNEGINT:server_port}|[^,]*)(?:, .*)?$'
+      pattern: '^%{NGINXERRTIME:time} \[info\] %{NONNEGINT}#%{NONNEGINT}: \*%{NONNEGINT:connection} (?:SSL_do_handshake\(\) failed \(SSL: error:[0-9a-fA-F]+:SSL routines:[A-Za-z_]+:%{WORD:tls_error}(?:[: ][^)]*)?\)|%{NPMPRO_TLS_MESSAGE:tls_message}) while %{DATA:tls_stage}, client: %{IPORHOST:remote_addr}, server: (?:\S+:%{NONNEGINT:server_port}|[^,]*)(?:, .*)?$'
       apply_on: message
     statics:
       - meta: log_type
@@ -405,25 +448,6 @@ labels:
     - attack.T1595
   behavior: "http:scan"
   label: "NPMpro bad requests"
-  remediation: true
-NPMPRO_ITEM
-	put scenarios/npmpro-stream-flood.yaml <<'NPMPRO_ITEM'
-type: leaky
-name: TheBlackBush/npmpro-stream-flood
-description: "Detect clients that open too many connections to an NPMpro stream"
-filter: "evt.Meta.log_type == 'npmpro_stream-log'"
-groupby: "evt.Meta.source_ip + '/' + (evt.Meta.stream_id not in ['', '-'] ? evt.Meta.stream_id : evt.Meta.target_port)"
-capacity: 40
-leakspeed: "25ms"
-blackhole: 1m
-labels:
-  service: tcp
-  confidence: 1
-  spoofable: 0
-  classification:
-    - attack.T1498
-  behavior: "tcp:scan"
-  label: "NPMpro stream connection flood"
   remediation: true
 NPMPRO_ITEM
 	put scenarios/npmpro-tls-probe.yaml <<'NPMPRO_ITEM'
