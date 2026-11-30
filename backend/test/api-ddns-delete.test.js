@@ -13,13 +13,13 @@ const ZONE_LOOKUP = /^\/client\/v4\/zones\?name=/u;
 const RECORD_LOOKUP = /^\/client\/v4\/zones\/zone1\/dns_records\?/u;
 const json = { headers: { "content-type": "application/json" } };
 const SLOW_MS = 150;
-const SETTLE_MS = 100;
 
 let api;
 let admin;
 let firstUpdates;
 let recordLock;
 let ddnsStore;
+let dnsCredentialModel;
 let credentials = 0;
 let shared = null;
 const calls = [];
@@ -66,6 +66,7 @@ before(async () => {
 	});
 	({ firstUpdates } = await import("../internal/ddns.js"));
 	({ recordLock, ddnsStore } = await import("../internal/ddns-record.js"));
+	({ default: dnsCredentialModel } = await import("../models/dns_credential.js"));
 	admin = await api.admin();
 	api.outside.dns.set("ip1.test", "198.51.100.50");
 	api.outside.dns.set("ip2.test", "198.51.100.51");
@@ -84,13 +85,13 @@ before(async () => {
 		.persist();
 	pool.intercept({ path: RECORD_LOOKUP, method: "GET" })
 		.reply((options) => {
-			const type = new URL(options.path, CF).searchParams.get("type");
+			const query = new URL(options.path, CF).searchParams;
+			const type = query.get("type");
+			const name = query.get("name.exact") ?? "home.example.com";
 			calls.push(`GET ${type}`);
 			const value = cloudflare.remote[type] ?? null;
 			const result =
-				value === null
-					? []
-					: [{ id: ID_OF[type], type, name: "home.example.com", content: value, ttl: 1, proxied: false }];
+				value === null ? [] : [{ id: ID_OF[type], type, name, content: value, ttl: 1, proxied: false }];
 			return { statusCode: 200, data: { success: true, result }, responseOptions: json };
 		})
 		.persist();
@@ -200,7 +201,13 @@ it("keeps the row disabled and failed when the provider holds another value, nev
 	assert.equal(kept.state, "failed");
 	assert.equal(kept.error.includes("another value"), true);
 	assert.equal(kept.last_ipv4, PUBLIC_IP);
-	assert.equal((await rowOf(record.id)).meta.includes("delete_failed"), true);
+	// the list shows the kept row as a failed delete with its message, not only as Disabled
+	assert.equal(kept.delete_failed, "changed");
+	assert.equal(kept.error_i18n, "error.ddns-delete-changed");
+	assert.deepEqual(done.body.error.message_values, {
+		message: "The record at the provider holds another value now; NPMpro left it there",
+		provider: "Cloudflare",
+	});
 	const [entry] = await audits("delete-failed");
 	const meta = JSON.parse(entry.meta);
 	assert.equal(meta.at_provider.asked, true);
@@ -227,6 +234,11 @@ it("a failed AAAA delete keeps the row with the A cleared; the next try only doe
 	assert.equal(kept.last_ipv4, null);
 	assert.equal(kept.last_ipv6, IPV6);
 	assert.equal(JSON.stringify(kept).includes(TOKEN), false);
+	assert.equal(kept.delete_failed, "failed");
+	assert.equal(kept.error_i18n, "error.ddns-delete-failed");
+	assert.equal(typeof kept.error_values.message, "string");
+	assert.equal(failed.body.error.message_values.provider, "Cloudflare");
+	assert.equal(failed.body.error.message_values.message, kept.error_values.message);
 	const [entry] = await audits("delete-failed");
 	const meta = JSON.parse(entry.meta);
 	assert.deepEqual(meta.at_provider.results, [
@@ -337,12 +349,28 @@ it("answers 400 for a value that is not true or false, and 403 for a view-only u
 
 it("judges the row the lock sees: a row that became an alias while the delete waited is refused, calling nothing", async () => {
 	const record = await ready();
-	let sent;
-	await recordLock(record.id, async () => {
-		sent = del(record.id);
-		await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
-		await api.db("npmpro_ddns_record").where({ id: record.id }).update({ kind: "alias", target: "lb.example.net" });
+	// the delete looks up the credential only after its checks before the lock passed: from then on it waits
+	const knex = dnsCredentialModel.knex();
+	let passed;
+	const checked = new Promise((resolve) => {
+		passed = (query) => {
+			if (query.sql.startsWith("select") && query.sql.includes("from `npmpro_dns_credential`")) resolve();
+		};
 	});
+	knex.on("query", passed);
+	let sent;
+	try {
+		await recordLock(record.id, async () => {
+			sent = del(record.id);
+			await checked;
+			await api
+				.db("npmpro_ddns_record")
+				.where({ id: record.id })
+				.update({ kind: "alias", target: "lb.example.net" });
+		});
+	} finally {
+		knex.off("query", passed);
+	}
 	const refused = await sent;
 	assert.equal(refused.status, 400, refused.text);
 	assert.equal(refused.body.error.message_i18n, "error.ddns-delete-alias");
@@ -362,7 +390,7 @@ it("keeps the results and the row, disabled, when saving a cleared address fails
 		ddnsStore.saveRecord = save;
 	}
 	assert.equal(failed.status, 400, failed.text);
-	assert.equal(failed.body.error.message_i18n, "error.ddns-delete-failed");
+	assert.equal(failed.body.error.message_i18n, "error.ddns-delete-not-finished");
 	assert.equal(failed.body.error.message.includes("credential"), false);
 	assert.deepEqual(calls, ["GET A", "DELETE A"]);
 	const kept = await read(record.id);
@@ -370,4 +398,87 @@ it("keeps the results and the row, disabled, when saving a cleared address fails
 	assert.equal(kept.state, "failed");
 	const [entry] = await audits("delete-failed");
 	assert.deepEqual(JSON.parse(entry.meta).at_provider.results, [{ type: "A", outcome: "gone" }]);
+});
+
+it("a kept row drops the old error keys and shows the delete's; enabling it again ends the failed delete", async () => {
+	const record = await ready();
+	const stale = { error_i18n: "error.ddns-cooldown", error_values: { next_write_on: "2026-11-30T10:00:00.000Z" } };
+	await api
+		.db("npmpro_ddns_record")
+		.where({ id: record.id })
+		.update({ meta: JSON.stringify({ ...stale, note_i18n: "ddns.note.proxied" }) });
+	cloudflare.remote.A = OTHER_IP;
+	assert.equal((await del(record.id)).status, 400);
+	const kept = await read(record.id);
+	assert.equal(kept.error_i18n, "error.ddns-delete-changed");
+	assert.equal(kept.error_values, null);
+	assert.equal(kept.note_i18n, null);
+	const on = await admin.put(`${RECORDS}/${record.id}`, { enabled: true });
+	assert.equal(on.status, 200, on.text);
+	assert.equal(on.body.delete_failed, null);
+	await firstUpdates.settled();
+});
+
+it("deletes an adopted record and one of unknown origin at the provider: only the value NPMpro last wrote", async () => {
+	for (const [name, origin] of [
+		["adopted.example.com", "adopted"],
+		["unknown.example.com", null],
+	]) {
+		const record = await ready(name);
+		await api.db("npmpro_ddns_record").where({ id: record.id }).update({ origin });
+		assert.equal((await read(record.id)).origin, origin);
+		const done = await del(record.id);
+		assert.equal(done.status, 200, done.text);
+		assert.deepEqual(done.body.at_provider, { results: [{ type: "A", outcome: "gone" }] });
+		assert.deepEqual(calls, ["GET A", "DELETE A"], name);
+		assert.equal(await rowOf(record.id), undefined);
+		calls.length = 0;
+	}
+});
+
+it("a record that never wrote goes with no provider call and without opening the credential", async () => {
+	shared ??= await makeCredential();
+	const made = await admin.post(RECORDS, { name: "never.example.com", dns_credential_id: shared.id, enabled: false });
+	assert.equal(made.status, 201, made.text);
+	const open = ddnsStore.openCredential;
+	let opened = 0;
+	ddnsStore.openCredential = (row) => {
+		opened += 1;
+		return open(row);
+	};
+	let done;
+	try {
+		done = await del(made.body.id);
+	} finally {
+		ddnsStore.openCredential = open;
+	}
+	assert.equal(done.status, 200, done.text);
+	assert.deepEqual(done.body.at_provider, { results: [] });
+	assert.equal(opened, 0);
+	assert.deepEqual(calls, []);
+	assert.equal(await rowOf(made.body.id), undefined);
+});
+
+it("a credential that cannot be opened keeps the row, disabled, with its own message and no provider call", async () => {
+	const record = await ready();
+	const open = ddnsStore.openCredential;
+	ddnsStore.openCredential = () => Promise.reject(new Error(`sealed box broken ${TOKEN}`));
+	let failed;
+	try {
+		failed = await del(record.id);
+	} finally {
+		ddnsStore.openCredential = open;
+	}
+	assert.equal(failed.status, 400, failed.text);
+	assert.equal(failed.body.error.message_i18n, "error.ddns-delete-credential");
+	assert.equal(failed.text.includes(TOKEN), false);
+	assert.deepEqual(calls, []);
+	const kept = await read(record.id);
+	assert.equal(kept.enabled, false);
+	assert.equal(kept.state, "failed");
+	assert.equal(kept.delete_failed, "failed");
+	assert.equal(kept.error_i18n, "error.ddns-delete-credential");
+	assert.equal(kept.last_ipv4, PUBLIC_IP);
+	const [entry] = await audits("delete-failed");
+	assert.equal(JSON.parse(entry.meta).at_provider.error, "error.ddns-delete-credential");
 });

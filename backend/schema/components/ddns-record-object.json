@@ -205,7 +205,63 @@
 				"null"
 			],
 			"example": null,
-			"description": "When NPMpro made the record at the provider (an ISO time), with `origin` created; null otherwise"
+			"description": "When the first update learned `origin` (an ISO time): when NPMpro made the record with `origin` created, when it took the record over with `origin` adopted; null while `origin` is null"
+		},
+		"delete_failed": {
+			"type": [
+				"string",
+				"null"
+			],
+			"enum": [
+				"changed",
+				"failed",
+				null
+			],
+			"example": null,
+			"description": "A delete at the provider kept this record, disabled: `changed` (the provider holds another value, left there; only a delete of NPMpro's row is left) or `failed` (the provider refused or could not be reached; the delete can be tried again). The error is in `error` and `error_i18n`. Null otherwise; enabling the record ends it"
+		},
+		"at_provider": {
+			"type": "object",
+			"description": "Only in the answer of a delete with at_provider=true: what was deleted at the provider",
+			"required": [
+				"results"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"results": {
+					"type": "array",
+					"description": "One entry per address NPMpro had written; empty when it had written none",
+					"items": {
+						"type": "object",
+						"required": [
+							"type",
+							"outcome"
+						],
+						"additionalProperties": false,
+						"properties": {
+							"type": {
+								"type": "string",
+								"enum": [
+									"A",
+									"AAAA"
+								],
+								"example": "A",
+								"description": "The record type of the address"
+							},
+							"outcome": {
+								"type": "string",
+								"enum": [
+									"gone",
+									"changed",
+									"failed"
+								],
+								"example": "gone",
+								"description": "gone: deleted or already gone; changed: the provider holds another value, left there; failed: the provider refused or could not be reached"
+							}
+						}
+					}
+				}
+			}
 		},
 		"host_label": {
 			"type": [

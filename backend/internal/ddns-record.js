@@ -167,6 +167,12 @@ const hostLabelsOf = async (rows, access) => {
 	return labels;
 };
 
+// how a delete at the provider that kept the row ended; a row from before the kinds were stored says failed
+const deleteFailedOf = (meta) => {
+	if (!meta?.delete_failed) return null;
+	return meta.delete_failed === "changed" ? "changed" : "failed";
+};
+
 /**
  * The API form of a row: no meta or secret, ISO times, the engine's translatable error and note, and the proxied flag
  *
@@ -205,6 +211,8 @@ const toPublic = (row, access, labels) => {
 		host_id: row.host_id ?? null,
 		origin: row.origin ?? null,
 		origin_on: meta?.origin_on ?? null,
+		// a delete at the provider that failed kept the row, disabled: changed (another value there) or failed
+		delete_failed: deleteFailedOf(meta),
 		host_label: isManaged(row) ? (labels?.get(hostKey(row.host_type, row.host_id)) ?? null) : null,
 		orphan: isOrphan(row),
 		// the first update after a save runs now: the state follows when it ends
@@ -798,6 +806,7 @@ const internalDdnsRecord = {
 							error_values: _values,
 							note_i18n: _note,
 							stopped: _stopped,
+							delete_failed: _deleteFailed,
 							...rest
 						} = row.meta ?? {};
 						Object.assign(patch, { failures: 0, next_try_on: null, error: null });
@@ -957,8 +966,12 @@ const clearRecordStates = async (id) => {
 	}
 };
 
-const DELETE_NOT_FINISHED = "The delete did not finish: try again";
-const CREDENTIAL_NOT_OPENED = "The DNS credential of this record could not be opened";
+// the two failures NPMpro itself names, with their keys (the provider's own message goes in error.ddns-delete-failed)
+const DELETE_NOT_FINISHED = { message: "The delete did not finish: try again", key: "error.ddns-delete-not-finished" };
+const CREDENTIAL_NOT_OPENED = {
+	message: "The DNS credential of this record could not be opened",
+	key: "error.ddns-delete-credential",
+};
 
 /**
  * A delete at the provider is for a manual record of a provider with a delete call: refused for a host's record, an
@@ -994,6 +1007,8 @@ const deleteAtProviderLocked = async (row, updater) => {
 	if (!wrote) return { kept: false, results: [] };
 	let results = [];
 	let message = null;
+	// set for a failure NPMpro names itself: its message and key
+	let own = null;
 	let opened = null;
 	try {
 		opened = await ddnsStore.openCredential(row);
@@ -1001,7 +1016,7 @@ const deleteAtProviderLocked = async (row, updater) => {
 		logger.warn(
 			`Dynamic DNS record ${row.id}: its credential could not be opened: ${String(error?.message).slice(0, 200)}`,
 		);
-		message = CREDENTIAL_NOT_OPENED;
+		own = CREDENTIAL_NOT_OPENED;
 	}
 	if (opened !== null) {
 		const { fields, secrets } = opened;
@@ -1026,12 +1041,17 @@ const deleteAtProviderLocked = async (row, updater) => {
 				`Dynamic DNS record ${row.id}: the delete stopped after the provider answered: ${String(error?.message).slice(0, 200)}`,
 			);
 			results = FAMILIES.filter(([, key]) => cleared.includes(key)).map(([type]) => ({ type, outcome: "gone" }));
-			message = DELETE_NOT_FINISHED;
+			own = DELETE_NOT_FINISHED;
 		}
 	}
-	const changed = message === null && results.some((one) => one.outcome === "changed");
-	if (message === null && !changed) return { kept: false, results };
-	if (changed) message = CHANGED_AT_PROVIDER;
+	const changed = own === null && message === null && results.some((one) => one.outcome === "changed");
+	if (own === null && message === null && !changed) return { kept: false, results };
+	let errorKey = "error.ddns-delete-failed";
+	let values = { message };
+	if (own !== null) ({ message, key: errorKey } = own);
+	if (changed) [message, errorKey] = [CHANGED_AT_PROVIDER, "error.ddns-delete-changed"];
+	if (errorKey !== "error.ddns-delete-failed") values = null;
+	// the old error keys go: the list shows this delete's error (the row is kept, disabled)
 	const {
 		error_i18n: _key,
 		error_values: _values,
@@ -1044,9 +1064,14 @@ const deleteAtProviderLocked = async (row, updater) => {
 		error: message,
 		failures: 0,
 		next_try_on: null,
-		meta: { ...meta, delete_failed: true },
+		meta: {
+			...meta,
+			delete_failed: changed ? "changed" : "failed",
+			error_i18n: errorKey,
+			...(values ? { error_values: values } : {}),
+		},
 	});
-	return { kept: true, results, message, key: changed ? "error.ddns-delete-changed" : "error.ddns-delete-failed" };
+	return { kept: true, results, message, key: errorKey };
 };
 
 /** Deletes a row and its history (SQLite does not run the foreign key's cascade: the history goes in code) */
