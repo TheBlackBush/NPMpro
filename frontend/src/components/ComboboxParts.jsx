@@ -48,9 +48,10 @@ export function listFor({
 	filter = true,
 	createFirst = false,
 	checklist = false,
+	normalize,
 }) {
 	// a multiple field does not offer what it already holds, except as a checklist (ticked rows that stay listed)
-	const pool = multiple ? listPool(options, values, getOptionValue, checklist) : options;
+	const pool = multiple ? listPool(options, values, getOptionValue, { checklist, normalize }) : options;
 	const trimmed = query.trim();
 	const labels = values.map((value) => labelOf(value, options, getOptionLabel, getOptionValue));
 	const offer =
