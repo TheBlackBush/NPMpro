@@ -138,6 +138,9 @@ function ServerRow({ path, index, idSuffix, kind, onRemove, onActiveChange, rech
 	const optionError = useServerOptionError(names);
 	// the port is part of the duplicate check, whose message sits on the host
 	const recheckHost = useRecheckDependent(`${path}.host`);
+	// a stream row's port message ("needs a port") can show before the port was typed: typing clears it at once, so
+	// the row does not shrink under a click when the port is left
+	const recheckPort = useRecheckDependent(`${path}.port`);
 	const suffix = `${idSuffix ? `${idSuffix}-` : ""}${index}`;
 	const errorId = optionErrorId(suffix);
 	// the first server is the forward row: the extra rows count from 2
@@ -166,6 +169,7 @@ function ServerRow({ path, index, idSuffix, kind, onRemove, onActiveChange, rech
 					placeholder={intl.formatMessage({ id: "form.example" }, { example: "8081" })}
 					registerOptions={{
 						onChange: () => {
+							recheckPort();
 							recheckHost();
 							recheckHosts();
 						},
