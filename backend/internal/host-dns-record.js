@@ -1,5 +1,5 @@
 import { overridesAcmeChallenge } from "../lib/acme-challenge.js";
-import { scrubSecrets } from "../lib/ddns/errors.js";
+import { canDelete, deleteAtProvider, FAMILIES } from "../lib/ddns/provider-delete.js";
 import { providerFetch } from "../lib/ddns/provider-fetch.js";
 import { updaterFor } from "../lib/ddns/providers/index.js";
 import { sameAddress } from "../lib/ddns/providers/record-common.js";
@@ -95,11 +95,6 @@ const OTHER_OWNER = ["host-dns.other-owner", "Managed by another user"];
 const CHANGED_AT_PROVIDER = "The record at the provider holds another value now; NPMpro left it there";
 const HOST_GONE = "The host was deleted before its record was deleted at the provider";
 const RELEASE_FAILED = "The record could not be deleted at the provider";
-
-const FAMILIES = [
-	["A", "last_ipv4"],
-	["AAAA", "last_ipv6"],
-];
 
 const hostSection = (hostType) => {
 	if (!Object.hasOwn(SECTIONS, hostType)) throw new errs.InternalValidationError(`Unknown host type ${hostType}`);
@@ -218,13 +213,6 @@ const decide = (read, { ipv4, ipv6 }) => {
 		.map((unit) => ({ type: unit.type, values: unit.record.values.map(String) }));
 	return { kind: "exists", adopt_allowed: !verdicts.some((unit) => unit.verdict === "multi"), found };
 };
-
-const isSupported = (provider) =>
-	provider !== null &&
-	typeof provider?.read === "function" &&
-	typeof provider?.write === "function" &&
-	typeof provider?.remove === "function" &&
-	provider.zoneless !== true;
 
 const defaultFetchFor = (secrets, deadline) => (url, options) => providerFetch(url, { ...options, secrets, deadline });
 
@@ -382,7 +370,7 @@ const createHostDnsRecords = ({
 			zone: cover.zone,
 			provider_label: provider?.label ?? credentialRow.provider,
 		});
-		if (!isSupported(provider)) return no(REASONS.unsupported);
+		if (!canDelete(provider)) return no(REASONS.unsupported);
 		Object.assign(plan, {
 			ttl: Math.max(NEW_TTL, Number.isInteger(provider.minTtl) ? provider.minTtl : 0),
 			proxied_allowed: provider.proxied === true,
@@ -494,7 +482,7 @@ const createHostDnsRecords = ({
 		if (units.length === 0) return { results: done, error: null };
 		const credentialRow = await dnsCredentialModel.query().findById(row.dns_credential_id);
 		const provider = credentialRow ? providerFor(credentialRow.provider) : null;
-		if (!isSupported(provider)) {
+		if (!canDelete(provider)) {
 			return { results: done, error: "The DNS credential of this record cannot delete it" };
 		}
 		// a credential that cannot be opened (another key, a damaged value) is a failed delete: the row is an orphan
@@ -507,21 +495,14 @@ const createHostDnsRecords = ({
 		}
 		const { fields, secrets } = opened;
 		const fetch = fetchFor(secrets);
-		const { record_id: _recordId, ...meta } = row.meta ?? {};
-		for (const [type, key] of units) {
-			const value = row[key];
-			let removed;
-			try {
-				removed = await provider.remove({ zone: row.zone, name: row.name, type, value, fields, fetch, meta });
-			} catch (error) {
-				done.push({ type, value, outcome: "failed" });
-				return { results: done, error: scrubSecrets(error?.message ?? "The delete failed", secrets) };
-			}
-			const outcome = removed?.changed === true ? "changed" : "gone";
-			done.push({ type, value, outcome });
-			if (outcome === "gone") await managedRows.patch(row.id, { [key]: null });
-		}
-		return { results: done, error: null };
+		return deleteAtProvider({
+			row,
+			provider,
+			fields,
+			secrets,
+			fetch,
+			clear: (key) => managedRows.patch(row.id, { [key]: null }),
+		});
 	};
 
 	/** The orphan patch of a row whose delete failed or found another value: kept, never run by the engine */
