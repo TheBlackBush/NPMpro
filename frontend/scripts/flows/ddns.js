@@ -29,6 +29,10 @@ const ALIAS = `alias.${ZONE_GANDI}`;
 const FIRST = `first.${ZONE}`;
 const UNKNOWN = `unknown.${ZONE}`;
 const FAILING = `failing.${ZONE}`;
+const TEMP = `temp.${ZONE}`;
+const CHANGED = `other-value.${ZONE}`;
+const KEPT_FAILED = `kept-failed.${ZONE}`;
+const KEPT_CHANGED = `kept-changed.${ZONE}`;
 const ALIAS_KEPT = `alias-kept.${ZONE_GANDI}`;
 
 // the message of a service address the server may not call
@@ -39,6 +43,8 @@ const CREATED_TEXT = /NPMpro created this A record at Cloudflare on /u;
 const NOT_CREATED_TEXT = /already at Cloudflare when NPMpro started updating it/u;
 const NO_DELETE_TEXT = /has no delete call/u;
 const ALIAS_TEXT = /does not delete alias \(CNAME\) records/u;
+const CHANGED_MESSAGE = "The record at the provider holds another value now; NPMpro left it there";
+const FAILED_TEXT = "The delete at Cloudflare failed: flow-refused";
 
 const recordWindow = (page) => page.locator("[data-ddns-record-window]");
 const status = (page) => page.locator("[data-ddns-status]");
@@ -127,6 +133,15 @@ const toastsSeen = (page) =>
 // once; the API says the update is over
 const firstUpdate = async (page, api) => {
 	const win = recordWindow(page);
+	const credential = (await api("GET", "/nginx/dns-credentials")).find((row) => row.name === NAME);
+	await api("POST", "/nginx/ddns-records", {
+		name: TEMP,
+		kind: "address",
+		ip_version: "ipv4",
+		dns_credential_id: credential.id,
+		enabled: false,
+	});
+	await page.goto("/certificates/dynamic-dns");
 	let answer = "updating";
 	await page.route("**/api/nginx/ddns-records?*", async (route) => {
 		if (answer === "real" || route.request().method() !== "GET") return route.fallback();
@@ -166,8 +181,19 @@ const firstUpdate = async (page, api) => {
 			.filter({ hasText: "Failed: flow-provider-refused" })
 			.first()
 			.waitFor({ timeout: 30_000 });
-		// biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: the poll that would announce it twice has no event to wait for
-		await page.waitForTimeout(3000);
+		// the list is fetched again (deleting another record refreshes it): the failure is not announced a second time
+		const refetched = page.waitForResponse(
+			(response) => response.request().method() === "GET" && response.url().includes("/nginx/ddns-records?"),
+			{ timeout: 10_000 },
+		);
+		const ask = await openDelete(page, TEMP);
+		await ask.getByRole("button", { name: "Delete", exact: true }).click();
+		await refetched;
+		await rowGone(page, TEMP);
+		// the row was found by searching for it: the search goes, so the list shows FIRST again
+		const search = page.getByRole("textbox", { name: "Search", exact: true }).filter({ visible: true }).first();
+		if ((await search.count()) > 0) await search.fill("");
+		await rowOf(page, FIRST).filter({ hasText: "Failed: flow-provider-refused" }).first().waitFor();
 		const errors = (await toastsSeen(page)).filter((toast) => toast.type === "error");
 		if (errors.length !== 1 || !errors[0].text.includes("flow-provider-refused"))
 			throw new Error(`the failure of the first update was announced as ${JSON.stringify(errors)}`);
@@ -217,6 +243,7 @@ const deleteStates = async (page) => {
 			[UNKNOWN, true, false, NOT_CREATED_TEXT],
 			[PRESET_RENAMED, false, false, NO_DELETE_TEXT],
 			[ALIAS_KEPT, false, false, ALIAS_TEXT],
+			[CUSTOM, false, false, NO_DELETE_TEXT],
 		];
 		for (const [name, offered, ticked, text] of states) {
 			// biome-ignore lint/performance/noAwaitInLoops: one window after another
@@ -234,10 +261,25 @@ const deleteStates = async (page) => {
 	}
 };
 
-// a provider that fails: the window stays with the error, Try again asks again, Remove only NPMpro's row deletes
-// the row without the provider
-const failedDelete = async (page) => {
-	const requests = [];
+// the answers of a delete at the provider the flow gives instead of the server (the real shapes of
+// internal/ddns-record.js: message_i18n with message_values { message, provider })
+const DELETE_ANSWERS = {
+	failed: {
+		code: 400,
+		message: "flow-refused",
+		message_i18n: "error.ddns-delete-failed",
+		message_values: { message: "flow-refused", provider: "Cloudflare" },
+	},
+	changed: {
+		code: 400,
+		message: CHANGED_MESSAGE,
+		message_i18n: "error.ddns-delete-changed",
+		message_values: { message: CHANGED_MESSAGE, provider: "Cloudflare" },
+	},
+};
+
+// every DELETE goes into requests; one with at_provider gets the answer of kind, any other reaches the server
+const failDeletes = async (page, kind, requests) => {
 	await page.route("**/api/nginx/ddns-records/*", (route) => {
 		const request = route.request();
 		if (request.method() !== "DELETE") return route.fallback();
@@ -246,24 +288,35 @@ const failedDelete = async (page) => {
 		return route.fulfill({
 			status: 400,
 			contentType: "application/json",
-			body: JSON.stringify({
-				error: {
-					code: 400,
-					message: "The delete at Cloudflare failed: flow-refused",
-					message_i18n: "error.ddns-delete-failed",
-					message_values: { provider: "Cloudflare", message: "flow-refused" },
-				},
-			}),
+			body: JSON.stringify({ error: DELETE_ANSWERS[kind] }),
 		});
 	});
+};
+
+// clicks a button that sends a DELETE and waits for its answer
+const deleteAnswered = async (page, button) => {
+	const answered = page.waitForResponse((response) => response.request().method() === "DELETE");
+	await button.click();
+	await answered;
+};
+
+// a provider that fails: the window stays with the error, Try again asks again, Remove only NPMpro's row deletes
+// the row without the provider
+const failedDelete = async (page) => {
+	const requests = [];
+	await failDeletes(page, "failed", requests);
 	try {
 		await page.goto("/certificates/dynamic-dns");
 		const ask = await openDelete(page, FAILING);
 		await ask.getByRole("checkbox", { name: "Also delete it at the provider" }).click();
-		for (const attempt of ["Delete", "Try again"]) {
+		for (const [attempt, count] of [
+			["Delete", 1],
+			["Try again", 2],
+		]) {
 			// biome-ignore lint/performance/noAwaitInLoops: the same window, one answer after another
-			await ask.getByRole("button", { name: attempt, exact: true }).click();
-			await ask.getByText("The delete at Cloudflare failed: flow-refused").waitFor();
+			await deleteAnswered(page, ask.getByRole("button", { name: attempt, exact: true }));
+			if (requests.length !== count) throw new Error(`${attempt} sent ${JSON.stringify(requests)}`);
+			await ask.getByText(FAILED_TEXT).waitFor();
 		}
 		if (requests.length !== 2 || requests.some((url) => !url.includes("at_provider=true")))
 			throw new Error(`the failed deletes asked ${JSON.stringify(requests)}`);
@@ -272,7 +325,7 @@ const failedDelete = async (page) => {
 				ask.getByRole("button", { name, exact: true }).waitFor(),
 			),
 		);
-		await ask.getByRole("button", { name: "Remove only NPMpro's row", exact: true }).click();
+		await deleteAnswered(page, ask.getByRole("button", { name: "Remove only NPMpro's row", exact: true }));
 		await ask.waitFor({ state: "detached" });
 		await rowGone(page, FAILING);
 		if (requests.length !== 3 || requests[2].includes("at_provider"))
@@ -280,6 +333,119 @@ const failedDelete = async (page) => {
 	} finally {
 		await page.unroute("**/api/nginx/ddns-records/*");
 	}
+};
+
+// another value at the provider: the window offers only Remove only NPMpro's row and Cancel, never Try again
+const changedDelete = async (page) => {
+	const requests = [];
+	await failDeletes(page, "changed", requests);
+	try {
+		await page.goto("/certificates/dynamic-dns");
+		const ask = await openDelete(page, CHANGED);
+		await ask.getByRole("checkbox", { name: "Also delete it at the provider" }).click();
+		await deleteAnswered(page, ask.getByRole("button", { name: "Delete", exact: true }));
+		await ask.getByText("holds another value now").first().waitFor();
+		await Promise.all(
+			["Remove only NPMpro's row", "Cancel"].map((name) =>
+				ask.getByRole("button", { name, exact: true }).waitFor(),
+			),
+		);
+		if ((await ask.getByRole("button", { name: "Try again", exact: true }).count()) !== 0)
+			throw new Error("the changed answer offers Try again");
+		await deleteAnswered(page, ask.getByRole("button", { name: "Remove only NPMpro's row", exact: true }));
+		await ask.waitFor({ state: "detached" });
+		await rowGone(page, CHANGED);
+		if (requests.length !== 2 || requests[1].includes("at_provider"))
+			throw new Error(`the changed delete asked ${JSON.stringify(requests)}`);
+	} finally {
+		await page.unroute("**/api/nginx/ddns-records/*");
+	}
+};
+
+// the items of a row's menu, read and closed again
+const menuItems = async (page, name) => {
+	await page
+		.getByRole("button", { name: `Actions for ${name}`, exact: true })
+		.filter({ visible: true })
+		.click();
+	await page.getByRole("menuitem").first().waitFor();
+	const items = await page.getByRole("menuitem").allTextContents();
+	await page.keyboard.press("Escape");
+	await page.getByRole("menu").waitFor({ state: "detached" });
+	return items;
+};
+
+// rows a failed delete kept (the list answer says so): Failed with the delete's error and a note, not only Disabled;
+// the menu has the ways out instead of Delete, Delete at the provider again only when the provider failed
+const keptRows = async (page) => {
+	const kept = (deleteFailed, key, values) => ({
+		enabled: false,
+		state: "failed",
+		delete_failed: deleteFailed,
+		error: "flow-refused",
+		error_i18n: key,
+		error_values: values,
+	});
+	await rewriteList(page, {
+		[KEPT_FAILED]: kept("failed", "error.ddns-delete-failed", { message: "flow-refused" }),
+		[KEPT_CHANGED]: kept("changed", "error.ddns-delete-changed", null),
+	});
+	const requests = [];
+	await failDeletes(page, "failed", requests);
+	try {
+		await page.goto("/certificates/dynamic-dns");
+		await rowShows(page, KEPT_FAILED, "Failed: The delete at the provider failed: flow-refused");
+		await rowShows(page, KEPT_FAILED, "delete it there again, or remove only NPMpro's row");
+		await rowShows(page, KEPT_CHANGED, `Failed: ${CHANGED_MESSAGE}`);
+		await rowShows(page, KEPT_CHANGED, "holds another value and stays there");
+		for (const [name, expected] of [
+			[KEPT_FAILED, ["Delete at the provider again", "Remove only NPMpro's row"]],
+			[KEPT_CHANGED, ["Remove only NPMpro's row"]],
+		]) {
+			// biome-ignore lint/performance/noAwaitInLoops: one menu after another
+			const items = await menuItems(page, name);
+			const ways = items.filter((item) => item.includes("provider again") || item.includes("Remove only"));
+			if (JSON.stringify(ways) !== JSON.stringify(expected) || items.includes("Delete"))
+				throw new Error(`the menu of ${name} is ${JSON.stringify(items)}`);
+		}
+		// Delete at the provider again: the provider fails, a toast says so and the row stays
+		await rowAction(page, KEPT_FAILED, "Delete at the provider again");
+		const ask = page.getByRole("alertdialog");
+		await ask.getByText(KEPT_FAILED).first().waitFor();
+		await withToast(page, FAILED_TEXT, () =>
+			deleteAnswered(page, ask.getByRole("button", { name: "Delete at the provider again", exact: true })),
+		);
+		await ask.waitFor({ state: "detached" });
+		if (requests.length !== 1 || !requests[0].includes("at_provider=true"))
+			throw new Error(`Delete at the provider again asked ${JSON.stringify(requests)}`);
+		await rowShows(page, KEPT_FAILED, "Failed");
+		// Remove only NPMpro's row: the row goes without the provider
+		for (const name of [KEPT_FAILED, KEPT_CHANGED]) {
+			// biome-ignore lint/performance/noAwaitInLoops: one row after another
+			await rowAction(page, name, "Remove only NPMpro's row");
+			await ask.getByText(name).first().waitFor();
+			await deleteAnswered(page, ask.getByRole("button", { name: "Remove only NPMpro's row", exact: true }));
+			await ask.waitFor({ state: "detached" });
+			await rowGone(page, name);
+		}
+		if (requests.length !== 3 || requests.slice(1).some((url) => url.includes("at_provider")))
+			throw new Error(`Remove only NPMpro's row asked ${JSON.stringify(requests)}`);
+	} finally {
+		await page.unroute("**/api/nginx/ddns-records/*");
+		await page.unroute("**/api/nginx/ddns-records?*");
+	}
+};
+
+// a custom HTTP record has no delete call: its box is disabled (deleteStates) and the delete goes without at_provider
+const customDelete = async (page) => {
+	await page.goto("/certificates/dynamic-dns");
+	const ask = await openDelete(page, CUSTOM);
+	const sent = page.waitForRequest(
+		(request) => request.method() === "DELETE" && request.url().includes("/ddns-records/"),
+	);
+	await ask.getByRole("button", { name: "Delete", exact: true }).click();
+	if ((await sent).url().includes("at_provider")) throw new Error("a custom record delete asked the provider");
+	await rowGone(page, CUSTOM);
 };
 
 // an unticked box: the delete is sent without at_provider and the row is gone
@@ -520,7 +686,7 @@ async function dynamicDns({ admin, browser, base }) {
 		await firstUpdate(page, api);
 		const credentials = await api("GET", "/nginx/dns-credentials");
 		const idOf = (name) => credentials.find((row) => row.name === name).id;
-		for (const name of [UNKNOWN, FAILING]) {
+		for (const name of [UNKNOWN, FAILING, CHANGED, KEPT_FAILED, KEPT_CHANGED]) {
 			// biome-ignore lint/performance/noAwaitInLoops: one request after another
 			await api("POST", "/nginx/ddns-records", {
 				name,
@@ -539,6 +705,9 @@ async function dynamicDns({ admin, browser, base }) {
 		});
 		await deleteStates(page);
 		await failedDelete(page);
+		await changedDelete(page);
+		await keptRows(page);
+		await customDelete(page);
 		await plainDelete(page);
 
 		if (errors.length > 0) throw new Error(`page error: ${errors[0]}`);
