@@ -1,23 +1,16 @@
 import { createColumnHelper } from "@tanstack/react-table";
 import { Eye, Globe, SquarePen, Trash2 } from "lucide-react";
 import { useMemo } from "react";
-import {
-	Button,
-	EmptyData,
-	GravatarFormatter,
-	HasPermission,
-	RowActions,
-	ValueWithDateFormatter,
-} from "src/components";
+import { EmptyData, GravatarFormatter, HasPermission, RowActions, ValueWithDateFormatter } from "src/components";
 import { TableLayout } from "src/components/Table/TableLayout";
 import { PagedTable } from "src/components/Table/TablePagination";
 import { PAGED_FEATURES, useAppTable } from "src/components/Table/useAppTable";
 import { TapTooltip } from "src/components/TapTooltip";
 import { useCanManage, useDnsProviders, useUser } from "src/hooks";
 import { formatDateTime, intl, T } from "src/locale";
-import { showDnsDomainsModal } from "src/modals";
 import { displayDomain } from "src/modules/DnsDomainForms";
 import { CERTIFICATES, MANAGE } from "src/modules/Permissions";
+import { AddDomainsMenu } from "./AddDomainsMenu";
 
 function DomainActions({ domain, onDelete, onEdit }) {
 	const canManage = useCanManage(CERTIFICATES);
@@ -194,9 +187,7 @@ export default function Table({
 						subtitle={<T id="dns-domains.empty-text" />}
 						customAddBtn={
 							<HasPermission section={CERTIFICATES} permission={MANAGE} hideError>
-								<Button color="primary" onClick={() => showDnsDomainsModal()}>
-									<T id="dns-domains.add" />
-								</Button>
+								<AddDomainsMenu />
 							</HasPermission>
 						}
 					/>

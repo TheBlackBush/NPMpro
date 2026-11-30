@@ -149,14 +149,15 @@ export function DnsDomainPickList({
 	useLayoutEffect(() => {
 		loadRef.current = load;
 	});
-	// once per opening: a provider that flips later does not load again
+	// once per opening, when the saved credential's provider has arrived: a provider that flips later does not load
+	// again
 	const startedRef = useRef(false);
 	useEffect(() => {
-		if (startedRef.current) return;
+		if (startedRef.current || !providerId) return;
 		startedRef.current = true;
 		if (autoLoad && supported) loadRef.current();
 		else if (focusOnOpen) document.querySelector("#dnsDomains")?.focus();
-	}, [autoLoad, focusOnOpen, supported]);
+	}, [autoLoad, focusOnOpen, supported, providerId]);
 
 	const onPicked = (next, previous) => {
 		const fetched = keepFetched(fetchedRef.current, next);
