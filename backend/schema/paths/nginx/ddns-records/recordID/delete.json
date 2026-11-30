@@ -53,6 +53,7 @@
 								"last_checked_on": "2026-11-24T09:35:00.000Z",
 								"last_changed_on": "2026-11-24T09:30:00.000Z",
 								"next_try_on": null,
+								"updating": false,
 								"failures": 0,
 								"error": null,
 								"error_i18n": null,
