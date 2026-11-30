@@ -1,5 +1,5 @@
 import { overridesAcmeChallenge } from "../lib/acme-challenge.js";
-import { canDelete, deleteAtProvider, FAMILIES } from "../lib/ddns/provider-delete.js";
+import { CHANGED_AT_PROVIDER, canDelete, deleteAtProvider, FAMILIES } from "../lib/ddns/provider-delete.js";
 import { providerFetch } from "../lib/ddns/provider-fetch.js";
 import { updaterFor } from "../lib/ddns/providers/index.js";
 import { sameAddress } from "../lib/ddns/providers/record-common.js";
@@ -92,7 +92,6 @@ const REASONS = {
 const JOB_FAILED = "The record could not be made: save again later";
 
 const OTHER_OWNER = ["host-dns.other-owner", "Managed by another user"];
-const CHANGED_AT_PROVIDER = "The record at the provider holds another value now; NPMpro left it there";
 const HOST_GONE = "The host was deleted before its record was deleted at the provider";
 const RELEASE_FAILED = "The record could not be deleted at the provider";
 

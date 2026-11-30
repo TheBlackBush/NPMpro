@@ -4,6 +4,9 @@ import { scrubSecrets } from "./errors.js";
 // NPMpro wrote, "already gone" is done; one family at a time, stopping at the first failure. Each family found gone
 // is cleared on the row at once (clear), so a later try deletes only what is left.
 
+/** What a row says when a provider holds another value than the one NPMpro wrote (it is left there) */
+const CHANGED_AT_PROVIDER = "The record at the provider holds another value now; NPMpro left it there";
+
 const FAMILIES = [
 	["A", "last_ipv4"],
 	["AAAA", "last_ipv6"],
@@ -52,4 +55,4 @@ const deleteAtProvider = async ({ row, provider, fields, secrets, fetch, clear }
 	return { results: done, error: null };
 };
 
-export { canDelete, deleteAtProvider, FAMILIES };
+export { CHANGED_AT_PROVIDER, canDelete, deleteAtProvider, FAMILIES };

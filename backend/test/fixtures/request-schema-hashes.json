@@ -39,7 +39,7 @@
 	"post /nginx/ddns-records": "3227e2b09af8586f4469973a6a9db736a68a46e9f67253a0ba35d4f5f65cb497",
 	"get /nginx/ddns-records/{recordID}": "54d8835bde6f692c806aaf9d800d57bf978ad3f4947463acac5849a695a7aa21",
 	"put /nginx/ddns-records/{recordID}": "8830eb0a841ed31cb7fd8f50021ac0b354a77a94661bdf4d70e69fa948c7e4ec",
-	"delete /nginx/ddns-records/{recordID}": "9209c01f7f59dd526a925b308778486e0077efabf3bd3fc722182d1ce5b9d166",
+	"delete /nginx/ddns-records/{recordID}": "19c8bdb46284d4bdf1763e245f8b5a743c29ff100a5ed0cd05345fb09ae465a8",
 	"post /nginx/ddns-records/{recordID}/update": "9209c01f7f59dd526a925b308778486e0077efabf3bd3fc722182d1ce5b9d166",
 	"post /nginx/ddns-records/{recordID}/adopt": "9209c01f7f59dd526a925b308778486e0077efabf3bd3fc722182d1ce5b9d166",
 	"post /nginx/ddns-records/{recordID}/leave": "9209c01f7f59dd526a925b308778486e0077efabf3bd3fc722182d1ce5b9d166",
