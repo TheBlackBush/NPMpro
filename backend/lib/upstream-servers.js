@@ -114,6 +114,12 @@ const hostPart = (host) => (host.startsWith("/") || host.startsWith("unix") ? ho
 const badExtra = (server) =>
 	badHost(server.host) || !inRange(server.port, 0, 65535) || (isUnix(server.host) && server.port !== 0);
 
+// nginx's stream module has no default port: a stream server that is not a socket needs one
+const portless = (server) => !isUnix(server.host) && (Number(server.port) || 0) === 0;
+
+// whether the owner renders an upstream group (more than today's single server line)
+const takesGroup = (extras, method, first) => extras.length > 0 || method !== "round_robin" || !isPlain(first);
+
 /** Throws a ValidationError for the first broken rule (order below) */
 const assertServerRules = (owner, kind) => {
 	const extras = normalizeServers(owner.npmpro_servers);
@@ -121,7 +127,7 @@ const assertServerRules = (owner, kind) => {
 	const method = owner.npmpro_lb_method ?? LB_DEFAULTS.npmpro_lb_method;
 	const blocked = serversBlocked(owner, kind);
 	// an owner that cannot take a group keeps round robin and the default options of its one server
-	if (blocked && (extras.length > 0 || method !== "round_robin" || !isPlain(first))) {
+	if (blocked && takesGroup(extras, method, first)) {
 		throw invalid(...BLOCKED[blocked]);
 	}
 	if (extras.length > MAX_SERVERS - 1) {
@@ -132,6 +138,9 @@ const assertServerRules = (owner, kind) => {
 			"A server is a host name or an IP address with an optional port, without a path or a custom upstream name.",
 			"error.upstream.server-host",
 		);
+	}
+	if (kind === "stream" && (extras.some(portless) || (takesGroup(extras, method, first) && portless(first)))) {
+		throw invalid("A stream server needs a port from 1 to 65535.", "error.upstream.stream-port");
 	}
 	const all = [first, ...extras];
 	if (all.some(badOptions)) {
@@ -195,7 +204,7 @@ const upstreamBlock = (owner, kind) => {
 	const extras = normalizeServers(owner.npmpro_servers);
 	const first = firstServer(owner, kind);
 	const method = owner.npmpro_lb_method ?? "round_robin";
-	if (extras.length === 0 && method === "round_robin" && isPlain(first)) return null;
+	if (!takesGroup(extras, method, first)) return null;
 	const all = [first, ...extras];
 	const hostnames = all.filter((server) => !isUnix(server.host) && !isLiteral(server.host)).length;
 	return {

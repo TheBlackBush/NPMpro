@@ -37,7 +37,7 @@ export function StreamForwardFields({ className }) {
 	const firstServer = useFirstServer("");
 	const optionError = useServerOptionError(firstNames);
 	const errorId = optionErrorId("host");
-	const recheckActive = useRecheckActive("");
+	const recheckActive = useRecheckActive("", "stream");
 	// the extra servers are compared with the first server (a duplicate)
 	const { recheckRows } = useListRecheck("npmproServers");
 	const [resetNotice, setResetNotice] = useState(false);

@@ -35,6 +35,7 @@ const base = (extra = {}) => ({
 	...extra,
 });
 const row = (extra = {}) => ({ ...newServer(), host: "b.lan", ...extra });
+const stream = (extra = {}) => ({ forwardingHost: "app.lan", forwardingPort: "22", ...lbDefaults(), ...extra });
 
 it("the lists and fields", () => {
 	assert.equal(MAX_EXTRA_SERVERS, 31);
@@ -219,6 +220,40 @@ it("serverErrors: a row's host and port", () => {
 	assert.equal(unix.npmproServers[0].port, text("error.upstream.server-host"));
 });
 
+it("serverErrors: a stream server needs a port, the first one too in a group", () => {
+	const portError = text("error.upstream.stream-port");
+	const extras = serverErrors(
+		rules,
+		stream({
+			npmproServers: [row({ port: "" }), row({ host: "c.lan", port: " 0 " }), row({ host: "unix:/s.sock" })],
+		}),
+		"stream",
+	);
+	assert.deepEqual(extras.npmproServers, [{ port: portError }, { port: portError }, undefined]);
+	assert.equal(extras.forwardingPort, undefined);
+	for (const group of [
+		{ npmproServers: [row({ port: "23" })] },
+		{ npmproLbMethod: "least_conn" },
+		{ npmproLbWeight: "2" },
+		{ npmproLbDown: true, npmproServers: [row({ port: "23" })] },
+	]) {
+		const errors = serverErrors(rules, stream({ forwardingPort: " ", ...group }), "stream");
+		assert.equal(errors.forwardingPort, portError, JSON.stringify(group));
+	}
+	// one plain server, a socket and a blocked stream take no port rule; HTTP keeps an empty port as none
+	assert.equal(serverErrors(rules, stream({ forwardingPort: "" }), "stream"), undefined);
+	assert.equal(
+		serverErrors(
+			rules,
+			stream({ forwardingHost: "unix:/a.sock", forwardingPort: "", npmproServers: [row({ port: "23" })] }),
+			"stream",
+		),
+		undefined,
+	);
+	assert.equal(serverErrors(rules, stream({ forwardingPort: "$server_port" }), "stream"), undefined);
+	assert.equal(serverErrors(rules, base({ forwardPort: "", npmproServers: [row({ port: "" })] })), undefined);
+});
+
 it("serverErrors: the 32nd server and the options", () => {
 	const many = Array.from({ length: 32 }, (_, index) => row({ host: `h${index}.lan` }));
 	const errors = serverErrors(rules, base({ npmproServers: many }));
@@ -259,7 +294,7 @@ it("serverErrors: method, hash key, backup and active servers", () => {
 		serverErrors(rules, base({ npmproLbMethod: "hash" })).npmproLbHashKey,
 		text("error.upstream.hash-key-required"),
 	);
-	assert.equal(serverErrors(rules, base({ npmproLbMethod: "hash" }), "stream"), undefined);
+	assert.equal(serverErrors(rules, stream({ npmproLbMethod: "hash" }), "stream"), undefined);
 	for (const method of ["ip_hash", "hash", "random_two"]) {
 		const errors = serverErrors(
 			rules,

@@ -46,20 +46,23 @@ export const firstServerNames = (base) => ({
 
 /**
  * Re-checks the messages that depend on which servers are active: the method's (backup with IP hash, no active
- * server with extra servers) and the first server's Backup and Down (no active server with it alone). For a change
- * of a Backup or Down switch and of the list.
+ * server with extra servers) and the first server's Backup and Down (no active server with it alone), and the forward
+ * port's (a stream group needs a first port). For a change of a Backup or Down switch and of the list.
  *
- * @param   {string}   [base]  the owner's path, "" for the host
+ * @param   {string}   [base]                the owner's path, "" for the host
+ * @param   {"http"|"stream"} [kind]
  * @returns {Function} () => void
  */
-export function useRecheckActive(base = "") {
+export function useRecheckActive(base = "", kind = "http") {
 	const method = useRecheckDependent(optionField(base, "npmproLbMethod"));
 	const backup = useRecheckDependent(optionField(base, "npmproLbBackup"));
 	const down = useRecheckDependent(optionField(base, "npmproLbDown"));
+	const port = useRecheckDependent(optionField(base, kind === "stream" ? "forwardingPort" : "forwardPort"));
 	return () => {
 		method();
 		backup();
 		down();
+		port();
 	};
 }
 
@@ -216,7 +219,7 @@ export function UpstreamServersFields({ base = "", idSuffix = "", kind = "http" 
 	const { fields, append, remove } = useFieldArray({ name });
 	const { afterRemove, recheckRows } = useListRecheck(name);
 	// the messages of the method and of the first server's switches depend on the servers' switches and on the list
-	const recheckActive = useRecheckActive(base);
+	const recheckActive = useRecheckActive(base, kind);
 	const methodError = useFieldError(optionField(base, "npmproLbMethod"));
 	const hostName = kind === "stream" ? "forwardingHost" : "forwardHost";
 	const portName = kind === "stream" ? "forwardingPort" : "forwardPort";
