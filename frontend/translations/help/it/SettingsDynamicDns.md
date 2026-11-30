@@ -10,3 +10,7 @@ Una variabile impostata sul container ha la precedenza sull'interfaccia e blocca
 - **Server DNS per i controlli**: usati solo per risolvere il nome di un record prima di interrogare il provider (split horizon); i servizi di indirizzo e i provider usano sempre i resolver del container. Vuoto usa anche qui i resolver del container. Un indirizzo IPv4, oppure un indirizzo IPv6 tra parentesi quadre, con una porta facoltativa. Variabile: `DDNS_RESOLVER` (separati da spazi).
 
 I record si aggiungono nella scheda DNS dinamico con una credenziale DNS di un provider in grado di aggiornare i record.
+
+Un record salvato viene aggiornato subito in background: mostra Aggiornamento in corso, poi il risultato. Durante un ripristino o uno spostamento del database, o finché l'indirizzo pubblico è sconosciuto, l'aggiornamento attende il ciclo successivo.
+
+L'eliminazione di un record chiede **Eliminalo anche presso il provider**. La casella è selezionata quando NPMpro ha creato il record, e non selezionata quando il record esisteva già o NPMpro non può saperlo (record meno recenti). È disattivata, con il motivo, per i provider senza chiamata di eliminazione (per esempio DuckDNS, Namecheap o HTTP personalizzato) e per i record alias. Solo Cloudflare, DigitalOcean, Hetzner Cloud, Gandi, OVH, deSEC e Porkbun possono eliminare. Viene eliminato solo un indirizzo scritto da NPMpro e ancora presente; un record con un altro valore resta presso il provider. Se l'eliminazione non riesce, il record resta disattivato con **Riprova** o **Rimuovi solo la riga di NPMpro**.

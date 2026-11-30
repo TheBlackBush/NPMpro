@@ -10,3 +10,7 @@ Zmienna ustawiona w kontenerze ma pierwszeństwo przed interfejsem i blokuje pol
 - **Serwery DNS do sprawdzania**: używane tylko do odpytania nazwy rekordu przed zapytaniem dostawcy (split horizon); usługi adresu i dostawcy zawsze używają resolwerów kontenera. Puste oznacza także tutaj resolwery kontenera. Adres IPv4 lub adres IPv6 w nawiasach kwadratowych, z opcjonalnym portem. Zmienna: `DDNS_RESOLVER` (oddzielone spacjami).
 
 Rekordy dodaje się na karcie Dynamiczny DNS, używając danych uwierzytelniających DNS dostawcy, który potrafi aktualizować rekordy.
+
+Zapisany rekord jest aktualizowany od razu w tle: pokazuje Aktualizowanie, a potem wynik. Podczas przywracania lub przenoszenia bazy danych albo dopóki adres publiczny jest nieznany, aktualizacja czeka na następny cykl.
+
+Usunięcie rekordu wyświetla pytanie **Usuń też u dostawcy**. Pole jest zaznaczone, gdy rekord utworzył NPMpro, a odznaczone, gdy rekord już istniał lub NPMpro nie może tego ustalić (starsze rekordy). Jest wyłączone, z podaniem powodu, dla dostawców bez wywołania usuwania (na przykład DuckDNS, Namecheap lub własny HTTP) i dla rekordów aliasów. Usuwać mogą tylko Cloudflare, DigitalOcean, Hetzner Cloud, Gandi, OVH, deSEC i Porkbun. Usuwany jest tylko adres, który zapisał NPMpro i który nadal tam jest; rekord z inną wartością zostaje u dostawcy. Jeśli usuwanie się nie powiedzie, rekord pozostaje wyłączony, z opcjami **Spróbuj ponownie** lub **Usuń tylko wiersz w NPMpro**.
