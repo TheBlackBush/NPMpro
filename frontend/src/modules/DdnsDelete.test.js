@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { deleteChoice, deleteFailure } from "./DdnsDelete.js";
+import { deleteChoice, deleteDoneToast, deleteFailure, failureActions, failureText } from "./DdnsDelete.js";
 
 const cloudflare = { id: "cloudflare", label: "Cloudflare", removes: true };
 
@@ -64,6 +64,16 @@ describe("deleteChoice", () => {
 			values: {},
 		});
 	});
+	it("says so when the providers could not be read, offering nothing", () => {
+		assert.deepEqual(deleteChoice({ kind: "address", origin: "created" }, undefined, false, true), {
+			offered: false,
+			ticked: false,
+			textId: "ddns.delete.providers-failed",
+			values: {},
+		});
+		// an alias says its own reason, whatever the providers did
+		assert.equal(deleteChoice({ kind: "alias" }, undefined, false, true).textId, "ddns.delete.alias");
+	});
 	it("leaves the box unticked for an adopted record and an unknown creator", () => {
 		for (const origin of ["adopted", null, undefined]) {
 			assert.deepEqual(deleteChoice({ kind: "address", origin }, cloudflare), {
@@ -97,9 +107,54 @@ describe("deleteFailure", () => {
 			provider: undefined,
 		});
 	});
+	it("reads the failures NPMpro names itself as failed, with their own text", () => {
+		for (const key of ["error.ddns-delete-credential", "error.ddns-delete-not-finished"]) {
+			assert.deepEqual(deleteFailure(answer(key)), {
+				kind: "failed",
+				message: "boom",
+				provider: "Cloudflare",
+				messageId: key,
+			});
+		}
+	});
 	it("gives null for another error and for a network error", () => {
 		assert.equal(deleteFailure(answer("error.ddns-delete-alias")), null);
 		assert.equal(deleteFailure(new Error("HTTP 502")), null);
 		assert.equal(deleteFailure(undefined), null);
+	});
+});
+
+describe("failureActions", () => {
+	it("offers Try again only when the provider failed, never for another value there", () => {
+		assert.deepEqual(failureActions({ kind: "failed" }), ["forget", "retry"]);
+		assert.deepEqual(failureActions({ kind: "changed" }), ["forget"]);
+		assert.deepEqual(failureActions(null), []);
+	});
+});
+
+describe("failureText", () => {
+	it("names the provider and its message, a failure of its own, or the changed value", () => {
+		assert.deepEqual(failureText({ kind: "failed", message: "boom", provider: "Cloudflare" }), {
+			id: "ddns.delete.failed",
+			values: { provider: "Cloudflare", message: "boom" },
+		});
+		assert.deepEqual(failureText({ kind: "failed", provider: "Cloudflare" }).values.message, "");
+		assert.deepEqual(failureText({ kind: "failed", messageId: "error.ddns-delete-credential" }), {
+			id: "error.ddns-delete-credential",
+			values: {},
+		});
+		assert.deepEqual(failureText({ kind: "changed", message: "x" }), { id: "ddns.delete.changed", values: {} });
+	});
+});
+
+describe("deleteDoneToast", () => {
+	it("says deleted at the provider only when something was deleted there", () => {
+		assert.equal(
+			deleteDoneToast(true, { atProvider: { results: [{ type: "A", outcome: "gone" }] } }),
+			"at-provider",
+		);
+		assert.equal(deleteDoneToast(true, { atProvider: { results: [] } }), "plain");
+		assert.equal(deleteDoneToast(true, {}), "plain");
+		assert.equal(deleteDoneToast(false, { atProvider: { results: [{ type: "A", outcome: "gone" }] } }), "plain");
 	});
 });
