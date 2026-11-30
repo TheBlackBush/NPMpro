@@ -15,6 +15,7 @@
 			"wildcards",
 			"aliases",
 			"zoneless",
+			"removes",
 			"preset",
 			"zone",
 			"apex",
@@ -86,6 +87,11 @@
 				"type": "boolean",
 				"example": false,
 				"description": "Whether the provider has no zones and no record read (DuckDNS): records are address records only, take no TTL and sit under its one fixed zone"
+			},
+			"removes": {
+				"type": "boolean",
+				"example": true,
+				"description": "The provider can delete an A or AAAA record NPMpro wrote (Delete at the provider)"
 			},
 			"preset": {
 				"type": "boolean",

@@ -36,6 +36,7 @@
 									"wildcards": true,
 									"aliases": true,
 									"zoneless": false,
+									"removes": true,
 									"preset": false,
 									"zone": null,
 									"apex": true,

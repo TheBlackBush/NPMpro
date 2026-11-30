@@ -20,6 +20,18 @@ const oneSchema = {
 	additionalProperties: false,
 	properties: { record_id: { $ref: "common#/properties/id" }, expand: EXPAND },
 };
+const deleteQuerySchema = {
+	type: "object",
+	additionalProperties: false,
+	properties: { at_provider: { type: "boolean" } },
+};
+// the query arrives as text: only "true" and "false" are booleans, any other value fails the validator
+const BOOLEAN_TEXT = { true: true, false: false };
+const atProviderOf = (req) => {
+	const typed = req.query.at_provider;
+	const value = typeof typed === "string" && Object.hasOwn(BOOLEAN_TEXT, typed) ? BOOLEAN_TEXT[typed] : typed;
+	return validator(deleteQuerySchema, { at_provider: value }).at_provider === true;
+};
 const expandOf = (req) => (typeof req.query.expand === "string" ? req.query.expand.split(",") : null);
 const idOf = (req) => Number.parseInt(req.params.record_id, 10);
 
@@ -65,7 +77,9 @@ router
 		res.status(200).send(await internalDdnsRecord.update(res.locals.access, { ...payload, id: idOf(req) }));
 	})
 	.delete(async (req, res) => {
-		res.status(200).send(await internalDdnsRecord.delete(res.locals.access, { id: idOf(req) }));
+		res.status(200).send(
+			await internalDdnsRecord.delete(res.locals.access, { id: idOf(req), atProvider: atProviderOf(req) }),
+		);
 	});
 
 /**

@@ -16,7 +16,9 @@
 // Load domains is stubbed with two zones, so no provider is called), routeChallenges (true: the challenge list of
 // a credential is stubbed with three records and a zone that failed, so the cleanup window shows its list, notes and
 // confirm step without a provider call; a delete is never sent), seedWebhook (true: a webhook flow-csp-hook is created
-// through the API and removed when the action ends) or reload (the page is reloaded).
+// through the API and removed when the action ends), seedDdnsRecord (true: a Cloudflare credential for
+// flow-csp-ddns.example and a disabled Dynamic DNS record flow-csp.flow-csp-ddns.example are created through the API
+// and removed when the action ends; no provider is called) or reload (the page is reloaded).
 // Usage: node scripts/csp-check.js <base URL> [chromium|webkit]
 // The browser flows (scripts/flows/run.js) run after it on the same instance.
 // A fresh instance gets its first user through the setup page (a random password); for an instance that is already
@@ -68,6 +70,9 @@ const seededCredentials = [];
 const seededHosts = [];
 // the webhooks an action made with seedWebhook
 const seededWebhooks = [];
+// the Dynamic DNS records and credentials an action made with seedDdnsRecord
+const seededDdnsRecords = [];
+const seededDdnsCredentials = [];
 // FLOWS_WEBKIT_WS (a remote Playwright WebKit server's WebSocket URL, local runs only) connects instead of launching
 // biome-ignore lint/style/noProcessEnv: the same switch as in flows/run.js
 const webkitWs = process.env.FLOWS_WEBKIT_WS;
@@ -183,7 +188,37 @@ async function seedWebhook() {
 	seededWebhooks.push((await answer.json()).id);
 }
 
+async function seedDdnsRecord() {
+	const credential = await apiOf("POST", "/nginx/dns-credentials", {
+		name: "flow-csp-ddns",
+		provider: "cloudflare",
+		ini: "dns_cloudflare_api_token=flow-token",
+		domains: ["flow-csp-ddns.example"],
+	});
+	if (!credential.ok()) throw new Error(`seeding a DNS credential for a record failed: ${credential.status()}`);
+	const credentialId = (await credential.json()).id;
+	seededDdnsCredentials.push(credentialId);
+	// disabled: nothing is checked or written
+	const record = await apiOf("POST", "/nginx/ddns-records", {
+		name: "flow-csp.flow-csp-ddns.example",
+		kind: "address",
+		ip_version: "ipv4",
+		dns_credential_id: credentialId,
+		enabled: false,
+	});
+	if (!record.ok()) throw new Error(`seeding a Dynamic DNS record failed: ${record.status()}`);
+	seededDdnsRecords.push((await record.json()).id);
+}
+
 async function removeSeeded() {
+	for (const id of seededDdnsRecords.splice(0)) {
+		// biome-ignore lint/performance/noAwaitInLoops: one request after another
+		await apiOf("DELETE", `/nginx/ddns-records/${id}`).catch(() => undefined);
+	}
+	for (const id of seededDdnsCredentials.splice(0)) {
+		// biome-ignore lint/performance/noAwaitInLoops: one request after another
+		await apiOf("DELETE", `/nginx/dns-credentials/${id}`).catch(() => undefined);
+	}
 	for (const id of seededWebhooks.splice(0)) {
 		// biome-ignore lint/performance/noAwaitInLoops: one request after another
 		await apiOf("DELETE", `/webhooks/${id}`).catch(() => undefined);
@@ -305,6 +340,7 @@ try {
 				if (step.seedDnsCredential) await seedDnsCredential();
 				if (step.seedProxyHost) await seedProxyHost();
 				if (step.seedWebhook) await seedWebhook();
+				if (step.seedDdnsRecord) await seedDdnsRecord();
 				if (step.providerDomains)
 					await page.route("**/api/nginx/dns-credentials/provider-domains", (route) =>
 						route.fulfill({

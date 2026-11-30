@@ -6,6 +6,7 @@ import { after, afterEach, before, it } from "node:test";
 import { extractTo } from "../lib/backup/archive.js";
 import { openBackupFile } from "../lib/backup/format.js";
 import { startApi } from "./support/api.js";
+import { holdFirstUpdates } from "./support/ddns-first-update.js";
 
 const RECORDS = "/nginx/ddns-records";
 const PUBLIC_IP = "81.2.69.160";
@@ -59,6 +60,7 @@ before(async () => {
 			DDNS_IPV6_SERVICES: "https://ip6a.test https://ip6b.test",
 		},
 	});
+	await holdFirstUpdates();
 	admin = await api.admin();
 	for (const method of ["log", "warn", "error", "info"]) {
 		console[method] = (...args) => logged.push(args.map(String).join(" "));

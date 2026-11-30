@@ -76,6 +76,7 @@ describe("registry", () => {
 			wildcards: true,
 			aliases: true,
 			zoneless: false,
+			removes: true,
 			preset: false,
 			zone: null,
 			apex: true,
@@ -105,6 +106,12 @@ describe("registry", () => {
 		assert.deepEqual(
 			PROVIDER_LIST.map((p) => p.zoneless),
 			[false, false, false, false, false, false, true, false, true, true, true, true],
+		);
+		assert.equal(PROVIDER_LIST.find((p) => p.id === "cloudflare").removes, true);
+		assert.equal(PROVIDER_LIST.find((p) => p.id === "duckdns").removes, false);
+		assert.equal(
+			PROVIDER_LIST.some((p) => p.id === "powerdns"),
+			false,
 		);
 		assert.deepEqual(
 			PROVIDER_LIST.filter((p) => p.preset).map((p) => [p.id, p.credential_provider, p.admin_only, p.zone]),

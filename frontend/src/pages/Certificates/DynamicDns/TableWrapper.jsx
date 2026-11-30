@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { deleteDdnsRecord, removeHostDnsRecordAtProvider } from "src/api/backend";
 import { Button, ErrorAlert, HasPermission, ListPage, ListToolbar, LoadingPage } from "src/components";
 import {
@@ -11,8 +11,15 @@ import {
 	useUpdateDdnsRecordNow,
 } from "src/hooks";
 import { intl, T } from "src/locale";
-import { showDdnsHistoryModal, showDdnsRecordModal, showDeleteConfirmModal, showHostOfRecord } from "src/modals";
+import {
+	showDdnsDeleteModal,
+	showDdnsHistoryModal,
+	showDdnsRecordModal,
+	showDeleteConfirmModal,
+	showHostOfRecord,
+} from "src/modals";
 import { DDNS_RECORD_LIST_EXPAND } from "src/modules/CertificateTabs";
+import { deleteDoneToast, deleteFailure, failureText } from "src/modules/DdnsDelete";
 import { recordStateOf } from "src/modules/DdnsForms";
 import { hostRecordInvalidations } from "src/modules/DdnsManaged";
 import { activeFilterCount } from "src/modules/ListFilters";
@@ -33,6 +40,20 @@ export default function TableWrapper() {
 	const [updatingId, setUpdatingId] = useState(null);
 	const updateNow = useUpdateDdnsRecordNow();
 	const setRecord = useSetDdnsRecord();
+
+	// ids seen updating on the server: when the poll shows one failed, the failure is announced once
+	const seenUpdating = useRef(new Set());
+	useEffect(() => {
+		for (const record of data ?? []) {
+			if (record.updating === true) {
+				seenUpdating.current.add(record.id);
+			} else if (seenUpdating.current.delete(record.id) && recordStateOf(record, Date.now()).kind === "failed") {
+				showError(
+					ddnsErrorText(record) ?? intl.formatMessage({ id: "ddns.toast.failed" }, { name: record.name }),
+				);
+			}
+		}
+	}, [data]);
 
 	const needle = filters.q.trim().toLowerCase();
 	const displayed = (data ?? []).filter(
@@ -188,18 +209,58 @@ export default function TableWrapper() {
 							},
 						})
 					}
-					onDelete={(id) => {
-						const record = data?.find((item) => item.id === id);
+					onDeleteRetry={(record) =>
 						showDeleteConfirmModal({
-							title: <T id="object.delete" tData={{ object: "ddns-record" }} />,
+							title: <T id="host-dns.remove" />,
+							children: <T id="host-dns.remove.confirm" />,
+							subject: record.name,
+							confirmLabel: <T id="host-dns.remove" />,
+							invalidations: [...DDNS_KEYS, ["dns-credentials"], ["dns-credential"]],
 							onConfirm: async () => {
-								await deleteDdnsRecord(id);
+								let answer;
+								try {
+									answer = await deleteDdnsRecord(record.id, { atProvider: true });
+								} catch (err) {
+									const failed = deleteFailure(err);
+									if (failed === null) throw err;
+									// the row stays with the new error (the window closes and the list shows it)
+									const text = failureText({
+										...failed,
+										provider: failed.provider ?? record.provider,
+									});
+									showError(intl.formatMessage({ id: text.id }, text.values));
+									return;
+								}
+								if (deleteDoneToast(true, answer) === "at-provider") {
+									showSuccess(
+										intl.formatMessage(
+											{ id: "ddns.delete.done-at-provider" },
+											{ name: record.name },
+										),
+									);
+								} else {
+									showObjectSuccess("ddns-record", "deleted");
+								}
+							},
+						})
+					}
+					onDeleteRowOnly={(record) =>
+						showDeleteConfirmModal({
+							title: <T id="ddns.delete.forget" />,
+							children: <T id="ddns.forget.confirm" />,
+							subject: record.name,
+							confirmLabel: <T id="ddns.delete.forget" />,
+							invalidations: [...DDNS_KEYS, ["dns-credentials"], ["dns-credential"]],
+							onConfirm: async () => {
+								await deleteDdnsRecord(record.id);
 								showObjectSuccess("ddns-record", "deleted");
 							},
-							invalidations: [...DDNS_KEYS, ["dns-credentials"], ["dns-credential"]],
-							children: <T id="ddns.delete.content" />,
-							subject: record?.name,
-						});
+						})
+					}
+					onDelete={(id) => {
+						const record = data?.find((item) => item.id === id);
+						if (!record) return;
+						showDdnsDeleteModal({ record });
 					}}
 				/>
 			)}
