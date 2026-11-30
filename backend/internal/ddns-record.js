@@ -795,6 +795,8 @@ const internalDdnsRecord = {
 					if (!values.enabled) patch.state = "disabled";
 					else if (identityChanged || configChanged || turnedOn) patch.state = "pending";
 					if (identityChanged) Object.assign(patch, { meta: { origin_pending: true }, origin: null });
+					// other record types: a type found at the provider must never count as one NPMpro created
+					const typesChanged = values.kind !== row.kind || values.ip_version !== row.ip_version;
 					// the addresses and the check time belong to the old name or kind
 					if (identityChanged || values.kind !== row.kind) {
 						Object.assign(patch, { last_ipv4: null, last_ipv6: null, last_checked_on: null });
@@ -811,6 +813,10 @@ const internalDdnsRecord = {
 						} = row.meta ?? {};
 						Object.assign(patch, { failures: 0, next_try_on: null, error: null });
 						if (!identityChanged) patch.meta = rest;
+					}
+					if (typesChanged && !identityChanged) {
+						const { origin_on: _on, origin_types: _types, ...kept } = patch.meta ?? row.meta ?? {};
+						Object.assign(patch, { meta: { ...kept, origin_pending: true }, origin: null });
 					}
 					// a new URL answers "Enter the URL again" of a restore (enabling stays the user's choice)
 					if ("secret" in values && !("meta" in patch) && MISSING_KEYS.has(row.meta?.error_i18n)) {
