@@ -251,27 +251,56 @@ export function tabStep({ commits, text, creatable, locked, isValidNew }) {
 
 /**
  * The options a multiple list shows: without checklist the ones not yet chosen (today's rule), with checklist all of
- * them, each with checked
+ * them, each with checked (an option counts as chosen when a value is the same name once normalized, so a value kept
+ * in another case still ticks its row)
  *
  * @param   {Object[]} options
  * @param   {Array}    values
  * @param   {Function} getValue   (option) => its value
- * @param   {boolean}  [checklist]
+ * @param   {Object}   [list]
+ * @param   {boolean}  [list.checklist]
+ * @param   {Function} [list.normalize]  checklist: (entry) => the form two entries are compared in, lower case and
+ *                                       trimmed by default
  * @returns {Object[]}            the options, with checked: boolean under checklist
  */
-export function listPool(options, values, getValue, checklist = false) {
-	const chosen = new Set(values.map(String));
-	if (!checklist) return options.filter((option) => !chosen.has(String(getValue(option))));
-	return options.map((option) => ({ ...option, checked: chosen.has(String(getValue(option))) }));
+export function listPool(options, values, getValue, { checklist = false, normalize = defaultNormalize } = {}) {
+	if (!checklist) {
+		const chosen = new Set(values.map(String));
+		return options.filter((option) => !chosen.has(String(getValue(option))));
+	}
+	const chosen = new Set(values.map(normalize));
+	return options.map((option) => ({ ...option, checked: chosen.has(normalize(getValue(option))) }));
 }
 
 /**
- * Checklist: the value after a pick, the option removed when it was chosen, added otherwise
+ * Checklist: the value after a pick, the option removed when it was chosen (compared once normalized), added otherwise
  *
- * @param   {Array} values
- * @param   {*}     picked
+ * @param   {Array}    values
+ * @param   {*}        picked
+ * @param   {Function} [normalize]  (entry) => the form two entries are compared in, lower case and trimmed by default
  * @returns {Array}
  */
-export function toggleValue(values, picked) {
-	return values.includes(picked) ? values.filter((value) => value !== picked) : [...values, picked];
+export function toggleValue(values, picked, normalize = defaultNormalize) {
+	const key = normalize(picked);
+	const kept = values.filter((value) => normalize(value) !== key);
+	return kept.length === values.length ? [...values, picked] : kept;
+}
+
+/**
+ * Whether the text typed in a multiple field is added as an entry when the field loses the focus or the form saves.
+ * In a checklist that lists rows for the text, the text is a filter to find a row, not a name: it is added only by
+ * Enter (or a comma, or "Add ..."). Without rows (nothing loaded, or no row holds the text) it is a typed name, as in
+ * any creatable field.
+ *
+ * @param   {Object}  input
+ * @param   {string}  input.text
+ * @param   {boolean} input.creatable
+ * @param   {boolean} input.locked
+ * @param   {boolean} [input.checklist]
+ * @param   {number}  [input.listed]  the rows the list shows for the text
+ * @returns {boolean}
+ */
+export function commitsOnLeave({ text, creatable, locked, checklist = false, listed = 0 }) {
+	if (!creatable || locked || String(text ?? "").trim() === "") return false;
+	return !(checklist && listed > 0);
 }
