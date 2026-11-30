@@ -67,7 +67,7 @@
 			"maxLength": 12,
 			"default": "",
 			"example": 80,
-			"description": "Port of the upstream server. `$server_port` forwards to the port the visitor connected to (the way to forward a range). Empty leaves the port out of the upstream address."
+			"description": "Port of the upstream server. `$server_port` forwards to the port the visitor connected to (the way to forward a range). Empty leaves the port out of the upstream address; a stream with extra servers, a balancing method or first-server options needs a port here unless the host is a `unix:` socket."
 		},
 		"npmpro_servers": {
 			"type": "array",
@@ -76,7 +76,7 @@
 				"$ref": "./upstream-server-object.json"
 			},
 			"default": [],
-			"description": "The extra servers of the upstream group, in order, after the first one in forwarding_host and forwarding_port. Each port is a whole number, 0 for none. Omitted on update: the stored ones stay. Not for a stream on $server_port or a cu_ host."
+			"description": "The extra servers of the upstream group, in order, after the first one in forwarding_host and forwarding_port. Each port is a whole number from 1 to 65535 (0 for a `unix:` socket): nginx has no default port for a stream server. Omitted on update: the stored ones stay. Not for a stream on $server_port or a cu_ host."
 		},
 		"npmpro_lb_method": {
 			"type": "string",

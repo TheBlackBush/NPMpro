@@ -20,7 +20,7 @@
 			"maximum": 65535,
 			"default": 0,
 			"example": 8080,
-			"description": "Port of the server, 0 for none (as forward_port)."
+			"description": "Port of the server, 0 for none (as forward_port; nginx then uses port 80). A stream server needs a port from 1 to 65535, except a `unix:` socket (0)."
 		},
 		"weight": {
 			"type": "integer",

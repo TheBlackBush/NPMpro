@@ -85,11 +85,39 @@ it("refuses ip_hash in the schema and other broken groups with their keys", asyn
 	assert.equal(ipHash.status, 400);
 	const backupHash = await ctx.admin.post(
 		URL,
-		body({ npmpro_lb_method: "hash", npmpro_servers: [{ host: "10.0.9.8", backup: true }] }),
+		body({ npmpro_lb_method: "hash", npmpro_servers: [{ host: "10.0.9.8", port: 8000, backup: true }] }),
 	);
 	assert.equal(backupHash.body.error.message_i18n, "error.upstream.backup-method");
 	const port = await ctx.admin.post(URL, body({ npmpro_servers: [{ host: "10.0.9.8", port: "80-90" }] }));
 	assert.equal(port.status, 400);
+});
+
+it("refuses a stream server without a port, the first one too when the stream has a group", async () => {
+	const count = await rows("npmpro_stream_server");
+	const refused = [
+		body({ npmpro_servers: [{ host: "10.0.0.6", port: 0 }] }),
+		body({ npmpro_servers: [{ host: "10.0.0.6" }] }),
+		body({ forwarding_port: "", npmpro_servers: [{ host: "10.0.0.6", port: 22 }] }),
+		body({ forwarding_port: "", npmpro_lb_method: "least_conn" }),
+	];
+	for (const request of refused) {
+		const answer = await ctx.admin.post(URL, request);
+		assert.equal(answer.status, 400, answer.text);
+		assert.equal(answer.body.error.message_i18n, "error.upstream.stream-port");
+	}
+	assert.equal(await rows("npmpro_stream_server"), count);
+	const stream = await created(await ctx.admin.post(URL, body({ npmpro_servers: SERVERS })), "create");
+	const put = await ctx.admin.put(`${URL}/${stream.id}`, { npmpro_servers: [...SERVERS, { host: "10.0.0.6" }] });
+	assert.equal(put.status, 400, put.text);
+	assert.equal(put.body.error.message_i18n, "error.upstream.stream-port");
+	const emptied = await ctx.admin.put(`${URL}/${stream.id}`, { forwarding_port: "" });
+	assert.equal(emptied.status, 400, emptied.text);
+	assert.equal(emptied.body.error.message_i18n, "error.upstream.stream-port");
+	// a socket takes no port, and a stream of one plain server keeps saving without one
+	const socket = await ctx.admin.post(URL, body({ npmpro_servers: [{ host: "unix:/run/b.sock", port: 0 }] }));
+	assert.equal(socket.status, 201, socket.text);
+	const single = await ctx.admin.post(URL, body({ forwarding_port: "" }));
+	assert.equal(single.status, 201, single.text);
 });
 
 it("refuses a server for a stream on $server_port or a cu_ host", async () => {
@@ -110,7 +138,7 @@ it("refuses a server for a stream on $server_port or a cu_ host", async () => {
 	assert.deepEqual(plain.body.npmpro_servers, []);
 });
 
-it("compares ports as numbers: an empty port is 0, a range is no forwarding port at all", async () => {
+it("compares ports as numbers, and a range is no forwarding port at all", async () => {
 	const same = await ctx.admin.post(
 		URL,
 		body({
@@ -121,12 +149,6 @@ it("compares ports as numbers: an empty port is 0, a range is no forwarding port
 	);
 	assert.equal(same.status, 400);
 	assert.equal(same.body.error.message_i18n, "error.upstream.duplicate-server");
-	const empty = await ctx.admin.post(
-		URL,
-		body({ forwarding_host: "ranged.lan", forwarding_port: "", npmpro_servers: [{ host: "ranged.lan", port: 0 }] }),
-	);
-	assert.equal(empty.status, 400);
-	assert.equal(empty.body.error.message_i18n, "error.upstream.duplicate-server");
 	const other = await ctx.admin.post(
 		URL,
 		body({

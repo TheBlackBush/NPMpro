@@ -424,6 +424,12 @@ it("checks the extra servers of a stream", async () => {
 			check(knex, items, data([server({ backup: 1 })], { npmpro_lb_method: "hash" })),
 			refuses("npmpro_servers"),
 		);
+		// nginx's stream module has no default port: a server without one, or a group whose first server has none
+		await assert.rejects(check(knex, items, data([server({ port: 0 })])), refuses("npmpro_servers"));
+		await assert.rejects(
+			check(knex, items, data([server({})], { forwarding_port: "" })),
+			refuses("npmpro_servers"),
+		);
 		// an administrator's value check passes a unix: server, a non-admin import is refused unless the stored stream has it
 		const unix = data([server({ host: "unix:/run/app.sock", port: 0 })]);
 		await checkItemValues({ plan: { items }, data: unix });

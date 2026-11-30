@@ -420,3 +420,13 @@ it("refuses a $ extra server for an admin and a limited user with the same answe
 	assert.equal(answers[0], answers[1]);
 	assert.notEqual(answers[1], "error.forward-host-variable-admin-only");
 });
+
+it("keeps an extra server without a port for a proxy host: nginx takes port 80 for it", async () => {
+	const host = await created(
+		await ctx.admin.post(URL, body({ npmpro_servers: [{ host: "10.0.0.9", port: 0 }] })),
+		"create",
+	);
+	assert.equal(host.npmpro_servers[0].port, 0);
+	const config = await ctx.api.read(`data/nginx/proxy_host/${host.id}.conf`);
+	assert.ok(config.includes("server 10.0.0.9 resolve;"), config);
+});
