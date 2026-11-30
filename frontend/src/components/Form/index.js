@@ -22,6 +22,7 @@ export * from "./FormSection";
 export * from "./FormSubmit";
 export * from "./HookForm";
 export * from "./HostDnsCard";
+export * from "./HostDnsSummary";
 export * from "./InfoBadge";
 export * from "./KeepUpdatedHint";
 export * from "./LocationsFields";
