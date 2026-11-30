@@ -13,9 +13,10 @@ import {
 	AlertDialogTitle,
 } from "src/components/ui/alert-dialog";
 import { Checkbox } from "src/components/ui/checkbox";
-import { DDNS_KEYS, useDdnsProviders } from "src/hooks";
+import { DDNS_KEYS, useDdnsProviders, useDdnsRecords } from "src/hooks";
 import { formatDateTime, intl, T } from "src/locale";
-import { deleteChoice, deleteFailure } from "src/modules/DdnsDelete";
+import { DDNS_RECORD_LIST_EXPAND } from "src/modules/CertificateTabs";
+import { deleteChoice, deleteDoneToast, deleteFailure, failureActions, failureText } from "src/modules/DdnsDelete";
 import EasyModal, { useWindowFocusReturn } from "src/modules/easyModal";
 import { showObjectSuccess, showSuccess } from "src/notifications";
 
@@ -29,25 +30,32 @@ const INVALIDATIONS = [...DDNS_KEYS, ["dns-credentials"], ["dns-credential"]];
  * The delete question of a manual Dynamic DNS record: delete NPMpro's row, or also the record at the provider (the box
  * is ticked for a record NPMpro made, unticked when it was there before or the maker is unknown, disabled with the
  * reason when the provider cannot delete). When the provider fails or holds another value, the window stays with the
- * error: Try again, or Remove only NPMpro's row.
+ * error: Try again (only when the provider failed: another value there stays the same on every try), or Remove only
+ * NPMpro's row.
  */
-const DdnsDeleteModal = EasyModal.create(({ record, visible, remove }) => {
+const DdnsDeleteModal = EasyModal.create(({ record: opened, visible, remove }) => {
 	const queryClient = useQueryClient();
 	const giveFocusBack = useWindowFocusReturn();
 	const boxId = useId();
 	const noteId = useId();
+	// the list's copy of the record: a first update that ends while the window is open tells who made the record
+	const { data: records } = useDdnsRecords(DDNS_RECORD_LIST_EXPAND);
+	const record = records?.find((item) => item.id === opened.id) ?? opened;
 	// the window can open before the providers are there: it offers nothing until they are
-	const { data: providers, isPending: providersPending } = useDdnsProviders();
+	const { data: providers, isPending: providersPending, isError: providersFailed } = useDdnsProviders();
 	const choice = deleteChoice(
 		record,
 		providers?.find((p) => p.id === record.provider),
 		providersPending,
+		providersFailed && !providers,
 	);
 	// null until the user ticks or unticks: the box then follows the default of the record
 	const [userTicked, setUserTicked] = useState(null);
 	const ticked = userTicked ?? choice.ticked;
 	const [error, setError] = useState(null);
 	const [failure, setFailure] = useState(null);
+	// counts the failures: the error is shown (and announced) again when the same failure comes back
+	const [attempt, setAttempt] = useState(0);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	const refresh = async () => {
@@ -59,8 +67,9 @@ const DdnsDeleteModal = EasyModal.create(({ record, visible, remove }) => {
 		setIsSubmitting(true);
 		setError(null);
 		try {
-			await deleteDdnsRecord(record.id, { atProvider });
-			if (atProvider) {
+			const answer = await deleteDdnsRecord(record.id, { atProvider });
+			// a record that never wrote anything went without a provider call: the plain toast
+			if (deleteDoneToast(atProvider, answer) === "at-provider") {
 				showSuccess(intl.formatMessage({ id: "ddns.delete.done-at-provider" }, { name: record.name }));
 			} else {
 				showObjectSuccess("ddns-record", "deleted");
@@ -75,6 +84,7 @@ const DdnsDeleteModal = EasyModal.create(({ record, visible, remove }) => {
 			} else {
 				// the row stays, disabled and failed: the list shows it after the refresh
 				setFailure({ ...failed, provider: failed.provider ?? choice.values.provider });
+				setAttempt((count) => count + 1);
 				await refresh();
 			}
 		}
@@ -86,6 +96,8 @@ const DdnsDeleteModal = EasyModal.create(({ record, visible, remove }) => {
 	};
 
 	const checked = choice.offered && ticked;
+	const actions = failureActions(failure);
+	const shownFailure = failure ? failureText(failure) : null;
 	const text = intl.formatMessage(
 		{ id: choice.textId },
 		{ ...choice.values, ...(choice.values.date ? { date: formatDateTime(choice.values.date) } : {}) },
@@ -93,7 +105,8 @@ const DdnsDeleteModal = EasyModal.create(({ record, visible, remove }) => {
 
 	return (
 		<AlertDialog open={visible} onOpenChange={onOpenChange}>
-			<AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+			{/* data-window-body: an error alert inside takes the focus when it appears */}
+			<AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto" data-window-body="">
 				<AlertDialogHeader>
 					<div className="flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
 						<TriangleAlertIcon className="size-5" aria-hidden="true" />
@@ -131,16 +144,9 @@ const DdnsDeleteModal = EasyModal.create(({ record, visible, remove }) => {
 					</div>
 				)}
 				<ErrorAlert onClose={() => setError(null)}>{error}</ErrorAlert>
-				{failure ? (
-					<ErrorAlert>
-						{failure.kind === "changed" ? (
-							<T id="ddns.delete.changed" />
-						) : (
-							<T
-								id="ddns.delete.failed"
-								data={{ provider: failure.provider, message: failure.message ?? "" }}
-							/>
-						)}
+				{shownFailure ? (
+					<ErrorAlert key={attempt}>
+						<T id={shownFailure.id} data={shownFailure.values} />
 					</ErrorAlert>
 				) : null}
 				<AlertDialogFooter>
@@ -149,25 +155,30 @@ const DdnsDeleteModal = EasyModal.create(({ record, visible, remove }) => {
 					</AlertDialogCancel>
 					{failure ? (
 						<>
-							<Button type="button" outline disabled={isSubmitting} onClick={() => run(false)}>
-								<T id="ddns.delete.forget" />
-							</Button>
-							<Button
-								type="button"
-								color="danger"
-								isLoading={isSubmitting}
-								disabled={isSubmitting}
-								onClick={() => run(true)}
-							>
-								<T id="ddns.delete.retry" />
-							</Button>
+							{actions.includes("forget") ? (
+								<Button type="button" outline disabled={isSubmitting} onClick={() => run(false)}>
+									<T id="ddns.delete.forget" />
+								</Button>
+							) : null}
+							{actions.includes("retry") ? (
+								<Button
+									type="button"
+									color="danger"
+									isLoading={isSubmitting}
+									disabled={isSubmitting}
+									onClick={() => run(true)}
+								>
+									<T id="ddns.delete.retry" />
+								</Button>
+							) : null}
 						</>
 					) : (
+						// not while the providers load: a quick click would skip the box the record gets
 						<Button
 							type="button"
 							color="danger"
 							isLoading={isSubmitting}
-							disabled={isSubmitting}
+							disabled={isSubmitting || providersPending}
 							onClick={() => run(checked)}
 						>
 							<T id="action.delete" />
