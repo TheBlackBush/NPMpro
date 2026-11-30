@@ -8,7 +8,14 @@ import { Button } from "src/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "src/components/ui/popover";
 import { cn } from "src/lib/utils";
 import { intl } from "src/locale";
-import { appendEntries, createFirstActive, partitionEntries, removeLast, WORD_ENTRIES } from "src/modules/Combobox";
+import {
+	appendEntries,
+	createFirstActive,
+	partitionEntries,
+	removeLast,
+	toggleValue,
+	WORD_ENTRIES,
+} from "src/modules/Combobox";
 import {
 	ComboboxItems,
 	CREATE_KEY,
@@ -89,6 +96,8 @@ export function MultipleCombobox({
 	chipClassName,
 	chipProps,
 	chipLabel,
+	checklist = false,
+	openRef,
 }) {
 	const values = Array.isArray(value) ? value : [];
 	const [open, setOpen] = useState(false);
@@ -109,6 +118,7 @@ export function MultipleCombobox({
 		createText,
 		filter,
 		createFirst,
+		checklist,
 	};
 	const list = listFor({ ...listArgs, query });
 	// nothing to list: an empty creatable field (domain names) stays closed until something is typed
@@ -171,8 +181,26 @@ export function MultipleCombobox({
 		if (!commitRef) return;
 		commitRef.current = () => (creatable && !locked && query.trim() !== "" ? commit(query) : []);
 	});
+	// the caller opens the list from outside (Load domains after its answer)
+	useLayoutEffect(() => {
+		if (!openRef) return;
+		openRef.current = () => {
+			if (locked) return;
+			setOpen(true);
+			focusRef.current?.focus();
+		};
+		return () => {
+			openRef.current = null;
+		};
+	});
 	const pick = (option) => {
 		const picked = getOptionValue(option);
+		if (checklist) {
+			// a ticked row is unticked, the list stays open and the input keeps the focus
+			onChange(toggleValue(values, picked));
+			focusRef.current?.focus();
+			return;
+		}
 		if (!values.includes(picked)) onChange([...values, picked]);
 		changeQuery("");
 		setOpen(false);
@@ -331,6 +359,7 @@ export function MultipleCombobox({
 						getOptionLabel={getOptionLabel}
 						getOptionValue={getOptionValue}
 						createFirst={createFirst}
+						checklist={checklist}
 						onPick={pick}
 						onCreate={() => {
 							commit(query);
