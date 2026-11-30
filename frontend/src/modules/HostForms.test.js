@@ -406,7 +406,7 @@ it("sends the request fields only for a requested certificate, the DNS box only 
 	assert.deepEqual(requestValues(dns), dns);
 });
 
-it("sends the host record option only after the DNS card was touched, as the ticked names the host still has", () => {
+it("sends the host record option only after the DNS tab was touched, as the ticked names the host still has", () => {
 	const values = { domainNames: ["a.com", "b.com"], certificateId: 5, ...CERTIFICATE_REQUEST_DEFAULTS };
 	assert.deepEqual(requestValues(values), { domainNames: ["a.com", "b.com"], certificateId: 5 });
 	assert.deepEqual(requestValues({ ...values, npmproDnsRecords: undefined }), {

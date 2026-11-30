@@ -611,7 +611,7 @@ const DdnsRecordModal = EasyModal.create(({ id, prefill, visible, remove }) => {
 	const ready = providers && isAdmin !== undefined && (isNew || stored);
 	// a custom record belongs to the administrators: anyone else sees its row and no details
 	const customHidden = !isNew && stored?.provider === "custom" && isAdmin === false;
-	// a host's record changes only in the host's DNS card
+	// a host's record changes only on the host's DNS tab
 	const managed = !isNew && isManagedRecord(stored);
 	const host = managed ? hostOfRecord(stored) : null;
 	const viewOnly = readOnly || customHidden || managed;

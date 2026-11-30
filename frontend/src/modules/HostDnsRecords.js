@@ -1,4 +1,4 @@
-// The host record option of the DNS card (backend/internal/host-dns-record.js): which boxes a name offers, the line of
+// The host record option of the DNS tab (backend/internal/host-dns-record.js): which boxes a name offers, the line of
 // each state, what a save sends and when the states are read again. The plan of a name (credential, zone, TTL, the
 // public addresses, why it cannot get a record) is the answer of POST /nginx/dns-check/plan: this module only reads it.
 // Pure; the card and the lists only draw it.
@@ -197,7 +197,7 @@ function lineOf(record) {
 }
 
 /**
- * What one name of the DNS card offers
+ * What one name of the DNS tab offers
  *
  * @param   {Object|undefined} plan  the name's entry of POST /nginx/dns-check/plan (camelCase); undefined while it loads
  * @param   {Object|null|undefined} record  the name's state from the server (camelCase), none for a name without one

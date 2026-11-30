@@ -88,8 +88,8 @@ const useHostDnsRecords = (type, hostId) => {
 
 const PLAN_DELAY_MS = 600;
 
-// the plan of the names of a host window (what each can get at the provider and the public addresses): read when the
-// option is switched on and again, after a pause in typing, when the names change; it writes nothing
+// the plan of the names of a host window (what each can get at the provider and the public addresses): read when the host window's DNS tab is first opened
+// and again, after a pause in typing, when the names change; it writes nothing
 const useHostDnsPlan = (type, hostId, names, enabled) => {
 	const key = JSON.stringify(
 		[...new Set(names.map((name) => name.toLowerCase()))].sort((a, b) => a.localeCompare(b)),
