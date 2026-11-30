@@ -15,7 +15,7 @@ Des **Étiquettes** (jusqu'à 10) identifient l'hôte ; cliquez sur l'une d'elle
 - **Hachage** : la même adresse client arrive toujours sur le même serveur.
 - **Aléatoire (deux choix)** : tire deux serveurs au hasard et utilise celui qui a le moins de connexions.
 
-Chaque serveur a les options **Poids** (un poids plus grand reçoit plus de connexions), **Échecs max.** et **Délai d'échec**, **Secours** (ne reçoit des connexions que lorsque les autres serveurs sont indisponibles) et **Hors service** (ne reçoit aucune connexion). Le secours est refusé avec le hachage et l'aléatoire.
+Chaque serveur a les options **Poids** (un poids plus grand reçoit plus de connexions), **Échecs max.** et **Délai d'échec**, **Secours** (ne reçoit des connexions que lorsque les autres serveurs sont indisponibles) et **Hors service** (ne reçoit aucune connexion). Le secours est refusé avec le hachage et l'aléatoire. Chaque serveur a besoin d'un port, y compris le port de redirection (un socket `unix:` n'en prend pas).
 
 Les serveurs sont retirés après des requêtes échouées (échecs max. dans le délai d'échec) et reviennent après le délai d'échec. NPMpro n'envoie aucune vérification d'état.
 

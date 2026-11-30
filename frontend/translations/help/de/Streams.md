@@ -16,7 +16,7 @@ Wenn Sie Spielserver, FTP- oder SSH-Server betreiben, kann dies sehr nützlich s
 - **Hash**: dieselbe Client-Adresse landet immer beim selben Server.
 - **Zufällig (zwei Auswahlen)**: wählt zwei Server zufällig und nimmt den mit weniger Verbindungen.
 
-Jeder Server hat die Optionen **Gewicht** (ein größeres Gewicht erhält mehr Verbindungen), **Max. Fehlversuche** und **Fail-Timeout**, **Backup** (erhält nur Verbindungen, wenn die anderen Server nicht verfügbar sind) und **Down** (erhält keine Verbindungen). Backup wird bei Hash und Zufällig abgelehnt.
+Jeder Server hat die Optionen **Gewicht** (ein größeres Gewicht erhält mehr Verbindungen), **Max. Fehlversuche** und **Fail-Timeout**, **Backup** (erhält nur Verbindungen, wenn die anderen Server nicht verfügbar sind) und **Down** (erhält keine Verbindungen). Backup wird bei Hash und Zufällig abgelehnt. Jeder Server braucht einen Port, auch der Weiterleitungsport (ein `unix:`-Socket hat keinen).
 
 Server werden nach fehlgeschlagenen Anfragen (max. Fehlversuche innerhalb des Fail-Timeouts) aus der Verteilung genommen und kehren nach dem Fail-Timeout zurück. NPMpro sendet keine Health-Checks.
 

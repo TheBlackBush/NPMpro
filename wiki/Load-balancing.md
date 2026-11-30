@@ -77,6 +77,8 @@ Backup is refused with Hash and Random (two choices), as for proxy hosts. TCP an
 
 A stream cannot have extra servers when it forwards to `$server_port`, or when its forward host is a `cu_` name or holds a variable (`$`). Such a stream keeps its one server. Switching the forward port to `$server_port` in the window removes the extra servers, resets the method and the first server's options, and shows a notice; a `cu_` name or a `$` typed into the forward host shows what to remove instead. Stream backups include the stream servers.
 
+Every server of a stream needs a port: nginx has no default port for stream servers (a proxy host server without a port uses port 80). An extra server without a port is refused, and so is an empty forward port once the stream has extra servers, a method other than round robin or a first-server option other than its default. A `unix:` socket takes no port.
+
 Through the API a stream takes `npmpro_servers` and the `npmpro_lb_*` fields as a proxy host does (see [Through the API](#through-the-api)). NPMpro sets the hash key of a stream itself: `$remote_addr` for Hash, and empty for the other methods, so a stream needs no hash key in the request.
 
 ## Through the API
@@ -86,7 +88,7 @@ A proxy host and each of its custom locations can forward to several servers, wi
 The first server stays in `forward_scheme`, `forward_host` and `forward_port` (for a custom location, its target). The extra servers are the list `npmpro_servers`, in order. Each server has these fields:
 
 - `host`: a host name, an IPv4 address, an IPv6 address in brackets (`[fd00::1]`) or `unix:/path` (with port 0). No scheme, no path, no `cu_` name and no `$` variable: nginx does not expand variables in a server group. `unix:` servers are for administrators only, as for the first server.
-- `port`: the port, 1 to 65535, or 0 for none (always 0 for a `unix:` server).
+- `port`: the port, 1 to 65535, or 0 for none (always 0 for a `unix:` server). nginx uses port 80 for a proxy host server without a port; a stream server needs one (see [Streams](#streams)).
 - `weight`: 1 to 100, default 1.
 - `max_fails`: 0 to 100, default 1. 0 turns the failure accounting off.
 - `fail_timeout`: 1 to 3600 seconds, default 10.
@@ -110,6 +112,7 @@ These save requests are refused with an error:
 - `backup` on a server with `ip_hash`, `hash` or `random_two`.
 - No server that is neither `backup` nor `down`.
 - Two servers with the same host and port.
+- A stream server without a port (a `unix:` socket excepted), and an empty `forwarding_port` on a stream with extra servers, a method other than `round_robin` or a first-server option other than its default.
 - More than 32 servers in all, the first one included.
 - Extra servers, a method other than `round_robin` or a first-server option other than its default on a host or location whose scheme is `path` or empty, whose forward host is a `cu_` name, or whose forward host holds a `$` variable.
 

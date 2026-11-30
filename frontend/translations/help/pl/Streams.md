@@ -15,7 +15,7 @@ Jeśli prowadzisz serwery gier, FTP lub SSH, może się to okazać przydatne
 - **Hasz**: ten sam adres klienta zawsze trafia do tego samego serwera.
 - **Losowo (dwa wybory)**: losuje dwa serwery i używa tego z mniejszą liczbą połączeń.
 
-Każdy serwer ma opcje **Waga** (większa waga dostaje więcej połączeń), **Maks. błędów** i **Limit czasu awarii**, **Zapasowy** (otrzymuje połączenia tylko wtedy, gdy pozostałe serwery są niedostępne) oraz **Wyłączony** (nie otrzymuje połączeń). Serwer zapasowy jest odrzucany przy haszu i losowaniu.
+Każdy serwer ma opcje **Waga** (większa waga dostaje więcej połączeń), **Maks. błędów** i **Limit czasu awarii**, **Zapasowy** (otrzymuje połączenia tylko wtedy, gdy pozostałe serwery są niedostępne) oraz **Wyłączony** (nie otrzymuje połączeń). Serwer zapasowy jest odrzucany przy haszu i losowaniu. Każdy serwer wymaga portu, także port przekierowania (gniazdo `unix:` nie ma portu).
 
 Serwery są wyłączane z obsługi po nieudanych żądaniach (maks. błędów w limicie czasu awarii) i wracają po upływie limitu czasu awarii. NPMpro nie wysyła kontroli stanu.
 

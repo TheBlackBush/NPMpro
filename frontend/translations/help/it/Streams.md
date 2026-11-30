@@ -16,7 +16,7 @@ I **Tag** (fino a 10) etichettano l'host; un clic su uno di essi nell'elenco fil
 - **Hash**: lo stesso indirizzo client arriva sempre allo stesso server.
 - **Casuale (due scelte)**: sceglie due server a caso e usa quello con meno connessioni.
 
-Ogni server ha le opzioni **Peso** (un peso maggiore riceve più connessioni), **Errori max.** e **Timeout di errore**, **Di riserva** (riceve connessioni solo quando gli altri server non sono disponibili) e **Inattivo** (non riceve connessioni). Il server di riserva è rifiutato con hash e casuale.
+Ogni server ha le opzioni **Peso** (un peso maggiore riceve più connessioni), **Errori max.** e **Timeout di errore**, **Di riserva** (riceve connessioni solo quando gli altri server non sono disponibili) e **Inattivo** (non riceve connessioni). Il server di riserva è rifiutato con hash e casuale. Ogni server richiede una porta, compresa la porta di inoltro (un socket `unix:` non ne ha).
 
 I server vengono esclusi dopo richieste non riuscite (errori max. entro il timeout di errore) e rientrano dopo il timeout di errore. NPMpro non invia controlli di integrità.
 

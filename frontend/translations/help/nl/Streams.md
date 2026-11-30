@@ -15,7 +15,7 @@ Dit kan van pas komen als u gameservers, FTP- of SSH-servers gebruikt.
 - **Hash**: hetzelfde clientadres komt altijd bij dezelfde server uit.
 - **Willekeurig (twee keuzes)**: kiest twee servers willekeurig en gebruikt die met minder verbindingen.
 
-Elke server heeft de opties **Gewicht** (een groter gewicht krijgt meer verbindingen), **Max. fouten** en **Time-out bij falen**, **Reserve** (krijgt alleen verbindingen als de andere servers niet beschikbaar zijn) en **Uit** (krijgt geen verbindingen). Reserve wordt geweigerd bij hash en willekeurig.
+Elke server heeft de opties **Gewicht** (een groter gewicht krijgt meer verbindingen), **Max. fouten** en **Time-out bij falen**, **Reserve** (krijgt alleen verbindingen als de andere servers niet beschikbaar zijn) en **Uit** (krijgt geen verbindingen). Reserve wordt geweigerd bij hash en willekeurig. Elke server heeft een poort nodig, ook de doorstuurpoort (een `unix:`-socket heeft er geen).
 
 Servers worden uit de rotatie gehaald na mislukte verzoeken (max. fouten binnen de time-out bij falen) en komen na die time-out terug. NPMpro stuurt geen gezondheidscontroles.
 

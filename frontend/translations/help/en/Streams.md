@@ -16,7 +16,7 @@ If you're running game servers, FTP or SSH servers this can come in handy.
 - **Hash**: the same client address always reaches the same server.
 - **Random (two choices)**: picks two servers at random and uses the one with fewer connections.
 
-Each server has the options **Weight** (a bigger weight gets more connections), **Max fails** and **Fail timeout**, **Backup** (gets connections only when the other servers are unavailable) and **Down** (gets no connections). Backup is refused with hash and random.
+Each server has the options **Weight** (a bigger weight gets more connections), **Max fails** and **Fail timeout**, **Backup** (gets connections only when the other servers are unavailable) and **Down** (gets no connections). Backup is refused with hash and random. Every server needs a port, the forward port included (a `unix:` socket takes none).
 
 Servers are taken out after failed requests (max fails within the fail timeout) and come back after the fail timeout. NPMpro sends no health checks.
 
