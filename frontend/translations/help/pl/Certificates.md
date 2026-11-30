@@ -31,6 +31,8 @@ po przywróceniu zapisanych danych uwierzytelniających nie będzie można odczy
 Dostawcy bez formularza używają pola tekstowego INI, do którego wklejasz zawartość
 pliku z danymi uwierzytelniającymi tego dostawcy.
 
+**Testuj** w oknie danych uwierzytelniających sprawdza klucz przed zapisem, zarówno dla nowych, jak i zapisanych danych. Odczytuje tylko dane od dostawcy; nic nie jest zapisywane przed naciśnięciem Zapisz, a uwaga "Przetestowano ..., jeszcze nie zapisano" pojawia się dla nowych lub zmienionych danych, natomiast niezmienione zapisane dane pokazują tylko czas testu. Dostawców bez wywołania odczytu nie da się przetestować.
+
 #### Domeny
 
 Dane uwierzytelniające zawierają listę domen (stref DNS), którymi zarządzają, na przykład `example.com`. Karta **Domeny** na stronie Certyfikaty pokazuje domeny wszystkich Twoich danych uwierzytelniających.
@@ -38,6 +40,10 @@ Dane uwierzytelniające zawierają listę domen (stref DNS), którymi zarządzaj
 Pole **Nazwy domen** podpowiada domeny Twoich danych uwierzytelniających DNS oraz nazwy, których hosty i certyfikaty już używają (nazwy strumienia pochodzą z jego certyfikatu). Nadal można wpisać dowolną inną nazwę: `Dodaj <nazwa>` jest pierwsze, a Enter dodaje wpisany tekst.
 
 Przy weryfikacji DNS okno podpowiada dane uwierzytelniające DNS, których domeny obejmują wszystkie nazwy, i podaje powód. Można je zmienić w dowolnej chwili, a wybrane przez Ciebie dane zostają zachowane.
+
+**Wczytaj domeny** w polu **Domeny** okna danych uwierzytelniających wyświetla domeny dostawcy jednym wywołaniem. Zaznacz te, którymi zarządzają te dane; wpisywanie nazwy nadal działa. Domeny należącej do innych danych uwierzytelniających nie można wybrać, a naraz wyświetlanych jest najwyżej 100 domen (wpisz część nazwy, aby znaleźć pozostałe).
+
+**Dodaj domeny** na karcie **Domeny** pyta, do których danych uwierzytelniających trafią domeny, i otwiera okno tych danych; osobnego okna już nie ma.
 
 ### Własny certyfikat
 

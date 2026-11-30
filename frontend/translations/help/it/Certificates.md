@@ -33,6 +33,8 @@ le credenziali salvate non potranno essere lette dopo un ripristino.
 I provider senza un modulo usano la casella di testo INI, in cui incolli il contenuto del
 file delle credenziali per quel provider.
 
+**Prova** nella finestra della credenziale verifica la chiave prima del salvataggio, sia per una credenziale nuova sia per una salvata. Legge soltanto dal provider; nulla viene memorizzato prima di premere Salva, e la nota "Provato ..., non ancora salvato" compare per una credenziale nuova o modificata, mentre una credenziale salvata e invariata mostra solo l'ora della prova. I provider senza chiamata di lettura non si possono provare.
+
 #### Domini
 
 Una credenziale elenca i domini (zone DNS) che gestisce, come `example.com`. La scheda **Domini** della pagina Certificati elenca i domini di tutte le tue credenziali.
@@ -40,6 +42,10 @@ Una credenziale elenca i domini (zone DNS) che gestisce, come `example.com`. La 
 Il campo **Nomi di Dominio** suggerisce i domini delle tue credenziali DNS e i nomi già usati da host e certificati (i nomi di uno stream provengono dal suo certificato). Si può sempre digitare un altro nome: `Aggiungi <nome>` è il primo e Invio aggiunge ciò che hai digitato.
 
 Con la challenge DNS, la finestra suggerisce la credenziale DNS i cui domini coprono tutti i nomi e ne indica il motivo. Puoi cambiarla in qualsiasi momento e una credenziale scelta da te viene mantenuta.
+
+**Carica domini** nel campo **Domini** della finestra della credenziale elenca i domini del provider con una sola chiamata. Spunta quelli gestiti da questa credenziale; digitare un nome funziona ancora. Un dominio di un'altra credenziale non si può scegliere, e vengono mostrati al massimo 100 domini alla volta (digita parte del nome per trovare gli altri).
+
+**Aggiungi domini** nella scheda **Domini** chiede a quale credenziale vanno i domini e apre la finestra di quella credenziale; non esiste più una finestra separata.
 
 ### Certificato personalizzato
 
