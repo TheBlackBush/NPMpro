@@ -67,7 +67,7 @@
 								"minLength": 1,
 								"maxLength": 253
 							},
-							"description": "The window's domains; the Test reads one A record at the first one the provider lists as a zone"
+							"description": "The window's domains (the first 100 at most); the Test reads one A record at the first one the provider lists as a zone"
 						}
 					}
 				},

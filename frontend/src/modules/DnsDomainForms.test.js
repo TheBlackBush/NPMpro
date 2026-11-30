@@ -87,12 +87,20 @@ it("shows a stored name in Unicode and leaves every other name as it is", () => 
 	assert.equal(normalizeDnsDomain(displayDomain("xn--bcher-kva.de")).name, "xn--bcher-kva.de");
 });
 
-it("refuses more than 100 names with the limit message", () => {
+it("refuses more than 100 new names in one save, the stored names not counted", () => {
 	const rules = { message: (id, values) => ({ id, values }) };
-	const names = (count) => Array.from({ length: count }, (_, i) => `n${i}.example`);
+	const names = (count, prefix = "n") => Array.from({ length: count }, (_, i) => `${prefix}${i}.example`);
+	const limit = { id: "dns-domains.added-limit", values: { count: 100 } };
 	assert.equal(dnsDomainNamesRule(rules, new Map())(names(100)), undefined);
-	assert.deepEqual(dnsDomainNamesRule(rules, new Map())(names(101)), {
-		id: "dns-domains.limit",
-		values: { count: 100 },
-	});
+	assert.deepEqual(dnsDomainNamesRule(rules, new Map())(names(101)), limit);
+	// a credential that holds 150 names saves them unchanged, and with 100 more
+	const stored = names(150, "s");
+	assert.equal(dnsDomainNamesRule(rules, new Map(), stored)(stored), undefined);
+	assert.equal(dnsDomainNamesRule(rules, new Map(), stored)([...stored, ...names(100)]), undefined);
+	assert.deepEqual(dnsDomainNamesRule(rules, new Map(), stored)([...stored, ...names(101)]), limit);
+	// a stored name typed in another case is the stored name
+	assert.equal(
+		dnsDomainNamesRule(rules, new Map(), stored)([...stored.map((name) => name.toUpperCase()), ...names(100)]),
+		undefined,
+	);
 });

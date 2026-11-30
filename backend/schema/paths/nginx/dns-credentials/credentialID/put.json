@@ -70,23 +70,23 @@
 						},
 						"domains": {
 							"type": "array",
-							"maxItems": 100,
+							"maxItems": 10000,
 							"items": {
 								"type": "string",
 								"minLength": 1,
 								"maxLength": 253
 							},
-							"description": "The DNS domains (zones) the credential manages, such as example.com. Replaces the stored list; left out, the list stays. A name the owner keeps on another credential refuses the save."
+							"description": "The DNS domains (zones) the credential manages, such as example.com. Replaces the stored list; left out, the list stays. At most 100 names the credential does not hold yet are added per save (the names it holds do not count). A name the owner keeps on another credential refuses the save."
 						},
 						"fetched_domains": {
 							"type": "array",
-							"maxItems": 100,
+							"maxItems": 1000,
 							"items": {
 								"type": "string",
 								"minLength": 1,
 								"maxLength": 253
 							},
-							"description": "The names of domains that came from the provider's list (Load domains); each must also be in domains. Only their source in the Domains tab differs (Fetched instead of Typed)."
+							"description": "The names of domains that came from the provider's list (Load domains); a name not in domains is ignored. Only their source in the Domains tab differs (Fetched instead of Typed)."
 						}
 					}
 				},

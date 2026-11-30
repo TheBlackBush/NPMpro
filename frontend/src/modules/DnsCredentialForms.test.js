@@ -4,6 +4,7 @@ import {
 	defaultGroup,
 	keepFetched,
 	MAX_SHOWN_ZONES,
+	MAX_TEST_DOMAINS,
 	pickOptions,
 	toPayload,
 	valuesBody,
@@ -66,6 +67,10 @@ describe("toPayload", () => {
 		const body = toPayload(values, 1, grouped, new Set(["b.com", "gone.com"]));
 		assert.deepEqual(body.fetchedDomains, ["b.com"]);
 		assert.deepEqual(body.domains, ["a.com", "b.com"]);
+		const many = Array.from({ length: 150 }, (_, n) => `n${n}.example`);
+		const cut = valuesBody({ ...values, domains: many }, 7, grouped, { domains: true }).domains;
+		assert.deepEqual(cut, many.slice(0, MAX_TEST_DOMAINS));
+		assert.equal(MAX_TEST_DOMAINS, 100);
 	});
 });
 

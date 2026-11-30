@@ -26,6 +26,14 @@ const visibleCredential = async (access, id, trx) => {
 	return row;
 };
 
+// the most names one request adds to a credential, typed and fetched together; the names it holds do not count
+const MAX_NAMES = 100;
+
+const tooMany = () =>
+	new errs.ValidationError(`At most ${MAX_NAMES} domains can be added at once`, "error.dns-domain-too-many", {
+		values: { count: MAX_NAMES },
+	});
+
 const refusedName = (input, error) =>
 	new errs.ValidationError(`'${input}' is not a DNS domain such as example.com`, error, {
 		values: { domain: String(input) },
@@ -34,7 +42,7 @@ const refusedName = (input, error) =>
 /**
  * The names a save adds to a credential, normalized and each once. An entry equal to a stored name of the credential,
  * as stored or once normalized, is kept and not checked again (a stored value is never refused on a save that keeps
- * it). One name the owner keeps on another credential refuses the whole list.
+ * it). More than MAX_NAMES fresh names, or one name the owner keeps on another credential, refuses the whole list.
  *
  * @param   {Object}       credential  the credential row
  * @param   {string[]}     inputs
@@ -56,6 +64,7 @@ const planNames = async (credential, inputs, stored, trx) => {
 		else if (!fresh.includes(normalized.name)) fresh.push(normalized.name);
 	}
 	if (fresh.length === 0) return { fresh, kept };
+	if (fresh.length > MAX_NAMES) throw tooMany();
 	const taken = await dnsDomainModel
 		.query(trx)
 		.joinRelated("credential")
@@ -82,9 +91,6 @@ const planNames = async (credential, inputs, stored, trx) => {
 	}
 	return { fresh, kept };
 };
-
-// the most names one request carries, typed and fetched together
-const MAX_NAMES = 100;
 
 const insertNames = async (credentialId, names, sourceOf, trx) => {
 	const rows = [];
@@ -223,13 +229,7 @@ const internalDnsDomain = {
 		if (names.length + fetchedNames.length === 0) {
 			throw new errs.ValidationError("At least one domain name is needed", "error.dns-domain-none");
 		}
-		if (names.length + fetchedNames.length > MAX_NAMES) {
-			throw new errs.ValidationError(
-				`At most ${MAX_NAMES} domains can be added at once`,
-				"error.dns-domain-too-many",
-				{ values: { count: MAX_NAMES } },
-			);
-		}
+		if (names.length + fetchedNames.length > MAX_NAMES) throw tooMany();
 		const credential = await visibleCredential(access, credentialId);
 		const rows = await ownerLock(credential.owner_user_id, () =>
 			dnsDomainModel.transaction(async (trx) => {

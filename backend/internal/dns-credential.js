@@ -97,8 +97,8 @@ const internalDnsCredential = {
 
 	/**
 	 * The fields and secrets of a credential window's values, in memory only: the posted fields or INI, and for an id the
-	 * stored secrets of that credential where a secret was left empty (the save's own rule, buildValues). No access check
-	 * beyond the one of get for the id; nothing is stored.
+	 * stored secrets of that credential where a secret was left empty (the save's own rule, buildValues). Needs
+	 * certificates:manage, and for an id the visibility of get (another owner's id answers 404); nothing is stored.
 	 *
 	 * @param   {Access}  access
 	 * @param   {{ provider: string, fields?: Array<{ key: string, value?: string }>, ini?: string, id?: number }} body

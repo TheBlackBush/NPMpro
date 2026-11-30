@@ -488,6 +488,59 @@ it("a stored name is never refused on a save that keeps it", async () => {
 	assert.equal((await domainRows(created.id)).length, 2);
 });
 
+it("limits the names one save adds to 100; a credential holding more saves unchanged", async () => {
+	const many = (count, prefix) => Array.from({ length: count }, (_, n) => `${prefix}${n}.ex5.example`);
+	// 150 names, as two rounds of the domains API can build them
+	const created = await create({ ...cloudflare(), domains: many(100, "a") });
+	const grown = await admin.post("/nginx/dns-domains", { dns_credential_id: created.id, names: many(50, "b") });
+	assert.equal(grown.status, 201, grown.text);
+	const held = [...many(100, "a"), ...many(50, "b")];
+	const url = `${BASE}/${created.id}`;
+	const kept = await admin.put(url, { name: `${created.name} renamed`, domains: held });
+	assert.equal(kept.status, 200, kept.text);
+	assert.equal(kept.body.domains.length, 150);
+	// 100 new names beside the 150 held: saved
+	const added = await admin.put(url, { domains: [...held, ...many(100, "c")] });
+	assert.equal(added.status, 200, added.text);
+	assert.equal((await domainRows(created.id)).length, 250);
+	// 101 new names: refused with the translated message, nothing changed
+	const refused = await admin.put(url, { domains: [...held, ...many(101, "d")] });
+	assert.equal(refused.status, 400, refused.text);
+	assert.equal(refused.body.error.message, "At most 100 domains can be added at once");
+	assert.equal(refused.body.error.message_i18n, "error.dns-domain-too-many");
+	assert.deepEqual(refused.body.error.message_values, { count: 100 });
+	assert.equal((await domainRows(created.id)).length, 250);
+	// a new credential takes at most 100 names
+	const credentials = await countRows(api, "npmpro_dns_credential");
+	const over = await admin.post(BASE, { ...cloudflare(), domains: many(101, "e") });
+	assert.equal(over.status, 400, over.text);
+	assert.equal(over.body.error.message_i18n, "error.dns-domain-too-many");
+	assert.equal(await countRows(api, "npmpro_dns_credential"), credentials);
+	// the schema bounds the whole list at 10000 names, and a list that full saves unchanged (long names: the body
+	// limit of the route takes it)
+	const long = (n) => `${"x".repeat(60)}.${"y".repeat(60)}.${"z".repeat(60)}.n${n}.ex5.example`;
+	const full = Array.from({ length: 10000 - 250 }, (_, n) => long(n));
+	await api.db.batchInsert(
+		"npmpro_dns_domain",
+		full.map((domain) => ({
+			dns_credential_id: created.id,
+			name: domain,
+			source: "typed",
+			created_on: "2026-01-01 00:00:00",
+			modified_on: "2026-01-01 00:00:00",
+		})),
+		500,
+	);
+	const all = (await domainRows(created.id)).map((row) => row.name);
+	assert.equal(all.length, 10000);
+	const unchanged = await admin.put(url, { domains: all });
+	assert.equal(unchanged.status, 200, unchanged.text);
+	assert.equal((await domainRows(created.id)).length, 10000);
+	const huge = await admin.put(url, { domains: [...all, "one-more.ex5.example"] });
+	assert.equal(huge.status, 400, huge.text);
+	assert.equal((await domainRows(created.id)).length, 10000);
+});
+
 it("refuses a domain the owner keeps on another credential and saves nothing", async () => {
 	const first = await create({ ...cloudflare(), domains: ["taken.example"] });
 	const credentials = await countRows(api, "npmpro_dns_credential");
