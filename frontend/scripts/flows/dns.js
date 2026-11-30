@@ -737,7 +737,7 @@ async function fetchDomains({ admin }) {
 	}
 }
 
-// The DNS check and the challenge cleanup (PR 8a): the credential Test, the cleanup window, the host DNS card and list,
+// The DNS check and the challenge cleanup (PR 8a): the credential Test, the cleanup window, the host DNS tab and list,
 // the CAA notes. CI calls no provider and no outside name: the cleanup list and the CAA answers are made by page.route,
 // the Test of PowerDNS meets the blocked address 127.0.0.1, the host names are under .example.
 const CHECK_HOST = "check.flow-check.example";
