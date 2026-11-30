@@ -1,5 +1,5 @@
 import { readdir, rm } from "node:fs/promises";
-import { PROXY_HOST_GRAPH } from "../lib/host-expand.js";
+import { PROXY_HOST_GRAPH, STREAM_GRAPH } from "../lib/host-expand.js";
 import { rooted } from "../lib/paths.js";
 import accessListModel from "../models/access_list.js";
 import deadModel from "../models/dead_host.js";
@@ -20,7 +20,7 @@ const HOST_TYPES = [
 	[proxyModel, "proxy_host", PROXY_HOST_GRAPH],
 	[redirectionModel, "redirection_host", "certificate"],
 	[deadModel, "dead_host", "certificate"],
-	[streamModel, "stream", "certificate"],
+	[streamModel, "stream", STREAM_GRAPH],
 ];
 
 /**

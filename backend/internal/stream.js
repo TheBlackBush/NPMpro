@@ -1,5 +1,6 @@
 import errs from "../lib/error.js";
 import { castJsonIfNeed } from "../lib/helpers.js";
+import { STREAM_GRAPH } from "../lib/host-expand.js";
 import { effectiveEnv } from "../lib/runtime-config.js";
 import { cleanStreamData, reservedPortClash, streamsConflict } from "../lib/stream-rules.js";
 import { assertServerRules, cleanLbFields } from "../lib/upstream-servers.js";
@@ -74,7 +75,7 @@ const internalStream = createHostService({
 				await deleteServers(trx, "stream", row.id);
 				await streamModel.query(trx).deleteById(row.id);
 			}),
-		allowGraph: "[certificate,npmpro_servers]",
+		allowGraph: STREAM_GRAPH,
 		baseGraph: "[npmpro_servers]",
 		listGraph: "[owner,certificate,npmpro_servers]",
 		applyListOrder: (query) => query.orderBy("incoming_port", "ASC"),
