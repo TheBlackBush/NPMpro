@@ -1028,7 +1028,7 @@ it("restores and merges the extra servers of a stream under the stream's id", as
 	const restoredConfig = await readFile(path.join(api.root, `data/nginx/stream/${created.body.id}.conf`), "utf8");
 	assert.match(restoredConfig, new RegExp(`upstream stream_upstream_${created.body.id} \\{`, "u"));
 	assert.match(restoredConfig, LEAST_CONN);
-	assert.match(restoredConfig, /server 10\.0\.9\.3:5002 weight=3 resolve;/u);
+	assert.ok(restoredConfig.includes("server 10.0.9.3:5002 weight=3 resolve;"));
 
 	// a merge adds the deleted stream again with its servers under its new id
 	assert.equal((await admin.delete(`/nginx/streams/${created.body.id}`)).status, 200);
@@ -1061,5 +1061,5 @@ it("restores and merges the extra servers of a stream under the stream's id", as
 	assert.deepEqual([...new Set(rows.map((row) => row.stream_id))], [back.id]);
 	const mergedConfig = await readFile(path.join(api.root, `data/nginx/stream/${back.id}.conf`), "utf8");
 	assert.match(mergedConfig, new RegExp(`upstream stream_upstream_${back.id} \\{`, "u"));
-	assert.match(mergedConfig, /server 10\.0\.9\.2:5001 resolve;/u);
+	assert.ok(mergedConfig.includes("server 10.0.9.2:5001 resolve;"));
 });

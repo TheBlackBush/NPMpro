@@ -1497,19 +1497,19 @@ it("a full regeneration writes the whole server group of a stream", async () => 
 		forwarding_port: "80",
 		npmpro_servers: [{ host: "10.0.7.6", port: 80 }],
 	});
-	assert.match(group, /server 10\.0\.7\.6:80 resolve;/u);
+	assert.ok(group.includes("server 10.0.7.6:80 resolve;"));
 	const file = `data/nginx/stream/${stream.id}.conf`;
 	await rm(path.join(ctx.api.root, file));
 	const { loadEnabledHosts, regenerateAllHostsNow } = await import("../internal/regenerate.js");
 	await regenerateAllHostsNow(await loadEnabledHosts());
 	const config = await read(file);
 	assert.match(config, new RegExp(`upstream stream_upstream_${stream.id} \\{`, "u"));
-	assert.match(config, /server 10\.0\.7\.6:80 resolve;/u);
+	assert.ok(config.includes("server 10.0.7.6:80 resolve;"));
 });
 
 it("fetches the servers of a stream for the runtime settings re-render like the ones of a proxy host", async () => {
 	const { HOST_TYPES } = await import("../internal/runtime-hosts.js");
 	const graphOf = (type) => HOST_TYPES.find(([, name]) => name === type)[2];
-	assert.match(graphOf("stream"), /npmpro_servers/u);
-	assert.match(graphOf("proxy_host"), /npmpro_servers/u);
+	assert.ok(graphOf("stream").includes("npmpro_servers"));
+	assert.ok(graphOf("proxy_host").includes("npmpro_servers"));
 });
