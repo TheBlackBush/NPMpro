@@ -1126,6 +1126,7 @@
 	"host-dns.will-create-own": "保存后将在 {provider} 的区域 {zone} 创建 A {address};{wildcard} 保持不变",
 	"host-dns.will-create-own-ipv6": "保存后将在 {provider} 的区域 {zone} 创建 A {address} 和 AAAA {ipv6};{wildcard} 保持不变",
 	"host-dns.will-delete": "保存后将在 {provider} 删除 A {address};{wildcard} 重新生效",
+	"host-dns.will-delete-ipv6": "保存后将在 {provider} 删除 A {address} 及其 AAAA 记录;{wildcard} 重新生效",
 	"host-dns.will-replace": "保存后将用 A {address} 替换 {type} {value}",
 	"host.auth-request": "认证请求",
 	"host.auth-request-upstream": "认证请求上游",

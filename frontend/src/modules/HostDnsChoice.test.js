@@ -57,6 +57,11 @@ describe("cellChoice of a kept record", () => {
 			kind: "to-wildcard",
 			wildcard: "*.example.com",
 		});
+		assert.deepEqual(cellChoice(above, { state: "ok", origin: "created", ipv6: true }, rights), {
+			kind: "to-wildcard",
+			wildcard: "*.example.com",
+			ipv6: true,
+		});
 		assert.equal(cellChoice(above, { state: "ok", origin: "adopted" }, rights).kind, "kept-adopted");
 		assert.equal(cellChoice(above, { state: "failed", origin: "created" }, rights).kind, "to-wildcard");
 		assert.equal(cellChoice({ available: true }, { state: "ok", origin: "created" }, rights), null);
@@ -113,6 +118,12 @@ describe("choiceText", () => {
 		});
 		assert.deepEqual(choiceText(choice, { mode: "wildcard" }, plan), {
 			id: "host-dns.will-delete",
+			values: { address: "203.0.113.7", provider: "Cloudflare", wildcard: "*.example.com" },
+		});
+	});
+	it("names the AAAA record too when the record was made with IPv6", () => {
+		assert.deepEqual(choiceText({ ...choice, ipv6: true }, { mode: "wildcard" }, plan), {
+			id: "host-dns.will-delete-ipv6",
 			values: { address: "203.0.113.7", provider: "Cloudflare", wildcard: "*.example.com" },
 		});
 	});

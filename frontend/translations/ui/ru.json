@@ -1126,6 +1126,7 @@
 	"host-dns.will-create-own": "После сохранения будет создана запись A {address} у {provider}, зона {zone}; {wildcard} остаётся",
 	"host-dns.will-create-own-ipv6": "После сохранения будут созданы записи A {address} и AAAA {ipv6} у {provider}, зона {zone}; {wildcard} остаётся",
 	"host-dns.will-delete": "После сохранения запись A {address} будет удалена у {provider}; {wildcard} снова отвечает",
+	"host-dns.will-delete-ipv6": "После сохранения запись A {address} и её запись AAAA будут удалены у {provider}; {wildcard} снова отвечает",
 	"host-dns.will-replace": "После сохранения {type} {value} будет заменена записью A {address}",
 	"host.auth-request": "Auth Request",
 	"host.auth-request-upstream": "Upstream для Auth Request",

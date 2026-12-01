@@ -1126,6 +1126,7 @@
 	"host-dns.will-create-own": "保存後に {provider} のゾーン {zone} に A {address} を作成します({wildcard} はそのままです)",
 	"host-dns.will-create-own-ipv6": "保存後に {provider} のゾーン {zone} に A {address} と AAAA {ipv6} を作成します({wildcard} はそのままです)",
 	"host-dns.will-delete": "保存後に {provider} の A {address} を削除します({wildcard} が再び応答します)",
+	"host-dns.will-delete-ipv6": "保存後に {provider} の A {address} とその AAAA レコードを削除します({wildcard} が再び応答します)",
 	"host-dns.will-replace": "保存後に {type} {value} を A {address} に置き換えます",
 	"host.auth-request": "Auth Request",
 	"host.auth-request-upstream": "Auth Request アップストリーム",
