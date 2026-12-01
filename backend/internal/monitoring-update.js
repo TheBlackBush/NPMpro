@@ -3,7 +3,14 @@ import { mergeMonitoringConfig } from "../lib/monitoring-rules.js";
 import { createSerializer } from "../lib/serializer.js";
 import { global as logger } from "../logger.js";
 
-const EDITABLE = ["traffic_enabled", "retention_days", "show_ips", "unique_visitors", "visitors_cap"];
+const EDITABLE = [
+	"traffic_enabled",
+	"retention_days",
+	"show_ips",
+	"unique_visitors",
+	"visitors_cap",
+	"live_log_history",
+];
 
 /** Copies the editable keys of a validated body that are not locked */
 const pickEditable = (body, locked, keys) =>

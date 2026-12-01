@@ -6,6 +6,7 @@ const MONITORING_DEFAULTS = {
 	show_ips: false,
 	unique_visitors: false,
 	visitors_cap: 100000,
+	live_log_history: 200,
 };
 const GEOIP_EDITIONS = ["GeoLite2-Country", "GeoLite2-ASN", "GeoLite2-City"];
 const GEOIP_DEFAULTS = {
@@ -19,6 +20,7 @@ const MONITORING_ENV_KEYS = {
 	show_ips: "TRAFFIC_SHOW_IPS",
 	unique_visitors: "TRAFFIC_UNIQUE_VISITORS",
 	visitors_cap: "TRAFFIC_VISITORS_CAP",
+	live_log_history: "LIVE_LOG_HISTORY",
 };
 const GEOIP_ENV_KEYS = {
 	account_id: "GEOIP_ACCOUNT_ID",
@@ -31,6 +33,7 @@ const RETENTION_MIN = 7;
 const RETENTION_MAX = 365;
 const VISITORS_CAP_MIN = 1000;
 const VISITORS_CAP_MAX = 1000000;
+const LIVE_LOG_HISTORY_MAX = 1000;
 const DIGITS = /^\d+$/u;
 const WHITESPACE = /\s+/u;
 
@@ -71,6 +74,14 @@ const mergeMonitoringConfig = (stored, env) => {
 		values.visitors_cap = Number.parseInt(env.TRAFFIC_VISITORS_CAP, 10);
 		locked.push("visitors_cap");
 	}
+	if (isSet(env.LIVE_LOG_HISTORY) && DIGITS.test(env.LIVE_LOG_HISTORY.trim())) {
+		values.live_log_history = Number.parseInt(env.LIVE_LOG_HISTORY, 10);
+		locked.push("live_log_history");
+	}
+	values.live_log_history =
+		Number.isInteger(values.live_log_history) && values.live_log_history >= 0
+			? Math.min(LIVE_LOG_HISTORY_MAX, values.live_log_history)
+			: MONITORING_DEFAULTS.live_log_history;
 	// also keeps a stored value that is out of range usable
 	values.visitors_cap = Number.isInteger(values.visitors_cap)
 		? Math.min(VISITORS_CAP_MAX, Math.max(VISITORS_CAP_MIN, values.visitors_cap))
@@ -167,6 +178,7 @@ const sanitizeGeoipMeta = (meta) => {
 
 export {
 	GEOIP_ENV_KEYS,
+	LIVE_LOG_HISTORY_MAX,
 	MONITORING_ENV_KEYS,
 	mergeGeoipConfig,
 	mergeMonitoringConfig,
