@@ -108,16 +108,30 @@ it("lists the sources an administrator may read", async () => {
 it("refuses a bad query before the first byte with a public 400", async () => {
 	const bad = [
 		"source=nope",
-		"source=access&history=5000",
-		"source=error&status=2xx",
-		`source=access&q=${"a".repeat(201)}`,
-		"source=access&x=1",
+		["source=access", "history=5000"],
+		["source=error", "status=2xx"],
+		["source=access", `q=${"a".repeat(201)}`],
+		["source=access", "x=1"],
+		["source=access", "host=stream-1"],
+		["source=stream", "host=proxy-1"],
+		["source=access", "source=error"],
+		["source=access", "host=proxy-0"],
+		["source=access", "host=bogus"],
+		["source=access", "redact=2"],
+		["source=access", "status=1xx"],
+		["source=access", "history=-1"],
+		"",
 	];
-	for (const query of bad) {
-		const done = await admin.get(`${STREAM}?${query}`);
+	for (const parts of bad) {
+		const query = [parts].flat().join("&");
+		// a wrongly accepted query would be a live stream: the timeout fails the test at once
+		const done = await fetch(`${api.base}/api${STREAM}?${query}`, {
+			headers: { cookie: admin.cookieHeader(), "x-forwarded-for": "198.51.100.201" },
+			signal: AbortSignal.timeout(3000),
+		});
 		assert.equal(done.status, 400, query);
 		assert.equal(done.headers.get("content-type").includes("json"), true, query);
-		assert.equal(typeof done.body.error.message, "string", query);
+		assert.equal(typeof (await done.json()).error.message, "string", query);
 	}
 });
 
