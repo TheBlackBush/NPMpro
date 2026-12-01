@@ -7,6 +7,7 @@
 // states and the list are routed answers where the flow needs a state the instance cannot make. The flow creates its
 // data as flow-... and removes it, also when a step fails.
 import {
+	ADMIN_EMAIL,
 	addDomain,
 	cleanUp,
 	rowAction,
@@ -55,6 +56,9 @@ const SECOND_CHECK = "2026-11-30T12:34:56.000Z";
 
 const json = (body, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
+// the facts the plan gives about the wildcard and the record a name holds (item 46 PR 4): none by default
+const PLAN_DEFAULTS = { own_allowed: false, on_tick: "create", adopt_allowed: null, wildcard_above: null };
+
 // what the plan route answers for a name
 const planOf = (name) =>
 	name.endsWith(`.${ZONE}`)
@@ -72,6 +76,7 @@ const planOf = (name) =>
 				ttl: 300,
 				proxied_allowed: false,
 				existing: null,
+				...PLAN_DEFAULTS,
 			}
 		: {
 				name,
@@ -87,21 +92,22 @@ const planOf = (name) =>
 				ttl: null,
 				proxied_allowed: false,
 				existing: null,
+				...PLAN_DEFAULTS,
 			};
 
-const planAnswer = (names) => ({
+const planAnswer = (names, of = planOf) => ({
 	address: PUBLIC_ADDRESS,
 	ipv6_address: null,
 	host_disabled: false,
-	names: names.map(planOf),
+	names: names.map(of),
 });
 
-// the plan route, answered here, with the number of requests it got
-async function routePlan(page) {
+// the plan route, answered here (of: the plan entry of a name), with the number of requests it got
+async function routePlan(page, of = planOf) {
 	const seen = { count: 0 };
 	const handler = (route) => {
 		seen.count += 1;
-		return route.fulfill(json(planAnswer(route.request().postDataJSON().names)));
+		return route.fulfill(json(planAnswer(route.request().postDataJSON().names, of)));
 	};
 	await page.route(PLAN_ROUTE, handler);
 	return { seen, stop: () => page.unroute(PLAN_ROUTE, handler) };
@@ -302,6 +308,8 @@ async function newHost({ admin }, saved) {
 		return route.fulfill(json(saved));
 	};
 	await page.route(PROXY_HOSTS_ROUTE, postHandler);
+	// the save of a new host starts the check of its names: answered here (the instance has no public address)
+	const checkSink = await routeCheckSink(page, { namesOf: () => [NAME_A, NAME_B] });
 	try {
 		await page.goto("/nginx/proxy");
 		await page.getByRole("button", { name: "Add Proxy Host", exact: true }).first().click();
@@ -368,8 +376,12 @@ async function newHost({ admin }, saved) {
 		await windowClosed(page);
 		if (JSON.stringify(body?.npmpro_dns_records) !== JSON.stringify([{ name: NAME_A, reach_confirmed: true }]))
 			throw new Error(`the new host's save asked for ${JSON.stringify(body?.npmpro_dns_records)}`);
+		await until(() => checkSink.sent.length >= 1, 10_000, "the check after the new host");
+		if (canon(checkSink.sent) !== canon([[{ type: "proxy", id: saved.id }]]))
+			throw new Error(`the new host's check asked for ${canon(checkSink.sent)}`);
 		console.log("host dns record: a new host's tab, its plan request and its save are as expected");
 	} finally {
+		await checkSink.stop();
 		await page.unroute(PROXY_HOSTS_ROUTE, postHandler);
 		await page.unroute(REACH_ROUTE, reachHandler);
 		await plan.stop();
@@ -903,6 +915,574 @@ async function ddnsList({ admin }, hostId) {
 	}
 }
 
+// ---- item 46 PR 4: the wildcard choice, convert, the check after save and the state layout -------------------------
+
+const OWN_NAME = "flow-own.example.com";
+const FREE_NAME = "flow-free.example.com";
+const WILDCARD = "*.example.com";
+const C = [1, 2, 3, 4, 5].map((n) => `flow-c${n}.example.com`);
+const [C1, C2, C3, C4, C5] = C;
+const CHECK_NAME = "flow-check.example.com";
+const CHECK_NAME_2 = "flow-check2.example.com";
+const CHECK_NAME_3 = "flow-check3.example.com";
+const WILL_DELETE = `Will delete A ${PUBLIC_ADDRESS} at Cloudflare after Save; ${WILDCARD} answers again`;
+const WILL_CREATE_OWN = `Will create A ${PUBLIC_ADDRESS} at Cloudflare, zone example.com, after Save; ${WILDCARD} stays`;
+const WILL_REPLACE = `Will replace A ${FOUND_ADDRESS} with A ${PUBLIC_ADDRESS} after Save`;
+const LIMITED_PERMISSIONS = {
+	visibility: "all",
+	proxy_hosts: "view",
+	redirection_hosts: "view",
+	dead_hosts: "view",
+	streams: "view",
+	access_lists: "view",
+	certificates: "view",
+};
+const FOCUS_WAIT = 4000;
+const CONVERT_LABEL = /^Convert/u;
+
+// an entry of the plan for a name of the instance's own zone: a credential covers it
+const zonePlan = (name, extra = {}) => ({
+	name,
+	available: true,
+	reason: null,
+	message: null,
+	covered_by: null,
+	credential: { id: 1, name: CREDENTIAL },
+	zone: "example.com",
+	provider_label: "Cloudflare",
+	address: PUBLIC_ADDRESS,
+	ipv6_address: null,
+	ttl: 300,
+	proxied_allowed: false,
+	existing: null,
+	...PLAN_DEFAULTS,
+	...extra,
+});
+// a name the wildcard serves, with the right to own a record of its own
+const coveredPlan = (name) =>
+	zonePlan(name, {
+		available: false,
+		reason: "host-dns.covered-by-wildcard",
+		covered_by: WILDCARD,
+		own_allowed: true,
+	});
+const convertPlan = (name) => {
+	if (name === C1 || name === C2) return zonePlan(name, { wildcard_above: WILDCARD });
+	if (name === C3) return coveredPlan(name);
+	if (name === C4)
+		return zonePlan(name, {
+			on_tick: "exists",
+			adopt_allowed: true,
+			existing: [{ type: "A", values: [FOUND_ADDRESS] }],
+		});
+	return zonePlan(name, {
+		on_tick: "exists",
+		adopt_allowed: name === C5 ? false : null,
+		existing: [{ type: "CNAME", values: ["target.example.net"] }],
+	});
+};
+const keptState = (name, origin, recordId) => ({
+	name,
+	state: "ok",
+	origin,
+	record_id: recordId,
+	ipv6: false,
+	message: null,
+	reason: null,
+	covered_by: null,
+	found: null,
+	adopt_allowed: null,
+});
+const convertStates = () => [keptState(C1, "created", FAKE_MANAGED), keptState(C2, "adopted", FAKE_MANAGED + 10)];
+
+// the same JSON whatever the order of the keys
+const canon = (value) =>
+	JSON.stringify(value, (_key, one) =>
+		one && typeof one === "object" && !Array.isArray(one)
+			? Object.fromEntries(Object.entries(one).sort(([a], [b]) => a.localeCompare(b)))
+			: one,
+	);
+const entriesOf = (body, name) => (body?.npmpro_dns_records ?? []).filter((entry) => entry.name === name);
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+async function until(done, ms, what) {
+	const end = Date.now() + ms;
+	while (!done()) {
+		if (Date.now() > end) throw new Error(`${what}: not within ${ms} ms`);
+		// biome-ignore lint/performance/noAwaitInLoops: a poll
+		await pause(100);
+	}
+}
+
+// the checks route as a counting sink: POST answers every asked host with its names "here", GET lists what was answered
+async function routeCheckSink(page, { namesOf = () => [], events = null } = {}) {
+	const sent = [];
+	let stored = [];
+	const handler = (route) => {
+		if (route.request().method() !== "POST") return route.fulfill(json(stored));
+		const hosts = route.request().postDataJSON().hosts;
+		sent.push(hosts);
+		events?.push("check");
+		const answer = hosts.map((one) =>
+			checkEntry(
+				one.type,
+				one.id,
+				SECOND_CHECK,
+				Object.fromEntries(namesOf(one.id).map((name) => [name, "here"])),
+			),
+		);
+		stored = [...stored.filter((old) => !answer.some((fresh) => fresh.id === old.id)), ...answer];
+		return route.fulfill(json(answer));
+	};
+	await page.route(CHECKS_ROUTE, handler);
+	return { sent, stop: () => page.unroute(CHECKS_ROUTE, handler) };
+}
+
+async function openNewHost(page, names) {
+	await page.goto("/nginx/proxy");
+	await page.getByRole("button", { name: "Add Proxy Host", exact: true }).first().click();
+	await windowTitled(page, "Add Proxy Host");
+	const dialog = page.getByRole("dialog");
+	for (const name of names) {
+		// biome-ignore lint/performance/noAwaitInLoops: one name after the other
+		await addDomain(dialog, name);
+	}
+	await dialog.locator("input[name=forwardHost]").fill("127.0.0.1");
+	await dialog.locator("input[name=forwardPort]").fill("8080");
+	return dialog;
+}
+
+// Save on a new host: the POST's request body and the answer's status and id
+async function saveNewHost(page, dialog) {
+	const answered = page.waitForResponse(
+		(reply) => reply.request().method() === "POST" && PROXY_HOSTS_ROUTE.test(reply.url()),
+	);
+	await dialog.getByRole("button", { name: "Save", exact: true }).click();
+	const response = await answered;
+	const row = await response.json().catch(() => ({}));
+	await windowClosed(page);
+	return { body: response.request().postDataJSON(), status: response.status(), id: row.id };
+}
+
+const radioOf = (scope, label) => scope.getByRole("radio", { name: label, exact: true });
+const groupOf = (dialog, name) => dialog.getByRole("radiogroup", { name: `Record for ${name}`, exact: true });
+const convertOf = (line, label) => line.getByRole("button", { name: label, exact: true });
+
+// 7: a new host with a name the wildcard covers: the choice is Use the wildcard (no row, no entry) or Own record; Own
+// record then back to the wildcard sends no entry; Own record with the confirmation sends mode own_record
+async function wildcardChoice({ admin }) {
+	const { page, api } = admin;
+	const plan = await routePlan(page, (name) => (name === OWN_NAME ? coveredPlan(name) : zonePlan(name)));
+	const reachHandler = (route) =>
+		route.fulfill(json({ result: "could-not-confirm", port: 80, detail: null, address: PUBLIC_ADDRESS }));
+	await page.route(REACH_ROUTE, reachHandler);
+	const sink = await routeCheckSink(page);
+	const created = [];
+	try {
+		// first window: the default is the wildcard; Own record and back sends no entry for the name
+		let dialog = await openNewHost(page, [OWN_NAME, FREE_NAME]);
+		await openDnsTab(page, dialog);
+		const group = groupOf(dialog, OWN_NAME);
+		await group.waitFor();
+		const ownLine = recordLine(page, OWN_NAME);
+		const freeLine = recordLine(page, FREE_NAME);
+		await boxOf(freeLine, FREE_NAME).waitFor();
+		if (!(await radioOf(group, "Use the wildcard").isChecked())) throw new Error("the wildcard is not the default");
+		if (await radioOf(group, "Own record").isChecked()) throw new Error("Own record is chosen by default");
+		if ((await boxOf(ownLine, OWN_NAME).count()) !== 0) throw new Error("a covered name has a Create record box");
+		if ((await groupOf(dialog, FREE_NAME).count()) !== 0) throw new Error("a free name has the choice");
+		await radioOf(group, "Own record").click();
+		await ownLine.locator("[data-dns-reach=could-not-confirm]").waitFor();
+		await dialog.locator("[data-dns-will-create]").waitFor();
+		await radioOf(group, "Use the wildcard").click();
+		await dialog.locator("[data-dns-will-create]").waitFor({ state: "detached" });
+		if (!(await radioOf(group, "Use the wildcard").isChecked())) throw new Error("the wildcard did not come back");
+		let saved = await saveNewHost(page, dialog);
+		if (saved.status !== 201) throw new Error(`the wildcard save answered ${saved.status}`);
+		created.push(saved.id);
+		if (entriesOf(saved.body, OWN_NAME).length !== 0 || entriesOf(saved.body, FREE_NAME).length !== 0)
+			throw new Error(`the wildcard save asked for ${canon(saved.body.npmpro_dns_records)}`);
+		await api("DELETE", `/nginx/proxy-hosts/${created.pop()}`);
+
+		// second window: Own record shows the probe, the box and what Save creates; the entry carries the mode
+		dialog = await openNewHost(page, [OWN_NAME, FREE_NAME]);
+		await openDnsTab(page, dialog);
+		await groupOf(dialog, OWN_NAME).waitFor();
+		await radioOf(groupOf(dialog, OWN_NAME), "Own record").click();
+		await recordLine(page, OWN_NAME).locator("[data-dns-reach=could-not-confirm]").waitFor();
+		const confirm = dialog.getByRole("checkbox", { name: CONFIRM_BOX, exact: true });
+		await confirm.waitFor();
+		const text = (await dialog.locator("[data-dns-will-create]").textContent()).trim();
+		if (text !== WILL_CREATE_OWN) throw new Error(`the own record line reads "${text}"`);
+		await confirm.click();
+		saved = await saveNewHost(page, dialog);
+		if (saved.status !== 201) throw new Error(`the own record save answered ${saved.status}`);
+		created.push(saved.id);
+		const wanted = [{ name: OWN_NAME, mode: "own_record", reach_confirmed: true }];
+		if (canon(saved.body.npmpro_dns_records) !== canon(wanted))
+			throw new Error(`the own record save asked for ${canon(saved.body.npmpro_dns_records)}`);
+		console.log("host dns record: the wildcard choice sends no entry, Own record sends its mode");
+	} finally {
+		for (const id of created) {
+			// biome-ignore lint/performance/noAwaitInLoops: one delete after the other
+			await api("DELETE", `/nginx/proxy-hosts/${id}`).catch(() => undefined);
+		}
+		await sink.stop();
+		await page.unroute(REACH_ROUTE, reachHandler);
+		await plan.stop();
+	}
+}
+
+// the PUT of the host, answered here (the body is what the step reads): the saved row, no record states
+async function routePut(page, hostId, saved) {
+	const seen = { body: null };
+	const route = new RegExp(`/api/nginx/proxy-hosts/${hostId}(\\?.*)?$`, "u");
+	const handler = (one) => {
+		if (one.request().method() !== "PUT") return one.fallback();
+		seen.body = one.request().postDataJSON();
+		return one.fulfill(json({ ...saved, npmpro_dns_records: [] }));
+	};
+	await page.route(route, handler);
+	return { seen, stop: () => page.unroute(route, handler) };
+}
+
+const hasFocus = (page, name, attribute) =>
+	page.waitForFunction(
+		([host, wanted]) =>
+			document.activeElement?.hasAttribute(wanted) &&
+			document.activeElement.closest("[data-dns-record]")?.getAttribute("data-dns-record") === host,
+		[name, attribute],
+		{ timeout: FOCUS_WAIT },
+	);
+
+// the plan and the states of the convert host: five names, each in another situation
+async function mockConvertHost(page, hostId) {
+	const plan = await routePlan(page, convertPlan);
+	const reachHandler = (route) =>
+		route.fulfill(json({ result: "could-not-confirm", port: 80, detail: null, address: PUBLIC_ADDRESS }));
+	await page.route(REACH_ROUTE, reachHandler);
+	const unstate = await routeHostStates(page, hostId, convertStates());
+	return {
+		plan,
+		stop: async () => {
+			await unstate();
+			await page.unroute(REACH_ROUTE, reachHandler);
+			await plan.stop();
+		},
+	};
+}
+
+// a saved host's window opened on its DNS tab, the plan loaded (the convert buttons of the covered name are there)
+async function openConvertTab(page, port = null) {
+	const dialog = await openHost(page, C1);
+	// a window that was not changed cannot be saved: the forward port is the change the body comparison needs
+	if (port) await dialog.locator("input[name=forwardPort]").fill(port);
+	await openDnsTab(page, dialog);
+	await convertOf(recordLine(page, C3), "Convert to own record").waitFor();
+	await convertOf(recordLine(page, C1), "Convert to wildcard").waitFor();
+	return dialog;
+}
+
+// 8: a saved host: Convert and Undo on each kind of name, the lines they show, the focus, and the save body
+async function convertOnEdit({ admin }, hostId) {
+	const { page, api } = admin;
+	const mocks = await mockConvertHost(page, hostId);
+	const sink = await routeCheckSink(page, { namesOf: () => C });
+	const saved = await api("GET", `/nginx/proxy-hosts/${hostId}`);
+	const put = await routePut(page, hostId, saved);
+	try {
+		const dialog = await openConvertTab(page);
+		const [l1, l2, l3, l4, l5] = C.map((name) => recordLine(page, name));
+		// c1: a record NPMpro created under the wildcard: no box, Convert to wildcard, the line, the focus on Undo
+		if ((await boxOf(l1, C1).count()) !== 0) throw new Error("c1 has a Create record box");
+		await convertOf(l1, "Convert to wildcard").click();
+		const deleting = (await l1.locator("[data-dns-will-delete]").textContent()).trim();
+		if (deleting !== WILL_DELETE) throw new Error(`c1 reads "${deleting}"`);
+		await hasFocus(page, C1, "data-dns-undo");
+		await convertOf(l1, "Undo").click();
+		await l1.locator("[data-dns-will-delete]").waitFor({ state: "detached" });
+		await hasFocus(page, C1, "data-dns-convert");
+		await convertOf(l1, "Convert to wildcard").click();
+		await l1.locator("[data-dns-will-delete]").waitFor();
+		// c2: an adopted record: its box (ticked) and the note, never a Convert button
+		if (!(await boxOf(l2, C2).isChecked())) throw new Error("c2's box is not ticked");
+		await l2.locator("[data-dns-kept-adopted]").waitFor();
+		if ((await l2.getByRole("button", { name: CONVERT_LABEL }).count()) !== 0) throw new Error("c2 offers Convert");
+		// c3: no row, covered: Convert to own record, Undo, Convert again; the details row has the reach box
+		await convertOf(l3, "Convert to own record").click();
+		await l3.getByRole("checkbox", { name: CONFIRM_BOX, exact: true }).waitFor();
+		await hasFocus(page, C3, "data-dns-undo");
+		await convertOf(l3, "Undo").click();
+		await l3.getByRole("checkbox", { name: CONFIRM_BOX, exact: true }).waitFor({ state: "detached" });
+		await convertOf(l3, "Convert to own record").click();
+		const reach3 = l3.getByRole("checkbox", { name: CONFIRM_BOX, exact: true });
+		await reach3.waitFor();
+		// c4: another record is there and may be taken over
+		await convertOf(l4, "Convert to own record").click();
+		const replacing = (await l4.locator("[data-dns-will-replace]").textContent()).trim();
+		if (replacing !== WILL_REPLACE) throw new Error(`c4 reads "${replacing}"`);
+		// c5: a record that may not be taken over: the note, no box, no Convert
+		const note = (await l5.locator("[data-dns-existing]").textContent()).trim();
+		if (!note.includes("Remove it at the provider first")) throw new Error(`c5 reads "${note}"`);
+		if ((await l5.getByRole("checkbox").count()) !== 0) throw new Error("c5 has a box");
+		if ((await l5.getByRole("button", { name: CONVERT_LABEL }).count()) !== 0) throw new Error("c5 offers Convert");
+		await reach3.click();
+		await l4.getByRole("checkbox", { name: CONFIRM_BOX, exact: true }).click();
+		await dialog.getByRole("button", { name: "Save", exact: true }).click();
+		await windowClosed(page);
+		const wanted = [
+			{ name: C1, mode: "wildcard" },
+			{ name: C2 },
+			{ name: C3, reach_confirmed: true, mode: "own_record" },
+			{ name: C4, reach_confirmed: true, mode: "adopt" },
+		];
+		const got = [...(put.seen.body?.npmpro_dns_records ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+		if (canon(got) !== canon(wanted)) throw new Error(`the convert save asked for ${canon(got)}`);
+		// the names stayed: the save starts no check
+		await pause(2000);
+		if (sink.sent.length !== 0) throw new Error("a save that keeps the names started a check");
+		console.log("host dns record: convert, undo and the modes of the save body");
+	} finally {
+		await put.stop();
+		await sink.stop();
+		await mocks.stop();
+	}
+}
+
+// 9: Convert then Undo changes nothing: the body is the body of a save with the tab only opened, and no entry holds a mode
+async function convertUndoKeepsBody({ admin }, hostId) {
+	const { page, api } = admin;
+	const mocks = await mockConvertHost(page, hostId);
+	const sink = await routeCheckSink(page, { namesOf: () => C });
+	const saved = await api("GET", `/nginx/proxy-hosts/${hostId}`);
+	const put = await routePut(page, hostId, saved);
+	try {
+		// the tab only opened (the port changed, so that Save is on), then Save: the body to compare with
+		let dialog = await openConvertTab(page, "8082");
+		await dialog.getByRole("button", { name: "Save", exact: true }).click();
+		await windowClosed(page);
+		const base = put.seen.body;
+		put.seen.body = null;
+		// the same port change, Convert and Undo on c1 and on c3, then Save
+		dialog = await openConvertTab(page, "8082");
+		const l1 = recordLine(page, C1);
+		const l3 = recordLine(page, C3);
+		await convertOf(l1, "Convert to wildcard").click();
+		await convertOf(l1, "Undo").click();
+		await convertOf(l3, "Convert to own record").click();
+		await convertOf(l3, "Undo").click();
+		await convertOf(l3, "Convert to own record").waitFor();
+		await dialog.getByRole("button", { name: "Save", exact: true }).click();
+		await windowClosed(page);
+		const undone = put.seen.body;
+		const { npmpro_dns_records: baseEntries, ...baseRest } = base ?? {};
+		const { npmpro_dns_records: undoneEntries, ...undoneRest } = undone ?? {};
+		if (canon(baseRest) !== canon(undoneRest))
+			throw new Error(`Convert and Undo changed the body: ${canon(undoneRest)} instead of ${canon(baseRest)}`);
+		if (JSON.stringify(undoneEntries ?? []).includes('"mode"'))
+			throw new Error(`Convert and Undo left a mode: ${canon(undoneEntries)}`);
+		// the stored names only, as the tab sends them when it holds the stored boxes (no entry of c3)
+		const stored = [{ name: C1 }, { name: C2 }];
+		const same = (entries) => canon([...(entries ?? stored)].sort((a, b) => a.name.localeCompare(b.name)));
+		if (same(undoneEntries) !== same(baseEntries))
+			throw new Error(`the entries differ: ${canon(undoneEntries)} instead of ${canon(baseEntries)}`);
+		console.log(
+			`host dns record: convert and undo keep the body (tab only opened sent ${canon(baseEntries)}, convert and undo sent ${canon(undoneEntries)})`,
+		);
+	} finally {
+		await put.stop();
+		await sink.stop();
+		await mocks.stop();
+	}
+}
+
+const choiceCounts = async (dialog) => ({
+	radios: await dialog.getByRole("radio").count(),
+	convert: await dialog.locator("[data-dns-convert]").count(),
+	undo: await dialog.locator("[data-dns-undo]").count(),
+	convertButtons: await dialog.getByRole("button", { name: CONVERT_LABEL }).count(),
+	undoButtons: await dialog.getByRole("button", { name: "Undo", exact: true }).count(),
+});
+
+// 10: a user who manages hosts but only views certificates, and the View window of a view-only user: the rows, no choice
+async function noConvertRights({ admin, browser, base, viewerPassword }, hostId) {
+	const { api } = admin;
+	const viewerId = (await api("GET", "/users")).find((row) => row.email === VIEWER_EMAIL).id;
+	const sees = async (title) => {
+		const session = await signIn(browser, base, VIEWER_EMAIL, viewerPassword);
+		try {
+			const { page } = session;
+			const plan = await routePlan(page, convertPlan);
+			const unstate = await routeHostStates(page, hostId, convertStates());
+			const dialog = await openHost(page, C1, title);
+			await openDnsTab(page, dialog);
+			await recordLine(page, C3).waitFor();
+			await recordLine(page, C1).waitFor();
+			const counts = await choiceCounts(dialog);
+			for (const [what, count] of Object.entries(counts)) {
+				if (count !== 0)
+					throw new Error(`${title}: ${count} of ${what} for a user who may not manage certificates`);
+			}
+			expectCount(title, plan.seen, 0);
+			await unstate();
+			await plan.stop();
+			if (session.errors.length > 0) throw new Error(`page error: ${session.errors[0]}`);
+		} finally {
+			await session.context.close();
+		}
+	};
+	try {
+		await api("PUT", `/users/${viewerId}/permissions`, { ...LIMITED_PERMISSIONS, proxy_hosts: "manage" });
+		await sees("Edit Proxy Host");
+		await api("PUT", `/users/${viewerId}/permissions`, LIMITED_PERMISSIONS);
+		await sees("View Proxy Host");
+		console.log("host dns record: no choice, Convert or Undo without the right to manage certificates");
+	} finally {
+		await api("PUT", `/users/${viewerId}/permissions`, LIMITED_PERMISSIONS);
+	}
+}
+
+// 11: the check after a save: one request for a new host or changed names (after the record wait), none for a save that
+// keeps the names and none in a View window; the list's badge follows without a reload
+async function checkAfterSave({ admin, browser, base, viewerPassword }) {
+	const { page, api } = admin;
+	const events = [];
+	let names = [CHECK_NAME];
+	const sink = await routeCheckSink(page, { namesOf: () => names, events });
+	const asked = () => sink.sent.map((hosts) => canon(hosts));
+	try {
+		// a new host: one request with its id, then its badge in the list
+		const dialog = await openNewHost(page, [CHECK_NAME]);
+		const saved = await saveNewHost(page, dialog);
+		const hostId = saved.id;
+		await until(() => sink.sent.length >= 1, 10_000, "the check after a new host");
+		await pause(2500);
+		if (canon(sink.sent) !== canon([[{ type: "proxy", id: hostId }]]))
+			throw new Error(`a new host asked for ${canon(sink.sent)}`);
+		await rowOf(page, CHECK_NAME).locator("[data-dns-check=here]").filter({ visible: true }).first().waitFor();
+		// the port only: no request in the next 3.5 seconds
+		await rowAction(page, CHECK_NAME, "Edit");
+		await windowTitled(page, "Edit Proxy Host");
+		let edit = page.getByRole("dialog");
+		await edit.locator("input[name=forwardPort]").fill("8081");
+		await edit.getByRole("button", { name: "Save", exact: true }).click();
+		await windowClosed(page);
+		await pause(3500);
+		if (sink.sent.length !== 1) throw new Error(`a save that keeps the names asked: ${asked().join(" ")}`);
+		// a name added: one more request
+		names = [CHECK_NAME, CHECK_NAME_2];
+		await rowAction(page, CHECK_NAME, "Edit");
+		await windowTitled(page, "Edit Proxy Host");
+		edit = page.getByRole("dialog");
+		await addDomain(edit, CHECK_NAME_2);
+		await edit.getByRole("button", { name: "Save", exact: true }).click();
+		await windowClosed(page);
+		await until(() => sink.sent.length >= 2, 10_000, "the check after a name was added");
+		await pause(2500);
+		if (sink.sent.length !== 2 || canon(sink.sent[1]) !== canon([{ type: "proxy", id: hostId }]))
+			throw new Error(`an added name asked for ${asked().join(" ")}`);
+
+		// the View window of a view-only user: opened and closed, nothing is checked
+		const viewer = await signIn(browser, base, VIEWER_EMAIL, viewerPassword);
+		try {
+			const viewSink = await routeCheckSink(viewer.page);
+			await viewer.page.goto("/nginx/proxy");
+			await rowAction(viewer.page, CHECK_NAME, "View");
+			await windowTitled(viewer.page, "View Proxy Host");
+			await viewer.page.keyboard.press("Escape");
+			await windowClosed(viewer.page);
+			await pause(3000);
+			if (viewSink.sent.length !== 0) throw new Error("a View window started a check");
+			await viewSink.stop();
+		} finally {
+			await viewer.context.close();
+		}
+
+		// a name ticked: the save answers pending, the check waits for the host read that says ok
+		names = [CHECK_NAME, CHECK_NAME_2, CHECK_NAME_3];
+		const row = await api("GET", `/nginx/proxy-hosts/${hostId}`);
+		await rowAction(page, CHECK_NAME, "Edit");
+		await windowTitled(page, "Edit Proxy Host");
+		edit = page.getByRole("dialog");
+		await addDomain(edit, CHECK_NAME_3);
+		const pending = { ...keptState(CHECK_NAME_3, "created", FAKE_MANAGED), state: "pending" };
+		let reads = 0;
+		const hostRoute = new RegExp(`/api/nginx/proxy-hosts/${hostId}(\\?.*)?$`, "u");
+		const hostHandler = async (route) => {
+			const method = route.request().method();
+			if (method === "PUT")
+				return route.fulfill(
+					json({
+						...row,
+						domain_names: [CHECK_NAME, CHECK_NAME_2, CHECK_NAME_3],
+						npmpro_dns_records: [pending],
+					}),
+				);
+			if (method !== "GET" || events.includes("check")) return route.fallback();
+			reads += 1;
+			const state = reads === 1 ? "pending" : "ok";
+			events.push(`read:${state}`);
+			const answer = await route.fetch();
+			return route.fulfill({
+				response: answer,
+				json: { ...(await answer.json()), npmpro_dns_records: [{ ...pending, state }] },
+			});
+		};
+		await page.route(hostRoute, hostHandler);
+		try {
+			events.length = 0;
+			const before = sink.sent.length;
+			await edit.getByRole("button", { name: "Save", exact: true }).click();
+			await windowClosed(page);
+			await until(() => sink.sent.length > before, 30_000, "the check after the record wait");
+			const okAt = events.indexOf("read:ok");
+			if (okAt < 0 || events.indexOf("check") < okAt || events.indexOf("read:pending") > okAt)
+				throw new Error(`the check came out of order: ${events.join(", ")}`);
+		} finally {
+			await page.unroute(hostRoute, hostHandler);
+		}
+		console.log("host dns record: the check after a save runs once, only for new or changed names");
+	} finally {
+		await sink.stop();
+	}
+}
+
+// the first address line sits under its state badge: its top is below the badge's bottom
+async function layoutAt({ browser, base, password }, hostId, viewport) {
+	const session = await signIn(browser, base, ADMIN_EMAIL, password, viewport);
+	try {
+		const { page } = session;
+		const plan = await routePlan(page, convertPlan);
+		const unstate = await routeHostStates(page, hostId, convertStates());
+		const entry = checkEntry("proxy", hostId, SECOND_CHECK, { [C1]: "here", [C2]: "elsewhere" });
+		const checks = await routeChecks(page, { stored: () => [entry], next: () => [entry] });
+		const dialog = await openHost(page, C1);
+		await openDnsTab(page, dialog);
+		const line = recordLine(page, C1);
+		const badge = line.locator("[data-dns-state]").first();
+		const address = line.locator("[data-dns-addresses]").first();
+		await address.waitFor();
+		const [top, bottom] = [await badge.boundingBox(), await address.boundingBox()];
+		if (!(top && bottom)) throw new Error("the badge or the address has no box");
+		if (bottom.y < top.y + top.height - 1)
+			throw new Error(
+				`${viewport.width}px: the address starts at ${bottom.y}, the badge ends at ${top.y + top.height}`,
+			);
+		await checks.stop();
+		await unstate();
+		await plan.stop();
+		if (session.errors.length > 0) throw new Error(`page error: ${session.errors[0]}`);
+	} finally {
+		await session.context.close();
+	}
+}
+
+// 12: the State column: the address line is below the state badge, at desktop width and on a phone
+async function stateLayout(env, hostId) {
+	await layoutAt(env, hostId, { width: 1280, height: 800 });
+	await layoutAt(env, hostId, { width: 390, height: 844 });
+	console.log("host dns record: the address line is under the state badge on a desktop and on a phone");
+}
+
 async function hostDnsRecord(env) {
 	const { admin } = env;
 	try {
@@ -928,6 +1508,18 @@ async function hostDnsRecord(env) {
 		await otherTypes(env);
 		await viewOnly(env, host.id);
 		await ddnsList(env, host.id);
+		await wildcardChoice(env);
+		const convertHost = await admin.api("POST", "/nginx/proxy-hosts", {
+			domain_names: C,
+			forward_scheme: "http",
+			forward_host: "127.0.0.1",
+			forward_port: 8080,
+		});
+		await convertOnEdit(env, convertHost.id);
+		await convertUndoKeepsBody(env, convertHost.id);
+		await noConvertRights(env, convertHost.id);
+		await checkAfterSave(env);
+		await stateLayout(env, convertHost.id);
 	} finally {
 		await cleanUp(admin.api);
 	}
