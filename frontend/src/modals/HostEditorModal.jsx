@@ -27,7 +27,7 @@ import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
 import { savedOf } from "src/modules/ApiError";
 import EasyModal from "src/modules/easyModal";
-import { checkWanted } from "src/modules/HostDnsAfterSave";
+import { checkWanted, statesAfterStoredError } from "src/modules/HostDnsAfterSave";
 import { withReachChecks } from "src/modules/HostDnsRecords";
 import { windowTitleId } from "src/modules/HostForms";
 import { MANAGE } from "src/modules/Permissions";
@@ -102,11 +102,11 @@ function HostEditor({ config, id, isClone, isAdmin, data, save, remove, dirtyRef
 	// the names the server holds now: a new host or a clone has none yet
 	const savedNames = useRef(id === "new" || isClone ? null : (data.domainNames ?? []));
 	// after a save the server stored: the host check runs in the background when the names are new or changed
-	const afterSave = (row, requested) => {
+	const afterSave = (row, requested, states = row?.npmproDnsRecords) => {
 		if (!config.dnsType || !row?.id) return;
 		const after = row.domainNames ?? requested;
 		if (checkWanted({ isNew: savedNames.current === null, before: savedNames.current, after })) {
-			void checkAfterSave(config.dnsType, row.id, row.npmproDnsRecords);
+			void checkAfterSave(config.dnsType, row.id, states);
 		}
 		savedNames.current = after ?? savedNames.current;
 	};
@@ -135,7 +135,7 @@ function HostEditor({ config, id, isClone, isAdmin, data, save, remove, dirtyRef
 		} catch (err) {
 			const saved = savedOf(err);
 			if (saved) {
-				afterSave(saved, request?.domainNames);
+				afterSave(saved, request?.domainNames, statesAfterStoredError(request?.npmproDnsRecords));
 				// stored, only the nginx reload failed: the next save updates this row instead of creating another one,
 				// and keeps the certificate the backend created
 				setSavedId(saved.id);
