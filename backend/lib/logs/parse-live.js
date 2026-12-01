@@ -4,8 +4,8 @@ import { redactTarget } from "./redact.js";
 
 const TIME_ONLY = new RegExp(`^${TIME}$`, "u");
 const REQUEST = /^(?<method>[A-Za-z]{1,32}) (?<target>\S+)/u;
-// Older classic lines end earlier: the host id and what follows it (17 fields before), $server_port (16 before),
-// $upstream_cache_status (15 before). The longest layout that matches wins.
+// Older classic lines end earlier: with $server_port (16 fields, before the host id was added) or with
+// $upstream_cache_status (15 fields). The longest layout that matches wins.
 const ACCESS_LENGTHS = [ACCESS_FIELDS.length, 16, 15];
 const ACCESS_LAYOUTS = ACCESS_LENGTHS.map((length) => ACCESS_FIELDS.slice(0, length));
 
@@ -71,7 +71,7 @@ const streamFields = (line) => {
 	const t = tokens(line, [STREAM_FIELDS]);
 	const time = t && toMs(t.time_local);
 	const status = t && statusOf(t.status);
-	if (!t || time === null || status === null) {
+	if (!t || time === null || status === null || typeof t.stream_id !== "string") {
 		return;
 	}
 	return {

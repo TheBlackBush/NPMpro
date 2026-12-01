@@ -93,7 +93,26 @@ describe("access", () => {
 	it("older classic line that ends after the cache status", () => {
 		const out = fieldsOf("access", classic(ACCESS, 15));
 		assert.equal(out.hostId, undefined);
-		assert.equal(out.status, 200);
+		assert.deepEqual({ ...out, hostId: "proxy-7" }, EXPECTED_ACCESS);
+	});
+
+	it("IPv6 client, classic and JSON", () => {
+		const data = { ...ACCESS, remote_addr: "2001:db8::1" };
+		assert.equal(fieldsOf("access", classic(data, 22)).ip, "2001:db8::1");
+		assert.equal(fieldsOf("access", JSON.stringify(data)).ip, "2001:db8::1");
+	});
+
+	it("a host with a port is kept as written", () => {
+		const data = { ...ACCESS, host: "app.example.com:8443" };
+		assert.equal(fieldsOf("access", classic(data, 22)).host, "app.example.com:8443");
+		assert.equal(fieldsOf("access", JSON.stringify(data)).host, "app.example.com:8443");
+	});
+
+	it("escaped quotes in the user agent stay as nginx wrote them", () => {
+		const hex = fieldsOf("access", classic({ ...ACCESS, http_user_agent: String.raw`a\x22b` }, 22));
+		assert.equal(hex.userAgent, String.raw`a\x22b`);
+		const slash = fieldsOf("access", classic({ ...ACCESS, http_user_agent: String.raw`a\"b` }, 22));
+		assert.equal(slash.userAgent, String.raw`a\"b`);
 	});
 
 	it("JSON line", () => {
@@ -168,6 +187,13 @@ describe("not parsed", () => {
 		assert.equal(fieldsOf("access", "{not json"), undefined);
 		assert.equal(fieldsOf("stream", "hello world"), undefined);
 		assert.equal(fieldsOf("access", "{}"), undefined);
+	});
+
+	it("an access line is not a stream line and the other way round", () => {
+		assert.equal(fieldsOf("stream", classic(ACCESS, 22)), undefined);
+		assert.equal(fieldsOf("stream", JSON.stringify(ACCESS)), undefined);
+		assert.equal(fieldsOf("access", classic(STREAM, 10)), undefined);
+		assert.equal(fieldsOf("access", JSON.stringify(STREAM)), undefined);
 	});
 
 	it("other sources", () => {
