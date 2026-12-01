@@ -34,6 +34,10 @@ I websocket sono sempre attivi.
 - **Menu della riga** (i tre puntini): **Mantieni aggiornato** (apre la finestra del record DNS dinamico per il nome), **Adotta e aggiorna**, **Lascia stare** ed **Elimina di nuovo presso il provider**, a seconda di cosa vale per il record del nome.
 - **Nomi che questo host non ha più**: record di nomi rimossi dall'host, con le stesse azioni.
 
+Dopo un salvataggio che aggiunge o cambia nomi, e dopo la creazione di un host, NPMpro controlla i nomi dell'host in background; l'elenco e questa scheda mostrano il risultato quando è pronto. Un salvataggio che mantiene i nomi non controlla di nuovo.
+
+Un nome coperto da un wildcard (ad esempio `*.example.com`) può usare il wildcard oppure avere un record proprio. In un nuovo host scegli **Usa il wildcard** (predefinito: non viene creato nulla) oppure **Record proprio**. In un host salvato, **Converti in record proprio** crea al salvataggio il record proprio del nome; il wildcard resta. **Converti in wildcard** elimina al salvataggio il record proprio creato da NPMpro, così il wildcard risponde di nuovo; un record adottato non viene mai eliminato, quindi non ha Converti in wildcard. Quando un nome ha già un altro record, **Converti in record proprio** lo rileva nello stesso salvataggio e vi scrive l'indirizzo di questo server. Quando il nome ha più valori, rimuovili prima presso il provider. **Annulla** ritira una conversione prima del salvataggio.
+
 Presso il provider non cambia nulla se nessun nome è selezionato.
 
 ### Percorsi Personalizzati
