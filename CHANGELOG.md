@@ -87,6 +87,7 @@ below as its release notes.
 - **Proxy hosts:** several servers per proxy host and custom location, in the form and through the API (`npmpro_servers`), with round robin, least connections, IP hash, hash or random two, per server weight, max fails, fail timeout, backup and down (shown as badges in the form), passive health only, and "+N" in the destination column.
 - **Hosts:** a name under a wildcard can use the wildcard or get its own record (Convert to own record, Convert to wildcard), and an existing record can be taken over in the same save.
 - **Hosts:** saving a new host, or a host whose names or DNS records changed (a name ticked, unticked or converted), checks its DNS in the background.
+- **Monitoring:** a live log stream of the nginx access, error, stream and TLS logs for administrators (Server-Sent Events), filtered and redacted on the server, with a Live log history setting (`LIVE_LOG_HISTORY`).
 
 ### Changed
 

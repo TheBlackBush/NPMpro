@@ -45,6 +45,88 @@ GoAccess builds a web log report from the access log. Turn on GoAccess report un
 - `GOACLA` replaces these fields with your own GoAccess options and locks them. Its default matches the default fields: `--agent-list --real-os --double-decode --anonymize-ip --anonymize-level=1 --keep-last=30 --with-output-resolver --no-query-string`.
 - When GeoIP databases are in `/opt/npmpro/goaccess/geoip` (downloaded by NPMpro, see Settings, GeoIP; the files of the active provider, DB-IP or GeoLite2), GoAccess uses them automatically after a restart, unless `GOACLA` sets its own `--geoip-database`. GoAccess picks up a provider switch only at the next container start: until the new provider's download has finished and the container has restarted, GoAccess has no geo data.
 
+## Live log
+
+Administrators can follow the nginx logs live, line by line, through a stream API. NPMpro reads the log files itself, filters and redacts every line on the server, and sends the lines as [Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events). Nothing is stored: a stream only forwards what nginx writes. Both endpoints answer administrators only: a signed-in administrator, or an [API token](API-tokens-and-MCP) with its Administrator switch on. Anyone else gets 403.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/monitoring/logs/sources` | Lists the four sources (`access`, `error`, `stream`, `tls`), whether each is written now, and the Live log history setting (`history`). An unavailable source carries a `reason`. |
+| `GET /api/monitoring/logs/stream` | Streams one source as Server-Sent Events. |
+
+### Sources
+
+A source is available only while its log file is written. This follows the effective settings, so an environment variable that locks a setting counts.
+
+| Source | File | Available when | Reason when it is not |
+| --- | --- | --- | --- |
+| `access` | `/data/nginx/logs/access.log` | Write log files or Traffic statistics is on | `access-off` |
+| `error` | `/data/nginx/logs/error.log` | Write log files is on | `files-off` |
+| `stream` | `/data/nginx/logs/stream.log` | Write log files is on | `files-off` |
+| `tls` | `/data/nginx/logs/tls.log` | Write log files and TLS handshake log are on | `files-off` or `tls-off` |
+
+A stream that is opened while its source is off stays open and sends `state off` with the reason. When the source is switched on, the stream starts by itself (within a minute), with its history. A missing file (nothing written yet) is shown as `state waiting` and is read from its start once it appears.
+
+### Parameters of the stream
+
+| Parameter | Meaning |
+| --- | --- |
+| `source` | Required: `access`, `error`, `stream` or `tls`. |
+| `host` | One host: `proxy-N`, `redirection-N`, `dead-N`, `default` (the default site) or `npmpro` (the admin UI). `stream-N` only with the source `stream`; the other kinds only with the other sources. A key of the wrong kind is refused with 400. Without it every host is shown except the admin UI (`npmpro`). For `error` and `tls` the host is matched through its domain names in the line. |
+| `status` | A comma list of `2xx`, `3xx`, `4xx`, `5xx` and `other`. Only for `access` and `stream`; a line without a parsed status never matches it. |
+| `q` | Plain text (at most 200 characters, spaces around it are removed), matched case-insensitive against the line as shown, after redaction. |
+| `redact` | `1` (default) hides query strings and referrers, `0` shows them. |
+| `history` | How many earlier lines to send first, from 0 up to the Live log history setting (default: the setting). |
+
+An unknown or repeated parameter, or one that does not fit the source, is answered with 400 before the stream starts. The `Last-Event-ID` header is how a browser resumes (see below).
+
+### Events
+
+Each event carries one JSON object as its data. A comment `: hb` follows every 15 seconds so that proxies keep the connection open.
+
+| Event | Data | Meaning |
+| --- | --- | --- |
+| `line` | `raw`, `fields` (access and stream lines that parse), `history` | One line that passes the filter. `history` is true for the opening lines. |
+| `live` | none | The history is complete; from here on lines are new. |
+| `state` | `state`, `reason` | `live`, `waiting` (file missing), `off` (with the reason) or `rotated`. Sent on change only. |
+| `skipped` | `count` | Lines left out because of the per-tick cap or a slow client. |
+| `gap` | none | A resume that cannot be completed: lines may be missing. |
+| `closed` | `reason`, `reconnect` | Sent right before the server ends the stream. |
+
+The reasons of `closed` are `lifetime`, `session`, `revoked`, `limit-user`, `limit-total`, `slow` and `error`; `reconnect` says whether a client should open the stream again.
+
+### History
+
+When a stream opens, it sends the last matching lines of the current log file first (as many as the `history` parameter, at most the Live log history setting, then `live`). The setting is under Settings, Logs & monitoring (Live log history: 0 to 1000, default 200) or `LIVE_LOG_HISTORY`, which locks it. 0 sends no history.
+
+- Only the current file is read, never rotated files, and at most the last 8 MiB of it. A filter that matches little can therefore return fewer lines than asked for.
+- History ends where the live part starts, so no line is sent twice and none is skipped between them. After a rotation just before the stream opened, there is no history; new lines still flow.
+- A log file that does not exist only means there is no history.
+
+### Filters and redaction
+
+The server applies the host, status and text filter to the redacted line, so a value that is hidden never matches the text filter. Lines are also cleaned: escape sequences and control characters are removed (a tab stays) and a line is cut at 16384 characters with a `[cut]` marker.
+
+- Query strings of request targets and the referrer are hidden (`?[hidden]`, `[hidden]`) unless `redact=0`. This also applies to the raw line that the detail view shows.
+- The user name and password of a URL (`user:pass@`) are always removed, whatever `redact` says.
+- Visitor IPs are always shown to administrators in the live log, whatever Show visitor IPs says. That setting only controls what the traffic statistics store.
+
+### Limits
+
+- At most 5 streams per user and 20 in total. A stream above the limit gets `closed` with `limit-user` or `limit-total` and no reconnect.
+- At most 500 lines per stream and 500 ms tick. More matching lines give a `skipped` event with the number left out. A client that does not read for 10 seconds is closed with `slow`.
+- A stream ends after 1 hour (`lifetime`, reconnect) and a browser opens it again with `Last-Event-ID`.
+- NPMpro checks the credential of every open stream once a minute. A session or token that has expired ends the stream with `session` and a reconnect; a revoked session, a disabled user or one who is no longer an administrator ends it with `revoked`.
+- NPMpro keeps the last 2000 lines (at most 8 MiB) of each source in memory, so a reconnect with `Last-Event-ID` continues without a hole. When the id is too old or unknown, you get a `gap` and new lines continue.
+
+### Rotation
+
+NPMpro reads the files every 500 ms. A log that is truncated in place (`copytruncate`) loses the lines written between the last read and the truncation, at most one tick. A log that is renamed and replaced loses the end of the old file that was not read yet. Both show `state rotated` once, then the new file is read from its start.
+
+### Reverse proxies in front of NPMpro
+
+The nginx of NPMpro sends the stream on without buffering or compression and waits up to 1 hour for a line. A proxy or CDN in front of NPMpro must not buffer or compress `text/event-stream` either (for nginx: `proxy_buffering off`), or lines arrive late or in bursts.
+
 ## Events
 
 NPMpro watches for problems and changes and records each one as an event. Mail alerts for these events are set up under [Notifications](Notifications#mail-alerts).
