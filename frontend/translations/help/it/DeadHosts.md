@@ -11,3 +11,14 @@ visualizzare i referrer.
 Una **Descrizione** facoltativa (una riga) dice a cosa serve l'host; appare sotto i nomi di dominio nell'elenco. I **Tag** (fino a 10) etichettano l'host; un clic su uno di essi nell'elenco filtra per quel tag.
 
 **Pagina** (404) sceglie ciò che vedono i visitatori: **Impostazione globale** (la pagina 404 di Impostazioni, Pagine di destinazione), la **Pagina di errore 404** o una **Pagina personalizzata** solo per questo host (incolla o carica un file HTML).
+
+### DNS
+
+- **Nella scheda Dettagli**: una riga **DNS** riassume i nomi: quanti raggiungono questa istanza, puntano altrove o non hanno indirizzo, e quanti non sono ancora controllati. **Apri la scheda DNS** porta alla scheda.
+- **Scheda DNS**: una riga per nome di dominio con il suo stato (un'icona e una parola) e, se l'host ne ha uno, il record che NPMpro mantiene per esso. Un nuovo host va prima salvato, poi i suoi nomi si possono controllare.
+- **Controlla di nuovo**: rilegge il DNS dei nomi e mostra quando sono stati controllati l'ultima volta. Il controllo legge soltanto; non cambia nulla.
+- **Crea record**: gli utenti che possono gestire i record DNS possono selezionare un nome. Il salvataggio crea poi il suo record presso il provider DNS, e la riga indica cosa verrà creato. Se NPMpro non riesce a confermare che questo server risponde, confermi tu che le porte 80 e 443 lo raggiungono.
+- **Menu della riga** (i tre puntini): **Adotta e aggiorna**, **Lascia stare** ed **Elimina di nuovo presso il provider**, a seconda di cosa vale per il record del nome.
+- **Nomi che questo host non ha più**: record di nomi rimossi dall'host, con le stesse azioni.
+
+Presso il provider non cambia nulla se nessun nome è selezionato.

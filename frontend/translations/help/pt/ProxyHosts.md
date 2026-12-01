@@ -25,6 +25,17 @@ Use **Clonar** no menu do host para copiar um host para uma nova janela de adiç
 
 Os websockets estão sempre ativos.
 
+### DNS
+
+- **No separador Detalhes**: uma linha **DNS** resume os nomes: quantos chegam a esta instância, apontam para outro lugar ou não têm endereço, e quantos ainda não foram verificados. **Abrir o separador DNS** leva ao separador.
+- **Separador DNS**: uma linha por nome de domínio com o seu estado (um ícone e uma palavra) e, se o anfitrião tiver um, o registo que o NPMpro mantém para ele. Um anfitrião novo tem de ser guardado antes de os seus nomes poderem ser verificados.
+- **Verificar novamente**: lê outra vez o DNS dos nomes e mostra quando foram verificados pela última vez. A verificação só lê; não altera nada.
+- **Criar registo**: os utilizadores que podem gerir registos DNS podem assinalar um nome. Ao guardar, o seu registo é criado no fornecedor de DNS, e a linha indica o que será criado. Se o NPMpro não conseguir confirmar que este servidor responde, confirma você que as portas 80 e 443 chegam a ele.
+- **Menu da linha** (os três pontos): **Manter atualizado** (abre a janela do registo de DNS dinâmico para o nome), **Adotar e atualizar**, **Deixar como está** e **Eliminar novamente no fornecedor**, conforme se aplicam ao registo do nome.
+- **Nomes que este anfitrião já não tem**: registos de nomes que foram removidos do anfitrião, com as mesmas ações.
+
+Nada muda no fornecedor se nenhum nome estiver assinalado.
+
 ### Locations Personalizados
 
 Uma location envia um caminho do host (por exemplo `/api/`) para outro serviço. Cada uma tem **Ativado**, um caminho com um tipo de correspondência opcional (`=`, `~`, `~*`, `^~` ou `@`), o seu próprio esquema, host, porta, opções, Auth Request e listas de acesso. A sua lista de acesso pode ser **Global**, que usa as listas do host. Não herda o Auth Request do host. Acrescente uma barra final a um caminho, a não ser que queira correspondência por prefixo. Os administradores podem acrescentar configuração nginx personalizada por location com o botão da roda dentada.

@@ -4,6 +4,7 @@ import { assertProviderForNew } from "../lib/certbot.js";
 import { zoneLister } from "../lib/ddns/providers/index.js";
 import { testCredential } from "../lib/dns-check/credential-test.js";
 import { buildValues, credentialFields, publicView, secretValuesOf, toIni } from "../lib/dns-credential-values.js";
+import { normalizeDomainName } from "../lib/dns-domain-name.js";
 import errs from "../lib/error.js";
 import { rooted } from "../lib/paths.js";
 import { defaultSecretBox, SecretBoxError } from "../lib/secret-box.js";
@@ -94,6 +95,49 @@ const internalDnsCredential = {
 		return { ...result, checked_on: checkedOn };
 	},
 
+	/**
+	 * The fields and secrets of a credential window's values, in memory only: the posted fields or INI, and for an id the
+	 * stored secrets of that credential where a secret was left empty (the save's own rule, buildValues). Needs
+	 * certificates:manage, and for an id the visibility of get (another owner's id answers 404); nothing is stored.
+	 *
+	 * @param   {Access}  access
+	 * @param   {{ provider: string, fields?: Array<{ key: string, value?: string }>, ini?: string, id?: number }} body
+	 * @returns {Promise<{ fields: Object, secrets: string[], row: Object|null, ownerUserId: number }>}
+	 */
+	formValues: async (access, body) => {
+		access.can("certificates:manage");
+		if (!dnsPlugins[body.provider]) throw new errs.ValidationError(`Unknown DNS provider '${body.provider}'`);
+		const row = body.id ? await internalDnsCredential.get(access, { id: body.id }) : null;
+		// secrets of another provider are never carried over; a value that cannot be decrypted is no stored secret
+		const previous = row && row.provider === body.provider ? decryptOrNull(row) : null;
+		const fields = credentialFields(buildValues(body.provider, body, previous));
+		return {
+			fields,
+			secrets: secretValuesOf(body.provider, fields),
+			row,
+			ownerUserId: row ? row.owner_user_id : access.token.getUserId(1),
+		};
+	},
+
+	/**
+	 * Test with the window's values: the same answer as test, nothing stored, no audit row
+	 *
+	 * @param   {Access}  access
+	 * @param   {Object}  body  as formValues, plus domains?: string[]
+	 * @returns {Promise<Object>}  { supported, state, zones_seen, needs, message, checked_on }
+	 */
+	testValues: async (access, body) => {
+		const { fields, secrets } = await internalDnsCredential.formValues(access, body);
+		const checkedOn = new Date().toISOString();
+		const provider = zoneLister(body.provider);
+		if (provider === null) {
+			return { supported: false, state: null, zones_seen: 0, needs: null, message: null, checked_on: checkedOn };
+		}
+		const domains = (body.domains ?? []).map((name) => normalizeDomainName(name).name).filter(Boolean);
+		const result = await testCredential({ provider, fields, secrets, domains });
+		return { ...result, checked_on: checkedOn };
+	},
+
 	create: async (access, data) => {
 		access.can("certificates:manage");
 		if (!dnsPlugins[data.provider]) throw new errs.ValidationError(`Unknown DNS provider '${data.provider}'`);
@@ -112,7 +156,7 @@ const internalDnsCredential = {
 				const domainChanges =
 					data.domains === undefined
 						? NO_CHANGES
-						: await internalDnsDomain.replaceLocked(inserted, data.domains, trx);
+						: await internalDnsDomain.replaceLocked(inserted, data.domains, trx, data.fetched_domains);
 				return { row: inserted, changes: domainChanges };
 			}),
 		);
@@ -157,7 +201,7 @@ const internalDnsCredential = {
 				const domainChanges =
 					data.domains === undefined
 						? NO_CHANGES
-						: await internalDnsDomain.replaceLocked(patched, data.domains, trx);
+						: await internalDnsDomain.replaceLocked(patched, data.domains, trx, data.fetched_domains);
 				return { saved: patched, changes: domainChanges };
 			}),
 		);

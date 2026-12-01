@@ -25,6 +25,8 @@ function RecordActions({
 	onOpenHost,
 	onRemoveAtProvider,
 	onForget,
+	onDeleteRetry,
+	onDeleteRowOnly,
 }) {
 	// a custom HTTP record belongs to the administrators: anyone else may only view it
 	const isAdmin = useIsAdmin();
@@ -56,7 +58,7 @@ function RecordActions({
 					icon: RefreshCw,
 					onSelect: () => onUpdateNow?.(record.id),
 					hidden: !keys.includes("update-now"),
-					disabled: updating,
+					disabled: updating || record.updating === true,
 				},
 				{
 					key: "open-host",
@@ -96,6 +98,24 @@ function RecordActions({
 					hidden: !keys.includes("forget"),
 				},
 				{
+					key: "delete-retry",
+					label: <T id="host-dns.remove" />,
+					icon: Trash2,
+					onSelect: () => onDeleteRetry?.(record),
+					destructive: true,
+					separatorBefore: true,
+					hidden: !keys.includes("delete-retry"),
+				},
+				{
+					key: "delete-row-only",
+					label: <T id="ddns.delete.forget" />,
+					icon: Unlink,
+					onSelect: () => onDeleteRowOnly?.(record),
+					// the first item of the group when Try again is not offered
+					separatorBefore: !keys.includes("delete-retry"),
+					hidden: !keys.includes("delete-row-only"),
+				},
+				{
 					key: "delete",
 					label: <T id="action.delete" />,
 					icon: Trash2,
@@ -110,7 +130,7 @@ function RecordActions({
 }
 
 function RecordState({ record, updating }) {
-	if (updating) {
+	if (updating || record.updating === true) {
 		return (
 			<StatusBadge tone="info" pulse>
 				<T id="ddns.state.updating" />
@@ -118,7 +138,8 @@ function RecordState({ record, updating }) {
 		);
 	}
 	const state = recordStateOf(record, Date.now());
-	const message = state.kind === "failed" ? ddnsErrorText(record) : null;
+	// a row kept by a failed delete shows the delete's error like a failed update
+	const message = state.kind === "failed" || state.kind === "delete-failed" ? ddnsErrorText(record) : null;
 	// why a restored record is disabled ("Enter the URL again"), and a note of the engine on a record that is up to date
 	const missing = state.kind === "disabled" ? missingDetailsOf(record) : null;
 	const note = state.kind === "ok" || state.kind === "updated" ? record.noteI18n : null;
@@ -132,9 +153,17 @@ function RecordState({ record, updating }) {
 		updated: <T id="ddns.state.updated" data={{ time: state.at ? formatDateTime(state.at) : "" }} />,
 		pending: <T id="ddns.state.pending" />,
 		failed: message ? <T id="ddns.state.failed" data={{ message }} /> : <T id="ddns.state.failed-plain" />,
+		"delete-failed": message ? <T id="ddns.state.failed" data={{ message }} /> : <T id="ddns.state.failed-plain" />,
 		disabled: <T id="ddns.state.disabled" />,
 	};
-	const tones = { ok: "success", updated: "success", pending: "info", failed: "destructive", disabled: "muted" };
+	const tones = {
+		ok: "success",
+		updated: "success",
+		pending: "info",
+		failed: "destructive",
+		"delete-failed": "destructive",
+		disabled: "muted",
+	};
 	return (
 		<div className="flex flex-col items-start gap-1">
 			<div className="flex flex-wrap items-center gap-1">
@@ -147,6 +176,17 @@ function RecordState({ record, updating }) {
 					</StatusBadge>
 				) : null}
 			</div>
+			{state.kind === "delete-failed" ? (
+				<span className="text-xs text-muted-foreground" data-ddns-delete-kept={state.deleteFailed}>
+					<T
+						id={
+							state.deleteFailed === "changed"
+								? "ddns.state.delete-kept-changed"
+								: "ddns.state.delete-kept"
+						}
+					/>
+				</span>
+			) : null}
 			{missing ? (
 				<span className="text-xs text-muted-foreground">
 					<T id={missing} />
@@ -335,6 +375,8 @@ export default function Table({
 	onOpenHost,
 	onRemoveAtProvider,
 	onForget,
+	onDeleteRetry,
+	onDeleteRowOnly,
 	sorting,
 	onSortingChange,
 }) {
@@ -348,7 +390,18 @@ export default function Table({
 		meta: {
 			isFetching,
 			updatingId,
-			actions: { onEdit, onUpdateNow, onHistory, onToggle, onDelete, onOpenHost, onRemoveAtProvider, onForget },
+			actions: {
+				onEdit,
+				onUpdateNow,
+				onHistory,
+				onToggle,
+				onDelete,
+				onOpenHost,
+				onRemoveAtProvider,
+				onForget,
+				onDeleteRetry,
+				onDeleteRowOnly,
+			},
 		},
 		state: { sorting, pagination: { pageIndex: paging.pageIndex, pageSize: paging.pageSize } },
 		onSortingChange,

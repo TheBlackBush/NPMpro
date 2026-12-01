@@ -21,6 +21,7 @@ below as its release notes.
 - **Users:** invite users by mail, and notice mails when a password, address or two-factor setting changes.
 - **DNS:** test a saved DNS credential, see where each host name points, clean up leftover ACME challenge records, and a CAA warning in the certificate windows and list.
 - **DNS:** dynamic DNS: records under Certificates & DNS, Dynamic DNS keep names pointed at the instance's public IP (address records, or aliases such as a wildcard CNAME to one address record) with the saved Cloudflare, DigitalOcean, Hetzner Cloud and Gandi credentials, with Update now, Check now, history, backups and Settings, Dynamic DNS.
+- **Dynamic DNS:** a saved record is updated at once in the background; Delete can also delete the record at the provider (ticked for records NPMpro created).
 - **DNS:** an opt-in option in the host windows to create a host's DNS record at the provider, kept current by dynamic DNS.
 - **DNS:** dynamic DNS for OVH, deSEC, Porkbun and DuckDNS, presets for Namecheap, No-IP and Dynu, a custom HTTP updater for administrators, and suggestions of host names to keep updated.
 - **DNS:** Domain Names fields suggest the DNS domains of your credentials and the names hosts and certificates use, and the DNS challenge suggests the credential whose domains cover the names.
@@ -87,6 +88,7 @@ below as its release notes.
 
 ### Changed
 
+- **CrowdSec:** the NPMpro CrowdSec items no longer include the stream flood scenario (running `scripts/crowdsec-npmpro.sh` again removes it), and the log parser only reads lines from their start, so a forged Referer cannot be parsed as a log line.
 - **Access lists:** a host with several access lists ends with deny all unless every list on the host ends with allow all.
 - **Access lists:** an access list whose only rule is deny all now refuses every visitor; it left the host open before.
 - **GeoIP:** installs without MaxMind credentials switch to DB-IP Lite; the active provider is credited under the traffic map and in Settings, GeoIP; the footer credits both providers.
@@ -105,6 +107,8 @@ below as its release notes.
 - **Certificates:** the container starts without a reachable ACME server: the account registers at the first
   certificate request, renewals keep the CA that issued each certificate, and the profile and OCSP Must-Staple apply
   per CA.
+- **DNS credentials:** Test and Load domains in the credential window, also for a new credential (nothing is stored before Save); Add domains on the Domains tab opens the chosen credential's window.
+- **Hosts:** the DNS state and the Create record choice of each name are on their own DNS tab, with a one-line summary on Details.
 
 ### Security
 

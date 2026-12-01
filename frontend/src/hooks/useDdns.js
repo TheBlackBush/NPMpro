@@ -12,6 +12,7 @@ import {
 	updateDdnsRecord,
 	updateDdnsRecordNow,
 } from "src/api/backend";
+import { anyUpdating, FIRST_UPDATE_POLL_MS } from "src/modules/DdnsForms";
 import { CERTIFICATES, hasPermission, VIEW } from "src/modules/Permissions";
 import { useUser } from "./useUser";
 
@@ -33,7 +34,7 @@ const useDdnsRecords = (expand, options = {}) =>
 	useQuery({
 		queryKey: ["ddns-records", expand],
 		queryFn: () => getDdnsRecords(expand),
-		refetchInterval: POLL_MS,
+		refetchInterval: (query) => (anyUpdating(query.state.data) ? FIRST_UPDATE_POLL_MS : POLL_MS),
 		staleTime: 10 * 1000,
 		...options,
 	});

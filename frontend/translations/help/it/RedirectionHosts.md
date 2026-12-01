@@ -15,6 +15,17 @@ Usa **Duplica** nel menu dell'host per copiare un host in una nuova finestra di 
 - **Tag**: fino a 10 tag, per esempio "Produzione" o "laboratorio casalingo". Si scrive un tag e si preme Invio; vengono suggeriti i tag già usati su qualsiasi host. Un clic su un tag nell'elenco mostra solo gli host che lo hanno.
 - **Preserva Percorso** (disattivato per impostazione predefinita): aggiunge alla destinazione il percorso e la query originali. Con questa opzione, `old.example/a?b=1` va a `new.example/a?b=1`. Senza, ogni visitatore arriva all'inizio della destinazione.
 
+### DNS
+
+- **Nella scheda Dettagli**: una riga **DNS** riassume i nomi: quanti raggiungono questa istanza, puntano altrove o non hanno indirizzo, e quanti non sono ancora controllati. **Apri la scheda DNS** porta alla scheda.
+- **Scheda DNS**: una riga per nome di dominio con il suo stato (un'icona e una parola) e, se l'host ne ha uno, il record che NPMpro mantiene per esso. Un nuovo host va prima salvato, poi i suoi nomi si possono controllare.
+- **Controlla di nuovo**: rilegge il DNS dei nomi e mostra quando sono stati controllati l'ultima volta. Il controllo legge soltanto; non cambia nulla.
+- **Crea record**: gli utenti che possono gestire i record DNS possono selezionare un nome. Il salvataggio crea poi il suo record presso il provider DNS, e la riga indica cosa verrà creato. Se NPMpro non riesce a confermare che questo server risponde, confermi tu che le porte 80 e 443 lo raggiungono.
+- **Menu della riga** (i tre puntini): **Adotta e aggiorna**, **Lascia stare** ed **Elimina di nuovo presso il provider**, a seconda di cosa vale per il record del nome.
+- **Nomi che questo host non ha più**: record di nomi rimossi dall'host, con le stesse azioni.
+
+Presso il provider non cambia nulla se nessun nome è selezionato.
+
 ### TLS
 
 - **Certificato TLS**: Nessuno, Richiedi un nuovo certificato, oppure uno esistente. Le opzioni qui sotto richiedono un certificato.

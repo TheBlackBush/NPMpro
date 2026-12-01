@@ -66,6 +66,23 @@ describe("rowActionKeys", () => {
 		]);
 		assert.deepEqual(rowActionKeys(managed, { canManage: false }), ["edit", "open-host", "history"]);
 	});
+	it("gives a row kept by a failed delete its ways out instead of Delete: Try again only when the provider failed", () => {
+		const kept = { ...manual, enabled: false, deleteFailed: "failed" };
+		assert.deepEqual(rowActionKeys(kept, { canManage: true }), [
+			"edit",
+			"history",
+			"toggle",
+			"delete-retry",
+			"delete-row-only",
+		]);
+		assert.deepEqual(rowActionKeys({ ...kept, deleteFailed: "changed" }, { canManage: true }), [
+			"edit",
+			"history",
+			"toggle",
+			"delete-row-only",
+		]);
+		assert.deepEqual(rowActionKeys(kept, { canManage: false }), ["edit", "history"]);
+	});
 	it("gives an orphan the two ways out, for users who manage", () => {
 		assert.deepEqual(rowActionKeys(orphan, { canManage: true }), [
 			"edit",

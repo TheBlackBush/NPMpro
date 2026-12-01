@@ -12,11 +12,13 @@
 // (a number: that many access lists named flow-csp-NN are created through the API, so a list has a paging
 // bar; they are removed when the action ends), seedDnsCredential (true: a Cloudflare credential named
 // flow-csp-dns is created through the API and removed when the action ends), seedProxyHost (true: a proxy host
-// flow-csp.example is created through the API and removed when the action ends), emptyProviderDomains (true: the zone
-// list a provider answers is stubbed as empty, so no provider is called), routeChallenges (true: the challenge list of
+// flow-csp.example is created through the API and removed when the action ends), providerDomains (true: the answer of
+// Load domains is stubbed with two zones, so no provider is called), routeChallenges (true: the challenge list of
 // a credential is stubbed with three records and a zone that failed, so the cleanup window shows its list, notes and
 // confirm step without a provider call; a delete is never sent), seedWebhook (true: a webhook flow-csp-hook is created
-// through the API and removed when the action ends) or reload (the page is reloaded).
+// through the API and removed when the action ends), seedDdnsRecord (true: a Cloudflare credential for
+// flow-csp-ddns.example and a disabled Dynamic DNS record flow-csp.flow-csp-ddns.example are created through the API
+// and removed when the action ends; no provider is called) or reload (the page is reloaded).
 // Usage: node scripts/csp-check.js <base URL> [chromium|webkit]
 // The browser flows (scripts/flows/run.js) run after it on the same instance.
 // A fresh instance gets its first user through the setup page (a random password); for an instance that is already
@@ -60,6 +62,42 @@ const CHALLENGES_ANSWER = {
 	failed_zones: [{ zone: "other.flow-csp.example", message: "The zone was not found for this credential" }],
 };
 
+// the plan and the reach probe of a host window's DNS tab, answered here: the instance has no public address and no
+// provider, and a tick needs both to show its details
+async function routeHostDns(page) {
+	const answer = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+	await page.route("**/api/nginx/dns-check/plan", (route) =>
+		route.fulfill(
+			answer({
+				address: "203.0.113.7",
+				ipv6_address: null,
+				host_disabled: false,
+				names: route
+					.request()
+					.postDataJSON()
+					.names.map((name) => ({
+						name,
+						available: true,
+						reason: null,
+						message: null,
+						covered_by: null,
+						credential: { id: 1, name: "flow-csp" },
+						zone: "flow-csp.example",
+						provider_label: "Cloudflare",
+						address: "203.0.113.7",
+						ipv6_address: null,
+						ttl: 300,
+						proxied_allowed: false,
+						existing: null,
+					})),
+			}),
+		),
+	);
+	await page.route("**/api/nginx/dns-check/reach", (route) =>
+		route.fulfill(answer({ result: "could-not-confirm", port: 80, detail: null, address: "203.0.113.7" })),
+	);
+}
+
 // the access lists an action made with seedAccessLists, removed when it ends
 const seeded = [];
 // the credentials an action made with seedDnsCredential
@@ -68,6 +106,9 @@ const seededCredentials = [];
 const seededHosts = [];
 // the webhooks an action made with seedWebhook
 const seededWebhooks = [];
+// the Dynamic DNS records and credentials an action made with seedDdnsRecord
+const seededDdnsRecords = [];
+const seededDdnsCredentials = [];
 // FLOWS_WEBKIT_WS (a remote Playwright WebKit server's WebSocket URL, local runs only) connects instead of launching
 // biome-ignore lint/style/noProcessEnv: the same switch as in flows/run.js
 const webkitWs = process.env.FLOWS_WEBKIT_WS;
@@ -183,7 +224,37 @@ async function seedWebhook() {
 	seededWebhooks.push((await answer.json()).id);
 }
 
+async function seedDdnsRecord() {
+	const credential = await apiOf("POST", "/nginx/dns-credentials", {
+		name: "flow-csp-ddns",
+		provider: "cloudflare",
+		ini: "dns_cloudflare_api_token=flow-token",
+		domains: ["flow-csp-ddns.example"],
+	});
+	if (!credential.ok()) throw new Error(`seeding a DNS credential for a record failed: ${credential.status()}`);
+	const credentialId = (await credential.json()).id;
+	seededDdnsCredentials.push(credentialId);
+	// disabled: nothing is checked or written
+	const record = await apiOf("POST", "/nginx/ddns-records", {
+		name: "flow-csp.flow-csp-ddns.example",
+		kind: "address",
+		ip_version: "ipv4",
+		dns_credential_id: credentialId,
+		enabled: false,
+	});
+	if (!record.ok()) throw new Error(`seeding a Dynamic DNS record failed: ${record.status()}`);
+	seededDdnsRecords.push((await record.json()).id);
+}
+
 async function removeSeeded() {
+	for (const id of seededDdnsRecords.splice(0)) {
+		// biome-ignore lint/performance/noAwaitInLoops: one request after another
+		await apiOf("DELETE", `/nginx/ddns-records/${id}`).catch(() => undefined);
+	}
+	for (const id of seededDdnsCredentials.splice(0)) {
+		// biome-ignore lint/performance/noAwaitInLoops: one request after another
+		await apiOf("DELETE", `/nginx/dns-credentials/${id}`).catch(() => undefined);
+	}
 	for (const id of seededWebhooks.splice(0)) {
 		// biome-ignore lint/performance/noAwaitInLoops: one request after another
 		await apiOf("DELETE", `/webhooks/${id}`).catch(() => undefined);
@@ -305,14 +376,23 @@ try {
 				if (step.seedDnsCredential) await seedDnsCredential();
 				if (step.seedProxyHost) await seedProxyHost();
 				if (step.seedWebhook) await seedWebhook();
-				if (step.emptyProviderDomains)
-					await page.route("**/api/nginx/dns-credentials/*/provider-domains", (route) =>
+				if (step.seedDdnsRecord) await seedDdnsRecord();
+				if (step.providerDomains)
+					await page.route("**/api/nginx/dns-credentials/provider-domains", (route) =>
 						route.fulfill({
 							status: 200,
 							contentType: "application/json",
-							body: JSON.stringify({ supported: true, truncated: false, zones: [] }),
+							body: JSON.stringify({
+								supported: true,
+								truncated: false,
+								zones: [
+									{ name: "flow-csp-a.example", state: "new" },
+									{ name: "flow-csp-b.example", state: "new" },
+								],
+							}),
 						}),
 					);
+				if (step.routeHostDns) await routeHostDns(page);
 				if (step.routeChallenges)
 					await page.route("**/api/nginx/dns-credentials/*/challenges", (route) =>
 						route.fulfill({

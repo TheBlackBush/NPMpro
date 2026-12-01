@@ -25,6 +25,17 @@ Użyj **Klonuj** w menu hosta, aby skopiować host do nowego okna dodawania. Kop
 
 Websockety są zawsze włączone.
 
+### DNS
+
+- **Na karcie Szczegóły**: wiersz **DNS** podsumowuje nazwy: ile trafia do tej instancji, wskazuje gdzie indziej lub nie ma adresu oraz ile jeszcze nie sprawdzono. **Otwórz kartę DNS** przechodzi do tej karty.
+- **Karta DNS**: jeden wiersz na nazwę domeny z jej stanem (ikona i słowo) oraz, jeśli host ma taki rekord, rekordem, który NPMpro dla niej utrzymuje. Nowy host trzeba najpierw zapisać, zanim jego nazwy będzie można sprawdzić.
+- **Sprawdź ponownie**: ponownie odczytuje DNS nazw i pokazuje, kiedy ostatnio je sprawdzono. Sprawdzanie tylko odczytuje; niczego nie zmienia.
+- **Utwórz rekord**: użytkownicy, którzy mogą zarządzać rekordami DNS, mogą zaznaczyć nazwę. Zapis tworzy wtedy jej rekord u dostawcy DNS, a wiersz podaje, co zostanie utworzone. Jeśli NPMpro nie może potwierdzić, że ten serwer odpowiada, Ty potwierdzasz, że porty 80 i 443 do niego docierają.
+- **Menu wiersza** (trzy kropki): **Utrzymuj aktualność** (otwiera okno rekordu dynamicznego DNS dla nazwy), **Przejmij i aktualizuj**, **Zostaw bez zmian** i **Usuń ponownie u dostawcy**, zależnie od tego, co dotyczy rekordu nazwy.
+- **Nazwy, których ten host już nie ma**: rekordy nazw usuniętych z hosta, z tymi samymi akcjami.
+
+U dostawcy nic się nie zmienia, dopóki nie zaznaczysz żadnej nazwy.
+
 ### Własne ustawienia lokalizacji
 
 Lokalizacja kieruje jedną ścieżkę hosta (na przykład `/api/`) do innej usługi. Każda ma **Włączono**, ścieżkę z opcjonalnym typem dopasowania (`=`, `~`, `~*`, `^~` lub `@`), własny schemat, host, port, opcje, Auth Request i listy dostępu. Jej lista dostępu może być **Globalna**, co używa list hosta. Nie dziedziczy Auth Request hosta. Dodaj ukośnik na końcu ścieżki, chyba że chcesz dopasowania prefiksu. Administratorzy mogą dodać własną konfigurację nginx dla każdej lokalizacji przyciskiem z kołem zębatym.

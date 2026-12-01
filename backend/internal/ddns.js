@@ -1,4 +1,5 @@
 import { confirmed, createDdnsEngine } from "../lib/ddns/engine.js";
+import { createFirstUpdates } from "../lib/ddns/first-update.js";
 import { providerFetch } from "../lib/ddns/provider-fetch.js";
 import { PROVIDER_LIST, providerById } from "../lib/ddns/providers/index.js";
 import { createPublicIp } from "../lib/ddns/public-ip.js";
@@ -83,6 +84,12 @@ const service = () => {
 	parts ??= build();
 	return parts;
 };
+
+/** The first update of a saved record, in the background (item 46): one at a time per record */
+const firstUpdates = createFirstUpdates({
+	run: (id, options) => service().engine.updateRecord(id, options),
+	log: logger,
+});
 
 const stateOf = (state) => ({
 	address: state.address,
@@ -210,6 +217,7 @@ export {
 	checkNow,
 	ddnsPaused,
 	ddnsStatus,
+	firstUpdates,
 	initDdnsTimer,
 	knownPublicAddress,
 	pauseDdns,

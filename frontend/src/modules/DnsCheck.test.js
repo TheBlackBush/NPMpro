@@ -23,14 +23,15 @@ it("has no state before an answer", () => {
 	assert.equal(testStateOf(null), null);
 });
 
-it("shows works green and without a detail", () => {
+it("shows works green with the number of domains read and without a detail", () => {
 	assert.deepEqual(testStateOf(answer("works", { message: "ignored" })), {
 		state: "works",
 		tone: "success",
 		messageId: "dns-credentials.test.works",
-		values: {},
+		values: { count: 2 },
 		detail: null,
 	});
+	assert.deepEqual(testStateOf(answer("works", { zonesSeen: undefined })).values, { count: 0 });
 });
 
 it("shows a wrong key, a missing right and a refusal red", () => {
@@ -79,16 +80,12 @@ it("says unsupported for a provider without a read call", () => {
 	});
 });
 
-it("enables the button for a supported provider and a saved form", () => {
-	assert.deepEqual(testAvailability({ supported: true, dirty: false }), { disabled: false, reasonId: null });
+it("enables the button for a supported provider, changed form or not", () => {
+	assert.deepEqual(testAvailability({ supported: true }), { disabled: false, reasonId: null });
 });
 
-it("disables the button while the form is changed, and for an unsupported provider first", () => {
-	assert.deepEqual(testAvailability({ supported: true, dirty: true }), {
-		disabled: true,
-		reasonId: "dns-credentials.test.save-first",
-	});
-	assert.deepEqual(testAvailability({ supported: false, dirty: true }), {
+it("disables the button for an unsupported provider and says why", () => {
+	assert.deepEqual(testAvailability({ supported: false }), {
 		disabled: true,
 		reasonId: "dns-credentials.test.unsupported",
 	});

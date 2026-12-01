@@ -61,6 +61,7 @@ const getColorForAction = (action) => {
 		case "registration-failed":
 		case "replace-failed":
 		case "move-failed":
+		case "delete-failed":
 		case "oidc-refused":
 			return "text-destructive";
 		default:

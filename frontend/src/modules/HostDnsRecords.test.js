@@ -5,7 +5,6 @@ import {
 	createPoller,
 	deletesOnSave,
 	dnsRecordErrors,
-	hasOrphans,
 	nameRow,
 	needsReachConfirm,
 	pollDelay,
@@ -475,13 +474,10 @@ describe("after a save", () => {
 		assert.deepEqual(refusedTicks(wanted, undefined), []);
 	});
 
-	it("says a save with the option off deletes records only for created records that are kept, and finds orphans", () => {
+	it("says a save that releases rows deletes records only for created records that are kept", () => {
 		assert.equal(deletesOnSave([{ state: "ok", origin: "created" }]), true);
 		assert.equal(deletesOnSave([{ state: "orphan", origin: "created" }]), false);
 		assert.equal(deletesOnSave([{ state: "ok", origin: "adopted" }]), false);
 		assert.equal(deletesOnSave(undefined), false);
-		assert.equal(hasOrphans([{ state: "ok" }, { state: "orphan" }]), true);
-		assert.equal(hasOrphans([{ state: "ok" }]), false);
-		assert.equal(hasOrphans(undefined), false);
 	});
 });

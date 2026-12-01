@@ -3,12 +3,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import { it } from "node:test";
 import en from "../../translations/ui/en.json" with { type: "json" };
 import {
+	anyUpdating,
 	ddnsApiErrorOf,
 	ddnsErrorOf,
 	ddnsMessageValues,
 	ddnsRecordPayload,
 	ddnsRecordValidate,
 	ddnsRulesInput,
+	FIRST_UPDATE_POLL_MS,
 	isIpv6Suffix,
 	isStoppedRecord,
 	minTtlOf,
@@ -455,6 +457,22 @@ it("shows the state of a record", () => {
 	assert.equal(recordStateOf({ ...base, proxied: true }, now).proxied, true);
 });
 
+it("shows a row kept by a failed delete at the provider as such, not only as Disabled", () => {
+	const now = Date.parse("2026-11-24T12:00:00.000Z");
+	const kept = { enabled: false, state: "failed", error: "boom", proxied: null };
+	assert.deepEqual(recordStateOf({ ...kept, deleteFailed: "failed" }, now), {
+		kind: "delete-failed",
+		deleteFailed: "failed",
+		at: null,
+		nextTry: null,
+		proxied: false,
+	});
+	assert.equal(recordStateOf({ ...kept, deleteFailed: "changed" }, now).deleteFailed, "changed");
+	// an enabled row is no kept row any more, a disabled one without the flag is Disabled
+	assert.equal(recordStateOf({ ...kept, enabled: true, deleteFailed: "failed" }, now).kind, "failed");
+	assert.equal(recordStateOf({ ...kept, deleteFailed: null }, now).kind, "disabled");
+});
+
 it("shows a translated error when one is known, else the text", () => {
 	assert.equal(ddnsErrorOf(null), null);
 	assert.equal(ddnsErrorOf({ error: null, errorI18n: null }), null);
@@ -591,4 +609,13 @@ it("tells a failed record that waits for the user after an account refusal", () 
 	assert.equal(isStoppedRecord({ ...base, state: "ok" }), false);
 	assert.equal(isStoppedRecord({ ...base, enabled: false }), false);
 	assert.equal(isStoppedRecord(null), false);
+});
+
+it("anyUpdating is true only when a record is updating", () => {
+	assert.equal(anyUpdating(undefined), false);
+	assert.equal(anyUpdating(null), false);
+	assert.equal(anyUpdating([]), false);
+	assert.equal(anyUpdating([{ updating: false }, {}]), false);
+	assert.equal(anyUpdating([{ updating: false }, { updating: true }]), true);
+	assert.equal(FIRST_UPDATE_POLL_MS, 2000);
 });
