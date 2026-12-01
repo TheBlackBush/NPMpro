@@ -1,0 +1,119 @@
+{
+	"operationId": "getMonitoringLogStream",
+	"summary": "Stream an nginx log live (server-sent events)",
+	"tags": [
+		"monitoring"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "query",
+			"name": "source",
+			"required": true,
+			"description": "The log to stream",
+			"schema": {
+				"type": "string",
+				"enum": [
+					"access",
+					"error",
+					"stream",
+					"tls"
+				]
+			}
+		},
+		{
+			"in": "query",
+			"name": "host",
+			"description": "Host key to show: `proxy-N`, `redirection-N`, `dead-N`, `stream-N` (only with source `stream`), `default` or `npmpro` (the admin UI). Without it every host except `npmpro`",
+			"schema": {
+				"type": "string",
+				"pattern": "^(?:(?:proxy|redirection|dead|stream)-[1-9]\\d{0,9}|default|npmpro)$"
+			}
+		},
+		{
+			"in": "query",
+			"name": "status",
+			"description": "Comma list of `2xx`, `3xx`, `4xx`, `5xx`, `other`. Only for the sources `access` and `stream`",
+			"schema": {
+				"type": "string",
+				"pattern": "^(?:2xx|3xx|4xx|5xx|other)(?:,(?:2xx|3xx|4xx|5xx|other))*$"
+			}
+		},
+		{
+			"in": "query",
+			"name": "q",
+			"description": "Plain text, case-insensitive, matched against the line as shown (after redaction, so a hidden value never matches)",
+			"schema": {
+				"type": "string",
+				"maxLength": 200
+			}
+		},
+		{
+			"in": "query",
+			"name": "redact",
+			"description": "`1` (default) hides the query string and the referrer; `0` shows them. Userinfo of a URL is always removed",
+			"schema": {
+				"type": "string",
+				"enum": [
+					"0",
+					"1"
+				],
+				"default": "1"
+			}
+		},
+		{
+			"in": "query",
+			"name": "history",
+			"description": "The number of earlier lines to send first, 0 to the Live log history setting (default: the setting)",
+			"schema": {
+				"type": "string",
+				"pattern": "^(?:0|[1-9]\\d{0,5})$"
+			}
+		},
+		{
+			"in": "header",
+			"name": "Last-Event-ID",
+			"description": "Sent by the browser on a reconnect: the id of the last line it received (`<epoch>-<seq>`). The lines after it are sent without history; an id that is unknown, too old, malformed or from another epoch gives a `gap` event and the stream goes on with new lines",
+			"schema": {
+				"type": "string"
+			}
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "A server-sent event stream. It starts with `retry: 3000` and the comment `: open`; a comment `: hb` follows every 15 seconds. Events, each with one JSON object as `data`:\n\n- `line` (with the id `<epoch>-<seq>`): `{ raw, fields?, history? }`, one line that passes the filter; `history: true` for the opening lines; `fields` holds the columns of an `access` or `stream` line that parses\n- `live`: `{}`, after the history lines; from here on lines are new\n- `state`: `{ state, reason? }`, `state` is `live`, `waiting` (file missing), `off` (with the reason `files-off`, `tls-off` or `access-off`) or `rotated`; sent on change only\n- `skipped`: `{ count }`, lines dropped by the per-tick cap or a slow client\n- `gap`: `{}`, a `Last-Event-ID` that cannot be resumed: lines may be missing\n- `closed`: `{ reason, reconnect }` right before the server ends the stream; reason `lifetime` (1 hour), `session` (credential expired), `revoked` (session revoked, user disabled or no longer an administrator), `limit-user` (5 streams per user), `limit-total` (20 streams), `slow` or `error`",
+			"headers": {
+				"Cache-Control": {
+					"description": "`no-store`",
+					"schema": {
+						"type": "string"
+					}
+				}
+			},
+			"content": {
+				"text/event-stream": {
+					"schema": {
+						"type": "string"
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "A parameter is invalid, unknown, given twice, or does not apply to the source (answered before the first byte, with a public message)"
+		},
+		"401": {
+			"description": "No valid session or API token"
+		},
+		"403": {
+			"description": "The user or token is not an administrator"
+		}
+	},
+	"description": "Streams one nginx log as server-sent events: the last lines as history, then every new line, redacted and filtered on the server. The stream ends after 1 hour, when the credential ends or when the user is no longer an administrator (see `closed`); a browser reconnects with `Last-Event-ID`. At most 5 streams per user and 20 in total.\n\nNeeds: an administrator (a token needs its Administrator switch)"
+}
