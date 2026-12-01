@@ -20,6 +20,20 @@ const DEFAULT_LIMITS = {
 
 const MAX_TIMEOUT = 2147483647;
 
+/** The opening bytes of every stream: headers, the retry time and the `open` comment. */
+const openResponse = (res) => {
+	res.writeHead(200, HEADERS);
+	res.write(sseRetry(3000));
+	res.write(sseComment("open"));
+};
+
+/** Answers a stream that cannot start with its opening bytes, `closed` and the end. */
+const closeAtOnce = (res, reason, reconnect) => {
+	openResponse(res);
+	res.write(sseEvent("closed", { reason, reconnect }));
+	res.end();
+};
+
 /**
  * The subscribers of the live log streams: framing, history or resume, the per-tick cap, backpressure, the
  * heartbeat, the session re-check and the limits. Each stream is one `res`; a closed request frees its slot, drops
@@ -364,9 +378,6 @@ export const createLogHub = ({
 				intervals: new Set(),
 				timeouts: new Set(),
 			};
-			res.writeHead(200, HEADERS);
-			res.write(sseRetry(3000));
-			res.write(sseComment("open"));
 			let refusal = null;
 			if ((perUser.get(userId) ?? 0) >= cfg.perUser) {
 				refusal = "limit-user";
@@ -374,10 +385,10 @@ export const createLogHub = ({
 				refusal = "limit-total";
 			}
 			if (refusal !== null) {
-				res.write(sseEvent("closed", { reason: refusal, reconnect: false }));
-				res.end();
+				closeAtOnce(res, refusal, false);
 				return;
 			}
+			openResponse(res);
 			streams.add(stream);
 			perUser.set(userId, (perUser.get(userId) ?? 0) + 1);
 			stream.onClose = () => cleanup(stream);
@@ -414,4 +425,4 @@ export const createLogHub = ({
 	};
 };
 
-export { DEFAULT_LIMITS };
+export { closeAtOnce, DEFAULT_LIMITS };

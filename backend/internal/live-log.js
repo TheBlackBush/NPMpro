@@ -4,7 +4,7 @@ import errs from "../lib/error.js";
 import { COOKIE } from "../lib/express/jwt-decode.js";
 import { createLineFilter } from "../lib/logs/filter.js";
 import { readHistory } from "../lib/logs/history.js";
-import { createLogHub } from "../lib/logs/hub.js";
+import { closeAtOnce, createLogHub } from "../lib/logs/hub.js";
 import { fieldsOf } from "../lib/logs/parse-live.js";
 import { parseLiveLogQuery } from "../lib/logs/query.js";
 import { redactLine } from "../lib/logs/redact.js";
@@ -56,6 +56,18 @@ const newAccess = ({ cookie, bearer }) =>
 	bearer === undefined ? new Access(cookie ?? null) : new Access(null, { apiToken: bearer });
 
 let shared = null;
+// set when the backend stops: a stream still opening then is closed at once and no new pool or hub is made
+let stopped = false;
+
+const STOPPED_HUB = {
+	open: ({ res }) => {
+		if (!res.destroyed) {
+			closeAtOnce(res, "shutdown", true);
+		}
+	},
+	count: () => 0,
+	closeAll: () => {},
+};
 
 // The tests set NPMPRO_TEST_LOG_LIMITS (JSON of hub limits, for example a short re-check) together with their
 // temporary root, which the image never sets.
@@ -64,8 +76,11 @@ const testLimits = () => {
 	return text ? JSON.parse(text) : undefined;
 };
 
-/** The one pool and hub of the process, created on first use. */
+/** The one pool and hub of the process, created on first use; after `stopLiveLog` a hub that only closes. */
 const sharedHub = () => {
+	if (stopped) {
+		return STOPPED_HUB;
+	}
 	if (shared === null) {
 		const pool = createTailerPool({ files: LOG_FILES, log: logger });
 		shared = { pool, hub: createLogHub({ pool, log: logger, limits: testLimits() }) };
@@ -75,9 +90,11 @@ const sharedHub = () => {
 
 /**
  * Ends every stream with `closed shutdown` (the browser reconnects), stops the pool's timers and forgets the shared
- * pool and hub; safe when nothing was ever opened. The backend calls it first when it stops, tests use it to reset.
+ * pool and hub; safe when nothing was ever opened. The backend calls it first when it stops: a stream that is still
+ * opening then is closed with `shutdown` too, and no new pool or hub is made.
  */
 const stopLiveLog = () => {
+	stopped = true;
 	if (shared === null) {
 		return;
 	}
@@ -87,7 +104,11 @@ const stopLiveLog = () => {
 	pool.stopAll();
 };
 
-const resetLiveLog = stopLiveLog;
+/** For tests: stops like the backend does, then allows a new pool and hub again. */
+const resetLiveLog = () => {
+	stopLiveLog();
+	stopped = false;
+};
 
 /**
  * @param   {object}    [deps]  every dependency can be replaced in tests
