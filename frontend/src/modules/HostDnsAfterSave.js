@@ -4,10 +4,25 @@
 const lower = (name) => String(name ?? "").toLowerCase();
 const nameKey = (names) => [...new Set((names ?? []).map(lower))].sort((a, b) => a.localeCompare(b)).join("\n");
 
-/** Whether a save checks the host's names: a new host with names, or saved names that differ (case and order aside) */
-export function checkWanted({ isNew, before, after }) {
+/**
+ * Whether a save checks the host's names: the host is new, its names changed, or its DNS records changed (a name
+ * ticked, unticked or converted). Case and order aside.
+ *
+ * @param {Object} save
+ * @param {boolean} save.isNew
+ * @param {string[]|null} [save.before]  the names the server held before the save
+ * @param {string[]|undefined} save.after  the names it holds now
+ * @param {string[]} [save.ticked]  the names that held a DNS record row before the save
+ * @param {Array<{ name: string, mode?: string }>|undefined} [save.wanted]  the request's npmproDnsRecords (undefined:
+ *        the DNS records were left as they are)
+ * @returns {boolean}
+ */
+export function checkWanted({ isNew, before, after, ticked, wanted }) {
 	if (!Array.isArray(after) || after.length === 0) return false;
-	return isNew === true || nameKey(before) !== nameKey(after);
+	if (isNew === true || nameKey(before) !== nameKey(after)) return true;
+	if (!Array.isArray(wanted)) return false;
+	if (wanted.some((entry) => typeof entry?.mode === "string")) return true;
+	return nameKey(ticked) !== nameKey(wanted.map((entry) => entry?.name));
 }
 
 /** Whether the save's answer still has record work running (a name pending): the check waits for it */

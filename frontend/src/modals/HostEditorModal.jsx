@@ -28,7 +28,7 @@ import { intl, T } from "src/locale";
 import { savedOf } from "src/modules/ApiError";
 import EasyModal from "src/modules/easyModal";
 import { checkWanted, statesAfterStoredError } from "src/modules/HostDnsAfterSave";
-import { withReachChecks } from "src/modules/HostDnsRecords";
+import { ticksOf, withReachChecks } from "src/modules/HostDnsRecords";
 import { windowTitleId } from "src/modules/HostForms";
 import { MANAGE } from "src/modules/Permissions";
 import { sectionAccent } from "src/modules/SectionAccents";
@@ -101,14 +101,23 @@ function HostEditor({ config, id, isClone, isAdmin, data, save, remove, dirtyRef
 	const checkAfterSave = useCheckAfterSave();
 	// the names the server holds now: a new host or a clone has none yet
 	const savedNames = useRef(id === "new" || isClone ? null : (data.domainNames ?? []));
-	// after a save the server stored: the host check runs in the background when the names are new or changed
-	const afterSave = (row, requested, states = row?.npmproDnsRecords) => {
+	// the names that hold a DNS record row now
+	const savedTicks = useRef(
+		id === "new" || isClone ? [] : ticksOf(data.npmproDnsRecords, data.domainNames).map((tick) => tick.name),
+	);
+	// after a save the server stored: the host check runs in the background when the names or the DNS records changed
+	const afterSave = (row, request, states = row?.npmproDnsRecords) => {
 		if (!config.dnsType || !row?.id) return;
-		const after = row.domainNames ?? requested;
-		if (checkWanted({ isNew: savedNames.current === null, before: savedNames.current, after })) {
+		const after = row.domainNames ?? request?.domainNames;
+		const wanted = request?.npmproDnsRecords;
+		const names = { isNew: savedNames.current === null, before: savedNames.current, after };
+		if (checkWanted({ ...names, ticked: savedTicks.current, wanted })) {
 			void checkAfterSave(config.dnsType, row.id, states);
 		}
 		savedNames.current = after ?? savedNames.current;
+		if (Array.isArray(wanted)) {
+			savedTicks.current = wanted.filter((entry) => entry.mode !== "wildcard").map((entry) => entry.name);
+		}
 	};
 
 	const onSubmit = async (values) => {
@@ -119,7 +128,7 @@ function HostEditor({ config, id, isClone, isAdmin, data, save, remove, dirtyRef
 			const row = await save({ id: savedId ?? (id === "new" || isClone ? undefined : id), ...request });
 			// a ticked name the server refused or failed is named, as the window may close now
 			showRefusedTicks(request.npmproDnsRecords, row?.npmproDnsRecords);
-			afterSave(row, request.domainNames);
+			afterSave(row, request);
 			const nginxErr = getNginxConfigError(row);
 			if (nginxErr === null) {
 				showObjectSuccess(config.object, "saved");
@@ -135,7 +144,7 @@ function HostEditor({ config, id, isClone, isAdmin, data, save, remove, dirtyRef
 		} catch (err) {
 			const saved = savedOf(err);
 			if (saved) {
-				afterSave(saved, request?.domainNames, statesAfterStoredError(request?.npmproDnsRecords));
+				afterSave(saved, request, statesAfterStoredError(request?.npmproDnsRecords));
 				// stored, only the nginx reload failed: the next save updates this row instead of creating another one,
 				// and keeps the certificate the backend created
 				setSavedId(saved.id);
