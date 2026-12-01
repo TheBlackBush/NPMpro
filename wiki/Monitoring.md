@@ -47,11 +47,11 @@ GoAccess builds a web log report from the access log. Turn on GoAccess report un
 
 ## Live log
 
-Administrators can follow the nginx logs live, line by line, through a stream API. NPMpro reads the log files itself, filters and redacts every line on the server, and sends the lines as [Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events). Nothing is stored: a stream only forwards what nginx writes. Both endpoints answer administrators only: a signed-in administrator, or an [API token](API-tokens-and-MCP) with its Administrator switch on. Anyone else gets 403.
+Administrators can follow the nginx logs live, line by line, through a stream API. NPMpro reads the log files itself, filters and redacts every line on the server, and sends the lines as [Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events). Nothing is written to disk: a stream only forwards what nginx writes, and the last 2000 lines of each source stay in memory so a reconnect can continue. Both endpoints answer administrators only: a signed-in administrator, or an [API token](API-tokens-and-MCP) with its Administrator switch on. A request without a valid session or token gets 401, a signed-in user who is not an administrator gets 403. The Live log tab of the Monitoring page follows in a later update; the stream is usable through the API now. Most sources need Write log files (`access` also works with Traffic statistics, `tls` also needs the TLS handshake log), see the table below.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/monitoring/logs/sources` | Lists the four sources (`access`, `error`, `stream`, `tls`), whether each is written now, and the Live log history setting (`history`). An unavailable source carries a `reason`. |
+| `GET /api/monitoring/logs/sources` | Lists the four sources (`access`, `error`, `stream`, `tls`), whether each is written now, and the Lines shown on open setting (`history`). An unavailable source carries a `reason`. |
 | `GET /api/monitoring/logs/stream` | Streams one source as Server-Sent Events. |
 
 ### Sources
@@ -72,11 +72,11 @@ A stream that is opened while its source is off stays open and sends `state off`
 | Parameter | Meaning |
 | --- | --- |
 | `source` | Required: `access`, `error`, `stream` or `tls`. |
-| `host` | One host: `proxy-N`, `redirection-N`, `dead-N`, `default` (the default site) or `npmpro` (the admin UI). `stream-N` only with the source `stream`; the other kinds only with the other sources. A key of the wrong kind is refused with 400. Without it every host is shown except the admin UI (`npmpro`). For `error` and `tls` the host is matched through its domain names in the line. |
+| `host` | One host: `proxy-N`, `redirection-N`, `dead-N`, `default` (the default site) or `npmpro` (the admin UI). `stream-N` only with the source `stream`; the other kinds only with the other sources. A key of the wrong kind is refused with 400. Without it, `access` and `stream` show every host except the admin UI (`npmpro`); `error` and `tls` lines carry no host id, so without a host they show everything, including the admin UI. For `error` and `tls` a numbered host is matched through its domain names in the line, and `default` or `npmpro` match nothing there. |
 | `status` | A comma list of `2xx`, `3xx`, `4xx`, `5xx` and `other`. Only for `access` and `stream`; a line without a parsed status never matches it. |
 | `q` | Plain text (at most 200 characters, spaces around it are removed), matched case-insensitive against the line as shown, after redaction. |
 | `redact` | `1` (default) hides query strings and referrers, `0` shows them. |
-| `history` | How many earlier lines to send first, from 0 up to the Live log history setting (default: the setting). |
+| `history` | How many earlier lines to send first, from 0 up to the Lines shown on open setting (default: the setting). |
 
 An unknown or repeated parameter, or one that does not fit the source, is answered with 400 before the stream starts. The `Last-Event-ID` header is how a browser resumes (see below).
 
@@ -86,18 +86,18 @@ Each event carries one JSON object as its data. A comment `: hb` follows every 1
 
 | Event | Data | Meaning |
 | --- | --- | --- |
-| `line` | `raw`, `fields` (access and stream lines that parse), `history` | One line that passes the filter. `history` is true for the opening lines. |
+| `line` | `raw`; `history: true` on the opening lines; `fields` on live `access` and `stream` lines that parse | One line that passes the filter. History lines carry `history: true` and no `fields`; live lines carry no `history` key. Every live line has an SSE `id:` (`<epoch>-<seq>`), which the browser sends back as `Last-Event-ID` when it reconnects. |
 | `live` | none | The history is complete; from here on lines are new. |
 | `state` | `state`, `reason` | `live`, `waiting` (file missing), `off` (with the reason) or `rotated`. Sent on change only. |
 | `skipped` | `count` | Lines left out because of the per-tick cap or a slow client. |
 | `gap` | none | A resume that cannot be completed: lines may be missing. |
 | `closed` | `reason`, `reconnect` | Sent right before the server ends the stream. |
 
-The reasons of `closed` are `lifetime`, `session`, `revoked`, `limit-user`, `limit-total`, `slow` and `error`; `reconnect` says whether a client should open the stream again.
+The reasons of `closed` are `lifetime`, `session`, `revoked`, `limit-user`, `limit-total`, `slow`, `error` and `shutdown` (NPMpro stops); `reconnect` says whether a client should open the stream again.
 
 ### History
 
-When a stream opens, it sends the last matching lines of the current log file first (as many as the `history` parameter, at most the Live log history setting, then `live`). The setting is under Settings, Logs & monitoring (Live log history: 0 to 1000, default 200) or `LIVE_LOG_HISTORY`, which locks it. 0 sends no history.
+When a stream opens, it sends the last matching lines of the current log file first (as many as the `history` parameter, at most the Lines shown on open setting, then `live`). The setting is under Settings, Logs & monitoring (section Live log, Lines shown on open: 0 to 1000, default 200) or `LIVE_LOG_HISTORY`, which locks it. 0 sends no history.
 
 - Only the current file is read, never rotated files, and at most the last 8 MiB of it. A filter that matches little can therefore return fewer lines than asked for.
 - History ends where the live part starts, so no line is sent twice and none is skipped between them. After a rotation just before the stream opened, there is no history; new lines still flow.
@@ -107,7 +107,7 @@ When a stream opens, it sends the last matching lines of the current log file fi
 
 The server applies the host, status and text filter to the redacted line, so a value that is hidden never matches the text filter. Lines are also cleaned: escape sequences and control characters are removed (a tab stays) and a line is cut at 16384 characters with a `[cut]` marker.
 
-- Query strings of request targets and the referrer are hidden (`?[hidden]`, `[hidden]`) unless `redact=0`. This also applies to the raw line that the detail view shows.
+- Query strings of request targets and the referrer are hidden (`?[hidden]`, `[hidden]`) unless `redact=0`. This also applies to the raw line of each `line` event.
 - The user name and password of a URL (`user:pass@`) are always removed, whatever `redact` says.
 - Visitor IPs are always shown to administrators in the live log, whatever Show visitor IPs says. That setting only controls what the traffic statistics store.
 
