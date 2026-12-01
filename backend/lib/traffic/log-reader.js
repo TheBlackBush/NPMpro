@@ -10,8 +10,9 @@ const NEWLINE = 0x0a;
  * so a restart from a saved state loses nothing: the partial line is read again. Lines are cut on the newline byte
  * before decoding, so a multi-byte UTF-8 character split across a chunk boundary is never corrupted.
  *
- * Result of read(): `{ lines, state, missing, dropped }`; `dropped` counts lines longer than `maxChunk` (skipped up to
- * the next newline).
+ * Result of read(): `{ lines, state, missing, dropped, reset }`; `dropped` counts lines longer than `maxChunk` (skipped
+ * up to the next newline); `reset` is true when this read started again at 0 because the file was truncated or
+ * replaced (not on the first read).
  *
  * Known limitation: rotation is detected by an inode change or by a size smaller than the saved offset. If the file
  * is truncated and refilled beyond the old offset between two reads, the size is not smaller and the new content
@@ -34,14 +35,15 @@ export const createLogReader = ({ path, state, maxChunk = 8 * 1024 * 1024 }) => 
 		}
 
 		const inode = Number(st.ino);
-		if (!current || current.inode !== inode || st.size < current.offset) {
+		const reset = current !== null && (current.inode !== inode || st.size < current.offset);
+		if (!current || reset) {
 			current = { inode, offset: 0 };
 			skipping = false;
 		}
 
 		const length = Math.min(maxChunk, st.size - current.offset);
 		if (length <= 0) {
-			return { lines: [], state: { ...current }, missing: false, dropped: 0 };
+			return { lines: [], state: { ...current }, missing: false, dropped: 0, reset };
 		}
 
 		const handle = await open(path, "r");
@@ -61,7 +63,7 @@ export const createLogReader = ({ path, state, maxChunk = 8 * 1024 * 1024 }) => 
 			const nl = buf.indexOf(NEWLINE);
 			if (nl === -1) {
 				current.offset += buf.length;
-				return { lines: [], state: { ...current }, missing: false, dropped };
+				return { lines: [], state: { ...current }, missing: false, dropped, reset };
 			}
 			skipping = false;
 			consumed = nl + 1;
@@ -83,7 +85,7 @@ export const createLogReader = ({ path, state, maxChunk = 8 * 1024 * 1024 }) => 
 		}
 
 		current.offset += consumed;
-		return { lines, state: { ...current }, missing: false, dropped };
+		return { lines, state: { ...current }, missing: false, dropped, reset };
 	};
 
 	return { read };

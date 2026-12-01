@@ -97,7 +97,10 @@ export const createTailerPool = ({
 			// The file was missing and is back: read it from its start.
 			entry.reader = createReader({ path, state: null, maxChunk });
 		}
-		const rotated = entry.position !== null && (entry.position.inode !== inode || st.size < entry.position.offset);
+		// the stat before the read catches a truncation the reader cannot see any more (refilled past the old offset);
+		// the reader's reset catches one that happened between this stat and its own
+		const statRotated =
+			entry.position !== null && (entry.position.inode !== inode || st.size < entry.position.offset);
 		const result = await entry.reader.read();
 		if (result.missing) {
 			entry.reader = null;
@@ -106,7 +109,7 @@ export const createTailerPool = ({
 			return;
 		}
 		entry.position = result.state;
-		setState(entry, rotated ? "rotated" : "live");
+		setState(entry, statRotated || result.reset === true ? "rotated" : "live");
 		if (result.lines.length > 0) {
 			emit(entry, { type: "lines", entries: result.lines.map((raw) => entry.ring.push(cleanLine(raw))) });
 		}
