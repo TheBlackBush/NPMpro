@@ -9,15 +9,15 @@ rules. Requests and answers are JSON. Every address starts with `/api` on the ad
    `npmpro_3f9c2a7d1b4e8f60_...`.
 2. **Send it** in the `Authorization` header of every request, never in the address:
 
-   ```sh
-   curl -H "Authorization: Bearer $NPMPRO_TOKEN" https://npm.example.com:81/api/nginx/proxy-hosts
-   ```
+    ```sh
+    curl -H "Authorization: Bearer $NPMPRO_TOKEN" https://npm.example.com:81/api/nginx/proxy-hosts
+    ```
 
-   The admin port often has a self-signed certificate: give curl that certificate with `--cacert`. Python's
-   `requests` needs `verify="/path/to/ca.pem"`, and Node needs `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`. The
-   certificate must name the address you call. Switching the check off (`verify=False`,
-   `NODE_TLS_REJECT_UNAUTHORIZED=0`) is for a quick test only. The Node example uses top-level `await`: save it as
-   an `.mjs` file.
+    The admin port often has a self-signed certificate: give curl that certificate with `--cacert`. Python's
+    `requests` needs `verify="/path/to/ca.pem"`, and Node needs `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`. The
+    certificate must name the address you call. Switching the check off (`verify=False`,
+    `NODE_TLS_REJECT_UNAUTHORIZED=0`) is for a quick test only. The Node example uses top-level `await`: save it as
+    an `.mjs` file.
 3. **Try it on this page.** Every route has a **Try it** button that runs the request on this instance as you,
    signed in. To run it as a token instead, choose **Use a token** at the top of the page and paste the token; the
    page keeps it only until you reload, and never stores it.
@@ -85,9 +85,9 @@ claude mcp add --transport http npmpro https://npm.example.com:81/api/mcp --head
 - Errors have one shape. `message` is English; `message_i18n` is the key the web interface translates; some errors
   add `output` (the nginx or certbot output) or `checks`:
 
-  ```json
-  { "error": { "code": 403, "message": "Permission Denied" } }
-  ```
+    ```json
+    { "error": { "code": 403, "message": "Permission Denied" } }
+    ```
 
 | Status | Meaning                                                                                               |
 | ------ | ----------------------------------------------------------------------------------------------------- |
