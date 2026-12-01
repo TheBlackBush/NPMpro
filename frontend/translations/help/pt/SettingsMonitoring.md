@@ -33,4 +33,8 @@ Controlam o separador Tráfego da página Monitorização. Todas se aplicam logo
 
 Países e redes precisam das bases de dados GeoIP (Definições, GeoIP).
 
+### Registo em direto
+
+O separador Registo em direto mostra ao abrir este número das últimas linhas do registo, de 0 a 1000. Predefinição: 200. 0 mostra apenas as linhas novas. Uma vista já aberta mantém as suas linhas. Variável: `LIVE_LOG_HISTORY`.
+
 Mais na wiki: Monitoring.

@@ -33,4 +33,8 @@ Controllano la scheda Traffico della pagina Monitoraggio. Tutte si applicano sub
 
 Paesi e reti richiedono i database GeoIP (Impostazioni, GeoIP).
 
+### Log in tempo reale
+
+La scheda Log in tempo reale mostra all'apertura questo numero di ultime righe di log, da 0 a 1000. Predefinito: 200. 0 mostra solo le nuove righe. Una vista già aperta mantiene le sue righe. Variabile: `LIVE_LOG_HISTORY`.
+
 Altro nel wiki: Monitoring.

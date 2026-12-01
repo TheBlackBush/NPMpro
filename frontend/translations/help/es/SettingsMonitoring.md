@@ -33,4 +33,8 @@ Estas controlan la pestaña Tráfico de la página Monitorización. Todas se apl
 
 Los países y las redes necesitan las bases de datos GeoIP (Configuración, GeoIP).
 
+### Registro en vivo
+
+La pestaña Registro en vivo muestra al abrirse esta cantidad de las últimas líneas de registro, de 0 a 1000. Valor por defecto: 200. 0 muestra solo las líneas nuevas. Una vista ya abierta conserva sus líneas. Variable: `LIVE_LOG_HISTORY`.
+
 Más en la wiki: Monitoring.

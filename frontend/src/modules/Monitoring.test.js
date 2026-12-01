@@ -427,6 +427,12 @@ it("keeps the unique visitor keys in the monitoring settings payload and drops t
 	});
 });
 
+it("keeps the live log history in the monitoring settings payload, also 0, and drops it when locked", () => {
+	const values = { trafficEnabled: true, liveLogHistory: 0, locked: [] };
+	assert.deepEqual(monitoringSettingsPayload(values), { trafficEnabled: true, liveLogHistory: 0 });
+	assert.deepEqual(monitoringSettingsPayload({ ...values, locked: ["live_log_history"] }), { trafficEnabled: true });
+});
+
 it("never sends the visitor limit while unique visitors are off", () => {
 	const values = { trafficEnabled: true, uniqueVisitors: false, visitorsCap: "", locked: [] };
 	assert.deepEqual(monitoringSettingsPayload(values), { trafficEnabled: true, uniqueVisitors: false });

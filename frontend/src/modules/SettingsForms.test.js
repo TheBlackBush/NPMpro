@@ -458,14 +458,29 @@ it("monitoring: starting values in the section's order, numbers as text", () => 
 		"showIps",
 		"uniqueVisitors",
 		"visitorsCap",
+		"liveLogHistory",
 	]);
 	assert.equal(values.retentionDays, "30");
+	assert.equal(values.liveLogHistory, "200");
 	assert.equal(values.logRotations, "7");
 	assert.equal(
 		monitoringValues({ ...DATA, visitorsCap: undefined }, { ...LOGS, goaccessKeepDays: null }).visitorsCap,
 		"100000",
 	);
 	assert.equal(monitoringValues(DATA, { ...LOGS, goaccessKeepDays: null }).goaccessKeepDays, "");
+});
+
+it("monitoring: the live log history is validated from 0 to 1000 and sent when changed", () => {
+	const saved = monitoringValues({ ...DATA, liveLogHistory: 50 }, LOGS);
+	assert.equal(saved.liveLogHistory, "50");
+	const validate = monitoringValidate(rules, []);
+	assert.equal(validate({ ...saved, liveLogHistory: "0" }).liveLogHistory, undefined);
+	assert.equal(validate({ ...saved, liveLogHistory: "1000" }).liveLogHistory, undefined);
+	assert.ok(validate({ ...saved, liveLogHistory: "1001" }).liveLogHistory);
+	assert.ok(validate({ ...saved, liveLogHistory: "-1" }).liveLogHistory);
+	assert.ok(validate({ ...saved, liveLogHistory: "" }).liveLogHistory);
+	const request = monitoringRequest({ ...saved, liveLogHistory: "0" }, { ...DATA, liveLogHistory: 50 }, LOGS);
+	assert.equal(request.monitoring.liveLogHistory, 0);
 });
 
 it("monitoring: the log format is sent only when changed and not locked", () => {
@@ -541,6 +556,7 @@ it("monitoring: sends only what changed, and says what a save switches off", () 
 		showIps: true,
 		uniqueVisitors: true,
 		visitorsCap: 5000,
+		liveLogHistory: 200,
 		locked: [],
 	});
 	const off = monitoringRequest(
@@ -553,6 +569,7 @@ it("monitoring: sends only what changed, and says what a save switches off", () 
 		retentionDays: 30,
 		showIps: false,
 		uniqueVisitors: false,
+		liveLogHistory: 200,
 		locked: [],
 	});
 	assert.deepEqual([off.trafficOff, off.ipsOff, off.visitorsOff], [true, true, true]);
