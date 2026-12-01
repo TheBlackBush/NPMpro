@@ -1436,8 +1436,12 @@ async function checkAfterSave({ admin, browser, base, viewerPassword }) {
 			await edit.getByRole("button", { name: "Save", exact: true }).click();
 			await windowClosed(page);
 			await until(() => sink.sent.length > before, 30_000, "the check after the record wait");
-			const okAt = events.indexOf("read:ok");
-			if (okAt < 0 || events.indexOf("check") < okAt || events.indexOf("read:pending") > okAt)
+			const readOkIndex = events.indexOf("read:ok");
+			if (
+				readOkIndex < 0 ||
+				events.indexOf("check") < readOkIndex ||
+				events.indexOf("read:pending") > readOkIndex
+			)
 				throw new Error(`the check came out of order: ${events.join(", ")}`);
 		} finally {
 			await page.unroute(hostRoute, hostHandler);
