@@ -94,7 +94,11 @@
 										"ipv6_address": null,
 										"ttl": 300,
 										"proxied_allowed": true,
-										"existing": null
+										"existing": null,
+										"own_allowed": false,
+										"on_tick": "create",
+										"adopt_allowed": null,
+										"wildcard_above": null
 									}
 								]
 							}
@@ -149,7 +153,11 @@
 										"ipv6_address",
 										"ttl",
 										"proxied_allowed",
-										"existing"
+										"existing",
+										"own_allowed",
+										"on_tick",
+										"adopt_allowed",
+										"wildcard_above"
 									],
 									"properties": {
 										"name": {
@@ -282,6 +290,41 @@
 													}
 												}
 											},
+											"example": null
+										},
+										"own_allowed": {
+											"type": "boolean",
+											"description": "The name is covered by a wildcard the user may see and could get its own record instead (send `mode: own_record`)",
+											"example": false
+										},
+										"on_tick": {
+											"type": [
+												"string",
+												"null"
+											],
+											"enum": [
+												"create",
+												"adopt",
+												"exists",
+												null
+											],
+											"description": "What a tick would do with what the provider holds at the name: create a record, adopt one that already holds this server's address, or find another record (`exists`); null when the name cannot be ticked",
+											"example": "create"
+										},
+										"adopt_allowed": {
+											"type": [
+												"boolean",
+												"null"
+											],
+											"description": "For `on_tick` exists: whether the found record can be taken over in the save (`mode: adopt`); false for several values or a CNAME; null otherwise",
+											"example": null
+										},
+										"wildcard_above": {
+											"type": [
+												"string",
+												"null"
+											],
+											"description": "For a name with its own record row of this host: the wildcard that answers for it once that record is gone (`mode: wildcard` deletes a record NPMpro created); null otherwise",
 											"example": null
 										}
 									}

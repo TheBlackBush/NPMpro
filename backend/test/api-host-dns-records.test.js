@@ -25,7 +25,7 @@ let credentials = 0;
 let nextId = 0;
 let ipHits = 0;
 // the fake Cloudflare: records by "name|type", and every call after the zone lookup
-const cf = { records: new Map(), calls: [], zoneLookups: 0, failDeletes: true };
+const cf = { records: new Map(), calls: [], zoneLookups: 0, failDeletes: true, multi: new Set() };
 
 const callsOf = (method, name) =>
 	cf.calls.filter((call) => call.method === method && (name === undefined || call.name === name));
@@ -59,6 +59,9 @@ const mockCloudflare = () => {
 		const type = query.get("type");
 		cf.calls.push({ method: "GET", name, type });
 		const found = cf.records.get(`${name}|${type}`);
+		if (found && type === "A" && cf.multi.has(name)) {
+			return answer([found, { ...found, id: "f".repeat(32), content: "192.0.2.11" }]);
+		}
 		return answer(found ? [found] : []);
 	};
 	pool.intercept({ path: FAILING_READ, method: "GET" })
@@ -183,6 +186,7 @@ afterEach(async () => {
 	cf.records.clear();
 	cf.calls.length = 0;
 	cf.failDeletes = true;
+	cf.multi = new Set();
 	ipHits = 0;
 	await api.db("npmpro_ddns_history").del();
 	await api.db("npmpro_ddns_record").del();
@@ -634,6 +638,76 @@ it("the plan route answers per name, for an unsaved host too, and never names an
 	// nothing was written
 	assert.deepEqual(callsOf("POST"), []);
 	assert.deepEqual(callsOf("DELETE"), []);
+});
+
+it("the plan names the wildcard choice, the take-over of an existing record and the wildcard above an own record", async () => {
+	const plan = async (body) => {
+		const res = record(await admin.post("/nginx/dns-check/plan", { host_type: "proxy_host", ...body }));
+		assert.equal(res.status, 200, res.text);
+		return new Map(res.body.names.map((one) => [one.name, one]));
+	};
+	setRecord("*.wild.host-dns.example", "A", "192.0.2.80");
+	setRecord("taken.host-dns.example", "A", "192.0.2.9");
+	setRecord("multi.host-dns.example", "A", "192.0.2.10");
+	// a second value at the same name: the fake keeps one per name and type, so the multi read is mocked by name
+	cf.multi = new Set(["multi.host-dns.example"]);
+	const names = await plan({
+		names: ["a.wild.host-dns.example", "taken.host-dns.example", "multi.host-dns.example", "free.host-dns.example"],
+	});
+	const covered = names.get("a.wild.host-dns.example");
+	assert.equal(covered.available, false);
+	assert.equal(covered.covered_by, "*.wild.host-dns.example");
+	assert.equal(covered.own_allowed, true);
+	assert.equal(covered.address, PUBLIC_IP);
+	assert.equal(covered.on_tick, null);
+	assert.deepEqual(
+		[names.get("taken.host-dns.example").on_tick, names.get("taken.host-dns.example").adopt_allowed],
+		["exists", true],
+	);
+	assert.deepEqual(
+		[names.get("multi.host-dns.example").on_tick, names.get("multi.host-dns.example").adopt_allowed],
+		["exists", false],
+	);
+	assert.deepEqual(
+		[names.get("free.host-dns.example").on_tick, names.get("free.host-dns.example").adopt_allowed],
+		["create", null],
+	);
+	for (const one of names.values()) assert.equal(one.wildcard_above, null);
+	assert.deepEqual(callsOf("DELETE"), []);
+});
+
+it("a manual Dynamic DNS wildcard: visible it allows the choice, another owner's does not, a manual record at the name never does", async () => {
+	const ddns = (session, body) => session.post("/nginx/ddns-records", body);
+	const credential = (await admin.get("/nginx/dns-credentials")).body[0];
+	const made = await ddns(admin, { name: "*.dd.host-dns.example", dns_credential_id: credential.id });
+	assert.equal(made.status, 201, made.text);
+	const kept = await ddns(admin, { name: "kept.host-dns.example", dns_credential_id: credential.id });
+	assert.equal(kept.status, 201, kept.text);
+	const answered = await admin.post("/nginx/dns-check/plan", {
+		host_type: "proxy_host",
+		names: ["a.dd.host-dns.example", "kept.host-dns.example"],
+	});
+	const [wild, manual] = answered.body.names;
+	assert.equal(wild.covered_by, "*.dd.host-dns.example");
+	assert.equal(wild.own_allowed, true);
+	assert.equal(manual.reason, "host-dns.covered-by-record");
+	assert.equal(manual.own_allowed, false);
+	// a user who sees only their own records: the admin's wildcard is "another record", no choice
+	const user = await api.limited({
+		visibility: "user",
+		proxy_hosts: "manage",
+		access_lists: "view",
+		certificates: "manage",
+	});
+	// the user's own credential for the zone, so the plan gets as far as the wildcard
+	await withCredential("dd.host-dns.example", user);
+	const other = await user.post("/nginx/dns-check/plan", {
+		host_type: "proxy_host",
+		names: ["a.dd.host-dns.example"],
+	});
+	assert.equal(other.body.names[0].reason, "host-dns.covered-by-other");
+	assert.equal(other.body.names[0].covered_by, null);
+	assert.equal(other.body.names[0].own_allowed, false);
 });
 
 it("no token in any answer, audit entry or history row", async () => {

@@ -874,6 +874,32 @@ describe("checks before a tick", () => {
 		assert.equal(fake.calls.write, 0);
 	});
 
+	it("an own record names the wildcard above it, one more read for that name only", async () => {
+		const own = `${freshName("own")}`.replace(".", ".up.");
+		const host = hostOf([own]);
+		await apply(host, [{ name: own }]);
+		assert.equal(stateOf(await hostStates(host), own).state, "ok");
+		const parent = own.slice(own.indexOf(".") + 1);
+		fake.set(`*.${parent}`, "A", [OTHER]);
+		fake.reset();
+		const free = freshName("free");
+		const plans = await service.planNames(manager, {
+			hostType: "proxy_host",
+			host: { ...host, domain_names: [own, free] },
+		});
+		assert.equal(plans.find((one) => one.name === own).wildcard_above, `*.${parent}`);
+		assert.equal(plans.find((one) => one.name === free).wildcard_above, null);
+		// the own name: its A and the wildcard above it (2 reads); the free name: A, CNAME and the parent wildcard (3)
+		assert.equal(fake.calls.read, 5);
+		const [again] = await service.planNames(manager, {
+			hostType: "proxy_host",
+			host: { ...host, domain_names: [own] },
+		});
+		assert.equal(again.wildcard_above, `*.${parent}`);
+		assert.equal(again.available, true);
+		fake.records.delete(`*.${parent}|A`);
+	});
+
 	it("two credentials of other owners cover the name: unavailable; the user's own one settles it", async () => {
 		const other = await api.limited({ visibility: "user", certificates: "manage" });
 		const theirs = await other.post("/nginx/dns-credentials", {

@@ -334,10 +334,11 @@ const createHostDnsRecords = ({
 	 * through the shared reader
 	 *
 	 * @returns {Promise<Object>}  { name, available, reason, message, covered_by, credential, zone, provider_label,
-	 *          address, ipv6_address, ttl, proxied_allowed, existing, failed } and, internally, read, provider,
-	 *          credentialRow, withIpv6
+	 *          address, ipv6_address, ttl, proxied_allowed, existing, own_allowed, on_tick, adopt_allowed,
+	 *          wildcard_above, failed } and, internally, read, provider, credentialRow, withIpv6; ownRecord skips the
+	 *          two wildcard "covered" returns when the wildcard is visible
 	 */
-	const inspect = async (access, { hostType, hostId, name, ipv6, reader }) => {
+	const inspect = async (access, { hostType, hostId, name, ipv6, reader, ownRecord = false }) => {
 		const plan = {
 			name,
 			available: false,
@@ -352,6 +353,10 @@ const createHostDnsRecords = ({
 			ttl: null,
 			proxied_allowed: false,
 			existing: null,
+			own_allowed: false,
+			on_tick: null,
+			adopt_allowed: null,
+			wildcard_above: null,
 			failed: false,
 		};
 		const no = ([reason, message], extra = {}) => ({ ...plan, reason, message, ...extra });
@@ -386,20 +391,35 @@ const createHostDnsRecords = ({
 			return no(reason, { covered_by: coveredBy ?? "" });
 		}
 		if (taken !== null && (taken.host_type !== hostType || taken.host_id !== hostId)) return no(REASONS.nameTaken);
+		// this host's own kept row (not an orphan, not a name that held another record): the plan names the wildcard above
+		const ownRow =
+			taken !== null && taken.origin !== null && taken.meta?.orphan !== true && !taken.meta?.exists
+				? taken
+				: null;
 		const manualWildcard = await managedRows.byName(`*.${name.slice(name.indexOf(".") + 1)}`);
-		if (manualWildcard !== null) {
-			const { reason, covered_by: coveredBy } = coveredByRow(access, manualWildcard, REASONS.coveredByWildcard);
-			return no([reason[0], coveredBy ? `Covered by ${coveredBy}` : reason[1]], { covered_by: coveredBy ?? "" });
+		const shownWildcard =
+			manualWildcard === null ? null : coveredByRow(access, manualWildcard, REASONS.coveredByWildcard);
+		if (manualWildcard !== null && taken === null && !(ownRecord && shownWildcard.covered_by)) {
+			const { reason, covered_by: coveredBy } = shownWildcard;
+			return no([reason[0], coveredBy ? `Covered by ${coveredBy}` : reason[1]], {
+				covered_by: coveredBy ?? "",
+				own_allowed: Boolean(coveredBy),
+			});
 		}
 
 		const withIpv6 = ipv6 === true && plan.ipv6_address !== null;
-		const read = await reader.coverage(name, { dnsHere: false, withAaaa: withIpv6 });
+		const read = await reader.coverage(name, {
+			dnsHere: false,
+			withAaaa: withIpv6,
+			withWildcard: ownRow !== null && manualWildcard === null,
+		});
 		if (read === null) return no(REASONS.unsupported);
 		if (read.skipped) return no(REASONS.readSkipped, { failed: true });
 		if (read.error) return no([REASONS.readFailed[0], read.error], { failed: true });
-		if (read.wildcard) {
+		if (read.wildcard && !ownRecord) {
 			return no([REASONS.coveredByWildcard[0], `Covered by ${read.wildcard.name}`], {
 				covered_by: read.wildcard.name,
+				own_allowed: true,
 			});
 		}
 		const existing = [
@@ -409,10 +429,14 @@ const createHostDnsRecords = ({
 		]
 			.filter(([, values]) => Array.isArray(values))
 			.map(([type, values]) => ({ type, values: values.map(String) }));
+		const verdict = decide(read, { ipv4: plan.address, ipv6: withIpv6 ? plan.ipv6_address : null });
 		return {
 			...plan,
 			available: true,
 			existing: existing.length > 0 ? existing : null,
+			on_tick: verdict.kind,
+			adopt_allowed: verdict.kind === "exists" ? verdict.adopt_allowed : null,
+			wildcard_above: ownRow === null ? null : (shownWildcard?.covered_by ?? read.above?.name ?? null),
 			internal: { read, provider, credentialRow, withIpv6 },
 		};
 	};
