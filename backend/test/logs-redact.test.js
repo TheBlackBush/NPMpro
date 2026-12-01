@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { HIDDEN, redactLine, redactTarget } from "../lib/logs/redact.js";
+
+const CLASSIC =
+	'[01/Dec/2026:12:04:30 +0000] app.example.com 203.0.113.7 0.001 "GET /a?token=s3cret HTTP/2.0" 200 12 "https://ref.example/?code=abc" "curl/8" "-" 1';
+
+it("exports the marker", () => {
+	assert.equal(HIDDEN, "[hidden]");
+});
+
+it("classic access: query and referrer hidden, the rest kept", () => {
+	const out = redactLine("access", CLASSIC, { redact: true });
+	assert.ok(out.includes('"GET /a?[hidden] HTTP/2.0"'));
+	assert.ok(out.includes('"[hidden]"'));
+	assert.ok(!out.includes("s3cret") && !out.includes("code=abc"));
+	assert.ok(out.includes('"curl/8"'));
+});
+
+it("a '-' referrer stays '-'", () => {
+	const line = CLASSIC.replace('"https://ref.example/?code=abc"', '"-"');
+	const out = redactLine("access", line, { redact: true });
+	assert.ok(out.includes('200 12 "-" "curl/8"'));
+});
+
+it("userinfo is removed even with redact off", () => {
+	const line = CLASSIC.replace("GET /a?token=s3cret", "GET http://bob:pw@x.example/a?token=s3cret");
+	const out = redactLine("access", line, { redact: false });
+	assert.ok(!out.includes("bob:pw@"));
+	assert.ok(out.includes("token=s3cret"));
+	assert.ok(out.includes("code=abc"));
+});
+
+it("classic access: escaped quote, backslash and multi-byte characters in request and referrer", () => {
+	const line =
+		'[01/Dec/2026:12:04:30 +0000] app.example.com 203.0.113.7 0.001 "GET /é😀\\"x?a=\\"b\\\\ HTTP/1.1" 200 12 "https://r/ü?t=\\"1" "ua é" "-" 1';
+	const out = redactLine("access", line, { redact: true });
+	assert.ok(out.includes('"GET /é😀\\"x?[hidden] HTTP/1.1"'));
+	assert.ok(out.includes('200 12 "[hidden]" "ua é"'));
+	assert.ok(!out.includes("a=") && !out.includes("t="));
+	assert.equal(redactLine("access", line, { redact: false }), line);
+});
+
+it("JSON access: request and http_referer redacted, key order kept, escapes survive", () => {
+	const line = JSON.stringify({
+		time: "x",
+		request: 'GET /p?a="q\\" HTTP/1.1',
+		http_referer: "https://r/?t=1",
+		status: "200",
+		ua: "é😀",
+	});
+	const out = redactLine("access", line, { redact: true });
+	const parsed = JSON.parse(out);
+	assert.deepEqual(Object.keys(parsed), ["time", "request", "http_referer", "status", "ua"]);
+	assert.equal(parsed.request, "GET /p?[hidden] HTTP/1.1");
+	assert.equal(parsed.http_referer, "[hidden]");
+	assert.equal(parsed.ua, "é😀");
+});
+
+it("JSON access: quote, backslash and multi-byte characters stay valid with redact off", () => {
+	const request = 'GET /é😀"\\x?a=1 HTTP/1.1';
+	const line = JSON.stringify({ request, http_referer: "-", ua: "ü" });
+	const parsed = JSON.parse(redactLine("access", line, { redact: false }));
+	assert.equal(parsed.request, request);
+	assert.equal(parsed.http_referer, "-");
+	const hidden = JSON.parse(redactLine("access", line, { redact: true }));
+	assert.equal(hidden.request, 'GET /é😀"\\x?[hidden] HTTP/1.1');
+	assert.equal(hidden.http_referer, "-");
+});
+
+it("broken JSON falls back to the quoted-string path", () => {
+	const out = redactLine("access", '{"request": "GET /a?t=1 HTTP/1.1", broken', { redact: true });
+	assert.ok(!out.includes("t=1"));
+});
+
+it("error and TLS lines: request, upstream query and referrer", () => {
+	const line =
+		'2026/12/01 12:00:00 [error] 1#1: *5 connect() failed, client: 203.0.113.7, server: app.example.com, request: "GET /x?k=v HTTP/1.1", upstream: "http://u:p@10.0.0.2:8080/x?k=v", host: "app.example.com", referrer: "https://r/?t=1"';
+	for (const source of ["error", "tls"]) {
+		const out = redactLine(source, line, { redact: true });
+		assert.ok(out.includes('request: "GET /x?[hidden] HTTP/1.1"'));
+		assert.ok(out.includes('upstream: "http://10.0.0.2:8080/x?[hidden]"'));
+		assert.ok(out.includes('referrer: "[hidden]"'));
+		assert.ok(out.includes("client: 203.0.113.7"));
+	}
+	const off = redactLine("error", line, { redact: false });
+	assert.ok(off.includes("k=v") && off.includes("t=1") && !off.includes("u:p@"));
+});
+
+it("stream lines pass unchanged", () => {
+	assert.equal(redactLine("stream", "abc", { redact: true }), "abc");
+});
+
+it("an unparsable access line still loses quoted query strings", () => {
+	assert.ok(!redactLine("access", 'garbage "GET /a?t=1 HTTP/1.1" more', { redact: true }).includes("t=1"));
+});
+
+it("redactTarget cuts at 2000", () => {
+	assert.equal(redactTarget(`/${"a".repeat(3000)}`, true).length, 2000);
+	assert.equal(redactTarget(`/${"a".repeat(3000)}`, false).length, 2000);
+});

@@ -196,3 +196,5 @@ export const isOwnRecord = (record, adminPort, bindAddresses = []) => {
 	}
 	return health || (adminOnOwnPort && RAW_PORT.exec(rawHost)?.[1] === port);
 };
+
+export { QUOTED, withoutUserinfo };
