@@ -2,7 +2,6 @@ import Access from "../lib/access.js";
 import { bearerOf } from "../lib/api-token.js";
 import errs from "../lib/error.js";
 import { COOKIE } from "../lib/express/jwt-decode.js";
-import { cleanLine } from "../lib/logs/clean.js";
 import { createLineFilter } from "../lib/logs/filter.js";
 import { readHistory } from "../lib/logs/history.js";
 import { createLogHub } from "../lib/logs/hub.js";
@@ -159,7 +158,7 @@ const createLiveLog = ({
 			const credential = credentialOf(req);
 
 			const transform = (raw) => {
-				const line = cleanLine(redactLine(source, raw, { redact: params.redact }));
+				const line = redactLine(source, raw, { redact: params.redact });
 				return { raw: line, fields: fieldsOf(source, line) };
 			};
 			const filter = createLineFilter({ ...params, hostNames });
