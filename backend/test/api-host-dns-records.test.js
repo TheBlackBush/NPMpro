@@ -917,6 +917,46 @@ it("Convert to own record and back to the wildcard, under a provider wildcard an
 	assert.equal(cf.records.get("*.pw.host-dns.example|A").content, "192.0.2.80");
 });
 
+it("a save whose record job changes a name forgets the host check, so Check again reads the provider anew", async () => {
+	const name = "x.cc.host-dns.example";
+	setRecord("*.cc.host-dns.example", "A", PUBLIC_IP);
+	await api.outside.names.set(name, "A", [PUBLIC_IP]);
+	const host = await created([name]);
+	const checkOne = async () => {
+		const res = await admin.post("/nginx/dns-check/hosts", { hosts: [{ type: "proxy", id: host.id }] });
+		assert.equal(res.status, 200, res.text);
+		return res.body[0];
+	};
+	const first = await checkOne();
+	assert.equal(first.names[0].via, "wildcard");
+	// another field only: the cached result stays
+	const port = await admin.put(hostUrl(host.id), { forward_port: 8081 });
+	assert.equal(port.status, 200, port.text);
+	assert.equal((await checkOne()).checked_on, first.checked_on);
+	// the same names, Convert to own record: the job creates the record, the next check is a new one
+	const own = await admin.put(hostUrl(host.id), {
+		domain_names: [name],
+		npmpro_dns_records: [tick(name, { mode: "own_record" })],
+	});
+	assert.equal(own.status, 200, own.text);
+	await settle("proxy_host", host.id);
+	assert.ok(cf.records.has(`${name}|A`));
+	const second = await checkOne();
+	assert.notEqual(second.checked_on, first.checked_on);
+	assert.equal(second.names[0].via, "record");
+	// Convert to wildcard: the job deletes the record, the next check is a new one again
+	const back = await admin.put(hostUrl(host.id), {
+		domain_names: [name],
+		npmpro_dns_records: [{ name, mode: "wildcard" }],
+	});
+	assert.equal(back.status, 200, back.text);
+	await settle("proxy_host", host.id);
+	const third = await checkOne();
+	assert.notEqual(third.checked_on, second.checked_on);
+	assert.equal(third.names[0].via, "wildcard");
+	await api.outside.names.clear();
+});
+
 it("Convert to wildcard is refused before the save for an adopted row, an exists row, a name without a row and a new host", async () => {
 	setRecord("adopted.host-dns.example", "A", PUBLIC_IP);
 	const host = await created(["adopted.host-dns.example", "bare.host-dns.example"], {
