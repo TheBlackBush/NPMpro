@@ -9,7 +9,7 @@ import { after, describe, it } from "node:test";
 const root = await mkdtemp(path.join(tmpdir(), "live-log-shutdown-"));
 await mkdir(path.join(root, "data", "npmpro"), { recursive: true });
 process.env.NPMPRO_TEST_ROOT = root;
-const { resetLiveLog, sharedHub } = await import("../internal/live-log.js");
+const { createLiveLog, resetLiveLog, sharedHub, stopLiveLog } = await import("../internal/live-log.js");
 const { stopMonitoringServices } = await import("../internal/monitoring-services.js");
 
 const settle = async () => {
@@ -60,6 +60,37 @@ describe("stopping the backend", () => {
 		assert.equal(sharedHub().count(), 0);
 		const handles = process.getActiveResourcesInfo().filter((name) => name === "Timeout");
 		assert.deepEqual(handles, []);
+	});
+
+	it("closes a stream that was opening while the backend stopped with shutdown, and starts no reader", async () => {
+		resetLiveLog();
+		let release;
+		const held = new Promise((resolve) => {
+			release = resolve;
+		});
+		const live = createLiveLog({
+			getMonitoring: () => held.then(() => ({ values: { traffic_enabled: false, live_log_history: 0 } })),
+			getRuntime: () => Promise.resolve({ values: { write_log_files: true, tls_handshake_log: false } }),
+			files: { error: path.join(root, "error.log") },
+		});
+		const res = fakeRes();
+		const opening = live.openStream(
+			{ canAdmin: () => true, token: { getUserId: () => 1, getExpiry: () => undefined } },
+			{ req: { get: () => undefined, signedCookies: {} }, res, query: { source: "error" } },
+		);
+		stopLiveLog();
+		release();
+		await opening;
+		await settle();
+		assert.equal(
+			res.chunks.at(-1),
+			`event: closed\ndata: ${JSON.stringify({ reason: "shutdown", reconnect: true })}\n\n`,
+		);
+		assert.equal(res.ended, true);
+		assert.equal(sharedHub().count(), 0);
+		const handles = process.getActiveResourcesInfo().filter((name) => name === "Timeout");
+		assert.deepEqual(handles, []);
+		resetLiveLog();
 	});
 
 	it("is safe when no stream was ever opened", async () => {
