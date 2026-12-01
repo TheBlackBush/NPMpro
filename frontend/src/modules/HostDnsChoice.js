@@ -64,7 +64,9 @@ export function cellChoice(plan, record, rights) {
 	if (record && ["exists", "orphan"].includes(record.state)) return null;
 	if (record && KEPT_STATES.includes(record.state)) {
 		if (!plan.wildcardAbove) return null;
-		return { kind: record.origin === "created" ? "to-wildcard" : "kept-adopted", wildcard: plan.wildcardAbove };
+		if (record.origin !== "created") return { kind: "kept-adopted", wildcard: plan.wildcardAbove };
+		// a record made with IPv6 also has an AAAA record, which the save deletes too
+		return { kind: "to-wildcard", wildcard: plan.wildcardAbove, ...(record.ipv6 === true ? { ipv6: true } : {}) };
 	}
 	if (plan.available !== true) {
 		if (plan.ownAllowed !== true || !plan.coveredBy) return null;
@@ -76,7 +78,8 @@ export function cellChoice(plan, record, rights) {
 
 /**
  * The text of a converted or chosen name: { id, values } or null
- * own_record: host-dns.will-create-own; adopt: host-dns.will-replace; wildcard: host-dns.will-delete
+ * own_record: host-dns.will-create-own; adopt: host-dns.will-replace; wildcard: host-dns.will-delete, or
+ * host-dns.will-delete-ipv6 for a record made with IPv6
  *
  * @param   {Object|null} choice  cellChoice
  * @param   {Object|undefined} entry  the name's field entry
@@ -103,7 +106,7 @@ export function choiceText(choice, entry, plan) {
 		};
 	}
 	return {
-		id: "host-dns.will-delete",
+		id: choice.ipv6 === true ? "host-dns.will-delete-ipv6" : "host-dns.will-delete",
 		values: { address: plan?.address ?? "", provider: plan?.providerLabel ?? "", wildcard: choice.wildcard ?? "" },
 	};
 }

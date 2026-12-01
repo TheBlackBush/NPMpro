@@ -1126,6 +1126,7 @@
 	"host-dns.will-create-own": "Maakt na opslaan A {address} aan bij {provider}, zone {zone}; {wildcard} blijft bestaan",
 	"host-dns.will-create-own-ipv6": "Maakt na opslaan A {address} en AAAA {ipv6} aan bij {provider}, zone {zone}; {wildcard} blijft bestaan",
 	"host-dns.will-delete": "Verwijdert na opslaan A {address} bij {provider}; {wildcard} antwoordt weer",
+	"host-dns.will-delete-ipv6": "Verwijdert na opslaan A {address} en het AAAA-record bij {provider}; {wildcard} antwoordt weer",
 	"host-dns.will-replace": "Vervangt na opslaan {type} {value} door A {address}",
 	"host.auth-request": "Auth-verzoeken",
 	"host.auth-request-upstream": "Upstream Auth-verzoeken",
