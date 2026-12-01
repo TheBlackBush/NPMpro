@@ -1,0 +1,54 @@
+{
+	"type": "object",
+	"description": "The nginx log sources the live log can show and the history setting",
+	"additionalProperties": false,
+	"required": [
+		"sources",
+		"history"
+	],
+	"properties": {
+		"sources": {
+			"type": "array",
+			"description": "Every source in a fixed order, with whether the effective settings write it now",
+			"items": {
+				"type": "object",
+				"description": "One log source",
+				"additionalProperties": false,
+				"required": [
+					"id",
+					"available"
+				],
+				"properties": {
+					"id": {
+						"type": "string",
+						"enum": [
+							"access",
+							"error",
+							"stream",
+							"tls"
+						],
+						"description": "The source name used as `source` of the stream"
+					},
+					"available": {
+						"type": "boolean",
+						"description": "Whether the source is written now (not whether its file exists)"
+					},
+					"reason": {
+						"type": "string",
+						"enum": [
+							"files-off",
+							"tls-off",
+							"access-off"
+						],
+						"description": "Why the source is not available: Write log files is off, the TLS handshake log is off, or neither Write log files nor traffic statistics is on"
+					}
+				}
+			}
+		},
+		"history": {
+			"type": "integer",
+			"minimum": 0,
+			"description": "The Live log history setting: the most history lines a stream may ask for"
+		}
+	}
+}

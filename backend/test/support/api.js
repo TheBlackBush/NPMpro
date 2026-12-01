@@ -118,6 +118,7 @@ const createClient = (base, ip) => {
 	};
 	return {
 		jar,
+		cookieHeader: () => [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
 		get: (url, options) => send("GET", url, options),
 		post: (url, body, options) => send("POST", url, { ...options, body }),
 		put: (url, body, options) => send("PUT", url, { ...options, body }),
@@ -135,7 +136,7 @@ const assertOk = (response, what) => {
  * @param   {Object}  [options]
  * @param   {Object}  [options.env]  environment of the backend, set before its modules load
  * @param   {Object}  [options.files]  { "/container/path": text } written under the root before the backend starts
- * @returns {Promise<Object>}        { root, client, admin, limited, read, db, outside, stop }
+ * @returns {Promise<Object>}        { root, base, client, admin, limited, read, db, outside, stop }
  */
 const startApi = async ({ env = {}, files = {} } = {}) => {
 	if (!argon2) throw new Error("the API tests need a Node.js with crypto.argon2 (24.7 or newer)");
@@ -285,6 +286,7 @@ const startApi = async ({ env = {}, files = {} } = {}) => {
 
 		return {
 			root,
+			base,
 			client,
 			admin,
 			limited,

@@ -58,11 +58,18 @@ const newAccess = ({ cookie, bearer }) =>
 
 let shared = null;
 
+// The tests set NPMPRO_TEST_LOG_LIMITS (JSON of hub limits, for example a short re-check) together with their
+// temporary root, which the image never sets.
+const testLimits = () => {
+	const text = process.env.NPMPRO_TEST_ROOT ? process.env.NPMPRO_TEST_LOG_LIMITS : undefined;
+	return text ? JSON.parse(text) : undefined;
+};
+
 /** The one pool and hub of the process, created on first use. */
 const sharedHub = () => {
 	if (shared === null) {
 		const pool = createTailerPool({ files: LOG_FILES, log: logger });
-		shared = { pool, hub: createLogHub({ pool, log: logger }) };
+		shared = { pool, hub: createLogHub({ pool, log: logger, limits: testLimits() }) };
 	}
 	return shared.hub;
 };
