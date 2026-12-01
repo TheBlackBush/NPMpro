@@ -62,6 +62,7 @@ const LABELS = {
 	"monitoring/show_ips": "settings.monitoring.show-ips",
 	"monitoring/unique_visitors": "settings.monitoring.unique-visitors",
 	"monitoring/visitors_cap": "settings.monitoring.visitors-cap",
+	"monitoring/live_log_history": "settings.monitoring.live-log.history",
 	"geoip/account_id": "settings.geoip.account-id",
 	"geoip/license_key": "settings.geoip.license-key",
 	"geoip/editions": "settings.geoip.editions",

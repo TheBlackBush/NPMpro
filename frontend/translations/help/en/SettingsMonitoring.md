@@ -33,4 +33,8 @@ These control the Traffic tab of the Monitoring page. All apply at once on save.
 
 Countries and networks need the GeoIP databases (Settings, GeoIP).
 
+### Live log
+
+The Live log tab shows this many of the latest log lines when it opens, from 0 to 1000. Default: 200. 0 shows only new lines. A view that is already open keeps its lines. Variable: `LIVE_LOG_HISTORY`.
+
 More in the wiki: Monitoring.

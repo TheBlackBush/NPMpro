@@ -365,9 +365,19 @@ const rangeOptions = [
 	{ value: "30d", labelKey: "monitoring.range.30d" },
 ];
 
+/** The lines the Live log tab shows when it opens (0: only new lines) */
+const LIVE_LOG_HISTORY = { min: 0, max: 1000 };
+
 const camel = (s) => s.replaceAll(/_(?<c>[a-z])/gu, (...m) => m.at(-1).c.toUpperCase());
 
-const MONITORING_KEYS = ["trafficEnabled", "retentionDays", "showIps", "uniqueVisitors", "visitorsCap"];
+const MONITORING_KEYS = [
+	"trafficEnabled",
+	"retentionDays",
+	"showIps",
+	"uniqueVisitors",
+	"visitorsCap",
+	"liveLogHistory",
+];
 const GEOIP_KEYS = ["accountId", "licenseKey", "editions", "provider", "dbipEditions"];
 
 const pickEditable = (values, keys) => {
@@ -443,6 +453,7 @@ export {
 	hostGroups,
 	hostSelectValue,
 	isCountryCode,
+	LIVE_LOG_HISTORY,
 	mapScale,
 	monitoringSettingsPayload,
 	OTHER_HOST,

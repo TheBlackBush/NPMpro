@@ -8,6 +8,7 @@ import { Label } from "src/components/ui/label";
 import { useMonitoringSettings, useRuntimeSettings, useSaveLogsAndMonitoring, useUser } from "src/hooks";
 import { intl, T } from "src/locale";
 import { showDeleteConfirmModal } from "src/modals";
+import { LIVE_LOG_HISTORY } from "src/modules/Monitoring";
 import { GROUP_KEYS } from "src/modules/RuntimeSettings";
 import {
 	KEEP_DAYS,
@@ -39,7 +40,14 @@ import { SettingsHeading } from "./SettingsHeading";
 import { SettingsLead } from "./SettingsLead";
 import { StatusAlert } from "./StatusAlert";
 
-const EDITABLE = ["traffic_enabled", "retention_days", "show_ips", "unique_visitors", "visitors_cap"];
+const EDITABLE = [
+	"traffic_enabled",
+	"retention_days",
+	"show_ips",
+	"unique_visitors",
+	"visitors_cap",
+	"live_log_history",
+];
 const LOG_FORMATS = ["classic", "json"];
 const ANONYMIZE_LEVELS = ["off", "1", "2", "3"];
 
@@ -306,61 +314,75 @@ function Fields({ isLocked, envOf }) {
 	const uniqueVisitors = useWatch({ name: "uniqueVisitors" });
 	const lock = (key) => (isLocked(key) ? <LockedBadge env={envOf(key)} /> : null);
 	return (
-		<Part titleId="settings.monitoring.statistics" infoId="settings.monitoring.statistics.description">
-			<SwitchField
-				line
-				{...register("trafficEnabled")}
-				id="monitoring-traffic-enabled"
-				label={<T id="settings.monitoring.traffic" />}
-				badges={lock("trafficEnabled")}
-				hint={<T id="settings.monitoring.traffic.hint" />}
-				disabled={isLocked("trafficEnabled")}
-			/>
-			<StatisticsNumber
-				name="retentionDays"
-				id="monitoring-retention-days"
-				labelId="settings.monitoring.retention"
-				hint={<T id="settings.monitoring.retention.hint" data={RETENTION} />}
-				range={RETENTION}
-				unit={<T id="settings.monitoring.retention.days" />}
-				isLocked={isLocked}
-				envOf={envOf}
-			/>
-			<SwitchField
-				line
-				{...register("showIps")}
-				id="monitoring-show-ips"
-				label={<T id="settings.monitoring.show-ips" />}
-				badges={lock("showIps")}
-				hint={<T id="settings.monitoring.show-ips.hint" />}
-				disabled={isLocked("showIps")}
-			/>
-			<SwitchField
-				line
-				{...register("uniqueVisitors", {
-					// the cap is hidden while unique visitors are off: its message goes with it
-					onChange: (event) => {
-						if (!event.target.checked) clearErrors("visitorsCap");
-					},
-				})}
-				id="monitoring-unique-visitors"
-				label={<T id="settings.monitoring.unique-visitors" />}
-				badges={lock("uniqueVisitors")}
-				hint={<T id="settings.monitoring.unique-visitors.hint" />}
-				disabled={isLocked("uniqueVisitors")}
-			/>
-			{uniqueVisitors ? (
+		<>
+			<Part titleId="settings.monitoring.statistics" infoId="settings.monitoring.statistics.description">
+				<SwitchField
+					line
+					{...register("trafficEnabled")}
+					id="monitoring-traffic-enabled"
+					label={<T id="settings.monitoring.traffic" />}
+					badges={lock("trafficEnabled")}
+					hint={<T id="settings.monitoring.traffic.hint" />}
+					disabled={isLocked("trafficEnabled")}
+				/>
 				<StatisticsNumber
-					name="visitorsCap"
-					id="monitoring-visitors-cap"
-					labelId="settings.monitoring.visitors-cap"
-					hint={<T id="settings.monitoring.visitors-cap.hint" data={VISITORS_CAP} />}
-					range={VISITORS_CAP}
+					name="retentionDays"
+					id="monitoring-retention-days"
+					labelId="settings.monitoring.retention"
+					hint={<T id="settings.monitoring.retention.hint" data={RETENTION} />}
+					range={RETENTION}
+					unit={<T id="settings.monitoring.retention.days" />}
 					isLocked={isLocked}
 					envOf={envOf}
 				/>
-			) : null}
-		</Part>
+				<SwitchField
+					line
+					{...register("showIps")}
+					id="monitoring-show-ips"
+					label={<T id="settings.monitoring.show-ips" />}
+					badges={lock("showIps")}
+					hint={<T id="settings.monitoring.show-ips.hint" />}
+					disabled={isLocked("showIps")}
+				/>
+				<SwitchField
+					line
+					{...register("uniqueVisitors", {
+						// the cap is hidden while unique visitors are off: its message goes with it
+						onChange: (event) => {
+							if (!event.target.checked) clearErrors("visitorsCap");
+						},
+					})}
+					id="monitoring-unique-visitors"
+					label={<T id="settings.monitoring.unique-visitors" />}
+					badges={lock("uniqueVisitors")}
+					hint={<T id="settings.monitoring.unique-visitors.hint" />}
+					disabled={isLocked("uniqueVisitors")}
+				/>
+				{uniqueVisitors ? (
+					<StatisticsNumber
+						name="visitorsCap"
+						id="monitoring-visitors-cap"
+						labelId="settings.monitoring.visitors-cap"
+						hint={<T id="settings.monitoring.visitors-cap.hint" data={VISITORS_CAP} />}
+						range={VISITORS_CAP}
+						isLocked={isLocked}
+						envOf={envOf}
+					/>
+				) : null}
+			</Part>
+			<Part titleId="settings.monitoring.live-log" infoId="settings.monitoring.live-log.description">
+				<StatisticsNumber
+					name="liveLogHistory"
+					id="monitoring-live-log-history"
+					labelId="settings.monitoring.live-log.history"
+					hint={<T id="settings.monitoring.live-log.history.hint" data={LIVE_LOG_HISTORY} />}
+					range={LIVE_LOG_HISTORY}
+					unit={<T id="settings.monitoring.live-log.history.lines" />}
+					isLocked={isLocked}
+					envOf={envOf}
+				/>
+			</Part>
+		</>
 	);
 }
 

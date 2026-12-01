@@ -33,4 +33,8 @@ Ils pilotent l'onglet Trafic de la page Surveillance. Tous s'appliquent immédia
 
 Les pays et les réseaux demandent les bases GeoIP (Paramètres, GeoIP).
 
+### Journal en direct
+
+L'onglet Journal en direct affiche à son ouverture ce nombre de dernières lignes du journal, de 0 à 1000. Par défaut : 200. 0 n'affiche que les nouvelles lignes. Une vue déjà ouverte garde ses lignes. Variable : `LIVE_LOG_HISTORY`.
+
 Plus dans le wiki : Monitoring.
