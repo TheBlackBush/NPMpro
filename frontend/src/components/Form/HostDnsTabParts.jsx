@@ -171,10 +171,12 @@ export function PlanState({ loading, failed, retry }) {
 	);
 }
 
-// the state cell: the check's line (state, addresses, how it was found, why not), then the record row's state
+// the state cell: the check's state, under it the details (Proxied, addresses, how it was found, why not), then the
+// record row's state; on wide screens and in the stacked phone layout alike
 export function StateCell({ line, row, record }) {
+	const details = Boolean(line && (line.proxied || line.addresses.length || line.via || line.reason));
 	return (
-		<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+		<div className="flex flex-col items-start gap-1">
 			{line ? (
 				<StatusBadge tone={line.tone} data-dns-state={line.state}>
 					<T id={line.stateId} />
@@ -184,28 +186,36 @@ export function StateCell({ line, row, record }) {
 					<T id="dns-check.not-checked" />
 				</span>
 			)}
-			{line?.proxied ? (
-				<StatusBadge tone="info" dot={false}>
-					<T id="dns-check.proxied" />
-				</StatusBadge>
+			{details ? (
+				<div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-dns-details>
+					{line.proxied ? (
+						<StatusBadge tone="info" dot={false}>
+							<T id="dns-check.proxied" />
+						</StatusBadge>
+					) : null}
+					{line.addresses.length ? (
+						<span className="font-mono text-xs text-muted-foreground wrap-anywhere" data-dns-addresses>
+							{line.addresses.join(", ")}
+						</span>
+					) : null}
+					{line.via ? (
+						<span className="text-muted-foreground">
+							<T id={line.via.id} data={line.via.values} />
+						</span>
+					) : null}
+					{line.reason ? (
+						<span className="text-muted-foreground">
+							<T id={line.reason.id} />
+							{line.reason.detail ? `: ${line.reason.detail}` : null}
+						</span>
+					) : null}
+				</div>
 			) : null}
-			{line?.addresses.length ? (
-				<span className="font-mono text-xs text-muted-foreground wrap-anywhere">
-					{line.addresses.join(", ")}
-				</span>
+			{row.line ? (
+				<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+					<RecordState row={row} record={record} />
+				</div>
 			) : null}
-			{line?.via ? (
-				<span className="text-muted-foreground">
-					<T id={line.via.id} data={line.via.values} />
-				</span>
-			) : null}
-			{line?.reason ? (
-				<span className="text-muted-foreground">
-					<T id={line.reason.id} />
-					{line.reason.detail ? `: ${line.reason.detail}` : null}
-				</span>
-			) : null}
-			{row.line ? <RecordState row={row} record={record} /> : null}
 		</div>
 	);
 }
