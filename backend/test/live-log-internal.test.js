@@ -13,6 +13,7 @@ const { default: errs } = await import("../lib/error.js");
 const { createLiveLog, credentialOf, resetLiveLog, sharedHub } = await import("../internal/live-log.js");
 const { createLogHub } = await import("../lib/logs/hub.js");
 const { createRing } = await import("../lib/logs/ring.js");
+const { cleanLine } = await import("../lib/logs/clean.js");
 
 const settle = async () => {
 	for (let i = 0; i < 10; i++) {
@@ -267,7 +268,7 @@ describe("openStream", () => {
 		assert.equal(specs[0].expiresAt, undefined);
 	});
 
-	it("transforms: redaction first, then cleaning, fields from the redacted line", async () => {
+	it("transforms: redacted raw line, fields from the redacted line", async () => {
 		const { live, specs } = make();
 		await open(live);
 		const raw = ACCESS_LINE;
@@ -279,13 +280,23 @@ describe("openStream", () => {
 		assert.ok(specs[1].transform(raw).raw.includes("secret"));
 	});
 
-	it("redacts before it cleans: the cut of an over-long line counts the escape sequences", async () => {
+	it("cleans before it cuts and redacts: a history line and the ring's copy of it show the same", async () => {
 		const { live, specs } = make();
 		await open(live, { query: { source: "error" } });
 		const escapes = "\u001b[0m".repeat(3000);
-		const out = specs[0].transform(`${escapes}${"a".repeat(6000)}`);
-		// redaction cuts at 16384 characters (12000 of them escapes), cleaning then removes them
-		assert.equal(out.raw, `${"a".repeat(4384)} [cut]`);
+		// stripped first: 6000 characters are left, nothing is cut
+		assert.equal(specs[0].transform(`${escapes}${"a".repeat(6000)}`).raw, "a".repeat(6000));
+		await open(live, { query: { source: "access", q: "refsecret" } });
+		const long = JSON.stringify({
+			request: "GET /a?token=REQSECRET HTTP/1.1",
+			http_referer: "https://u:p@ref.example/x?token=REFSECRET",
+			http_user_agent: "\u0001".repeat(3000),
+		});
+		const history = specs[1].transform(long);
+		const ring = specs[1].transform(cleanLine(long));
+		assert.deepEqual(ring, history);
+		assert.ok(!history.raw.includes("REFSECRET") && !history.raw.includes("u:p@"));
+		assert.equal(specs[1].filter(history), false);
 	});
 
 	it("strips control sequences", async () => {
