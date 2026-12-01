@@ -451,7 +451,7 @@
 			"writeOnly": true,
 			"type": "array",
 			"maxItems": 100,
-			"description": "The host record option: one entry per host name that gets its own DNS record (an A record, and an AAAA with `ipv6`) at the provider of the one DNS credential that covers it, kept current by the Dynamic DNS updater. Names left out are released: a record NPMpro created is deleted at the provider, an adopted one is only released. Leave the field out to keep the option as it is; an empty array turns it off. Ticking a name needs Certificates manage and a visible covering credential; without it that name answers `unavailable` and the host still saves. The answer lists the states in `npmpro_dns_records`.",
+			"description": "The host record option: one entry per host name that gets its own DNS record (an A record, and an AAAA with `ipv6`) at the provider of the one DNS credential that covers it, kept current by the Dynamic DNS updater. Names left out are released: a record NPMpro created is deleted at the provider, an adopted one is only released. Leave the field out to keep the option as it is; an empty array turns it off. Ticking a name needs Certificates manage and a visible covering credential; without it that name answers `unavailable` and the host still saves. An entry with `mode` needs Certificates manage (403 otherwise). An array with only `wildcard` entries still sets the option: every other name of the host with a record is released, as an array without them always does. The answer lists the states in `npmpro_dns_records`.",
 			"items": {
 				"type": "object",
 				"additionalProperties": false,
@@ -482,6 +482,16 @@
 						"default": false,
 						"description": "The user checked from outside that ports 80 and 443 reach this server; needed when the reach probe did not prove it",
 						"example": false
+					},
+					"mode": {
+						"type": "string",
+						"enum": [
+							"own_record",
+							"adopt",
+							"wildcard"
+						],
+						"description": "Optional, needs Certificates manage. own_record: create the name's own record even where a wildcard covers it (the wildcard stays). adopt: take over another single-value record at the name in this save (it gets this server's address; NPMpro never deletes an adopted record). wildcard: the name is not ticked and its record, which NPMpro must have created, is deleted at the provider so the wildcard answers again; refused for any other record. Leave it out for a plain tick",
+						"example": "own_record"
 					}
 				}
 			},

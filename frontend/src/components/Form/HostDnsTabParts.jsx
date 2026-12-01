@@ -2,7 +2,7 @@ import { Globe } from "lucide-react";
 import { Button } from "src/components/Button";
 import { StatusBadge } from "src/components/StatusBadge";
 import { Checkbox } from "src/components/ui/checkbox";
-import { TableHead, TableHeader, TableRow } from "src/components/ui/table";
+import { TableCell, TableHead, TableHeader, TableRow } from "src/components/ui/table";
 import { formatDateTime, intl, T } from "src/locale";
 import { namesChanged } from "src/modules/DnsCheck";
 import { reachPending, reachText, refusedTicks } from "src/modules/HostDnsRecords";
@@ -114,6 +114,11 @@ export function TickDetails({ index, entry, row, reach, now, error, onChange, di
 					<T id={row.willCreate.id} data={row.willCreate.values} />
 				</p>
 			) : null}
+			{row.willReplace ? (
+				<p className={NOTE} data-dns-will-replace>
+					<T id={row.willReplace.id} data={row.willReplace.values} />
+				</p>
+			) : null}
 			{row.showProxied ? (
 				<div className="flex items-start gap-2 text-sm">
 					<Checkbox
@@ -171,10 +176,45 @@ export function PlanState({ loading, failed, retry }) {
 	);
 }
 
-// the state cell: the check's line (state, addresses, how it was found, why not), then the record row's state
-export function StateCell({ line, row, record }) {
+// the row under a name: the probe's text, then the details of its tick
+export function DetailsRow({ colSpan, probe, children }) {
 	return (
-		<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+		<TableRow className="border-0 hover:bg-transparent max-md:block" role="row">
+			<TableCell colSpan={colSpan} className="p-0 whitespace-normal max-md:block" role="cell">
+				<span className={`${NOTE} block pb-2 pl-2 max-md:pl-0`}>
+					<ProbeText probe={probe} />
+				</span>
+				{children ? <div className="pb-3 max-md:pb-0">{children}</div> : null}
+			</TableCell>
+		</TableRow>
+	);
+}
+
+// the plain Create record box of a name; below md its label says what it does (the header row is hidden there)
+export function TickBox({ id, name, checked, disabled, described, onChange }) {
+	return (
+		<div className="flex items-center gap-2">
+			<Checkbox
+				id={id}
+				checked={checked}
+				disabled={disabled}
+				aria-label={intl.formatMessage({ id: "host-dns.create-label" }, { name })}
+				aria-describedby={described ? `${id}-note` : undefined}
+				onCheckedChange={onChange}
+			/>
+			<label htmlFor={id} className="text-sm md:hidden">
+				<T id="host-dns.column.create" />
+			</label>
+		</div>
+	);
+}
+
+// the state cell: the check's state, under it the details (Proxied, addresses, how it was found, why not), then the
+// record row's state; on wide screens and in the stacked phone layout alike
+export function StateCell({ line, row, record }) {
+	const details = Boolean(line && (line.proxied || line.addresses.length || line.via || line.reason));
+	return (
+		<div className="flex flex-col items-start gap-1">
 			{line ? (
 				<StatusBadge tone={line.tone} data-dns-state={line.state}>
 					<T id={line.stateId} />
@@ -184,28 +224,36 @@ export function StateCell({ line, row, record }) {
 					<T id="dns-check.not-checked" />
 				</span>
 			)}
-			{line?.proxied ? (
-				<StatusBadge tone="info" dot={false}>
-					<T id="dns-check.proxied" />
-				</StatusBadge>
+			{details ? (
+				<div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-dns-details>
+					{line.proxied ? (
+						<StatusBadge tone="info" dot={false}>
+							<T id="dns-check.proxied" />
+						</StatusBadge>
+					) : null}
+					{line.addresses.length ? (
+						<span className="font-mono text-xs text-muted-foreground wrap-anywhere" data-dns-addresses>
+							{line.addresses.join(", ")}
+						</span>
+					) : null}
+					{line.via ? (
+						<span className="text-muted-foreground">
+							<T id={line.via.id} data={line.via.values} />
+						</span>
+					) : null}
+					{line.reason ? (
+						<span className="text-muted-foreground">
+							<T id={line.reason.id} />
+							{line.reason.detail ? `: ${line.reason.detail}` : null}
+						</span>
+					) : null}
+				</div>
 			) : null}
-			{line?.addresses.length ? (
-				<span className="font-mono text-xs text-muted-foreground wrap-anywhere">
-					{line.addresses.join(", ")}
-				</span>
+			{row.line ? (
+				<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+					<RecordState row={row} record={record} />
+				</div>
 			) : null}
-			{line?.via ? (
-				<span className="text-muted-foreground">
-					<T id={line.via.id} data={line.via.values} />
-				</span>
-			) : null}
-			{line?.reason ? (
-				<span className="text-muted-foreground">
-					<T id={line.reason.id} />
-					{line.reason.detail ? `: ${line.reason.detail}` : null}
-				</span>
-			) : null}
-			{row.line ? <RecordState row={row} record={record} /> : null}
 		</div>
 	);
 }

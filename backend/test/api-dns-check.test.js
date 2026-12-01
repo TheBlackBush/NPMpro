@@ -139,13 +139,18 @@ it("answers here by DNS, caches it for 30 s and lists it", async () => {
 	);
 });
 
-it("clears a host's cache when the host changes, is disabled, enabled or deleted", async () => {
+it("keeps a host's cache on a save that keeps its names, and clears it when the names change, the host is disabled, enabled or deleted", async () => {
 	const host = await proxyHost(["app.clear.example"]);
 	await dns("app.clear.example", [PUBLIC_IP]);
 	assert.equal((await checkOne(admin, "proxy", host.id)).names[0].state, "here");
 	await dns("app.clear.example", [OTHER_IP]);
-	const changed = await admin.put(`/nginx/proxy-hosts/${host.id}`, { forward_port: 8081 });
-	assert.equal(changed.status, 200, changed.text);
+	const kept = await admin.put(`/nginx/proxy-hosts/${host.id}`, { forward_port: 8081 });
+	assert.equal(kept.status, 200, kept.text);
+	assert.equal((await checkOne(admin, "proxy", host.id)).names[0].state, "here");
+	const renamed = await admin.put(`/nginx/proxy-hosts/${host.id}`, {
+		domain_names: ["app.clear.example", "b.clear.example"],
+	});
+	assert.equal(renamed.status, 200, renamed.text);
 	assert.equal((await checkOne(admin, "proxy", host.id)).names[0].state, "elsewhere");
 	await dns("app.clear.example", [PUBLIC_IP]);
 	assert.equal((await admin.post(`/nginx/proxy-hosts/${host.id}/disable`)).status, 200);
@@ -365,11 +370,30 @@ it("does not cache a result of a check that began before the host changed", asyn
 		.persist();
 	const running = check(admin, [{ type: "proxy", id: host.id }]);
 	await new Promise((resolve) => setTimeout(resolve, 150));
-	const changed = await admin.put(`/nginx/proxy-hosts/${host.id}`, { forward_port: 8082 });
+	const changed = await admin.put(`/nginx/proxy-hosts/${host.id}`, {
+		domain_names: ["slow-app.gen.example", "slow-b.gen.example"],
+	});
 	assert.equal(changed.status, 200, changed.text);
 	const done = await running;
 	assert.equal(done.status, 200, done.text);
 	assert.ok(!(await admin.get(CHECK)).body.some((entry) => entry.id === host.id));
+});
+
+it("a save with the same names in another case or order keeps the cache", async () => {
+	const host = await proxyHost(["app.keep.example", "b.keep.example"]);
+	await dns("app.keep.example", [PUBLIC_IP]);
+	const first = await checkOne(admin, "proxy", host.id);
+	assert.equal(first.names[0].state, "here");
+	const cased = await admin.put(`/nginx/proxy-hosts/${host.id}`, {
+		domain_names: ["App.Keep.example", "b.keep.example"],
+	});
+	assert.equal(cased.status, 200, cased.text);
+	assert.equal((await checkOne(admin, "proxy", host.id)).checked_on, first.checked_on);
+	const reordered = await admin.put(`/nginx/proxy-hosts/${host.id}`, {
+		domain_names: ["b.keep.example", "app.keep.example"],
+	});
+	assert.equal(reordered.status, 200, reordered.text);
+	assert.equal((await checkOne(admin, "proxy", host.id)).checked_on, first.checked_on);
 });
 
 it("looks a Cloudflare zone up once per request, shared by its names", async () => {

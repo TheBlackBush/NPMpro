@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { get, useFormContext, useFormState, useWatch } from "react-hook-form";
 import { RowActions } from "src/components/RowActions";
-import { Checkbox } from "src/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableRow } from "src/components/ui/table";
 import {
 	useCanManage,
@@ -17,22 +16,25 @@ import { intl, T } from "src/locale";
 import { showDeleteConfirmModal } from "src/modals";
 import { recordPrefill } from "src/modules/DdnsSuggestions";
 import { checkCounts, checkOfHost } from "src/modules/DnsCheck";
+import { withMode } from "src/modules/HostDnsChoice";
 import { reachBlocked, sameName, ticksOf, withChange, withoutTick, withTick } from "src/modules/HostDnsRecords";
 import { DNS_TAB, dropsOnSave, leftOverRows, tabRows } from "src/modules/HostDnsTab";
 import { CERTIFICATES } from "src/modules/Permissions";
 import { STACK_MODES } from "src/modules/TableStack";
 import { showApiError, showSuccess, showWarning } from "src/notifications";
 import { useReadOnly } from "./HookForm";
+import { HostDnsChoiceCell } from "./HostDnsChoiceCell";
 import {
 	ACTIONS,
 	CheckBar,
+	DetailsRow,
 	LeftOverList,
 	NamesHeader,
 	PlanState,
 	ProbeLiveRegion,
-	ProbeText,
 	StateCell,
 	TabNotes,
+	TickBox,
 	TickDetails,
 } from "./HostDnsTabParts";
 import { useKeepUpdated } from "./KeepUpdatedHint";
@@ -101,7 +103,7 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 		plan,
 		records,
 		ticks,
-		rights: { canTick: canManage, readOnly },
+		rights: { canTick: canManage, readOnly, isNew: !hostId },
 		keepUpdated: keep,
 	});
 	const leftOver = leftOverRows(records, unique);
@@ -164,8 +166,8 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 		if (found) store(withChange(latest(), { ...found, reach }));
 	};
 
-	const tick = async (name) => {
-		store(withTick(latest(), name));
+	const tick = async (name, mode) => {
+		store(mode ? withMode(latest(), name, mode) : withTick(latest(), name));
 		const checking = { status: "checking", address: plan?.address ?? null };
 		setProbe(name, checking);
 		markReach(name, checking);
@@ -187,6 +189,8 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 		}
 	};
 	const untick = (name) => store(withoutTick(latest(), name));
+	// a kept name's mode (Convert to wildcard, Undo) changes the entry only: no probe
+	const setMode = (name, mode, existed) => store(withMode(latest(), name, mode, existed));
 	const change = (next) => store(withChange(latest(), next));
 
 	const run = async () => {
@@ -278,8 +282,11 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 							const record = records.find((stored) => sameName(stored.name, name));
 							const probe = probes[name.toLowerCase()];
 							const id = `dns-tick-${type}-${index}`;
-							const blockedNote = Boolean(row.blocked && !tickEntry && !row.line);
-							const existingNote = Boolean(row.existing && !row.line);
+							// the cell of a choice draws the covered, existing and blocked lines itself
+							const choice = one.choice;
+							const plain = !choice || choice.kind === "kept-adopted";
+							const blockedNote = Boolean(plain && row.blocked && !tickEntry && !row.line);
+							const existingNote = Boolean(plain && row.existing && !row.line);
 							const details = Boolean(tickEntry && !row.managed);
 							const probeShown = showsProbe(one);
 							const items = menuItems(one, record);
@@ -300,7 +307,11 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 										>
 											{name}
 										</TableCell>
-										<TableCell className={NAME_CELL} role="cell">
+										{/* on a phone the wildcard or own record choice goes under the state, as on the other cards */}
+										<TableCell
+											className={cn(NAME_CELL, choice?.kind === "pick" && "max-md:basis-full")}
+											role="cell"
+										>
 											<StateCell line={line} row={row} record={record} />
 											{existingNote ? (
 												<p id={`${id}-note`} className={`${NOTE} mt-1 mb-0`} data-dns-existing>
@@ -310,26 +321,31 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 										</TableCell>
 										{canManage ? (
 											<TableCell className={NAME_CELL} role="cell">
-												{row.tickable || tickEntry ? (
-													<div className="flex items-center gap-2">
-														<Checkbox
-															id={id}
-															checked={Boolean(tickEntry)}
-															disabled={readOnly || !(row.tickable || tickEntry)}
-															aria-label={intl.formatMessage(
-																{ id: "host-dns.create-label" },
-																{ name },
-															)}
-															aria-describedby={existingNote ? `${id}-note` : undefined}
-															onCheckedChange={(value) =>
-																value === true ? tick(name) : untick(name)
-															}
-														/>
-														{/* the header row is hidden below md: the box says what it does there */}
-														<label htmlFor={id} className="text-sm md:hidden">
-															<T id="host-dns.column.create" />
-														</label>
-													</div>
+												{plain && (row.tickable || tickEntry) ? (
+													<TickBox
+														id={id}
+														name={name}
+														checked={Boolean(tickEntry)}
+														disabled={readOnly}
+														described={existingNote}
+														onChange={(value) =>
+															value === true ? tick(name) : untick(name)
+														}
+													/>
+												) : null}
+												{choice ? (
+													<HostDnsChoiceCell
+														id={id}
+														name={name}
+														choice={choice}
+														entry={tickEntry}
+														converting={one.converting}
+														plan={plan?.names?.find((p) => sameName(p.name, name))}
+														disabled={readOnly}
+														onTick={tick}
+														onUntick={untick}
+														onMode={setMode}
+													/>
 												) : null}
 												{blockedNote ? (
 													<p className={`${NOTE} m-0`} data-dns-blocked>
@@ -349,31 +365,20 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 										</TableCell>
 									</TableRow>
 									{probeShown ? (
-										<TableRow className="border-0 hover:bg-transparent max-md:block" role="row">
-											<TableCell
-												colSpan={canManage ? 4 : 3}
-												className="p-0 whitespace-normal max-md:block"
-												role="cell"
-											>
-												<span className={`${NOTE} block pb-2 pl-2 max-md:pl-0`}>
-													<ProbeText probe={probe} />
-												</span>
-												{details ? (
-													<div className="pb-3 max-md:pb-0">
-														<TickDetails
-															index={index}
-															entry={tickEntry}
-															row={row}
-															reach={tickEntry.reach ?? probe}
-															now={now}
-															error={errorAt(name)}
-															onChange={change}
-															disabled={readOnly}
-														/>
-													</div>
-												) : null}
-											</TableCell>
-										</TableRow>
+										<DetailsRow colSpan={canManage ? 4 : 3} probe={probe}>
+											{details ? (
+												<TickDetails
+													index={index}
+													entry={tickEntry}
+													row={row}
+													reach={tickEntry.reach ?? probe}
+													now={now}
+													error={errorAt(name)}
+													onChange={change}
+													disabled={readOnly}
+												/>
+											) : null}
+										</DetailsRow>
 									) : null}
 								</TableBody>
 							);

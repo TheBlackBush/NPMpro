@@ -34,6 +34,10 @@ Websockets sind immer aktiv.
 - **Zeilenmenü** (die drei Punkte): **Aktuell halten** (öffnet das Fenster des Dynamic-DNS-Eintrags für den Namen), **Übernehmen und aktualisieren**, **Nicht anfassen** und **Beim Anbieter erneut löschen**, soweit sie für den Eintrag des Namens gelten.
 - **Namen, die dieser Host nicht mehr hat**: Einträge von Namen, die aus dem Host entfernt wurden, mit denselben Aktionen.
 
+NPMpro prüft die Namen des Hosts nach einem Speichern im Hintergrund, wenn der Host neu ist, sich seine Namen geändert haben oder sich seine DNS-Einträge geändert haben (bei einem Namen ein Haken gesetzt oder entfernt, oder ein Name umgewandelt); die Liste und dieser Tab zeigen das Ergebnis, sobald es vorliegt. Jedes andere Speichern prüft nicht erneut.
+
+Ein Name, den eine Wildcard abdeckt (zum Beispiel `*.example.com`), kann die Wildcard nutzen oder einen eigenen Eintrag bekommen. Wählen Sie in einem neuen Host **Wildcard verwenden** (die Vorgabe: nichts wird angelegt) oder **Eigener Eintrag**. In einem gespeicherten Host legt **In eigenen Eintrag umwandeln** beim Speichern den eigenen Eintrag des Namens an; die Wildcard bleibt bestehen. **In Wildcard umwandeln** löscht beim Speichern den eigenen Eintrag, den NPMpro angelegt hat, sodass die Wildcard wieder antwortet; ein übernommener Eintrag wird nie gelöscht und hat daher kein In Wildcard umwandeln. Hält ein Name bereits einen anderen Eintrag, übernimmt **In eigenen Eintrag umwandeln** ihn im selben Speichern und schreibt die Adresse dieses Servers. Hält der Name mehrere Werte oder einen CNAME, entfernen Sie diese zuerst beim Anbieter. **Rückgängig** nimmt eine Umwandlung vor dem Speichern zurück.
+
 Beim Anbieter ändert sich nichts, solange kein Name angehakt ist.
 
 ### Benutzerdefinierte Pfade

@@ -280,3 +280,39 @@ describe("host-dns.summary.count", () => {
 		assert.equal(text, "Reaches this instance: 2");
 	});
 });
+
+describe("the choice on the rows", () => {
+	it("puts choice and converting on each row and no tick for a wildcard entry", () => {
+		const covered = plan("a.example.com", { available: false, ownAllowed: true, coveredBy: "*.example.com" });
+		const rows = tabRows({
+			names: ["a.example.com", "b.example.com"],
+			plan: { names: [covered] },
+			records: [],
+			ticks: [
+				{ name: "a.example.com", mode: "wildcard" },
+				{ name: "b.example.com", mode: "own_record" },
+			],
+			rights: { ...rights, isNew: true },
+		});
+		assert.equal(rows[0].entry, undefined);
+		assert.equal(rows[0].converting, "wildcard");
+		assert.equal(rows[0].choice.kind, "pick");
+		assert.equal(rows[1].entry.mode, "own_record");
+		assert.equal(rows[1].choice, null);
+		const plain = tabRows({ names: ["c.example.com"], records: [], ticks: [], rights })[0];
+		assert.equal(plain.converting, null);
+	});
+	it("drops a created record whose entry goes back to the wildcard", () => {
+		const records = [{ name: "a.example.com", state: "ok", origin: "created" }];
+		assert.equal(dropsOnSave(records, [{ name: "a.example.com", mode: "wildcard" }]), true);
+		assert.equal(dropsOnSave(records, [{ name: "a.example.com" }]), false);
+	});
+	it("leaves the PR 3 payload without a mode key", () => {
+		let ticks = withTick([], "a.example.com");
+		ticks = withTick(ticks, "b.example.com");
+		ticks = withChange(ticks, { ...ticks[0], proxied: true, reachConfirmed: true });
+		ticks = withChange(ticks, { ...ticks[1], ipv6: true });
+		const body = wantedFromForm({ domainNames: ["a.example.com", "b.example.com"], npmproDnsRecords: ticks });
+		assert.equal(JSON.stringify(body).includes("mode"), false);
+	});
+});

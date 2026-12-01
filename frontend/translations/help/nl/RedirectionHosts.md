@@ -24,6 +24,10 @@ Gebruik **Dupliceren** in het menu van de host om een host naar een nieuw venste
 - **Rijmenu** (de drie puntjes): **Overnemen en bijwerken**, **Met rust laten** en **Opnieuw bij de provider verwijderen**, voor zover ze gelden voor het record van de naam.
 - **Namen die deze host niet meer heeft**: records van namen die uit de host zijn gehaald, met dezelfde acties.
 
+NPMpro controleert de namen van de host op de achtergrond na een opslag wanneer de host nieuw is, de namen zijn gewijzigd of de DNS-records zijn gewijzigd (een naam aangevinkt, uitgevinkt of omgezet); de lijst en dit tabblad tonen het resultaat zodra het klaar is. Elke andere opslag controleert niet opnieuw.
+
+Een naam die door een wildcard (bijvoorbeeld `*.example.com`) wordt gedekt, kan de wildcard gebruiken of een eigen record krijgen. Kies in een nieuwe host **Wildcard gebruiken** (de standaard: er wordt niets aangemaakt) of **Eigen record**. In een opgeslagen host maakt **Omzetten naar eigen record** bij het opslaan het eigen record van de naam aan; de wildcard blijft bestaan. **Omzetten naar wildcard** verwijdert bij het opslaan het eigen record dat NPMpro heeft aangemaakt, zodat de wildcard weer antwoordt; een overgenomen record wordt nooit verwijderd en heeft dus geen Omzetten naar wildcard. Als een naam al een ander record heeft, neemt **Omzetten naar eigen record** het in dezelfde opslag over en schrijft het het adres van deze server. Heeft de naam meerdere waarden of een CNAME, verwijder die dan eerst bij de provider. **Ongedaan maken** draait een omzetting terug vóór het opslaan.
+
 Er verandert niets bij de provider zolang geen naam is aangevinkt.
 
 ### TLS

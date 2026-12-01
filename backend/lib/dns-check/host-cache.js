@@ -1,6 +1,8 @@
 // The cache of the host check: in memory, per host and per scope (who asked: the provider read depends on the user's
 // rights), 30 s of reuse, 2000 entries at most (the oldest is dropped). It holds states, addresses, names and
-// scrubbed messages only. A host's entries go when the host changes; a restart loses them all.
+// scrubbed messages only. A host's entries go when its names change, when a DNS record job of the host ends (it
+// created, deleted, adopted or converted a record), or when it is enabled, disabled or deleted; a restart loses them
+// all.
 
 const REUSE_MS = 30_000;
 const MAX_ENTRIES = 2000;

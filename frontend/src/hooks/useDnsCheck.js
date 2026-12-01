@@ -16,6 +16,7 @@ import {
 	testDnsCredential,
 } from "src/api/backend";
 import { mergeChecks } from "src/modules/DnsCheck";
+import { createCheckAfterSave } from "src/modules/HostDnsAfterSave";
 import { createPoller } from "src/modules/HostDnsRecords";
 import { dnsRecordInvalidations, HOST_TYPES } from "src/modules/HostTypes";
 
@@ -86,6 +87,28 @@ const useHostDnsRecords = (type, hostId) => {
 	});
 };
 
+const afterSaveRunners = new WeakMap();
+
+// the check after a save: started by the host window, finished on the query client after the window closed
+const useCheckAfterSave = () => {
+	const queryClient = useQueryClient();
+	if (!afterSaveRunners.has(queryClient)) {
+		afterSaveRunners.set(
+			queryClient,
+			createCheckAfterSave({
+				getHost: (type, id) => HOST_GETTERS[type](id),
+				checkHosts: (hosts) => checkHostDns(hosts),
+				onChecked: (fresh) => queryClient.setQueryData(HOST_CHECKS_KEY, (cached) => mergeChecks(cached, fresh)),
+				onDone: (type, id) => {
+					for (const queryKey of dnsRecordInvalidations(type, id))
+						void queryClient.invalidateQueries({ queryKey });
+				},
+			}),
+		);
+	}
+	return afterSaveRunners.get(queryClient);
+};
+
 const PLAN_DELAY_MS = 600;
 
 // the plan of the names of a host window (what each can get at the provider and the public addresses): read when the host window's DNS tab is first opened
@@ -132,6 +155,7 @@ const useHostDnsRecordAction = (type, hostId) => {
 };
 
 export {
+	useCheckAfterSave,
 	useCheckHostDns,
 	useDeleteDnsChallenges,
 	useDnsChallenges,

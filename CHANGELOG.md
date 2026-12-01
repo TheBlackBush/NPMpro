@@ -85,6 +85,8 @@ below as its release notes.
   Try it as you or as a pasted token; it starts with a Getting started guide and follows the app's light or dark theme.
 - **nginx:** the DNS resolver nginx uses for upstream names is a setting (Settings, nginx, DNS resolver, or `NGINX_RESOLVER`, `NGINX_RESOLVER_HOSTS`, `NGINX_RESOLVER_IPV6`, `NGINX_RESOLVER_VALID`).
 - **Proxy hosts:** several servers per proxy host and custom location, in the form and through the API (`npmpro_servers`), with round robin, least connections, IP hash, hash or random two, per server weight, max fails, fail timeout, backup and down (shown as badges in the form), passive health only, and "+N" in the destination column.
+- **Hosts:** a name under a wildcard can use the wildcard or get its own record (Convert to own record, Convert to wildcard), and an existing record can be taken over in the same save.
+- **Hosts:** saving a new host, or a host whose names or DNS records changed (a name ticked, unticked or converted), checks its DNS in the background.
 
 ### Changed
 
@@ -109,6 +111,7 @@ below as its release notes.
   per CA.
 - **DNS credentials:** Test and Load domains in the credential window, also for a new credential (nothing is stored before Save); Add domains on the Domains tab opens the chosen credential's window.
 - **Hosts:** the DNS state and the Create record choice of each name are on their own DNS tab, with a one-line summary on Details.
+- **Hosts:** a host's DNS check result is kept when a save keeps its names and DNS records; the DNS tab shows addresses under the state.
 
 ### Security
 
