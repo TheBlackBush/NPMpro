@@ -11,6 +11,9 @@ const password = process.env.CHECK_PASSWORD;
 if (!password) throw new Error("CHECK_PASSWORD is not set");
 const STREAM_URL = `${base}/api/monitoring/logs/stream?source=error&history=1`;
 const DEADLINE_MS = 2000;
+// the longest any request may take before the check fails instead of hanging
+const REQUEST_MS = 10000;
+const STREAM_MS = 5000;
 
 // an answer with a JSON object or list, the other answers are kept as text
 const JSON_TEXT = /^[[{]/u;
@@ -24,6 +27,7 @@ async function call(method, path, body) {
 		method,
 		headers,
 		body: body === undefined ? undefined : JSON.stringify(body),
+		signal: AbortSignal.timeout(REQUEST_MS),
 	});
 	const text = await answer.text();
 	return { status: answer.status, text, json: JSON_TEXT.test(text) ? JSON.parse(text) : null, answer };
@@ -45,22 +49,28 @@ async function login() {
 	if (!cookie) throw new Error("login: no cookie");
 }
 
-// Opens the stream and reads until both marks have arrived or the deadline has passed. Returns the elapsed time of
-// each mark in milliseconds, null for one that did not arrive.
+// Opens the stream and reads until both marks have arrived. The deadline of DEADLINE_MS runs from the response
+// headers, the whole request ends after STREAM_MS. Returns the time of each mark in milliseconds since the headers,
+// null for one that did not arrive, and whether the stream ended before both arrived.
 async function openStream() {
 	const controller = new AbortController();
-	const started = performance.now();
-	const timer = setTimeout(() => controller.abort(), DEADLINE_MS);
-	const marks = { open: null, live: null };
+	const overall = setTimeout(() => controller.abort(), STREAM_MS);
+	const marks = { open: null, live: null, ended: false };
+	let deadline;
 	let text = "";
 	try {
 		const answer = await fetch(STREAM_URL, { headers: { cookie }, signal: controller.signal });
 		if (answer.status !== 200) throw new Error(`stream: ${answer.status} ${await answer.text()}`);
+		const started = performance.now();
+		deadline = setTimeout(() => controller.abort(), DEADLINE_MS);
 		const reader = answer.body.getReader();
 		const decoder = new TextDecoder();
 		while (marks.open === null || marks.live === null) {
 			const { done, value } = await reader.read();
-			if (done) break;
+			if (done) {
+				marks.ended = true;
+				break;
+			}
 			text += decoder.decode(value, { stream: true });
 			const elapsed = Math.round(performance.now() - started);
 			if (marks.open === null && text.includes(": open")) marks.open = elapsed;
@@ -69,7 +79,8 @@ async function openStream() {
 	} catch (error) {
 		if (error.name !== "AbortError") throw error;
 	} finally {
-		clearTimeout(timer);
+		clearTimeout(overall);
+		clearTimeout(deadline);
 		controller.abort();
 	}
 	return marks;
@@ -82,10 +93,18 @@ try {
 	if (!saved.write_log_files) await must("PUT", "/settings/runtime/logs", { write_log_files: true });
 	const marks = await openStream();
 	console.log(`stream: open after ${marks.open ?? "never"} ms, live event after ${marks.live ?? "never"} ms`);
-	if (marks.open === null)
-		failures.push(`no ": open" comment within ${DEADLINE_MS} ms (the proxy buffers the stream?)`);
-	if (marks.live === null) failures.push(`no "event: live" within ${DEADLINE_MS} ms (the proxy buffers the stream?)`);
-	const anonymous = await fetch(STREAM_URL, { headers: { connection: "close" } });
+	const missing = [marks.open === null && '": open"', marks.live === null && '"event: live"'].filter(Boolean);
+	if (missing.length > 0) {
+		failures.push(
+			marks.ended
+				? `the stream ended before ${missing.join(" and ")} arrived`
+				: `no ${missing.join(" and ")} within ${DEADLINE_MS} ms of the response headers (the proxy buffers the stream?)`,
+		);
+	}
+	const anonymous = await fetch(STREAM_URL, {
+		headers: { connection: "close" },
+		signal: AbortSignal.timeout(REQUEST_MS),
+	});
 	await anonymous.body?.cancel();
 	console.log(`stream without a cookie: ${anonymous.status}`);
 	if (anonymous.status !== 401) failures.push(`the stream without a cookie answered ${anonymous.status}, not 401`);
