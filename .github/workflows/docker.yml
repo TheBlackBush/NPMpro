@@ -137,6 +137,10 @@ jobs:
         env:
           NODE_TLS_REJECT_UNAUTHORIZED: "0"
         run: node .github/scripts/log-sample-check.js https://127.0.0.1:81
+      - name: Live Log Streams Through nginx
+        env:
+          NODE_TLS_REJECT_UNAUTHORIZED: "0"
+        run: node .github/scripts/live-log-check.js https://127.0.0.1:81
       - name: nginx Config Test
         run: docker exec npmpro nginx -t
       - name: Changed Certbot Files
