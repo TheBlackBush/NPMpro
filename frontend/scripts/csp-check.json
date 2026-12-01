@@ -498,6 +498,21 @@
 			]
 		},
 		{
+			"name": "host DNS tab convert",
+			"route": "/nginx/proxy",
+			"steps": [
+				{ "seedProxyHost": true },
+				{ "routeHostDns": "wildcard" },
+				{ "reload": true },
+				{ "click": "role=button[name='Edit flow-csp.example'] >> visible=true" },
+				{ "click": "[role=dialog] [role=tab][data-tab=dns]" },
+				{ "click": "[role=dialog] >> role=button[name='Convert to own record']" },
+				{ "waitFor": "[data-dns-will-create]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
 			"name": "access list window",
 			"route": "/access",
 			"steps": [
