@@ -188,10 +188,12 @@ describe("createLogHub", () => {
 		assert.deepEqual(res.chunks.slice(0, 2), OPENING);
 	});
 
-	it("sends the history lines without ids, then live", async () => {
+	it("sends the history lines without ids and with their fields, then live", async () => {
 		const { hub, spec } = setup();
 		const res = fakeRes();
-		hub.open(spec(res, { history: () => Promise.resolve(["h1", "h2"]) }));
+		hub.open(
+			spec(res, { history: () => Promise.resolve([{ raw: "h1" }, { raw: "h2", fields: { status: 200 } }]) }),
+		);
 		await settle();
 		const events = parse(res).filter((e) => e.event);
 		assert.deepEqual(
@@ -200,7 +202,7 @@ describe("createLogHub", () => {
 		);
 		assert.deepEqual(events[0].data, { raw: "h1", history: true });
 		assert.equal(events[0].id, undefined);
-		assert.deepEqual(events[1].data, { raw: "h2", history: true });
+		assert.deepEqual(events[1].data, { raw: "h2", fields: { status: 200 }, history: true });
 		assert.deepEqual(events[2].data, {});
 	});
 
@@ -237,7 +239,7 @@ describe("createLogHub", () => {
 		pool.push("fresh");
 		await settle();
 		assert.deepEqual(names(res), []);
-		finish(["old"]);
+		finish([{ raw: "old" }]);
 		await settle();
 		const events = parse(res).filter((e) => e.event);
 		assert.deepEqual(
@@ -252,7 +254,9 @@ describe("createLogHub", () => {
 		const pool = fakePool({ hold: true });
 		const { hub, spec } = setup({ pool });
 		const res = fakeRes();
-		hub.open(spec(res, { history: (end) => Promise.resolve(pool.file.slice(0, end.offset)) }));
+		hub.open(
+			spec(res, { history: (end) => Promise.resolve(pool.file.slice(0, end.offset).map((raw) => ({ raw }))) }),
+		);
 		await settle();
 		pool.push("early");
 		pool.release();
@@ -280,7 +284,7 @@ describe("createLogHub", () => {
 			spec(second, {
 				history: (end) => {
 					seen = end;
-					return Promise.resolve(pool.file.slice(0, end.offset));
+					return Promise.resolve(pool.file.slice(0, end.offset).map((raw) => ({ raw })));
 				},
 			}),
 		);
@@ -305,7 +309,7 @@ describe("createLogHub", () => {
 			spec(res, {
 				history: (end) => {
 					seen = end;
-					return Promise.resolve(pool.file.slice(0, end.offset));
+					return Promise.resolve(pool.file.slice(0, end.offset).map((raw) => ({ raw })));
 				},
 			}),
 		);
@@ -331,7 +335,7 @@ describe("createLogHub", () => {
 				lastEventId: first.id,
 				history: () => {
 					asked += 1;
-					return Promise.resolve(["x"]);
+					return Promise.resolve([{ raw: "x" }]);
 				},
 			}),
 		);
@@ -362,7 +366,7 @@ describe("createLogHub", () => {
 		hub.open(
 			spec(res, {
 				lastEventId: first.id,
-				filter: (e) => e.raw.startsWith("keep"),
+				filter: (e) => e.raw.startsWith("KEEP"),
 				transform: (raw) => ({ raw: raw.toUpperCase(), fields: { n: 1 } }),
 			}),
 		);
@@ -393,7 +397,7 @@ describe("createLogHub", () => {
 					lastEventId: make(ring),
 					history: () => {
 						asked += 1;
-						return Promise.resolve(["x"]);
+						return Promise.resolve([{ raw: "x" }]);
 					},
 				}),
 			);
@@ -441,7 +445,7 @@ describe("createLogHub", () => {
 		const res = fakeRes();
 		hub.open(
 			spec(res, {
-				filter: (e) => e.raw.includes("keep"),
+				filter: (e) => e.raw.includes("KEPT"),
 				transform: (raw) => ({ raw: raw.replace("keep", "KEPT"), fields: { x: 1 } }),
 			}),
 		);
@@ -451,6 +455,31 @@ describe("createLogHub", () => {
 		assert.deepEqual(
 			of(res, "line").map((e) => e.data),
 			[{ raw: "KEPT 2", fields: { x: 1 } }],
+		);
+	});
+
+	it("transforms each line once and filters the transformed entry", async () => {
+		const { hub, spec, pool } = setup();
+		const res = fakeRes();
+		let calls = 0;
+		hub.open(
+			spec(res, {
+				filter: (e) => e.fields?.keep === true,
+				transform: (raw) => {
+					calls += 1;
+					return { raw: raw.toUpperCase(), fields: { keep: !raw.startsWith("n") } };
+				},
+			}),
+		);
+		await settle();
+		pool.push(...Array.from({ length: 700 }, (_, i) => `${i < 100 ? "n" : "y"}${i}`));
+		await settle();
+		assert.equal(calls, 700);
+		assert.equal(of(res, "line").length, 500);
+		assert.equal(of(res, "line")[0].data.raw, "Y100");
+		assert.deepEqual(
+			of(res, "skipped").map((e) => e.data),
+			[{ count: 100 }],
 		);
 	});
 
@@ -823,7 +852,7 @@ describe("createLogHub", () => {
 				spec(res, {
 					history: () => {
 						asked += 1;
-						return Promise.resolve(["x"]);
+						return Promise.resolve([{ raw: "x" }]);
 					},
 				}),
 			);
@@ -856,7 +885,7 @@ describe("createLogHub", () => {
 			res.hangUp();
 			res.hangUp();
 			assert.equal(hub.count(), 0);
-			finish(["x"]);
+			finish([{ raw: "x" }]);
 			await settle();
 			assert.equal(pool.unsubscribed, 1);
 			assert.equal(res.chunks.length, before);
@@ -944,7 +973,7 @@ describe("createLogHub", () => {
 		pool.push("queued");
 		res.hangUp();
 		const before = res.chunks.length;
-		finish(["old"]);
+		finish([{ raw: "old" }]);
 		pool.push("later");
 		await settle();
 		assert.equal(res.chunks.length, before);
@@ -1033,7 +1062,7 @@ describe("createLogHub", () => {
 		it("writes state off after the opening bytes, does not subscribe and stays open", async () => {
 			const ctx = setup();
 			const res = fakeRes();
-			ctx.hub.open(ctx.spec(res, { off: "files-off", history: () => Promise.resolve(["h1"]) }));
+			ctx.hub.open(ctx.spec(res, { off: "files-off", history: () => Promise.resolve([{ raw: "h1" }]) }));
 			await settle();
 			assert.deepEqual(res.chunks.slice(0, 2), OPENING);
 			assert.deepEqual(
@@ -1053,7 +1082,7 @@ describe("createLogHub", () => {
 			ctx.hub.open(
 				ctx.spec(res, {
 					off: "files-off",
-					history: () => Promise.resolve(["h1"]),
+					history: () => Promise.resolve([{ raw: "h1" }]),
 					recheck: () => Promise.resolve(answers.shift()),
 				}),
 			);

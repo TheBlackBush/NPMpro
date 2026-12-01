@@ -27,10 +27,11 @@ const MAX_TIMEOUT = 2147483647;
  *
  * `spec` of `open`:
  * - `res`, `userId`, `source` (the pool's source name)
- * - `filter(entry)`: does a ring entry `{ id, seq, raw }` belong to this stream
- * - `transform(raw)`: `{ raw, fields? }` (redaction and parsing)
- * - `history`: `null`, or a function called with the reader's `{ inode, offset }` (or null) once the pool subscription resolved; it returns the already
- *   transformed raw lines, oldest first (not called with a `lastEventId`)
+ * - `transform(raw)`: `{ raw, fields? }` (redaction and parsing), called once per ring entry
+ * - `filter(line)`: does a transformed line `{ raw, fields? }` belong to this stream
+ * - `history`: `null`, or a function called with the reader's `{ inode, offset }` (or null) once the pool
+ *   subscription resolved; it returns the already transformed and filtered lines `{ raw, fields? }`, oldest first
+ *   (not called with a `lastEventId`)
  * - `lastEventId`: the browser's resume id; unknown, too old, malformed or from another epoch gives `gap`
  * - `off`: the reason (`files-off`, `tls-off`, `access-off`) when the source is not written at open: the stream writes
  *   `state off` and waits (no subscription, no history, no `live`), and the first re-check that reports the source
@@ -147,11 +148,18 @@ export const createLogHub = ({
 		write(stream, sseEvent("state", reason === undefined ? { state } : { state, reason }));
 	};
 
+	const lineData = ({ raw, fields }, history) => {
+		const data = fields === undefined ? { raw } : { raw, fields };
+		return history ? { ...data, history: true } : data;
+	};
+
+	// each entry is transformed once; the filter sees what would be written
 	const writeLines = (stream, entries) => {
 		const matched = [];
 		for (const entry of entries) {
-			if (stream.filter(entry)) {
-				matched.push(entry);
+			const line = stream.transform(entry.raw);
+			if (stream.filter(line)) {
+				matched.push({ line, id: entry.id });
 			}
 		}
 		if (stream.blocked) {
@@ -159,9 +167,8 @@ export const createLogHub = ({
 			return;
 		}
 		const shown = matched.slice(0, cfg.tickCap);
-		for (const entry of shown) {
-			const { raw, fields } = stream.transform(entry.raw);
-			write(stream, sseEvent("line", fields === undefined ? { raw } : { raw, fields }, entry.id));
+		for (const { line, id } of shown) {
+			write(stream, sseEvent("line", lineData(line, false), id));
 		}
 		if (matched.length > shown.length) {
 			write(stream, sseEvent("skipped", { count: matched.length - shown.length }));
@@ -290,8 +297,8 @@ export const createLogHub = ({
 			if (stream.closed) {
 				return;
 			}
-			for (const raw of lines) {
-				write(stream, sseEvent("line", { raw, history: true }));
+			for (const line of lines) {
+				write(stream, sseEvent("line", lineData(line, true)));
 			}
 			write(stream, sseEvent("live", {}));
 		} else {
