@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { cleanLine, LINE_MAX } from "../lib/logs/clean.js";
+import { cleanLine, cutLine, LINE_MAX } from "../lib/logs/clean.js";
 
 const SPLIT_MARK = /[\uD800-\uDBFF] \[cut\]$/u;
 
@@ -36,4 +36,13 @@ it("strips DEL", () => {
 it("a line already cut by the redaction keeps its marker once", () => {
 	const once = cleanLine(`${"a".repeat(LINE_MAX)} [cut]`);
 	assert.equal(once, `${"a".repeat(LINE_MAX)} [cut]`);
+});
+
+it("cutting a cut line changes nothing, also when the cut stopped before a surrogate pair", () => {
+	for (const text of [`${"a".repeat(LINE_MAX - 1)}😀b`, "a".repeat(LINE_MAX + 50), `${"a".repeat(LINE_MAX)} [cut]`]) {
+		const once = cutLine(text);
+		assert.equal(cutLine(once), once);
+		assert.equal(cleanLine(once), once);
+	}
+	assert.equal(cutLine(`${"a".repeat(LINE_MAX - 1)}😀b`), `${"a".repeat(LINE_MAX - 1)} [cut]`);
 });
