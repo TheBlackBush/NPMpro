@@ -5,7 +5,8 @@ import {
 	DomainNamesField,
 	FormSection,
 	ForwardFields,
-	HostDnsCard,
+	HostDnsSummary,
+	HostDnsTab,
 	LocationsFields,
 	ModalTabs,
 	NginxConfigField,
@@ -88,7 +89,9 @@ function ProxyHostFields({ isAdmin, hostId }) {
 				<ReadOnlyFields>
 					<DomainNamesField {...domainNamesOptions({ certificateId, npmproDnsChallenge })} />
 				</ReadOnlyFields>
-				<HostDnsCard type="proxy" hostId={hostId} onKeepUpdated={showDdnsRecordModal} />
+				<div className="mb-3">
+					<HostDnsSummary type="proxy" hostId={hostId} />
+				</div>
 				<ReadOnlyFields>
 					<TextField
 						name="npmproDescription"
@@ -112,6 +115,9 @@ function ProxyHostFields({ isAdmin, hostId }) {
 						/>
 					</FormSection>
 				</ReadOnlyFields>
+			</TabPane>
+			<TabPane id="dns" selfReadOnly>
+				<HostDnsTab type="proxy" hostId={hostId} onKeepUpdated={showDdnsRecordModal} />
 			</TabPane>
 			<TabPane id="locations" selfReadOnly>
 				<LocationsFields />

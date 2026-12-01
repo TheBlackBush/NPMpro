@@ -31,19 +31,28 @@ export function hostOfRecord(record) {
 
 /**
  * The menu items of a row, in order. A manual row keeps the whole menu; a managed row has no Edit (the window opens
- * view-only), Disable or Delete; an orphan adds the two ways out.
+ * view-only), Disable or Delete; an orphan adds the two ways out, and so does a manual row kept by a failed delete.
  *
  * @param   {Object} record  a record of the list (camelCase)
  * @param   {{ canManage: boolean }} rights  canManage: the user may edit this kind of record (Certificates manage; a
  *          custom record only for administrators)
- * @returns {string[]}  keys: edit, open-host, update-now, history, toggle, remove-at-provider, forget, delete
+ * @returns {string[]}  keys: edit, open-host, update-now, history, toggle, remove-at-provider, forget, delete,
+ *          delete-retry, delete-row-only
  */
 export function rowActionKeys(record, { canManage }) {
 	if (!isManagedRecord(record)) {
 		const keys = ["edit"];
 		if (canManage && record.enabled) keys.push("update-now");
 		keys.push("history");
-		if (canManage) keys.push("toggle", "delete");
+		if (!canManage) return keys;
+		keys.push("toggle");
+		// a row kept by a failed delete at the provider: delete there again (not for another value there), or only here
+		if (!record.enabled && record.deleteFailed) {
+			if (record.deleteFailed !== "changed") keys.push("delete-retry");
+			keys.push("delete-row-only");
+		} else {
+			keys.push("delete");
+		}
 		return keys;
 	}
 	const keys = ["edit"];

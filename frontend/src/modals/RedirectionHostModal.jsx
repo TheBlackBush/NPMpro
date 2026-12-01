@@ -3,7 +3,8 @@ import {
 	DirectoryField,
 	DomainNamesField,
 	FormSection,
-	HostDnsCard,
+	HostDnsSummary,
+	HostDnsTab,
 	ModalTabs,
 	NginxConfigField,
 	ReadOnlyFields,
@@ -43,7 +44,9 @@ function RedirectionHostFields({ hostId }) {
 				<ReadOnlyFields>
 					<DomainNamesField {...domainNamesOptions({ certificateId, npmproDnsChallenge })} />
 				</ReadOnlyFields>
-				<HostDnsCard type="redirection" hostId={hostId} />
+				<div className="mb-3">
+					<HostDnsSummary type="redirection" hostId={hostId} />
+				</div>
 				<ReadOnlyFields>
 					<TextField
 						name="npmproDescription"
@@ -92,6 +95,9 @@ function RedirectionHostFields({ hostId }) {
 						</SwitchList>
 					</FormSection>
 				</ReadOnlyFields>
+			</TabPane>
+			<TabPane id="dns" selfReadOnly>
+				<HostDnsTab type="redirection" hostId={hostId} />
 			</TabPane>
 			<TabPane id="tls">
 				<SSLCertificateField label="ssl-certificate" allowNew />

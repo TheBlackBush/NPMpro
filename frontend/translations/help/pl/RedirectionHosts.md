@@ -15,6 +15,17 @@ Użyj **Klonuj** w menu hosta, aby skopiować host do nowego okna dodawania. Kop
 - **Tagi**: do 10 etykiet, na przykład „Produkcja” lub „domowe laboratorium”. Wpisz tag i naciśnij Enter; podpowiadane są tagi już użyte przy dowolnym hoście. Kliknij tag na liście, aby pokazać tylko hosty z tym tagiem.
 - **Zachowaj ścieżkę** (domyślnie wyłączone): dodaje do celu oryginalną ścieżkę i zapytanie. Po włączeniu `old.example/a?b=1` trafia na `new.example/a?b=1`. Bez tego każdy odwiedzający ląduje na początku celu.
 
+### DNS
+
+- **Na karcie Szczegóły**: wiersz **DNS** podsumowuje nazwy: ile trafia do tej instancji, wskazuje gdzie indziej lub nie ma adresu oraz ile jeszcze nie sprawdzono. **Otwórz kartę DNS** przechodzi do tej karty.
+- **Karta DNS**: jeden wiersz na nazwę domeny z jej stanem (ikona i słowo) oraz, jeśli host ma taki rekord, rekordem, który NPMpro dla niej utrzymuje. Nowy host trzeba najpierw zapisać, zanim jego nazwy będzie można sprawdzić.
+- **Sprawdź ponownie**: ponownie odczytuje DNS nazw i pokazuje, kiedy ostatnio je sprawdzono. Sprawdzanie tylko odczytuje; niczego nie zmienia.
+- **Utwórz rekord**: użytkownicy, którzy mogą zarządzać rekordami DNS, mogą zaznaczyć nazwę. Zapis tworzy wtedy jej rekord u dostawcy DNS, a wiersz podaje, co zostanie utworzone. Jeśli NPMpro nie może potwierdzić, że ten serwer odpowiada, Ty potwierdzasz, że porty 80 i 443 do niego docierają.
+- **Menu wiersza** (trzy kropki): **Przejmij i aktualizuj**, **Zostaw bez zmian** i **Usuń ponownie u dostawcy**, zależnie od tego, co dotyczy rekordu nazwy.
+- **Nazwy, których ten host już nie ma**: rekordy nazw usuniętych z hosta, z tymi samymi akcjami.
+
+U dostawcy nic się nie zmienia, dopóki nie zaznaczysz żadnej nazwy.
+
 ### TLS
 
 - **Certyfikat TLS**: Brak, Poproś o nowy certyfikat lub istniejący. Poniższe opcje wymagają certyfikatu.

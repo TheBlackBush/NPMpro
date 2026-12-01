@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFormState } from "react-hook-form";
 import { Badge } from "src/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "src/components/ui/tabs";
@@ -8,6 +8,46 @@ import { tabErrorCounts } from "src/modules/ModalTabs";
 import { useFormTabs, useReadOnly } from "./HookForm";
 
 const NO_ENTRIES = {};
+
+// the controls a link to another tab may focus: enabled ones only (focus() on a disabled control does nothing)
+const FOCUSABLE =
+	"input:not(:disabled), button:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])";
+
+const ActiveTabContext = createContext(null);
+
+/**
+ * The id of the open tab of the enclosing ModalTabs
+ *
+ * @returns {string|null}  null outside a ModalTabs
+ */
+function useActiveTab() {
+	return useContext(ActiveTabContext);
+}
+
+/**
+ * Opens a tab of the form and puts the focus on its first focusable element (a link to another tab), else on the pane itself; a no-op outside
+ * a HookForm with ModalTabs or for a tab that cannot be opened
+ *
+ * @returns {(id: string) => void}
+ */
+function useOpenTab() {
+	const registry = useFormTabs();
+	return (id) =>
+		registry?.current?.open(id, () => {
+			const pane = document.querySelector(`[role="tabpanel"][id$="-content-${id}"]`);
+			const target = pane?.querySelector(FOCUSABLE);
+			if (target) target.focus();
+			else if (pane) {
+				// nothing in the pane can take the focus (a disabled control only): the pane itself, so it never drops to the
+				// body. Radix renders the pane with tabindex 0, which stays; a pane without one gets -1 until it loses the focus
+				if (!pane.hasAttribute("tabindex")) {
+					pane.tabIndex = -1;
+					pane.addEventListener("blur", () => pane.removeAttribute("tabindex"), { once: true });
+				}
+				pane.focus();
+			}
+		});
+}
 
 /**
  * The count of a tab's errors; screen readers read it as the tab's description (ErrorDescription), so it is hidden
@@ -115,38 +155,40 @@ function ModalTabs({ tabs, markers = NO_ENTRIES, disabled = NO_ENTRIES, children
 	}, [registry, tabs]);
 
 	return (
-		<Tabs value={active} onValueChange={setActive} className="mb-3 gap-3">
-			<TabsList
-				ref={listRef}
-				variant="line"
-				// shadcn sets the row to h-8 for horizontal tabs (a group variant that outranks a plain h-auto); the
-				// tabs are h-9, so the scrolling row clipped their active underline
-				className={cn(
-					"h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b p-0 group-data-[orientation=horizontal]/tabs:h-auto",
-					// a fade (a mask) at the edge that has more tabs behind it
-					more.end && !more.start && "mask-r-from-85%",
-					more.start && !more.end && "mask-l-from-85%",
-					more.start && more.end && "mask-x-from-85%",
-				)}
-			>
-				{tabs.map((tab) => (
-					<TabsTrigger
-						key={tab.id}
-						value={tab.id}
-						data-tab={tab.id}
-						disabled={Boolean(disabled[tab.id])}
-						aria-describedby={counts[tab.id] > 0 ? errorIds.of(tab.id) : undefined}
-						className="h-9 flex-none rounded-none px-3 after:bottom-0! after:h-0.5 after:bg-primary"
-					>
-						<T id={tab.labelId} />
-						{markers[tab.id]}
-						<ErrorBadge count={counts[tab.id]} />
-						<ErrorDescription id={errorIds.of(tab.id)} count={counts[tab.id]} />
-					</TabsTrigger>
-				))}
-			</TabsList>
-			{children}
-		</Tabs>
+		<ActiveTabContext value={active}>
+			<Tabs value={active} onValueChange={setActive} className="mb-3 gap-3">
+				<TabsList
+					ref={listRef}
+					variant="line"
+					// shadcn sets the row to h-8 for horizontal tabs (a group variant that outranks a plain h-auto); the
+					// tabs are h-9, so the scrolling row clipped their active underline
+					className={cn(
+						"h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b p-0 group-data-[orientation=horizontal]/tabs:h-auto",
+						// a fade (a mask) at the edge that has more tabs behind it
+						more.end && !more.start && "mask-r-from-85%",
+						more.start && !more.end && "mask-l-from-85%",
+						more.start && more.end && "mask-x-from-85%",
+					)}
+				>
+					{tabs.map((tab) => (
+						<TabsTrigger
+							key={tab.id}
+							value={tab.id}
+							data-tab={tab.id}
+							disabled={Boolean(disabled[tab.id])}
+							aria-describedby={counts[tab.id] > 0 ? errorIds.of(tab.id) : undefined}
+							className="h-9 flex-none rounded-none px-3 after:bottom-0! after:h-0.5 after:bg-primary"
+						>
+							<T id={tab.labelId} />
+							{markers[tab.id]}
+							<ErrorBadge count={counts[tab.id]} />
+							<ErrorDescription id={errorIds.of(tab.id)} count={counts[tab.id]} />
+						</TabsTrigger>
+					))}
+				</TabsList>
+				{children}
+			</Tabs>
+		</ActiveTabContext>
 	);
 }
 
@@ -186,4 +228,4 @@ function ReadOnlyFields({ children }) {
 	return useReadOnly() ? <fieldset disabled>{children}</fieldset> : children;
 }
 
-export { ModalTabs, ReadOnlyFields, TabPane };
+export { ModalTabs, ReadOnlyFields, TabPane, useActiveTab, useOpenTab };

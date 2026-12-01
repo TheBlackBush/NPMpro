@@ -111,7 +111,9 @@
 					"test-sent",
 					"password-reset",
 					"invitation-accepted",
-					"mail-failed"
+					"mail-failed",
+					"delete-failed",
+					"orphaned"
 				]
 			}
 		},

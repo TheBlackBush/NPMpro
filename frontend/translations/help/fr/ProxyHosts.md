@@ -25,6 +25,17 @@ Utilisez **Dupliquer** dans le menu de l'hôte pour copier un hôte dans une nou
 
 Les websockets sont toujours activés.
 
+### DNS
+
+- **Sur l'onglet Détails** : une ligne **DNS** résume les noms : combien atteignent cette instance, pointent ailleurs ou n'ont aucune adresse, et combien ne sont pas encore vérifiés. **Ouvrir l'onglet DNS** mène à l'onglet.
+- **Onglet DNS** : une ligne par nom de domaine avec son état (une icône et un mot) et, si l'hôte en a un, l'enregistrement que NPMpro tient pour lui. Un nouvel hôte doit d'abord être enregistré avant que ses noms puissent être vérifiés.
+- **Vérifier à nouveau** : relit le DNS des noms et indique quand ils ont été vérifiés pour la dernière fois. La vérification ne fait que lire; elle ne change rien.
+- **Créer l'enregistrement** : les utilisateurs autorisés à gérer les enregistrements DNS peuvent cocher un nom. Enregistrer crée alors son enregistrement chez le fournisseur DNS, et la ligne dit ce qui sera créé. Si NPMpro ne peut pas confirmer que ce serveur répond, vous confirmez que les ports 80 et 443 l'atteignent.
+- **Menu de la ligne** (les trois points) : **Tenir à jour** (ouvre la fenêtre de l'enregistrement DNS dynamique pour le nom), **Reprendre et mettre à jour**, **Ne pas toucher** et **Supprimer de nouveau chez le fournisseur**, selon ce qui s'applique à l'enregistrement du nom.
+- **Noms que cet hôte n'a plus** : enregistrements de noms retirés de l'hôte, avec les mêmes actions.
+
+Rien ne change chez le fournisseur tant qu'aucun nom n'est coché.
+
 ### Emplacements personnalisés
 
 Un emplacement envoie un chemin de l'hôte (par exemple `/api/`) vers un autre service. Chacun a **Activé**, un chemin avec un type de correspondance facultatif (`=`, `~`, `~*`, `^~` ou `@`), son propre schéma, hôte, port, options, Auth Request et listes d'accès. Sa liste d'accès peut être **Globale**, ce qui utilise les listes de l'hôte. Il n'hérite pas de l'Auth Request de l'hôte. Ajoutez une barre oblique finale à un chemin, sauf si vous voulez une correspondance par préfixe. Les administrateurs peuvent ajouter une configuration nginx propre à chaque emplacement avec le bouton en forme d'engrenage.

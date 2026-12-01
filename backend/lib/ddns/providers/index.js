@@ -100,6 +100,7 @@ const PROVIDER_LIST = Object.freeze(
 			wildcards: provider.wildcards,
 			aliases: provider.aliases === true,
 			zoneless: provider.zoneless === true,
+			removes: typeof provider.remove === "function" && provider.zoneless !== true,
 			preset: provider.preset === true,
 			zone: provider.zone ?? null,
 			apex: provider.apex !== false,

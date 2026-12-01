@@ -1,13 +1,13 @@
 import { Activity } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { useController, useFormContext, useFormState, useWatch } from "react-hook-form";
+import { useRef, useState } from "react";
+import { useController, useFormContext, useWatch } from "react-hook-form";
 import {
 	ApiErrorContent,
 	AppModal,
 	Button,
 	Combobox,
 	DnsCredentialValuesFields,
-	DnsDomainNamesField,
+	DnsDomainPickList,
 	ErrorAlert,
 	FormField,
 	FormSubmit,
@@ -27,21 +27,22 @@ import {
 	useDnsDomains,
 	useDnsProviders,
 	useSetDnsCredential,
-	useTestDnsCredential,
+	useTestDnsCredentialValues,
 	useUnsavedChangesGuard,
 	useUser,
 } from "src/hooks";
 import { cn } from "src/lib/utils";
-import { intl, T } from "src/locale";
+import { formatDateTime, intl, T } from "src/locale";
 import { credentialFieldValues, dnsCredentialValidate } from "src/modules/CertificateForms";
 import { testAvailability, testStateOf } from "src/modules/DnsCheck";
+import { defaultGroup, keepFetched, toPayload, valuesBody, valuesSignature } from "src/modules/DnsCredentialForms";
 import { dnsDomainNamesRule, takenNames } from "src/modules/DnsDomainForms";
 import EasyModal from "src/modules/easyModal";
 import { windowTitleId } from "src/modules/HostForms";
 import { CERTIFICATES, MANAGE } from "src/modules/Permissions";
 import { sectionAccent } from "src/modules/SectionAccents";
 import { validations } from "src/modules/Validations";
-import { showApiError, showObjectSuccess } from "src/notifications";
+import { showObjectSuccess } from "src/notifications";
 import { sectionIcon } from "src/shell/useNavItems";
 
 // DNS credentials has no menu link of its own: the certificates icon in the DNS credentials accent
@@ -50,30 +51,6 @@ const Icon = sectionIcon("certificates");
 
 const showDnsCredentialModal = (id, options = {}) => {
 	EasyModal.show(DnsCredentialModal, { id, ...options });
-};
-
-const defaultGroup = (provider, credential) => {
-	if (!provider?.oneOf?.length) {
-		return "";
-	}
-	const saved = (credential?.fields ?? []).find((f) => f.isSet || f.value);
-	const group = provider.fields?.find((f) => f.key === saved?.key)?.group;
-	return group || provider.oneOf[0];
-};
-
-const toPayload = (values, id, provider) => {
-	const base = {
-		id: id === "new" ? undefined : id,
-		name: values.name,
-		provider: values.provider,
-		domains: values.domains,
-	};
-	if (!provider?.fields || values.useIni) return { ...base, ini: values.ini };
-	const activeGroup = provider.oneOf ? values.oneOfGroup : null;
-	const fields = provider.fields
-		.filter((field) => !field.group || field.group === activeGroup)
-		.map((field) => ({ key: field.key, value: values.fieldValues[field.key] ?? "" }));
-	return { ...base, fields };
 };
 
 const DOMAIN_EXPAND = ["credential"];
@@ -149,23 +126,26 @@ function CredentialValues({ providers, data }) {
 	);
 }
 
-// the Test button of a saved credential: one read through the saved values, the result as a line under the button
-function TestCredential({ id, supported }) {
-	const { isDirty } = useFormState();
-	const { mutateAsync, isPending } = useTestDnsCredential();
-	const [answer, setAnswer] = useState(null);
+// the Test button: one read through the values in the window (nothing stored), the result as a line beside it;
+// savedSignature: the signature of the saved credential's values, null for a new one
+function TestCredential({ id, providers, savedSignature }) {
+	const { getValues, trigger } = useFormContext();
+	const values = useWatch();
+	const { mutateAsync, isPending } = useTestDnsCredentialValues();
+	// each outcome keeps the signature of the values it belongs to: another value, no longer shown
+	const [result, setResult] = useState(null);
 	const [failure, setFailure] = useState(null);
-	const { disabled, reasonId } = testAvailability({ supported, dirty: isDirty });
-	const shown = testStateOf(answer);
+	const available = testAvailability({
+		supported: providers.find((p) => p.id === values.provider)?.listsDomains === true,
+	});
+	const signature = valuesSignature(values);
+	const shown = result?.signature === signature ? result : null;
+	const failed = failure?.signature === signature ? failure.node : null;
+	const state = testStateOf(shown?.answer);
 	const running = useRef(false);
 
-	// a changed form: the result no longer describes what is shown
-	useEffect(() => {
-		if (isDirty) {
-			setAnswer(null);
-			setFailure(null);
-		}
-	}, [isDirty]);
+	// no provider chosen yet: nothing to test
+	if (!values.provider) return null;
 
 	const run = async () => {
 		// the button keeps focus while a test runs, so a second click is refused here
@@ -173,11 +153,25 @@ function TestCredential({ id, supported }) {
 		running.current = true;
 		setFailure(null);
 		try {
-			setAnswer(await mutateAsync(id));
-		} catch (err) {
-			setAnswer(null);
-			setFailure(<ApiErrorContent error={err} />);
-			showApiError(err);
+			// an empty required field shows on the form and nothing is sent
+			if (!(await trigger(["provider", "fieldValues", "ini"]))) return;
+			const sent = getValues();
+			const sentSignature = valuesSignature(sent);
+			try {
+				const answer = await mutateAsync(
+					valuesBody(
+						sent,
+						id,
+						providers.find((p) => p.id === sent.provider),
+						{ domains: true },
+					),
+				);
+				setResult({ answer, signature: sentSignature, at: new Date().toISOString() });
+			} catch (err) {
+				// shown once, beside the button (as a failed Load domains is)
+				setResult(null);
+				setFailure({ signature: sentSignature, node: <ApiErrorContent error={err} /> });
+			}
 		} finally {
 			running.current = false;
 		}
@@ -190,158 +184,191 @@ function TestCredential({ id, supported }) {
 					variant="outline"
 					size="sm"
 					onClick={run}
-					disabled={disabled}
+					disabled={available.disabled}
 					aria-busy={isPending}
-					aria-describedby={reasonId ? "dnsCredentialTestNote" : undefined}
+					aria-describedby={available.reasonId ? "dnsCredentialTestNote" : undefined}
 				>
 					<Activity aria-hidden="true" />
 					<T id="dns-credentials.test" />
 				</Button>
-				{reasonId ? (
+				{available.reasonId ? (
 					<span id="dnsCredentialTestNote" className="text-sm text-muted-foreground">
-						<T id={reasonId} />
+						<T id={available.reasonId} />
 					</span>
 				) : null}
 			</div>
-			{/* the result is announced where it appears */}
-			<div role="status" aria-live="polite" className="mt-2 text-sm">
-				{shown ? (
-					<div className="flex flex-col items-start gap-1">
-						<StatusBadge tone={shown.tone} className="whitespace-normal text-start">
-							<T id={shown.messageId} data={shown.values} />
+			{/* the result and its detail are announced together, where they appear */}
+			<div
+				role="status"
+				aria-live="polite"
+				className="mt-2 empty:mt-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+			>
+				{state ? (
+					<>
+						<StatusBadge tone={state.tone} className="whitespace-normal text-start">
+							<T id={state.messageId} data={state.values} />
 						</StatusBadge>
-						{shown.detail ? (
-							<span className="wrap-anywhere text-muted-foreground">{shown.detail}</span>
+						<span className="text-muted-foreground">
+							<T
+								id={
+									shown.signature === savedSignature
+										? "dns-credentials.test.tested"
+										: "dns-credentials.test.tested-unsaved"
+								}
+								data={{ time: formatDateTime(shown.at) }}
+							/>
+						</span>
+						{state.detail ? (
+							<span className="wrap-anywhere basis-full text-muted-foreground">{state.detail}</span>
 						) : null}
-					</div>
+					</>
 				) : null}
-				{failure ? <span className="text-destructive">{failure}</span> : null}
+				{failed ? <span className="text-destructive">{failed}</span> : null}
 			</div>
 		</div>
 	);
 }
 
-const DnsCredentialModal = EasyModal.create(({ id, provider: presetProvider, onSaved, visible, remove }) => {
-	const { dirtyRef, close } = useUnsavedChangesGuard(remove);
-	// a user who may only view the section gets a View window
-	const readOnly = !useCanManage(CERTIFICATES);
-	const { data, isPending, error } = useDnsCredential(id);
-	const { data: providers, isPending: providersPending } = useDnsProviders();
-	const { mutateAsync: setDnsCredential } = useSetDnsCredential();
-	const { data: me } = useUser("me");
-	// fresh on every open: the duplicate marks must not name a domain that went with a deleted credential
-	const { data: allDomains } = useDnsDomains(DOMAIN_EXPAND, { refetchOnMount: "always" });
-	const [errorMsg, setErrorMsg] = useState(null);
+const DnsCredentialModal = EasyModal.create(
+	({ id, provider: presetProvider, onSaved, openDomains = false, visible, remove }) => {
+		const { dirtyRef, close } = useUnsavedChangesGuard(remove);
+		// a user who may only view the section gets a View window
+		const readOnly = !useCanManage(CERTIFICATES);
+		const { data, isPending, error } = useDnsCredential(id);
+		const { data: providers, isPending: providersPending } = useDnsProviders();
+		const { mutateAsync: setDnsCredential } = useSetDnsCredential();
+		const { data: me } = useUser("me");
+		// fresh on every open: the duplicate marks must not name a domain that went with a deleted credential
+		const { data: allDomains } = useDnsDomains(DOMAIN_EXPAND, { refetchOnMount: "always" });
+		const [errorMsg, setErrorMsg] = useState(null);
+		// the names picked from the provider's list: the save sends them as fetched
+		const fetchedRef = useRef(new Set());
 
-	const isNew = id === "new";
-	// deprecated providers are not offered for new credentials, only kept for the one that already uses them
-	const options = providers
-		?.filter((p) => !p.deprecated || p.id === data?.provider)
-		.map((p) => ({ value: p.id, label: p.name }));
+		const isNew = id === "new";
+		// deprecated providers are not offered for new credentials, only kept for the one that already uses them
+		const options = providers
+			?.filter((p) => !p.deprecated || p.id === data?.provider)
+			.map((p) => ({ value: p.id, label: p.name }));
 
-	const initialValuesFor = (credential) => {
-		const providerId = credential.provider || presetProvider || "";
-		const provider = providers?.find((p) => p.id === providerId);
-		return {
-			name: credential.name ?? "",
-			provider: providerId,
-			useIni: !provider?.fields || Boolean(credential.iniSet),
-			fieldValues: credentialFieldValues(provider, credential),
-			ini: "",
-			oneOfGroup: defaultGroup(provider, credential),
-			domains: credential.domains ?? [],
+		const initialValuesFor = (credential) => {
+			const providerId = credential.provider || presetProvider || "";
+			const provider = providers?.find((p) => p.id === providerId);
+			return {
+				name: credential.name ?? "",
+				provider: providerId,
+				useIni: !provider?.fields || Boolean(credential.iniSet),
+				fieldValues: credentialFieldValues(provider, credential),
+				ini: "",
+				oneOfGroup: defaultGroup(provider, credential),
+				domains: credential.domains ?? [],
+			};
 		};
-	};
 
-	const ready = data && providers;
-	const methods = useAppForm({
-		defaultValues: emptyCredential,
-		values: ready ? initialValuesFor(data) : undefined,
-		validate: (values) => {
-			const errors = dnsCredentialValidate(validations, { providers: providers ?? [], credential: data })(values);
-			const taken = takenNames(values.domains, {
-				credentialId: isNew ? null : id,
-				ownerUserId: isNew ? me?.id : data?.ownerUserId,
-				domains: allDomains,
-			});
-			const domains = dnsDomainNamesRule(validations, taken, data?.domains)(values.domains);
-			return domains ? { ...errors, domains } : errors;
-		},
-	});
-	const { isSubmitting } = methods.formState;
+		const ready = data && providers;
+		const methods = useAppForm({
+			defaultValues: emptyCredential,
+			values: ready ? initialValuesFor(data) : undefined,
+			validate: (values) => {
+				const errors = dnsCredentialValidate(validations, { providers: providers ?? [], credential: data })(
+					values,
+				);
+				const taken = takenNames(values.domains, {
+					credentialId: isNew ? null : id,
+					ownerUserId: isNew ? me?.id : data?.ownerUserId,
+					domains: allDomains,
+				});
+				const domains = dnsDomainNamesRule(validations, taken, data?.domains)(values.domains);
+				return domains ? { ...errors, domains } : errors;
+			},
+		});
+		const { isSubmitting } = methods.formState;
 
-	const onSubmit = async (values) => {
-		setErrorMsg(null);
-		const provider = providers?.find((p) => p.id === values.provider);
-		try {
-			const row = await setDnsCredential(toPayload(values, id, provider));
-			onSaved?.(row);
-			showObjectSuccess("dns-credential", "saved");
-			remove();
-		} catch (err) {
-			setErrorMsg(<ApiErrorContent error={err} />);
-		}
-	};
+		const onSubmit = async (values) => {
+			setErrorMsg(null);
+			const provider = providers?.find((p) => p.id === values.provider);
+			try {
+				const row = await setDnsCredential(
+					toPayload(values, id, provider, keepFetched(fetchedRef.current, values.domains)),
+				);
+				onSaved?.(row);
+				showObjectSuccess("dns-credential", "saved");
+				remove();
+			} catch (err) {
+				setErrorMsg(<ApiErrorContent error={err} />);
+			}
+		};
 
-	const locked = !isNew && (data?.certificates?.length ?? 0) > 0;
+		const locked = !isNew && (data?.certificates?.length ?? 0) > 0;
 
-	return (
-		<AppModal show={visible} onHide={isSubmitting ? undefined : close} backdrop="static">
-			{error && <ErrorAlert error={error} className="m-3" />}
-			{(isPending || providersPending) && <Loading noLogo />}
-			{ready && (
-				<HookForm readOnly={readOnly} methods={methods} onSubmit={onSubmit}>
-					<DirtyTracker dirtyRef={dirtyRef} />
-					<AppModal.Header closeButton={!isSubmitting}>
-						<AppModal.Title className="flex items-center gap-2">
-							{Icon ? <Icon className={cn("size-5 shrink-0", accent.text)} aria-hidden="true" /> : null}
-							<T id={windowTitleId({ editing: !isNew, readOnly })} tData={{ object: "dns-credential" }} />
-						</AppModal.Title>
-					</AppModal.Header>
-					<AppModal.Body>
-						<ErrorAlert onClose={() => setErrorMsg(null)}>{errorMsg}</ErrorAlert>
-						{data.decryptError ? (
-							<NoticeAlert>
-								<T id="dns-credentials.decrypt-error" />
-							</NoticeAlert>
-						) : null}
-						{/* a View window: the fields sit in a disabled fieldset */}
-						<fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
-							<TextField
-								name="name"
-								id="dnsCredentialName"
-								label={<T id="dns-credentials.name" />}
-								autoComplete="off"
-								required
-							/>
-							<ProviderSelect providers={providers} options={options} locked={locked} />
-							<CredentialValues providers={providers} data={data} />
-							<DnsDomainNamesField
-								credentialId={isNew ? null : id}
-								ownerUserId={isNew ? me?.id : data.ownerUserId}
-							/>
-						</fieldset>
-						{isNew || readOnly ? null : (
-							<TestCredential
-								id={id}
-								supported={providers.find((p) => p.id === data.provider)?.listsDomains === true}
-							/>
-						)}
-					</AppModal.Body>
-					<AppModal.Footer>
-						<Button variant="ghost" onClick={close} disabled={isSubmitting}>
-							<T id={readOnly ? "action.close" : "cancel"} />
-						</Button>
-						<HasPermission section={CERTIFICATES} permission={MANAGE} hideError>
-							<FormSubmit edit={!isNew} isLoading={isSubmitting} disabled={isSubmitting}>
-								<T id="save" />
-							</FormSubmit>
-						</HasPermission>
-					</AppModal.Footer>
-				</HookForm>
-			)}
-		</AppModal>
-	);
-});
+		return (
+			<AppModal show={visible} onHide={isSubmitting ? undefined : close} backdrop="static">
+				{error && <ErrorAlert error={error} className="m-3" />}
+				{(isPending || providersPending) && <Loading noLogo />}
+				{ready && (
+					<HookForm readOnly={readOnly} methods={methods} onSubmit={onSubmit}>
+						<DirtyTracker dirtyRef={dirtyRef} />
+						<AppModal.Header closeButton={!isSubmitting}>
+							<AppModal.Title className="flex items-center gap-2">
+								{Icon ? (
+									<Icon className={cn("size-5 shrink-0", accent.text)} aria-hidden="true" />
+								) : null}
+								<T
+									id={windowTitleId({ editing: !isNew, readOnly })}
+									tData={{ object: "dns-credential" }}
+								/>
+							</AppModal.Title>
+						</AppModal.Header>
+						<AppModal.Body>
+							<ErrorAlert onClose={() => setErrorMsg(null)}>{errorMsg}</ErrorAlert>
+							{data.decryptError ? (
+								<NoticeAlert>
+									<T id="dns-credentials.decrypt-error" />
+								</NoticeAlert>
+							) : null}
+							{/* a View window: the fields sit in a disabled fieldset */}
+							<fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
+								<TextField
+									name="name"
+									id="dnsCredentialName"
+									label={<T id="dns-credentials.name" />}
+									autoComplete="off"
+									required
+								/>
+								<ProviderSelect providers={providers} options={options} locked={locked} />
+								<CredentialValues providers={providers} data={data} />
+								{readOnly ? null : (
+									<TestCredential
+										id={id}
+										providers={providers}
+										savedSignature={isNew ? null : valuesSignature(initialValuesFor(data))}
+									/>
+								)}
+								<DnsDomainPickList
+									providers={providers}
+									id={id}
+									isNew={isNew}
+									ownerUserId={isNew ? me?.id : data.ownerUserId}
+									fetchedRef={fetchedRef}
+									autoLoad={openDomains && !isNew && !data.decryptError}
+									focusOnOpen={openDomains && !isNew}
+								/>
+							</fieldset>
+						</AppModal.Body>
+						<AppModal.Footer>
+							<Button variant="ghost" onClick={close} disabled={isSubmitting}>
+								<T id={readOnly ? "action.close" : "cancel"} />
+							</Button>
+							<HasPermission section={CERTIFICATES} permission={MANAGE} hideError>
+								<FormSubmit edit={!isNew} isLoading={isSubmitting} disabled={isSubmitting}>
+									<T id="save" />
+								</FormSubmit>
+							</HasPermission>
+						</AppModal.Footer>
+					</HookForm>
+				)}
+			</AppModal>
+		);
+	},
+);
 
 export { showDnsCredentialModal };

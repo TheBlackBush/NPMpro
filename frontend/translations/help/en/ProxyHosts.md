@@ -25,6 +25,17 @@ Use **Clone** in the host's menu to copy a host into a new Add window. The copy 
 
 Websockets are always on.
 
+### DNS
+
+- **On the Details tab**: a **DNS** line sums up the names: how many reach this instance, point elsewhere or have no address, and how many are not checked yet. **Open the DNS tab** goes to the tab.
+- **DNS tab**: one row per domain name with its state (an icon and a word) and, when the host has one, the record NPMpro keeps for it. A new host must be saved before its names can be checked.
+- **Check again**: reads the DNS of the names again and shows when they were last checked. The check only reads; it changes nothing.
+- **Create record**: users who may manage DNS records can tick a name. Save then creates its record at the DNS provider, and the row says what it will create. If NPMpro cannot confirm that this server answers, you confirm that ports 80 and 443 reach it.
+- **Row menu** (the three dots): **Keep updated** (opens the Dynamic DNS record window for the name), **Adopt and update**, **Leave alone** and **Delete at the provider again**, where they apply to the name's record.
+- **Names this host no longer has**: records of names that were removed from the host, with the same actions.
+
+Nothing changes at the provider unless a name is ticked.
+
 ### Custom Locations
 
 A location sends one path of the host (for example `/api/`) to a different service. Each has **Enabled**, a path with an optional match type (`=`, `~`, `~*`, `^~` or `@`), its own scheme, host, port, options, Auth Request and access lists. Its access list can be **Global**, which uses the host's lists. It does not inherit the host's Auth Request. Add a trailing slash to a path unless you want prefix matching. Administrators can add custom nginx config per location with the gear button.

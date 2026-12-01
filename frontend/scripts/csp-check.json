@@ -387,11 +387,11 @@
 			]
 		},
 		{
-			"name": "add domains window",
+			"name": "domains add menu",
 			"route": "/certificates/domains",
 			"steps": [
 				{ "click": "role=button[name='Add domains']" },
-				{ "waitFor": "[data-dns-domains-window]" },
+				{ "waitFor": "[cmdk-list]" },
 				{ "press": "Escape" }
 			]
 		},
@@ -406,15 +406,32 @@
 			]
 		},
 		{
-			"name": "add domains window with zones",
+			"name": "ddns delete question",
+			"route": "/certificates/dynamic-dns",
+			"steps": [
+				{ "seedDdnsRecord": true },
+				{ "reload": true },
+				{ "click": "role=button[name='Actions for flow-csp.flow-csp-ddns.example'] >> visible=true" },
+				{ "click": "role=menuitem[name='Delete']" },
+				{ "waitFor": "[role=alertdialog]" },
+				{ "press": "Escape" },
+				{ "gone": "[role=alertdialog]" }
+			]
+		},
+		{
+			"name": "dns credential load domains",
 			"route": "/certificates/dns-credentials",
 			"steps": [
-				{ "seedDnsCredential": true },
-				{ "emptyProviderDomains": true },
-				{ "reload": true },
-				{ "click": "role=button[name='Actions for flow-csp-dns'] >> visible=true" },
-				{ "click": "role=menuitem[name='Add domains']" },
-				{ "waitFor": "[data-fetch-domains][data-fetch-state=empty]" },
+				{ "providerDomains": true },
+				{ "click": "role=button[name='Add DNS credential']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "fill": ["#dnsCredentialName", "flow-csp-load"] },
+				{ "click": "#dnsCredentialProvider" },
+				{ "click": "role=option[name='Cloudflare']" },
+				{ "fill": ["input[id^=dnsCredentialField-]", "flow-csp-token"] },
+				{ "click": "role=button[name='Load domains']" },
+				{ "waitFor": "[role=listbox]" },
+				{ "press": "Escape" },
 				{ "press": "Escape" }
 			]
 		},
@@ -451,29 +468,32 @@
 			]
 		},
 		{
-			"name": "host DNS card",
+			"name": "host DNS tab",
 			"route": "/nginx/proxy",
 			"steps": [
 				{ "seedProxyHost": true },
 				{ "reload": true },
 				{ "click": "role=button[name='Edit flow-csp.example'] >> visible=true" },
-				{ "click": "[role=dialog] [role=tab][data-tab=details]" },
-				{ "waitFor": "[data-dns-check-button]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=dns]" },
+				{ "waitFor": "[data-dns-records]" },
 				{ "click": "[data-dns-check-button]" },
-				{ "waitFor": "[data-dns-state]" },
+				{ "waitFor": "[data-dns-records] [data-dns-state]" },
+				{ "press": "Escape" },
 				{ "press": "Escape" }
 			]
 		},
 		{
-			"name": "host DNS record option",
+			"name": "host DNS tab tick",
 			"route": "/nginx/proxy",
 			"steps": [
 				{ "seedProxyHost": true },
+				{ "routeHostDns": true },
 				{ "reload": true },
 				{ "click": "role=button[name='Edit flow-csp.example'] >> visible=true" },
-				{ "click": "[role=dialog] [role=tab][data-tab=details]" },
-				{ "click": "[role=dialog] >> role=switch[name='Create DNS records for this host']" },
-				{ "waitFor": "[data-dns-records] [data-dns-record='flow-csp.example']" },
+				{ "click": "[role=dialog] [role=tab][data-tab=dns]" },
+				{ "click": "[role=dialog] >> role=checkbox[name='Create record: flow-csp.example']" },
+				{ "waitFor": "[data-dns-will-create]" },
+				{ "press": "Escape" },
 				{ "press": "Escape" }
 			]
 		},

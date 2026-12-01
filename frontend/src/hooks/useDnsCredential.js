@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createDnsCredential, getDnsCredential, updateDnsCredential } from "src/api/backend";
+import { createDnsCredential, getDnsCredential, testDnsCredentialValues, updateDnsCredential } from "src/api/backend";
 
 const fetchDnsCredential = (id) => {
 	if (id === "new") {
@@ -33,4 +33,7 @@ const useSetDnsCredential = () => {
 	});
 };
 
-export { useDnsCredential, useSetDnsCredential };
+// Test with the window's values: a mutation, so every click is one provider call and nothing is cached
+const useTestDnsCredentialValues = () => useMutation({ mutationFn: testDnsCredentialValues });
+
+export { useDnsCredential, useSetDnsCredential, useTestDnsCredentialValues };

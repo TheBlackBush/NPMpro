@@ -271,6 +271,16 @@
 				"$ref": "./paths/nginx/dns-credentials/post.json"
 			}
 		},
+		"/nginx/dns-credentials/test": {
+			"post": {
+				"$ref": "./paths/nginx/dns-credentials/test/post.json"
+			}
+		},
+		"/nginx/dns-credentials/provider-domains": {
+			"post": {
+				"$ref": "./paths/nginx/dns-credentials/provider-domains/post.json"
+			}
+		},
 		"/nginx/dns-credentials/{credentialID}": {
 			"get": {
 				"$ref": "./paths/nginx/dns-credentials/credentialID/get.json"
