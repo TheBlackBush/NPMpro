@@ -74,11 +74,21 @@ const sharedHub = () => {
 	return shared.hub;
 };
 
-/** Ends every stream and forgets the shared pool and hub (tests, shutdown). */
-const resetLiveLog = () => {
-	shared?.hub.closeAll("shutdown");
+/**
+ * Ends every stream with `closed shutdown` (the browser reconnects), stops the pool's timers and forgets the shared
+ * pool and hub; safe when nothing was ever opened. The backend calls it first when it stops, tests use it to reset.
+ */
+const stopLiveLog = () => {
+	if (shared === null) {
+		return;
+	}
+	const { hub, pool } = shared;
 	shared = null;
+	hub.closeAll("shutdown");
+	pool.stopAll();
 };
+
+const resetLiveLog = stopLiveLog;
 
 /**
  * @param   {object}    [deps]  every dependency can be replaced in tests
@@ -198,5 +208,5 @@ const createLiveLog = ({
 
 const internalLiveLog = createLiveLog();
 
-export { createLiveLog, credentialOf, resetLiveLog, sharedHub };
+export { createLiveLog, credentialOf, resetLiveLog, sharedHub, stopLiveLog };
 export default internalLiveLog;

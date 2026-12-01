@@ -399,7 +399,7 @@ export const createLogHub = ({
 			}
 		},
 		count: () => streams.size,
-		closeAll(reason, reconnect = false) {
+		closeAll(reason, reconnect = reason === "shutdown") {
 			for (const stream of [...streams]) {
 				close(stream, reason, reconnect);
 			}
