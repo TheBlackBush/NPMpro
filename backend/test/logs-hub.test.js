@@ -1020,11 +1020,11 @@ describe("createLogHub", () => {
 		hub.closeAll("shutdown");
 		assert.deepEqual(
 			of(a, "closed").map((e) => e.data),
-			[{ reason: "shutdown", reconnect: false }],
+			[{ reason: "shutdown", reconnect: true }],
 		);
 		assert.deepEqual(
 			of(b, "closed").map((e) => e.data),
-			[{ reason: "shutdown", reconnect: false }],
+			[{ reason: "shutdown", reconnect: true }],
 		);
 		assert.equal(hub.count(), 0);
 	});

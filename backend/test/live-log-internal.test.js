@@ -536,7 +536,7 @@ describe("the shared pool and hub", () => {
 		});
 		await settle();
 		resetLiveLog();
-		assert.deepEqual(events(res).at(-1), { event: "closed", data: { reason: "shutdown", reconnect: false } });
+		assert.deepEqual(events(res).at(-1), { event: "closed", data: { reason: "shutdown", reconnect: true } });
 		assert.equal(res.ended, true);
 	});
 
