@@ -202,10 +202,11 @@ function lineOf(record) {
  * @param   {Object|undefined} plan  the name's entry of POST /nginx/dns-check/plan (camelCase); undefined while it loads
  * @param   {Object|null|undefined} record  the name's state from the server (camelCase), none for a name without one
  * @param   {{ canTick: boolean, readOnly: boolean, ipv6?: boolean, ipv6Address?: string|null,
- *            hostDisabled?: boolean }} rights  canTick: Certificates manage; readOnly: a View window; ipv6: the AAAA box
+ *            hostDisabled?: boolean, mode?: string }} rights  mode: the entry's request mode; canTick: Certificates manage; readOnly: a View window; ipv6: the AAAA box
  *          is ticked; ipv6Address: the server's public IPv6 (the answer's own)
  * @returns {{ line: Object|null, tickable: boolean, managed: boolean, blocked: Object|null, actions: string[],
- *            showProxied: boolean, showIpv6: boolean, existing: Object|null, willCreate: Object|null }}
+ *            showProxied: boolean, showIpv6: boolean, existing: Object|null, willCreate: Object|null,
+ *            willReplace: Object|null }}
  *          line: { id, values, tone, detail } of the server's state; actions: adopt, leave, remove;
  *          blocked: the line of why a free name cannot be ticked; existing: the line of a record already at the name
  */
@@ -224,25 +225,35 @@ export function nameRow(plan, record, rights) {
 	let blocked = null;
 	if (!managed && plan) {
 		if (rights.hostDisabled === true) blocked = reasonLine("error.host-dns-host-disabled");
-		else if (plan.available !== true) blocked = reasonLine(plan.reason, plan.message, plan.coveredBy);
+		else if (plan.available !== true && !(rights.mode === "own_record" && plan.ownAllowed === true)) {
+			blocked = reasonLine(plan.reason, plan.message, plan.coveredBy);
+		}
 	}
 	const free = !managed && Boolean(plan) && blocked === null;
+	const adopting = free && rights.mode === "adopt" && plan.onTick === "exists" && plan.adoptAllowed === true;
 	const found = free ? foundText(plan.existing) : null;
 	const ipv6Address = rights.ipv6Address ?? plan?.ipv6Address ?? null;
 	let willCreate = null;
 	if (free && plan.existing === null) {
 		const withIpv6 = rights.ipv6 === true && ipv6Address !== null;
+		const own = rights.mode === "own_record";
+		let id = withIpv6 ? "host-dns.will-create-ipv6" : "host-dns.will-create";
+		if (own) id = withIpv6 ? "host-dns.will-create-own-ipv6" : "host-dns.will-create-own";
 		willCreate = {
-			id: withIpv6 ? "host-dns.will-create-ipv6" : "host-dns.will-create",
+			id,
 			values: {
 				address: plan.address,
 				ipv6: ipv6Address ?? "",
 				ttl: plan.ttl,
 				provider: plan.providerLabel,
 				zone: plan.zone,
+				...(own ? { wildcard: plan.coveredBy ?? "" } : {}),
 			},
 		};
 	}
+	const willReplace = adopting
+		? { id: "host-dns.will-replace", values: { type: found.type, value: found.value, address: plan.address } }
+		: null;
 	return {
 		line,
 		tickable: managed || (free && !rights.readOnly),
@@ -251,8 +262,10 @@ export function nameRow(plan, record, rights) {
 		actions,
 		showProxied: free && plan.proxiedAllowed === true && plan.existing === null,
 		showIpv6: free && ipv6Address !== null && plan.existing === null,
-		existing: found ? { id: "host-dns.exists", values: found, tone: TONES.exists, detail: null } : null,
+		existing:
+			found && !adopting ? { id: "host-dns.exists", values: found, tone: TONES.exists, detail: null } : null,
 		willCreate,
+		willReplace,
 	};
 }
 
@@ -334,6 +347,7 @@ export function wantedFromForm(values) {
 				...(entry.proxied === true ? { proxied: true } : {}),
 				...(entry.ipv6 === true ? { ipv6: true } : {}),
 				...(entry.reachConfirmed === true ? { reachConfirmed: true } : {}),
+				...(typeof entry.mode === "string" ? { mode: entry.mode } : {}),
 			});
 		}
 	}

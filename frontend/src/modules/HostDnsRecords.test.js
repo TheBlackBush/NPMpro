@@ -481,3 +481,54 @@ describe("after a save", () => {
 		assert.equal(deletesOnSave(undefined), false);
 	});
 });
+
+describe("nameRow with a request mode", () => {
+	const tickRights = { canTick: true, readOnly: false };
+	it("frees a name under a wildcard for an own record", () => {
+		const covered = plan({
+			available: false,
+			ownAllowed: true,
+			coveredBy: "*.example.com",
+			reason: "host-dns.covered-by-wildcard",
+		});
+		assert.notEqual(nameRow(covered, null, tickRights).blocked, null);
+		const row = nameRow(covered, null, { ...tickRights, mode: "own_record" });
+		assert.equal(row.blocked, null);
+		assert.equal(row.tickable, true);
+		assert.equal(row.willCreate.id, "host-dns.will-create-own");
+		assert.equal(row.willCreate.values.wildcard, "*.example.com");
+		const six = nameRow(covered, null, {
+			...tickRights,
+			mode: "own_record",
+			ipv6: true,
+			ipv6Address: "2001:db8::1",
+		});
+		assert.equal(six.willCreate.id, "host-dns.will-create-own-ipv6");
+	});
+	it("replaces the found record when it is adopted", () => {
+		const held = plan({
+			onTick: "exists",
+			adoptAllowed: true,
+			existing: [{ type: "A", values: ["198.51.100.9"] }],
+		});
+		const row = nameRow(held, null, { ...tickRights, mode: "adopt" });
+		assert.deepEqual(row.willReplace.values, { type: "A", value: "198.51.100.9", address: "203.0.113.7" });
+		assert.equal(row.existing, null);
+		assert.equal(row.willCreate, null);
+		assert.notEqual(nameRow(held, null, tickRights).existing, null);
+		assert.equal(nameRow(held, null, tickRights).willReplace, null);
+	});
+});
+
+describe("wantedFromForm with modes", () => {
+	it("sends the mode and keeps a wildcard entry", () => {
+		const entries = [
+			{ name: "a.example.com", mode: "own_record", reachConfirmed: true },
+			{ name: "b.example.com", mode: "wildcard" },
+		];
+		assert.deepEqual(
+			wantedFromForm({ domainNames: ["a.example.com", "b.example.com"], npmproDnsRecords: entries }),
+			entries,
+		);
+	});
+});
