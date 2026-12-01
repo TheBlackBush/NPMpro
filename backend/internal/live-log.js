@@ -40,6 +40,7 @@ const credentialOf = (req) => {
 	return cookie ? { cookie } : {};
 };
 
+const EXPIRED = /^(?:API t|T)oken has expired$/u;
 const HOST_KEY = /^(?<type>proxy|redirection|dead)-(?<id>\d+)$/u;
 
 /** @returns {Promise<string[]>} the domain names of `proxy-3`, `redirection-1` or `dead-2` (none for the others) */
@@ -103,7 +104,7 @@ const createLiveLog = ({
 			await access.load();
 			return access.isAdmin ? { ok: true } : { ok: false, reason: "revoked" };
 		} catch (err) {
-			if (err.message === "Token has expired" && err instanceof errs.PermissionError) {
+			if (EXPIRED.test(err.message) && (err instanceof errs.PermissionError || err instanceof errs.AuthError)) {
 				return { ok: false, reason: "session" };
 			}
 			if (err instanceof errs.PermissionError || err instanceof errs.AuthError) {
@@ -190,5 +191,5 @@ const createLiveLog = ({
 
 const internalLiveLog = createLiveLog();
 
-export { createLiveLog, credentialOf, resetLiveLog };
+export { createLiveLog, credentialOf, resetLiveLog, sharedHub };
 export default internalLiveLog;
