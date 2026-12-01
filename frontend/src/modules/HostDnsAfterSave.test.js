@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { checkWanted, createCheckAfterSave, waitsForRecords } from "./HostDnsAfterSave.js";
+import { checkWanted, createCheckAfterSave, statesAfterStoredError, waitsForRecords } from "./HostDnsAfterSave.js";
 
 describe("checkWanted", () => {
 	it("checks a new host with names", () => {
@@ -107,5 +107,58 @@ describe("createCheckAfterSave", () => {
 		await run("proxy", 1, []);
 		assert.deepEqual(log.checked, []);
 		assert.deepEqual(log.done, [["proxy", 1]]);
+	});
+});
+
+describe("statesAfterStoredError", () => {
+	it("makes the runner wait when names were ticked", async () => {
+		assert.equal(waitsForRecords(statesAfterStoredError([{ name: "a.example.com" }])), true);
+		assert.equal(waitsForRecords(statesAfterStoredError([])), false);
+		assert.equal(waitsForRecords(statesAfterStoredError(undefined)), false);
+		const order = [];
+		const { run } = setup({
+			getHost: () => {
+				order.push("read");
+				return Promise.resolve({ npmproDnsRecords: [{ state: "ok" }] });
+			},
+			checkHosts: () => {
+				order.push("check");
+				return Promise.resolve([]);
+			},
+		});
+		await run("proxy", 2, statesAfterStoredError([{ name: "a.example.com" }]));
+		assert.deepEqual(order, ["read", "check"]);
+	});
+});
+
+describe("a newer save of the same host", () => {
+	it("replaces the waiting run: one check", async () => {
+		let release;
+		const gate = new Promise((resolve) => {
+			release = resolve;
+		});
+		const { log, run } = setup({
+			sleep: () => gate,
+			getHost: () => Promise.resolve({ npmproDnsRecords: [{ state: "ok" }] }),
+		});
+		const first = run("proxy", 5, [{ state: "pending" }]);
+		const second = run("proxy", 5, []);
+		await second;
+		release();
+		await first;
+		assert.equal(log.checks.length, 1);
+		assert.deepEqual(log.done, [["proxy", 5]]);
+	});
+	it("clears the old run's timer with the default pause", async () => {
+		const { log, run } = setup({ sleep: undefined, pollMs: 60000 });
+		const first = run("proxy", 6, [{ state: "pending" }]);
+		await run("proxy", 6, []);
+		await first;
+		assert.equal(log.checks.length, 1);
+	});
+	it("keeps runs of other hosts apart", async () => {
+		const { log, run } = setup();
+		await Promise.all([run("proxy", 1, []), run("dead", 1, [])]);
+		assert.equal(log.checks.length, 2);
 	});
 });
