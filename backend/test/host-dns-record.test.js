@@ -1775,4 +1775,80 @@ describe("record safety: deletes, re-ticks, disables, restores and the routes' l
 		await apply(hostOf([name]), [{ name }]);
 		assert.equal((await plan()).names[0].reason, "error.host-dns-name-taken");
 	});
+
+	describe("mode entries", () => {
+		const viewer = accessOf({ certificates: "view" });
+		const modeEntry = (name, mode) => ({ name, mode });
+		const refusal = (key) => ({ name: "ValidationError", message_i18n: key });
+
+		it("assertModes: no mode needs no read; wildcard only on a kept created row of the host", async () => {
+			const read = managedRows.ofHost;
+			managedRows.ofHost = () => Promise.reject(new Error("no read expected"));
+			try {
+				await service.assertModes(viewer, {
+					hostType: "proxy_host",
+					hostId: 1,
+					wanted: [{ name: "a.example.com" }],
+				});
+				await service.assertModes(manager, { hostType: "proxy_host", hostId: 1, wanted: undefined });
+			} finally {
+				managedRows.ofHost = read;
+			}
+			const made = freshName("am");
+			const adopted = freshName("ama");
+			const exists = freshName("ame");
+			fake.set(adopted, "A", [IP4]);
+			fake.set(exists, "A", [OTHER, IP4]);
+			const host = await realHost([made, adopted, exists]);
+			await apply(host, [{ name: made }, { name: adopted }, { name: exists }]);
+			const check = (name, mode, hostId = host.id) =>
+				service.assertModes(manager, { hostType: "proxy_host", hostId, wanted: [modeEntry(name, mode)] });
+			await check(made, "wildcard");
+			await assert.rejects(check(adopted, "wildcard"), refusal("error.host-dns-convert-refused"));
+			await assert.rejects(check(exists, "wildcard"), refusal("error.host-dns-convert-refused"));
+			await assert.rejects(check(freshName("none"), "wildcard"), refusal("error.host-dns-convert-refused"));
+			await assert.rejects(check(made, "wildcard", null), refusal("error.host-dns-convert-refused"));
+			await assert.rejects(check(exists, "adopt"), refusal("error.host-dns-adopt-refused"));
+			await check(made, "own_record");
+			await assert.rejects(
+				service.assertModes(viewer, {
+					hostType: "proxy_host",
+					hostId: host.id,
+					wanted: [modeEntry(made, "own_record")],
+				}),
+				(error) => error instanceof errs.PermissionError,
+			);
+			// the orphan row of a name is no kept row either
+			await deleteHost(host);
+			await assert.rejects(check(made, "wildcard"), refusal("error.host-dns-convert-refused"));
+		});
+
+		it("a tick with mode adopt on a single other address inserts an adopted row and writes once", async () => {
+			const name = freshName("ad");
+			fake.set(name, "A", [OTHER]);
+			const host = hostOf([name]);
+			fake.reset();
+			const states = await apply(host, [{ name, mode: "adopt" }]);
+			const row = await rowOf(name);
+			assert.equal(row.origin, "adopted");
+			const meta = await metaOf(name);
+			assert.equal(meta.exists, undefined);
+			assert.equal(meta.create_only, undefined);
+			assert.equal(stateOf(states, name).state, "ok");
+			assert.equal(fake.calls.write, 1);
+			assert.deepEqual(fake.get(name, "A").values, [IP4]);
+		});
+
+		it("a tick with mode adopt on several values inserts nothing, writes nothing and answers adopt-refused", async () => {
+			const name = freshName("ad");
+			fake.set(name, "A", [OTHER, IP4]);
+			const host = hostOf([name]);
+			fake.reset();
+			const states = await apply(host, [{ name, mode: "adopt" }]);
+			assert.equal(await rowOf(name), undefined);
+			assert.equal(fake.calls.write, 0);
+			assert.equal(stateOf(states, name).state, "unavailable");
+			assert.equal(stateOf(states, name).reason, "error.host-dns-adopt-refused");
+		});
+	});
 });

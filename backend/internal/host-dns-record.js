@@ -36,7 +36,10 @@ import internalDnsCredential from "./dns-credential.js";
 // Never overwrite, never delete what NPMpro did not create: a record is adopted only when it already holds the wanted
 // address in every family or the user pressed Adopt and update; a created row is create-only until its first write
 // (the engine turns it into "exists" when a record appeared at the name); a provider delete runs only for a row with
-// origin "created", only for the addresses it wrote. A row changes only under its record lock, and no record lock is
+// origin "created", only for the addresses it wrote. A tick may carry a mode: own_record creates the name's own record
+// where a visible wildcard covers it, adopt takes another single-value record over in the save. An entry with mode
+// wildcard is no tick: it releases a record NPMpro created so the wildcard answers again (assertModes refuses it for
+// any other record before the save). A row changes only under its record lock, and no record lock is
 // taken while an owner or CA lock is held (a row is inserted under the owner and name locks, then written under the
 // record lock).
 
@@ -86,6 +89,11 @@ const REASONS = {
 	coveredByRecord: ["host-dns.covered-by-record", "Kept updated by the Dynamic DNS record"],
 	coveredByWildcard: ["host-dns.covered-by-wildcard", "Covered by a wildcard record"],
 	coveredByOther: ["host-dns.covered-by-other", "Covered by another record"],
+	adoptRefused: ["error.host-dns-adopt-refused", "Only a name that holds one other address can be adopted"],
+	convertRefused: [
+		"error.host-dns-convert-refused",
+		"Only a record NPMpro created can be deleted so that the wildcard answers again",
+	],
 };
 
 // a name whose job step threw (a database error, say): the detail goes to the log only
@@ -645,7 +653,8 @@ const createHostDnsRecords = ({
 	 */
 	const tick = async (access, { hostType, host, entry, reach, reader }) => {
 		const { name } = entry;
-		const plan = await inspect(access, { hostType, hostId: host.id, name, ipv6: entry.ipv6, reader });
+		const ownRecord = entry.mode === "own_record";
+		const plan = await inspect(access, { hostType, hostId: host.id, name, ipv6: entry.ipv6, reader, ownRecord });
 		if (plan.covered_by !== null) {
 			return answer(name, "covered", {
 				reason: plan.reason,
@@ -659,6 +668,7 @@ const createHostDnsRecords = ({
 		const { read, provider, credentialRow, withIpv6 } = plan.internal;
 		const ipv6 = withIpv6 ? plan.ipv6_address : null;
 		const verdict = decide(read, { ipv4: plan.address, ipv6 });
+		let taking = false;
 		const meta = {
 			reach: { ...reach, checked_on: new Date(clock.now()).toISOString(), user_id: userIdOf(access) },
 		};
@@ -693,6 +703,11 @@ const createHostDnsRecords = ({
 				last_checked_on: new Date(clock.now()),
 			});
 			if (typeof read.record?.proxied === "boolean") meta.proxied_a = read.record.proxied;
+		} else if (entry.mode === "adopt") {
+			// Convert to own record on a name that held another record: taken over in this save
+			if (verdict.adopt_allowed !== true) return refused(name, "unavailable", REASONS.adoptRefused);
+			taking = true;
+			Object.assign(values, { origin: "adopted", enabled: true, state: "pending" });
 		} else {
 			Object.assign(values, { origin: null, enabled: false, state: "disabled" });
 			meta.exists = { found: verdict.found, adopt_allowed: verdict.adopt_allowed };
@@ -703,7 +718,7 @@ const createHostDnsRecords = ({
 		// meanwhile gets its row paused, as its disable would have left it
 		await untilResumed();
 		if (!(await hostExists(hostType, host.id))) return null;
-		const hostPaused = verdict.kind !== "exists" && !(await hostEnabled(hostType, host.id));
+		const hostPaused = (verdict.kind !== "exists" || taking) && !(await hostEnabled(hostType, host.id));
 		if (hostPaused) Object.assign(values, pausedPatch(meta));
 		let row;
 		try {
@@ -713,7 +728,7 @@ const createHostDnsRecords = ({
 			if (error instanceof errs.ValidationError) return refused(name, "unavailable", REASONS.nameTaken);
 			throw error;
 		}
-		if (verdict.kind === "exists") return null;
+		if (verdict.kind === "exists" && !taking) return null;
 		await audit(access, verdict.kind === "create" ? "created" : "adopted", row);
 		// a disable that ran between the check and the insert found no row to pause
 		if (!hostPaused && !(await hostEnabled(hostType, host.id))) {
@@ -725,8 +740,33 @@ const createHostDnsRecords = ({
 			});
 			return null;
 		}
-		if (verdict.kind === "create" && !hostPaused) await writeNow(row.id);
+		if ((verdict.kind === "create" || taking) && !hostPaused) await writeNow(row.id);
 		return null;
+	};
+
+	/** Adopt and update on a row of an exists name: the row is taken over and the engine writes now (host enabled) */
+	const adoptRow = async (access, { row, host }) => {
+		const { id } = row;
+		const enabled = host.enabled !== false;
+		await recordLock(id, async () => {
+			const current = await managedRows.get(id);
+			if (!sameLink(current, row)) throw new errs.ItemNotFoundError(id);
+			if (current.meta.exists?.adopt_allowed !== true) {
+				throw new errs.ValidationError(
+					"Only a name that holds one other address can be adopted",
+					"error.host-dns-adopt-refused",
+				);
+			}
+			const { exists: _exists, create_only: _once, ...meta } = current.meta;
+			const base = { origin: "adopted", ttl: null, failures: 0, next_try_on: null, error: null };
+			await managedRows.patch(
+				id,
+				enabled ? { ...base, enabled: true, state: "pending", meta } : { ...base, ...pausedPatch(meta) },
+			);
+		});
+		planCache.clear();
+		await audit(access, "adopted", { ...row, origin: "adopted" });
+		if (enabled) await writeNow(id);
 	};
 
 	/** Runs job after the host's earlier jobs; the names it works on show pending until it ends */
@@ -1014,7 +1054,10 @@ const createHostDnsRecords = ({
 			hostSection(hostType);
 			const key = hostKey(hostType, hostAfter.id);
 			const rows = await managedRows.ofHost(hostType, hostAfter.id);
-			const ticks = Array.isArray(wanted) ? dedupe(wanted) : null;
+			const entries = Array.isArray(wanted) ? dedupe(wanted) : null;
+			// an entry with mode wildcard is not a tick: its row is released like an untick (assertModes allowed it)
+			const ticks =
+				entries === null ? null : new Map([...entries].filter(([, entry]) => entry.mode !== "wildcard"));
 			const busy = (working.get(key)?.size ?? 0) > 0;
 			if (rows.length === 0 && !busy && (ticks === null || ticks.size === 0)) {
 				results.delete(key);
@@ -1048,7 +1091,11 @@ const createHostDnsRecords = ({
 			const resuming = rows
 				.filter((row) => row.meta?.orphan === true && ticks?.has(row.name) && names.includes(row.name))
 				.map((row) => row.name);
-			const touched = [...new Set([...releasing, ...ticking, ...resuming])];
+			const adopting = [...(ticks?.values() ?? [])]
+				.filter((entry) => names.includes(entry.name) && entry.mode === "adopt")
+				.filter((entry) => rows.some((row) => row.name === entry.name && row.meta?.exists))
+				.map((entry) => entry.name);
+			const touched = [...new Set([...releasing, ...ticking, ...resuming, ...adopting])];
 			if (touched.length === 0 && !busy) return await statesOf(access, hostType, hostAfter);
 
 			// the provider work, after the host's earlier jobs: decided again on the rows as they are then; one name's
@@ -1068,6 +1115,22 @@ const createHostDnsRecords = ({
 					const row = now.find((one) => one.name === entry.name);
 					if (row && row.meta?.orphan !== true) {
 						resultsOf(key).delete(entry.name);
+						// Convert to own record on a stored name that holds another record: Adopt and update in the save
+						if (entry.mode === "adopt" && row.meta?.exists?.adopt_allowed === true) {
+							try {
+								await internalDdnsRecord.rowOf(access, row.id);
+								await adoptRow(access, { row, host: hostAfter });
+							} catch (error) {
+								log?.warn?.(
+									`Host DNS records: the take over of ${entry.name} failed: ${error?.message}`,
+								);
+								const refusal =
+									error instanceof errs.ItemNotFoundError
+										? refused(entry.name, "unavailable", REASONS.noCredential)
+										: answer(entry.name, "failed", { message: JOB_FAILED });
+								resultsOf(key).set(entry.name, resultOf(access, refusal));
+							}
+						}
 						continue;
 					}
 					try {
@@ -1088,6 +1151,41 @@ const createHostDnsRecords = ({
 				}
 			});
 			return await statesOf(access, hostType, hostAfter);
+		},
+
+		/**
+		 * Before a host's create or update: the entries with a mode, checked with the database only (no provider call):
+		 * Certificates manage, Convert to wildcard only for a kept row NPMpro created, Convert to own record never for
+		 * a stored name whose other record may not be adopted
+		 *
+		 * @param   {Access}  access
+		 * @param   {{ hostType: String, hostId?: Number|null, wanted: Array|undefined }}  options
+		 * @throws  {errs.PermissionError}  a mode without Certificates manage
+		 * @throws  {errs.ValidationError}  error.host-dns-convert-refused, error.host-dns-adopt-refused
+		 */
+		assertModes: async (access, { hostType, hostId, wanted }) => {
+			hostSection(hostType);
+			const modes = (Array.isArray(wanted) ? wanted : []).filter((entry) => typeof entry?.mode === "string");
+			if (modes.length === 0) return;
+			access.can("certificates:manage");
+			const rows = hostId ? await managedRows.ofHost(hostType, hostId) : [];
+			for (const entry of modes) {
+				const name = String(entry.name ?? "")
+					.trim()
+					.toLowerCase();
+				const row = rows.find((one) => one.name === name);
+				const kept = row && row.meta?.orphan !== true && !row.meta?.exists;
+				if (entry.mode === "wildcard" && !(kept && row.origin === "created")) {
+					throw new errs.ValidationError(REASONS.convertRefused[1], REASONS.convertRefused[0], {
+						values: { name },
+					});
+				}
+				if (entry.mode === "adopt" && row?.meta?.exists && row.meta.exists.adopt_allowed !== true) {
+					throw new errs.ValidationError(REASONS.adoptRefused[1], REASONS.adoptRefused[0], {
+						values: { name },
+					});
+				}
+			}
 		},
 
 		/**
@@ -1231,26 +1329,7 @@ const createHostDnsRecords = ({
 			access.can("certificates:manage");
 			await internalDdnsRecord.rowOf(access, id);
 			const { row, host } = await existsRowOf(access, id);
-			const enabled = host.enabled !== false;
-			await recordLock(id, async () => {
-				const current = await managedRows.get(id);
-				if (!sameLink(current, row)) throw new errs.ItemNotFoundError(id);
-				if (current.meta.exists?.adopt_allowed !== true) {
-					throw new errs.ValidationError(
-						"Only a name that holds one other address can be adopted",
-						"error.host-dns-adopt-refused",
-					);
-				}
-				const { exists: _exists, create_only: _once, ...meta } = current.meta;
-				const base = { origin: "adopted", ttl: null, failures: 0, next_try_on: null, error: null };
-				await managedRows.patch(
-					id,
-					enabled ? { ...base, enabled: true, state: "pending", meta } : { ...base, ...pausedPatch(meta) },
-				);
-			});
-			planCache.clear();
-			await audit(access, "adopted", { ...row, origin: "adopted" });
-			if (enabled) await writeNow(id);
+			await adoptRow(access, { row, host });
 			return answerOfRow(await managedRows.get(id), access);
 		},
 
