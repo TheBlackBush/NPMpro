@@ -32,6 +32,9 @@ const MAX_TIMEOUT = 2147483647;
  * - `history`: `null`, or a function called with the reader's `{ inode, offset }` (or null) once the pool subscription resolved; it returns the already
  *   transformed raw lines, oldest first (not called with a `lastEventId`)
  * - `lastEventId`: the browser's resume id; unknown, too old, malformed or from another epoch gives `gap`
+ * - `off`: the reason (`files-off`, `tls-off`, `access-off`) when the source is not written at open: the stream writes
+ *   `state off` and waits (no subscription, no history, no `live`), and the first re-check that reports the source
+ *   available starts it like a new stream (`state live`, the history, `live`)
  * - `expiresAt`: ms timestamp where the credential ends (`closed session`)
  * - `recheck()`: `{ ok: true, off? }` or `{ ok: false, reason: "revoked" | "session" }`, asked every `recheckMs`
  *
@@ -213,7 +216,12 @@ export const createLogHub = ({
 		if (answer.ok === false) {
 			close(stream, answer.reason, answer.reason === "session");
 		} else if (answer.off === undefined) {
-			if (stream.shown === "off") {
+			if (stream.deferred) {
+				const spec = stream.deferred;
+				stream.deferred = null;
+				stream.shown = null;
+				start(stream, spec).catch((err) => fail(stream, err));
+			} else if (stream.shown === "off") {
 				stream.shown = null;
 				writeState(stream, stream.poolState === "waiting" ? "waiting" : "live");
 			}
@@ -274,6 +282,9 @@ export const createLogHub = ({
 		const end = pool.currentOffset(spec.source);
 		stream.floor = ring.last(1).at(-1)?.seq ?? 0;
 		stream.poolState = pool.state(spec.source);
+		if (stream.shown === null && stream.poolState !== "waiting" && spec.off !== undefined) {
+			writeState(stream, "live");
+		}
 		if (spec.lastEventId === undefined || spec.lastEventId === null) {
 			const lines = (await spec.history?.(end)) ?? [];
 			if (stream.closed) {
@@ -339,6 +350,7 @@ export const createLogHub = ({
 				shown: null,
 				reason: undefined,
 				poolState: null,
+				deferred: null,
 				unsubscribe: null,
 				slow: null,
 				rechecking: false,
@@ -379,7 +391,12 @@ export const createLogHub = ({
 			res.on("close", stream.onClose);
 			res.on("drain", stream.onDrain);
 			startTimers(stream, spec);
-			start(stream, spec).catch((err) => fail(stream, err));
+			if (spec.off === undefined) {
+				start(stream, spec).catch((err) => fail(stream, err));
+			} else {
+				stream.deferred = spec;
+				writeState(stream, "off", spec.off);
+			}
 		},
 		count: () => streams.size,
 		closeAll(reason, reconnect = false) {
