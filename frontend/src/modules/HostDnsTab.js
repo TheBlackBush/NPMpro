@@ -3,6 +3,7 @@
 // summary only draw it. The rules of a name's boxes and states stay in HostDnsRecords.js and DnsCheck.js.
 
 import { cardLines, nameLine, namesChanged, WORST_FIRST } from "./DnsCheck.js";
+import { cellChoice, isTick } from "./HostDnsChoice.js";
 import { deletesOnSave, nameRow, sameName } from "./HostDnsRecords.js";
 
 /** The DNS tab of a host window, between Details and the next tab */
@@ -17,28 +18,38 @@ export const DNS_TAB = Object.freeze({ id: "dns", labelId: "host-dns.tab", field
  * @param   {Object}   [input.plan]       the plan answer (useHostDnsPlan)
  * @param   {Object[]} input.records      the host's stored record rows
  * @param   {Object[]} input.ticks        the field's entries (or ticksOf of the records)
- * @param   {Object}   input.rights       { canTick, readOnly, ipv6Address, hostDisabled }
+ * @param   {Object}   input.rights       { canTick, readOnly, isNew, ipv6Address, hostDisabled }
  * @param   {Map}      [input.keepUpdated]  the keep-updated entries by lower case name (the proxy window only)
- * @returns {Array<{ name: string, line: Object|null, row: Object, entry: Object|undefined, actions: string[] }>}
+ * @returns {Array<{ name: string, line: Object|null, row: Object, entry: Object|undefined, converting: string|null, choice: Object|null,
+ *          actions: string[] }>}
  *          line: nameLine of the check or null; row: nameRow; actions: the row menu keys that apply (keep-updated,
  *          adopt, leave, remove), in that order
  */
 export function tabRows({ names, check, plan, records, ticks, rights, keepUpdated }) {
 	return cardLines(names, check?.names).map(({ name, result }) => {
 		const record = (records ?? []).find((one) => sameName(one.name, name));
-		const entry = (ticks ?? []).find((one) => sameName(one.name, name));
-		const row = nameRow(
-			plan?.names?.find((one) => sameName(one.name, name)),
-			record,
-			{
-				...rights,
-				ipv6: entry?.ipv6 === true,
-				ipv6Address: plan?.ipv6Address ?? rights.ipv6Address ?? null,
-				hostDisabled: plan?.hostDisabled === true || rights.hostDisabled === true,
-			},
-		);
+		const found = (ticks ?? []).find((one) => sameName(one.name, name));
+		const entry = isTick(found) ? found : undefined;
+		const planEntry = plan?.names?.find((one) => sameName(one.name, name));
+		const hostDisabled = plan?.hostDisabled === true || rights.hostDisabled === true;
+		const row = nameRow(planEntry, record, {
+			...rights,
+			mode: found?.mode,
+			ipv6: entry?.ipv6 === true,
+			ipv6Address: plan?.ipv6Address ?? rights.ipv6Address ?? null,
+			hostDisabled,
+		});
+		const choice = cellChoice(planEntry, record, { ...rights, hostDisabled });
 		const keep = !rights.readOnly && keepUpdated?.get(name.toLowerCase()) ? ["keep-updated"] : [];
-		return { name, line: result ? nameLine(result) : null, row, entry, actions: [...keep, ...row.actions] };
+		return {
+			name,
+			line: result ? nameLine(result) : null,
+			row,
+			entry,
+			converting: found?.mode ?? null,
+			choice,
+			actions: [...keep, ...row.actions],
+		};
 	});
 }
 
@@ -85,4 +96,8 @@ export const leftOverRows = (records, names) =>
  */
 export const dropsOnSave = (records, ticks, readOnly = false) =>
 	!readOnly &&
-	deletesOnSave((records ?? []).filter((record) => !(ticks ?? []).some((one) => sameName(one.name, record.name))));
+	deletesOnSave(
+		(records ?? []).filter(
+			(record) => !(ticks ?? []).some((one) => isTick(one) && sameName(one.name, record.name)),
+		),
+	);
