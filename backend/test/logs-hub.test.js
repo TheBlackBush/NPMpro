@@ -1028,4 +1028,57 @@ describe("createLogHub", () => {
 		);
 		assert.equal(hub.count(), 0);
 	});
+
+	describe("a source that is off at open", () => {
+		it("writes state off after the opening bytes, does not subscribe and stays open", async () => {
+			const ctx = setup();
+			const res = fakeRes();
+			ctx.hub.open(ctx.spec(res, { off: "files-off", history: () => Promise.resolve(["h1"]) }));
+			await settle();
+			assert.deepEqual(res.chunks.slice(0, 2), OPENING);
+			assert.deepEqual(
+				of(res, "state").map((e) => e.data),
+				[{ state: "off", reason: "files-off" }],
+			);
+			assert.deepEqual(names(res), ["state"]);
+			assert.equal(ctx.pool.subscribed, 0);
+			assert.equal(res.ended, false);
+			assert.equal(ctx.hub.count(), 1);
+		});
+
+		it("stays off while the re-check says so, then goes live with history", async () => {
+			const ctx = setup();
+			const res = fakeRes();
+			const answers = [{ ok: true, off: "files-off" }, { ok: true }];
+			ctx.hub.open(
+				ctx.spec(res, {
+					off: "files-off",
+					history: () => Promise.resolve(["h1"]),
+					recheck: () => Promise.resolve(answers.shift()),
+				}),
+			);
+			await settle();
+			await ctx.timers.advance(60000);
+			assert.equal(ctx.pool.subscribed, 0);
+			await ctx.timers.advance(60000);
+			assert.equal(ctx.pool.subscribed, 1);
+			assert.deepEqual(names(res), ["state", "state", "line", "live"]);
+			assert.deepEqual(
+				of(res, "state").map((e) => e.data),
+				[{ state: "off", reason: "files-off" }, { state: "live" }],
+			);
+			ctx.pool.push("l1");
+			await settle();
+			assert.deepEqual(of(res, "line").at(-1).data, { raw: "l1" });
+		});
+
+		it("a hang up while it waits frees the slot", async () => {
+			const ctx = setup();
+			const res = fakeRes();
+			ctx.hub.open(ctx.spec(res, { off: "tls-off" }));
+			await settle();
+			res.hangUp();
+			assert.equal(ctx.hub.count(), 0);
+		});
+	});
 });

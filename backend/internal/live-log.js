@@ -1,0 +1,194 @@
+import Access from "../lib/access.js";
+import { bearerOf } from "../lib/api-token.js";
+import errs from "../lib/error.js";
+import { COOKIE } from "../lib/express/jwt-decode.js";
+import { cleanLine } from "../lib/logs/clean.js";
+import { createLineFilter } from "../lib/logs/filter.js";
+import { readHistory } from "../lib/logs/history.js";
+import { createLogHub } from "../lib/logs/hub.js";
+import { fieldsOf } from "../lib/logs/parse-live.js";
+import { parseLiveLogQuery } from "../lib/logs/query.js";
+import { redactLine } from "../lib/logs/redact.js";
+import { LOG_FILES, sourceStates } from "../lib/logs/sources.js";
+import { createTailerPool } from "../lib/logs/tailer.js";
+import { getMonitoringConfig } from "../lib/monitoring-config.js";
+import { getRuntimeConfig } from "../lib/runtime-config.js";
+import { global as logger } from "../logger.js";
+import deadHostModel from "../models/dead_host.js";
+import proxyHostModel from "../models/proxy_host.js";
+import redirectionHostModel from "../models/redirection_host.js";
+
+const HOST_MODELS = {
+	proxy: proxyHostModel,
+	redirection: redirectionHostModel,
+	dead: deadHostModel,
+};
+
+/**
+ * The credential a request carries, from the same places the API's decoder reads: an API token bearer, which
+ * acts alone, or the signed session cookie.
+ *
+ * @param   {import("express").Request}  req
+ * @returns {{cookie?: string, bearer?: string}}
+ */
+const credentialOf = (req) => {
+	const bearer = bearerOf(req.get("authorization"));
+	if (bearer !== null) {
+		return { bearer };
+	}
+	const cookie = req.signedCookies?.[COOKIE];
+	return cookie ? { cookie } : {};
+};
+
+const HOST_KEY = /^(?<type>proxy|redirection|dead)-(?<id>\d+)$/u;
+
+/** @returns {Promise<string[]>} the domain names of `proxy-3`, `redirection-1` or `dead-2` (none for the others) */
+const findHostNames = async (host) => {
+	const { type, id } = HOST_KEY.exec(host ?? "")?.groups ?? {};
+	if (!type) {
+		return [];
+	}
+	const row = await HOST_MODELS[type].query().where("id", Number(id)).first();
+	return row?.domain_names ?? [];
+};
+
+const newAccess = ({ cookie, bearer }) =>
+	bearer === undefined ? new Access(cookie ?? null) : new Access(null, { apiToken: bearer });
+
+let shared = null;
+
+/** The one pool and hub of the process, created on first use. */
+const sharedHub = () => {
+	if (shared === null) {
+		const pool = createTailerPool({ files: LOG_FILES, log: logger });
+		shared = { pool, hub: createLogHub({ pool, log: logger }) };
+	}
+	return shared.hub;
+};
+
+/** Ends every stream and forgets the shared pool and hub (tests, shutdown). */
+const resetLiveLog = () => {
+	shared?.hub.closeAll("shutdown");
+	shared = null;
+};
+
+/**
+ * @param   {object}    [deps]  every dependency can be replaced in tests
+ * @returns {{getSources: Function, openStream: Function}}
+ */
+const createLiveLog = ({
+	getMonitoring = getMonitoringConfig,
+	getRuntime = getRuntimeConfig,
+	getHub = sharedHub,
+	readLines = readHistory,
+	hostNamesOf = findHostNames,
+	createAccess = newAccess,
+	files = LOG_FILES,
+} = {}) => {
+	// the effective values (env locks applied) the nginx config renders from
+	const readState = async () => {
+		const [monitoring, logs] = await Promise.all([getMonitoring(), getRuntime("logs")]);
+		const states = sourceStates({
+			writeLogFiles: logs.values.write_log_files === true,
+			tlsHandshakeLog: logs.values.tls_handshake_log === true,
+			trafficEnabled: monitoring.values.traffic_enabled === true,
+		});
+		return { states, historyMax: monitoring.values.live_log_history };
+	};
+
+	/** Is the credential still an admin session or token: ok, or the reason it ended. */
+	const checkCredential = async (credential) => {
+		try {
+			const access = createAccess(credential);
+			await access.load();
+			return access.isAdmin ? { ok: true } : { ok: false, reason: "revoked" };
+		} catch (err) {
+			if (err.message === "Token has expired" && err instanceof errs.PermissionError) {
+				return { ok: false, reason: "session" };
+			}
+			if (err instanceof errs.PermissionError || err instanceof errs.AuthError) {
+				return { ok: false, reason: "revoked" };
+			}
+			throw err;
+		}
+	};
+
+	return {
+		/**
+		 * @param   {object}  access
+		 * @returns {Promise<{sources: Array<{id: string, available: boolean, reason?: string}>, history: number}>}
+		 */
+		async getSources(access) {
+			access.canAdmin();
+			const { states, historyMax } = await readState();
+			return { sources: states, history: historyMax };
+		},
+
+		/**
+		 * Opens the event stream on `res`. Throws before writing when the access, the query or a read fails.
+		 *
+		 * @param   {object}  access
+		 * @param   {{req: object, res: object, query: object}}  request
+		 * @returns {Promise<void>}
+		 */
+		async openStream(access, { req, res, query }) {
+			access.canAdmin();
+			const { states, historyMax } = await readState();
+			const params = parseLiveLogQuery(query, { historyMax });
+			const { source } = params;
+			const hostNames = ["error", "tls"].includes(source) && params.host ? await hostNamesOf(params.host) : [];
+			const unavailable = states.find((state) => state.id === source)?.reason;
+			const credential = credentialOf(req);
+
+			const transform = (raw) => {
+				const line = cleanLine(redactLine(source, raw, { redact: params.redact }));
+				return { raw: line, fields: fieldsOf(source, line) };
+			};
+			const filter = createLineFilter({ ...params, hostNames });
+			// the filter sees what the user sees: a hidden value never matches
+			let last = { raw: null, entry: null };
+			const entryOf = (raw) => {
+				if (last.raw !== raw) {
+					last = { raw, entry: transform(raw) };
+				}
+				return last.entry;
+			};
+			const expiry = access.token.getExpiry?.();
+
+			getHub().open({
+				res,
+				userId: access.token.getUserId(),
+				source,
+				filter: (entry) => filter(entryOf(entry.raw)),
+				transform,
+				history:
+					params.history > 0
+						? async (end) => {
+								const lines = await readLines(files[source], {
+									count: params.history,
+									accept: (raw) => filter(transform(raw)),
+									end,
+								});
+								return lines.map((raw) => transform(raw).raw);
+							}
+						: null,
+				lastEventId: req.get("last-event-id") || undefined,
+				expiresAt: expiry === undefined ? undefined : expiry * 1000,
+				...(unavailable === undefined ? {} : { off: unavailable }),
+				recheck: async () => {
+					const verdict = await checkCredential(credential);
+					if (!verdict.ok) {
+						return verdict;
+					}
+					const now = (await readState()).states.find((state) => state.id === source)?.reason;
+					return now === undefined ? { ok: true } : { ok: true, off: now };
+				},
+			});
+		},
+	};
+};
+
+const internalLiveLog = createLiveLog();
+
+export { createLiveLog, credentialOf, resetLiveLog };
+export default internalLiveLog;

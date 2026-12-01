@@ -64,4 +64,5 @@ const decode = async (req, res, next) => {
 	}
 };
 
+export { COOKIE };
 export default () => [bearerLimiter, decode];

@@ -1,0 +1,442 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, describe, it } from "node:test";
+
+// the modules behind the internal layer read the JWT keys at import: give them a temporary root
+const root = await mkdtemp(path.join(tmpdir(), "live-log-internal-"));
+await mkdir(path.join(root, "data", "npmpro"), { recursive: true });
+process.env.NPMPRO_TEST_ROOT = root;
+const { default: errs } = await import("../lib/error.js");
+const { createLiveLog, credentialOf } = await import("../internal/live-log.js");
+const { createLogHub } = await import("../lib/logs/hub.js");
+const { createRing } = await import("../lib/logs/ring.js");
+
+const settle = async () => {
+	for (let i = 0; i < 10; i++) {
+		await new Promise((resolve) => setImmediate(resolve));
+	}
+};
+
+const fakeRes = () => {
+	const res = new EventEmitter();
+	res.chunks = [];
+	res.destroyed = false;
+	res.ended = false;
+	res.writeHead = () => {};
+	res.write = (chunk) => {
+		res.chunks.push(chunk);
+		return true;
+	};
+	res.end = () => {
+		res.ended = true;
+	};
+	return res;
+};
+
+const events = (res) =>
+	res.chunks
+		.join("")
+		.split("\n\n")
+		.filter((block) => block.startsWith("event:") || block.includes("\nevent:"))
+		.map((block) => {
+			const lines = Object.fromEntries(
+				block.split("\n").map((l) => [l.slice(0, l.indexOf(": ")), l.slice(l.indexOf(": ") + 2)]),
+			);
+			return { event: lines.event, data: JSON.parse(lines.data) };
+		});
+
+const DB_DOWN = /db down/u;
+const ACCESS_LINE = JSON.stringify({
+	time_local: "01/Dec/2026:10:00:00 +0000",
+	host: "a.example.com",
+	remote_addr: "1.2.3.4",
+	request_time: "0.001",
+	request: "GET /x?token=secret HTTP/1.1",
+	status: "200",
+	bytes_sent: "5",
+	http_user_agent: "ua",
+	host_id: "proxy-1",
+});
+
+const ON = { write_log_files: true, tls_handshake_log: true, log_format: "classic" };
+const MON = { live_log_history: 50, traffic_enabled: false };
+
+const fakeAccess = ({ admin = true, expiry } = {}) => ({
+	canAdmin: () => {
+		if (!admin) {
+			throw new errs.PermissionError();
+		}
+		return true;
+	},
+	token: { getUserId: () => 7, getExpiry: () => expiry },
+});
+
+/** A pool double with a real ring: lines pushed reach the subscribed hub stream. */
+const fakePool = () => {
+	const ring = createRing();
+	const pool = {
+		file: [],
+		listener: null,
+		subscribed: 0,
+		subscribe: (_source, listener) => {
+			pool.listener = listener;
+			pool.subscribed += 1;
+			return Promise.resolve(() => {});
+		},
+		ring: () => ring,
+		currentOffset: () => ({ inode: 1, offset: 0 }),
+		state: () => "live",
+		push: (...raws) => {
+			const entries = raws.map((raw) => ring.push(raw));
+			pool.listener?.({ type: "lines", entries });
+		},
+	};
+	return pool;
+};
+
+const timersByHand = () => {
+	const list = new Map();
+	let id = 0;
+	return {
+		list,
+		setInterval: (fn, ms) => {
+			id += 1;
+			list.set(id, { fn, ms });
+			return id;
+		},
+		clearInterval: (h) => list.delete(h),
+		setTimeout: () => {
+			id += 1;
+			return id;
+		},
+		clearTimeout: () => {},
+		// fires only the longest interval (the re-check)
+		recheck: async () => {
+			const longest = [...list.values()].sort((a, b) => b.ms - a.ms)[0];
+			longest.fn();
+			await settle();
+		},
+	};
+};
+
+const make = (over = {}) => {
+	const reads = [];
+	const state = { monitoring: { ...MON }, logs: { ...ON } };
+	const specs = [];
+	const hub = { open: (spec) => specs.push(spec) };
+	const deps = {
+		getMonitoring: () => {
+			reads.push("monitoring");
+			return Promise.resolve({ values: state.monitoring });
+		},
+		getRuntime: () => {
+			reads.push("logs");
+			return Promise.resolve({ values: state.logs });
+		},
+		getHub: () => hub,
+		readLines: () => Promise.resolve([]),
+		hostNamesOf: () => Promise.resolve([]),
+		createAccess: () => {
+			throw new Error("no access");
+		},
+		...over,
+	};
+	return { live: createLiveLog(deps), state, reads, specs, hub, deps };
+};
+
+describe("credentialOf", () => {
+	it("reads the bearer of an API token before the session cookie", () => {
+		const token = `npmpro_${"a".repeat(16)}_${"b".repeat(43)}`;
+		const req = { get: () => `Bearer ${token}`, signedCookies: { "__Host-Http-token": "jwt" } };
+		assert.deepEqual(credentialOf(req), { bearer: token });
+	});
+	it("reads the session cookie", () => {
+		const req = { get: () => undefined, signedCookies: { "__Host-Http-token": "jwt" } };
+		assert.deepEqual(credentialOf(req), { cookie: "jwt" });
+	});
+});
+
+describe("getSources", () => {
+	it("refuses a non-admin before anything is read", async () => {
+		const { live, reads } = make();
+		await assert.rejects(live.getSources(fakeAccess({ admin: false })), errs.PermissionError);
+		assert.deepEqual(reads, []);
+	});
+
+	it("returns the source states and the history setting", async () => {
+		const { live, state } = make();
+		state.logs = { ...ON, write_log_files: false };
+		state.monitoring = { live_log_history: 120, traffic_enabled: true };
+		const out = await live.getSources(fakeAccess());
+		assert.equal(out.history, 120);
+		assert.deepEqual(out.sources, [
+			{ id: "access", available: true },
+			{ id: "error", available: false, reason: "files-off" },
+			{ id: "stream", available: false, reason: "files-off" },
+			{ id: "tls", available: false, reason: "files-off" },
+		]);
+	});
+});
+
+describe("openStream", () => {
+	const open = (live, { query = { source: "access" }, access = fakeAccess(), req } = {}) => {
+		const res = fakeRes();
+		return live.openStream(access, {
+			req: req ?? { get: () => undefined, signedCookies: { "__Host-Http-token": "jwt" } },
+			res,
+			query,
+		});
+	};
+
+	it("refuses a non-admin before it reads anything or writes", async () => {
+		const { live, reads, specs } = make();
+		await assert.rejects(open(live, { access: fakeAccess({ admin: false }) }), errs.PermissionError);
+		assert.deepEqual(reads, []);
+		assert.equal(specs.length, 0);
+	});
+
+	it("refuses a bad query with a ValidationError before it writes", async () => {
+		const { live, specs } = make();
+		await assert.rejects(open(live, { query: { source: "nope" } }), errs.ValidationError);
+		await assert.rejects(open(live, { query: { source: "access", history: "51" } }), errs.ValidationError);
+		assert.equal(specs.length, 0);
+	});
+
+	it("opens the hub with the user, the source, the expiry and the history", async () => {
+		const asked = [];
+		const { live, specs } = make({
+			readLines: (file, options) => {
+				asked.push({ path: file, count: options.count, end: options.end });
+				return Promise.resolve(["GET /a 200", "GET /b 500"]);
+			},
+		});
+		await open(live, { access: fakeAccess({ expiry: 1000 }), query: { source: "access", history: "10" } });
+		const [spec] = specs;
+		assert.equal(spec.userId, 7);
+		assert.equal(spec.source, "access");
+		assert.equal(spec.expiresAt, 1000000);
+		assert.equal(spec.off, undefined);
+		const lines = await spec.history({ inode: 1, offset: 5 });
+		assert.deepEqual(lines, ["GET /a 200", "GET /b 500"]);
+		assert.equal(asked[0].count, 10);
+		assert.deepEqual(asked[0].end, { inode: 1, offset: 5 });
+	});
+
+	it("passes no history for history=0 and the Last-Event-ID header through", async () => {
+		const { live, specs } = make();
+		const req = { get: (n) => (n.toLowerCase() === "last-event-id" ? "abc-1" : undefined), signedCookies: {} };
+		await open(live, { query: { source: "access", history: "0" }, req });
+		assert.equal(specs[0].history, null);
+		assert.equal(specs[0].lastEventId, "abc-1");
+	});
+
+	it("passes an expiry of undefined when the token has none", async () => {
+		const { live, specs } = make();
+		await open(live);
+		assert.equal(specs[0].expiresAt, undefined);
+	});
+
+	it("transforms: redaction first, then cleaning, fields from the redacted line", async () => {
+		const { live, specs } = make();
+		await open(live);
+		const raw = ACCESS_LINE;
+		const out = specs[0].transform(raw);
+		assert.ok(!out.raw.includes("secret"));
+		assert.ok(out.fields);
+		assert.ok(!JSON.stringify(out.fields).includes("secret"));
+		await open(live, { query: { source: "access", redact: "0" } });
+		assert.ok(specs[1].transform(raw).raw.includes("secret"));
+	});
+
+	it("strips control sequences", async () => {
+		const { live, specs } = make();
+		await open(live, { query: { source: "error" } });
+		assert.equal(specs[0].transform(["a", "\u001b[31m", "b", "\u0007", "c"].join("")).raw, "abc");
+	});
+
+	it("filters on the transformed entry, so q never matches a hidden value", async () => {
+		const { live, specs } = make();
+		await open(live, { query: { source: "access", q: "secret" } });
+		const raw = ACCESS_LINE;
+		assert.equal(specs[0].filter({ raw }), false);
+		await open(live, { query: { source: "access", q: "secret", redact: "0" } });
+		assert.equal(specs[1].filter({ raw }), true);
+	});
+
+	it("filters history lines on the transformed line too", async () => {
+		let accept;
+		const { live, specs } = make({
+			readLines: (_path, options) => {
+				accept = options.accept;
+				return Promise.resolve([]);
+			},
+		});
+		await open(live, { query: { source: "access", q: "secret" } });
+		await specs[0].history({ inode: 1, offset: 1 });
+		const raw = ACCESS_LINE;
+		assert.equal(accept(raw), false);
+	});
+
+	it("looks up the host names for the error source", async () => {
+		const asked = [];
+		const { live, specs } = make({
+			hostNamesOf: (host) => {
+				asked.push(host);
+				return Promise.resolve(["a.example.com"]);
+			},
+		});
+		await open(live, { query: { source: "error", host: "proxy-3" } });
+		assert.deepEqual(asked, ["proxy-3"]);
+		const line =
+			'2026/12/01 10:00:00 [error] 1#1: *1 x, client: 1.1.1.1, server: a.example.com, request: "GET / HTTP/1.1", host: "a.example.com"';
+		assert.equal(specs[0].filter({ raw: line }), true);
+		assert.equal(specs[0].filter({ raw: line.replace(/a\.example\.com/gu, "b.example.com") }), false);
+	});
+
+	it("an off source opens with off set and a re-check that reports it", async () => {
+		const { live, specs, state } = make({ createAccess: () => ({ load: async () => {}, isAdmin: true }) });
+		state.logs = { ...ON, tls_handshake_log: false };
+		await open(live, { query: { source: "tls" } });
+		assert.equal(specs[0].off, "tls-off");
+		assert.deepEqual(await specs[0].recheck(), { ok: true, off: "tls-off" });
+	});
+
+	describe("recheck", () => {
+		const withAccess = (create) => {
+			const ctx = make({ createAccess: create });
+			return ctx;
+		};
+		const recheckOf = async (ctx, req) => {
+			await open(ctx.live, { req });
+			return ctx.specs.at(-1).recheck;
+		};
+		const goodAccess = (over = {}) => ({
+			load: async () => {},
+			isAdmin: true,
+			...over,
+		});
+
+		it("builds a fresh Access from the stored cookie and reports the source as available", async () => {
+			const made = [];
+			const ctx = withAccess((credential) => {
+				made.push(credential);
+				return goodAccess();
+			});
+			const recheck = await recheckOf(ctx);
+			assert.deepEqual(await recheck(), { ok: true });
+			assert.deepEqual(made, [{ cookie: "jwt" }]);
+		});
+
+		it("builds it from a bearer", async () => {
+			const made = [];
+			const ctx = withAccess((credential) => {
+				made.push(credential);
+				return goodAccess();
+			});
+			const token = `npmpro_${"a".repeat(16)}_${"b".repeat(43)}`;
+			const recheck = await recheckOf(ctx, { get: () => `Bearer ${token}`, signedCookies: {} });
+			await recheck();
+			assert.deepEqual(made, [{ bearer: token }]);
+		});
+
+		it("a revoked session, a disabled user and an API token error give revoked", async () => {
+			for (const err of [
+				new errs.PermissionError("Token has been revoked"),
+				new errs.PermissionError("User cannot be loaded for Token"),
+				new errs.AuthError("bad token"),
+			]) {
+				const ctx = withAccess(() => goodAccess({ load: async () => Promise.reject(err) }));
+				const recheck = await recheckOf(ctx);
+				assert.deepEqual(await recheck(), { ok: false, reason: "revoked" });
+			}
+		});
+
+		it("a demoted user gives revoked", async () => {
+			const ctx = withAccess(() => goodAccess({ isAdmin: false }));
+			const recheck = await recheckOf(ctx);
+			assert.deepEqual(await recheck(), { ok: false, reason: "revoked" });
+		});
+
+		it("an expired token gives session", async () => {
+			const ctx = withAccess(() =>
+				goodAccess({ load: async () => Promise.reject(new errs.PermissionError("Token has expired")) }),
+			);
+			const recheck = await recheckOf(ctx);
+			assert.deepEqual(await recheck(), { ok: false, reason: "session" });
+		});
+
+		it("lets another error through (the hub reconnects)", async () => {
+			const ctx = withAccess(() => goodAccess({ load: async () => Promise.reject(new Error("db down")) }));
+			const recheck = await recheckOf(ctx);
+			await assert.rejects(recheck(), DB_DOWN);
+		});
+
+		it("reports a source turned off, then available again", async () => {
+			const ctx = withAccess(() => goodAccess());
+			const recheck = await recheckOf(ctx);
+			ctx.state.logs = { ...ON, write_log_files: false };
+			assert.deepEqual(await recheck(), { ok: true, off: "access-off" });
+			ctx.state.logs = { ...ON };
+			assert.deepEqual(await recheck(), { ok: true });
+		});
+	});
+});
+
+describe("with the real hub", () => {
+	const wired = (state) => {
+		const pool = fakePool();
+		const timers = timersByHand();
+		const hub = createLogHub({ pool, timers });
+		const ctx = make({ getHub: () => hub, createAccess: () => ({ load: async () => {}, isAdmin: true }) });
+		ctx.state.logs = state.logs;
+		return { ...ctx, pool, timers, hub };
+	};
+
+	it("a stream opened while the source is off waits, then resumes without a reload", async () => {
+		const ctx = wired({ logs: { ...ON, write_log_files: false } });
+		const res = fakeRes();
+		await ctx.live.openStream(fakeAccess(), {
+			req: { get: () => undefined, signedCookies: { "__Host-Http-token": "jwt" } },
+			res,
+			query: { source: "error" },
+		});
+		await settle();
+		assert.deepEqual(events(res), [{ event: "state", data: { state: "off", reason: "files-off" } }]);
+		assert.equal(ctx.pool.subscribed, 0);
+		await ctx.timers.recheck();
+		assert.equal(ctx.pool.subscribed, 0);
+		ctx.state.logs = { ...ON };
+		await ctx.timers.recheck();
+		assert.deepEqual(
+			events(res).map((e) => e.event),
+			["state", "state", "live"],
+		);
+		assert.deepEqual(events(res)[1].data, { state: "live" });
+		assert.equal(ctx.pool.subscribed, 1);
+		assert.equal(res.ended, false);
+	});
+
+	it("a source turned off while streaming does not end the stream", async () => {
+		const ctx = wired({ logs: { ...ON } });
+		const res = fakeRes();
+		await ctx.live.openStream(fakeAccess(), {
+			req: { get: () => undefined, signedCookies: { "__Host-Http-token": "jwt" } },
+			res,
+			query: { source: "error" },
+		});
+		await settle();
+		ctx.state.logs = { ...ON, write_log_files: false };
+		await ctx.timers.recheck();
+		assert.deepEqual(events(res).at(-1), { event: "state", data: { state: "off", reason: "files-off" } });
+		assert.equal(res.ended, false);
+		ctx.state.logs = { ...ON };
+		await ctx.timers.recheck();
+		assert.deepEqual(events(res).at(-1), { event: "state", data: { state: "live" } });
+		assert.equal(res.ended, false);
+	});
+});
+
+after(() => rm(root, { recursive: true, force: true }));
