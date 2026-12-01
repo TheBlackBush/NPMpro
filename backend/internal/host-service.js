@@ -61,6 +61,15 @@ const withDnsStates = (row, states) => {
 	return row;
 };
 
+/** Whether two name lists hold the same names, whatever the case and order */
+const sameNames = (a, b) => {
+	const key = (list) =>
+		[...new Set((list ?? []).map((name) => String(name).toLowerCase()))]
+			.sort((x, y) => Number(x > y) - Number(x < y))
+			.join("\n");
+	return key(a) === key(b);
+};
+
 /** The hooks of a host with domain names; a type replaces what differs */
 const domainHooks = (model, takenType) => ({
 	loadExistingFirst: false,
@@ -187,7 +196,10 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			}
 
 			await flow.patchRow(thisData);
-			hostCheckCache.clearHost(hostType, thisData.id);
+			// the check reads the names only: a save that keeps them keeps its result (the window checks after a change)
+			if (thisData.domain_names !== undefined && !sameNames(existingRow.domain_names, thisData.domain_names)) {
+				hostCheckCache.clearHost(hostType, thisData.id);
+			}
 
 			const savedRow = await auditAfter(access, "updated", thisData.id, async () => {
 				const row = await service.get(access, { id: thisData.id, expand });
