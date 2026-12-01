@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFile, mkdtemp, rename, rm, truncate, writeFile } from "node:fs/promises";
+import { appendFile, stat as fsStat, mkdtemp, rename, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
@@ -81,7 +81,7 @@ describe("createTailerPool", () => {
 	it("starts at the end of the file and sends appended lines in one event", async () => {
 		const t = setup("old 1\nold 2\n");
 		await t.ready;
-		pool.subscribe("access", t.listener);
+		await pool.subscribe("access", t.listener);
 		await t.timers.tick();
 		assert.deepEqual(linesOf(t.events), []);
 		await appendFile(t.file, "a\nb\nc\n");
@@ -107,7 +107,7 @@ describe("createTailerPool", () => {
 	it("holds a partial last line until its newline arrives", async () => {
 		const t = setup("");
 		await t.ready;
-		pool.subscribe("access", t.listener);
+		await pool.subscribe("access", t.listener);
 		await t.timers.tick();
 		await appendFile(t.file, "one\ntw");
 		await t.timers.tick();
@@ -120,7 +120,7 @@ describe("createTailerPool", () => {
 	it("cleans lines before they enter the ring", async () => {
 		const t = setup("");
 		await t.ready;
-		pool.subscribe("access", t.listener);
+		await pool.subscribe("access", t.listener);
 		await t.timers.tick();
 		await appendFile(t.file, "a\u001b[31mred\u001b[0m\n");
 		await t.timers.tick();
@@ -130,7 +130,7 @@ describe("createTailerPool", () => {
 	it("reports rotated and reads the new lines after copytruncate", async () => {
 		const t = setup("");
 		await t.ready;
-		pool.subscribe("access", t.listener);
+		await pool.subscribe("access", t.listener);
 		await t.timers.tick();
 		await appendFile(t.file, "before 1\nbefore 2\nbefore 3\n");
 		await t.timers.tick();
@@ -149,7 +149,7 @@ describe("createTailerPool", () => {
 	it("reports rotated and reads the new file after a rename and create", async () => {
 		const t = setup("");
 		await t.ready;
-		pool.subscribe("access", t.listener);
+		await pool.subscribe("access", t.listener);
 		await t.timers.tick();
 		await appendFile(t.file, "x\n");
 		await t.timers.tick();
@@ -162,7 +162,7 @@ describe("createTailerPool", () => {
 
 	it("waits for a missing file and picks it up when it appears", async () => {
 		const t = setup(undefined);
-		pool.subscribe("access", t.listener);
+		await pool.subscribe("access", t.listener);
 		await t.timers.tick();
 		assert.equal(pool.state("access"), "waiting");
 		assert.deepEqual(states(t.events), ["waiting"]);
@@ -177,7 +177,7 @@ describe("createTailerPool", () => {
 	it("goes back to waiting when the file disappears and reads it from the start when it returns", async () => {
 		const t = setup("");
 		await t.ready;
-		pool.subscribe("access", t.listener);
+		await pool.subscribe("access", t.listener);
 		await t.timers.tick();
 		await appendFile(t.file, "one\n");
 		await t.timers.tick();
@@ -193,7 +193,7 @@ describe("createTailerPool", () => {
 	it("reads at most maxChunk per tick and goes on in the next tick, not in a loop", async () => {
 		const t = setup("", { maxChunk: 100 });
 		await t.ready;
-		pool.subscribe("access", t.listener);
+		await pool.subscribe("access", t.listener);
 		await t.timers.tick();
 		const rows = Array.from({ length: 30 }, (_, i) => `row ${String(i).padStart(2, "0")}`);
 		await appendFile(t.file, `${rows.join("\n")}\n`);
@@ -213,8 +213,8 @@ describe("createTailerPool", () => {
 		const t = setup("");
 		await t.ready;
 		const other = [];
-		pool.subscribe("access", t.listener);
-		pool.subscribe("access", (e) => other.push(e));
+		await pool.subscribe("access", t.listener);
+		await pool.subscribe("access", (e) => other.push(e));
 		await t.timers.tick();
 		await appendFile(t.file, "shared\n");
 		await t.timers.tick();
@@ -234,8 +234,8 @@ describe("createTailerPool", () => {
 			timers: t.timers,
 			log: { warn: (m) => logged.push(m) },
 		});
-		const off = pool.subscribe("access", t.listener);
-		pool.subscribe("access", () => {
+		const off = await pool.subscribe("access", t.listener);
+		await pool.subscribe("access", () => {
 			throw new Error("listener broke");
 		});
 		await t.timers.tick();
@@ -250,7 +250,7 @@ describe("createTailerPool", () => {
 	it("keeps the ring through the linger and a returning subscriber cancels the stop", async () => {
 		const t = setup("");
 		await t.ready;
-		const off = pool.subscribe("access", t.listener);
+		const off = await pool.subscribe("access", t.listener);
 		await t.timers.tick();
 		await appendFile(t.file, "kept\n");
 		await t.timers.tick();
@@ -258,7 +258,7 @@ describe("createTailerPool", () => {
 		off();
 		t.timers.advance(29999);
 		assert.equal(t.timers.intervals.size, 1);
-		pool.subscribe("access", t.listener);
+		await pool.subscribe("access", t.listener);
 		t.timers.advance(10);
 		assert.equal(t.timers.intervals.size, 1);
 		assert.equal(pool.ring("access").epoch, epoch);
@@ -271,16 +271,15 @@ describe("createTailerPool", () => {
 	it("releases the timer and the reader after the linger and starts a new epoch next time", async () => {
 		const t = setup("");
 		await t.ready;
-		const off = pool.subscribe("access", t.listener);
+		const off = await pool.subscribe("access", t.listener);
 		await t.timers.tick();
 		const epoch = pool.ring("access").epoch;
 		off();
 		t.timers.advance(30000);
 		assert.equal(t.timers.intervals.size, 0);
 		assert.equal(t.timers.timeouts.size, 0);
-		pool.subscribe("access", t.listener);
 		assert.equal(t.made.length, 1);
-		await t.timers.tick();
+		await pool.subscribe("access", t.listener);
 		assert.equal(t.made.length, 2);
 		assert.notEqual(pool.ring("access").epoch, epoch);
 		assert.equal(t.timers.intervals.size, 1);
@@ -306,16 +305,90 @@ describe("createTailerPool", () => {
 		};
 		pool.stopAll();
 		pool = createTailerPool({ files: { access: t.file }, timers: t.timers, createReader });
-		pool.subscribe("access", t.listener);
+		await pool.subscribe("access", t.listener);
 		await t.timers.tick();
 		await Promise.all([t.timers.tick(), t.timers.tick(), t.timers.tick()]);
 		assert.equal(peak, 1);
 	});
 
-	it("rejects a source it has no file for", () => {
+	it("rejects a source it has no file for", async () => {
 		const t = setup("");
-		assert.throws(() => pool.subscribe("nope", t.listener), NOPE);
+		await assert.rejects(pool.subscribe("nope", t.listener), NOPE);
 		assert.throws(() => pool.ring("nope"), NOPE);
+	});
+
+	it("delivers a line written right after subscribe resolves", async () => {
+		const t = setup("old\n");
+		await t.ready;
+		await pool.subscribe("access", t.listener);
+		await appendFile(t.file, "right after\n");
+		await t.timers.tick();
+		assert.deepEqual(linesOf(t.events), ["right after"]);
+	});
+
+	it("subscribes to a missing file as waiting and reads it from the start when it appears", async () => {
+		const t = setup(undefined);
+		await pool.subscribe("access", t.listener);
+		assert.equal(pool.state("access"), "waiting");
+		await writeFile(t.file, "a\nb\n");
+		await t.timers.tick();
+		assert.deepEqual(linesOf(t.events), ["a", "b"]);
+	});
+
+	it("applies maxChunk to the reader created after a missing file returns", async () => {
+		const t = setup(undefined, { maxChunk: 64 });
+		await pool.subscribe("access", t.listener);
+		await writeFile(t.file, "x\n");
+		await t.timers.tick();
+		assert.deepEqual(
+			t.made.map((m) => m.maxChunk),
+			[64],
+		);
+	});
+
+	it("warns once per error streak and once when it recovers, keeping the state", async () => {
+		const t = setup("");
+		await t.ready;
+		const logged = [];
+		let failing = false;
+		const stat = (p) => {
+			if (failing) {
+				return Promise.reject(Object.assign(new Error("denied"), { code: "EACCES" }));
+			}
+			return fsStat(p);
+		};
+		pool.stopAll();
+		pool = createTailerPool({
+			files: { access: t.file },
+			timers: t.timers,
+			stat,
+			log: { warn: (m) => logged.push(m) },
+		});
+		await pool.subscribe("access", t.listener);
+		failing = true;
+		for (let i = 0; i < 4; i++) {
+			await t.timers.tick();
+		}
+		assert.equal(logged.length, 1);
+		assert.equal(pool.state("access"), "live");
+		failing = false;
+		await t.timers.tick();
+		await t.timers.tick();
+		assert.equal(logged.length, 2);
+		failing = true;
+		await t.timers.tick();
+		assert.equal(logged.length, 3);
+	});
+
+	it("stopAll during the linger clears the pending timeout", async () => {
+		const t = setup("");
+		await t.ready;
+		const off = await pool.subscribe("access", t.listener);
+		off();
+		assert.equal(t.timers.timeouts.size, 1);
+		pool.stopAll();
+		assert.equal(t.timers.timeouts.size, 0);
+		assert.equal(t.timers.intervals.size, 0);
 	});
 
 	it("polls on real timers and stops them on stopAll", async () => {
@@ -323,7 +396,7 @@ describe("createTailerPool", () => {
 		await writeFile(file, "");
 		const real = createTailerPool({ files: { access: file }, pollMs: 20, lingerMs: 20 });
 		const events = [];
-		real.subscribe("access", (e) => events.push(e));
+		await real.subscribe("access", (e) => events.push(e));
 		await new Promise((resolve) => setTimeout(resolve, 60));
 		await appendFile(file, "live line\n");
 		await new Promise((resolve) => setTimeout(resolve, 120));

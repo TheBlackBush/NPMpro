@@ -119,8 +119,15 @@ export const createTailerPool = ({
 		entry.busy = true;
 		try {
 			await poll(entry, path);
+			if (entry.failing) {
+				entry.failing = false;
+				log.warn(`Log read works again for ${path}`);
+			}
 		} catch (err) {
-			log.warn(`Log read failed for ${path}: ${err.message}`);
+			if (!entry.failing) {
+				entry.failing = true;
+				log.warn(`Log read failed for ${path}: ${err.message}`);
+			}
 		} finally {
 			entry.busy = false;
 		}
@@ -141,6 +148,8 @@ export const createTailerPool = ({
 				state: null,
 				started: false,
 				busy: false,
+				failing: false,
+				ready: null,
 			};
 			entries.set(source, entry);
 		}
@@ -161,8 +170,14 @@ export const createTailerPool = ({
 	};
 
 	return {
-		/** @returns {() => void} unsubscribe; the last one starts the linger */
-		subscribe(source, listener) {
+		/**
+		 * Resolves once the reader is positioned (the first poll is done: at the current end of an existing file, or
+		 * `waiting` for a missing one), so a line written after it resolves reaches the listener. Read history before
+		 * or after it as needed: lines are only delivered from the position taken here.
+		 *
+		 * @returns {Promise<() => void>} the unsubscribe function; the last one starts the linger
+		 */
+		async subscribe(source, listener) {
 			const entry = entryFor(source);
 			entry.listeners.add(listener);
 			if (entry.linger !== null) {
@@ -172,7 +187,9 @@ export const createTailerPool = ({
 			if (entry.timer === null) {
 				entry.timer = timers.setInterval(() => tick(entry, entry.path), pollMs);
 				entry.timer?.unref?.();
+				entry.ready = tick(entry, entry.path);
 			}
+			await entry.ready;
 			return () => {
 				entry.listeners.delete(listener);
 				if (entry.listeners.size === 0 && entry.linger === null && entries.get(source) === entry) {
