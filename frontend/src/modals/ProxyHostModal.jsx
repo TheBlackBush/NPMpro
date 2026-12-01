@@ -193,6 +193,7 @@ function useProxySettleOptions() {
 
 const showProxyHostModal = createHostEditorModal({
 	object: "proxy-host",
+	dnsType: "proxy",
 	section: PROXY_HOSTS,
 	useHost: useProxyHost,
 	useSave: useSetProxyHost,

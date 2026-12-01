@@ -114,6 +114,7 @@ function RedirectionHostFields({ hostId }) {
 
 const showRedirectionHostModal = createHostEditorModal({
 	object: "redirection-host",
+	dnsType: "redirection",
 	section: REDIRECTION_HOSTS,
 	useHost: useRedirectionHost,
 	useSave: useSetRedirectionHost,
