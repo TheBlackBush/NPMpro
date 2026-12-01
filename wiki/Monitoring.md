@@ -105,10 +105,10 @@ When a stream opens, it sends the last matching lines of the current log file fi
 
 ### Filters and redaction
 
-The server applies the host, status and text filter to the redacted line, so a value that is hidden never matches the text filter. Lines are also cleaned: escape sequences and control characters are removed (a tab stays) and a line is cut at 16384 characters with a `[cut]` marker.
+Every line, from the history, live or resumed, is first cleaned: escape sequences and control characters are removed (a tab stays) and a line is cut at 16384 characters with a `[cut]` marker. Then it is redacted; a value that the cut ends is hidden up to the cut. The server applies the host, status and text filter to the redacted line, so a value that is hidden never matches the text filter.
 
 - Query strings of request targets and the referrer are hidden (`?[hidden]`, `[hidden]`) unless `redact=0`. This also applies to the raw line of each `line` event.
-- The user name and password of a URL (`user:pass@`) are always removed, whatever `redact` says.
+- The user name and password of a URL (`user:pass@`) are always removed anywhere in the line, whatever `redact` says.
 - Visitor IPs are always shown to administrators in the live log, whatever Show visitor IPs says. That setting only controls what the traffic statistics store.
 
 ### Limits
@@ -117,11 +117,11 @@ The server applies the host, status and text filter to the redacted line, so a v
 - At most 500 lines per stream and 500 ms tick. More matching lines give a `skipped` event with the number left out. A client that does not read for 10 seconds is closed with `slow`.
 - A stream ends after 1 hour (`lifetime`, reconnect) and a browser opens it again with `Last-Event-ID`.
 - NPMpro checks the credential of every open stream once a minute. A session or token that has expired ends the stream with `session` and a reconnect; a revoked session, a disabled user or one who is no longer an administrator ends it with `revoked`.
-- NPMpro keeps the last 2000 lines (at most 8 MiB) of each source in memory, so a reconnect with `Last-Event-ID` continues without a hole. When the id is too old or unknown, you get a `gap` and new lines continue.
+- NPMpro keeps the last 2000 lines (at most 8 Mi characters) of each source in memory, so a reconnect with `Last-Event-ID` continues without a hole. When the id is too old or unknown, you get a `gap` and new lines continue.
 
 ### Rotation
 
-NPMpro reads the files every 500 ms. A log that is truncated in place (`copytruncate`) loses the lines written between the last read and the truncation, at most one tick. A log that is renamed and replaced loses the end of the old file that was not read yet. Both show `state rotated` once, then the new file is read from its start.
+NPMpro reads the files every 500 ms. A log that is truncated in place (`copytruncate`) loses the lines written between the last read and the truncation, at most one tick. A log that is renamed and replaced loses the end of the old file that was not read yet. Both show `state rotated` once, then the new file is read from its start. One case cannot be told apart from a file that only grew: a file that is truncated and written past its old size again before the next read is read on from the old position, so the lines before that position are lost and `state rotated` may not be shown.
 
 ### Reverse proxies in front of NPMpro
 
