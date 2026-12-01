@@ -10,7 +10,7 @@ const root = await mkdtemp(path.join(tmpdir(), "live-log-internal-"));
 await mkdir(path.join(root, "data", "npmpro"), { recursive: true });
 process.env.NPMPRO_TEST_ROOT = root;
 const { default: errs } = await import("../lib/error.js");
-const { createLiveLog, credentialOf } = await import("../internal/live-log.js");
+const { createLiveLog, credentialOf, resetLiveLog, sharedHub } = await import("../internal/live-log.js");
 const { createLogHub } = await import("../lib/logs/hub.js");
 const { createRing } = await import("../lib/logs/ring.js");
 
@@ -181,6 +181,34 @@ describe("getSources", () => {
 	});
 });
 
+describe("the TLS source", () => {
+	const tlsReason = async (logs) => {
+		const { live, state } = make();
+		state.logs = logs;
+		return (await live.getSources(fakeAccess())).sources.find((source) => source.id === "tls");
+	};
+
+	it("is available only with Write log files and the handshake log", async () => {
+		assert.deepEqual(await tlsReason({ ...ON }), { id: "tls", available: true });
+	});
+
+	it("is off with tls-off when only the handshake log is off", async () => {
+		assert.deepEqual(await tlsReason({ ...ON, tls_handshake_log: false }), {
+			id: "tls",
+			available: false,
+			reason: "tls-off",
+		});
+	});
+
+	it("is off with files-off when the handshake log is on without Write log files", async () => {
+		assert.deepEqual(await tlsReason({ ...ON, write_log_files: false }), {
+			id: "tls",
+			available: false,
+			reason: "files-off",
+		});
+	});
+});
+
 describe("openStream", () => {
 	const open = (live, { query = { source: "access" }, access = fakeAccess(), req } = {}) => {
 		const res = fakeRes();
@@ -249,6 +277,15 @@ describe("openStream", () => {
 		assert.ok(!JSON.stringify(out.fields).includes("secret"));
 		await open(live, { query: { source: "access", redact: "0" } });
 		assert.ok(specs[1].transform(raw).raw.includes("secret"));
+	});
+
+	it("redacts before it cleans: the cut of an over-long line counts the escape sequences", async () => {
+		const { live, specs } = make();
+		await open(live, { query: { source: "error" } });
+		const escapes = "\u001b[0m".repeat(3000);
+		const out = specs[0].transform(`${escapes}${"a".repeat(6000)}`);
+		// redaction cuts at 16384 characters (12000 of them escapes), cleaning then removes them
+		assert.equal(out.raw, `${"a".repeat(4384)} [cut]`);
 	});
 
 	it("strips control sequences", async () => {
@@ -368,6 +405,17 @@ describe("openStream", () => {
 			assert.deepEqual(await recheck(), { ok: false, reason: "session" });
 		});
 
+		it("an expired API token gives session, a revoked one stays revoked", async () => {
+			const expired = withAccess(() =>
+				goodAccess({ load: () => Promise.reject(new errs.AuthError("API token has expired")) }),
+			);
+			assert.deepEqual(await (await recheckOf(expired))(), { ok: false, reason: "session" });
+			const revoked = withAccess(() =>
+				goodAccess({ load: () => Promise.reject(new errs.AuthError("API token not found")) }),
+			);
+			assert.deepEqual(await (await recheckOf(revoked))(), { ok: false, reason: "revoked" });
+		});
+
 		it("lets another error through (the hub reconnects)", async () => {
 			const ctx = withAccess(() => goodAccess({ load: async () => Promise.reject(new Error("db down")) }));
 			const recheck = await recheckOf(ctx);
@@ -419,6 +467,29 @@ describe("with the real hub", () => {
 		assert.equal(res.ended, false);
 	});
 
+	it("an expired token closes with session and reconnect, a revoked one without reconnect", async () => {
+		for (const [message, expected] of [
+			["Token has expired", { reason: "session", reconnect: true }],
+			["Token has been revoked", { reason: "revoked", reconnect: false }],
+		]) {
+			const ctx = wired({ logs: { ...ON } });
+			ctx.deps.createAccess = () => ({
+				load: () => Promise.reject(new errs.PermissionError(message)),
+				isAdmin: true,
+			});
+			ctx.live = createLiveLog({ ...ctx.deps, getHub: () => ctx.hub });
+			const res = fakeRes();
+			await ctx.live.openStream(fakeAccess(), {
+				req: { get: () => undefined, signedCookies: { "__Host-Http-token": "jwt" } },
+				res,
+				query: { source: "error" },
+			});
+			await settle();
+			await ctx.timers.recheck();
+			assert.deepEqual(events(res).at(-1), { event: "closed", data: expected });
+		}
+	});
+
 	it("a source turned off while streaming does not end the stream", async () => {
 		const ctx = wired({ logs: { ...ON } });
 		const res = fakeRes();
@@ -436,6 +507,42 @@ describe("with the real hub", () => {
 		await ctx.timers.recheck();
 		assert.deepEqual(events(res).at(-1), { event: "state", data: { state: "live" } });
 		assert.equal(res.ended, false);
+	});
+});
+
+describe("the shared pool and hub", () => {
+	it("are created once on first use and again after a reset", () => {
+		resetLiveLog();
+		const first = sharedHub();
+		assert.equal(sharedHub(), first);
+		resetLiveLog();
+		const second = sharedHub();
+		assert.notEqual(second, first);
+		assert.equal(second.count(), 0);
+		resetLiveLog();
+	});
+
+	it("a reset ends the open streams with shutdown", async () => {
+		resetLiveLog();
+		const res = fakeRes();
+		sharedHub().open({
+			res,
+			userId: 1,
+			source: "access",
+			filter: () => true,
+			transform: (raw) => ({ raw }),
+			history: null,
+			recheck: () => Promise.resolve({ ok: true }),
+		});
+		await settle();
+		resetLiveLog();
+		assert.deepEqual(events(res).at(-1), { event: "closed", data: { reason: "shutdown", reconnect: false } });
+		assert.equal(res.ended, true);
+	});
+
+	it("a reset without a hub does nothing", () => {
+		resetLiveLog();
+		assert.doesNotThrow(() => resetLiveLog());
 	});
 });
 
