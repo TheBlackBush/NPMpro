@@ -35,11 +35,30 @@ describe("parseLiveLogQuery", () => {
 	});
 
 	it("host keys", () => {
-		for (const host of ["proxy-1", "redirection-12", "dead-3", "stream-4", "default", "npmpro"]) {
+		for (const host of ["proxy-1", "redirection-12", "dead-3", "default", "npmpro"]) {
 			assert.equal(parse({ source: "access", host }).host, host);
 		}
 		for (const host of ["proxy-0", "proxy-", "proxy-01", "proxy-12345678901", "backend", "other", "proxy-1x"]) {
 			assert.ok(isRefused({ source: "access", host }));
+		}
+	});
+
+	it("a host key of the wrong kind for the source is refused", () => {
+		assert.equal(parse({ source: "stream", host: "stream-3" }).host, "stream-3");
+		for (const host of ["proxy-1", "redirection-1", "dead-1", "default", "npmpro"]) {
+			assert.ok(isRefused({ source: "stream", host }));
+		}
+		for (const source of ["access", "error", "tls"]) {
+			assert.ok(isRefused({ source, host: "stream-3" }));
+			for (const host of ["proxy-1", "redirection-1", "dead-1", "default", "npmpro"]) {
+				assert.equal(parse({ source, host }).host, host);
+			}
+		}
+	});
+
+	it("q with regex characters stays plain text", () => {
+		for (const q of [".*", "a+b", "(x", "[a-z]", "\\d"]) {
+			assert.equal(parse({ source: "access", q }).q, q);
 		}
 	});
 
