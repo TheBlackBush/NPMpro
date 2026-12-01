@@ -900,6 +900,52 @@ describe("checks before a tick", () => {
 		fake.records.delete(`*.${parent}|A`);
 	});
 
+	it("a failing read of the wildcard above keeps an own name ok, and a vanished own record gives no choice", async () => {
+		const own = freshName("abv").replace(".", ".ab.");
+		const host = hostOf([own]);
+		await apply(host, [{ name: own }]);
+		const parent = own.slice(own.indexOf(".") + 1);
+		const read = provider.read;
+		provider.read = (args) =>
+			args.name === `*.${parent}`
+				? Promise.reject(new DdnsProviderError({ code: "failed", message: "HTTP 403" }))
+				: read(args);
+		try {
+			const [plan] = await service.planNames(manager, { hostType: "proxy_host", host });
+			assert.equal(plan.available, true);
+			assert.equal(plan.reason, null);
+			assert.equal(plan.wildcard_above, null);
+		} finally {
+			provider.read = read;
+		}
+		// the record vanished at the provider and a wildcard answers: the name has a row, so no own record choice
+		fake.records.delete(`${own}|A`);
+		fake.set(`*.${parent}`, "A", [OTHER]);
+		try {
+			const [vanished] = await service.planNames(manager, { hostType: "proxy_host", host });
+			assert.equal(vanished.covered_by, `*.${parent}`);
+			assert.equal(vanished.own_allowed, false);
+			const free = `free.${parent}`;
+			const [fresh] = await service.planNames(manager, { hostType: "proxy_host", host: hostOf([free]) });
+			assert.equal(fresh.own_allowed, true);
+			const viewer = accessOf({ certificates: "view" });
+			const [noRight] = await service.planNames(viewer, { hostType: "proxy_host", host: hostOf([free]) });
+			assert.equal(noRight.own_allowed, false);
+		} finally {
+			fake.records.delete(`*.${parent}|A`);
+		}
+	});
+
+	it("a CNAME at a free name: exists, nothing to adopt", async () => {
+		const name = freshName("cn");
+		fake.set(name, "CNAME", [`target.${ZONE}`]);
+		const [plan] = await service.planNames(manager, { hostType: "proxy_host", host: hostOf([name]) });
+		assert.equal(plan.available, true);
+		assert.equal(plan.on_tick, "exists");
+		assert.equal(plan.adopt_allowed, false);
+		assert.deepEqual(plan.existing, [{ type: "CNAME", values: [`target.${ZONE}`] }]);
+	});
+
 	it("two credentials of other owners cover the name: unavailable; the user's own one settles it", async () => {
 		const other = await api.limited({ visibility: "user", certificates: "manage" });
 		const theirs = await other.post("/nginx/dns-credentials", {

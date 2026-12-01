@@ -419,7 +419,7 @@ const createHostDnsRecords = ({
 		if (read.wildcard && !ownRecord) {
 			return no([REASONS.coveredByWildcard[0], `Covered by ${read.wildcard.name}`], {
 				covered_by: read.wildcard.name,
-				own_allowed: true,
+				own_allowed: taken === null,
 			});
 		}
 		const existing = [

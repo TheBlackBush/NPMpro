@@ -183,6 +183,11 @@ const createCoverage = (
 				? null
 				: { name: `*.${parent}`, values: found.values, proxied: found.proxied === true };
 		};
+		// the extra read of the wildcard above a name is a hint: its failure never fails the name's own answer
+		const aboveFailed = (error) => {
+			if (error instanceof ReadSkipped || error instanceof DdnsProviderError) return null;
+			throw error;
+		};
 		try {
 			const record = await read(host);
 			const aaaa = withAaaa ? await read(host, "AAAA") : null;
@@ -191,7 +196,7 @@ const createCoverage = (
 					record: record === null ? null : { values: record.values, proxied: record.proxied === true },
 					...(withAaaa ? { aaaa: aaaa === null ? null : { values: aaaa.values } } : {}),
 					wildcard: null,
-					...(withWildcard ? { above: await wildcardAt() } : {}),
+					...(withWildcard ? { above: await wildcardAt().catch(aboveFailed) } : {}),
 				};
 			}
 			if (provider.aliases === true) {
