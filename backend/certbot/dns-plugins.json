@@ -191,7 +191,7 @@
     "full_plugin_name": "dns-duckdns",
     "name": "DuckDNS",
     "package_name": "certbot-dns-duckdns",
-    "version": "1.9.0"
+    "version": "1.10.0"
   },
   "dynu": {
     "credentials": "dns_dynu_auth_token = YOUR_DYNU_AUTH_TOKEN",
