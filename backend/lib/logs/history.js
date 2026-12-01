@@ -20,9 +20,15 @@ const toLine = (bytes) => {
  * @param   {number}   [options.step]
  * @param   {number}   [options.maxBytes]
  * @param   {object}   [options.fs]
+ * @param   {{inode: number, offset: number}} [options.end]  read backwards from this offset instead of the size, only
+ *   when the open file has this inode and is at least that long (the tailer's start position, so history and live
+ *   lines do not overlap)
  * @returns {Promise<string[]>}
  */
-export const readHistory = async (path, { count, accept, step = 65536, maxBytes = 8388608, fs = fsPromises }) => {
+export const readHistory = async (
+	path,
+	{ count, accept, step = 65536, maxBytes = 8388608, fs = fsPromises, end: limit },
+) => {
 	if (!(count > 0)) {
 		return [];
 	}
@@ -37,7 +43,8 @@ export const readHistory = async (path, { count, accept, step = 65536, maxBytes 
 	}
 	const found = [];
 	try {
-		let pos = (await handle.stat()).size;
+		const st = await handle.stat();
+		let pos = limit && Number(st.ino) === limit.inode && st.size >= limit.offset ? limit.offset : st.size;
 		let total = 0;
 		let carry = Buffer.alloc(0);
 		let tailDropped = false;

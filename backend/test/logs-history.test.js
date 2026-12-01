@@ -43,6 +43,30 @@ describe("readHistory", () => {
 		assert.deepEqual(small, rows);
 	});
 
+	it("reads backwards from end.offset when the inode matches and the file is long enough", async () => {
+		const p = await file("a\nb\nc\nd\n");
+		const { ino } = await fsPromises.stat(p);
+		const lines = await readHistory(p, { count: 10, accept: all, end: { inode: Number(ino), offset: 4 } });
+		assert.deepEqual(lines, ["a", "b"]);
+	});
+
+	it("ignores end when the inode differs or the file is shorter than the offset", async () => {
+		const p = await file("a\nb\nc\nd\n");
+		const { ino } = await fsPromises.stat(p);
+		assert.deepEqual(await readHistory(p, { count: 10, accept: all, end: { inode: Number(ino) + 1, offset: 4 } }), [
+			"a",
+			"b",
+			"c",
+			"d",
+		]);
+		assert.deepEqual(await readHistory(p, { count: 10, accept: all, end: { inode: Number(ino), offset: 99 } }), [
+			"a",
+			"b",
+			"c",
+			"d",
+		]);
+	});
+
 	it("leaves out a trailing line without newline", async () => {
 		const p = await file("a\nb\nc");
 		assert.deepEqual(await readHistory(p, { count: 10, accept: all }), ["a", "b"]);
