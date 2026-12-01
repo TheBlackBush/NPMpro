@@ -24,7 +24,7 @@ Use **Clone** in the host's menu to copy a host into a new Add window. The copy 
 - **Row menu** (the three dots): **Adopt and update**, **Leave alone** and **Delete at the provider again**, where they apply to the name's record.
 - **Names this host no longer has**: records of names that were removed from the host, with the same actions.
 
-After a save that adds or changes names, and after creating a host, NPMpro checks the host's names in the background; the list and this tab show the result when it is ready. A save that keeps the names does not check again.
+NPMpro checks the host's names in the background after a save when the host is new, its names changed, or its DNS records changed (a name ticked, unticked or converted); the list and this tab show the result when it is ready. Any other save does not check again.
 
 A name covered by a wildcard (for example `*.example.com`) can use the wildcard or get its own record. In a new host choose **Use the wildcard** (the default: nothing is created) or **Own record**. In a saved host, **Convert to own record** creates the name's own record when you save; the wildcard stays. **Convert to wildcard** deletes the own record NPMpro created when you save, so the wildcard answers again; an adopted record is never deleted, so it has no Convert to wildcard. Where a name already holds another record, **Convert to own record** takes it over in the same save and writes this server's address. Where the name holds several values or a CNAME, remove them at the provider first. **Undo** takes a convert back before you save.
 

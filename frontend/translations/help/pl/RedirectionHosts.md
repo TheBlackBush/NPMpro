@@ -24,7 +24,7 @@ Użyj **Klonuj** w menu hosta, aby skopiować host do nowego okna dodawania. Kop
 - **Menu wiersza** (trzy kropki): **Przejmij i aktualizuj**, **Zostaw bez zmian** i **Usuń ponownie u dostawcy**, zależnie od tego, co dotyczy rekordu nazwy.
 - **Nazwy, których ten host już nie ma**: rekordy nazw usuniętych z hosta, z tymi samymi akcjami.
 
-Po zapisie, który dodaje lub zmienia nazwy, oraz po utworzeniu hosta NPMpro sprawdza nazwy hosta w tle; lista i ta karta pokazują wynik, gdy jest gotowy. Zapis, który zachowuje nazwy, nie sprawdza ponownie.
+NPMpro sprawdza nazwy hosta w tle po zapisie, gdy host jest nowy, jego nazwy się zmieniły lub zmieniły się jego rekordy DNS (nazwa zaznaczona, odznaczona lub przekształcona); lista i ta karta pokazują wynik, gdy jest gotowy. Każdy inny zapis nie sprawdza ponownie.
 
 Nazwa objęta symbolem wieloznacznym (na przykład `*.example.com`) może z niego korzystać albo dostać własny rekord. W nowym hoście wybierz **Użyj symbolu wieloznacznego** (domyślnie: nic nie jest tworzone) lub **Własny rekord**. W zapisanym hoście **Zamień na własny rekord** tworzy przy zapisie własny rekord nazwy; symbol wieloznaczny pozostaje. **Zamień na symbol wieloznaczny** usuwa przy zapisie własny rekord utworzony przez NPMpro, więc symbol wieloznaczny znów odpowiada; przejęty rekord nigdy nie jest usuwany, więc nie ma dla niego Zamień na symbol wieloznaczny. Gdy nazwa ma już inny rekord, **Zamień na własny rekord** przejmuje go w tym samym zapisie i wpisuje adres tego serwera. Gdy nazwa ma kilka wartości lub CNAME, najpierw usuń je u dostawcy. **Cofnij** wycofuje zamianę przed zapisem.
 
