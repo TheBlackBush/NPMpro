@@ -170,6 +170,28 @@ describe("createTailerPool", () => {
 		assert.deepEqual(states(t.events), ["live", "rotated", "live"]);
 	});
 
+	it("reports rotated when the file is truncated between its stat and the read", async () => {
+		// the pool's own stat still sees the old file: only the reader notices the truncation
+		let stale = null;
+		const t = setup("", {
+			stat: async (file) => {
+				const st = await fsStat(file);
+				return stale ?? st;
+			},
+		});
+		await t.ready;
+		await pool.subscribe("access", t.listener);
+		await t.timers.tick();
+		await appendFile(t.file, "before 1\nbefore 2\n");
+		await t.timers.tick();
+		stale = await fsStat(t.file);
+		await truncate(t.file, 0);
+		await appendFile(t.file, "after\n");
+		await t.timers.tick();
+		assert.deepEqual(linesOf(t.events), ["before 1", "before 2", "after"]);
+		assert.deepEqual(states(t.events), ["live", "rotated"]);
+	});
+
 	it("reports rotated and reads the new file after a rename and create", async () => {
 		const t = setup("");
 		await t.ready;
