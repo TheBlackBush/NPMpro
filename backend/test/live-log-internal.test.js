@@ -249,7 +249,10 @@ describe("openStream", () => {
 		assert.equal(spec.expiresAt, 1000000);
 		assert.equal(spec.off, undefined);
 		const lines = await spec.history({ inode: 1, offset: 5 });
-		assert.deepEqual(lines, ["GET /a 200", "GET /b 500"]);
+		assert.deepEqual(
+			lines.map((line) => line.raw),
+			["GET /a 200", "GET /b 500"],
+		);
 		assert.equal(asked[0].count, 10);
 		assert.deepEqual(asked[0].end, { inode: 1, offset: 5 });
 	});
@@ -309,23 +312,29 @@ describe("openStream", () => {
 		const { live, specs } = make();
 		await open(live, { query: { source: "access", q: "secret" } });
 		const raw = ACCESS_LINE;
-		assert.equal(specs[0].filter({ raw }), false);
+		assert.equal(specs[0].filter(specs[0].transform(raw)), false);
 		await open(live, { query: { source: "access", q: "secret", redact: "0" } });
-		assert.equal(specs[1].filter({ raw }), true);
+		assert.equal(specs[1].filter(specs[1].transform(raw)), true);
 	});
 
-	it("filters history lines on the transformed line too", async () => {
+	it("filters history lines on the transformed line and returns them with their fields, transformed once", async () => {
 		let accept;
 		const { live, specs } = make({
 			readLines: (_path, options) => {
 				accept = options.accept;
-				return Promise.resolve([]);
+				const shown = ACCESS_LINE.replace("secret", "other");
+				return Promise.resolve([ACCESS_LINE, shown].filter((raw) => options.accept(raw)));
 			},
 		});
 		await open(live, { query: { source: "access", q: "secret" } });
-		await specs[0].history({ inode: 1, offset: 1 });
-		const raw = ACCESS_LINE;
-		assert.equal(accept(raw), false);
+		assert.deepEqual(await specs[0].history({ inode: 1, offset: 1 }), []);
+		assert.equal(accept(ACCESS_LINE), false);
+		await open(live, { query: { source: "access", q: "a.example" } });
+		const lines = await specs[1].history({ inode: 1, offset: 1 });
+		assert.equal(lines.length, 2);
+		assert.equal(lines[0].fields.status, 200);
+		assert.equal(lines[0].fields.target, "/x?[hidden]");
+		assert.ok(!lines[0].raw.includes("secret"));
 	});
 
 	it("looks up the host names for the error source", async () => {

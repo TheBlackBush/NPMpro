@@ -86,7 +86,7 @@ Each event carries one JSON object as its data. A comment `: hb` follows every 1
 
 | Event | Data | Meaning |
 | --- | --- | --- |
-| `line` | `raw`; `history: true` on the opening lines; `fields` on live `access` and `stream` lines that parse | One line that passes the filter. History lines carry `history: true` and no `fields`; live lines carry no `history` key. Every live line has an SSE `id:` (`<epoch>-<seq>`), which the browser sends back as `Last-Event-ID` when it reconnects. |
+| `line` | `raw`; `history: true` on the opening lines; `fields` on `access` and `stream` lines that parse | One line that passes the filter. History lines carry `history: true` and the same `fields` as live lines; live lines carry no `history` key. Every live line has an SSE `id:` (`<epoch>-<seq>`), which the browser sends back as `Last-Event-ID` when it reconnects. |
 | `live` | none | The history is complete; from here on lines are new. |
 | `state` | `state`, `reason` | `live`, `waiting` (file missing), `off` (with the reason) or `rotated`. Sent on change only. |
 | `skipped` | `count` | Lines left out because of the per-tick cap or a slow client. |

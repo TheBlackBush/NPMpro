@@ -146,6 +146,9 @@ it("streams the opening bytes, the history, live and then new lines, with the st
 		const history = await stream.next(isEvent("line"), WAIT);
 		assert.equal(history.data.history, true);
 		assert.equal(history.data.raw.includes("seed.example.com"), true);
+		assert.equal(history.data.fields.status, 200);
+		assert.equal(history.data.fields.host, "seed.example.com");
+		assert.equal(history.data.fields.target, "http://x.example/a?[hidden]");
 		await stream.next(isEvent("live"), WAIT);
 		await append(line("fresh.example.com"));
 		const fresh = await stream.next(isLine, WAIT);

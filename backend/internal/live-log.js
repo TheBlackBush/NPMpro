@@ -161,32 +161,34 @@ const createLiveLog = ({
 				const line = redactLine(source, raw, { redact: params.redact });
 				return { raw: line, fields: fieldsOf(source, line) };
 			};
+			// the hub and the history filter the transformed line: a hidden value never matches
 			const filter = createLineFilter({ ...params, hostNames });
-			// the filter sees what the user sees: a hidden value never matches
-			let last = { raw: null, entry: null };
-			const entryOf = (raw) => {
-				if (last.raw !== raw) {
-					last = { raw, entry: transform(raw) };
-				}
-				return last.entry;
-			};
 			const expiry = access.token.getExpiry?.();
 
 			getHub().open({
 				res,
 				userId: access.token.getUserId(),
 				source,
-				filter: (entry) => filter(entryOf(entry.raw)),
+				filter,
 				transform,
 				history:
 					params.history > 0
 						? async (end) => {
+								// each line read is transformed once; the kept ones are sent as they were filtered
+								const kept = new Map();
 								const lines = await readLines(files[source], {
 									count: params.history,
-									accept: (raw) => filter(transform(raw)),
+									accept: (raw) => {
+										const line = transform(raw);
+										if (!filter(line)) {
+											return false;
+										}
+										kept.set(raw, line);
+										return true;
+									},
 									end,
 								});
-								return lines.map((raw) => transform(raw).raw);
+								return lines.map((raw) => kept.get(raw) ?? transform(raw));
 							}
 						: null,
 				lastEventId: req.get("last-event-id") || undefined,
