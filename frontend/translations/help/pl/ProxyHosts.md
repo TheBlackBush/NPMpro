@@ -34,6 +34,10 @@ Websockety są zawsze włączone.
 - **Menu wiersza** (trzy kropki): **Utrzymuj aktualność** (otwiera okno rekordu dynamicznego DNS dla nazwy), **Przejmij i aktualizuj**, **Zostaw bez zmian** i **Usuń ponownie u dostawcy**, zależnie od tego, co dotyczy rekordu nazwy.
 - **Nazwy, których ten host już nie ma**: rekordy nazw usuniętych z hosta, z tymi samymi akcjami.
 
+Po zapisie, który dodaje lub zmienia nazwy, oraz po utworzeniu hosta NPMpro sprawdza nazwy hosta w tle; lista i ta karta pokazują wynik, gdy jest gotowy. Zapis, który zachowuje nazwy, nie sprawdza ponownie.
+
+Nazwa objęta symbolem wieloznacznym (na przykład `*.example.com`) może z niego korzystać albo dostać własny rekord. W nowym hoście wybierz **Użyj symbolu wieloznacznego** (domyślnie: nic nie jest tworzone) lub **Własny rekord**. W zapisanym hoście **Zamień na własny rekord** tworzy przy zapisie własny rekord nazwy; symbol wieloznaczny pozostaje. **Zamień na symbol wieloznaczny** usuwa przy zapisie własny rekord utworzony przez NPMpro, więc symbol wieloznaczny znów odpowiada; przejęty rekord nigdy nie jest usuwany, więc nie ma dla niego Zamień na symbol wieloznaczny. Gdy nazwa ma już inny rekord, **Zamień na własny rekord** przejmuje go w tym samym zapisie i wpisuje adres tego serwera. Gdy nazwa ma kilka wartości, najpierw usuń je u dostawcy. **Cofnij** wycofuje zamianę przed zapisem.
+
 U dostawcy nic się nie zmienia, dopóki nie zaznaczysz żadnej nazwy.
 
 ### Własne ustawienia lokalizacji

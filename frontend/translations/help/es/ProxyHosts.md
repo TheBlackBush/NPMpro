@@ -34,6 +34,10 @@ Los websockets siempre están activados.
 - **Menú de la fila** (los tres puntos): **Mantener actualizado** (abre la ventana del registro de DNS dinámico para el nombre), **Adoptar y actualizar**, **Dejar como está** y **Eliminar de nuevo en el proveedor**, según lo que se aplique al registro del nombre.
 - **Nombres que este host ya no tiene**: registros de nombres que se quitaron del host, con las mismas acciones.
 
+Tras un guardado que añade o cambia nombres, y tras crear un host, NPMpro comprueba los nombres del host en segundo plano; la lista y esta pestaña muestran el resultado cuando está listo. Un guardado que mantiene los nombres no vuelve a comprobar.
+
+Un nombre cubierto por un comodín (por ejemplo `*.example.com`) puede usar el comodín o tener su propio registro. En un host nuevo elige **Usar el comodín** (el valor por defecto: no se crea nada) o **Registro propio**. En un host guardado, **Convertir en registro propio** crea al guardar el registro propio del nombre; el comodín se mantiene. **Convertir en comodín** elimina al guardar el registro propio que creó NPMpro, de modo que el comodín vuelve a responder; un registro adoptado nunca se elimina, así que no tiene Convertir en comodín. Cuando un nombre ya tiene otro registro, **Convertir en registro propio** lo asume en el mismo guardado y escribe la dirección de este servidor. Cuando el nombre tiene varios valores, elimínalos primero en el proveedor. **Deshacer** revierte una conversión antes de guardar.
+
 No cambia nada en el proveedor a menos que se marque un nombre.
 
 ### Ubicaciones Personalizadas

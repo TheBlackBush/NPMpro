@@ -24,6 +24,10 @@ Utilisez **Dupliquer** dans le menu de l'hôte pour copier un hôte dans une nou
 - **Menu de la ligne** (les trois points) : **Reprendre et mettre à jour**, **Ne pas toucher** et **Supprimer de nouveau chez le fournisseur**, selon ce qui s'applique à l'enregistrement du nom.
 - **Noms que cet hôte n'a plus** : enregistrements de noms retirés de l'hôte, avec les mêmes actions.
 
+Après un enregistrement qui ajoute ou modifie des noms, et après la création d'un hôte, NPMpro vérifie les noms de l'hôte en arrière-plan; la liste et cet onglet affichent le résultat dès qu'il est prêt. Un enregistrement qui garde les noms ne relance pas la vérification.
+
+Un nom couvert par un joker (wildcard, par exemple `*.example.com`) peut utiliser le joker ou avoir son propre enregistrement. Dans un nouvel hôte, choisissez **Utiliser le joker** (par défaut : rien n'est créé) ou **Enregistrement propre**. Dans un hôte enregistré, **Convertir en enregistrement propre** crée l'enregistrement propre du nom à l'enregistrement; le joker reste en place. **Convertir en joker** supprime à l'enregistrement l'enregistrement propre créé par NPMpro, de sorte que le joker répond de nouveau; un enregistrement repris n'est jamais supprimé, il n'a donc pas de Convertir en joker. Lorsqu'un nom porte déjà un autre enregistrement, **Convertir en enregistrement propre** le reprend dans le même enregistrement et y écrit l'adresse de ce serveur. Lorsque le nom porte plusieurs valeurs, supprimez-les d'abord chez le fournisseur. **Annuler** reprend une conversion avant l'enregistrement.
+
 Rien ne change chez le fournisseur tant qu'aucun nom n'est coché.
 
 ### TLS
