@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useFormState, useWatch } from "react-hook-form";
 import {
 	ApiErrorContent,
@@ -15,11 +15,19 @@ import {
 	useResetToSaved,
 } from "src/components";
 import { showRefusedTicks } from "src/components/Form/HostDnsTabParts";
-import { DirtyTracker, useCanManage, useIsAdmin, useTlsQueriesSettled, useUnsavedChangesGuard } from "src/hooks";
+import {
+	DirtyTracker,
+	useCanManage,
+	useCheckAfterSave,
+	useIsAdmin,
+	useTlsQueriesSettled,
+	useUnsavedChangesGuard,
+} from "src/hooks";
 import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
 import { savedOf } from "src/modules/ApiError";
 import EasyModal from "src/modules/easyModal";
+import { checkWanted } from "src/modules/HostDnsAfterSave";
 import { withReachChecks } from "src/modules/HostDnsRecords";
 import { windowTitleId } from "src/modules/HostForms";
 import { MANAGE } from "src/modules/Permissions";
@@ -90,13 +98,28 @@ function HostEditor({ config, id, isClone, isAdmin, data, save, remove, dirtyRef
 	// set once a new host was saved but its nginx config or the reload failed, so saving again updates it
 	const [savedId, setSavedId] = useState(null);
 
+	const checkAfterSave = useCheckAfterSave();
+	// the names the server holds now: a new host or a clone has none yet
+	const savedNames = useRef(id === "new" || isClone ? null : (data.domainNames ?? []));
+	// after a save the server stored: the host check runs in the background when the names are new or changed
+	const afterSave = (row, requested) => {
+		if (!config.dnsType || !row?.id) return;
+		const after = row.domainNames ?? requested;
+		if (checkWanted({ isNew: savedNames.current === null, before: savedNames.current, after })) {
+			void checkAfterSave(config.dnsType, row.id, row.npmproDnsRecords);
+		}
+		savedNames.current = after ?? savedNames.current;
+	};
+
 	const onSubmit = async (values) => {
 		setErrorMsg(null);
+		let request = null;
 		try {
-			const request = config.payload(values);
+			request = config.payload(values);
 			const row = await save({ id: savedId ?? (id === "new" || isClone ? undefined : id), ...request });
 			// a ticked name the server refused or failed is named, as the window may close now
 			showRefusedTicks(request.npmproDnsRecords, row?.npmproDnsRecords);
+			afterSave(row, request.domainNames);
 			const nginxErr = getNginxConfigError(row);
 			if (nginxErr === null) {
 				showObjectSuccess(config.object, "saved");
@@ -112,6 +135,7 @@ function HostEditor({ config, id, isClone, isAdmin, data, save, remove, dirtyRef
 		} catch (err) {
 			const saved = savedOf(err);
 			if (saved) {
+				afterSave(saved, request?.domainNames);
 				// stored, only the nginx reload failed: the next save updates this row instead of creating another one,
 				// and keeps the certificate the backend created
 				setSavedId(saved.id);
@@ -189,6 +213,7 @@ function HostEditorWindow({ config, id, isClone, visible, remove }) {
  * @param {Function} config.payload      (values) => the request body
  * @param {Function} config.Fields       ({ isAdmin, hostId }) => the type's tabs
  * @param {Object}   [config.fieldLabels]       field name -> label id for the note next to Save
+ * @param {"proxy"|"redirection"|"dead"} [config.dnsType]  the host check type; none: no check after a save (streams)
  * @param {Function} [config.useSettleOptions]  () => more reads the window waits for (useTlsQueriesSettled)
  * @returns {(id: number|string, isClone?: boolean) => void}
  */

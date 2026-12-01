@@ -85,6 +85,7 @@ function DeadHostFields({ isAdmin, hostId }) {
 
 const showDeadHostModal = createHostEditorModal({
 	object: "dead-host",
+	dnsType: "dead",
 	section: DEAD_HOSTS,
 	useHost: useDeadHost,
 	useSave: useSetDeadHost,
