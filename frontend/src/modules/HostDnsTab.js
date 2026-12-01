@@ -20,8 +20,8 @@ export const DNS_TAB = Object.freeze({ id: "dns", labelId: "host-dns.tab", field
  * @param   {Object[]} input.ticks        the field's entries (or ticksOf of the records)
  * @param   {Object}   input.rights       { canTick, readOnly, isNew, ipv6Address, hostDisabled }
  * @param   {Map}      [input.keepUpdated]  the keep-updated entries by lower case name (the proxy window only)
- * @returns {Array<{ name: string, line: Object|null, row: Object, entry: Object|undefined, converting: string|null, choice: Object|null,
- *          actions: string[] }>}
+ * @returns {Array<{ name: string, line: Object|null, row: Object, entry: Object|undefined,
+ *          converting: string|null, choice: Object|null, actions: string[] }>}
  *          line: nameLine of the check or null; row: nameRow; actions: the row menu keys that apply (keep-updated,
  *          adopt, leave, remove), in that order
  */
