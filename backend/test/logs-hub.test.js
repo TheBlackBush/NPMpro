@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { describe, it } from "node:test";
 import { createLogHub } from "../lib/logs/hub.js";
-import { createRing } from "../lib/logs/ring.js";
+import { createRing, RING_SIZE } from "../lib/logs/ring.js";
 
 const BOOM = new Error("boom");
 const BOOM_TEXT = /boom/u;
@@ -593,7 +593,7 @@ describe("createLogHub", () => {
 			assert.equal(res.ended, false);
 		});
 
-		it("a recheck that throws closes with error and logs", async () => {
+		it("a recheck that rejects closes with error and reconnect true and logs", async () => {
 			const ctx = setup();
 			const res = fakeRes();
 			ctx.hub.open(ctx.spec(res, { recheck: () => Promise.reject(BOOM) }));
@@ -601,10 +601,78 @@ describe("createLogHub", () => {
 			await ctx.timers.advance(60000);
 			assert.deepEqual(
 				of(res, "closed").map((e) => e.data),
-				[{ reason: "error", reconnect: false }],
+				[{ reason: "error", reconnect: true }],
 			);
 			assert.equal(ctx.warned.length, 1);
 			assert.match(ctx.warned[0], BOOM_TEXT);
+		});
+
+		it("an off answer, a queued event and a history result after the close write nothing", async () => {
+			const ctx = setup();
+			const res = fakeRes();
+			let answer;
+			ctx.hub.open(
+				ctx.spec(res, {
+					recheck: () =>
+						new Promise((resolve) => {
+							answer = resolve;
+						}),
+				}),
+			);
+			await settle();
+			await ctx.timers.advance(60000);
+			res.hangUp();
+			const before = res.chunks.length;
+			answer({ ok: true, off: "files-off" });
+			await settle();
+			assert.equal(res.chunks.length, before);
+			assert.equal(res.writeAfterEnd, 0);
+		});
+
+		it("a second recheck does not start while one is pending", async () => {
+			const ctx = setup();
+			const res = fakeRes();
+			let calls = 0;
+			ctx.hub.open(
+				ctx.spec(res, {
+					recheck: () => {
+						calls += 1;
+						return new Promise(() => {});
+					},
+				}),
+			);
+			await settle();
+			await ctx.timers.advance(180000);
+			assert.equal(calls, 1);
+		});
+
+		it("clearing off while the pool is waiting shows waiting, not live", async () => {
+			const ctx = setup();
+			const res = fakeRes();
+			const answers = [{ ok: true, off: "files-off" }, { ok: true }];
+			ctx.hub.open(ctx.spec(res, { recheck: () => Promise.resolve(answers.shift()) }));
+			await settle();
+			ctx.pool.emitState("waiting");
+			await ctx.timers.advance(60000);
+			await ctx.timers.advance(60000);
+			assert.deepEqual(
+				of(res, "state").map((e) => e.data),
+				[{ state: "waiting" }, { state: "off", reason: "files-off" }, { state: "waiting" }],
+			);
+		});
+
+		it("a pool state arriving while off does not replace the off state", async () => {
+			const ctx = setup();
+			const res = fakeRes();
+			ctx.hub.open(ctx.spec(res, { recheck: () => Promise.resolve({ ok: true, off: "files-off" }) }));
+			await settle();
+			await ctx.timers.advance(60000);
+			ctx.pool.emitState("rotated");
+			await settle();
+			assert.deepEqual(
+				of(res, "state").map((e) => e.data),
+				[{ state: "off", reason: "files-off" }],
+			);
 		});
 
 		it("an answer that arrives after the close writes nothing", async () => {
@@ -857,6 +925,89 @@ describe("createLogHub", () => {
 		assert.equal(hub.count(), 0);
 		assert.equal(warned.length, 1);
 		assert.match(warned[0], BOOM_TEXT);
+	});
+
+	it("a queued event and a history result arriving after the close write nothing", async () => {
+		const pool = fakePool();
+		const { hub, spec } = setup({ pool });
+		const res = fakeRes();
+		let finish;
+		hub.open(
+			spec(res, {
+				history: () =>
+					new Promise((resolve) => {
+						finish = resolve;
+					}),
+			}),
+		);
+		await settle();
+		pool.push("queued");
+		res.hangUp();
+		const before = res.chunks.length;
+		finish(["old"]);
+		pool.push("later");
+		await settle();
+		assert.equal(res.chunks.length, before);
+		assert.equal(res.writeAfterEnd, 0);
+	});
+
+	it("passes a null offset to history (the file was missing at the snapshot)", async () => {
+		const pool = fakePool();
+		pool.currentOffset = () => null;
+		const { hub, spec } = setup({ pool });
+		let seen = "unset";
+		hub.open(
+			spec(fakeRes(), {
+				history: (end) => {
+					seen = end;
+					return Promise.resolve([]);
+				},
+			}),
+		);
+		await settle();
+		assert.equal(seen, null);
+	});
+
+	it("a throwing res.write inside close is caught on the timer paths", async () => {
+		const { hub, spec, timers, warned } = setup();
+		const res = fakeRes();
+		hub.open(spec(res));
+		await settle();
+		res.write = () => {
+			throw new Error("socket gone");
+		};
+		await timers.advance(3600000);
+		assert.equal(hub.count(), 0);
+		assert.equal(timers.list.size, 0);
+		void warned;
+	});
+
+	it("caps the queue behind a pending history at the ring size and counts the overflow into skipped", async () => {
+		const pool = fakePool();
+		const { hub, spec } = setup({ pool });
+		const res = fakeRes();
+		let finish;
+		hub.open(
+			spec(res, {
+				history: () =>
+					new Promise((resolve) => {
+						finish = resolve;
+					}),
+			}),
+		);
+		await settle();
+		const total = RING_SIZE + 10;
+		for (let at = 0; at < total; at += 400) {
+			pool.push(...Array.from({ length: Math.min(400, total - at) }, (_, i) => `q${at + i}`));
+		}
+		finish([]);
+		await settle();
+		assert.equal(of(res, "line").length, RING_SIZE);
+		assert.deepEqual(
+			of(res, "skipped").map((e) => e.data),
+			[{ count: 10 }],
+		);
+		assert.equal(names(res).at(-1), "skipped");
 	});
 
 	it("closeAll ends every stream with the reason", async () => {

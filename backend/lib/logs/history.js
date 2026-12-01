@@ -20,9 +20,10 @@ const toLine = (bytes) => {
  * @param   {number}   [options.step]
  * @param   {number}   [options.maxBytes]
  * @param   {object}   [options.fs]
- * @param   {{inode: number, offset: number}} [options.end]  read backwards from this offset instead of the size, only
- *   when the open file has this inode and is at least that long (the tailer's start position, so history and live
- *   lines do not overlap)
+ * @param   {{inode: number, offset: number} | null} [options.end]  read backwards from this offset instead of the
+ *   size (the tailer's position, so history and live lines do not overlap). When given, an empty list comes back
+ *   if it is null (the file was missing then) or the open file has another inode or is shorter than the offset
+ *   (the tailer delivers that file from its start)
  * @returns {Promise<string[]>}
  */
 export const readHistory = async (
@@ -44,7 +45,15 @@ export const readHistory = async (
 	const found = [];
 	try {
 		const st = await handle.stat();
-		let pos = limit && Number(st.ino) === limit.inode && st.size >= limit.offset ? limit.offset : st.size;
+		let pos = st.size;
+		if (limit !== undefined) {
+			if (limit === null || Number(st.ino) !== limit.inode || st.size < limit.offset) {
+				// The file changed since the reader's snapshot (rotated, truncated or new): the reader delivers
+				// it from its start, so history would only show those lines twice.
+				return [];
+			}
+			pos = limit.offset;
+		}
 		let total = 0;
 		let carry = Buffer.alloc(0);
 		let tailDropped = false;

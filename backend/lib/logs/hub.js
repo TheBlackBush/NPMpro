@@ -1,3 +1,4 @@
+import { RING_SIZE } from "./ring.js";
 import { sseComment, sseEvent, sseRetry } from "./sse.js";
 
 const HEADERS = {
@@ -96,7 +97,16 @@ export const createLogHub = ({
 		if (stream.closed) {
 			return;
 		}
-		if (stream.res.write(chunk) === false && !stream.blocked) {
+		let ok;
+		try {
+			ok = stream.res.write(chunk);
+		} catch (err) {
+			// A broken socket: nothing more can be written, so only free what the stream holds.
+			log.warn(`Live log write failed for ${stream.source}: ${err?.message ?? err}`);
+			cleanup(stream);
+			return;
+		}
+		if (ok === false && !stream.blocked) {
 			stream.blocked = true;
 			stream.slow = timers.setTimeout(() => close(stream, "slow", true), cfg.drainMs);
 			stream.timeouts.add(stream.slow);
@@ -110,17 +120,19 @@ export const createLogHub = ({
 		try {
 			stream.res.write(sseEvent("closed", { reason, reconnect }));
 			stream.res.end();
+		} catch (err) {
+			log.warn(`Live log stream close failed for ${stream.source}: ${err?.message ?? err}`);
 		} finally {
 			cleanup(stream);
 		}
 	};
 
-	const fail = (stream, err) => {
+	const fail = (stream, err, reconnect = false) => {
 		if (stream.closed) {
 			return;
 		}
 		log.warn(`Live log stream failed for ${stream.source}: ${err?.message ?? err}`);
-		close(stream, "error", false);
+		close(stream, "error", reconnect);
 	};
 
 	const writeState = (stream, state, reason) => {
@@ -132,28 +144,23 @@ export const createLogHub = ({
 		write(stream, sseEvent("state", reason === undefined ? { state } : { state, reason }));
 	};
 
-	const writeLines = (stream, entries, history) => {
+	const writeLines = (stream, entries) => {
 		const matched = [];
 		for (const entry of entries) {
 			if (stream.filter(entry)) {
 				matched.push(entry);
 			}
 		}
-		if (stream.blocked && !history) {
+		if (stream.blocked) {
 			stream.skipped += matched.length;
 			return;
 		}
-		const shown = history ? matched.slice(-cfg.tickCap) : matched.slice(0, cfg.tickCap);
+		const shown = matched.slice(0, cfg.tickCap);
 		for (const entry of shown) {
 			const { raw, fields } = stream.transform(entry.raw);
-			const data = fields === undefined ? { raw } : { raw, fields };
-			if (history) {
-				write(stream, sseEvent("line", { ...data, history: true }));
-			} else {
-				write(stream, sseEvent("line", data, entry.id));
-			}
+			write(stream, sseEvent("line", fields === undefined ? { raw } : { raw, fields }, entry.id));
 		}
-		if (!history && matched.length > shown.length) {
+		if (matched.length > shown.length) {
 			write(stream, sseEvent("skipped", { count: matched.length - shown.length }));
 		}
 	};
@@ -162,7 +169,7 @@ export const createLogHub = ({
 		if (event.type === "lines") {
 			const entries = event.entries.filter((entry) => entry.seq > stream.floor);
 			if (entries.length > 0) {
-				writeLines(stream, entries, false);
+				writeLines(stream, entries);
 			}
 			return;
 		}
@@ -172,13 +179,28 @@ export const createLogHub = ({
 		}
 	};
 
+	/** Events wait here while the subscription or the history is pending; lines beyond the ring size are dropped and counted. */
+	const queueEvent = (stream, event) => {
+		if (event.type !== "lines") {
+			stream.queue.push(event);
+			return;
+		}
+		const room = Math.max(0, RING_SIZE - stream.queuedLines);
+		const kept = event.entries.slice(0, room);
+		stream.overflow += event.entries.length - kept.length;
+		stream.queuedLines += kept.length;
+		if (kept.length > 0) {
+			stream.queue.push({ type: "lines", entries: kept });
+		}
+	};
+
 	const onEvent = (stream, event) => {
 		if (stream.closed) {
 			return;
 		}
 		try {
 			if (stream.pending) {
-				stream.queue.push(event);
+				queueEvent(stream, event);
 			} else {
 				handle(stream, event);
 			}
@@ -225,7 +247,7 @@ export const createLogHub = ({
 							answerRecheck(stream, answer);
 						}
 					},
-					(err) => fail(stream, err),
+					(err) => fail(stream, err, true),
 				)
 				.finally(() => {
 					stream.rechecking = false;
@@ -270,7 +292,6 @@ export const createLogHub = ({
 				writeLines(
 					stream,
 					resumed.filter((entry) => entry.seq <= stream.floor),
-					false,
 				);
 			}
 		}
@@ -284,6 +305,14 @@ export const createLogHub = ({
 				return;
 			}
 			handle(stream, event);
+		}
+		if (stream.overflow > 0) {
+			stream.skipped += stream.overflow;
+			stream.overflow = 0;
+			if (!stream.blocked) {
+				write(stream, sseEvent("skipped", { count: stream.skipped }));
+				stream.skipped = 0;
+			}
 		}
 	};
 
@@ -305,6 +334,8 @@ export const createLogHub = ({
 				skipped: 0,
 				floor: 0,
 				queue: [],
+				queuedLines: 0,
+				overflow: 0,
 				shown: null,
 				reason: undefined,
 				poolState: null,
