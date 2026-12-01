@@ -1116,19 +1116,24 @@ const createHostDnsRecords = ({
 					if (row && row.meta?.orphan !== true) {
 						resultsOf(key).delete(entry.name);
 						// Convert to own record on a stored name that holds another record: Adopt and update in the save
-						if (entry.mode === "adopt" && row.meta?.exists?.adopt_allowed === true) {
-							try {
-								await internalDdnsRecord.rowOf(access, row.id);
-								await adoptRow(access, { row, host: hostAfter });
-							} catch (error) {
-								log?.warn?.(
-									`Host DNS records: the take over of ${entry.name} failed: ${error?.message}`,
-								);
-								const refusal =
-									error instanceof errs.ItemNotFoundError
-										? refused(entry.name, "unavailable", REASONS.noCredential)
-										: answer(entry.name, "failed", { message: JOB_FAILED });
+						if (entry.mode === "adopt" && row.meta?.exists) {
+							const refusal = refused(entry.name, "unavailable", REASONS.adoptRefused);
+							if (row.meta.exists.adopt_allowed !== true) {
 								resultsOf(key).set(entry.name, resultOf(access, refusal));
+							} else {
+								try {
+									await internalDdnsRecord.rowOf(access, row.id);
+									await adoptRow(access, { row, host: hostAfter });
+								} catch (error) {
+									log?.warn?.(
+										`Host DNS records: the take over of ${entry.name} failed: ${error?.message}`,
+									);
+									let shown = answer(entry.name, "failed", { message: JOB_FAILED });
+									if (error instanceof errs.ItemNotFoundError) {
+										shown = refused(entry.name, "unavailable", REASONS.noCredential);
+									} else if (error instanceof errs.ValidationError) shown = refusal;
+									resultsOf(key).set(entry.name, resultOf(access, shown));
+								}
 							}
 						}
 						continue;

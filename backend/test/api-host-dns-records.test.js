@@ -1026,3 +1026,52 @@ it("the plan of a saved own record names the wildcard above it", async () => {
 	assert.equal(saved.get("own.wild.host-dns.example").own_allowed, false);
 	assert.deepEqual(callsOf("DELETE"), []);
 });
+
+const wildcardCases = [
+	["the delete fails at the provider", "del500-wf.host-dns.example", () => undefined],
+	[
+		"the record holds another value at the provider",
+		"chg-wf.host-dns.example",
+		(name) => setRecord(name, "A", "192.0.2.77"),
+	],
+];
+const wildcardCase = (label, name, change) => {
+	it(`Convert to wildcard when ${label}: the host saves, an orphan stays, the wildcard is untouched`, async () => {
+		setRecord("*.host-dns.example", "A", "192.0.2.80");
+		const host = await created([name], { records: [tick(name, { mode: "own_record" })] });
+		await settle("proxy_host", host.id);
+		assert.equal((await rowOf(name)).origin, "created");
+		change(name);
+		cf.calls.length = 0;
+		const back = await admin.put(hostUrl(host.id), {
+			forward_port: 9091,
+			npmpro_dns_records: [{ name, mode: "wildcard" }],
+		});
+		assert.equal(back.status, 200, back.text);
+		await settle("proxy_host", host.id);
+		assert.equal((await admin.get(hostUrl(host.id))).body.forward_port, 9091);
+		assert.equal(meta(await rowOf(name)).orphan, true);
+		assert.deepEqual(
+			cf.calls.filter((call) => call.method !== "GET" && call.name === "*.host-dns.example"),
+			[],
+		);
+		assert.equal(cf.records.get("*.host-dns.example|A").content, "192.0.2.80");
+		cf.failDeletes = true;
+	});
+};
+for (const [label, name, change] of wildcardCases) wildcardCase(label, name, change);
+
+it("Convert to wildcard for a name whose row belongs to another host is a 400 and nothing is saved", async () => {
+	const name = "other-owner.host-dns.example";
+	const first = await created([name], { records: [tick(name)] });
+	await settle("proxy_host", first.id);
+	const second = await created(["second-wf.host-dns.example"]);
+	const refused = await admin.put(hostUrl(second.id), {
+		forward_port: 9092,
+		npmpro_dns_records: [{ name, mode: "wildcard" }],
+	});
+	assert.equal(refused.status, 400, refused.text);
+	assert.equal((await admin.get(hostUrl(second.id))).body.forward_port, 8080);
+	assert.deepEqual(callsOf("DELETE"), []);
+	assert.equal((await rowOf(name)).origin, "created");
+});
