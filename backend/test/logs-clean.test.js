@@ -5,12 +5,13 @@ import { cleanLine, LINE_MAX } from "../lib/logs/clean.js";
 const SPLIT_MARK = /[\uD800-\uDBFF] \[cut\]$/u;
 
 it("strips ANSI escapes and C0 controls except tab", () => {
+	// biome-ignore lint/security/noSecrets: a log line sample, not a secret
 	assert.equal(cleanLine("\u001b[31mred\u001b[0m\tok\u0000\u0007\r"), "red\tok");
 });
 
 it("cuts at LINE_MAX with a marker", () => {
-	const out = cleanLine("a".repeat(LINE_MAX + 10));
-	assert.equal(out.length, LINE_MAX + " [cut]".length);
+	const out = cleanLine("a".repeat(16384 + 10));
+	assert.equal(out.length, 16384 + " [cut]".length);
 	assert.ok(out.endsWith(" [cut]"));
 });
 
@@ -22,4 +23,17 @@ it("never cuts inside a surrogate pair", () => {
 	const out = cleanLine(`${"a".repeat(LINE_MAX - 1)}😀tail`);
 	assert.ok(!SPLIT_MARK.test(out));
 	assert.ok(out.endsWith(" [cut]"));
+});
+
+it("the limit is 16 KiB", () => {
+	assert.equal(LINE_MAX, 16384);
+});
+
+it("strips DEL", () => {
+	assert.equal(cleanLine("a\u007fb"), "ab");
+});
+
+it("a line already cut by the redaction keeps its marker once", () => {
+	const once = cleanLine(`${"a".repeat(LINE_MAX)} [cut]`);
+	assert.equal(once, `${"a".repeat(LINE_MAX)} [cut]`);
 });
