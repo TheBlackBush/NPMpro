@@ -307,7 +307,11 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 										>
 											{name}
 										</TableCell>
-										<TableCell className={NAME_CELL} role="cell">
+										{/* on a phone the wildcard or own record choice goes under the state, as on the other cards */}
+										<TableCell
+											className={cn(NAME_CELL, choice?.kind === "pick" && "max-md:basis-full")}
+											role="cell"
+										>
 											<StateCell line={line} row={row} record={record} />
 											{existingNote ? (
 												<p id={`${id}-note`} className={`${NOTE} mt-1 mb-0`} data-dns-existing>
