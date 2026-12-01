@@ -26,6 +26,8 @@ const REASON_IDS = {
 	"error.host-dns-reach-unconfirmed": "error.host-dns-reach-unconfirmed",
 	"error.host-dns-read-failed": "error.host-dns-read-failed",
 	"error.host-dns-read-skipped": "error.host-dns-read-skipped",
+	"error.host-dns-adopt-refused": "error.host-dns-adopt-refused",
+	"error.host-dns-convert-refused": "error.host-dns-convert-refused",
 	"host-dns.other-owner": "host-dns.other-owner",
 };
 const STATE_IDS = {

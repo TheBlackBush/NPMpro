@@ -473,6 +473,26 @@ describe("after a save", () => {
 		assert.deepEqual(refusedTicks(undefined, states), []);
 		assert.deepEqual(refusedTicks(wanted, undefined), []);
 	});
+	it("names a refused take-over and a refused convert by their translation, not the server's English text", () => {
+		const states = [
+			{
+				name: "a.example.com",
+				state: "unavailable",
+				reason: "error.host-dns-adopt-refused",
+				message: "Only ...",
+			},
+			{
+				name: "b.example.com",
+				state: "unavailable",
+				reason: "error.host-dns-convert-refused",
+				message: "Only ...",
+			},
+		];
+		assert.deepEqual(refusedTicks([{ name: "a.example.com" }, { name: "b.example.com" }], states), [
+			{ name: "a.example.com", id: "error.host-dns-adopt-refused", detail: null },
+			{ name: "b.example.com", id: "error.host-dns-convert-refused", detail: null },
+		]);
+	});
 
 	it("says a save that releases rows deletes records only for created records that are kept", () => {
 		assert.equal(deletesOnSave([{ state: "ok", origin: "created" }]), true);
