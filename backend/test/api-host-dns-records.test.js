@@ -859,3 +859,170 @@ it("a host delete with a credential that cannot be opened leaves an orphan the u
 		await api.db("npmpro_dns_credential").where({ id: credential.id }).update({ values: credential.values });
 	}
 });
+
+it("a new host: the wildcard by default makes no row, Own record makes a created row and leaves the wildcard", async () => {
+	setRecord("*.nw.host-dns.example", "A", "192.0.2.80");
+	const wildcardDefault = await created(["a.nw.host-dns.example"], { records: [] });
+	await settle("proxy_host", wildcardDefault.id);
+	assert.equal(await rowOf("a.nw.host-dns.example"), undefined);
+	assert.deepEqual(callsOf("POST"), []);
+	const own = await created(["b.nw.host-dns.example"], {
+		records: [tick("b.nw.host-dns.example", { mode: "own_record" })],
+	});
+	await settle("proxy_host", own.id);
+	const row = await rowOf("b.nw.host-dns.example");
+	assert.equal(row.origin, "created");
+	assert.equal(callsOf("POST", "b.nw.host-dns.example").length, 1);
+	assert.equal(cf.records.get("*.nw.host-dns.example|A").content, "192.0.2.80");
+	// without mode the same tick stays covered, as on develop
+	const plain = await created(["c.nw.host-dns.example"], { records: [tick("c.nw.host-dns.example")] });
+	assert.equal(stateOf(plain.npmpro_dns_records, "c.nw.host-dns.example").state, "pending");
+	await settle("proxy_host", plain.id);
+	const shown = await admin.get(`${hostUrl(plain.id)}?expand=dns_records`);
+	assert.equal(stateOf(shown.body.npmpro_dns_records, "c.nw.host-dns.example").state, "covered");
+	assert.equal(await rowOf("c.nw.host-dns.example"), undefined);
+});
+
+it("Convert to own record and back to the wildcard, under a provider wildcard and a Dynamic DNS wildcard", async () => {
+	setRecord("*.pw.host-dns.example", "A", "192.0.2.80");
+	const credential = (await admin.get("/nginx/dns-credentials")).body[0];
+	const manual = await admin.post("/nginx/ddns-records", {
+		name: "*.dw.host-dns.example",
+		dns_credential_id: credential.id,
+	});
+	assert.equal(manual.status, 201, manual.text);
+	for (const name of ["x.pw.host-dns.example", "x.dw.host-dns.example"]) {
+		const host = await created([name]);
+		const own = await admin.put(hostUrl(host.id), { npmpro_dns_records: [tick(name, { mode: "own_record" })] });
+		assert.equal(own.status, 200, own.text);
+		await settle("proxy_host", host.id);
+		assert.equal((await rowOf(name)).origin, "created");
+		assert.ok(cf.records.has(`${name}|A`));
+		const back = await admin.put(hostUrl(host.id), { npmpro_dns_records: [{ name, mode: "wildcard" }] });
+		assert.equal(back.status, 200, back.text);
+		await settle("proxy_host", host.id);
+		assert.equal(await rowOf(name), undefined);
+		assert.ok(!cf.records.has(`${name}|A`));
+	}
+	// the wildcards were never deleted, and the provider wildcard never written (the Dynamic DNS wildcard's own
+	// first update after its save may write *.dw: that is the record's engine, not the host)
+	assert.deepEqual(
+		cf.calls.filter((call) => call.method === "DELETE" && String(call.name).startsWith("*.")),
+		[],
+	);
+	assert.deepEqual(
+		cf.calls.filter((call) => call.method !== "GET" && call.name === "*.pw.host-dns.example"),
+		[],
+	);
+	assert.equal(cf.records.get("*.pw.host-dns.example|A").content, "192.0.2.80");
+});
+
+it("Convert to wildcard is refused before the save for an adopted row, an exists row, a name without a row and a new host", async () => {
+	setRecord("adopted.host-dns.example", "A", PUBLIC_IP);
+	const host = await created(["adopted.host-dns.example", "bare.host-dns.example"], {
+		records: [tick("adopted.host-dns.example")],
+	});
+	await settle("proxy_host", host.id);
+	assert.equal((await rowOf("adopted.host-dns.example")).origin, "adopted");
+	for (const name of ["adopted.host-dns.example", "bare.host-dns.example"]) {
+		const refused = await admin.put(hostUrl(host.id), {
+			forward_port: 9090,
+			npmpro_dns_records: [{ name, mode: "wildcard" }],
+		});
+		assert.equal(refused.status, 400, refused.text);
+		assert.equal(refused.body.error.message_i18n, "error.host-dns-convert-refused");
+	}
+	assert.equal((await admin.get(hostUrl(host.id))).body.forward_port, 8080);
+	const fresh = await proxyHost(["new.host-dns.example"], {
+		records: [{ name: "new.host-dns.example", mode: "wildcard" }],
+	});
+	assert.equal(fresh.status, 400, fresh.text);
+	assert.deepEqual(callsOf("DELETE"), []);
+});
+
+it("Convert to own record takes an existing record over in one save; several values are refused, before any write", async () => {
+	setRecord("over.host-dns.example", "A", "198.51.100.9");
+	const host = await created(["over.host-dns.example"], {
+		records: [tick("over.host-dns.example", { mode: "adopt" })],
+	});
+	await settle("proxy_host", host.id);
+	const row = await rowOf("over.host-dns.example");
+	assert.equal(row.origin, "adopted");
+	assert.equal(cf.records.get("over.host-dns.example|A").content, PUBLIC_IP);
+	assert.equal((await auditRows("adopted")).length > 0, true);
+	// several values: the job refuses the name, nothing is written and no row stays
+	setRecord("many.host-dns.example", "A", "192.0.2.10");
+	cf.multi.add("many.host-dns.example");
+	const many = await created(["many.host-dns.example"], {
+		records: [tick("many.host-dns.example", { mode: "adopt" })],
+	});
+	await settle("proxy_host", many.id);
+	const shown = await admin.get(`${hostUrl(many.id)}?expand=dns_records`);
+	assert.equal(
+		stateOf(shown.body.npmpro_dns_records, "many.host-dns.example").reason,
+		"error.host-dns-adopt-refused",
+	);
+	assert.equal(await rowOf("many.host-dns.example"), undefined);
+	assert.deepEqual([...callsOf("PATCH", "many.host-dns.example"), ...callsOf("POST", "many.host-dns.example")], []);
+	// a stored exists row that may not be adopted: 400 before the save
+	setRecord("stored.host-dns.example", "A", "192.0.2.12");
+	cf.multi.add("stored.host-dns.example");
+	const plain = await created(["stored.host-dns.example"], { records: [tick("stored.host-dns.example")] });
+	await settle("proxy_host", plain.id);
+	assert.equal(meta(await rowOf("stored.host-dns.example")).exists.adopt_allowed, false);
+	const refused = await admin.put(hostUrl(plain.id), {
+		npmpro_dns_records: [tick("stored.host-dns.example", { mode: "adopt" })],
+	});
+	assert.equal(refused.status, 400, refused.text);
+	assert.equal(refused.body.error.message_i18n, "error.host-dns-adopt-refused");
+});
+
+it("Convert to own record on a stored exists row that may be adopted takes it over in the save", async () => {
+	setRecord("take.host-dns.example", "A", "198.51.100.9");
+	const plain = await created(["take.host-dns.example"], { records: [tick("take.host-dns.example")] });
+	await settle("proxy_host", plain.id);
+	assert.equal(meta(await rowOf("take.host-dns.example")).exists.adopt_allowed, true);
+	const done = await admin.put(hostUrl(plain.id), {
+		npmpro_dns_records: [tick("take.host-dns.example", { mode: "adopt" })],
+	});
+	assert.equal(done.status, 200, done.text);
+	await settle("proxy_host", plain.id);
+	assert.equal((await rowOf("take.host-dns.example")).origin, "adopted");
+	assert.equal(cf.records.get("take.host-dns.example|A").content, PUBLIC_IP);
+});
+
+it("mode needs certificates:manage: a 403 and nothing saved; a body without mode keeps working as before", async () => {
+	const user = await manager({ certificates: "view" });
+	for (const mode of ["own_record", "adopt", "wildcard"]) {
+		const refused = await proxyHost([`rights-${mode}.host-dns.example`], {
+			session: user,
+			records: [tick(`rights-${mode}.host-dns.example`, { mode })],
+		});
+		assert.equal(refused.status, 403, refused.text);
+	}
+	assert.equal((await api.db("proxy_host").where("domain_names", "like", "%rights-%")).length, 0);
+	// the same user's body without mode: saved, the tick unavailable as on develop
+	const old = await proxyHost(["rights-old.host-dns.example"], {
+		session: user,
+		records: [tick("rights-old.host-dns.example")],
+	});
+	assert.equal(old.status, 201, old.text);
+	assert.equal(stateOf(old.body.npmpro_dns_records, "rights-old.host-dns.example").reason, "error.host-dns-no-right");
+});
+
+it("the plan of a saved own record names the wildcard above it", async () => {
+	setRecord("*.wild.host-dns.example", "A", "192.0.2.80");
+	const plan = async (body) => {
+		const res = record(await admin.post("/nginx/dns-check/plan", { host_type: "proxy_host", ...body }));
+		assert.equal(res.status, 200, res.text);
+		return new Map(res.body.names.map((one) => [one.name, one]));
+	};
+	const host = await created(["own.wild.host-dns.example"], {
+		records: [tick("own.wild.host-dns.example", { mode: "own_record" })],
+	});
+	await settle("proxy_host", host.id);
+	const saved = await plan({ host_id: host.id, names: ["own.wild.host-dns.example"] });
+	assert.equal(saved.get("own.wild.host-dns.example").wildcard_above, "*.wild.host-dns.example");
+	assert.equal(saved.get("own.wild.host-dns.example").own_allowed, false);
+	assert.deepEqual(callsOf("DELETE"), []);
+});

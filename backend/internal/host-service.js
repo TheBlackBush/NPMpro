@@ -132,6 +132,7 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			access.can(`${permission}:manage`);
 			assertHostConfig(access, hostType, data);
 			if (hasDns) assertTicksAreNames(wanted, data.domain_names);
+			if (hasDns) await internalHostDnsRecord.assertModes(access, { hostType, hostId: null, wanted });
 			await flow.assertFreeOnCreate(thisData);
 
 			thisData.owner_user_id = access.token.getUserId(1);
@@ -172,6 +173,7 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			// the raw payload, not thisData: thisData already holds the stored values of the fields the payload omits
 			assertHostConfig(access, hostType, data, existingRow);
 			if (hasDns) assertTicksAreNames(wanted, data.domain_names ?? existingRow.domain_names);
+			if (hasDns) await internalHostDnsRecord.assertModes(access, { hostType, hostId: existingRow.id, wanted });
 			await flow.assertFreeOnUpdate(thisData, existingRow);
 
 			thisData = await flow.cleanData(access, createCertificate, thisData, existingRow);
