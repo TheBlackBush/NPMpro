@@ -17,26 +17,30 @@ const lower = (name) => String(name ?? "").toLowerCase();
 export const isTick = (entry) => Boolean(entry) && entry.mode !== MODES.wildcard;
 
 /**
- * The ticks with a name's mode set (the name is added as a tick when it has no entry), or removed with mode undefined
+ * The ticks with a name's mode set (the name is added as a tick when it has no entry), or the choice undone with mode
+ * undefined: the mode key goes, and an entry the choice itself added (existed false) goes with it, so a name on its
+ * wildcard has no entry at all
  *
  * @param   {Object[]} ticks
  * @param   {string}   name
  * @param   {string|undefined} mode
+ * @param   {boolean}  [existed]  whether the name had an entry before the choice (default true)
  * @returns {Array<Object>}
  */
-export function withMode(ticks, name, mode) {
+export function withMode(ticks, name, mode, existed = true) {
 	const found = ticks.find((entry) => lower(entry.name) === lower(name));
 	if (!found) {
 		return mode === undefined
 			? ticks
 			: [...ticks, { name, proxied: false, ipv6: false, reachConfirmed: false, mode }];
 	}
+	if (mode === undefined && !existed) return ticks.filter((entry) => entry !== found);
 	const { mode: _old, ...rest } = found;
 	const next = mode === undefined ? rest : { ...rest, mode };
 	return ticks.map((entry) => (entry === found ? next : entry));
 }
 
-const firstFound = (existing) => {
+export const firstFound = (existing) => {
 	const first = existing?.[0];
 	return first ? { type: first.type, value: (first.values ?? []).join(", ") } : null;
 };

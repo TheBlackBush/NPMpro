@@ -3,6 +3,8 @@
 // public addresses, why it cannot get a record) is the answer of POST /nginx/dns-check/plan: this module only reads it.
 // Pure; the DNS tab and the lists only draw it.
 
+import { firstFound, MODES } from "./HostDnsChoice.js";
+
 const MANAGED_STATES = ["ok", "pending", "failed", "paused", "exists"];
 const POLL_MS = 3000;
 const POLL_LIMIT = 10;
@@ -146,10 +148,7 @@ export function reachText(probe) {
 	return { id, values: { address: probe?.address ?? "", port: probe?.port ?? 80 } };
 }
 
-const foundText = (found) => {
-	const first = found?.[0];
-	return first ? { type: first.type, value: (first.values ?? []).join(", ") } : null;
-};
+const foundText = firstFound;
 
 // the line of a reason key of the server (a plan's or a state's)
 function reasonLine(reason, message, coveredBy) {
@@ -202,8 +201,8 @@ function lineOf(record) {
  * @param   {Object|undefined} plan  the name's entry of POST /nginx/dns-check/plan (camelCase); undefined while it loads
  * @param   {Object|null|undefined} record  the name's state from the server (camelCase), none for a name without one
  * @param   {{ canTick: boolean, readOnly: boolean, ipv6?: boolean, ipv6Address?: string|null,
- *            hostDisabled?: boolean, mode?: string }} rights  mode: the entry's request mode; canTick: Certificates manage; readOnly: a View window; ipv6: the AAAA box
- *          is ticked; ipv6Address: the server's public IPv6 (the answer's own)
+ *            hostDisabled?: boolean, mode?: string }} rights  mode: the entry's request mode; canTick: Certificates
+ *          manage; readOnly: a View window; ipv6: the AAAA box is ticked; ipv6Address: the server's public IPv6 (the answer's own)
  * @returns {{ line: Object|null, tickable: boolean, managed: boolean, blocked: Object|null, actions: string[],
  *            showProxied: boolean, showIpv6: boolean, existing: Object|null, willCreate: Object|null,
  *            willReplace: Object|null }}
@@ -225,18 +224,18 @@ export function nameRow(plan, record, rights) {
 	let blocked = null;
 	if (!managed && plan) {
 		if (rights.hostDisabled === true) blocked = reasonLine("error.host-dns-host-disabled");
-		else if (plan.available !== true && !(rights.mode === "own_record" && plan.ownAllowed === true)) {
+		else if (plan.available !== true && !(rights.mode === MODES.own && plan.ownAllowed === true)) {
 			blocked = reasonLine(plan.reason, plan.message, plan.coveredBy);
 		}
 	}
 	const free = !managed && Boolean(plan) && blocked === null;
-	const adopting = free && rights.mode === "adopt" && plan.onTick === "exists" && plan.adoptAllowed === true;
+	const adopting = free && rights.mode === MODES.adopt && plan.onTick === "exists" && plan.adoptAllowed === true;
 	const found = free ? foundText(plan.existing) : null;
 	const ipv6Address = rights.ipv6Address ?? plan?.ipv6Address ?? null;
 	let willCreate = null;
 	if (free && plan.existing === null) {
 		const withIpv6 = rights.ipv6 === true && ipv6Address !== null;
-		const own = rights.mode === "own_record";
+		const own = rights.mode === MODES.own;
 		let id = withIpv6 ? "host-dns.will-create-ipv6" : "host-dns.will-create";
 		if (own) id = withIpv6 ? "host-dns.will-create-own-ipv6" : "host-dns.will-create-own";
 		willCreate = {

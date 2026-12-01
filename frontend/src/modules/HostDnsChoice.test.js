@@ -77,6 +77,14 @@ describe("withMode and isTick", () => {
 		assert.deepEqual(set, [{ name: "a.example.com", ipv6: true, reachConfirmed: true, mode: "wildcard" }]);
 		assert.deepEqual(withMode(set, "a.example.com", undefined), stored);
 	});
+	it("removes an entry the choice added when the choice is undone", () => {
+		const added = withMode([], "a.example.com", MODES.own);
+		assert.deepEqual(withMode(added, "a.example.com", undefined, false), []);
+		const stored = [{ name: "a.example.com", proxied: false, ipv6: false, reachConfirmed: false }];
+		const converted = withMode(stored, "a.example.com", MODES.own);
+		assert.deepEqual(withMode(converted, "a.example.com", undefined, true), stored);
+		assert.deepEqual(withMode(converted, "a.example.com", undefined), stored);
+	});
 	it("knows a tick", () => {
 		assert.equal(isTick(undefined), false);
 		assert.equal(isTick({ name: "a" }), true);
