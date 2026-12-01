@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import fsPromises, { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { readHistory } from "../lib/logs/history.js";
 
+const BOOM = /boom/u;
+const READ_FAILED = /read failed/u;
+const STAT_FAILED = /stat failed/u;
 const all = () => true;
 let dir;
 let n = 0;
@@ -103,11 +106,11 @@ describe("readHistory", () => {
 		assert.deepEqual(await readHistory(empty, { count: 10, accept: all }), []);
 		let called = false;
 		const spy = {
-			open: async () => {
+			open: () => {
 				called = true;
 				throw new Error("no");
 			},
-			stat: async () => {
+			stat: () => {
 				called = true;
 				throw new Error("no");
 			},
@@ -115,5 +118,75 @@ describe("readHistory", () => {
 		const p = await file("a\n");
 		assert.deepEqual(await readHistory(p, { count: 0, accept: all, fs: spy }), []);
 		assert.equal(called, false);
+	});
+
+	it("drops empty lines", async () => {
+		const p = await file("a\n\n\nb\n");
+		assert.deepEqual(await readHistory(p, { count: 10, accept: all }), ["a", "b"]);
+	});
+
+	it("throws an error other than a missing file", async () => {
+		const p = await file("a\n");
+		for (const code of ["EACCES", "EMFILE", "EIO"]) {
+			const fs = {
+				open: () => Promise.reject(Object.assign(new Error(code), { code })),
+			};
+			await assert.rejects(readHistory(p, { count: 1, accept: all, fs }), { code });
+		}
+		for (const code of ["ENOENT", "ENOTDIR"]) {
+			const fs = {
+				open: () => Promise.reject(Object.assign(new Error(code), { code })),
+			};
+			assert.deepEqual(await readHistory(p, { count: 1, accept: all, fs }), []);
+		}
+	});
+
+	describe("the file handle", () => {
+		const spied = async (overrides = {}) => {
+			const p = await file("a\nb\n");
+			const real = await fsPromises.open(p, "r");
+			const state = { closed: 0 };
+			const handle = {
+				stat: () => real.stat(),
+				read: (...args) => real.read(...args),
+				close: async () => {
+					state.closed += 1;
+					await real.close();
+				},
+				...overrides,
+			};
+			return { p, state, fs: { open: async () => handle } };
+		};
+
+		it("is closed after a normal read", async () => {
+			const { p, state, fs } = await spied();
+			assert.deepEqual(await readHistory(p, { count: 5, accept: all, fs }), ["a", "b"]);
+			assert.equal(state.closed, 1);
+		});
+
+		it("is closed when accept throws", async () => {
+			const { p, state, fs } = await spied();
+			const accept = () => {
+				throw new Error("boom");
+			};
+			await assert.rejects(readHistory(p, { count: 5, accept, fs }), BOOM);
+			assert.equal(state.closed, 1);
+		});
+
+		it("is closed when read throws", async () => {
+			const { p, state, fs } = await spied({
+				read: () => Promise.reject(new Error("read failed")),
+			});
+			await assert.rejects(readHistory(p, { count: 5, accept: all, fs }), READ_FAILED);
+			assert.equal(state.closed, 1);
+		});
+
+		it("is closed when stat throws", async () => {
+			const { p, state, fs } = await spied({
+				stat: () => Promise.reject(new Error("stat failed")),
+			});
+			await assert.rejects(readHistory(p, { count: 5, accept: all, fs }), STAT_FAILED);
+			assert.equal(state.closed, 1);
+		});
 	});
 });
