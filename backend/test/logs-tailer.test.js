@@ -6,6 +6,7 @@ import { after, afterEach, before, describe, it } from "node:test";
 import { createTailerPool } from "../lib/logs/tailer.js";
 import { createLogReader } from "../lib/traffic/log-reader.js";
 
+const ESC = "\u001b";
 const NOPE = /nope/u;
 let dir;
 let n = 0;
@@ -70,12 +71,12 @@ describe("createTailerPool", () => {
 	before(async () => {
 		dir = await mkdtemp(path.join(tmpdir(), "tailer-"));
 	});
-	after(async () => {
-		await rm(dir, { recursive: true, force: true });
-	});
 	afterEach(() => {
 		pool?.stopAll();
 		pool = null;
+	});
+	after(async () => {
+		await rm(dir, { recursive: true, force: true });
 	});
 
 	it("starts at the end of the file and sends appended lines in one event", async () => {
@@ -122,7 +123,7 @@ describe("createTailerPool", () => {
 		await t.ready;
 		await pool.subscribe("access", t.listener);
 		await t.timers.tick();
-		await appendFile(t.file, "a\u001b[31mred\u001b[0m\n");
+		await appendFile(t.file, `a${ESC}[31mred${ESC}[0m\n`);
 		await t.timers.tick();
 		assert.deepEqual(linesOf(t.events), ["ared"]);
 	});
