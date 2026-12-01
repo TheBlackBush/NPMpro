@@ -105,26 +105,27 @@ describe("createTailerPool", () => {
 		assert.equal([...t.timers.intervals.values()][0].ms, 500);
 	});
 
-	it("startOffset gives the inode and offset of the first poll, null without a reader", async () => {
+	it("currentOffset gives the position after the last completed poll, null without a reader", async () => {
 		const t = setup("old 1\nold 2\n");
 		await t.ready;
-		assert.equal(pool.startOffset("access"), null);
+		assert.equal(pool.currentOffset("access"), null);
 		await pool.subscribe("access", t.listener);
 		const st = await fsStat(t.file);
-		assert.deepEqual(pool.startOffset("access"), { inode: Number(st.ino), offset: 12 });
+		assert.deepEqual(pool.currentOffset("access"), { inode: Number(st.ino), offset: 12 });
 		await appendFile(t.file, "more\n");
+		assert.deepEqual(pool.currentOffset("access"), { inode: Number(st.ino), offset: 12 });
 		await t.timers.tick();
-		assert.deepEqual(pool.startOffset("access"), { inode: Number(st.ino), offset: 12 });
+		assert.deepEqual(pool.currentOffset("access"), { inode: Number(st.ino), offset: 17 });
 	});
 
-	it("startOffset is null for a missing file and starts at 0 once it appears", async () => {
+	it("currentOffset is null for a missing file and follows the reader once it appears", async () => {
 		const t = setup();
 		await pool.subscribe("access", t.listener);
-		assert.equal(pool.startOffset("access"), null);
+		assert.equal(pool.currentOffset("access"), null);
 		await writeFile(t.file, "x\n");
 		await t.timers.tick();
 		const st = await fsStat(t.file);
-		assert.deepEqual(pool.startOffset("access"), { inode: Number(st.ino), offset: 0 });
+		assert.deepEqual(pool.currentOffset("access"), { inode: Number(st.ino), offset: 2 });
 	});
 
 	it("holds a partial last line until its newline arrives", async () => {

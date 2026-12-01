@@ -28,15 +28,16 @@ const MAX_TIMEOUT = 2147483647;
  * - `res`, `userId`, `source` (the pool's source name)
  * - `filter(entry)`: does a ring entry `{ id, seq, raw }` belong to this stream
  * - `transform(raw)`: `{ raw, fields? }` (redaction and parsing)
- * - `history`: `null`, or a function called once the pool subscription resolved that returns the already
+ * - `history`: `null`, or a function called with the reader's `{ inode, offset }` (or null) once the pool subscription resolved; it returns the already
  *   transformed raw lines, oldest first (not called with a `lastEventId`)
  * - `lastEventId`: the browser's resume id; unknown, too old, malformed or from another epoch gives `gap`
  * - `expiresAt`: ms timestamp where the credential ends (`closed session`)
  * - `recheck()`: `{ ok: true, off? }` or `{ ok: false, reason: "revoked" | "session" }`, asked every `recheckMs`
  *
  * Lines the pool delivers while the subscription or the history is still pending are queued and written after
- * `live`, once each. The ring lines present at subscribe time are sent as history after the history function's
- * lines (they start where the file history stops), so a second viewer of a running reader sees them too.
+ * `live`, once each. Right after the subscription resolves the hub takes the reader's current file position and
+ * the ring's last seq with no await in between: `history` receives that position (read backwards from it), and
+ * only lines above that seq are queued, so history and live lines never overlap or leave a hole.
  *
  * @param   {object}   options
  * @param   {object}   options.pool  `createTailerPool` result
@@ -248,18 +249,17 @@ export const createLogHub = ({
 		}
 		stream.unsubscribe = unsubscribe;
 		const ring = pool.ring(spec.source);
-		const snapshot = ring.last(ring.size);
-		stream.floor = snapshot.at(-1)?.seq ?? 0;
+		const end = pool.currentOffset(spec.source);
+		stream.floor = ring.last(1).at(-1)?.seq ?? 0;
 		stream.poolState = pool.state(spec.source);
 		if (spec.lastEventId === undefined || spec.lastEventId === null) {
-			const lines = (await spec.history?.()) ?? [];
+			const lines = (await spec.history?.(end)) ?? [];
 			if (stream.closed) {
 				return;
 			}
 			for (const raw of lines) {
 				write(stream, sseEvent("line", { raw, history: true }));
 			}
-			writeLines(stream, snapshot, true);
 			write(stream, sseEvent("live", {}));
 		} else {
 			const resumed = ring.after(spec.lastEventId);

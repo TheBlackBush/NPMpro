@@ -118,6 +118,8 @@ const of = (res, event) => parse(res).filter((e) => e.event === event);
 const fakePool = ({ ringSize, hold = false } = {}) => {
 	const ring = createRing(ringSize);
 	const pool = {
+		file: [],
+		currentOffset: () => ({ inode: 1, offset: pool.file.length }),
 		ring: () => ring,
 		current: null,
 		listener: null,
@@ -140,7 +142,8 @@ const fakePool = ({ ringSize, hold = false } = {}) => {
 		},
 		push: (...raws) => {
 			const entries = raws.map((raw) => ring.push(raw));
-			pool.listener({ type: "lines", entries });
+			pool.file.push(...raws);
+			pool.listener?.({ type: "lines", entries });
 			return entries;
 		},
 		emitState: (state) => {
@@ -249,7 +252,7 @@ describe("createLogHub", () => {
 		const pool = fakePool({ hold: true });
 		const { hub, spec } = setup({ pool });
 		const res = fakeRes();
-		hub.open(spec(res, { history: () => Promise.resolve([]) }));
+		hub.open(spec(res, { history: (end) => Promise.resolve(pool.file.slice(0, end.offset)) }));
 		await settle();
 		pool.push("early");
 		pool.release();
@@ -263,21 +266,57 @@ describe("createLogHub", () => {
 		assert.deepEqual(lines.at(-1), "line:late");
 	});
 
-	it("sends the ring lines present at subscribe time as history, once", async () => {
+	it("gives a second viewer of a warm reader the lines through history, nothing twice", async () => {
 		const pool = fakePool();
-		pool.ring().push("r1");
-		pool.ring().push("r2");
+		const { hub, spec } = setup({ pool });
+		const first = fakeRes();
+		hub.open(spec(first));
+		await settle();
+		pool.push("w1", "w2");
+		await settle();
+		const second = fakeRes();
+		let seen;
+		hub.open(
+			spec(second, {
+				history: (end) => {
+					seen = end;
+					return Promise.resolve(pool.file.slice(0, end.offset));
+				},
+			}),
+		);
+		await settle();
+		pool.push("w3");
+		await settle();
+		assert.deepEqual(seen, { inode: 1, offset: 2 });
+		assert.deepEqual(
+			parse(second)
+				.filter((e) => e.event)
+				.map((e) => `${e.event}:${e.data.raw ?? ""}${e.data.history ? ":h" : ""}`),
+			["line:w1:h", "line:w2:h", "live:", "line:w3"],
+		);
+	});
+
+	it("takes the offset and the ring position in the same step", async () => {
+		const pool = fakePool({ hold: true });
 		const { hub, spec } = setup({ pool });
 		const res = fakeRes();
-		hub.open(spec(res, { history: () => Promise.resolve(["file"]) }));
+		let seen;
+		hub.open(
+			spec(res, {
+				history: (end) => {
+					seen = end;
+					return Promise.resolve(pool.file.slice(0, end.offset));
+				},
+			}),
+		);
 		await settle();
-		pool.push("new");
+		pool.push("a");
+		pool.release();
 		await settle();
+		assert.deepEqual(seen, { inode: 1, offset: 1 });
 		assert.deepEqual(
-			parse(res)
-				.filter((e) => e.event)
-				.map((e) => `${e.event}:${e.data.raw ?? ""}`),
-			["line:file", "line:r1", "line:r2", "live:", "line:new"],
+			of(res, "line").map((e) => `${e.data.raw}${e.data.history ? ":h" : ""}`),
+			["a:h"],
 		);
 	});
 
