@@ -196,7 +196,7 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			}
 
 			await flow.patchRow(thisData);
-			// the check reads the names only: a save that keeps them keeps its result (the window checks after a change)
+			// a save that keeps the names keeps the check result, unless its DNS record job changes a name (that job forgets it)
 			if (thisData.domain_names !== undefined && !sameNames(existingRow.domain_names, thisData.domain_names)) {
 				hostCheckCache.clearHost(hostType, thisData.id);
 			}

@@ -3,6 +3,7 @@ import { CHANGED_AT_PROVIDER, canDelete, deleteAtProvider, FAMILIES } from "../l
 import { providerFetch } from "../lib/ddns/provider-fetch.js";
 import { updaterFor } from "../lib/ddns/providers/index.js";
 import { sameAddress } from "../lib/ddns/providers/record-common.js";
+import { hostCheckCache } from "../lib/dns-check/host-cache.js";
 import { limitConcurrency } from "../lib/dns-check/limit.js";
 import { isPublicAddress, probeReach } from "../lib/dns-check/reach-probe.js";
 import { requestDeadline } from "../lib/dns-check/timing.js";
@@ -769,8 +770,12 @@ const createHostDnsRecords = ({
 		if (enabled) await writeNow(id);
 	};
 
-	/** Runs job after the host's earlier jobs; the names it works on show pending until it ends */
-	const schedule = (key, names, job) => {
+	/**
+	 * Runs job after the host's earlier jobs; the names it works on show pending until it ends. When it ends, the
+	 * host's check result is forgotten (the job changed what the provider holds), before the names leave pending
+	 */
+	const schedule = ({ hostType, hostId }, names, job) => {
+		const key = hostKey(hostType, hostId);
 		planCache.clear();
 		const counts = working.get(key) ?? new Map();
 		working.set(key, counts);
@@ -780,6 +785,7 @@ const createHostDnsRecords = ({
 			.catch((error) => log?.warn?.(`Host DNS records: the job of ${key} failed: ${error?.message}`))
 			.finally(() => {
 				planCache.clear();
+				hostCheckCache.clearHost(hostType, hostId);
 				for (const name of names) {
 					const left = (counts.get(name) ?? 1) - 1;
 					if (left > 0) counts.set(name, left);
@@ -1100,7 +1106,7 @@ const createHostDnsRecords = ({
 
 			// the provider work, after the host's earlier jobs: decided again on the rows as they are then; one name's
 			// failure never stops the others
-			schedule(key, touched, async () => {
+			schedule({ hostType, hostId: hostAfter.id }, touched, async () => {
 				await untilResumed();
 				const now = await managedRows.ofHost(hostType, hostAfter.id);
 				for (const row of now) {
@@ -1259,7 +1265,7 @@ const createHostDnsRecords = ({
 			// a save job still running or queued may yet insert a row: the delete job comes after it on the chain
 			if (rows.length === 0 && (working.get(key)?.size ?? 0) === 0) return [];
 			schedule(
-				key,
+				{ hostType, hostId: host.id },
 				rows.map((row) => row.name),
 				async () => {
 					await untilResumed();
