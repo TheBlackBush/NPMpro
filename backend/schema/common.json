@@ -451,7 +451,7 @@
 			"writeOnly": true,
 			"type": "array",
 			"maxItems": 100,
-			"description": "The host record option: one entry per host name that gets its own DNS record (an A record, and an AAAA with `ipv6`) at the provider of the one DNS credential that covers it, kept current by the Dynamic DNS updater. Names left out are released: a record NPMpro created is deleted at the provider, an adopted one is only released. Leave the field out to keep the option as it is; an empty array turns it off. Ticking a name needs Certificates manage and a visible covering credential; without it that name answers `unavailable` and the host still saves. An entry with `mode` needs Certificates manage (403 otherwise). The answer lists the states in `npmpro_dns_records`.",
+			"description": "The host record option: one entry per host name that gets its own DNS record (an A record, and an AAAA with `ipv6`) at the provider of the one DNS credential that covers it, kept current by the Dynamic DNS updater. Names left out are released: a record NPMpro created is deleted at the provider, an adopted one is only released. Leave the field out to keep the option as it is; an empty array turns it off. Ticking a name needs Certificates manage and a visible covering credential; without it that name answers `unavailable` and the host still saves. An entry with `mode` needs Certificates manage (403 otherwise). An array with only `wildcard` entries still sets the option: every other name of the host with a record is released, as an array without them always does. The answer lists the states in `npmpro_dns_records`.",
 			"items": {
 				"type": "object",
 				"additionalProperties": false,

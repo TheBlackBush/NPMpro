@@ -1850,5 +1850,54 @@ describe("record safety: deletes, re-ticks, disables, restores and the routes' l
 			assert.equal(stateOf(states, name).state, "unavailable");
 			assert.equal(stateOf(states, name).reason, "error.host-dns-adopt-refused");
 		});
+
+		it("assertModes: wildcard for a created row of another host is refused", async () => {
+			const name = freshName("oh");
+			const host = await realHost([name]);
+			await apply(host, [{ name }]);
+			await assert.rejects(
+				service.assertModes(manager, {
+					hostType: "proxy_host",
+					hostId: host.id + 1000,
+					wanted: [modeEntry(name, "wildcard")],
+				}),
+				refusal("error.host-dns-convert-refused"),
+			);
+		});
+
+		it("a stored exists row that lost its adopt flag before the job shows adopt-refused and writes nothing", async () => {
+			const name = freshName("lf");
+			fake.set(name, "A", [OTHER, IP4]);
+			const host = await realHost([name]);
+			await apply(host, [{ name }]);
+			fake.reset();
+			const states = await apply(host, [{ name, mode: "adopt" }]);
+			assert.equal(stateOf(states, name).reason, "error.host-dns-adopt-refused");
+			assert.equal(fake.calls.write, 0);
+			assert.equal((await rowOf(name)).origin, null);
+		});
+
+		it("an adopt that adoptRow refuses in the job shows adopt-refused, not the generic failure", async () => {
+			const name = freshName("ar");
+			fake.set(name, "A", [OTHER]);
+			const host = await realHost([name]);
+			await apply(host, [{ name }]);
+			const id = (await rowOf(name)).id;
+			fake.reset();
+			// the row lost its exists flag between the job's read and its lock
+			const get = managedRows.get;
+			managedRows.get = async (one) => {
+				const found = await get(one);
+				return one === id && found ? { ...found, meta: { ...found.meta, exists: undefined } } : found;
+			};
+			let states;
+			try {
+				states = await apply(host, [{ name, mode: "adopt" }]);
+			} finally {
+				managedRows.get = get;
+			}
+			assert.equal(stateOf(states, name).reason, "error.host-dns-adopt-refused");
+			assert.equal(fake.calls.write, 0);
+		});
 	});
 });
