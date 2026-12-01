@@ -62,6 +62,42 @@ const CHALLENGES_ANSWER = {
 	failed_zones: [{ zone: "other.flow-csp.example", message: "The zone was not found for this credential" }],
 };
 
+// the plan and the reach probe of a host window's DNS tab, answered here: the instance has no public address and no
+// provider, and a tick needs both to show its details
+async function routeHostDns(page) {
+	const answer = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+	await page.route("**/api/nginx/dns-check/plan", (route) =>
+		route.fulfill(
+			answer({
+				address: "203.0.113.7",
+				ipv6_address: null,
+				host_disabled: false,
+				names: route
+					.request()
+					.postDataJSON()
+					.names.map((name) => ({
+						name,
+						available: true,
+						reason: null,
+						message: null,
+						covered_by: null,
+						credential: { id: 1, name: "flow-csp" },
+						zone: "flow-csp.example",
+						provider_label: "Cloudflare",
+						address: "203.0.113.7",
+						ipv6_address: null,
+						ttl: 300,
+						proxied_allowed: false,
+						existing: null,
+					})),
+			}),
+		),
+	);
+	await page.route("**/api/nginx/dns-check/reach", (route) =>
+		route.fulfill(answer({ result: "could-not-confirm", port: 80, detail: null, address: "203.0.113.7" })),
+	);
+}
+
 // the access lists an action made with seedAccessLists, removed when it ends
 const seeded = [];
 // the credentials an action made with seedDnsCredential
@@ -356,6 +392,7 @@ try {
 							}),
 						}),
 					);
+				if (step.routeHostDns) await routeHostDns(page);
 				if (step.routeChallenges)
 					await page.route("**/api/nginx/dns-credentials/*/challenges", (route) =>
 						route.fulfill({

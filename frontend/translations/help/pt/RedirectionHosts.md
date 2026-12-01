@@ -15,6 +15,17 @@ Use **Clonar** no menu do host para copiar um host para uma nova janela de adiç
 - **Etiquetas**: até 10 etiquetas, por exemplo "Produção" ou "laboratório caseiro". Digite uma etiqueta e pressione Enter; as etiquetas já usadas em qualquer host são sugeridas. Clique em uma etiqueta da lista para mostrar só os hosts que a têm.
 - **Preservar Caminho** (desativado por predefinição): acrescenta ao destino o caminho e a query originais. Com esta opção, `old.example/a?b=1` vai para `new.example/a?b=1`. Sem ela, todos os visitantes chegam ao início do destino.
 
+### DNS
+
+- **No separador Detalhes**: uma linha **DNS** resume os nomes: quantos chegam a esta instância, apontam para outro lugar ou não têm endereço, e quantos ainda não foram verificados. **Abrir o separador DNS** leva ao separador.
+- **Separador DNS**: uma linha por nome de domínio com o seu estado (um ícone e uma palavra) e, se o anfitrião tiver um, o registo que o NPMpro mantém para ele. Um anfitrião novo tem de ser guardado antes de os seus nomes poderem ser verificados.
+- **Verificar novamente**: lê outra vez o DNS dos nomes e mostra quando foram verificados pela última vez. A verificação só lê; não altera nada.
+- **Criar registo**: os utilizadores que podem gerir registos DNS podem assinalar um nome. Ao guardar, o seu registo é criado no fornecedor de DNS, e a linha indica o que será criado. Se o NPMpro não conseguir confirmar que este servidor responde, confirma você que as portas 80 e 443 chegam a ele.
+- **Menu da linha** (os três pontos): **Adotar e atualizar**, **Deixar como está** e **Eliminar novamente no fornecedor**, conforme se aplicam ao registo do nome.
+- **Nomes que este anfitrião já não tem**: registos de nomes que foram removidos do anfitrião, com as mesmas ações.
+
+Nada muda no fornecedor se nenhum nome estiver assinalado.
+
 ### TLS
 
 - **Certificado TLS**: Nenhum, Pedir um novo certificado, ou um existente. As opções abaixo precisam de um certificado.

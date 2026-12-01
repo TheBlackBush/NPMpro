@@ -108,6 +108,7 @@ below as its release notes.
   certificate request, renewals keep the CA that issued each certificate, and the profile and OCSP Must-Staple apply
   per CA.
 - **DNS credentials:** Test and Load domains in the credential window, also for a new credential (nothing is stored before Save); Add domains on the Domains tab opens the chosen credential's window.
+- **Hosts:** the DNS state and the Create record choice of each name are on their own DNS tab, with a one-line summary on Details.
 
 ### Security
 

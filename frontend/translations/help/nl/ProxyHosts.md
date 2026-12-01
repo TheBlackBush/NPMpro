@@ -25,6 +25,17 @@ Gebruik **Dupliceren** in het menu van de host om een host naar een nieuw venste
 
 Websockets staan altijd aan.
 
+### DNS
+
+- **Op het tabblad Details**: een **DNS**-regel vat de namen samen: hoeveel er deze instantie bereiken, elders naartoe wijzen of geen adres hebben, en hoeveel nog niet gecontroleerd zijn. **DNS-tab openen** gaat naar het tabblad.
+- **Tabblad DNS**: één rij per domeinnaam met de status (een pictogram en een woord) en, als de host er een heeft, het record dat NPMpro ervoor bijhoudt. Een nieuwe host moet eerst worden opgeslagen voordat zijn namen gecontroleerd kunnen worden.
+- **Opnieuw controleren**: leest de DNS van de namen opnieuw en toont wanneer ze voor het laatst zijn gecontroleerd. De controle leest alleen; ze wijzigt niets.
+- **Record aanmaken**: gebruikers die DNS-records mogen beheren, kunnen een naam aanvinken. Opslaan maakt dan zijn record aan bij de DNS-provider, en de rij zegt wat er wordt aangemaakt. Kan NPMpro niet bevestigen dat deze server antwoordt, dan bevestig je zelf dat poort 80 en 443 hem bereiken.
+- **Rijmenu** (de drie puntjes): **Up-to-date houden** (opent het venster van het Dynamic DNS-record voor de naam), **Overnemen en bijwerken**, **Met rust laten** en **Opnieuw bij de provider verwijderen**, voor zover ze gelden voor het record van de naam.
+- **Namen die deze host niet meer heeft**: records van namen die uit de host zijn gehaald, met dezelfde acties.
+
+Er verandert niets bij de provider zolang geen naam is aangevinkt.
+
 ### Aangepaste locaties
 
 Een locatie stuurt één pad van de host (bijvoorbeeld `/api/`) naar een andere dienst. Elke heeft **Ingeschakeld**, een pad met een optioneel overeenkomsttype (`=`, `~`, `~*`, `^~` of `@`), een eigen schema, host, poort, opties, Auth-verzoek en toegangslijsten. De toegangslijst kan **Globaal** zijn, dan gelden de lijsten van de host. Een locatie erft het Auth-verzoek van de host niet. Voeg een slash aan een pad toe, tenzij u prefix-overeenkomst wilt. Beheerders kunnen met de tandwielknop per locatie eigen nginx-configuratie toevoegen.

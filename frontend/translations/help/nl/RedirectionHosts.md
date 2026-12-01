@@ -15,6 +15,17 @@ Gebruik **Dupliceren** in het menu van de host om een host naar een nieuw venste
 - **Tags**: tot 10 labels, bijvoorbeeld "Productie" of "thuislab". Typ een tag en druk op Enter; de tags die al op een host zijn gebruikt, worden voorgesteld. Klik op een tag in de lijst om alleen hosts met die tag te tonen.
 - **Pad behouden** (standaard uit): voegt het oorspronkelijke pad en de query toe aan het doel. Dan gaat `old.example/a?b=1` naar `new.example/a?b=1`. Zonder komt elke bezoeker aan het begin van het doel terecht.
 
+### DNS
+
+- **Op het tabblad Details**: een **DNS**-regel vat de namen samen: hoeveel er deze instantie bereiken, elders naartoe wijzen of geen adres hebben, en hoeveel nog niet gecontroleerd zijn. **DNS-tab openen** gaat naar het tabblad.
+- **Tabblad DNS**: één rij per domeinnaam met de status (een pictogram en een woord) en, als de host er een heeft, het record dat NPMpro ervoor bijhoudt. Een nieuwe host moet eerst worden opgeslagen voordat zijn namen gecontroleerd kunnen worden.
+- **Opnieuw controleren**: leest de DNS van de namen opnieuw en toont wanneer ze voor het laatst zijn gecontroleerd. De controle leest alleen; ze wijzigt niets.
+- **Record aanmaken**: gebruikers die DNS-records mogen beheren, kunnen een naam aanvinken. Opslaan maakt dan zijn record aan bij de DNS-provider, en de rij zegt wat er wordt aangemaakt. Kan NPMpro niet bevestigen dat deze server antwoordt, dan bevestig je zelf dat poort 80 en 443 hem bereiken.
+- **Rijmenu** (de drie puntjes): **Overnemen en bijwerken**, **Met rust laten** en **Opnieuw bij de provider verwijderen**, voor zover ze gelden voor het record van de naam.
+- **Namen die deze host niet meer heeft**: records van namen die uit de host zijn gehaald, met dezelfde acties.
+
+Er verandert niets bij de provider zolang geen naam is aangevinkt.
+
 ### TLS
 
 - **TLS-certificaat**: Geen, Een nieuw certificaat aanvragen, of een bestaand. De opties hieronder hebben een certificaat nodig.
