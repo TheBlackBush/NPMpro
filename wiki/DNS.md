@@ -48,6 +48,8 @@ How a refusal reads depends on the provider. OVH always shows the general **The 
 
 The host check shows where each name of a proxy, redirection or 404 host points and whether it reaches this instance. It only reads. **Check DNS** at the top of a host list checks the hosts on the page shown (in requests of at most 50 hosts and 200 names), and **Check again** on the **DNS** tab of the proxy, redirection and 404 host windows (after Details) checks that host. A new host is not checked by itself: save it, then press **Check again** on its **DNS** tab or **Check DNS** in the list. The result shows as a **DNS** badge after the names in the list, with one line per name in its tooltip, and as one line per name on the **DNS** tab with the time of the check. Streams have no names and no check. A wildcard name is **Not checked**.
 
+A host window also checks the host's names by itself, in the background, after a save that adds or changes names and after a new host is created. The save never waits for it; the list and the DNS tab show the result when it is ready. A save that keeps the names keeps the last result and does not check again.
+
 NPMpro looks up the A and AAAA records of each name (through **DNS servers for checks**, see [How the address is found](#how-the-address-is-found) and [The check](#the-check)) and compares them with the public address of this instance, found as for dynamic DNS. A name is in one of these states:
 
 - **Reaches this instance:** every address the name has is the address of this instance (IPv4, and IPv6 when the name has AAAA records).
@@ -182,9 +184,21 @@ If the delete at the provider fails, the record stays, switched off, and its row
 
 NPMpro can create the DNS record of a host's name for you and keep it current. The option is off by default and works per name: nothing is written at your DNS provider for a name you did not tick. It is offered for proxy, redirection and 404 hosts; streams have no names and are not covered.
 
-The DNS tab lists one row per name: its state, and for a user who may change DNS records a **Create record** box. Tick a name to create its record when you save; NPMpro does not touch your DNS unless you tick a name. **Check again** reads every name again and shows when it was checked. Each row's menu holds the actions its record allows: Adopt and update, Leave alone, Delete at the provider again, and in the proxy host window Keep updated. Names the host no longer has are listed under the table, each with a **Delete at the provider again** button. A window with no names yet says to add one on Details. Details shows one line with the counts per state and a link to the tab.
+The DNS tab lists one row per name: its state, and for a user who may change DNS records a **Create record** box. The addresses and how the name was found are on a line under the state. Tick a name to create its record when you save; NPMpro does not touch your DNS unless you tick a name. **Check again** reads every name again and shows when it was checked. Each row's menu holds the actions its record allows: Adopt and update, Leave alone, Delete at the provider again, and in the proxy host window Keep updated. Names the host no longer has are listed under the table, each with a **Delete at the provider again** button. A window with no names yet says to add one on Details. Details shows one line with the counts per state and a link to the tab.
 
 Open the host window, go to the **DNS** tab (after Details). Tick a name's **Create record** box and **Save**. The record is made as an A record with the public IPv4 address of this instance. A record created this way is a record of [Dynamic DNS](#dynamic-dns): the updater keeps it current when your address changes.
+
+### Wildcards and existing records
+
+A name covered by a wildcard record (at the provider, or a wildcard Dynamic DNS record) can keep using the wildcard or get its own record:
+
+- **New host:** the name shows **Use the wildcard** (the default; Save creates nothing for it) and **Own record** (Save creates the name's own A record; the wildcard stays).
+- **Saved host, a name the wildcard serves:** **Convert to own record** creates the name's own record when you save. The record is kept updated like any other and the wildcard is never touched.
+- **Saved host, a name with its own record under a wildcard:** **Convert to wildcard** deletes that record at the provider when you save, so the wildcard answers again. This is offered only for a record NPMpro created; an adopted record is never deleted, so the tab says so and offers no Convert to wildcard.
+
+Where a name already holds another record at the provider, **Convert to own record** takes it over in the same save: Save replaces its value with this server's address (the record counts as adopted and is never deleted at the provider). A name with several values, or a CNAME, cannot be taken over: remove it at the provider first. Names kept by a manual Dynamic DNS record are not offered any of this. **Undo** takes a convert back before you save. Converting needs the right to manage certificates.
+
+For API clients: each entry of `npmpro_dns_records` may carry `mode`: `own_record`, `adopt` or `wildcard` (see the API docs at `/api/docs`).
 
 ### What NPMpro checks first
 
