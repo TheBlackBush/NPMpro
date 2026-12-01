@@ -3,7 +3,7 @@ import fsPromises from "node:fs/promises";
 const NEWLINE = 10;
 
 const toLine = (bytes) => {
-	const end = bytes.length > 0 && bytes[bytes.length - 1] === 13 ? bytes.length - 1 : bytes.length;
+	const end = bytes.length > 0 && bytes.at(-1) === 13 ? bytes.length - 1 : bytes.length;
 	return bytes.toString("utf8", 0, end);
 };
 
@@ -29,8 +29,11 @@ export const readHistory = async (path, { count, accept, step = 65536, maxBytes 
 	let handle;
 	try {
 		handle = await fs.open(path, "r");
-	} catch {
-		return [];
+	} catch (error) {
+		if (error?.code === "ENOENT" || error?.code === "ENOTDIR") {
+			return [];
+		}
+		throw error;
 	}
 	const found = [];
 	try {
