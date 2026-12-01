@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import fsPromises, { mkdtemp, rm, writeFile } from "node:fs/promises";
+import fsPromises, { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -50,21 +50,25 @@ describe("readHistory", () => {
 		assert.deepEqual(lines, ["a", "b"]);
 	});
 
-	it("ignores end when the inode differs or the file is shorter than the offset", async () => {
+	it("returns nothing when the inode differs from end (renamed rotation)", async () => {
 		const p = await file("a\nb\nc\nd\n");
 		const { ino } = await fsPromises.stat(p);
-		assert.deepEqual(await readHistory(p, { count: 10, accept: all, end: { inode: Number(ino) + 1, offset: 4 } }), [
-			"a",
-			"b",
-			"c",
-			"d",
-		]);
-		assert.deepEqual(await readHistory(p, { count: 10, accept: all, end: { inode: Number(ino), offset: 99 } }), [
-			"a",
-			"b",
-			"c",
-			"d",
-		]);
+		await rename(p, `${p}.1`);
+		await writeFile(p, "fresh1\nfresh2\n");
+		assert.deepEqual(await readHistory(p, { count: 10, accept: all, end: { inode: Number(ino), offset: 8 } }), []);
+	});
+
+	it("returns nothing when the file is shorter than end.offset (copytruncate)", async () => {
+		const p = await file("a\nb\nc\nd\n");
+		const { ino } = await fsPromises.stat(p);
+		await writeFile(p, "t1\n");
+		assert.deepEqual(await readHistory(p, { count: 10, accept: all, end: { inode: Number(ino), offset: 8 } }), []);
+		assert.deepEqual(await readHistory(p, { count: 10, accept: all, end: { inode: Number(ino), offset: 99 } }), []);
+	});
+
+	it("returns nothing for end null (the file was missing at the snapshot) even when it exists now", async () => {
+		const p = await file("appeared\nlater\n");
+		assert.deepEqual(await readHistory(p, { count: 10, accept: all, end: null }), []);
 	});
 
 	it("leaves out a trailing line without newline", async () => {
