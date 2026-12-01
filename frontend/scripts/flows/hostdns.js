@@ -1237,9 +1237,11 @@ async function convertOnEdit({ admin }, hostId) {
 		];
 		const got = [...(put.seen.body?.npmpro_dns_records ?? [])].sort((a, b) => a.name.localeCompare(b.name));
 		if (canon(got) !== canon(wanted)) throw new Error(`the convert save asked for ${canon(got)}`);
-		// the names stayed: the save starts no check
+		// the names stayed, the DNS records changed (Convert to wildcard among them): the save checks once
+		await until(() => sink.sent.length >= 1, 10_000, "the check after the convert save");
 		await pause(2000);
-		if (sink.sent.length !== 0) throw new Error("a save that keeps the names started a check");
+		if (canon(sink.sent) !== canon([[{ type: "proxy", id: hostId }]]))
+			throw new Error(`the convert save asked for ${canon(sink.sent)}`);
 		console.log("host dns record: convert, undo and the modes of the save body");
 	} finally {
 		await put.stop();
@@ -1440,7 +1442,7 @@ async function checkAfterSave({ admin, browser, base, viewerPassword }) {
 		} finally {
 			await page.unroute(hostRoute, hostHandler);
 		}
-		console.log("host dns record: the check after a save runs once, only for new or changed names");
+		console.log("host dns record: the check after a save runs once, only for new or changed names or records");
 	} finally {
 		await sink.stop();
 	}

@@ -26,6 +26,34 @@ describe("checkWanted", () => {
 	it("does not check without an answer", () => {
 		assert.equal(checkWanted({ isNew: false, before: ["a.example.com"], after: undefined }), false);
 	});
+	const names = ["a.example.com", "b.example.com"];
+	it("checks a save with the same names that ticks or unticks a name", () => {
+		assert.equal(
+			checkWanted({ isNew: false, before: names, after: names, ticked: [], wanted: [{ name: "a.example.com" }] }),
+			true,
+		);
+		assert.equal(
+			checkWanted({ isNew: false, before: names, after: names, ticked: ["a.example.com"], wanted: [] }),
+			true,
+		);
+	});
+	it("checks a save with the same names and ticks that converts a name", () => {
+		const wanted = [{ name: "a.example.com", mode: "wildcard" }];
+		assert.equal(
+			checkWanted({ isNew: false, before: names, after: names, ticked: ["a.example.com"], wanted }),
+			true,
+		);
+		const own = [{ name: "b.example.com", mode: "own_record" }];
+		assert.equal(checkWanted({ isNew: false, before: names, after: names, ticked: [], wanted: own }), true);
+	});
+	it("does not check a save that leaves the DNS records as they are", () => {
+		assert.equal(checkWanted({ isNew: false, before: names, after: names, ticked: ["a.example.com"] }), false);
+		const same = [{ name: "A.example.com", proxied: true }];
+		assert.equal(
+			checkWanted({ isNew: false, before: names, after: names, ticked: ["a.example.com"], wanted: same }),
+			false,
+		);
+	});
 });
 
 describe("waitsForRecords", () => {
