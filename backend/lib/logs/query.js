@@ -52,6 +52,9 @@ const parseLiveLogQuery = (query, { historyMax }) => {
 	if (data.status !== undefined && !STATUS_SOURCES.includes(data.source)) {
 		throw new errs.ValidationError(`The status filter does not apply to the ${data.source} source`);
 	}
+	if (data.host !== undefined && data.host.startsWith("stream-") !== (data.source === "stream")) {
+		throw new errs.ValidationError(`The host does not apply to the ${data.source} source`);
+	}
 	const history = data.history === undefined ? historyMax : Number(data.history);
 	if (history > historyMax) {
 		throw new errs.ValidationError(`history must be at most ${historyMax}`);

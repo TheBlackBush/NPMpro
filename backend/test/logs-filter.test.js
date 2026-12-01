@@ -119,6 +119,16 @@ describe("text filter", () => {
 		assert.equal(createLineFilter({ source: "access", q: "[hidden]" })({ raw }), true);
 	});
 
+	it("regex characters match only as plain text", () => {
+		const hit = (q, raw) => createLineFilter({ source: "access", q })({ raw });
+		assert.equal(hit(".*", "abc"), false);
+		assert.equal(hit(".*", "a.*b"), true);
+		assert.equal(hit("a+b", "aab"), false);
+		assert.equal(hit("a+b", "xa+b"), true);
+		assert.equal(hit("(x", "(x)"), true);
+		assert.equal(hit("(x", "x"), false);
+	});
+
 	it("combines with the other filters", () => {
 		const f = createLineFilter({ source: "access", host: "proxy-1", status: ["2xx"], q: "abc" });
 		assert.equal(f({ raw: "abc", fields: { hostId: "proxy-1", status: 200 } }), true);
