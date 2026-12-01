@@ -15,6 +15,17 @@ Use **Clone** in the host's menu to copy a host into a new Add window. The copy 
 - **Tags**: up to 10 labels, for example "Production" or "home lab". Type a tag and press Enter; the tags already used on any host are suggested. Click a tag in the list to show only hosts with that tag.
 - **Preserve Path** (off by default): adds the original path and query to the target. With it, `old.example/a?b=1` goes to `new.example/a?b=1`. Without it, every visitor lands on the start of the target.
 
+### DNS
+
+- **On the Details tab**: a **DNS** line sums up the names: how many reach this instance, point elsewhere or have no address, and how many are not checked yet. **Open the DNS tab** goes to the tab.
+- **DNS tab**: one row per domain name with its state (an icon and a word) and, when the host has one, the record NPMpro keeps for it. A new host must be saved before its names can be checked.
+- **Check again**: reads the DNS of the names again and shows when they were last checked. The check only reads; it changes nothing.
+- **Create record**: users who may manage DNS records can tick a name. Save then creates its record at the DNS provider, and the row says what it will create. If NPMpro cannot confirm that this server answers, you confirm that ports 80 and 443 reach it.
+- **Row menu** (the three dots): **Adopt and update**, **Leave alone** and **Delete at the provider again**, where they apply to the name's record.
+- **Names this host no longer has**: records of names that were removed from the host, with the same actions.
+
+Nothing changes at the provider unless a name is ticked.
+
 ### TLS
 
 - **TLS Certificate**: None, Request a new Certificate, or an existing one. The options below need a certificate.

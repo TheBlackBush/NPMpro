@@ -1,7 +1,7 @@
-// The host record option of the DNS card (backend/internal/host-dns-record.js): which boxes a name offers, the line of
+// The host record option of the DNS tab (backend/internal/host-dns-record.js): which boxes a name offers, the line of
 // each state, what a save sends and when the states are read again. The plan of a name (credential, zone, TTL, the
 // public addresses, why it cannot get a record) is the answer of POST /nginx/dns-check/plan: this module only reads it.
-// Pure; the card and the lists only draw it.
+// Pure; the DNS tab and the lists only draw it.
 
 const MANAGED_STATES = ["ok", "pending", "failed", "paused", "exists"];
 const POLL_MS = 3000;
@@ -54,7 +54,7 @@ const REACH_IDS = {
 };
 
 const lower = (name) => String(name ?? "").toLowerCase();
-const sameName = (a, b) => lower(a) === lower(b);
+export const sameName = (a, b) => lower(a) === lower(b);
 
 /**
  * The TTL a new record gets: the TTL an existing record keeps, else 300 raised to the provider's lowest TTL
@@ -197,7 +197,7 @@ function lineOf(record) {
 }
 
 /**
- * What one name of the DNS card offers
+ * What one name of the DNS tab offers
  *
  * @param   {Object|undefined} plan  the name's entry of POST /nginx/dns-check/plan (camelCase); undefined while it loads
  * @param   {Object|null|undefined} record  the name's state from the server (camelCase), none for a name without one
@@ -271,7 +271,7 @@ export function ticksOf(records, names) {
 }
 
 /**
- * Whether a save with the option turned off really deletes records at the provider: a record NPMpro created that is
+ * Whether a save that releases these rows really deletes records at the provider: a record NPMpro created that is
  * kept now (an orphan is not released by a save)
  *
  * @param   {Array<{ state: string, origin?: string|null }>|undefined} records
@@ -279,9 +279,6 @@ export function ticksOf(records, names) {
  */
 export const deletesOnSave = (records) =>
 	(records ?? []).some((record) => record.origin === "created" && MANAGED_STATES.includes(record.state));
-
-/** Whether the host has a row whose delete at the provider failed: the card opens to show it */
-export const hasOrphans = (records) => (records ?? []).some((record) => record.state === "orphan");
 
 /**
  * The names a save asked a record for that its answer refused or failed, each with its reason: { name, id, detail }
@@ -317,7 +314,7 @@ export const withChange = (ticks, next) => ticks.map((entry) => (sameName(entry.
 
 /**
  * The request field of a save: one entry per ticked name that the host still has; undefined (field left out, the
- * option stays as it is) until the card was touched, an empty list when everything was unticked
+ * option stays as it is) until a box of the DNS tab was touched, an empty list when everything was unticked
  *
  * @param   {{ npmproDnsRecords?: Array<Object>, domainNames?: string[] }} values
  * @returns {Array<{ name: string, proxied?: boolean, ipv6?: boolean, reachConfirmed?: boolean }>|undefined}

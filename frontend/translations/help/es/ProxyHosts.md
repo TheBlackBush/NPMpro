@@ -25,6 +25,17 @@ Usa **Clonar** en el menú del host para copiar un host en una nueva ventana de 
 
 Los websockets siempre están activados.
 
+### DNS
+
+- **En la pestaña Detalles**: una línea **DNS** resume los nombres: cuántos llegan a esta instancia, apuntan a otro sitio o no tienen dirección, y cuántos aún no se han comprobado. **Abrir la pestaña DNS** lleva a la pestaña.
+- **Pestaña DNS**: una fila por nombre de dominio con su estado (un icono y una palabra) y, si el host lo tiene, el registro que NPMpro mantiene para él. Un host nuevo debe guardarse antes de poder comprobar sus nombres.
+- **Comprobar de nuevo**: vuelve a leer el DNS de los nombres y muestra cuándo se comprobaron por última vez. La comprobación solo lee; no cambia nada.
+- **Crear registro**: los usuarios que pueden gestionar registros DNS pueden marcar un nombre. Al guardar se crea su registro en el proveedor de DNS, y la fila indica qué se creará. Si NPMpro no puede confirmar que este servidor responde, confirmas tú que los puertos 80 y 443 llegan a él.
+- **Menú de la fila** (los tres puntos): **Mantener actualizado** (abre la ventana del registro de DNS dinámico para el nombre), **Adoptar y actualizar**, **Dejar como está** y **Eliminar de nuevo en el proveedor**, según lo que se aplique al registro del nombre.
+- **Nombres que este host ya no tiene**: registros de nombres que se quitaron del host, con las mismas acciones.
+
+No cambia nada en el proveedor a menos que se marque un nombre.
+
 ### Ubicaciones Personalizadas
 
 Una ubicación envía una ruta del host (por ejemplo `/api/`) a otro servicio. Cada una tiene **Habilitado**, una ruta con un tipo de coincidencia opcional (`=`, `~`, `~*`, `^~` o `@`), su propio esquema, host, puerto, opciones, Auth Request y listas de acceso. Su lista de acceso puede ser **Global**, que usa las listas del host. No hereda el Auth Request del host. Añade una barra final a una ruta salvo que quieras coincidencia por prefijo. Los administradores pueden añadir configuración de nginx propia por ubicación con el botón del engranaje.

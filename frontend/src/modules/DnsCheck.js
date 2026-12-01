@@ -79,7 +79,7 @@ const CHECK_TONES = {
 	skipped: "muted",
 };
 // the worst state of a host first: what a list badge shows for the host
-const WORST_FIRST = ["none", "elsewhere", "partly", "unknown", "here"];
+export const WORST_FIRST = ["none", "elsewhere", "partly", "unknown", "here"];
 const REASONS = [
 	"skipped-pattern",
 	"lookup-timeout",
@@ -162,7 +162,7 @@ export function nameLine(result) {
 const lower = (name) => String(name).toLowerCase();
 
 /**
- * The lines of the DNS card: one per name of the form, in the form's order, with the host's result for it (null for a
+ * The lines of the DNS tab: one per name of the form, in the form's order, with the host's result for it (null for a
  * name that was not checked)
  *
  * @param   {string[]|undefined} formNames

@@ -15,6 +15,17 @@ Utilisez **Dupliquer** dans le menu de l'hôte pour copier un hôte dans une nou
 - **Étiquettes** : jusqu'à 10 étiquettes, par exemple « Production » ou « labo maison ». Saisissez une étiquette et appuyez sur Entrée ; les étiquettes déjà utilisées sur un hôte sont proposées. Cliquez sur une étiquette de la liste pour n'afficher que les hôtes qui la portent.
 - **Préserver le chemin** (désactivé par défaut) : ajoute le chemin et la requête d'origine à la cible. Avec cette option, `old.example/a?b=1` va vers `new.example/a?b=1`. Sans elle, chaque visiteur arrive au début de la cible.
 
+### DNS
+
+- **Sur l'onglet Détails** : une ligne **DNS** résume les noms : combien atteignent cette instance, pointent ailleurs ou n'ont aucune adresse, et combien ne sont pas encore vérifiés. **Ouvrir l'onglet DNS** mène à l'onglet.
+- **Onglet DNS** : une ligne par nom de domaine avec son état (une icône et un mot) et, si l'hôte en a un, l'enregistrement que NPMpro tient pour lui. Un nouvel hôte doit d'abord être enregistré avant que ses noms puissent être vérifiés.
+- **Vérifier à nouveau** : relit le DNS des noms et indique quand ils ont été vérifiés pour la dernière fois. La vérification ne fait que lire; elle ne change rien.
+- **Créer l'enregistrement** : les utilisateurs autorisés à gérer les enregistrements DNS peuvent cocher un nom. Enregistrer crée alors son enregistrement chez le fournisseur DNS, et la ligne dit ce qui sera créé. Si NPMpro ne peut pas confirmer que ce serveur répond, vous confirmez que les ports 80 et 443 l'atteignent.
+- **Menu de la ligne** (les trois points) : **Reprendre et mettre à jour**, **Ne pas toucher** et **Supprimer de nouveau chez le fournisseur**, selon ce qui s'applique à l'enregistrement du nom.
+- **Noms que cet hôte n'a plus** : enregistrements de noms retirés de l'hôte, avec les mêmes actions.
+
+Rien ne change chez le fournisseur tant qu'aucun nom n'est coché.
+
 ### TLS
 
 - **Certificat TLS** : Aucun, Demander un nouveau certificat, ou un certificat existant. Les options ci-dessous demandent un certificat.

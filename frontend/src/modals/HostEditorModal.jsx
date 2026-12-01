@@ -14,7 +14,7 @@ import {
 	useReadOnly,
 	useResetToSaved,
 } from "src/components";
-import { showRefusedTicks } from "src/components/Form/HostDnsRecords";
+import { showRefusedTicks } from "src/components/Form/HostDnsTabParts";
 import { DirtyTracker, useCanManage, useIsAdmin, useTlsQueriesSettled, useUnsavedChangesGuard } from "src/hooks";
 import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";

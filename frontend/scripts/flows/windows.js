@@ -248,9 +248,13 @@ async function proxyHostPages({ admin }) {
 			mimeType: "text/html",
 			buffer: Buffer.from(UPSTREAM_PAGE),
 		});
-		if ((await dialog.locator("#npmproPageUpstream-html").inputValue()) !== UPSTREAM_PAGE) {
-			throw new Error("the uploaded file did not fill the field");
-		}
+		// the window reads the file asynchronously: wait for the field to take its text
+		const field = await dialog.locator("#npmproPageUpstream-html").elementHandle();
+		await page
+			.waitForFunction(([element, text]) => element.value === text, [field, UPSTREAM_PAGE], { timeout: 5000 })
+			.catch(() => {
+				throw new Error("the uploaded file did not fill the field");
+			});
 		await saveWindow(page, "Proxy Host");
 		const stored = await api("GET", `/nginx/proxy-hosts/${host.id}`);
 		if (!(stored.npmpro_maintenance && stored.npmpro_page_upstream === "custom")) {

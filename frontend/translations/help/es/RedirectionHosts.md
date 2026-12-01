@@ -15,6 +15,17 @@ Usa **Clonar** en el menú del host para copiar un host en una nueva ventana de 
 - **Etiquetas**: hasta 10 etiquetas, por ejemplo "Producción" o "laboratorio casero". Se escribe una etiqueta y se confirma con Intro; se sugieren las etiquetas ya usadas en cualquier host. Un clic en una etiqueta de la lista muestra solo los hosts que la tienen.
 - **Preservar Ruta** (desactivado por defecto): añade la ruta y la consulta originales al destino. Con ella, `old.example/a?b=1` va a `new.example/a?b=1`. Sin ella, cada visitante llega al inicio del destino.
 
+### DNS
+
+- **En la pestaña Detalles**: una línea **DNS** resume los nombres: cuántos llegan a esta instancia, apuntan a otro sitio o no tienen dirección, y cuántos aún no se han comprobado. **Abrir la pestaña DNS** lleva a la pestaña.
+- **Pestaña DNS**: una fila por nombre de dominio con su estado (un icono y una palabra) y, si el host lo tiene, el registro que NPMpro mantiene para él. Un host nuevo debe guardarse antes de poder comprobar sus nombres.
+- **Comprobar de nuevo**: vuelve a leer el DNS de los nombres y muestra cuándo se comprobaron por última vez. La comprobación solo lee; no cambia nada.
+- **Crear registro**: los usuarios que pueden gestionar registros DNS pueden marcar un nombre. Al guardar se crea su registro en el proveedor de DNS, y la fila indica qué se creará. Si NPMpro no puede confirmar que este servidor responde, confirmas tú que los puertos 80 y 443 llegan a él.
+- **Menú de la fila** (los tres puntos): **Adoptar y actualizar**, **Dejar como está** y **Eliminar de nuevo en el proveedor**, según lo que se aplique al registro del nombre.
+- **Nombres que este host ya no tiene**: registros de nombres que se quitaron del host, con las mismas acciones.
+
+No cambia nada en el proveedor a menos que se marque un nombre.
+
 ### TLS
 
 - **Certificado TLS**: Ninguno, Solicitar un certificado nuevo, o uno existente. Las opciones de abajo necesitan un certificado.
