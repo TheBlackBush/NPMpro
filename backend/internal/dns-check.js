@@ -86,7 +86,8 @@ class ReadSkipped extends Error {
  * the request's reads are used up or the credential answered 429: the name keeps its DNS answer.
  *
  * The host record option (host-dns-record.js) reads through the same reader, with withAaaa (the AAAA at the name
- * too, when its box is ticked) and dnsHere false.
+ * too, when its box is ticked) and dnsHere false; with withWildcard, a name that holds a record also gets the wildcard
+ * above it as `above`.
  *
  * @param   {Access}    access
  * @param   {Function}  limit   the request's concurrency limit
@@ -145,7 +146,7 @@ const createCoverage = (
 		return metas.get(key);
 	};
 
-	return async (name, { dnsHere, withAaaa = false }) => {
+	return async (name, { dnsHere, withAaaa = false, withWildcard = false }) => {
 		if (!manage) return null;
 		zones ??= loadZones(access);
 		const host = bareName(name);
@@ -173,6 +174,20 @@ const createCoverage = (
 			const meta = await metaOf(credentialId, provider, base);
 			return await call(credentialId, () => provider.read({ ...base, name: readName, type, meta: { ...meta } }));
 		};
+		// the wildcard of the direct parent, on providers that have wildcards and only inside the zone
+		const wildcardAt = async () => {
+			const parent = host.slice(host.indexOf(".") + 1);
+			if (provider.wildcards !== true || !host.includes(".") || !inZone(cover.zone, parent)) return null;
+			const found = await read(`*.${parent}`);
+			return found === null
+				? null
+				: { name: `*.${parent}`, values: found.values, proxied: found.proxied === true };
+		};
+		// the extra read of the wildcard above a name is a hint: its failure never fails the name's own answer
+		const aboveFailed = (error) => {
+			if (error instanceof ReadSkipped || error instanceof DdnsProviderError) return null;
+			throw error;
+		};
 		try {
 			const record = await read(host);
 			const aaaa = withAaaa ? await read(host, "AAAA") : null;
@@ -181,6 +196,7 @@ const createCoverage = (
 					record: record === null ? null : { values: record.values, proxied: record.proxied === true },
 					...(withAaaa ? { aaaa: aaaa === null ? null : { values: aaaa.values } } : {}),
 					wildcard: null,
+					...(withWildcard ? { above: await wildcardAt().catch(aboveFailed) } : {}),
 				};
 			}
 			if (provider.aliases === true) {
@@ -199,19 +215,7 @@ const createCoverage = (
 					};
 				}
 			}
-			const parent = host.slice(host.indexOf(".") + 1);
-			if (provider.wildcards !== true || !host.includes(".") || !inZone(cover.zone, parent)) {
-				return { record: null, wildcard: null };
-			}
-			const wildcardName = `*.${parent}`;
-			const wildcard = await read(wildcardName);
-			return {
-				record: null,
-				wildcard:
-					wildcard === null
-						? null
-						: { name: wildcardName, values: wildcard.values, proxied: wildcard.proxied === true },
-			};
+			return { record: null, wildcard: await wildcardAt() };
 		} catch (error) {
 			if (error instanceof ReadSkipped) return { skipped: READ_SKIPPED };
 			if (!(error instanceof DdnsProviderError)) throw error;

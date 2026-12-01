@@ -874,6 +874,78 @@ describe("checks before a tick", () => {
 		assert.equal(fake.calls.write, 0);
 	});
 
+	it("an own record names the wildcard above it, one more read for that name only", async () => {
+		const own = `${freshName("own")}`.replace(".", ".up.");
+		const host = hostOf([own]);
+		await apply(host, [{ name: own }]);
+		assert.equal(stateOf(await hostStates(host), own).state, "ok");
+		const parent = own.slice(own.indexOf(".") + 1);
+		fake.set(`*.${parent}`, "A", [OTHER]);
+		fake.reset();
+		const free = freshName("free");
+		const plans = await service.planNames(manager, {
+			hostType: "proxy_host",
+			host: { ...host, domain_names: [own, free] },
+		});
+		assert.equal(plans.find((one) => one.name === own).wildcard_above, `*.${parent}`);
+		assert.equal(plans.find((one) => one.name === free).wildcard_above, null);
+		// the own name: its A and the wildcard above it (2 reads); the free name: A, CNAME and the parent wildcard (3)
+		assert.equal(fake.calls.read, 5);
+		const [again] = await service.planNames(manager, {
+			hostType: "proxy_host",
+			host: { ...host, domain_names: [own] },
+		});
+		assert.equal(again.wildcard_above, `*.${parent}`);
+		assert.equal(again.available, true);
+		fake.records.delete(`*.${parent}|A`);
+	});
+
+	it("a failing read of the wildcard above keeps an own name ok, and a vanished own record gives no choice", async () => {
+		const own = freshName("abv").replace(".", ".ab.");
+		const host = hostOf([own]);
+		await apply(host, [{ name: own }]);
+		const parent = own.slice(own.indexOf(".") + 1);
+		const read = provider.read;
+		provider.read = (args) =>
+			args.name === `*.${parent}`
+				? Promise.reject(new DdnsProviderError({ code: "failed", message: "HTTP 403" }))
+				: read(args);
+		try {
+			const [plan] = await service.planNames(manager, { hostType: "proxy_host", host });
+			assert.equal(plan.available, true);
+			assert.equal(plan.reason, null);
+			assert.equal(plan.wildcard_above, null);
+		} finally {
+			provider.read = read;
+		}
+		// the record vanished at the provider and a wildcard answers: the name has a row, so no own record choice
+		fake.records.delete(`${own}|A`);
+		fake.set(`*.${parent}`, "A", [OTHER]);
+		try {
+			const [vanished] = await service.planNames(manager, { hostType: "proxy_host", host });
+			assert.equal(vanished.covered_by, `*.${parent}`);
+			assert.equal(vanished.own_allowed, false);
+			const free = `free.${parent}`;
+			const [fresh] = await service.planNames(manager, { hostType: "proxy_host", host: hostOf([free]) });
+			assert.equal(fresh.own_allowed, true);
+			const viewer = accessOf({ certificates: "view" });
+			const [noRight] = await service.planNames(viewer, { hostType: "proxy_host", host: hostOf([free]) });
+			assert.equal(noRight.own_allowed, false);
+		} finally {
+			fake.records.delete(`*.${parent}|A`);
+		}
+	});
+
+	it("a CNAME at a free name: exists, nothing to adopt", async () => {
+		const name = freshName("cn");
+		fake.set(name, "CNAME", [`target.${ZONE}`]);
+		const [plan] = await service.planNames(manager, { hostType: "proxy_host", host: hostOf([name]) });
+		assert.equal(plan.available, true);
+		assert.equal(plan.on_tick, "exists");
+		assert.equal(plan.adopt_allowed, false);
+		assert.deepEqual(plan.existing, [{ type: "CNAME", values: [`target.${ZONE}`] }]);
+	});
+
 	it("two credentials of other owners cover the name: unavailable; the user's own one settles it", async () => {
 		const other = await api.limited({ visibility: "user", certificates: "manage" });
 		const theirs = await other.post("/nginx/dns-credentials", {
@@ -1702,5 +1774,130 @@ describe("record safety: deletes, re-ticks, disables, restores and the routes' l
 		// another host takes the name: the plan is made again at once
 		await apply(hostOf([name]), [{ name }]);
 		assert.equal((await plan()).names[0].reason, "error.host-dns-name-taken");
+	});
+
+	describe("mode entries", () => {
+		const viewer = accessOf({ certificates: "view" });
+		const modeEntry = (name, mode) => ({ name, mode });
+		const refusal = (key) => ({ name: "ValidationError", message_i18n: key });
+
+		it("assertModes: no mode needs no read; wildcard only on a kept created row of the host", async () => {
+			const read = managedRows.ofHost;
+			managedRows.ofHost = () => Promise.reject(new Error("no read expected"));
+			try {
+				await service.assertModes(viewer, {
+					hostType: "proxy_host",
+					hostId: 1,
+					wanted: [{ name: "a.example.com" }],
+				});
+				await service.assertModes(manager, { hostType: "proxy_host", hostId: 1, wanted: undefined });
+			} finally {
+				managedRows.ofHost = read;
+			}
+			const made = freshName("am");
+			const adopted = freshName("ama");
+			const exists = freshName("ame");
+			fake.set(adopted, "A", [IP4]);
+			fake.set(exists, "A", [OTHER, IP4]);
+			const host = await realHost([made, adopted, exists]);
+			await apply(host, [{ name: made }, { name: adopted }, { name: exists }]);
+			const check = (name, mode, hostId = host.id) =>
+				service.assertModes(manager, { hostType: "proxy_host", hostId, wanted: [modeEntry(name, mode)] });
+			await check(made, "wildcard");
+			await assert.rejects(check(adopted, "wildcard"), refusal("error.host-dns-convert-refused"));
+			await assert.rejects(check(exists, "wildcard"), refusal("error.host-dns-convert-refused"));
+			await assert.rejects(check(freshName("none"), "wildcard"), refusal("error.host-dns-convert-refused"));
+			await assert.rejects(check(made, "wildcard", null), refusal("error.host-dns-convert-refused"));
+			await assert.rejects(check(exists, "adopt"), refusal("error.host-dns-adopt-refused"));
+			await check(made, "own_record");
+			await assert.rejects(
+				service.assertModes(viewer, {
+					hostType: "proxy_host",
+					hostId: host.id,
+					wanted: [modeEntry(made, "own_record")],
+				}),
+				(error) => error instanceof errs.PermissionError,
+			);
+			// the orphan row of a name is no kept row either
+			await deleteHost(host);
+			await assert.rejects(check(made, "wildcard"), refusal("error.host-dns-convert-refused"));
+		});
+
+		it("a tick with mode adopt on a single other address inserts an adopted row and writes once", async () => {
+			const name = freshName("ad");
+			fake.set(name, "A", [OTHER]);
+			const host = hostOf([name]);
+			fake.reset();
+			const states = await apply(host, [{ name, mode: "adopt" }]);
+			const row = await rowOf(name);
+			assert.equal(row.origin, "adopted");
+			const meta = await metaOf(name);
+			assert.equal(meta.exists, undefined);
+			assert.equal(meta.create_only, undefined);
+			assert.equal(stateOf(states, name).state, "ok");
+			assert.equal(fake.calls.write, 1);
+			assert.deepEqual(fake.get(name, "A").values, [IP4]);
+		});
+
+		it("a tick with mode adopt on several values inserts nothing, writes nothing and answers adopt-refused", async () => {
+			const name = freshName("ad");
+			fake.set(name, "A", [OTHER, IP4]);
+			const host = hostOf([name]);
+			fake.reset();
+			const states = await apply(host, [{ name, mode: "adopt" }]);
+			assert.equal(await rowOf(name), undefined);
+			assert.equal(fake.calls.write, 0);
+			assert.equal(stateOf(states, name).state, "unavailable");
+			assert.equal(stateOf(states, name).reason, "error.host-dns-adopt-refused");
+		});
+
+		it("assertModes: wildcard for a created row of another host is refused", async () => {
+			const name = freshName("oh");
+			const host = await realHost([name]);
+			await apply(host, [{ name }]);
+			await assert.rejects(
+				service.assertModes(manager, {
+					hostType: "proxy_host",
+					hostId: host.id + 1000,
+					wanted: [modeEntry(name, "wildcard")],
+				}),
+				refusal("error.host-dns-convert-refused"),
+			);
+		});
+
+		it("a stored exists row that lost its adopt flag before the job shows adopt-refused and writes nothing", async () => {
+			const name = freshName("lf");
+			fake.set(name, "A", [OTHER, IP4]);
+			const host = await realHost([name]);
+			await apply(host, [{ name }]);
+			fake.reset();
+			const states = await apply(host, [{ name, mode: "adopt" }]);
+			assert.equal(stateOf(states, name).reason, "error.host-dns-adopt-refused");
+			assert.equal(fake.calls.write, 0);
+			assert.equal((await rowOf(name)).origin, null);
+		});
+
+		it("an adopt that adoptRow refuses in the job shows adopt-refused, not the generic failure", async () => {
+			const name = freshName("ar");
+			fake.set(name, "A", [OTHER]);
+			const host = await realHost([name]);
+			await apply(host, [{ name }]);
+			const id = (await rowOf(name)).id;
+			fake.reset();
+			// the row lost its exists flag between the job's read and its lock
+			const get = managedRows.get;
+			managedRows.get = async (one) => {
+				const found = await get(one);
+				return one === id && found ? { ...found, meta: { ...found.meta, exists: undefined } } : found;
+			};
+			let states;
+			try {
+				states = await apply(host, [{ name, mode: "adopt" }]);
+			} finally {
+				managedRows.get = get;
+			}
+			assert.equal(stateOf(states, name).reason, "error.host-dns-adopt-refused");
+			assert.equal(fake.calls.write, 0);
+		});
 	});
 });

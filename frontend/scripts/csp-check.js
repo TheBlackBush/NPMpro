@@ -63,8 +63,18 @@ const CHALLENGES_ANSWER = {
 };
 
 // the plan and the reach probe of a host window's DNS tab, answered here: the instance has no public address and no
-// provider, and a tick needs both to show its details
-async function routeHostDns(page) {
+// provider, and a tick needs both to show its details. mode "wildcard": every name is served by a wildcard record
+// and may own a record of its own (the choice the Convert button belongs to)
+async function routeHostDns(page, mode) {
+	const covered =
+		mode === "wildcard"
+			? {
+					available: false,
+					reason: "host-dns.covered-by-wildcard",
+					covered_by: "*.example",
+					own_allowed: true,
+				}
+			: { available: true, reason: null, covered_by: null, own_allowed: false };
 	const answer = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 	await page.route("**/api/nginx/dns-check/plan", (route) =>
 		route.fulfill(
@@ -77,10 +87,8 @@ async function routeHostDns(page) {
 					.postDataJSON()
 					.names.map((name) => ({
 						name,
-						available: true,
-						reason: null,
 						message: null,
-						covered_by: null,
+						...covered,
 						credential: { id: 1, name: "flow-csp" },
 						zone: "flow-csp.example",
 						provider_label: "Cloudflare",
@@ -89,6 +97,9 @@ async function routeHostDns(page) {
 						ttl: 300,
 						proxied_allowed: false,
 						existing: null,
+						on_tick: "create",
+						adopt_allowed: null,
+						wildcard_above: null,
 					})),
 			}),
 		),
@@ -392,7 +403,7 @@ try {
 							}),
 						}),
 					);
-				if (step.routeHostDns) await routeHostDns(page);
+				if (step.routeHostDns) await routeHostDns(page, step.routeHostDns);
 				if (step.routeChallenges)
 					await page.route("**/api/nginx/dns-credentials/*/challenges", (route) =>
 						route.fulfill({

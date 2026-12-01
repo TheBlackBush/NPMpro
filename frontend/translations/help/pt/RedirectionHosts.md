@@ -24,6 +24,10 @@ Use **Clonar** no menu do host para copiar um host para uma nova janela de adiç
 - **Menu da linha** (os três pontos): **Adotar e atualizar**, **Deixar como está** e **Eliminar novamente no fornecedor**, conforme se aplicam ao registo do nome.
 - **Nomes que este anfitrião já não tem**: registos de nomes que foram removidos do anfitrião, com as mesmas ações.
 
+O NPMpro verifica os nomes do anfitrião em segundo plano depois de um guardar quando o anfitrião é novo, os seus nomes mudaram ou os seus registos DNS mudaram (um nome marcado, desmarcado ou convertido); a lista e este separador mostram o resultado quando estiver pronto. Qualquer outro guardar não volta a verificar.
+
+Um nome coberto por um wildcard (por exemplo `*.example.com`) pode usar o wildcard ou ter o seu próprio registo. Num anfitrião novo escolha **Usar o wildcard** (o predefinido: nada é criado) ou **Registo próprio**. Num anfitrião guardado, **Converter em registo próprio** cria ao guardar o registo próprio do nome; o wildcard mantém-se. **Converter em wildcard** elimina ao guardar o registo próprio que o NPMpro criou, para que o wildcard volte a responder; um registo adotado nunca é eliminado, por isso não tem Converter em wildcard. Quando um nome já tem outro registo, **Converter em registo próprio** assume-o no mesmo guardar e escreve o endereço deste servidor. Quando o nome tem vários valores ou um CNAME, remova-os primeiro no fornecedor. **Desfazer** reverte uma conversão antes de guardar.
+
 Nada muda no fornecedor se nenhum nome estiver assinalado.
 
 ### TLS
