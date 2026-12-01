@@ -31,7 +31,7 @@ const isMissing = (err) => err.code === "ENOENT" || err.code === "ENOTDIR";
  * @param   {Function} [options.createReader]  same contract as createLogReader
  * @param   {Function} [options.stat]  fs.promises.stat
  * @param   {{warn: Function}} [options.log]
- * @returns {{subscribe: Function, ring: Function, state: Function, stopAll: Function}}
+ * @returns {{subscribe: Function, ring: Function, state: Function, startOffset: Function, stopAll: Function}}
  */
 export const createTailerPool = ({
 	files,
@@ -80,6 +80,7 @@ export const createTailerPool = ({
 			}
 			entry.reader = null;
 			entry.position = null;
+			entry.startPos = null;
 			entry.started = true;
 			setState(entry, "waiting");
 			return;
@@ -89,6 +90,7 @@ export const createTailerPool = ({
 			// First look at an existing file: start at its end, read nothing.
 			entry.started = true;
 			entry.position = { inode, offset: st.size };
+			entry.startPos = { ...entry.position };
 			entry.reader = createReader({ path, state: entry.position, maxChunk });
 			setState(entry, "live");
 			return;
@@ -96,12 +98,14 @@ export const createTailerPool = ({
 		if (entry.reader === null) {
 			// The file was missing and is back: read it from its start.
 			entry.reader = createReader({ path, state: null, maxChunk });
+			entry.startPos = { inode, offset: 0 };
 		}
 		const rotated = entry.position !== null && (entry.position.inode !== inode || st.size < entry.position.offset);
 		const result = await entry.reader.read();
 		if (result.missing) {
 			entry.reader = null;
 			entry.position = null;
+			entry.startPos = null;
 			setState(entry, "waiting");
 			return;
 		}
@@ -145,6 +149,7 @@ export const createTailerPool = ({
 				linger: null,
 				reader: null,
 				position: null,
+				startPos: null,
 				state: null,
 				started: false,
 				busy: false,
@@ -200,6 +205,8 @@ export const createTailerPool = ({
 		},
 		ring: (source) => entryFor(source).ring,
 		state: (source) => entries.get(source)?.state ?? null,
+		/** `{ inode, offset }` of the first poll of the current reader (where its lines start), or null. */
+		startOffset: (source) => entries.get(source)?.startPos ?? null,
 		stopAll() {
 			for (const [source, entry] of [...entries]) {
 				stop(source, entry);
