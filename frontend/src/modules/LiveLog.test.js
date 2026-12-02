@@ -5,14 +5,21 @@ import {
 	closedMessageId,
 	connectionState,
 	droppedCount,
+	emptyMessageId,
 	HIDDEN_CLOSE_MS,
 	initialState,
+	isFollowing,
+	liveHostGroups,
 	MAX_SESSION_REOPENS,
+	newLineCount,
+	offReasonId,
 	RENDER_MS,
 	reconnectAction,
 	reduce,
 	STATUS_CLASSES,
+	serverNoteId,
 	shouldCloseHidden,
+	sourceUses,
 	splitHighlight,
 	streamUrl,
 } from "./LiveLog.js";
@@ -338,5 +345,126 @@ describe("fix round 1", () => {
 		assert.equal(reconnectAction("session", true, 2), "refresh-then-reopen");
 		assert.equal(reconnectAction("session", true, 3), "none");
 		assert.equal(reconnectAction("shutdown", true, 3), "browser");
+	});
+});
+
+describe("sourceUses", () => {
+	it("gives the filters each source has", () => {
+		assert.deepEqual(sourceUses("access"), { host: true, status: true });
+		assert.deepEqual(sourceUses("stream"), { host: true, status: true });
+		assert.deepEqual(sourceUses("error"), { host: true, status: false });
+		assert.deepEqual(sourceUses("tls"), { host: true, status: false });
+		assert.deepEqual(sourceUses("backend"), { host: false, status: false });
+	});
+});
+
+describe("isFollowing", () => {
+	it("is true within the slack of the end", () => {
+		assert.equal(isFollowing(1000, 576, 400), true);
+		assert.equal(isFollowing(1000, 600, 400), true);
+		assert.equal(isFollowing(1000, 575, 400), false);
+	});
+
+	it("is true for a container that does not scroll", () => {
+		assert.equal(isFollowing(300, 0, 400), true);
+	});
+});
+
+describe("newLineCount", () => {
+	const rows = [
+		{ key: 1, kind: "line", history: true },
+		{ key: 2, kind: "divider" },
+		{ key: 3, kind: "line" },
+		{ key: 4, kind: "line" },
+	];
+
+	it("counts the live lines from a key on, not history lines or dividers", () => {
+		assert.equal(newLineCount(rows, 1), 2);
+		assert.equal(newLineCount(rows, 4), 1);
+		assert.equal(newLineCount(rows, 5), 0);
+	});
+});
+
+describe("serverNoteId", () => {
+	it("maps a waiting or off state to its text", () => {
+		assert.equal(serverNoteId({ state: "waiting" }), "monitoring.live.note.waiting");
+		assert.equal(serverNoteId({ state: "off", reason: "files-off" }), "monitoring.live.off.files");
+		assert.equal(serverNoteId({ state: "off", reason: "tls-off" }), "monitoring.live.off.tls");
+		assert.equal(serverNoteId({ state: "off", reason: "access-off" }), "monitoring.live.off.access");
+	});
+
+	it("has no note for a live or rotated state, an unknown reason or no state", () => {
+		assert.equal(serverNoteId({ state: "live" }), null);
+		assert.equal(serverNoteId({ state: "rotated" }), null);
+		assert.equal(serverNoteId({ state: "off", reason: "other" }), null);
+		assert.equal(serverNoteId(undefined), null);
+	});
+});
+
+describe("offReasonId", () => {
+	it("maps a source reason to its text and falls back to the files text", () => {
+		assert.equal(offReasonId("files-off"), "monitoring.live.off.files");
+		assert.equal(offReasonId("tls-off"), "monitoring.live.off.tls");
+		assert.equal(offReasonId("access-off"), "monitoring.live.off.access");
+		assert.equal(offReasonId(undefined), "monitoring.live.off.files");
+	});
+});
+
+describe("emptyMessageId", () => {
+	it("says no lines yet without a filter", () => {
+		assert.equal(emptyMessageId({ q: " ", host: "", status: [] }), "monitoring.live.empty");
+	});
+
+	it("says no lines match with any filter", () => {
+		assert.equal(emptyMessageId({ q: "x", host: "", status: [] }), "monitoring.live.empty.filtered");
+		assert.equal(emptyMessageId({ q: "", host: "proxy-1", status: [] }), "monitoring.live.empty.filtered");
+		assert.equal(emptyMessageId({ q: "", host: "", status: ["4xx"] }), "monitoring.live.empty.filtered");
+	});
+});
+
+describe("liveHostGroups", () => {
+	const hosts = {
+		proxy: [
+			{ id: 3, domainNames: ["a.example.com", "b.example.com"] },
+			{ id: 4, domainNames: [] },
+		],
+		redirection: [{ id: 1, domainNames: ["r.example.com"] }],
+		dead: undefined,
+		streams: [
+			{ id: 7, incomingPort: 3306 },
+			{ id: 2, incomingPort: 25 },
+		],
+	};
+
+	it("lists the hosts by first domain name with the host key and the number of other names", () => {
+		const groups = liveHostGroups({ source: "access", ...hosts });
+		assert.deepEqual(
+			groups.map((g) => g.key),
+			["proxy", "redirection"],
+		);
+		assert.deepEqual(groups[0], {
+			key: "proxy",
+			labelKey: "proxy-hosts",
+			options: [{ value: "proxy-3", label: "a.example.com", extra: 1 }],
+		});
+		assert.deepEqual(groups[1].options, [{ value: "redirection-1", label: "r.example.com", extra: 0 }]);
+	});
+
+	it("lists the streams by incoming port for the stream source", () => {
+		assert.deepEqual(liveHostGroups({ source: "stream", ...hosts }), [
+			{
+				key: "stream",
+				labelKey: "streams",
+				options: [
+					{ value: "stream-2", label: "25", extra: 0 },
+					{ value: "stream-7", label: "3306", extra: 0 },
+				],
+			},
+		]);
+	});
+
+	it("is empty before the lists load", () => {
+		assert.deepEqual(liveHostGroups({ source: "access" }), []);
+		assert.deepEqual(liveHostGroups({ source: "stream" }), []);
 	});
 });
