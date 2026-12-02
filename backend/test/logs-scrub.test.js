@@ -84,6 +84,15 @@ describe("scrub", () => {
 		assert.equal(scrub("password='it''s' x"), "password='[hidden]' x");
 	});
 
+	it("hides the rest of the line after a quote that never closes", () => {
+		// biome-ignore lint/security/noSecrets: fake values for the tests
+		assert.equal(scrub('password="abc def'), 'password="[hidden]');
+		// biome-ignore lint/security/noSecrets: fake values for the tests
+		assert.equal(scrub("password='abc"), "password='[hidden]");
+		// biome-ignore lint/security/noSecrets: fake values for the tests
+		assert.equal(scrub('x password="abc def\nnext line'), 'x password="[hidden]\nnext line');
+	});
+
 	it("hides a PEM without an END line to the end of the text", () => {
 		assert.equal(scrub("a -----BEGIN PRIVATE KEY-----\nMIIabc\nmore"), `a ${HIDDEN}`);
 	});
@@ -125,6 +134,9 @@ describe("scrub", () => {
 			`password="${"\\".repeat(16000)}`,
 			`password='${"'".repeat(16000)}`,
 			"api-".repeat(4000),
+			`password="${"a ".repeat(8000)}`,
+			`password='${"a ".repeat(8000)}`,
+			'password="'.repeat(2000),
 			"x-api-key".repeat(1800),
 		];
 		for (const line of lines) {
