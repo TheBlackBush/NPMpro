@@ -5,10 +5,13 @@ import {
 	closedMessageId,
 	connectionState,
 	droppedCount,
+	HIDDEN_CLOSE_MS,
 	initialState,
+	RENDER_MS,
 	reconnectAction,
 	reduce,
 	STATUS_CLASSES,
+	shouldCloseHidden,
 	splitHighlight,
 	streamUrl,
 } from "./LiveLog.js";
@@ -295,5 +298,17 @@ describe("connection", () => {
 		assert.equal(reconnectAction("lifetime", true), "browser");
 		assert.equal(reconnectAction("revoked", false), "none");
 		assert.equal(reconnectAction("limit-user", false), "none");
+	});
+});
+
+describe("hidden tab", () => {
+	it("has the exact values", () => {
+		assert.equal(RENDER_MS, 250);
+		assert.equal(HIDDEN_CLOSE_MS, 300000);
+	});
+	it("closes only after the tab was hidden for five minutes", () => {
+		assert.equal(shouldCloseHidden(null, 1000000), false);
+		assert.equal(shouldCloseHidden(1000, 1000 + HIDDEN_CLOSE_MS - 1), false);
+		assert.equal(shouldCloseHidden(1000, 1000 + HIDDEN_CLOSE_MS), true);
 	});
 });
