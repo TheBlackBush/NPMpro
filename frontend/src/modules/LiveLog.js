@@ -81,7 +81,7 @@ const reduce = (state, action) => {
 		case "resume":
 			return trim({ ...state, paused: false, rows: [...state.rows, ...state.pending], pending: [] });
 		case "clear":
-			return { ...state, rows: [], pending: [] };
+			return { ...state, rows: [], pending: [], dropped: false };
 		case "seen":
 			return { ...state, unseen: 0 };
 		case "reset":
@@ -99,25 +99,41 @@ const droppedCount = (prev, next) => {
 	return prev.rows.filter((row) => row.key < first).length;
 };
 
+// The server matches raw.toLowerCase().includes(q.toLowerCase()). Lower-casing can change the length of a
+// character, so the match is found in the lower-cased text and mapped back to whole characters of the original.
 const splitHighlight = (text, q) => {
-	if (!q) {
+	const needle = q?.trim().toLowerCase();
+	if (!needle) {
 		return [{ text, mark: false }];
 	}
-	const haystack = text.toLowerCase();
-	const needle = q.toLowerCase();
-	const parts = [];
-	let from = 0;
-	let at = haystack.indexOf(needle, from);
-	while (at !== -1) {
-		if (at > from) {
-			parts.push({ text: text.slice(from, at), mark: false });
-		}
-		parts.push({ text: text.slice(at, at + needle.length), mark: true });
-		from = at + needle.length;
-		at = haystack.indexOf(needle, from);
+	let lower = "";
+	const starts = [];
+	const ends = [];
+	for (const char of text) {
+		const at = ends.length === 0 ? 0 : ends[ends.length - 1];
+		const piece = char.toLowerCase();
+		lower += piece;
+		starts.push(...new Array(piece.length).fill(at));
+		ends.push(...new Array(piece.length).fill(at + char.length));
 	}
-	if (from < text.length || parts.length === 0) {
-		parts.push({ text: text.slice(from), mark: false });
+	const parts = [];
+	let done = 0;
+	let found = lower.indexOf(needle);
+	while (found !== -1) {
+		const last = found + needle.length - 1;
+		const from = Math.max(starts[found], done);
+		const to = ends[last];
+		if (to > from) {
+			if (from > done) {
+				parts.push({ text: text.slice(done, from), mark: false });
+			}
+			parts.push({ text: text.slice(from, to), mark: true });
+			done = to;
+		}
+		found = lower.indexOf(needle, found + needle.length);
+	}
+	if (done < text.length || parts.length === 0) {
+		parts.push({ text: text.slice(done), mark: false });
 	}
 	return parts;
 };

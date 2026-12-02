@@ -143,6 +143,8 @@ describe("reduce lines", () => {
 		assert.equal(s.paused, true);
 		assert.deepEqual([s.rows.length, s.pending.length], [0, 0]);
 		assert.deepEqual(reduce(s, { type: "reset" }), initialState());
+		const d = run(initialState(), [...many(1, 2001), { type: "clear" }]);
+		assert.equal(d.dropped, false);
 	});
 	it("ignores an unknown action", () => {
 		const s = initialState();
@@ -223,6 +225,45 @@ describe("splitHighlight", () => {
 		assert.deepEqual(splitHighlight("abc", undefined), [{ text: "abc", mark: false }]);
 		assert.deepEqual(splitHighlight("abc", "z"), [{ text: "abc", mark: false }]);
 		assert.deepEqual(splitHighlight("", "z"), [{ text: "", mark: false }]);
+	});
+	it("marks the matched characters when lower-casing changes the length", () => {
+		assert.deepEqual(splitHighlight("İx", "x"), [
+			{ text: "İ", mark: false },
+			{ text: "x", mark: true },
+		]);
+		assert.deepEqual(splitHighlight("xİx", "x"), [
+			{ text: "x", mark: true },
+			{ text: "İ", mark: false },
+			{ text: "x", mark: true },
+		]);
+		assert.deepEqual(splitHighlight("aİb", "i\u0307"), [
+			{ text: "a", mark: false },
+			{ text: "İ", mark: true },
+			{ text: "b", mark: false },
+		]);
+		assert.deepEqual(splitHighlight("a😀B", "b"), [
+			{ text: "a😀", mark: false },
+			{ text: "B", mark: true },
+		]);
+		for (const [text, q] of [
+			["İİx", "i"],
+			["İİx", "\u0307"],
+			["ǅa", "a"],
+		]) {
+			assert.equal(
+				splitHighlight(text, q)
+					.map((p) => p.text)
+					.join(""),
+				text,
+			);
+		}
+	});
+	it("trims q like the stream url", () => {
+		assert.deepEqual(splitHighlight("a b", "   "), [{ text: "a b", mark: false }]);
+		assert.deepEqual(splitHighlight("a b", " b "), [
+			{ text: "a ", mark: false },
+			{ text: "b", mark: true },
+		]);
 	});
 	it("handles a match at the start and the end", () => {
 		assert.deepEqual(splitHighlight("abab", "ab"), [
