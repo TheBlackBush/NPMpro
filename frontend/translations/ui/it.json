@@ -1369,6 +1369,7 @@
 	"monitoring.stat.visitors.off.hint": "Attivalo nelle impostazioni di monitoraggio",
 	"monitoring.stat.visitors.today": "Visitatori oggi",
 	"monitoring.tab.crowdsec": "CrowdSec",
+	"monitoring.tab.live": "Log in tempo reale",
 	"monitoring.tab.traffic": "Traffico",
 	"monitoring.top.countries": "Paesi principali",
 	"monitoring.top.hosts": "Host principali",

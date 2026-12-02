@@ -1369,6 +1369,7 @@
 	"monitoring.stat.visitors.off.hint": "Увімкніть у налаштуваннях моніторингу",
 	"monitoring.stat.visitors.today": "Відвідувачі сьогодні",
 	"monitoring.tab.crowdsec": "CrowdSec",
+	"monitoring.tab.live": "Журнал наживо",
 	"monitoring.tab.traffic": "Трафік",
 	"monitoring.top.countries": "Топ країн",
 	"monitoring.top.hosts": "Топ хостів",

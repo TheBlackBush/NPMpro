@@ -1369,6 +1369,7 @@
 	"monitoring.stat.visitors.off.hint": "Включите в настройках мониторинга",
 	"monitoring.stat.visitors.today": "Посетители сегодня",
 	"monitoring.tab.crowdsec": "CrowdSec",
+	"monitoring.tab.live": "Живой журнал",
 	"monitoring.tab.traffic": "Трафик",
 	"monitoring.top.countries": "Топ стран",
 	"monitoring.top.hosts": "Топ хостов",

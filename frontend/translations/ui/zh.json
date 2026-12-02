@@ -1369,6 +1369,7 @@
 	"monitoring.stat.visitors.off.hint": "在监控设置中开启",
 	"monitoring.stat.visitors.today": "今日访客",
 	"monitoring.tab.crowdsec": "CrowdSec",
+	"monitoring.tab.live": "实时日志",
 	"monitoring.tab.traffic": "流量",
 	"monitoring.top.countries": "最多国家",
 	"monitoring.top.hosts": "最多主机",
