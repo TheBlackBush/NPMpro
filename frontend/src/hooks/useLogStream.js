@@ -32,6 +32,7 @@ const createLogStore = (refresh, initialUrl) => {
 	let wasOpen = false;
 	let sessionReopens = 0;
 	let lastClosed = null;
+	let refreshing = false;
 	let serverState;
 	let generation = 0;
 	let publishTimer = null;
@@ -40,7 +41,7 @@ const createLogStore = (refresh, initialUrl) => {
 	let closedForHidden = false;
 	let snapshot = { state: working, connection: initialUrl === null ? "closed" : "connecting" };
 
-	const connection = () => (es ? connectionState(es.readyState, lastClosed, wasOpen) : "closed");
+	const connection = () => (es ? connectionState(es.readyState, lastClosed, wasOpen, refreshing) : "closed");
 
 	const build = () => {
 		snapshot = {
@@ -99,6 +100,7 @@ const createLogStore = (refresh, initialUrl) => {
 		es?.close();
 		if (action === "refresh-then-reopen") {
 			sessionReopens += 1;
+			refreshing = true;
 			schedule();
 			await refresh();
 			if (mine === generation) {
@@ -114,6 +116,7 @@ const createLogStore = (refresh, initialUrl) => {
 		working = reduce(working, { type: "reset" });
 		serverState = undefined;
 		lastClosed = null;
+		refreshing = false;
 		wasOpen = false;
 		closedForHidden = false;
 		if (url === null) {

@@ -162,14 +162,16 @@ const splitHighlight = (text, q) => {
 	return parts;
 };
 
-const connectionState = (readyState, lastClosed, wasOpen = false) => {
+// readyState 2 is closed for good (the browser gave up, or a refused retry), except while the store refreshes the
+// session before it opens the stream again
+const connectionState = (readyState, lastClosed, wasOpen = false, refreshing = false) => {
 	if (readyState === 1) {
 		return "live";
 	}
 	if (readyState === 0) {
 		return lastClosed || wasOpen ? "reconnecting" : "connecting";
 	}
-	return lastClosed?.reconnect ? "reconnecting" : "closed";
+	return refreshing ? "reconnecting" : "closed";
 };
 
 const closedMessageId = (reason) => {
