@@ -1369,6 +1369,7 @@
 	"monitoring.stat.visitors.off.hint": "Włącz w ustawieniach monitorowania",
 	"monitoring.stat.visitors.today": "Odwiedzający dzisiaj",
 	"monitoring.tab.crowdsec": "CrowdSec",
+	"monitoring.tab.live": "Dziennik na żywo",
 	"monitoring.tab.traffic": "Ruch",
 	"monitoring.top.countries": "Najczęstsze kraje",
 	"monitoring.top.hosts": "Najczęstsze hosty",

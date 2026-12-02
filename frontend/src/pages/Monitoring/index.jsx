@@ -1,19 +1,24 @@
-import { ActivityIcon, ChartColumnIcon, ExternalLinkIcon, ShieldIcon } from "lucide-react";
-import { NavLink, useParams } from "react-router";
+import { ActivityIcon, ChartColumnIcon, ExternalLinkIcon, ScrollTextIcon, ShieldIcon } from "lucide-react";
+import { Navigate, NavLink, useParams } from "react-router";
 import { ErrorNotFound, HasPermission } from "src/components";
 import { EmptyState } from "src/components/Monitoring";
 import { Button } from "src/components/ui/button";
 import { Card, CardContent } from "src/components/ui/card";
 import { useUser } from "src/hooks";
 import { intl, T } from "src/locale";
+import { monitoringLanding } from "src/modules/Navigation";
 import { ADMIN, VIEW } from "src/modules/Permissions";
 import Crowdsec from "./Crowdsec";
 import Traffic from "./Traffic";
 
-// one entry per tab, in the URL as /monitoring/<id>
+// the Live log page comes with task 2.5; until then the tab shows an empty body
+const Live = () => <div />;
+
+// one entry per tab, in the URL as /monitoring/<id>; `flag` is the user field that turns the tab on
 const TABS = [
-	{ id: "traffic", labelKey: "monitoring.tab.traffic", icon: ChartColumnIcon, element: Traffic },
-	{ id: "crowdsec", labelKey: "monitoring.tab.crowdsec", icon: ShieldIcon, element: Crowdsec },
+	{ id: "traffic", labelKey: "monitoring.tab.traffic", icon: ChartColumnIcon, element: Traffic, flag: "monitoring" },
+	{ id: "crowdsec", labelKey: "monitoring.tab.crowdsec", icon: ShieldIcon, element: Crowdsec, flag: "monitoring" },
+	{ id: "live", labelKey: "monitoring.tab.live", icon: ScrollTextIcon, element: Live, flag: "liveLog" },
 ];
 
 const GOACCESS = "/goaccess";
@@ -53,8 +58,12 @@ const TAB =
 const Monitoring = () => {
 	const { tab } = useParams();
 	const { data: user } = useUser("me");
+	const tabs = TABS.filter((t) => user?.[t.flag]);
 	const current = TABS.find((t) => t.id === tab);
 	const Tab = current?.element;
+
+	// /monitoring has no tab: once the user is loaded, go to the first page that is on
+	if (!tab && user && (user.monitoring || user.liveLog)) return <Navigate to={monitoringLanding(user)} replace />;
 
 	// HasPermission shows the loading state until the user is loaded, so no tab mounts (and fetches) before the
 	// monitoring flag is known
@@ -68,14 +77,14 @@ const Monitoring = () => {
 						<T id="monitoring" />
 					</h1>
 				</div>
-				{user?.monitoring ? (
+				{tabs.length > 0 ? (
 					<>
 						<nav
 							className="flex flex-wrap items-center border-b"
 							aria-label={intl.formatMessage({ id: "monitoring" })}
 						>
 							{/* the URL is the source: each tab is a link, NavLink marks the open one with aria-current */}
-							{TABS.map(({ id, labelKey, icon: Icon }) => (
+							{tabs.map(({ id, labelKey, icon: Icon }) => (
 								<NavLink key={id} to={`/monitoring/${id}`} className={TAB}>
 									<Icon aria-hidden="true" />
 									<T id={labelKey} />
@@ -88,7 +97,7 @@ const Monitoring = () => {
 								</a>
 							) : null}
 						</nav>
-						{Tab ? <Tab /> : <ErrorNotFound level={2} />}
+						{!current ? <ErrorNotFound level={2} /> : user[current.flag] ? <Tab /> : <MonitoringOff />}
 					</>
 				) : (
 					<MonitoringOff goaccess={user?.goaccess} />

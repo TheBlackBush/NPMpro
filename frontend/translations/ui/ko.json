@@ -1369,6 +1369,7 @@
 	"monitoring.stat.visitors.off.hint": "모니터링 설정에서 켜세요",
 	"monitoring.stat.visitors.today": "오늘 방문자",
 	"monitoring.tab.crowdsec": "CrowdSec",
+	"monitoring.tab.live": "실시간 로그",
 	"monitoring.tab.traffic": "트래픽",
 	"monitoring.top.countries": "상위 국가",
 	"monitoring.top.hosts": "상위 호스트",

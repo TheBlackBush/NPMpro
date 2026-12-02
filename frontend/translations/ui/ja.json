@@ -1369,6 +1369,7 @@
 	"monitoring.stat.visitors.off.hint": "モニタリング設定でオンにしてください",
 	"monitoring.stat.visitors.today": "本日の訪問者",
 	"monitoring.tab.crowdsec": "CrowdSec",
+	"monitoring.tab.live": "ライブログ",
 	"monitoring.tab.traffic": "トラフィック",
 	"monitoring.top.countries": "上位の国",
 	"monitoring.top.hosts": "上位のホスト",
