@@ -34,6 +34,7 @@
 		"/monitoring",
 		"/monitoring/traffic",
 		"/monitoring/crowdsec",
+		"/monitoring/live",
 		"/api/docs",
 		"/api-reference",
 		"/api-reference#proxy-hosts/post-nginx-proxy-hosts",
@@ -802,6 +803,35 @@
 				{ "click": "[aria-label^='Theme']" },
 				{ "click": "[data-slot=dropdown-menu-content] >> text=Dark" },
 				{ "waitFor": "html.dark" }
+			]
+		},
+		{
+			"name": "live log pause",
+			"route": "/monitoring/live",
+			"steps": [
+				{ "waitFor": "role=button[name='Pause']" },
+				{ "click": "role=button[name='Pause']" },
+				{ "waitFor": "button:has-text('Resume')" }
+			]
+		},
+		{
+			"name": "live log detail",
+			"route": "/monitoring/live",
+			"steps": [
+				{ "click": "#live-host" },
+				{ "click": "role=option[name='Admin UI']" },
+				{ "waitFor": "section[aria-label='Log lines'] button[aria-expanded]" },
+				{ "click": "section[aria-label='Log lines'] button[aria-expanded]" },
+				{ "waitFor": "role=button[name='Copy line']" }
+			]
+		},
+		{
+			"name": "live log source",
+			"route": "/monitoring/live",
+			"steps": [
+				{ "click": "#live-source" },
+				{ "click": "[role=option]:has-text('Error log')" },
+				{ "waitFor": "#live-source:has-text('Error log')" }
 			]
 		},
 		{

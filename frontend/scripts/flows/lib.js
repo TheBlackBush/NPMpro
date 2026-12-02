@@ -309,6 +309,42 @@ export async function openFromMenu(page, href) {
 	await page.waitForURL(`**${href}`);
 }
 
+/**
+ * Reads the two switches that decide which logs nginx writes (Write log files, traffic statistics). A switch an
+ * environment variable locks cannot be changed: its entry in `locked` says so.
+ */
+export async function readLogSwitches(api) {
+	const [logs, monitoring] = await Promise.all([
+		api("GET", "/settings/runtime/logs"),
+		api("GET", "/settings/monitoring"),
+	]);
+	return {
+		writeLogFiles: logs.write_log_files,
+		trafficEnabled: monitoring.traffic_enabled,
+		locked: {
+			writeLogFiles: logs.locked.includes("write_log_files"),
+			trafficEnabled: monitoring.locked.includes("traffic_enabled"),
+		},
+	};
+}
+
+/** Sets the switches given (undefined keeps one) and reads them back; a switch that did not take its value throws */
+export async function setLogSwitches(api, { writeLogFiles, trafficEnabled }) {
+	const now = await readLogSwitches(api);
+	if (writeLogFiles !== undefined && now.writeLogFiles !== writeLogFiles) {
+		await api("PUT", "/settings/runtime/logs", { write_log_files: writeLogFiles });
+	}
+	if (trafficEnabled !== undefined && now.trafficEnabled !== trafficEnabled) {
+		await api("PUT", "/settings/monitoring", { traffic_enabled: trafficEnabled });
+	}
+	const after = await readLogSwitches(api);
+	if (writeLogFiles !== undefined && after.writeLogFiles !== writeLogFiles)
+		throw new Error(`Write log files is ${after.writeLogFiles}, expected ${writeLogFiles}`);
+	if (trafficEnabled !== undefined && after.trafficEnabled !== trafficEnabled)
+		throw new Error(`traffic statistics are ${after.trafficEnabled}, expected ${trafficEnabled}`);
+	return after;
+}
+
 /** removeFlowData for a finally block: a failed cleanup is logged and never replaces the failure of the flow */
 export async function cleanUp(api) {
 	try {
