@@ -4,6 +4,9 @@ const STATUS_CLASSES = ["2xx", "3xx", "4xx", "5xx", "other"];
 const RENDER_MS = 250;
 const HIDDEN_CLOSE_MS = 300000;
 const MAX_SESSION_REOPENS = 3;
+const FOLLOW_SLACK_PX = 24;
+const SEARCH_DEBOUNCE_MS = 500;
+const ANNOUNCE_MS = 10000;
 
 const HOST_SOURCES = ["access", "stream", "error", "tls"];
 const STATUS_SOURCES = ["access", "stream"];
@@ -172,19 +175,86 @@ const reconnectAction = (reason, reconnect, sessionReopens = 0) => {
 // hiddenSince is the time the tab became hidden, or null while it is visible
 const shouldCloseHidden = (hiddenSince, now) => hiddenSince !== null && now - hiddenSince >= HIDDEN_CLOSE_MS;
 
+// which filters a source has: the host select (all but the backend log) and the status classes (access and stream)
+const sourceUses = (source) => ({ host: HOST_SOURCES.includes(source), status: STATUS_SOURCES.includes(source) });
+
+// the view follows the end while the last line is within the slack of the bottom of the container
+const isFollowing = (scrollHeight, scrollTop, clientHeight) =>
+	scrollHeight - scrollTop - clientHeight <= FOLLOW_SLACK_PX;
+
+// log lines that arrived live (not history, not dividers) from the key `afterKey` on
+const newLineCount = (rows, afterKey) =>
+	rows.filter((row) => row.kind === "line" && !row.history && row.key >= afterKey).length;
+
+const OFF_IDS = {
+	"files-off": "monitoring.live.off.files",
+	"tls-off": "monitoring.live.off.tls",
+	"access-off": "monitoring.live.off.access",
+};
+
+// the text of a source reason; an unknown or missing one reads as the files switch
+const offReasonId = (reason) => OFF_IDS[reason] ?? OFF_IDS["files-off"];
+
+// the line under the toolbar for the last `state` event of the server, or null when there is nothing to say
+const serverNoteId = (serverState) => {
+	if (serverState?.state === "waiting") {
+		return "monitoring.live.note.waiting";
+	}
+	return serverState?.state === "off" ? (OFF_IDS[serverState.reason] ?? null) : null;
+};
+
+const emptyMessageId = ({ q, host, status }) =>
+	q?.trim() || host || status?.length > 0 ? "monitoring.live.empty.filtered" : "monitoring.live.empty";
+
+const hostOption = (value, label, extra = 0) => ({ value, label, extra });
+
+// the groups of the Host select: the hosts by first domain name (the stream source: streams by incoming port)
+const liveHostGroups = ({ source, proxy, redirection, dead, streams }) => {
+	if (source === "stream") {
+		const options = [...(streams ?? [])]
+			.sort((a, b) => a.incomingPort - b.incomingPort)
+			.map((stream) => hostOption(`stream-${stream.id}`, String(stream.incomingPort)));
+		return options.length > 0 ? [{ key: "stream", labelKey: "streams", options }] : [];
+	}
+	const lists = [
+		["proxy", "proxy-hosts", proxy],
+		["redirection", "redirection-hosts", redirection],
+		["dead", "dead-hosts", dead],
+	];
+	return lists
+		.map(([key, labelKey, hosts]) => ({
+			key,
+			labelKey,
+			options: (hosts ?? [])
+				.filter((host) => host.domainNames?.length > 0)
+				.map((host) => hostOption(`${key}-${host.id}`, host.domainNames[0], host.domainNames.length - 1)),
+		}))
+		.filter((group) => group.options.length > 0);
+};
+
 export {
+	ANNOUNCE_MS,
 	CLIENT_CAP,
 	closedMessageId,
 	connectionState,
 	droppedCount,
+	emptyMessageId,
+	FOLLOW_SLACK_PX,
 	HIDDEN_CLOSE_MS,
 	initialState,
+	isFollowing,
+	liveHostGroups,
 	MAX_SESSION_REOPENS,
+	newLineCount,
+	offReasonId,
 	RENDER_MS,
 	reconnectAction,
 	reduce,
+	SEARCH_DEBOUNCE_MS,
 	STATUS_CLASSES,
+	serverNoteId,
 	shouldCloseHidden,
+	sourceUses,
 	splitHighlight,
 	streamUrl,
 };
