@@ -7,6 +7,7 @@ import {
 	droppedCount,
 	HIDDEN_CLOSE_MS,
 	initialState,
+	MAX_SESSION_REOPENS,
 	RENDER_MS,
 	reconnectAction,
 	reduce,
@@ -145,7 +146,7 @@ describe("reduce lines", () => {
 		s = run(s, [{ type: "pause" }, line(2), { type: "clear" }]);
 		assert.equal(s.paused, true);
 		assert.deepEqual([s.rows.length, s.pending.length], [0, 0]);
-		assert.deepEqual(reduce(s, { type: "reset" }), initialState());
+		assert.deepEqual(reduce(s, { type: "reset" }), { ...initialState(), paused: true });
 		const d = run(initialState(), [...many(1, 2001), { type: "clear" }]);
 		assert.equal(d.dropped, false);
 	});
@@ -310,5 +311,32 @@ describe("hidden tab", () => {
 		assert.equal(shouldCloseHidden(null, 1000000), false);
 		assert.equal(shouldCloseHidden(1000, 1000 + HIDDEN_CLOSE_MS - 1), false);
 		assert.equal(shouldCloseHidden(1000, 1000 + HIDDEN_CLOSE_MS), true);
+	});
+});
+
+describe("fix round 1", () => {
+	it("a dropped open stream is reconnecting", () => {
+		assert.equal(connectionState(0, null, true), "reconnecting");
+		assert.equal(connectionState(0, null, false), "connecting");
+		assert.equal(connectionState(1, null, true), "live");
+		assert.equal(connectionState(2, null, true), "closed");
+	});
+	it("seen returns the same state when nothing is unseen", () => {
+		const s = initialState();
+		assert.equal(reduce(s, { type: "seen" }), s);
+		const seen = reduce(run(s, [line(1)]), { type: "seen" });
+		assert.equal(reduce(seen, { type: "seen" }), seen);
+	});
+	it("reset keeps paused and empties everything else", () => {
+		const paused = run(initialState(), [line(1), { type: "pause" }, line(2)]);
+		assert.deepEqual(reduce(paused, { type: "reset" }), { ...initialState(), paused: true });
+		assert.deepEqual(reduce(run(initialState(), [line(1)]), { type: "reset" }), initialState());
+	});
+	it("gives up refreshing a session after three reopens in a row", () => {
+		assert.equal(MAX_SESSION_REOPENS, 3);
+		assert.equal(reconnectAction("session", true, 0), "refresh-then-reopen");
+		assert.equal(reconnectAction("session", true, 2), "refresh-then-reopen");
+		assert.equal(reconnectAction("session", true, 3), "none");
+		assert.equal(reconnectAction("shutdown", true, 3), "browser");
 	});
 });
