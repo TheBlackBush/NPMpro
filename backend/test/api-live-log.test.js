@@ -73,7 +73,7 @@ const bearerOpen = (token, query = "source=access") =>
 	openSse(api.base, { path: `${STREAM}?${query}`, headers: { authorization: `Bearer ${token}` } });
 
 it("answers 401 without a credential and 403 to a user who is not an administrator", async () => {
-	for (const url of [SOURCES, `${STREAM}?source=access`]) {
+	for (const url of [SOURCES, `${STREAM}?source=access`, `${STREAM}?source=backend`]) {
 		const anonymous = await api.client().get(url);
 		assert.equal(anonymous.status, 401, url);
 		const user = await api.limited({ visibility: "all", ...levels("manage") });
