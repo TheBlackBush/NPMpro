@@ -145,7 +145,7 @@ export default function LiveLog() {
 			status={status}
 			onStatus={setStatus}
 			text={text}
-			onText={setText}
+			onSearchChange={setText}
 			redact={redact}
 			onRedact={setRedact}
 			disabled={off}
