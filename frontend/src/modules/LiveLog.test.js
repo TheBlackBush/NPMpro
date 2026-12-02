@@ -6,6 +6,7 @@ import {
 	connectionState,
 	droppedCount,
 	emptyMessageId,
+	fixedHostOptions,
 	HIDDEN_CLOSE_MS,
 	initialState,
 	isFollowing,
@@ -542,5 +543,17 @@ describe("final review: a reconnect the server answers with history", () => {
 	it("resumed lines after live append as before", () => {
 		const s = run(initialState(), [line(1, { history: true }), { type: "live" }, line(2), line(3)]);
 		assert.deepEqual(shown(s), ["line 1", "opened", "line 2", "line 3"]);
+	});
+});
+
+describe("fixedHostOptions", () => {
+	it("offers Default site and Admin UI only on the access log, where the server can match them", () => {
+		assert.deepEqual(fixedHostOptions("access"), [
+			{ value: "default", labelKey: "monitoring.live.host.default" },
+			{ value: "npmpro", labelKey: "monitoring.live.host.admin" },
+		]);
+		for (const source of ["error", "tls", "stream", "backend"]) {
+			assert.deepEqual(fixedHostOptions(source), []);
+		}
 	});
 });

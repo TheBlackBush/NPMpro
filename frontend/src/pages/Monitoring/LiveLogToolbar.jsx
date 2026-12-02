@@ -8,7 +8,7 @@ import { Label } from "src/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "src/components/ui/toggle-group";
 import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
-import { closedMessageId, STATUS_CLASSES, sourceUses } from "src/modules/LiveLog";
+import { closedMessageId, fixedHostOptions, STATUS_CLASSES, sourceUses } from "src/modules/LiveLog";
 import { extraText } from "./TrafficToolbar";
 
 const SOURCE_IDS = ["access", "error", "stream", "tls"];
@@ -94,12 +94,10 @@ function LiveLogToolbar({
 	});
 	const hostOptions = [
 		{ value: "", label: intl.formatMessage({ id: "monitoring.host.all" }) },
-		...(source === "stream"
-			? []
-			: [
-					{ value: "default", label: intl.formatMessage({ id: "monitoring.live.host.default" }) },
-					{ value: "npmpro", label: intl.formatMessage({ id: "monitoring.live.host.admin" }) },
-				]),
+		...fixedHostOptions(source).map(({ value, labelKey }) => ({
+			value,
+			label: intl.formatMessage({ id: labelKey }),
+		})),
 		...hostGroups.map((group) => ({
 			key: group.key,
 			label: intl.formatMessage({ id: group.labelKey }),
