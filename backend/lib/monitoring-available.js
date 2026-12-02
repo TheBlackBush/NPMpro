@@ -28,6 +28,26 @@ const createMonitoringAvailable =
 	};
 
 /**
+ * Whether a live log source is available: true when one of the states from `getStates()` (the effective settings)
+ * is available. A read that fails counts as no source, and the error is logged, so the sign-in is not blocked.
+ *
+ * @param   {Object}    deps
+ * @param   {Function}  deps.getStates  () => Promise<Array<{id: string, available: boolean}>> (getSourceStates)
+ * @param   {Object}    [deps.log]
+ * @returns {() => Promise<boolean>}
+ */
+const createLiveLogAvailable =
+	({ getStates, log = logger }) =>
+	async () => {
+		try {
+			return (await getStates()).some((state) => state.available);
+		} catch (err) {
+			log.error(`Could not read the live log sources: ${err.message}`);
+			return false;
+		}
+	};
+
+/**
  * Sets `monitoring` on the user of GET /users/:id when it is the requesting user: false for non-admins, else the
  * result of `available()`. It also sets `live_log` the same way from `liveLogAvailable()`, which is false when not
  * given. Other users are returned unchanged.
@@ -46,4 +66,4 @@ const addMonitoringFlag = async (user, tokenUserId, available, liveLogAvailable 
 	return user;
 };
 
-export { addMonitoringFlag, createMonitoringAvailable };
+export { addMonitoringFlag, createLiveLogAvailable, createMonitoringAvailable };
