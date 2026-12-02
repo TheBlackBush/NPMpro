@@ -1591,6 +1591,10 @@ async function monitoringMenu({ admin }) {
 		console.log("  (a log switch is locked here: the menu is not checked)");
 		return;
 	}
+	if ((await api("GET", "/users/me")).goaccess) {
+		console.log("  (GoAccess is on here and keeps the live log on: the menu is not checked)");
+		return;
+	}
 	const link = page.locator('header nav a[href="/monitoring"]');
 	const menuReady = async () => {
 		await page.goto("/");
