@@ -823,6 +823,11 @@ if [ -n "$TRAFFIC_VISITORS_CAP" ] && { ! echo "$TRAFFIC_VISITORS_CAP" | grep -Eq
     sleep inf
 fi
 
+if [ -n "$LIVE_LOG_HISTORY" ] && ! echo "$LIVE_LOG_HISTORY" | grep -Eq "^[0-9]{1,4}$"; then
+    echo "LIVE_LOG_HISTORY needs to be a number between 0 and 1000."
+    sleep inf
+fi
+
 if [ -n "$TRAFFIC_RETENTION_DAYS" ] && { ! echo "$TRAFFIC_RETENTION_DAYS" | grep -Eq "^[0-9]{1,3}$" || [ "$TRAFFIC_RETENTION_DAYS" -lt 7 ] || [ "$TRAFFIC_RETENTION_DAYS" -gt 365 ]; }; then
     echo "TRAFFIC_RETENTION_DAYS needs to be a number between 7 and 365."
     sleep inf

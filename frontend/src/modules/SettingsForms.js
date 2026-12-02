@@ -3,6 +3,7 @@
  * starting values in the order the section shows its fields, validate functions (through createValidations' message)
  * and the requests. Pure, so node --test checks them without a DOM.
  */
+import { LIVE_LOG_HISTORY } from "./Monitoring.js";
 import { isEmptyPayload, parseTrustedIps, runtimeSettingsPayload } from "./RuntimeSettings.js";
 
 const snake = (key) => key.replaceAll(/[A-Z]/gu, (c) => `_${c.toLowerCase()}`);
@@ -417,7 +418,14 @@ export const RETENTION = { min: 7, max: 365 };
 export const VISITORS_CAP = { min: 1000, max: 1_000_000 };
 export const ROTATIONS = { min: 1, max: 1000 };
 export const KEEP_DAYS = { min: 1, max: 366 };
-const MONITORING_FIELDS = ["trafficEnabled", "retentionDays", "showIps", "uniqueVisitors", "visitorsCap"];
+const MONITORING_FIELDS = [
+	"trafficEnabled",
+	"retentionDays",
+	"showIps",
+	"uniqueVisitors",
+	"visitorsCap",
+	"liveLogHistory",
+];
 
 /**
  * The starting values of Logs & monitoring, in the section's order: the log files and GoAccess (the logs runtime
@@ -444,6 +452,7 @@ export const monitoringValues = (data, logs) => ({
 	showIps: Boolean(data.showIps),
 	uniqueVisitors: Boolean(data.uniqueVisitors),
 	visitorsCap: String(data.visitorsCap ?? 100_000),
+	liveLogHistory: String(data.liveLogHistory ?? 200),
 });
 
 /**
@@ -477,6 +486,15 @@ export const monitoringValidate = (rules, logsLocked) => (values) => {
 	const cap = Number(values.visitorsCap);
 	if (values.uniqueVisitors && (!Number.isInteger(cap) || cap < VISITORS_CAP.min || cap > VISITORS_CAP.max)) {
 		errors.visitorsCap = rules.message("settings.monitoring.visitors-cap.invalid", VISITORS_CAP);
+	}
+	const history = Number(values.liveLogHistory);
+	if (
+		values.liveLogHistory === "" ||
+		!Number.isInteger(history) ||
+		history < LIVE_LOG_HISTORY.min ||
+		history > LIVE_LOG_HISTORY.max
+	) {
+		errors.liveLogHistory = rules.message("settings.monitoring.live-log.history.invalid", LIVE_LOG_HISTORY);
 	}
 	return errors;
 };
@@ -515,6 +533,7 @@ export const monitoringRequest = (values, data, logs) => {
 		...monitoring,
 		retentionDays: Number(monitoring.retentionDays),
 		visitorsCap: Number(monitoring.visitorsCap),
+		liveLogHistory: Number(monitoring.liveLogHistory),
 		locked: data.locked ?? [],
 	};
 	if (!monitoring.uniqueVisitors) delete payload.visitorsCap;

@@ -98,6 +98,7 @@ it("shows the defaults of the traffic statistics settings", async () => {
 		show_ips: false,
 		unique_visitors: false,
 		visitors_cap: 100000,
+		live_log_history: 200,
 		locked: [],
 		locked_by: {},
 	});
@@ -113,6 +114,8 @@ it("refuses invalid traffic statistics settings with 400 and stores nothing", as
 		{ retention_days: "many" },
 		{ visitors_cap: 999 },
 		{ visitors_cap: 1000001 },
+		{ live_log_history: 1001 },
+		{ live_log_history: -1 },
 		{ traffic_enabled: "yes" },
 		{ show_ips: 1.5 },
 		{ unique_visitors: [] },
@@ -120,6 +123,13 @@ it("refuses invalid traffic statistics settings with 400 and stores nothing", as
 	];
 	for (const body of bodies) await refused(body);
 	assert.equal(await storedMeta("monitoring"), null);
+});
+
+it("saves live_log_history within 0 to 1000 and shows it", async () => {
+	assert.equal((await saved({ live_log_history: 1000 })).live_log_history, 1000);
+	assert.equal((await monitoring()).live_log_history, 1000);
+	// the stored value stays in the later stored-meta checks
+	await saved({ live_log_history: 200 });
 });
 
 it("switches traffic statistics on: the access log is turned on and nginx reloads", async () => {
@@ -131,7 +141,12 @@ it("switches traffic statistics on: the access log is turned on and nginx reload
 	assert.equal(view.visitors_cap, 5000);
 	assert.equal(await api.read(ACCESS_LOG_CONF), ALOG);
 	assert.equal(reloads(api), calls + 1);
-	assert.deepEqual(await storedMeta("monitoring"), { traffic_enabled: true, retention_days: 90, visitors_cap: 5000 });
+	assert.deepEqual(await storedMeta("monitoring"), {
+		traffic_enabled: true,
+		retention_days: 90,
+		visitors_cap: 5000,
+		live_log_history: 200,
+	});
 	const audit = await api.db("audit_log").where({ object_type: "setting" }).orderBy("id", "desc").first();
 	assert.equal(audit.action, "updated");
 	assert.equal(JSON.parse(audit.meta).id, "monitoring");

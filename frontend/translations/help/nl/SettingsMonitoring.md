@@ -33,4 +33,8 @@ Deze sturen het tabblad Verkeer van de pagina Monitoring aan. Alle gelden direct
 
 Landen en netwerken hebben de GeoIP-databases nodig (Instellingen, GeoIP).
 
+### Live log
+
+Het tabblad Live log toont bij het openen zoveel van de laatste logregels, van 0 tot 1000. Standaard: 200. 0 toont alleen nieuwe regels. Een al geopende weergave houdt zijn regels. Variabele: `LIVE_LOG_HISTORY`.
+
 Meer in de wiki: Monitoring.

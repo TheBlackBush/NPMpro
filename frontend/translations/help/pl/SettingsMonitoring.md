@@ -33,4 +33,8 @@ Sterują kartą Ruch na stronie Monitorowanie. Wszystkie działają od razu po z
 
 Kraje i sieci wymagają baz GeoIP (Ustawienia, GeoIP).
 
+### Log na żywo
+
+Karta Log na żywo po otwarciu pokazuje tyle ostatnich wierszy logu, od 0 do 1000. Domyślnie: 200. 0 pokazuje tylko nowe wiersze. Już otwarty widok zachowuje swoje wiersze. Zmienna: `LIVE_LOG_HISTORY`.
+
 Więcej w wiki: Monitoring.

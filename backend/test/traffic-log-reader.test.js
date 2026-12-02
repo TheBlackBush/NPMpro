@@ -53,6 +53,24 @@ it("restarts at 0 for a new file (new inode)", async () => {
 	assert.deepEqual((await r.read()).lines, ["new"]);
 });
 
+it("flags a read that restarted at 0 after a truncation or a new file, not the first read", async () => {
+	const file = await tmpLog();
+	await writeFile(file, "a\n");
+	const r = createLogReader({ path: file, state: null });
+	assert.equal((await r.read()).reset, false);
+	await appendFile(file, "b\n");
+	assert.equal((await r.read()).reset, false);
+	await truncate(file, 0);
+	await appendFile(file, "x\n");
+	assert.equal((await r.read()).reset, true);
+	assert.equal((await r.read()).reset, false);
+	await rename(file, `${file}.1`);
+	await writeFile(file, "new\n");
+	const renamed = await r.read();
+	assert.equal(renamed.reset, true);
+	assert.deepEqual(renamed.lines, ["new"]);
+});
+
 it("reads in bounded chunks", async () => {
 	const file = await tmpLog();
 	await writeFile(file, `${"x".repeat(9)}\n`.repeat(10));

@@ -27,6 +27,7 @@ import { loadVisitorKey } from "../lib/traffic/visitor-hash.js";
 import { global as logger } from "../logger.js";
 import settingModel from "../models/setting.js";
 import { syncGeoipConf } from "./geoip-nginx.js";
+import { stopLiveLog } from "./live-log.js";
 import { createMonitoring } from "./monitoring.js";
 import internalMonitoringSetting from "./monitoring-setting.js";
 import { notify, worker as notifyWorker } from "./notify.js";
@@ -177,8 +178,10 @@ const startMonitoringServices = () => {
 	traffic.start().catch((err) => logger.error(`Traffic statistics could not start: ${err.message}`));
 };
 
-/** Stops all monitoring timers and writes the counts that are still in memory. */
+/** Ends the live log streams, stops all monitoring timers and writes the counts that are still in memory. */
 const stopMonitoringServices = async () => {
+	// open live log streams would keep the server from closing: end them first, the browsers reconnect
+	stopLiveLog();
 	geoipService.stop();
 	crowdsec.stop();
 	try {

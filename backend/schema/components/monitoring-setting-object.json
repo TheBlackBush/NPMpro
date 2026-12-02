@@ -8,6 +8,7 @@
 		"show_ips",
 		"unique_visitors",
 		"visitors_cap",
+		"live_log_history",
 		"locked",
 		"locked_by"
 	],
@@ -35,6 +36,12 @@
 			"minimum": 1000,
 			"maximum": 1000000,
 			"description": "How many distinct visitors are counted per host and day, 1000 to 1000000. Beyond it new visitors are not counted and the day is marked as capped. Default: 100000"
+		},
+		"live_log_history": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 1000,
+			"description": "Lines the Live log shows when it opens (0: only new lines)"
 		},
 		"locked": {
 			"type": "array",

@@ -9,6 +9,7 @@ it("monitoring defaults and env locks", () => {
 		show_ips: false,
 		unique_visitors: false,
 		visitors_cap: 100000,
+		live_log_history: 200,
 	});
 	// Write log files (LOGROTATE, also set by GOA) neither turns on nor locks traffic statistics
 	for (const env of [{ LOGROTATE: "true" }, { LOGROTATE: "true", GOA: "true" }]) {
@@ -116,4 +117,20 @@ it("geoip effective provider from credentials", () => {
 	assert.equal(mergeGeoipConfig({ account_id: "1" }, {}, { keySaved: true }).values.provider, "maxmind");
 	assert.equal(mergeGeoipConfig({}, { GEOIP_LICENSE_KEY: "key" }).values.provider, "dbip");
 	assert.equal(mergeGeoipConfig({}, { ...env, GEOIP_PROVIDER: "dbip" }).values.provider, "dbip");
+});
+
+it("live_log_history: default 200, env sets and locks it, clamped to 0..1000, junk ignored", () => {
+	assert.equal(mergeMonitoringConfig({}, {}).values.live_log_history, 200);
+	assert.equal(mergeMonitoringConfig({ live_log_history: 50 }, {}).values.live_log_history, 50);
+	const set = mergeMonitoringConfig({ live_log_history: 50 }, { LIVE_LOG_HISTORY: "700" });
+	assert.equal(set.values.live_log_history, 700);
+	assert.ok(set.locked.includes("live_log_history"));
+	assert.equal(mergeMonitoringConfig({}, { LIVE_LOG_HISTORY: "5000" }).values.live_log_history, 1000);
+	assert.equal(mergeMonitoringConfig({}, { LIVE_LOG_HISTORY: "0" }).values.live_log_history, 0);
+	const junk = mergeMonitoringConfig({ live_log_history: 30 }, { LIVE_LOG_HISTORY: "1e3" });
+	assert.equal(junk.values.live_log_history, 30);
+	assert.ok(!junk.locked.includes("live_log_history"));
+	// a stored value out of range stays usable
+	assert.equal(mergeMonitoringConfig({ live_log_history: 4000 }, {}).values.live_log_history, 1000);
+	assert.equal(mergeMonitoringConfig({ live_log_history: -3 }, {}).values.live_log_history, 200);
 });
