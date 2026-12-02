@@ -1,6 +1,7 @@
 // Part of the image smoke test (.github/workflows/docker.yml): opens the live log stream through nginx and fails unless
-// the open comment and the live event arrive within 2 seconds (a buffering proxy holds them back), for the error log and for the backend log, and the same URL
-// without a cookie answers 401. The Write log files setting is put back as it was found.
+// the open comment and the live event arrive within 2 seconds (a buffering proxy holds them back), for the error log
+// and for the backend log, and the same URL without a cookie answers 401. The Write log files setting is put back as
+// it was found.
 // Usage: CHECK_PASSWORD=... node .github/scripts/live-log-check.js <base URL>
 // Environment: CHECK_PASSWORD (admin password), NODE_TLS_REJECT_UNAUTHORIZED=0.
 // The instance must already be set up (the CSP check does that).
