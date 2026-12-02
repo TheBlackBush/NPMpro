@@ -292,7 +292,9 @@ describe("connection", () => {
 		assert.equal(connectionState(1), "live");
 		assert.equal(connectionState(0, { reconnect: true }), "reconnecting");
 		assert.equal(connectionState(2, null), "closed");
-		assert.equal(connectionState(2, { reconnect: true }), "reconnecting");
+		assert.equal(connectionState(2, { reason: "shutdown", reconnect: true }), "closed");
+		assert.equal(connectionState(2, { reason: "lifetime", reconnect: true }, true), "closed");
+		assert.equal(connectionState(2, { reason: "session", reconnect: true }, true, true), "reconnecting");
 		assert.equal(connectionState(2, { reconnect: false }), "closed");
 	});
 	it("maps closed reasons to message ids", () => {
