@@ -28,11 +28,11 @@ it("GoAccess gets its own entry next to the Monitoring page", () => {
 	assert.deepEqual([entry.to, entry.external], ["/goaccess", true]);
 });
 
-it("with monitoring off the Monitoring item is the way to GoAccess, so no second entry", () => {
-	const items = paletteGroups({ ...admin, monitoring: false, goaccess: true }, sections)[0].items;
-	assert.equal(goaccessEntry({ ...admin, monitoring: false, goaccess: true }), undefined);
+it("with monitoring off the GoAccess entry stays, and no Monitoring item points at /goaccess", () => {
+	const user = { ...admin, monitoring: false, liveLog: true, goaccess: true };
+	const items = paletteGroups(user, sections)[0].items;
 	assert.equal(items.filter((i) => i.to === "/goaccess").length, 1);
-	assert.equal(items.find((i) => i.to === "/goaccess").external, true);
+	assert.equal(items.find((i) => i.id === "monitoring").to, "/monitoring");
 });
 
 it("no GoAccess entry when GoAccess is off", () => {

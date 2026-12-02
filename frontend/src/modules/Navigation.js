@@ -12,7 +12,7 @@ import {
 
 // The app's main links, in the order the top bar, the sidebar, the phone menu and the command palette show them.
 // Users and Audit Log are reached through Settings, DNS Credentials through Certificates,
-// GoAccess through Monitoring.
+// GoAccess through Monitoring (its last tab).
 export const NAV_ITEMS = Object.freeze([
 	{ id: "dashboard", to: "/", labelKey: "dashboard" },
 	{ id: "proxy-hosts", to: "/nginx/proxy", labelKey: "proxy-hosts", permissionSection: PROXY_HOSTS },
@@ -31,20 +31,27 @@ export const NAV_ITEMS = Object.freeze([
 ]);
 
 /**
- * The links a user may open. Monitoring shows while traffic statistics or CrowdSec are on (user.monitoring); with
- * only GoAccess on it points at /goaccess in a new tab.
+ * The links a user may open. Monitoring shows while traffic statistics, CrowdSec (user.monitoring) or the live log
+ * (user.liveLog) are on. GoAccess forces the log files on, so liveLog is true whenever GoAccess runs.
  *
- * @param   {{ roles?: string[], permissions?: Object, monitoring?: boolean, goaccess?: boolean }|undefined} user
+ * @param   {{ roles?: string[], permissions?: Object, monitoring?: boolean, liveLog?: boolean }|undefined} user
  * @returns {Array<{ id: string, to: string, labelKey: string, external: boolean }>}
  */
 export function visibleNavItems(user) {
 	return NAV_ITEMS.flatMap((item) => {
 		if (!item.permissionSection) return [{ ...item, external: false }];
 		if (!user || !hasPermission(item.permissionSection, VIEW, user.permissions, user.roles)) return [];
-		if (item.id === "monitoring") {
-			if (user.monitoring) return [{ ...item, external: false }];
-			return user.goaccess ? [{ ...item, to: "/goaccess", external: true }] : [];
-		}
+		if (item.id === "monitoring" && !user.monitoring && !user.liveLog) return [];
 		return [{ ...item, external: false }];
 	});
+}
+
+/**
+ * Where /monitoring leads: Traffic while monitoring is on, else the Live log.
+ *
+ * @param   {{ monitoring?: boolean }} user
+ * @returns {"/monitoring/traffic"|"/monitoring/live"}
+ */
+export function monitoringLanding(user) {
+	return user.monitoring ? "/monitoring/traffic" : "/monitoring/live";
 }

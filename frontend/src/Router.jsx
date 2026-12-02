@@ -106,7 +106,7 @@ function Router() {
 									/>
 									<Route path="/settings/:section" element={<Settings />} />
 									<Route path="/users" element={<MovedToSettings />} />
-									<Route path="/monitoring" element={<Navigate to="/monitoring/traffic" replace />} />
+									<Route path="/monitoring" element={<Monitoring />} />
 									<Route path="/monitoring/:tab" element={<Monitoring />} />
 									<Route path="/nginx/proxy" element={<ProxyHosts />} />
 									<Route path="/nginx/redirection" element={<RedirectionHosts />} />

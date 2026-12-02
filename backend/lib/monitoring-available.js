@@ -28,18 +28,42 @@ const createMonitoringAvailable =
 	};
 
 /**
- * Sets `monitoring` on the user of GET /users/:id when it is the requesting user: false for non-admins, else the
- * result of `available()`. Other users are returned unchanged.
+ * Whether a live log source is available: true when one of the states from `getStates()` (the effective settings)
+ * is available. A read that fails counts as no source, and the error is logged, so the sign-in is not blocked.
  *
- * @param   {Object}    user          the loaded user row
- * @param   {number}    tokenUserId   id of the requesting user
- * @param   {Function}  available     createMonitoringAvailable() result
+ * @param   {Object}    deps
+ * @param   {Function}  deps.getStates  () => Promise<Array<{id: string, available: boolean}>> (getSourceStates)
+ * @param   {Object}    [deps.log]
+ * @returns {() => Promise<boolean>}
+ */
+const createLiveLogAvailable =
+	({ getStates, log = logger }) =>
+	async () => {
+		try {
+			return (await getStates()).some((state) => state.available);
+		} catch (err) {
+			log.error(`Could not read the live log sources: ${err.message}`);
+			return false;
+		}
+	};
+
+/**
+ * Sets `monitoring` on the user of GET /users/:id when it is the requesting user: false for non-admins, else the
+ * result of `available()`. It also sets `live_log` the same way from `liveLogAvailable()`, which is false when not
+ * given. Other users are returned unchanged.
+ *
+ * @param   {Object}    user              the loaded user row
+ * @param   {number}    tokenUserId       id of the requesting user
+ * @param   {Function}  available         createMonitoringAvailable() result
+ * @param   {Function}  [liveLogAvailable] () => Promise<boolean>, true while a live log source is available
  * @returns {Promise<Object>}  the same user object
  */
-const addMonitoringFlag = async (user, tokenUserId, available) => {
+const addMonitoringFlag = async (user, tokenUserId, available, liveLogAvailable = async () => false) => {
 	if (user?.id !== tokenUserId) return user;
-	user.monitoring = Boolean(user.roles?.includes("admin")) && (await available());
+	const admin = Boolean(user.roles?.includes("admin"));
+	user.monitoring = admin && (await available());
+	user.live_log = admin && (await liveLogAvailable());
 	return user;
 };
 
-export { addMonitoringFlag, createMonitoringAvailable };
+export { addMonitoringFlag, createLiveLogAvailable, createMonitoringAvailable };

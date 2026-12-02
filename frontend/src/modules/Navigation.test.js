@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { visibleNavItems } from "./Navigation.js";
+import { monitoringLanding, visibleNavItems } from "./Navigation.js";
 
 const admin = { roles: ["admin"], permissions: {}, monitoring: true, goaccess: true };
 const ids = (user) => visibleNavItems(user).map((item) => item.id);
@@ -24,13 +24,28 @@ it("a user with view on proxy hosts only sees the dashboard and proxy hosts", ()
 	assert.deepEqual(ids(user), ["dashboard", "proxy-hosts"]);
 });
 
-it("no Monitoring link when monitoring and GoAccess are off", () => {
-	assert.ok(!ids({ ...admin, monitoring: false, goaccess: false }).includes("monitoring"));
+it("no Monitoring link when monitoring and the live log are off", () => {
+	assert.ok(!ids({ ...admin, monitoring: false, liveLog: false, goaccess: false }).includes("monitoring"));
 });
 
-it("GoAccess alone keeps the Monitoring link, pointing at /goaccess in a new tab", () => {
-	const item = visibleNavItems({ ...admin, monitoring: false, goaccess: true }).find((i) => i.id === "monitoring");
-	assert.deepEqual([item.to, item.external], ["/goaccess", true]);
+it("live log alone keeps the Monitoring link, pointing at the page", () => {
+	const item = visibleNavItems({ ...admin, monitoring: false, liveLog: true }).find((i) => i.id === "monitoring");
+	assert.deepEqual([item.to, item.external], ["/monitoring", false]);
+});
+
+it("GoAccess without the live log flag gets no Monitoring link", () => {
+	assert.ok(!ids({ ...admin, monitoring: false, liveLog: false, goaccess: true }).includes("monitoring"));
+});
+
+it("a non-admin never sees the Monitoring link", () => {
+	const user = { roles: [], permissions: {}, monitoring: true, liveLog: true, goaccess: true };
+	assert.ok(!ids(user).includes("monitoring"));
+});
+
+it("the landing is Traffic with monitoring on, else the Live log", () => {
+	assert.equal(monitoringLanding({ monitoring: true, liveLog: true }), "/monitoring/traffic");
+	assert.equal(monitoringLanding({ monitoring: false, liveLog: true }), "/monitoring/live");
+	assert.equal(monitoringLanding({ monitoring: true }), "/monitoring/traffic");
 });
 
 it("monitoring on with GoAccess on: the Monitoring link opens the page, not GoAccess", () => {
