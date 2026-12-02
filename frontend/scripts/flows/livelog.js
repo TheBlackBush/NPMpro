@@ -203,6 +203,15 @@ async function offSources(page, api, base) {
 	await page.waitForURL("**/settings/monitoring");
 }
 
+// the proxy host passed the nginx test and answers 200 itself (not the default site with a 200 page)
+async function proxyAnswers200(api, base, id) {
+	const saved = await api("GET", `/nginx/proxy-hosts/${id}`);
+	if (saved.npmpro_nginx_online === false)
+		throw new Error(`the flow proxy host is offline: ${saved.npmpro_nginx_err}`);
+	const status = await viaProxy(base, `/flow-check-${RUN}`);
+	if (status !== 200) throw new Error(`the flow proxy host answered ${status}, not 200`);
+}
+
 async function liveLog({ admin, base }) {
 	const { page, api } = admin;
 	const before = await readLogSwitches(api);
@@ -212,15 +221,17 @@ async function liveLog({ admin, base }) {
 	}
 	try {
 		await setLogSwitches(api, { writeLogFiles: true });
-		await api("POST", "/nginx/proxy-hosts", {
+		const proxy = await api("POST", "/nginx/proxy-hosts", {
 			domain_names: [PROXY_HOST],
 			forward_scheme: "http",
 			forward_host: "127.0.0.1",
 			forward_port: 81,
-			// answers 200 whatever the path or the default site, so the Status filter has a 2xx line to keep out
-			advanced_config: 'location / { return 200 "ok"; }',
+			// a server level return answers 200 for every path before any location (a second `location /` would fail
+			// the nginx test: the template has one), so the Status filter has a 2xx line to keep out
+			advanced_config: 'return 200 "ok";',
 		});
 		await api("POST", "/nginx/dead-hosts", { domain_names: [GONE_HOST] });
+		await proxyAnswers200(api, base, proxy.id);
 		await rowAndRedaction(page, base);
 		await pauseAndResume(page, base);
 		await statusFilter(page, base);
