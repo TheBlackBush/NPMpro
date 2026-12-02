@@ -109,7 +109,8 @@ const reduce = (state, action) => {
 		case "seen":
 			return state.unseen === 0 ? state : { ...state, unseen: 0 };
 		case "reset":
-			return { ...initialState(), paused: state.paused };
+			// the keys keep rising, so a row of the new stream never takes over the open detail of an old one
+			return { ...initialState(), paused: state.paused, nextKey: state.nextKey };
 		default:
 			return state;
 	}

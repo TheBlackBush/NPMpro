@@ -156,7 +156,7 @@ describe("reduce lines", () => {
 		s = run(s, [{ type: "pause" }, line(2), { type: "clear" }]);
 		assert.equal(s.paused, true);
 		assert.deepEqual([s.rows.length, s.pending.length], [0, 0]);
-		assert.deepEqual(reduce(s, { type: "reset" }), { ...initialState(), paused: true });
+		assert.deepEqual(reduce(s, { type: "reset" }), { ...initialState(), paused: true, nextKey: 3 });
 		const d = run(initialState(), [...many(1, 2001), { type: "clear" }]);
 		assert.equal(d.dropped, false);
 	});
@@ -341,8 +341,8 @@ describe("fix round 1", () => {
 	});
 	it("reset keeps paused and empties everything else", () => {
 		const paused = run(initialState(), [line(1), { type: "pause" }, line(2)]);
-		assert.deepEqual(reduce(paused, { type: "reset" }), { ...initialState(), paused: true });
-		assert.deepEqual(reduce(run(initialState(), [line(1)]), { type: "reset" }), initialState());
+		assert.deepEqual(reduce(paused, { type: "reset" }), { ...initialState(), paused: true, nextKey: 3 });
+		assert.deepEqual(reduce(run(initialState(), [line(1)]), { type: "reset" }), { ...initialState(), nextKey: 2 });
 	});
 	it("gives up refreshing a session after three reopens in a row", () => {
 		assert.equal(MAX_SESSION_REOPENS, 3);
@@ -555,5 +555,20 @@ describe("fixedHostOptions", () => {
 		for (const source of ["error", "tls", "stream", "backend"]) {
 			assert.deepEqual(fixedHostOptions(source), []);
 		}
+	});
+});
+
+describe("final review: keys across a reset", () => {
+	it("reset keeps the keys rising", () => {
+		const first = run(initialState(), [line(1)]);
+		const next = run(first, [{ type: "reset" }, line(2)]);
+		assert.ok(next.rows[0].key > first.rows[0].key);
+	});
+	it("a history restart keeps the keys rising", () => {
+		const s = run(initialState(), [line(1, { history: true }), { type: "live" }, line(2, { history: true })]);
+		assert.deepEqual(
+			s.rows.map((r) => r.key),
+			[3],
+		);
 	});
 });
