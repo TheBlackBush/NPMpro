@@ -1,6 +1,6 @@
 {
 	"operationId": "getMonitoringLogStream",
-	"summary": "Stream an nginx log live (server-sent events)",
+	"summary": "Stream a log live (server-sent events)",
 	"tags": [
 		"monitoring"
 	],
@@ -17,21 +17,22 @@
 			"in": "query",
 			"name": "source",
 			"required": true,
-			"description": "The log to stream",
+			"description": "The log to stream: an nginx log, or `backend` (the backend's own log, with secrets hidden; it takes only `q` and `history`)",
 			"schema": {
 				"type": "string",
 				"enum": [
 					"access",
 					"error",
 					"stream",
-					"tls"
+					"tls",
+					"backend"
 				]
 			}
 		},
 		{
 			"in": "query",
 			"name": "host",
-			"description": "Host key to show: `proxy-N`, `redirection-N`, `dead-N`, `stream-N` (only with source `stream`), `default` or `npmpro` (the admin UI). Without it every host except `npmpro`",
+			"description": "Host key to show (not with source `backend`): `proxy-N`, `redirection-N`, `dead-N`, `stream-N` (only with source `stream`), `default` or `npmpro` (the admin UI). Without it every host except `npmpro`",
 			"schema": {
 				"type": "string",
 				"pattern": "^(?:(?:proxy|redirection|dead|stream)-[1-9]\\d{0,9}|default|npmpro)$"
@@ -58,7 +59,7 @@
 		{
 			"in": "query",
 			"name": "redact",
-			"description": "`1` (default) hides the query string and the referrer; `0` shows them. Userinfo of a URL is always removed",
+			"description": "`1` (default) hides the query string and the referrer; `0` shows them. Userinfo of a URL is always removed. Not with source `backend`",
 			"schema": {
 				"type": "string",
 				"enum": [
@@ -115,5 +116,5 @@
 			"description": "The user or token is not an administrator"
 		}
 	},
-	"description": "Streams one nginx log as server-sent events: the last lines as history, then every new line, redacted and filtered on the server. The stream ends after 1 hour, when the credential ends or when the user is no longer an administrator (see `closed`); a browser reconnects with `Last-Event-ID`. At most 5 streams per user and 20 in total.\n\nNeeds: an administrator (a token needs its Administrator switch)"
+	"description": "Streams one log as server-sent events: the last lines as history, then every new line, redacted and filtered on the server. The `backend` source is always available, never rotates and gives lines like `<time> [<scope>] <type> <message>`, scrubbed of secrets before they are kept. The stream ends after 1 hour, when the credential ends or when the user is no longer an administrator (see `closed`); a browser reconnects with `Last-Event-ID`. At most 5 streams per user and 20 in total.\n\nNeeds: an administrator (a token needs its Administrator switch)"
 }

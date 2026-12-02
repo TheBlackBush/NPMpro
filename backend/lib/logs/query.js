@@ -49,6 +49,13 @@ const parseLiveLogQuery = (query, { historyMax }) => {
 		delete payload.q;
 	}
 	const data = validator(querySchema, payload);
+	if (data.source === "backend") {
+		for (const key of ["host", "status", "redact"]) {
+			if (data[key] !== undefined) {
+				throw new errs.ValidationError(`The ${key} parameter does not apply to the backend source`);
+			}
+		}
+	}
 	if (data.status !== undefined && !STATUS_SOURCES.includes(data.source)) {
 		throw new errs.ValidationError(`The status filter does not apply to the ${data.source} source`);
 	}
