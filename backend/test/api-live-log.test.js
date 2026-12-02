@@ -96,6 +96,7 @@ it("lists the sources an administrator may read", async () => {
 			["error", true, undefined],
 			["stream", true, undefined],
 			["tls", false, "tls-off"],
+			["backend", true, undefined],
 		],
 	);
 	assert.equal(typeof sources.body.history, "number");

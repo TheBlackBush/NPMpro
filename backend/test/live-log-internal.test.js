@@ -178,6 +178,7 @@ describe("getSources", () => {
 			{ id: "error", available: false, reason: "files-off" },
 			{ id: "stream", available: false, reason: "files-off" },
 			{ id: "tls", available: false, reason: "files-off" },
+			{ id: "backend", available: true },
 		]);
 	});
 });

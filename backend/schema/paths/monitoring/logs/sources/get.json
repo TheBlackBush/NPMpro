@@ -37,6 +37,10 @@
 										"id": "tls",
 										"available": false,
 										"reason": "tls-off"
+									},
+									{
+										"id": "backend",
+										"available": true
 									}
 								],
 								"history": 200

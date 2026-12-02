@@ -4,9 +4,9 @@ import { LOG_FILES, SOURCES, sourceStates } from "../lib/logs/sources.js";
 
 const state = (options, id) => sourceStates(options).find((s) => s.id === id);
 
-it("lists the four nginx sources and their files", () => {
-	assert.deepEqual(SOURCES, ["access", "error", "stream", "tls"]);
-	assert.deepEqual(Object.keys(LOG_FILES), SOURCES);
+it("lists the four nginx sources and their files, and the backend source that has no file", () => {
+	assert.deepEqual(SOURCES, ["access", "error", "stream", "tls", "backend"]);
+	assert.deepEqual(Object.keys(LOG_FILES), ["access", "error", "stream", "tls"]);
 	assert.ok(LOG_FILES.access.endsWith("/data/nginx/logs/access.log"));
 	assert.ok(LOG_FILES.tls.endsWith("/data/nginx/logs/tls.log"));
 });
