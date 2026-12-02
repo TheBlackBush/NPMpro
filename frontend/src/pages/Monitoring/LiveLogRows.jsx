@@ -313,6 +313,8 @@ function LiveLogRows({ state, source, q, emptyId, onSeen }) {
 		el.scrollTop = el.scrollHeight;
 		setAtEnd(true);
 		onSeen();
+		// the button goes away at the end: keep the keyboard focus on the lines instead of the page
+		el.focus({ preventScroll: true });
 	};
 
 	const onKeyDown = (event) => {
