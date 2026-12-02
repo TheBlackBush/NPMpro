@@ -5,10 +5,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough, Readable } from "node:stream";
 import { it } from "node:test";
-import { gzipSync } from "node:zlib";
+import { createGzip, gzipSync } from "node:zlib";
 import { create, Header } from "tar";
 import { extractTo, packStage } from "../lib/backup/archive.js";
 import { BackupError } from "../lib/backup/format.js";
+
+const ENDED_EARLY = /ended early/u;
+const NESTED_GZIP = /gzip inside the gzip/u;
+const RATIO = /decompression ratio/u;
 
 const tmp = (p) => mkdtemp(path.join(tmpdir(), p));
 const allowFiles = (rel) => rel.startsWith("files/custom_nginx/");
@@ -236,4 +240,148 @@ it("rejects a source that closes silently mid-stream", { timeout: 20_000 }, asyn
 it("rejects garbage and empty input", { timeout: 20_000 }, async () => {
 	await rejectsAndStays(Readable.from([randomBytes(5000)]), invalid);
 	await rejectsAndStays(Readable.from([]), invalid);
+});
+
+// A complete archive: a manifest, one 300 KB file and the end-of-archive blocks.
+const completeArchive = () =>
+	gzipSync(
+		Buffer.concat([
+			entryBlock("manifest.json", Buffer.from("{}")),
+			entryBlock("files/custom_nginx/big.conf", randomBytes(300 * 1024)),
+			Buffer.alloc(1024),
+		]),
+	);
+
+// Gives all of buf, then calls finish 50 ms after the reader asked for more: an AES-GCM decryption fails like this,
+// once the last byte has been read.
+const lateEnd = (buf, finish) => {
+	let sent = false;
+	return new Readable({
+		read() {
+			if (sent) {
+				setTimeout(() => finish(this), 50);
+				return;
+			}
+			sent = true;
+			this.push(buf);
+		},
+	});
+};
+
+it("rejects a source error that comes after the end of the archive", { timeout: 20_000 }, async () => {
+	const wrong = new BackupError("wrong-passphrase", "x");
+	const source = lateEnd(completeArchive(), (stream) => stream.destroy(wrong));
+	await rejectsAndStays(source, (err) => assert.equal(err, wrong));
+});
+
+it("rejects a source that closes without ending after the end of the archive", { timeout: 20_000 }, async () => {
+	const source = lateEnd(completeArchive(), (stream) => stream.destroy());
+	await rejectsAndStays(source, (err) => {
+		invalid(err);
+		assert.match(err.message, ENDED_EARLY);
+	});
+});
+
+it("reads a complete archive to the end of its source", { timeout: 20_000 }, async () => {
+	const source = lateEnd(completeArchive(), (stream) => stream.push(null));
+	const result = await extractTo({ source, dir: await tmp("out-"), allow: allowFiles });
+	assert.equal(result.entries, 2);
+});
+
+it("rejects a cut or missing gzip trailer", { timeout: 20_000 }, async () => {
+	const gz = completeArchive();
+	for (const cut of [4, 8]) {
+		await assert.rejects(
+			extractTo({
+				source: Readable.from([gz.subarray(0, gz.length - cut)]),
+				dir: await tmp("out-"),
+				allow: allowFiles,
+			}),
+			(err) => err.code === "invalid-archive",
+		);
+	}
+});
+
+it("refuses a gzip inside the gzip", { timeout: 20_000 }, async () => {
+	await rejectsAndStays(Readable.from([gzipSync(completeArchive())]), (err) => {
+		invalid(err);
+		assert.match(err.message, NESTED_GZIP);
+	});
+});
+
+it("refuses a decompression bomb quickly", { timeout: 20_000 }, async () => {
+	// 400 MB of zeros declared as one entry, about 400 KB of gzip
+	const size = 400 * 1024 * 1024;
+	const gzip = createGzip();
+	const parts = [];
+	gzip.on("data", (part) => parts.push(part));
+	const done = new Promise((resolve) => gzip.on("end", resolve));
+	const header = new Header({
+		path: "files/custom_nginx/zero.conf",
+		type: "File",
+		size,
+		mode: 0o644,
+		mtime: new Date(0),
+	});
+	header.encode();
+	gzip.write(header.block);
+	const zeros = Buffer.alloc(1024 * 1024);
+	for (let i = 0; i < size / zeros.length; i += 1) {
+		gzip.write(zeros);
+	}
+	gzip.end(Buffer.alloc(1024));
+	await done;
+	const gz = Buffer.concat(parts);
+	assert.ok(gz.length < 1024 * 1024);
+	const dir = await tmp("out-");
+	const started = performance.now();
+	await assert.rejects(
+		extractTo({ source: Readable.from(chunked(gz, 64 * 1024)), dir, allow: allowFiles }),
+		(err) => {
+			invalid(err);
+			assert.match(err.message, RATIO);
+			return true;
+		},
+	);
+	assert.ok(performance.now() - started < 2000, "the bomb is refused within 2 s");
+	const written = await snapshot(dir);
+	assert.ok((written[path.join("files", "custom_nginx", "zero.conf")] ?? 0) < 64 * 1024 * 1024);
+});
+
+it("extracts empty files and folders that are made once", async () => {
+	const source = Readable.from([
+		gzipSync(
+			Buffer.concat([
+				entryBlock("manifest.json", Buffer.alloc(0)),
+				entryBlock("files/custom_nginx/a.conf", Buffer.alloc(0)),
+				entryBlock("files/custom_nginx/b.conf", Buffer.from("b")),
+				Buffer.alloc(1024),
+			]),
+		),
+	]);
+	const dir = await tmp("out-");
+	assert.deepEqual(await extractTo({ source, dir, allow: allowFiles }), { entries: 3, bytes: 1 });
+	assert.deepEqual(await snapshot(dir), {
+		"manifest.json": 0,
+		files: -1,
+		[path.join("files", "custom_nginx")]: -1,
+		[path.join("files", "custom_nginx", "a.conf")]: 0,
+		[path.join("files", "custom_nginx", "b.conf")]: 1,
+	});
+});
+
+it("refuses a second entry for an empty file", async () => {
+	const source = Readable.from([
+		gzipSync(
+			Buffer.concat([
+				entryBlock("files/custom_nginx/a.conf", Buffer.alloc(0)),
+				entryBlock("files/custom_nginx/a.conf", Buffer.alloc(0)),
+				Buffer.alloc(1024),
+			]),
+		),
+	]);
+	await assert.rejects(
+		extractTo({ source, dir: await tmp("out-"), allow: allowFiles }),
+		(err) => err.code === "invalid-archive" && err.cause?.code === "EEXIST",
+	);
 });
