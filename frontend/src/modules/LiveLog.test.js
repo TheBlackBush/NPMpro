@@ -21,6 +21,7 @@ import {
 	reduce,
 	STATUS_CLASSES,
 	serverNoteId,
+	settleSource,
 	shouldCloseHidden,
 	sourceUses,
 	splitHighlight,
@@ -57,6 +58,29 @@ describe("defaultSource", () => {
 		);
 		assert.equal(defaultSource([]), "backend");
 		assert.equal(defaultSource(undefined), "backend");
+	});
+});
+
+describe("settleSource", () => {
+	const on = [
+		{ id: "access", available: true },
+		{ id: "backend", available: true },
+	];
+	const accessOff = [
+		{ id: "access", available: false },
+		{ id: "backend", available: true },
+	];
+	it("is nothing until the sources are known", () => {
+		assert.equal(settleSource(null, undefined), null);
+	});
+	it("is the default once the sources are known", () => {
+		assert.equal(settleSource(null, on), "access");
+		assert.equal(settleSource(null, accessOff), "backend");
+	});
+	it("keeps a settled or picked source when the availability changes", () => {
+		assert.equal(settleSource("access", accessOff), "access");
+		assert.equal(settleSource("backend", on), "backend");
+		assert.equal(settleSource("error", undefined), "error");
 	});
 });
 
