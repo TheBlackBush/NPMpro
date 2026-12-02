@@ -37,7 +37,7 @@ const URL_QUERY = /(?<head>\b[a-z][a-z0-9+.-]{0,20}:\/\/[^\s?#]{0,2048})\?[^\s#"
 const KEY_NAMES = SECRET_KEYS.map((key) => key.replaceAll("_", "[-_]?")).join("|");
 const KEY_PAIR = new RegExp(
 	`(?<![A-Za-z0-9_])(?<head>(?:[A-Za-z0-9_]{0,40}(?:password|secret|token)|${KEY_NAMES})["']?\\s{0,8}[:=]\\s{0,8})` +
-		`(?:"(?:[^"\\\\]|\\\\.){0,4096}"|'(?:[^'\\\\]|\\\\.|''){0,4096}'|[^\\s&,;"'})]{1,4096})`,
+		`(?:"(?:[^"\\\\]|\\\\.){0,4096}"|'(?:[^'\\\\]|\\\\.|''){0,4096}'|"[^\\r\\n]{0,4096}|'[^\\r\\n]{0,4096}|[^\\s&,;"'})]{1,4096})`,
 	"giu",
 );
 const JWT = /\beyJ[A-Za-z0-9_-]{5,2048}\.[A-Za-z0-9_-]{5,4096}\.[A-Za-z0-9_-]{0,2048}/gu;
@@ -46,7 +46,10 @@ const hideValue = (match, ...rest) => {
 	const { head } = rest.at(-1);
 	const value = match.slice(head.length);
 	const quote = value[0];
-	return quote === '"' || quote === "'" ? `${head}${quote}${HIDDEN}${quote}` : `${head}${HIDDEN}`;
+	if (quote !== '"' && quote !== "'") {
+		return `${head}${HIDDEN}`;
+	}
+	return value.length > 1 && value.endsWith(quote) ? `${head}${quote}${HIDDEN}${quote}` : `${head}${quote}${HIDDEN}`;
 };
 
 /**
