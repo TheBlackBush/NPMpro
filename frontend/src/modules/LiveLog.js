@@ -1,6 +1,9 @@
 const CLIENT_CAP = 2000;
 const STATUS_CLASSES = ["2xx", "3xx", "4xx", "5xx", "other"];
 
+const RENDER_MS = 250;
+const HIDDEN_CLOSE_MS = 300000;
+
 const HOST_SOURCES = ["access", "stream", "error", "tls"];
 const STATUS_SOURCES = ["access", "stream"];
 
@@ -165,15 +168,21 @@ const reconnectAction = (reason, reconnect) => {
 	return reconnect ? "browser" : "none";
 };
 
+// hiddenSince is the time the tab became hidden, or null while it is visible
+const shouldCloseHidden = (hiddenSince, now) => hiddenSince !== null && now - hiddenSince >= HIDDEN_CLOSE_MS;
+
 export {
 	CLIENT_CAP,
 	closedMessageId,
 	connectionState,
 	droppedCount,
+	HIDDEN_CLOSE_MS,
 	initialState,
+	RENDER_MS,
 	reconnectAction,
 	reduce,
 	STATUS_CLASSES,
+	shouldCloseHidden,
 	splitHighlight,
 	streamUrl,
 };

@@ -75,6 +75,7 @@ export * from "./getHealth";
 export * from "./getHostDnsChecks";
 export * from "./getHostsReport";
 export * from "./getLandingPages";
+export * from "./getLiveLogSources";
 export * from "./getMcpTools";
 export * from "./getMonitoringCrowdsec";
 export * from "./getMonitoringSettings";

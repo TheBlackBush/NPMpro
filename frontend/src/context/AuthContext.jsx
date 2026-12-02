@@ -97,6 +97,7 @@ function AuthProvider({ children, tokenRefreshInterval = 5 * 60 * 1000 }) {
 		cancelTotp,
 		logout,
 		logoutEverywhere,
+		refresh,
 	};
 
 	return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
