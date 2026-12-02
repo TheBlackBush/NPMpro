@@ -29,7 +29,16 @@ const streamUrl = ({ source, host, status, q, redact }) => {
 	return `/api/monitoring/logs/stream?${params}`;
 };
 
-const initialState = () => ({ rows: [], pending: [], paused: false, dropped: false, nextKey: 1, unseen: 0 });
+// `opened` turns true with the first `live` event of a stream
+const initialState = () => ({
+	rows: [],
+	pending: [],
+	paused: false,
+	dropped: false,
+	nextKey: 1,
+	unseen: 0,
+	opened: false,
+});
 
 // Appends rows (to pending while paused), then enforces the cap: oldest rows first, then oldest pending.
 const append = (state, built, lineCount) => {
@@ -71,12 +80,20 @@ const reduce = (state, action) => {
 			if (history) {
 				row.history = true;
 			}
-			return append(state, [row], 1);
+			// history after live: the browser reconnected without Last-Event-ID (no line with an id had arrived), so
+			// the server sends the history again and the view starts over instead of showing it twice
+			const base = history && state.opened ? reduce(state, { type: "reset" }) : state;
+			return append(base, [row], 1);
 		}
-		case "live":
+		case "live": {
+			if (state.opened) {
+				return state;
+			}
+			const opened = { ...state, opened: true };
 			return state.rows.some((row) => row.history) || state.pending.some((row) => row.history)
-				? append(state, [divider("opened")], 0)
-				: state;
+				? append(opened, [divider("opened")], 0)
+				: opened;
+		}
 		case "state":
 			return action.state === "rotated" ? append(state, [divider("rotated")], 0) : state;
 		case "gap":

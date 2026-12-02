@@ -96,6 +96,7 @@ describe("reduce lines", () => {
 			dropped: false,
 			nextKey: 1,
 			unseen: 0,
+			opened: false,
 		});
 	});
 	it("appends newest last with keys and fields", () => {
@@ -495,5 +496,49 @@ describe("lineRowCount", () => {
 	it("counts line rows, not dividers", () => {
 		assert.equal(lineRowCount([{ kind: "line" }, { kind: "divider" }, { kind: "line" }]), 2);
 		assert.equal(lineRowCount([]), 0);
+	});
+});
+
+describe("final review: a reconnect the server answers with history", () => {
+	const shown = (s) => s.rows.map((r) => r.divider ?? r.raw);
+	it("a history line after live starts the view over", () => {
+		const s = run(initialState(), [
+			line(1, { history: true }),
+			{ type: "live" },
+			line(2, { history: true }),
+			{ type: "live" },
+		]);
+		assert.deepEqual(shown(s), ["line 2", "opened"]);
+	});
+	it("a second live adds no second opened divider (gap resume)", () => {
+		const s = run(initialState(), [
+			line(1, { history: true }),
+			{ type: "live" },
+			{ type: "gap" },
+			{ type: "live" },
+		]);
+		assert.deepEqual(shown(s), ["line 1", "opened", "gap"]);
+	});
+	it("an empty first history still marks the view opened", () => {
+		const s = run(initialState(), [{ type: "live" }, line(1, { history: true }), { type: "live" }]);
+		assert.deepEqual(shown(s), ["line 1", "opened"]);
+	});
+	it("the fresh start keeps paused and drops what was held back", () => {
+		const s = run(initialState(), [
+			line(1, { history: true }),
+			{ type: "live" },
+			{ type: "pause" },
+			line(2, { history: true }),
+		]);
+		assert.equal(s.paused, true);
+		assert.deepEqual(s.rows, []);
+		assert.deepEqual(
+			s.pending.map((r) => r.raw),
+			["line 2"],
+		);
+	});
+	it("resumed lines after live append as before", () => {
+		const s = run(initialState(), [line(1, { history: true }), { type: "live" }, line(2), line(3)]);
+		assert.deepEqual(shown(s), ["line 1", "opened", "line 2", "line 3"]);
 	});
 });
