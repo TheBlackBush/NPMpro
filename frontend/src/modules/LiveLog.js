@@ -232,6 +232,15 @@ const emptyMessageId = ({ source, q, host, status }) => {
 // the line rows of a list, not its dividers
 const lineRowCount = (rows) => rows.filter((row) => row.kind === "line").length;
 
+// Default site and Admin UI: only access lines carry them as their host, error and TLS lines are matched by domain name
+const fixedHostOptions = (source) =>
+	source === "access"
+		? [
+				{ value: "default", labelKey: "monitoring.live.host.default" },
+				{ value: "npmpro", labelKey: "monitoring.live.host.admin" },
+			]
+		: [];
+
 const hostOption = (value, label, extra = 0) => ({ value, label, extra });
 
 // the groups of the Host select: the hosts by first domain name (the stream source: streams by incoming port)
@@ -266,6 +275,7 @@ export {
 	droppedCount,
 	emptyMessageId,
 	FOLLOW_SLACK_PX,
+	fixedHostOptions,
 	HIDDEN_CLOSE_MS,
 	initialState,
 	isFollowing,
