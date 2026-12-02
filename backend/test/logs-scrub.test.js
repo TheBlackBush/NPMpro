@@ -21,6 +21,17 @@ const SECRET_ROWS = [
 	["https://x.example/cb?code=abc&state=1", "code=abc"],
 	[`key follows\n${PEM("PRIVATE KEY")}\nafter`, "MIIEvQIBADANBgkq"],
 	[PEM("EC PRIVATE KEY"), "hkiG9w0BAQEFAASC"],
+	['password="a \\"b\\" c" next', "b"],
+	["password='it''s' x", "s'"],
+	["-----BEGIN PRIVATE KEY-----\nMIIabcsecretbody\nmore", "MIIabcsecretbody"],
+	["X-Api-Key: v8k2", "v8k2"],
+	["api-key=v8k2", "v8k2"],
+	["private-key=v8k2", "v8k2"],
+	["secret_key=v8k2", "v8k2"],
+	["secretKey=v8k2", "v8k2"],
+	["curl -H Bearer xxxxxxxx1234", "xxxxxxxx1234"],
+	['Authorization: "Bearer abc def"', "def"],
+	[`GET https://x.example/a/${JWT}/b`, JWT],
 ];
 
 const SAME_ROWS = [
@@ -65,6 +76,18 @@ describe("scrub", () => {
 		assert.equal(out, `before\n${HIDDEN}\nafter`);
 	});
 
+	it("hides the whole value of an escaped or doubled quote", () => {
+		// biome-ignore lint/security/noSecrets: fake values for the tests
+		assert.equal(scrub('password="a \\"b\\" c" next'), 'password="[hidden]" next');
+		assert.equal(scrub('{"password":"a\\"b"}'), '{"password":"[hidden]"}');
+		// biome-ignore lint/security/noSecrets: fake values for the tests
+		assert.equal(scrub("password='it''s' x"), "password='[hidden]' x");
+	});
+
+	it("hides a PEM without an END line to the end of the text", () => {
+		assert.equal(scrub("a -----BEGIN PRIVATE KEY-----\nMIIabc\nmore"), `a ${HIDDEN}`);
+	});
+
 	it("is stable when applied twice", () => {
 		for (const [input] of SECRET_ROWS) {
 			assert.equal(scrub(scrub(input)), scrub(input));
@@ -96,6 +119,13 @@ describe("scrub", () => {
 			`token${"=".repeat(16000)}`,
 			`Authorization: ${" ".repeat(16000)}`,
 			`${"?a=b".repeat(4000)}`,
+			"-----BEGIN PRIVATE KEY-----".repeat(600),
+			"Bearer ".repeat(2000),
+			`Authorization: "${"a ".repeat(8000)}`,
+			`password="${"\\".repeat(16000)}`,
+			`password='${"'".repeat(16000)}`,
+			"api-".repeat(4000),
+			"x-api-key".repeat(1800),
 		];
 		for (const line of lines) {
 			const start = performance.now();
