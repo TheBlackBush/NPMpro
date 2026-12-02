@@ -57,6 +57,35 @@ describe("createBackendRing", () => {
 		assert.ok(entry.raw.endsWith("'password' => '[hidden]' }"), entry.raw);
 	});
 
+	it("hides an array, an object and a continued string value of a secret key", () => {
+		const backend = createBackendRing({ size: 10, timers: fakeTimers() });
+		const rows = [
+			[{ client_secret: ["S1a", "S1b"] }, ["S1a", "S1b"]],
+			[{ password: { value: "S2", nested: { deep: ["S3"] } }, user: "kept" }, ["S2", "S3"]],
+			[{ credentials: `${"dns_other_api_key = S4\n".repeat(6)}`, after: "kept" }, ["S4"]],
+			[["x", { token: "Q7\n".repeat(30) }], ["Q7"]],
+		];
+		for (const [value, secrets] of rows) {
+			backend.push({ time: at, scope: "Global", type: "info", args: ["got", value] });
+			const [entry] = backend.ring().last(1);
+			for (const secret of secrets) {
+				assert.ok(!entry.raw.includes(secret), entry.raw);
+			}
+			assert.ok(entry.raw.includes("[hidden]"), entry.raw);
+		}
+		backend.push({ time: at, scope: "Global", type: "info", args: [{ password: ["S5"], user: "kept" }] });
+		assert.ok(backend.ring().last(1)[0].raw.endsWith("{ password: [hidden], user: 'kept' }"));
+	});
+
+	it("hides the rest of a credentials line in a multi-line message", () => {
+		const backend = createBackendRing({ size: 10, timers: fakeTimers() });
+		const err = new Error("Command failed\ndns_he_pass = my HE password\nnext");
+		backend.push({ time: at, scope: "SSL", type: "error", args: [err.message] });
+		const [entry] = backend.ring().last(1);
+		assert.ok(!entry.raw.includes("HE password"), entry.raw);
+		assert.ok(entry.raw.includes("next"), entry.raw);
+	});
+
 	it("cuts a long message", () => {
 		const backend = createBackendRing({ size: 10, timers: fakeTimers() });
 		backend.push({ time: at, scope: "Global", type: "info", args: ["a".repeat(20000)] });

@@ -1,6 +1,23 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { SECRET_KEYS, scrub } from "../lib/logs/scrub.js";
+
+const PLUGINS = JSON.parse(readFileSync(new URL("../certbot/dns-plugins.json", import.meta.url), "utf8"));
+const CREDENTIAL_KEY = /(?:key|secret|token|pass|passwd|password|auth|credentials?)$/iu;
+const INI_LINE = /^\s*(?<key>[A-Za-z0-9_.-]+)\s*=\s*(?<value>\S.*)$/u;
+const QUOTES = /^"|"$/gu;
+// the whole value is gone: only the separator and [hidden], quoted when the value was
+const HIDDEN_VALUE = /^\s*=\s*(?<quote>"?)\[hidden\]\k<quote>$/u;
+
+/** Every `key = value` line of the DNS plugins' credential examples whose key names a secret. */
+const credentialLines = () =>
+	Object.entries(PLUGINS).flatMap(([plugin, { credentials = "" }]) =>
+		credentials.split("\n").flatMap((line) => {
+			const pair = INI_LINE.exec(line)?.groups;
+			return pair && CREDENTIAL_KEY.test(pair.key) ? [{ plugin, line, ...pair }] : [];
+		}),
+	);
 
 const HIDDEN = "[hidden]";
 // biome-ignore lint/security/noSecrets: a fake token for the tests
@@ -33,6 +50,18 @@ const SECRET_ROWS = [
 	["curl -H Bearer xxxxxxxx1234", "xxxxxxxx1234"],
 	['Authorization: "Bearer abc def"', "def"],
 	[`GET https://x.example/a/${JWT}/b`, JWT],
+	// biome-ignore lint/security/noSecrets: fake values for the tests
+	["dns_cloudflare_api_key = 0123456789abcdef", "0123456789abcdef"],
+	["dns_linode_key=v8k2", "v8k2"],
+	["x dns_wedos_auth: v8k2", "v8k2"],
+	["dns_eurodns_apiKey = v8k2", "v8k2"],
+	["dns_easydns_userkey=v8k2", "v8k2"],
+	["{ client_secret: [ 'S1' ], user: 'u' }", "S1"],
+	["{ password: { value: 'S2' } }", "S2"],
+	["credentials: 'a = S3\\n' +   'b = S3'", "S3"],
+	["x dns_arvan_key = Apikey 5fb4e76f-ac91", "5fb4e76f"],
+	["x dns_mchost24_api_token=<insert token S4>", "S4"],
+	["POST /api/x?code=abc&state=1: Error", "code=abc"],
 ];
 
 const SAME_ROWS = [
@@ -40,6 +69,16 @@ const SAME_ROWS = [
 	"Password changed for user 3",
 	"Certificate #4 renewed for example.com",
 	"GET https://example.com/plain/path done",
+	"monkey: 3",
+	"passive=yes",
+	"author: Jane",
+	"keyboard: us",
+	"Certificate key file written",
+	"the auth step failed: timeout",
+	"key: 3",
+	"bypass=1",
+	"oauth: on",
+	"Did you mean /api/x? yes",
 ];
 
 describe("scrub", () => {
@@ -70,6 +109,14 @@ describe("scrub", () => {
 	it("rewrites URL userinfo and the whole query", () => {
 		assert.equal(scrub("https://user:pw@example.com/path"), "https://[hidden]@example.com/path");
 		assert.equal(scrub("https://x.example/cb?code=abc&state=1 ok"), "https://x.example/cb?[hidden] ok");
+	});
+
+	it("hides the query of a path-only URL", () => {
+		assert.equal(scrub("POST /api/x?code=abc&state=1: Error"), "POST /api/x?[hidden]: Error");
+		assert.equal(scrub("GET /?dns_x_api_key=v"), "GET /?[hidden]");
+		assert.equal(scrub('"/a/b?x=1"'), '"/a/b?[hidden]"');
+		assert.equal(scrub("Did you mean /api/x? yes"), "Did you mean /api/x? yes");
+		assert.equal(scrub("and/or?x=1"), "and/or?x=1");
 	});
 
 	it("hides the whole PEM block and keeps surrounding lines", () => {
@@ -104,6 +151,20 @@ describe("scrub", () => {
 		}
 	});
 
+	it("hides the value of every DNS credential key of the plugin list", () => {
+		const lines = credentialLines();
+		assert.ok(lines.length > 100, `${lines.length} lines`);
+		const kept = lines.filter(({ line, key, value }) => {
+			const out = scrub(line);
+			const after = out.slice(out.indexOf(key) + key.length);
+			return !(out.includes(key) && HIDDEN_VALUE.test(after) && !after.includes(value.replace(QUOTES, "")));
+		});
+		assert.deepEqual(
+			kept.map(({ plugin, line }) => `${plugin}: ${line.trim()}`),
+			[],
+		);
+	});
+
 	it("lists the secret keys", () => {
 		for (const key of [
 			"password",
@@ -115,6 +176,40 @@ describe("scrub", () => {
 			"credentials",
 		]) {
 			assert.ok(SECRET_KEYS.includes(key), key);
+		}
+	});
+
+	it("scrubs a 16 KB adversarial line in linear time", () => {
+		const fill = (part) => part.repeat(Math.ceil(16384 / part.length));
+		const lines = [
+			"a://",
+			"ab://x",
+			"/a",
+			" /a",
+			"-----BEGIN PRIVATE KEY-----",
+			"-----BEGIN PRIVATE KEY-----x-----END PRIVATE KEY-----",
+			"dns_a_key = ",
+			"password: [",
+			"password: {",
+			"password: <",
+			"password: 'a' + ",
+			"x_key=",
+			"monkey: ",
+			"GET /x?a: ",
+		].map(fill);
+		const median = (line) => {
+			const runs = [];
+			for (let i = 0; i < 7; i++) {
+				const start = performance.now();
+				scrub(line);
+				runs.push(performance.now() - start);
+			}
+			return runs.toSorted((a, b) => a - b)[3];
+		};
+		for (const line of lines) {
+			assert.ok(line.length >= 16000 && line.length <= 16384 + 64, `${line.slice(0, 12)} ${line.length}`);
+			const took = median(line);
+			assert.ok(took < 10, `${line.slice(0, 20)}: ${took.toFixed(1)} ms`);
 		}
 	});
 

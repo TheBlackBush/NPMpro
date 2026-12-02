@@ -1,5 +1,5 @@
 import { format } from "node:util";
-import { cleanLine } from "./clean.js";
+import { cleanLine, cutParts, MARK, stripAnsi } from "./clean.js";
 import { createRing } from "./ring.js";
 import { scrub } from "./scrub.js";
 
@@ -8,7 +8,8 @@ const FLUSH_MS = 500;
 
 /**
  * The last lines the backend logger wrote, kept in memory. A line is formatted like `console.log` does (an error
- * keeps its stack), cut, scrubbed of secrets and only then stored, so nothing readable from the ring holds a secret.
+ * keeps its stack), cut, scrubbed of secrets while it still has its line breaks (a credentials line is hidden to its
+ * end), cleaned of control characters and only then stored, so nothing readable from the ring holds a secret.
  *
  * A listener gets what the nginx tailer's listeners get: `{ type: "lines", entries }`, once per FLUSH_MS tick that
  * had new lines. The timer starts with the first line after a flush, only while a listener exists, and never keeps
@@ -44,7 +45,8 @@ export const createBackendRing = ({ size = BACKEND_RING_SIZE, flushMs = FLUSH_MS
 
 	return {
 		push({ time, scope, type, args }) {
-			const message = scrub(cleanLine(format(...args)));
+			const { body, cut } = cutParts(stripAnsi(format(...args)));
+			const message = cleanLine(`${scrub(body)}${cut ? MARK : ""}`);
 			const entry = ring.push(`${new Date(time).toISOString()} [${scope}] ${type} ${message}`);
 			if (listeners.size > 0) {
 				pending.push(entry);

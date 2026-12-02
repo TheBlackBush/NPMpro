@@ -162,7 +162,7 @@ it("never sends a secret or the admin password, whichever error path wrote the l
 		"certbot",
 		`#!/bin/sh
 case " $* " in
-	*" delete "*) echo "Failed to delete: dns_cloudflare_api_token = ${kinds.dns}" >&2; exit 1 ;;
+	*" delete "*) printf 'Failed to delete: dns_cloudflare_api_token = %s\\ndns_cloudflare_api_key = %s two\\n' "${kinds.dns}" "${kinds.dns}" >&2; exit 1 ;;
 esac
 exit 0
 `,

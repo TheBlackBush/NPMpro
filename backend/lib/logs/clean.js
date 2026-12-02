@@ -7,8 +7,11 @@ const CONTROL = /[\u0000-\u0008\u000a-\u001f\u007f]/gu;
 const LINE_MAX = 16384;
 const MARK = " [cut]";
 
+/** No escape sequences; line breaks and other control characters stay. */
+const stripAnsi = (text) => text.replace(ANSI, "");
+
 /** No escape sequences, no control characters (tab stays); stripping a stripped text changes nothing. */
-const stripControls = (text) => text.replace(ANSI, "").replace(CONTROL, "");
+const stripControls = (text) => stripAnsi(text).replace(CONTROL, "");
 
 /**
  * The part of a line that is kept (at most LINE_MAX characters, never ending inside a surrogate pair) and whether it
@@ -42,4 +45,4 @@ const cutLine = (text) => {
 /** Text only: no escape sequences, no control characters (tab stays), cut at LINE_MAX with a marker. */
 const cleanLine = (text) => cutLine(stripControls(text));
 
-export { cleanLine, cutLine, cutParts, LINE_MAX, MARK, stripControls };
+export { cleanLine, cutLine, cutParts, LINE_MAX, MARK, stripAnsi, stripControls };
