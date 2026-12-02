@@ -311,6 +311,18 @@ it("saves visitors_cap unless the env locks it", async () => {
 	assert.deepEqual(locked.get(), { visitors_cap: 2000 });
 });
 
+it("saves live_log_history (also 0) unless the env locks it", async () => {
+	const hooks = { onTrafficEnabledChange: ok, onShowIpsOff: ok, onUniqueVisitorsOff: ok, onUniqueVisitorsOn: ok };
+	const store = fakeStore({});
+	await createMonitoringUpdater({ ...store, deleteIps: ok, env: {}, hooks })({ live_log_history: 0 });
+	assert.deepEqual(store.get(), { live_log_history: 0 });
+	const locked = fakeStore({ live_log_history: 20 });
+	await createMonitoringUpdater({ ...locked, deleteIps: ok, env: { LIVE_LOG_HISTORY: "300" }, hooks })({
+		live_log_history: 0,
+	});
+	assert.deepEqual(locked.get(), { live_log_history: 20 });
+});
+
 const deleteStatsSetup = ({ initial = { traffic_enabled: true }, env = {}, deleteFails = false } = {}) => {
 	const store = fakeStore(initial);
 	const events = [];

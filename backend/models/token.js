@@ -76,5 +76,10 @@ export default () => {
 		 * @returns {{sid: String|undefined, auth_time: Number|undefined}}  the session claims (lib/session.js)
 		 */
 		getSession: () => ({ sid: tokenData.sid, auth_time: tokenData.auth_time }),
+
+		/**
+		 * @returns {Number|undefined}  the expiry of the loaded token, in seconds since the epoch
+		 */
+		getExpiry: () => tokenData.exp,
 	};
 };

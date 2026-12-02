@@ -33,4 +33,8 @@ Diese steuern den Tab Datenverkehr der Seite Monitoring. Alle gelten sofort beim
 
 Länder und Netzwerke brauchen die GeoIP-Datenbanken (Einstellungen, GeoIP).
 
+### Live-Log
+
+Der Tab Live-Log zeigt beim Öffnen so viele der neuesten Logzeilen, von 0 bis 1000. Standard: 200. 0 zeigt nur neue Zeilen. Eine bereits geöffnete Ansicht behält ihre Zeilen. Variable: `LIVE_LOG_HISTORY`.
+
 Mehr im Wiki: Monitoring.

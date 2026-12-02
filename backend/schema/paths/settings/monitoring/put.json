@@ -49,6 +49,13 @@
 							"description": "Distinct visitors counted per host and day; beyond it new visitors are not counted and the day is marked as capped",
 							"example": 100000
 						},
+						"live_log_history": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 1000,
+							"description": "Lines the Live log shows when it opens (0: only new lines)",
+							"example": 200
+						},
 						"delete_stats": {
 							"type": "boolean",
 							"description": "Whether to delete all stored statistics (counts, top lists, IPs, visitor hashes) with this save. Only allowed together with traffic_enabled going from true to false"
@@ -75,6 +82,7 @@
 								"show_ips": false,
 								"unique_visitors": false,
 								"visitors_cap": 100000,
+								"live_log_history": 200,
 								"locked": [],
 								"locked_by": {}
 							}

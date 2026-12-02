@@ -1,0 +1,60 @@
+{
+	"operationId": "getMonitoringLogSources",
+	"summary": "List the log sources of the live log",
+	"tags": [
+		"monitoring"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The sources and whether each is written now",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"sources": [
+									{
+										"id": "access",
+										"available": true
+									},
+									{
+										"id": "error",
+										"available": true
+									},
+									{
+										"id": "stream",
+										"available": true
+									},
+									{
+										"id": "tls",
+										"available": false,
+										"reason": "tls-off"
+									}
+								],
+								"history": 200
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../components/monitoring-log-sources-object.json"
+					}
+				}
+			}
+		},
+		"401": {
+			"description": "No valid session or API token"
+		},
+		"403": {
+			"description": "The user or token is not an administrator"
+		}
+	},
+	"description": "Lists the nginx logs the live log view can show (`access`, `error`, `stream`, `tls`) and whether the effective settings write each one now; an unavailable one carries the reason. `history` is the Live log history setting.\n\nNeeds: an administrator (a token needs its Administrator switch)"
+}

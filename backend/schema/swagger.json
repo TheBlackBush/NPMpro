@@ -616,6 +616,16 @@
 				"$ref": "./paths/monitoring/traffic/get.json"
 			}
 		},
+		"/monitoring/logs/sources": {
+			"get": {
+				"$ref": "./paths/monitoring/logs/sources/get.json"
+			}
+		},
+		"/monitoring/logs/stream": {
+			"get": {
+				"$ref": "./paths/monitoring/logs/stream/get.json"
+			}
+		},
 		"/monitoring/crowdsec": {
 			"get": {
 				"$ref": "./paths/monitoring/crowdsec/get.json"
