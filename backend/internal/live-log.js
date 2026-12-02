@@ -112,7 +112,7 @@ const resetLiveLog = () => {
 
 /**
  * @param   {object}    [deps]  every dependency can be replaced in tests
- * @returns {{getSources: Function, openStream: Function}}
+ * @returns {{getSources: Function, getSourceStates: Function, openStream: Function}}
  */
 const createLiveLog = ({
 	getMonitoring = getMonitoringConfig,
@@ -160,6 +160,15 @@ const createLiveLog = ({
 			access.canAdmin();
 			const { states, historyMax } = await readState();
 			return { sources: states, history: historyMax };
+		},
+
+		/**
+		 * The source states with no access check, for the callers that only need to know whether a source is available.
+		 *
+		 * @returns {Promise<Array<{id: string, available: boolean, reason?: string}>>}
+		 */
+		async getSourceStates() {
+			return (await readState()).states;
 		},
 
 		/**
