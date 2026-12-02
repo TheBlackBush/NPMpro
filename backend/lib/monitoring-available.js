@@ -29,16 +29,20 @@ const createMonitoringAvailable =
 
 /**
  * Sets `monitoring` on the user of GET /users/:id when it is the requesting user: false for non-admins, else the
- * result of `available()`. Other users are returned unchanged.
+ * result of `available()`. It also sets `live_log` the same way from `liveLogAvailable()`, which is false when not
+ * given. Other users are returned unchanged.
  *
- * @param   {Object}    user          the loaded user row
- * @param   {number}    tokenUserId   id of the requesting user
- * @param   {Function}  available     createMonitoringAvailable() result
+ * @param   {Object}    user              the loaded user row
+ * @param   {number}    tokenUserId       id of the requesting user
+ * @param   {Function}  available         createMonitoringAvailable() result
+ * @param   {Function}  [liveLogAvailable] () => Promise<boolean>, true while a live log source is available
  * @returns {Promise<Object>}  the same user object
  */
-const addMonitoringFlag = async (user, tokenUserId, available) => {
+const addMonitoringFlag = async (user, tokenUserId, available, liveLogAvailable = async () => false) => {
 	if (user?.id !== tokenUserId) return user;
-	user.monitoring = Boolean(user.roles?.includes("admin")) && (await available());
+	const admin = Boolean(user.roles?.includes("admin"));
+	user.monitoring = admin && (await available());
+	user.live_log = admin && (await liveLogAvailable());
 	return user;
 };
 

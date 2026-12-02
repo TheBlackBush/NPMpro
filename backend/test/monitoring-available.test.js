@@ -55,3 +55,30 @@ it("adds monitoring to the requesting user only, false for non-admins", async ()
 	assert.equal(Object.hasOwn(other, "monitoring"), false);
 	assert.equal(calls, 1);
 });
+
+it("live_log: admins only, true while a log source is available", async () => {
+	const admin = { id: 1, roles: ["admin"] };
+	await addMonitoringFlag(
+		admin,
+		1,
+		async () => false,
+		async () => true,
+	);
+	assert.equal(admin.live_log, true);
+	const user = { id: 2, roles: [] };
+	await addMonitoringFlag(
+		user,
+		2,
+		async () => true,
+		async () => true,
+	);
+	assert.equal(user.live_log, false);
+	const other = { id: 3, roles: ["admin"] };
+	await addMonitoringFlag(
+		other,
+		1,
+		async () => true,
+		async () => true,
+	);
+	assert.equal(other.live_log, undefined);
+});
