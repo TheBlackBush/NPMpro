@@ -23,8 +23,8 @@ const TABS = [
 
 const GOACCESS = "/goaccess";
 
-// traffic statistics off and no CrowdSec bouncer: no tabs, nothing is fetched. A user with GoAccess on still gets the
-// way to it (the menu points such users there; this covers a typed address).
+// the typed tab has nothing to show (traffic statistics off and no CrowdSec bouncer): nothing is fetched. A user with
+// GoAccess on still gets the way to it.
 function MonitoringOff({ goaccess }) {
 	return (
 		<Card>
