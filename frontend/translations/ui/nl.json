@@ -1383,6 +1383,7 @@
 	"monitoring.live.search": "Regels doorzoeken",
 	"monitoring.live.source": "Bron",
 	"monitoring.live.source.access": "Toegangslog",
+	"monitoring.live.source.backend": "Backend-log",
 	"monitoring.live.source.error": "Foutlog",
 	"monitoring.live.source.off": "{name} (uit)",
 	"monitoring.live.source.stream": "Streamlog",

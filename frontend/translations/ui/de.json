@@ -1383,6 +1383,7 @@
 	"monitoring.live.search": "Zeilen durchsuchen",
 	"monitoring.live.source": "Quelle",
 	"monitoring.live.source.access": "Zugriffslog",
+	"monitoring.live.source.backend": "Backend-Log",
 	"monitoring.live.source.error": "Fehlerlog",
 	"monitoring.live.source.off": "{name} (aus)",
 	"monitoring.live.source.stream": "Stream-Log",

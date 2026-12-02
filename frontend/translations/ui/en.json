@@ -1383,6 +1383,7 @@
 	"monitoring.live.search": "Search the lines",
 	"monitoring.live.source": "Source",
 	"monitoring.live.source.access": "Access log",
+	"monitoring.live.source.backend": "Backend log",
 	"monitoring.live.source.error": "Error log",
 	"monitoring.live.source.off": "{name} (off)",
 	"monitoring.live.source.stream": "Stream log",

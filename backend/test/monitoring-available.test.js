@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { addMonitoringFlag, createLiveLogAvailable, createMonitoringAvailable } from "../lib/monitoring-available.js";
+import { addMonitoringFlag, createMonitoringAvailable } from "../lib/monitoring-available.js";
 
 const API_URL = "API_URL=http://crowdsec:8080";
 const BOUNCER = ["ENABLED=true", API_URL, "API_KEY=bouncer-key"].join("\n");
@@ -56,54 +56,14 @@ it("adds monitoring to the requesting user only, false for non-admins", async ()
 	assert.equal(calls, 1);
 });
 
-it("live_log: admins only, true while a log source is available", async () => {
+it("live_log: every admin, never a non-admin, only on the requesting user", async () => {
 	const admin = { id: 1, roles: ["admin"] };
-	await addMonitoringFlag(
-		admin,
-		1,
-		async () => false,
-		async () => true,
-	);
+	await addMonitoringFlag(admin, 1, async () => false);
 	assert.equal(admin.live_log, true);
 	const user = { id: 2, roles: [] };
-	await addMonitoringFlag(
-		user,
-		2,
-		async () => true,
-		async () => true,
-	);
+	await addMonitoringFlag(user, 2, async () => true);
 	assert.equal(user.live_log, false);
 	const other = { id: 3, roles: ["admin"] };
-	await addMonitoringFlag(
-		other,
-		1,
-		async () => true,
-		async () => true,
-	);
+	await addMonitoringFlag(other, 1, async () => true);
 	assert.equal(other.live_log, undefined);
-});
-
-it("live log source: true with an available state, false with none, false and logged when the read fails", async () => {
-	const errors = [];
-	const log = { error: (message) => errors.push(message) };
-	const withOne = createLiveLogAvailable({
-		getStates: async () => [
-			{ id: "access", available: false, reason: "access-off" },
-			{ id: "error", available: true },
-		],
-		log,
-	});
-	assert.equal(await withOne(), true);
-	const withNone = createLiveLogAvailable({
-		getStates: async () => [{ id: "access", available: false, reason: "access-off" }],
-		log,
-	});
-	assert.equal(await withNone(), false);
-	assert.deepEqual(errors, []);
-	const failing = createLiveLogAvailable({
-		getStates: () => Promise.reject(new Error("settings table missing")),
-		log,
-	});
-	assert.equal(await failing(), false);
-	assert.deepEqual(errors, ["Could not read the live log sources: settings table missing"]);
 });

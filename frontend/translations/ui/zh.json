@@ -1383,6 +1383,7 @@
 	"monitoring.live.search": "搜索日志行",
 	"monitoring.live.source": "来源",
 	"monitoring.live.source.access": "访问日志",
+	"monitoring.live.source.backend": "后端日志",
 	"monitoring.live.source.error": "错误日志",
 	"monitoring.live.source.off": "{name}（已关闭）",
 	"monitoring.live.source.stream": "Stream 日志",
