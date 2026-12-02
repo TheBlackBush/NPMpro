@@ -14,6 +14,7 @@ const SECRET_ROWS = [
 	// biome-ignore lint/security/noSecrets: fake values for the tests
 	["password=hunter2", "hunter2"],
 	["client_secret=xyz&x=1", "xyz"],
+	["'password' => 'm1'", "m1"],
 	['"license_key": "MM-KEY"', "MM-KEY"],
 	['{"apiKey":"k1"}', "k1"],
 	["smtp_password: 'p w'", "p w"],

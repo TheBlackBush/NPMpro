@@ -49,6 +49,14 @@ describe("createBackendRing", () => {
 		assert.match(entry.raw, AT);
 	});
 
+	it("hides a Map value", () => {
+		const backend = createBackendRing({ size: 10, timers: fakeTimers() });
+		backend.push({ time: at, scope: "Global", type: "info", args: [new Map([["password", "m1"]])] });
+		const [entry] = backend.ring().last(1);
+		assert.ok(!entry.raw.includes("m1"), entry.raw);
+		assert.ok(entry.raw.endsWith("'password' => '[hidden]' }"), entry.raw);
+	});
+
 	it("cuts a long message", () => {
 		const backend = createBackendRing({ size: 10, timers: fakeTimers() });
 		backend.push({ time: at, scope: "Global", type: "info", args: ["a".repeat(20000)] });
