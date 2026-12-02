@@ -6,7 +6,7 @@ import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
 import { isFollowing, splitHighlight } from "src/modules/LiveLog";
 import { formatBytes, statusTone } from "src/modules/Monitoring";
-import { showSuccess } from "src/notifications";
+import { showError, showSuccess } from "src/notifications";
 
 const DIVIDERS = {
 	opened: "monitoring.live.divider.opened",
@@ -81,7 +81,7 @@ function Highlight({ text, q }) {
 	});
 }
 
-function Detail({ row, source, q }) {
+function Detail({ id, row, source, q }) {
 	const raw = useRef(null);
 	const { fields } = row;
 	const copy = async () => {
@@ -89,12 +89,13 @@ function Detail({ row, source, q }) {
 			await navigator.clipboard.writeText(row.raw);
 			showSuccess(intl.formatMessage({ id: "monitoring.live.copied" }));
 		} catch {
-			// no clipboard access (plain http, a browser setting): select the line for a manual copy
+			// no clipboard access (plain http, a browser setting): say so and select the line for a manual copy
+			showError(intl.formatMessage({ id: "monitoring.live.copy-failed" }));
 			if (raw.current) window.getSelection()?.selectAllChildren(raw.current);
 		}
 	};
 	return (
-		<div className="flex flex-col gap-2 border-t bg-muted/40 px-3 py-2">
+		<div id={id} className="flex flex-col gap-2 border-t bg-muted/40 px-3 py-2">
 			<div ref={raw} className="font-mono text-xs break-all whitespace-pre-wrap text-foreground">
 				<Highlight text={row.raw} q={q} />
 			</div>
@@ -183,11 +184,13 @@ function LogRowBase({ row, source, q }) {
 		);
 	}
 	const stream = source === "stream";
+	const detailId = `live-detail-${row.key}`;
 	return (
 		<div data-row-key={row.key} className="border-b border-border/50">
 			<button
 				type="button"
 				aria-expanded={open}
+				aria-controls={open ? detailId : undefined}
 				className={cn(ROW, stream ? STREAM_GRID : ACCESS_GRID)}
 				onClick={() => setOpen(!open)}
 			>
@@ -202,7 +205,7 @@ function LogRowBase({ row, source, q }) {
 				<span className={CELL.time}>{clock(fields.time)}</span>
 				{stream ? <StreamCells fields={fields} q={q} /> : <AccessCells fields={fields} q={q} />}
 			</button>
-			{open ? <Detail row={row} source={source} q={q} /> : null}
+			{open ? <Detail id={detailId} row={row} source={source} q={q} /> : null}
 		</div>
 	);
 }
@@ -282,7 +285,10 @@ function LiveLogRows({ state, source, q, emptyId, onSeen }) {
 			}
 		}
 		setAtEnd(following.current);
-		measureAnchor();
+		// the anchor is only used while the reader is not at the end
+		if (!following.current) {
+			measureAnchor();
+		}
 	}, [rows, paused]);
 
 	useEffect(() => {

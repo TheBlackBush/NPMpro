@@ -1353,6 +1353,7 @@
 	"monitoring.live.connection.reconnecting": "再接続中",
 	"monitoring.live.copied": "コピーしました",
 	"monitoring.live.copy": "行をコピー",
+	"monitoring.live.copy-failed": "コピーできませんでした。行が選択されています。Ctrl+C を押してください。",
 	"monitoring.live.count": "{count, plural, other {#行を表示中}}",
 	"monitoring.live.detail.remote-user": "リモートユーザー",
 	"monitoring.live.detail.request-time": "リクエスト時間",

@@ -1353,6 +1353,7 @@
 	"monitoring.live.connection.reconnecting": "A religar",
 	"monitoring.live.copied": "Copiado",
 	"monitoring.live.copy": "Copiar linha",
+	"monitoring.live.copy-failed": "Não foi possível copiar. A linha está selecionada, prima Ctrl+C.",
 	"monitoring.live.count": "{count, plural, one {# linha mostrada} other {# linhas mostradas}}",
 	"monitoring.live.detail.remote-user": "Utilizador remoto",
 	"monitoring.live.detail.request-time": "Tempo do pedido",

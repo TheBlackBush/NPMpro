@@ -1353,6 +1353,7 @@
 	"monitoring.live.connection.reconnecting": "Повторное подключение",
 	"monitoring.live.copied": "Скопировано",
 	"monitoring.live.copy": "Копировать строку",
+	"monitoring.live.copy-failed": "Не удалось скопировать. Строка выделена, нажмите Ctrl+C.",
 	"monitoring.live.count": "{count, plural, one {Показана # строка} few {Показано # строки} many {Показано # строк} other {Показано # строки}}",
 	"monitoring.live.detail.remote-user": "Удалённый пользователь",
 	"monitoring.live.detail.request-time": "Время запроса",

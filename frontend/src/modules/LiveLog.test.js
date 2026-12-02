@@ -9,6 +9,7 @@ import {
 	HIDDEN_CLOSE_MS,
 	initialState,
 	isFollowing,
+	lineRowCount,
 	liveHostGroups,
 	MAX_SESSION_REOPENS,
 	newLineCount,
@@ -412,13 +413,34 @@ describe("offReasonId", () => {
 
 describe("emptyMessageId", () => {
 	it("says no lines yet without a filter", () => {
-		assert.equal(emptyMessageId({ q: " ", host: "", status: [] }), "monitoring.live.empty");
+		assert.equal(emptyMessageId({ source: "access", q: " ", host: "", status: [] }), "monitoring.live.empty");
+	});
+
+	it("ignores a filter the source does not have", () => {
+		assert.equal(emptyMessageId({ source: "error", q: "", host: "", status: ["5xx"] }), "monitoring.live.empty");
+		assert.equal(
+			emptyMessageId({ source: "backend", q: "", host: "proxy-1", status: [] }),
+			"monitoring.live.empty",
+		);
+		assert.equal(
+			emptyMessageId({ source: "error", q: "", host: "proxy-1", status: [] }),
+			"monitoring.live.empty.filtered",
+		);
 	});
 
 	it("says no lines match with any filter", () => {
-		assert.equal(emptyMessageId({ q: "x", host: "", status: [] }), "monitoring.live.empty.filtered");
-		assert.equal(emptyMessageId({ q: "", host: "proxy-1", status: [] }), "monitoring.live.empty.filtered");
-		assert.equal(emptyMessageId({ q: "", host: "", status: ["4xx"] }), "monitoring.live.empty.filtered");
+		assert.equal(
+			emptyMessageId({ source: "access", q: "x", host: "", status: [] }),
+			"monitoring.live.empty.filtered",
+		);
+		assert.equal(
+			emptyMessageId({ source: "access", q: "", host: "proxy-1", status: [] }),
+			"monitoring.live.empty.filtered",
+		);
+		assert.equal(
+			emptyMessageId({ source: "access", q: "", host: "", status: ["4xx"] }),
+			"monitoring.live.empty.filtered",
+		);
 	});
 });
 
@@ -466,5 +488,12 @@ describe("liveHostGroups", () => {
 	it("is empty before the lists load", () => {
 		assert.deepEqual(liveHostGroups({ source: "access" }), []);
 		assert.deepEqual(liveHostGroups({ source: "stream" }), []);
+	});
+});
+
+describe("lineRowCount", () => {
+	it("counts line rows, not dividers", () => {
+		assert.equal(lineRowCount([{ kind: "line" }, { kind: "divider" }, { kind: "line" }]), 2);
+		assert.equal(lineRowCount([]), 0);
 	});
 });

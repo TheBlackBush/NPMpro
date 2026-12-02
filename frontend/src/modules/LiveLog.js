@@ -203,8 +203,15 @@ const serverNoteId = (serverState) => {
 	return serverState?.state === "off" ? (OFF_IDS[serverState.reason] ?? null) : null;
 };
 
-const emptyMessageId = ({ q, host, status }) =>
-	q?.trim() || host || status?.length > 0 ? "monitoring.live.empty.filtered" : "monitoring.live.empty";
+// only the filters the source has count: a status left over from the access log is not shown on the error log
+const emptyMessageId = ({ source, q, host, status }) => {
+	const uses = sourceUses(source);
+	const filtered = q?.trim() || (uses.host && host) || (uses.status && status?.length > 0);
+	return filtered ? "monitoring.live.empty.filtered" : "monitoring.live.empty";
+};
+
+// the line rows of a list, not its dividers
+const lineRowCount = (rows) => rows.filter((row) => row.kind === "line").length;
 
 const hostOption = (value, label, extra = 0) => ({ value, label, extra });
 
@@ -243,6 +250,7 @@ export {
 	HIDDEN_CLOSE_MS,
 	initialState,
 	isFollowing,
+	lineRowCount,
 	liveHostGroups,
 	MAX_SESSION_REOPENS,
 	newLineCount,

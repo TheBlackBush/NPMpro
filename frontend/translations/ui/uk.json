@@ -1353,6 +1353,7 @@
 	"monitoring.live.connection.reconnecting": "Повторне підключення",
 	"monitoring.live.copied": "Скопійовано",
 	"monitoring.live.copy": "Копіювати рядок",
+	"monitoring.live.copy-failed": "Не вдалося скопіювати. Рядок виділено, натисніть Ctrl+C.",
 	"monitoring.live.count": "{count, plural, one {Показано # рядок} few {Показано # рядки} many {Показано # рядків} other {Показано # рядка}}",
 	"monitoring.live.detail.remote-user": "Віддалений користувач",
 	"monitoring.live.detail.request-time": "Час запиту",

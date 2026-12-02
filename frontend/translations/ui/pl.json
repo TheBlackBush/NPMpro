@@ -1353,6 +1353,7 @@
 	"monitoring.live.connection.reconnecting": "Ponowne łączenie",
 	"monitoring.live.copied": "Skopiowano",
 	"monitoring.live.copy": "Kopiuj wiersz",
+	"monitoring.live.copy-failed": "Nie udało się skopiować. Wiersz jest zaznaczony, naciśnij Ctrl+C.",
 	"monitoring.live.count": "{count, plural, one {Pokazano # wiersz} few {Pokazano # wiersze} many {Pokazano # wierszy} other {Pokazano # wiersza}}",
 	"monitoring.live.detail.remote-user": "Zdalny użytkownik",
 	"monitoring.live.detail.request-time": "Czas żądania",
