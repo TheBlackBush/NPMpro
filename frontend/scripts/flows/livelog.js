@@ -208,7 +208,13 @@ async function proxyAnswers200(api, base, id) {
 	const saved = await api("GET", `/nginx/proxy-hosts/${id}`);
 	if (saved.npmpro_nginx_online === false)
 		throw new Error(`the flow proxy host is offline: ${saved.npmpro_nginx_err}`);
-	const status = await viaProxy(base, `/flow-check-${RUN}`);
+	// the reload after the save can still be under way: give it a few seconds before a non-200 counts
+	let status = 0;
+	for (let attempt = 0; attempt < 10 && status !== 200; attempt++) {
+		// biome-ignore lint/performance/noAwaitInLoops: one try after another
+		if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 500));
+		status = await viaProxy(base, `/flow-check-${RUN}`);
+	}
 	if (status !== 200) throw new Error(`the flow proxy host answered ${status}, not 200`);
 }
 
