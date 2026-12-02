@@ -1353,6 +1353,7 @@
 	"monitoring.live.connection.reconnecting": "Reconnexion",
 	"monitoring.live.copied": "Copié",
 	"monitoring.live.copy": "Copier la ligne",
+	"monitoring.live.copy-failed": "Copie impossible. La ligne est sélectionnée, appuyez sur Ctrl+C.",
 	"monitoring.live.count": "{count, plural, one {# ligne affichée} other {# lignes affichées}}",
 	"monitoring.live.detail.remote-user": "Utilisateur distant",
 	"monitoring.live.detail.request-time": "Durée de la requête",

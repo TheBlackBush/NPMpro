@@ -1353,6 +1353,7 @@
 	"monitoring.live.connection.reconnecting": "Verbindung wird wiederhergestellt",
 	"monitoring.live.copied": "Kopiert",
 	"monitoring.live.copy": "Zeile kopieren",
+	"monitoring.live.copy-failed": "Kopieren nicht möglich. Die Zeile ist markiert, drücke Strg+C.",
 	"monitoring.live.count": "{count, plural, one {# Zeile angezeigt} other {# Zeilen angezeigt}}",
 	"monitoring.live.detail.remote-user": "Remote-Benutzer",
 	"monitoring.live.detail.request-time": "Anfragezeit",

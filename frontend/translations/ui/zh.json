@@ -1353,6 +1353,7 @@
 	"monitoring.live.connection.reconnecting": "正在重新连接",
 	"monitoring.live.copied": "已复制",
 	"monitoring.live.copy": "复制该行",
+	"monitoring.live.copy-failed": "无法复制。该行已被选中，请按 Ctrl+C。",
 	"monitoring.live.count": "{count, plural, other {已显示 # 行}}",
 	"monitoring.live.detail.remote-user": "远程用户",
 	"monitoring.live.detail.request-time": "请求时间",

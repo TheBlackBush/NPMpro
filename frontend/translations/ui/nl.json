@@ -1353,6 +1353,7 @@
 	"monitoring.live.connection.reconnecting": "Opnieuw verbinden",
 	"monitoring.live.copied": "Gekopieerd",
 	"monitoring.live.copy": "Regel kopiëren",
+	"monitoring.live.copy-failed": "Kopiëren mislukt. De regel is geselecteerd, druk op Ctrl+C.",
 	"monitoring.live.count": "{count, plural, one {# regel getoond} other {# regels getoond}}",
 	"monitoring.live.detail.remote-user": "Externe gebruiker",
 	"monitoring.live.detail.request-time": "Verzoektijd",

@@ -1353,6 +1353,7 @@
 	"monitoring.live.connection.reconnecting": "다시 연결 중",
 	"monitoring.live.copied": "복사됨",
 	"monitoring.live.copy": "줄 복사",
+	"monitoring.live.copy-failed": "복사하지 못했습니다. 줄이 선택되었으니 Ctrl+C를 누르세요.",
 	"monitoring.live.count": "{count, plural, other {#줄 표시 중}}",
 	"monitoring.live.detail.remote-user": "원격 사용자",
 	"monitoring.live.detail.request-time": "요청 시간",

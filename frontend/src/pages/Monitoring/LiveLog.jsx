@@ -3,24 +3,22 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { EmptyState } from "src/components/Monitoring";
 import { Card, CardContent } from "src/components/ui/card";
-import {
-	useDeadHosts,
-	useLiveLogSources,
-	useLogStream,
-	useProxyHosts,
-	useRedirectionHosts,
-	useStreams,
-} from "src/hooks";
+import { useDeadHosts, useProxyHosts, useRedirectionHosts, useStreams } from "src/hooks";
+// by path, not from the hooks barrel: a barrel export would pull the stream code into the startup chunk
+import { useLiveLogSources } from "src/hooks/useLiveLogSources";
+import { useLogStream } from "src/hooks/useLogStream";
 import { intl, T } from "src/locale";
 import {
 	ANNOUNCE_MS,
 	emptyMessageId,
+	lineRowCount,
 	liveHostGroups,
 	newLineCount,
 	offReasonId,
 	SEARCH_DEBOUNCE_MS,
 	STATUS_CLASSES,
 	serverNoteId,
+	streamUrl,
 } from "src/modules/LiveLog";
 import { LiveLogRows } from "./LiveLogRows";
 import { LiveLogToolbar } from "./LiveLogToolbar";
@@ -63,11 +61,17 @@ const CONNECTION_IDS = {
 };
 
 // one polite region: connection changes at once, the lines that arrived at most every ANNOUNCE_MS, never while paused
-const useAnnouncements = (stream, active) => {
+const useAnnouncements = (stream, active, resetKey) => {
 	const [note, setNote] = useState({ id: 0, text: "" });
 	const latest = useRef(stream.state);
 	const from = useRef(1);
 	latest.current = stream.state;
+
+	// a changed filter or source is a fresh stream: its lines count from the start
+	// biome-ignore lint/correctness/useExhaustiveDependencies: resetKey is the trigger
+	useEffect(() => {
+		from.current = 1;
+	}, [resetKey]);
 
 	useEffect(() => {
 		if (active) {
@@ -118,10 +122,11 @@ export default function LiveLog() {
 	const entry = sourceData?.sources.find((item) => item.id === source);
 	const off = entry?.available === false;
 
-	const stream = useLogStream(
-		off ? null : { source, host, status: STATUS_CLASSES.filter((name) => status.includes(name)), q, redact },
-	);
-	const note = useAnnouncements(stream, !off);
+	const params = off
+		? null
+		: { source, host, status: STATUS_CLASSES.filter((name) => status.includes(name)), q, redact };
+	const stream = useLogStream(params);
+	const note = useAnnouncements(stream, !off, params && streamUrl(params));
 	const { state } = stream;
 
 	const changeSource = (next) => {
@@ -148,11 +153,11 @@ export default function LiveLog() {
 			closedReason={stream.closedReason}
 			onReconnect={stream.reconnect}
 			paused={state.paused}
-			pending={state.pending.length}
+			pending={lineRowCount(state.pending)}
 			onPause={stream.pause}
 			onResume={stream.resume}
 			onClear={stream.clear}
-			lineCount={state.rows.filter((row) => row.kind === "line").length}
+			lineCount={lineRowCount(state.rows)}
 		/>
 	);
 	const noteId = off ? null : serverNoteId(stream.serverState);
@@ -182,7 +187,7 @@ export default function LiveLog() {
 							state={state}
 							source={source}
 							q={q}
-							emptyId={emptyMessageId({ q, host, status })}
+							emptyId={emptyMessageId({ source, q, host, status })}
 							onSeen={stream.seen}
 						/>
 					</div>
