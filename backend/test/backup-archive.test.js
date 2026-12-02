@@ -33,7 +33,7 @@ it("packs and extracts a stage", async () => {
 const tarOf = async (build) => {
 	const src = await tmp("src-");
 	const entries = await build(src);
-	return create({ gzip: true, cwd: src, portable: true }, entries);
+	return Readable.fromWeb(create({ gzip: true, cwd: src, portable: true }, entries));
 };
 
 it("refuses a symlink", async () => {
@@ -206,7 +206,7 @@ const midStream = (gz) => {
 // Destroys the source shortly after the extraction starts reading it, not on a fixed timer from creation: on a slow
 // machine a fixed timer could fire before extractTo attached its listeners.
 const destroyAfterStart = (source, error) => {
-	source.once("resume", () => setTimeout(() => source.destroy(error), 50));
+	source.once("readable", () => setTimeout(() => source.destroy(error), 50));
 };
 
 it("rethrows a mid-stream source BackupError unchanged", { timeout: 20_000 }, async () => {

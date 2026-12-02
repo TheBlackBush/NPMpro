@@ -1,15 +1,24 @@
 import { createWriteStream } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { create, Parser } from "tar";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { create, entries } from "tar";
 import { BackupError } from "./format.js";
 
 const LIMITS = { entries: 200_000, unpacked: 8 * 1024 ** 3 };
 const TRAILING_SLASH = /\/$/u;
 const DATA_FILE = /^data\/[a-z_]+\.json$/u;
 
+// tar 8 returns a web stream; the callers pipe a Node stream
 const packStage = (stageDir) =>
-	create({ gzip: true, cwd: stageDir, portable: true, follow: false }, ["manifest.json", "data", "files"]);
+	Readable.fromWeb(
+		create({ gzip: true, cwd: stageDir, portable: true, follow: false, strict: true }, [
+			"manifest.json",
+			"data",
+			"files",
+		]),
+	);
 
 const checkPath = (rel, type, allow) => {
 	if (
@@ -33,119 +42,54 @@ const checkPath = (rel, type, allow) => {
 };
 
 /**
- * Extracts a backup's gzip tar into dir. tar only parses; the files are written here, so every write in flight is
- * known. Every entry is checked before anything is written for it. The first bad entry, or an error from the source,
- * tar, truncated input or a source closing early, destroys the source, starts no further entry and cuts the file being
- * written short. The promise settles once, after every write has closed, so the caller may then remove dir. A bad entry
- * rejects with BackupError("invalid-archive"); a source error (for example a BackupError from decryption) is passed
- * on unchanged; any other error is wrapped as invalid-archive.
+ * Extracts a backup's gzip tar into dir. tar only parses; the files are written here, one entry at a time. Every entry
+ * is checked before anything is written for it. The first bad entry, or an error from the source, tar, truncated input
+ * or a source closing early, destroys the source, starts no further entry and cuts the file being written short. The
+ * promise settles after the write has closed, so the caller may then remove dir. A bad entry rejects with
+ * BackupError("invalid-archive"); a source error (for example a BackupError from decryption) is passed on unchanged;
+ * any other error is wrapped as invalid-archive.
  */
-const extractTo = ({ source, dir, allow, limits = LIMITS }) =>
-	new Promise((resolve, reject) => {
-		const parser = new Parser({ strict: true });
-		const writing = new Set();
-		let entries = 0;
-		let bytes = 0;
-		let failure = null;
-		let parsed = false;
-		let sourceEnded = false;
-		let settled = false;
-
-		const maybeSettle = () => {
-			if (settled || writing.size > 0 || !(failure || parsed)) {
-				return;
-			}
-			settled = true;
-			if (failure) {
-				reject(failure);
-			} else {
-				resolve({ entries, bytes });
-			}
-		};
-		const fail = (err) => {
-			failure ??=
-				err instanceof BackupError
-					? err
-					: new BackupError("invalid-archive", "Invalid backup archive", { cause: err });
-			source.unpipe(parser);
-			source.destroy?.();
-			for (const item of writing) {
-				item.destroy?.();
-			}
-			maybeSettle();
-		};
-		// Every started piece of filesystem work is tracked until its file is closed; destroy, when set, cuts a running
-		// write short.
-		const track = async (work) => {
-			const item = { destroy: null };
-			writing.add(item);
-			try {
-				await work(item);
-			} catch (err) {
-				fail(err);
-			} finally {
-				writing.delete(item);
-				maybeSettle();
-			}
-		};
-		const writeFile = (entry, abs) =>
-			void track(async (item) => {
-				await mkdir(path.dirname(abs), { recursive: true, mode: 0o755 });
-				if (failure) {
-					entry.resume();
-					return;
-				}
-				const out = createWriteStream(abs, { flags: "wx", mode: 0o644 });
-				const closed = new Promise((done) => out.once("close", done));
-				item.destroy = () => out.destroy();
-				out.on("error", fail);
-				entry.pipe(out);
-				await closed;
-			});
-
-		parser.on("entry", (entry) => {
-			if (failure) {
-				entry.resume();
-				return;
-			}
+const extractTo = async ({ source, dir, allow, limits = LIMITS }) => {
+	let count = 0;
+	let bytes = 0;
+	let sourceError = null;
+	source.on("error", (err) => {
+		sourceError ??= err;
+	});
+	try {
+		for await (const entry of entries(source, { strict: true, maxDecompressionRatio: Number.POSITIVE_INFINITY })) {
 			const rel = entry.path.replace(TRAILING_SLASH, "");
-			entries += 1;
+			count += 1;
 			bytes += entry.size ?? 0;
 			let reason = checkPath(rel, entry.type, allow);
-			if (!reason && entries > limits.entries) {
+			if (!reason && count > limits.entries) {
 				reason = "too many entries";
 			}
 			if (!reason && bytes > limits.unpacked) {
 				reason = "unpacked size too large";
 			}
 			if (reason) {
-				entry.resume();
-				fail(new BackupError("invalid-archive", `Invalid backup archive: ${reason} (${rel})`));
-				return;
+				throw new BackupError("invalid-archive", `Invalid backup archive: ${reason} (${rel})`);
 			}
 			const abs = path.join(dir, rel);
 			if (entry.type === "Directory") {
-				entry.resume();
-				void track(() => mkdir(abs, { recursive: true, mode: 0o755 }));
+				await mkdir(abs, { recursive: true, mode: 0o755 });
 			} else {
-				void writeFile(entry, abs);
+				await mkdir(path.dirname(abs), { recursive: true, mode: 0o755 });
+				await pipeline(Readable.fromWeb(entry.body), createWriteStream(abs, { flags: "wx", mode: 0o644 }));
 			}
-		});
-		parser.on("error", fail);
-		parser.on("end", () => {
-			parsed = true;
-			maybeSettle();
-		});
-		source.on("error", fail);
-		source.on("end", () => {
-			sourceEnded = true;
-		});
-		source.on("close", () => {
-			if (!sourceEnded) {
-				fail(new BackupError("invalid-archive", "Invalid backup archive: the data ended early"));
-			}
-		});
-		source.pipe(parser);
-	});
+		}
+		if (sourceError) {
+			throw sourceError;
+		}
+	} catch (err) {
+		source.destroy?.();
+		const cause = sourceError ?? err;
+		throw cause instanceof BackupError
+			? cause
+			: new BackupError("invalid-archive", "Invalid backup archive", { cause });
+	}
+	return { entries: count, bytes };
+};
 
 export { extractTo, packStage };
