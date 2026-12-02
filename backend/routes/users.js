@@ -14,7 +14,7 @@ import jwtdecode from "../lib/express/jwt-decode.js";
 import pathId from "../lib/express/path-id.js";
 import sessionOnly from "../lib/express/session-only.js";
 import userIdFromMe from "../lib/express/user-id-from-me.js";
-import { addMonitoringFlag, createMonitoringAvailable } from "../lib/monitoring-available.js";
+import { addMonitoringFlag, createLiveLogAvailable, createMonitoringAvailable } from "../lib/monitoring-available.js";
 import { getMonitoringConfig } from "../lib/monitoring-config.js";
 import apiValidator from "../lib/validator/api.js";
 import validator from "../lib/validator/index.js";
@@ -23,7 +23,7 @@ import { getValidationSchema } from "../schema/index.js";
 import { isSetup } from "../setup.js";
 
 const monitoringAvailable = createMonitoringAvailable({ getConfig: getMonitoringConfig });
-const liveLogAvailable = async () => (await internalLiveLog.getSourceStates()).some((s) => s.available);
+const liveLogAvailable = createLiveLogAvailable({ getStates: () => internalLiveLog.getSourceStates() });
 
 const listSchema = {
 	type: "object",
