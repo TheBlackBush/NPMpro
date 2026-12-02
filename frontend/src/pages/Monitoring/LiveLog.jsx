@@ -10,6 +10,7 @@ import { useLogStream } from "src/hooks/useLogStream";
 import { intl, T } from "src/locale";
 import {
 	ANNOUNCE_MS,
+	defaultSource,
 	emptyMessageId,
 	lineRowCount,
 	liveHostGroups,
@@ -25,7 +26,7 @@ import { LiveLogToolbar } from "./LiveLogToolbar";
 
 const SETTINGS = "/settings/monitoring";
 
-// the card in place of the lines: a source that is off (or, with `reason` unset, the Live log switched off)
+// the card in place of the lines: a source that is off
 function LiveLogOff({ reason, toolbar }) {
 	return (
 		<Card className="gap-0 py-0">
@@ -107,7 +108,7 @@ const useAnnouncements = (stream, active, resetKey) => {
 
 /** The Live log tab: the toolbar, the server note, then the lines (or the card of a source that is off). */
 export default function LiveLog() {
-	const [source, setSource] = useState("access");
+	const [chosen, setChosen] = useState(null);
 	const [host, setHost] = useState("");
 	const [status, setStatus] = useState([]);
 	const [text, setText] = useState("");
@@ -119,18 +120,23 @@ export default function LiveLog() {
 	const { data: redirection } = useRedirectionHosts();
 	const { data: dead } = useDeadHosts();
 	const { data: streams } = useStreams();
+	// until the user picks one the tab opens on the first nginx source that is on, else the backend log; nothing is
+	// opened before the sources are known, so the stream does not start on one source and move to another
+	const loaded = sourceData !== undefined;
+	const source = chosen ?? defaultSource(sourceData?.sources);
 	const entry = sourceData?.sources.find((item) => item.id === source);
 	const off = entry?.available === false;
 
-	const params = off
-		? null
-		: { source, host, status: STATUS_CLASSES.filter((name) => status.includes(name)), q, redact };
+	const params =
+		off || !loaded
+			? null
+			: { source, host, status: STATUS_CLASSES.filter((name) => status.includes(name)), q, redact };
 	const stream = useLogStream(params);
 	const note = useAnnouncements(stream, !off, params && streamUrl(params));
 	const { state } = stream;
 
 	const changeSource = (next) => {
-		setSource(next);
+		setChosen(next);
 		setHost("");
 	};
 
@@ -196,5 +202,3 @@ export default function LiveLog() {
 		</>
 	);
 }
-
-export { LiveLogOff };

@@ -11,12 +11,13 @@ import { intl, T } from "src/locale";
 import { closedMessageId, fixedHostOptions, STATUS_CLASSES, sourceUses } from "src/modules/LiveLog";
 import { extraText } from "./TrafficToolbar";
 
-const SOURCE_IDS = ["access", "error", "stream", "tls"];
+const SOURCE_IDS = ["access", "error", "stream", "tls", "backend"];
 const SOURCE_LABELS = {
 	access: "monitoring.live.source.access",
 	error: "monitoring.live.source.error",
 	stream: "monitoring.live.source.stream",
 	tls: "monitoring.live.source.tls",
+	backend: "monitoring.live.source.backend",
 };
 
 const CONNECTION = {

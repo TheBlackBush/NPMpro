@@ -24,17 +24,10 @@ it("a user with view on proxy hosts only sees the dashboard and proxy hosts", ()
 	assert.deepEqual(ids(user), ["dashboard", "proxy-hosts"]);
 });
 
-it("no Monitoring link when monitoring and the live log are off", () => {
-	assert.ok(!ids({ ...admin, monitoring: false, liveLog: false, goaccess: false }).includes("monitoring"));
-});
-
-it("live log alone keeps the Monitoring link, pointing at the page", () => {
-	const item = visibleNavItems({ ...admin, monitoring: false, liveLog: true }).find((i) => i.id === "monitoring");
+it("every admin sees the Monitoring link, also with everything off", () => {
+	const off = { ...admin, monitoring: false, liveLog: false, goaccess: false };
+	const item = visibleNavItems(off).find((i) => i.id === "monitoring");
 	assert.deepEqual([item.to, item.external], ["/monitoring", false]);
-});
-
-it("GoAccess without the live log flag gets no Monitoring link", () => {
-	assert.ok(!ids({ ...admin, monitoring: false, liveLog: false, goaccess: true }).includes("monitoring"));
 });
 
 it("a non-admin never sees the Monitoring link", () => {

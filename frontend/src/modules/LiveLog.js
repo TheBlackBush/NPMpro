@@ -23,11 +23,18 @@ const streamUrl = ({ source, host, status, q, redact }) => {
 	if (text) {
 		params.set("q", text);
 	}
-	if (redact === false) {
+	if (redact === false && HOST_SOURCES.includes(source)) {
 		params.set("redact", "0");
 	}
 	return `/api/monitoring/logs/stream?${params}`;
 };
+
+const NGINX_SOURCES = ["access", "error", "stream", "tls"];
+
+// the source the tab opens with: the first nginx source that is on (picker order), else the backend log, which is
+// always there; also while the sources are not loaded yet
+const defaultSource = (sources) =>
+	NGINX_SOURCES.find((id) => sources?.find((s) => s.id === id)?.available) ?? "backend";
 
 // `opened` turns true with the first `live` event of a stream
 const initialState = () => ({
@@ -273,6 +280,7 @@ export {
 	CLIENT_CAP,
 	closedMessageId,
 	connectionState,
+	defaultSource,
 	droppedCount,
 	emptyMessageId,
 	FOLLOW_SLACK_PX,

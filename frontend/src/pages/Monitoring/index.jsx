@@ -9,15 +9,10 @@ import { intl, T } from "src/locale";
 import { monitoringLanding } from "src/modules/Navigation";
 import { ADMIN, VIEW } from "src/modules/Permissions";
 import Crowdsec from "./Crowdsec";
-import LiveLog, { LiveLogOff } from "./LiveLog";
+import LiveLog from "./LiveLog";
 import Traffic from "./Traffic";
 
-// the Live log off for the user: its own card, not the traffic one. No source is available only while the access
-// log is off (it is written with Write log files or the traffic statistics), so that is the reason it names.
-const LiveOff = () => <LiveLogOff reason="access-off" />;
-
-// one entry per tab, in the URL as /monitoring/<id>; `flag` is the user field that turns the tab on, `off` the card
-// shown instead when it is off (default: the traffic one)
+// one entry per tab, in the URL as /monitoring/<id>; `flag` is the user field that turns the tab on
 const TABS = [
 	{ id: "traffic", labelKey: "monitoring.tab.traffic", icon: ChartColumnIcon, element: Traffic, flag: "monitoring" },
 	{ id: "crowdsec", labelKey: "monitoring.tab.crowdsec", icon: ShieldIcon, element: Crowdsec, flag: "monitoring" },
@@ -26,7 +21,6 @@ const TABS = [
 		labelKey: "monitoring.tab.live",
 		icon: ScrollTextIcon,
 		element: LiveLog,
-		off: LiveOff,
 		flag: "liveLog",
 	},
 ];
@@ -71,7 +65,6 @@ const Monitoring = () => {
 	const tabs = TABS.filter((t) => user?.[t.flag]);
 	const current = TABS.find((t) => t.id === tab);
 	const Tab = current?.element;
-	const Off = current?.off ?? MonitoringOff;
 
 	// /monitoring has no tab: once the user is loaded, go to the first page that is on
 	if (!tab && user && (user.monitoring || user.liveLog)) return <Navigate to={monitoringLanding(user)} replace />;
@@ -108,10 +101,8 @@ const Monitoring = () => {
 								</a>
 							) : null}
 						</nav>
-						{!current ? <ErrorNotFound level={2} /> : user[current.flag] ? <Tab /> : <Off />}
+						{!current ? <ErrorNotFound level={2} /> : user[current.flag] ? <Tab /> : <MonitoringOff />}
 					</>
-				) : current?.off ? (
-					<Off />
 				) : (
 					<MonitoringOff goaccess={user?.goaccess} />
 				)}
