@@ -84,7 +84,7 @@ async function rowAndRedaction(page, base) {
 	await live(page).waitFor();
 	await viaProxy(base, `/flow-redact-${RUN}?token=${SECRET}`);
 	await rowsWith(page, `/flow-redact-${RUN}?[hidden]`).first().waitFor();
-	if ((await page.locator("body").textContent()).includes(SECRET))
+	if ((await page.locator("body").innerHTML()).includes(SECRET))
 		throw new Error("the query string is on the page with the box checked");
 	await page.locator("#live-redact").click();
 	// the stream opens again; its history holds the line, and one more request makes sure there is a line after it
