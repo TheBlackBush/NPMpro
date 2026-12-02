@@ -72,7 +72,7 @@ function LiveLogToolbar({
 	status,
 	onStatus,
 	text,
-	onText,
+	onSearchChange,
 	redact,
 	onRedact,
 	disabled,
@@ -151,7 +151,7 @@ function LiveLogToolbar({
 						id="live-search"
 						type="search"
 						value={text}
-						onChange={(event) => onText(event.target.value)}
+						onChange={(event) => onSearchChange(event.target.value)}
 						placeholder={intl.formatMessage({ id: "monitoring.live.search" })}
 						maxLength={200}
 						disabled={disabled}
