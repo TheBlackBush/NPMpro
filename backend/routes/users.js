@@ -1,6 +1,7 @@
 import express from "express";
 import multer from "multer";
 import internalApiToken from "../internal/api-token.js";
+import internalLiveLog from "../internal/live-log.js";
 import internalMfa from "../internal/mfa.js";
 import internalToken from "../internal/token.js";
 import internalTotp from "../internal/totp.js";
@@ -13,7 +14,7 @@ import jwtdecode from "../lib/express/jwt-decode.js";
 import pathId from "../lib/express/path-id.js";
 import sessionOnly from "../lib/express/session-only.js";
 import userIdFromMe from "../lib/express/user-id-from-me.js";
-import { addMonitoringFlag, createMonitoringAvailable } from "../lib/monitoring-available.js";
+import { addMonitoringFlag, createLiveLogAvailable, createMonitoringAvailable } from "../lib/monitoring-available.js";
 import { getMonitoringConfig } from "../lib/monitoring-config.js";
 import apiValidator from "../lib/validator/api.js";
 import validator from "../lib/validator/index.js";
@@ -22,6 +23,7 @@ import { getValidationSchema } from "../schema/index.js";
 import { isSetup } from "../setup.js";
 
 const monitoringAvailable = createMonitoringAvailable({ getConfig: getMonitoringConfig });
+const liveLogAvailable = createLiveLogAvailable({ getStates: () => internalLiveLog.getSourceStates() });
 
 const listSchema = {
 	type: "object",
@@ -173,7 +175,7 @@ router
 			expand: data.expand,
 		});
 		// whether the menu shows Monitoring, only for the requesting user itself (not in internal calls or audit logs)
-		await addMonitoringFlag(user, res.locals.access.token.getUserId(0), monitoringAvailable);
+		await addMonitoringFlag(user, res.locals.access.token.getUserId(0), monitoringAvailable, liveLogAvailable);
 		res.status(200).send(user);
 	})
 
