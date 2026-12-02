@@ -24,11 +24,13 @@ const parse = (event) => {
  * most every RENDER_MS, so a busy log renders a few times a second instead of once per line.
  * A manual reopen (session refresh, hidden tab) cannot send Last-Event-ID, so it starts fresh with history.
  */
-const createLogStore = (refresh) => {
+const createLogStore = (refresh, initialUrl) => {
 	const listeners = new Set();
 	let working = initialState();
 	let es = null;
-	let url = null;
+	let url = initialUrl;
+	let wasOpen = false;
+	let sessionReopens = 0;
 	let lastClosed = null;
 	let serverState;
 	let generation = 0;
@@ -36,9 +38,9 @@ const createLogStore = (refresh) => {
 	let hiddenSince = null;
 	let hiddenTimer = null;
 	let closedForHidden = false;
-	let snapshot = { state: working, connection: "closed" };
+	let snapshot = { state: working, connection: initialUrl === null ? "closed" : "connecting" };
 
-	const connection = () => (es ? connectionState(es.readyState, lastClosed) : "closed");
+	const connection = () => (es ? connectionState(es.readyState, lastClosed, wasOpen) : "closed");
 
 	const build = () => {
 		snapshot = {
@@ -86,8 +88,9 @@ const createLogStore = (refresh) => {
 	};
 
 	const handleClosed = async (data) => {
-		lastClosed = data;
-		const action = reconnectAction(data.reason, data.reconnect);
+		const action = reconnectAction(data.reason, data.reconnect, sessionReopens);
+		// a session that cannot be refreshed any more stays closed with its reason
+		lastClosed = action === "none" ? { ...data, reconnect: false } : data;
 		if (action === "browser") {
 			schedule();
 			return;
@@ -95,6 +98,7 @@ const createLogStore = (refresh) => {
 		const mine = generation;
 		es?.close();
 		if (action === "refresh-then-reopen") {
+			sessionReopens += 1;
 			schedule();
 			await refresh();
 			if (mine === generation) {
@@ -107,9 +111,10 @@ const createLogStore = (refresh) => {
 
 	const open = () => {
 		detach();
-		working = initialState();
+		working = reduce(working, { type: "reset" });
 		serverState = undefined;
 		lastClosed = null;
+		wasOpen = false;
 		closedForHidden = false;
 		if (url === null) {
 			publishNow();
@@ -117,6 +122,7 @@ const createLogStore = (refresh) => {
 		}
 		es = new EventSource(url);
 		es.addEventListener("open", () => {
+			wasOpen = true;
 			lastClosed = null;
 			schedule();
 		});
@@ -127,7 +133,10 @@ const createLogStore = (refresh) => {
 				dispatch({ type: "line", data });
 			}
 		});
-		es.addEventListener("live", () => dispatch({ type: "live" }));
+		es.addEventListener("live", () => {
+			sessionReopens = 0;
+			dispatch({ type: "live" });
+		});
 		es.addEventListener("gap", () => dispatch({ type: "gap" }));
 		es.addEventListener("skipped", (event) => dispatch({ type: "skipped", count: parse(event)?.count ?? 0 }));
 		es.addEventListener("state", (event) => {
@@ -147,16 +156,21 @@ const createLogStore = (refresh) => {
 		publishNow();
 	};
 
+	const armHidden = () => {
+		clearTimeout(hiddenTimer);
+		hiddenSince = Date.now();
+		hiddenTimer = setTimeout(() => {
+			if (es && shouldCloseHidden(hiddenSince, Date.now())) {
+				detach();
+				closedForHidden = true;
+				publishNow();
+			}
+		}, HIDDEN_CLOSE_MS);
+	};
+
 	const onVisibility = () => {
 		if (document.hidden) {
-			hiddenSince = Date.now();
-			hiddenTimer = setTimeout(() => {
-				if (es && shouldCloseHidden(hiddenSince, Date.now())) {
-					detach();
-					closedForHidden = true;
-					publishNow();
-				}
-			}, HIDDEN_CLOSE_MS);
+			armHidden();
 			return;
 		}
 		hiddenSince = null;
@@ -176,7 +190,11 @@ const createLogStore = (refresh) => {
 		start: (nextUrl) => {
 			url = nextUrl;
 			document.addEventListener("visibilitychange", onVisibility);
+			sessionReopens = 0;
 			open();
+			if (url !== null && document.hidden) {
+				armHidden();
+			}
 		},
 		stop: () => {
 			document.removeEventListener("visibilitychange", onVisibility);
@@ -193,16 +211,22 @@ const createLogStore = (refresh) => {
 		resume: () => dispatch({ type: "resume" }),
 		clear: () => dispatch({ type: "clear" }),
 		seen: () => dispatch({ type: "seen" }),
-		reconnect: () => open(),
+		reconnect: () => {
+			sessionReopens = 0;
+			open();
+		},
 	};
 };
 
 const useLogStream = (params) => {
 	const { refresh } = useAuthState();
 	const refreshRef = useRef(refresh);
-	refreshRef.current = refresh;
-	const [store] = useState(() => createLogStore(() => refreshRef.current(false)));
 	const url = params ? streamUrl(params) : null;
+	const [store] = useState(() => createLogStore(() => refreshRef.current(false), url));
+
+	useEffect(() => {
+		refreshRef.current = refresh;
+	}, [refresh]);
 
 	useEffect(() => {
 		store.start(url);

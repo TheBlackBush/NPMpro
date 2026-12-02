@@ -3,6 +3,7 @@ const STATUS_CLASSES = ["2xx", "3xx", "4xx", "5xx", "other"];
 
 const RENDER_MS = 250;
 const HIDDEN_CLOSE_MS = 300000;
+const MAX_SESSION_REOPENS = 3;
 
 const HOST_SOURCES = ["access", "stream", "error", "tls"];
 const STATUS_SOURCES = ["access", "stream"];
@@ -86,9 +87,9 @@ const reduce = (state, action) => {
 		case "clear":
 			return { ...state, rows: [], pending: [], dropped: false };
 		case "seen":
-			return { ...state, unseen: 0 };
+			return state.unseen === 0 ? state : { ...state, unseen: 0 };
 		case "reset":
-			return initialState();
+			return { ...initialState(), paused: state.paused };
 		default:
 			return state;
 	}
@@ -141,12 +142,12 @@ const splitHighlight = (text, q) => {
 	return parts;
 };
 
-const connectionState = (readyState, lastClosed) => {
+const connectionState = (readyState, lastClosed, wasOpen = false) => {
 	if (readyState === 1) {
 		return "live";
 	}
 	if (readyState === 0) {
-		return lastClosed ? "reconnecting" : "connecting";
+		return lastClosed || wasOpen ? "reconnecting" : "connecting";
 	}
 	return lastClosed?.reconnect ? "reconnecting" : "closed";
 };
@@ -161,9 +162,9 @@ const closedMessageId = (reason) => {
 	return "monitoring.live.closed.error";
 };
 
-const reconnectAction = (reason, reconnect) => {
+const reconnectAction = (reason, reconnect, sessionReopens = 0) => {
 	if (reason === "session") {
-		return "refresh-then-reopen";
+		return sessionReopens < MAX_SESSION_REOPENS ? "refresh-then-reopen" : "none";
 	}
 	return reconnect ? "browser" : "none";
 };
@@ -178,6 +179,7 @@ export {
 	droppedCount,
 	HIDDEN_CLOSE_MS,
 	initialState,
+	MAX_SESSION_REOPENS,
 	RENDER_MS,
 	reconnectAction,
 	reduce,
