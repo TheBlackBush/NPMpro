@@ -7,9 +7,11 @@ import de from "../../translations/ui/de.json" with { type: "json" };
 import {
 	ADMIN_EMAIL,
 	cleanUp,
+	readLogSwitches,
 	revealRow,
 	rowOf,
 	rowShows,
+	setLogSwitches,
 	signIn,
 	VIEWER_EMAIL,
 	windowClosed,
@@ -1581,6 +1583,34 @@ async function geoipProvider({ admin }) {
 	if (errors.length > 0) throw new Error(`page error: ${errors[0]}`);
 }
 
+// the main menu: Monitoring shows while Write log files is on, and is gone with it and the traffic statistics off
+async function monitoringMenu({ admin }) {
+	const { page, api } = admin;
+	const before = await readLogSwitches(api);
+	if (before.locked.writeLogFiles || before.locked.trafficEnabled) {
+		console.log("  (a log switch is locked here: the menu is not checked)");
+		return;
+	}
+	const link = page.locator('header nav a[href="/monitoring"]');
+	const menuReady = async () => {
+		await page.goto("/");
+		await page.locator('header nav a[href="/access"]').first().waitFor({ state: "attached" });
+		// leaving a page with a request in flight shows as a page error in WebKit
+		// biome-ignore lint/suspicious/noPlaywrightNetworkidle: a request still in flight is aborted by the navigation
+		await page.waitForLoadState("networkidle");
+	};
+	try {
+		await setLogSwitches(api, { writeLogFiles: true });
+		await menuReady();
+		await link.first().waitFor({ state: "attached" });
+		await setLogSwitches(api, { writeLogFiles: false, trafficEnabled: false });
+		await menuReady();
+		if ((await link.count()) > 0) throw new Error("the Monitoring entry shows with the logs and statistics off");
+	} finally {
+		await setLogSwitches(api, { writeLogFiles: before.writeLogFiles, trafficEnabled: before.trafficEnabled });
+	}
+}
+
 export const appFlows = [
 	{ name: "api reference", run: apiReference },
 	{ name: "settings save", run: settingsSave },
@@ -1589,6 +1619,7 @@ export const appFlows = [
 	{ name: "acme account", run: acmeAccount },
 	{ name: "log format", run: logFormat },
 	{ name: "tls handshake log", run: tlsHandshakeLog },
+	{ name: "monitoring menu", run: monitoringMenu },
 	{ name: "crowdsec settings", run: crowdsecSettings },
 	{ name: "geoip provider", run: geoipProvider },
 	{ name: "collapsed card opens", run: collapsedCardOpens },
