@@ -36,7 +36,7 @@ const URL_QUERY = /(?<head>\b[a-z][a-z0-9+.-]{0,20}:\/\/[^\s?#]{0,2048})\?[^\s#"
 // A "_" in a key name also matches "-" or nothing (api_key: api-key, apikey, apiKey with the i flag).
 const KEY_NAMES = SECRET_KEYS.map((key) => key.replaceAll("_", "[-_]?")).join("|");
 const KEY_PAIR = new RegExp(
-	`(?<![A-Za-z0-9_])(?<head>(?:[A-Za-z0-9_]{0,40}(?:password|secret|token)|${KEY_NAMES})["']?\\s{0,8}[:=]\\s{0,8})` +
+	`(?<![A-Za-z0-9_])(?<head>(?:[A-Za-z0-9_]{0,40}(?:password|secret|token)|${KEY_NAMES})["']?\\s{0,8}(?:=>|[:=])\\s{0,8})` +
 		`(?:"(?:[^"\\\\]|\\\\.){0,4096}"|'(?:[^'\\\\]|\\\\.|''){0,4096}'|"[^\\r\\n]{0,4096}|'[^\\r\\n]{0,4096}|[^\\s&,;"'})]{1,4096})`,
 	"giu",
 );
