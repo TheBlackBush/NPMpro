@@ -1,0 +1,258 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+	CLIENT_CAP,
+	closedMessageId,
+	connectionState,
+	droppedCount,
+	initialState,
+	reconnectAction,
+	reduce,
+	STATUS_CLASSES,
+	splitHighlight,
+	streamUrl,
+} from "./LiveLog.js";
+
+const line = (n, extra = {}) => ({ type: "line", data: { raw: `line ${n}`, ...extra } });
+const run = (state, actions) => actions.reduce(reduce, state);
+const many = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => line(from + i));
+
+describe("constants", () => {
+	it("has the exact values", () => {
+		assert.equal(CLIENT_CAP, 2000);
+		assert.deepEqual(STATUS_CLASSES, ["2xx", "3xx", "4xx", "5xx", "other"]);
+	});
+});
+
+describe("streamUrl", () => {
+	const base = "/api/monitoring/logs/stream?";
+	it("sends host and status for access", () => {
+		const url = streamUrl({ source: "access", host: "proxy-3", status: ["4xx", "5xx"], q: " a b ", redact: true });
+		const p = new URL(url, "http://x").searchParams;
+		assert.ok(url.startsWith(base));
+		assert.equal(p.get("source"), "access");
+		assert.equal(p.get("host"), "proxy-3");
+		assert.equal(p.get("status"), "4xx,5xx");
+		assert.equal(p.get("q"), "a b");
+		assert.equal(p.has("redact"), false);
+		assert.equal(p.has("history"), false);
+	});
+	it("sends status for stream too, host for error and tls, redact 0 when off", () => {
+		assert.equal(
+			new URL(
+				streamUrl({ source: "stream", host: "stream-1", status: ["2xx"], redact: false }),
+				"http://x",
+			).searchParams.get("redact"),
+			"0",
+		);
+		assert.equal(
+			new URL(streamUrl({ source: "error", host: "default", status: ["2xx"] }), "http://x").searchParams.get(
+				"host",
+			),
+			"default",
+		);
+		assert.equal(
+			new URL(streamUrl({ source: "tls", host: "npmpro" }), "http://x").searchParams.get("host"),
+			"npmpro",
+		);
+	});
+	it("leaves out what does not apply", () => {
+		for (const source of ["crowdsec", "backend", "audit"]) {
+			const p = new URL(streamUrl({ source, host: "proxy-1", status: ["2xx"] }), "http://x").searchParams;
+			assert.equal(p.has("host"), false);
+			assert.equal(p.has("status"), false);
+		}
+		const err = new URL(streamUrl({ source: "error", host: "proxy-1", status: ["2xx"] }), "http://x").searchParams;
+		assert.equal(err.has("status"), false);
+	});
+	it("leaves out status when all or none, and an empty q or host", () => {
+		for (const status of [undefined, [], STATUS_CLASSES]) {
+			assert.equal(
+				new URL(streamUrl({ source: "access", status, q: "  ", host: "" }), "http://x").searchParams.size,
+				1,
+			);
+		}
+	});
+});
+
+describe("reduce lines", () => {
+	it("starts empty", () => {
+		assert.deepEqual(initialState(), {
+			rows: [],
+			pending: [],
+			paused: false,
+			dropped: false,
+			nextKey: 1,
+			unseen: 0,
+		});
+	});
+	it("appends newest last with keys and fields", () => {
+		const s = run(initialState(), [line(1, { fields: { status: 200 }, history: true, id: "7" }), line(2)]);
+		assert.deepEqual(s.rows[0], { key: 1, kind: "line", raw: "line 1", fields: { status: 200 }, history: true });
+		assert.equal(s.rows[1].raw, "line 2");
+		assert.equal(s.rows[1].key, 2);
+		assert.equal(s.unseen, 2);
+		assert.equal(s.nextKey, 3);
+	});
+	it("opened divider follows history rows only", () => {
+		const a = run(initialState(), [
+			line(1, { history: true }),
+			line(2, { history: true }),
+			{ type: "live" },
+			line(3),
+		]);
+		assert.deepEqual(
+			a.rows.map((r) => r.divider ?? r.raw),
+			["line 1", "line 2", "opened", "line 3"],
+		);
+		const b = reduce(initialState(), { type: "live" });
+		assert.equal(b.rows.length, 0);
+	});
+	it("opened divider also counts history held back while paused", () => {
+		const s = run(initialState(), [{ type: "pause" }, line(1, { history: true }), { type: "live" }]);
+		assert.deepEqual(
+			s.pending.map((r) => r.divider ?? r.raw),
+			["line 1", "opened"],
+		);
+	});
+	it("rotated divider sits between lines; other states change nothing", () => {
+		const s = run(initialState(), [line(1), { type: "state", state: "rotated" }, line(2)]);
+		assert.deepEqual(
+			s.rows.map((r) => r.divider ?? r.raw),
+			["line 1", "rotated", "line 2"],
+		);
+		assert.equal(s.unseen, 2);
+		const t = reduce(s, { type: "state", state: "waiting" });
+		assert.equal(t, s);
+	});
+	it("gap and skipped dividers", () => {
+		const s = run(initialState(), [{ type: "gap" }, { type: "skipped", count: 12 }]);
+		assert.deepEqual(
+			s.rows.map((r) => [r.kind, r.divider, r.count]),
+			[
+				["divider", "gap", undefined],
+				["divider", "skipped", 12],
+			],
+		);
+		assert.equal(s.unseen, 0);
+	});
+	it("seen, clear and reset", () => {
+		let s = run(initialState(), [line(1), { type: "seen" }]);
+		assert.equal(s.unseen, 0);
+		s = run(s, [{ type: "pause" }, line(2), { type: "clear" }]);
+		assert.equal(s.paused, true);
+		assert.deepEqual([s.rows.length, s.pending.length], [0, 0]);
+		assert.deepEqual(reduce(s, { type: "reset" }), initialState());
+	});
+	it("ignores an unknown action", () => {
+		const s = initialState();
+		assert.equal(reduce(s, { type: "nope" }), s);
+	});
+});
+
+describe("reduce cap and pause", () => {
+	it("keeps 2000 rows and flags dropped", () => {
+		const s = run(initialState(), many(1, 2100));
+		assert.equal(s.rows.length, 2000);
+		assert.equal(s.rows[0].raw, "line 101");
+		assert.equal(s.dropped, true);
+		assert.equal(run(initialState(), many(1, 2000)).dropped, false);
+	});
+	it("paused rows go to pending, resume appends in order", () => {
+		let s = run(initialState(), many(1, 1960));
+		s = run(s, [{ type: "pause" }, ...many(1961, 2010)]);
+		assert.equal(s.rows.length, 1950);
+		assert.equal(s.rows[0].raw, "line 11");
+		assert.equal(s.pending.length, 50);
+		assert.equal(s.unseen, 1960);
+		assert.equal(s.dropped, true);
+		const r = reduce(s, { type: "resume" });
+		assert.equal(r.paused, false);
+		assert.deepEqual(r.pending, []);
+		assert.equal(r.rows.length, 2000);
+		assert.equal(r.rows[1950].raw, "line 1961");
+		assert.equal(r.rows[1999].raw, "line 2010");
+	});
+	it("pause then 2500 incoming leaves the newest 2000 pending", () => {
+		const s = run(initialState(), [line(0), { type: "pause" }, ...many(1, 2500)]);
+		assert.equal(s.rows.length, 0);
+		assert.equal(s.pending.length, 2000);
+		assert.equal(s.pending[0].raw, "line 501");
+		assert.equal(s.dropped, true);
+	});
+	it("resume over the cap trims again", () => {
+		const s = run(initialState(), [{ type: "pause" }, ...many(1, 5), { type: "resume" }]);
+		assert.equal(s.rows.length, 5);
+	});
+});
+
+describe("droppedCount", () => {
+	it("counts rows that left the head", () => {
+		const a = run(initialState(), many(1, 2000));
+		const b = run(a, many(2001, 2030));
+		assert.equal(droppedCount(a, b), 30);
+		assert.equal(droppedCount(a, a), 0);
+		assert.equal(droppedCount(initialState(), a), 0);
+		assert.equal(droppedCount(a, initialState()), 2000);
+	});
+});
+
+describe("splitHighlight", () => {
+	it("marks every occurrence, case-insensitive", () => {
+		assert.deepEqual(splitHighlight("a.B.b", "b"), [
+			{ text: "a.", mark: false },
+			{ text: "B", mark: true },
+			{ text: ".", mark: false },
+			{ text: "b", mark: true },
+		]);
+	});
+	it("treats q literally", () => {
+		assert.deepEqual(splitHighlight("f(x) .* y", "("), [
+			{ text: "f", mark: false },
+			{ text: "(", mark: true },
+			{ text: "x) .* y", mark: false },
+		]);
+		assert.deepEqual(splitHighlight("a.*b", ".*"), [
+			{ text: "a", mark: false },
+			{ text: ".*", mark: true },
+			{ text: "b", mark: false },
+		]);
+	});
+	it("returns the whole text when nothing applies", () => {
+		assert.deepEqual(splitHighlight("abc", ""), [{ text: "abc", mark: false }]);
+		assert.deepEqual(splitHighlight("abc", undefined), [{ text: "abc", mark: false }]);
+		assert.deepEqual(splitHighlight("abc", "z"), [{ text: "abc", mark: false }]);
+		assert.deepEqual(splitHighlight("", "z"), [{ text: "", mark: false }]);
+	});
+	it("handles a match at the start and the end", () => {
+		assert.deepEqual(splitHighlight("abab", "ab"), [
+			{ text: "ab", mark: true },
+			{ text: "ab", mark: true },
+		]);
+	});
+});
+
+describe("connection", () => {
+	it("maps ready states", () => {
+		assert.equal(connectionState(0), "connecting");
+		assert.equal(connectionState(1), "live");
+		assert.equal(connectionState(0, { reconnect: true }), "reconnecting");
+		assert.equal(connectionState(2, null), "closed");
+		assert.equal(connectionState(2, { reconnect: true }), "reconnecting");
+		assert.equal(connectionState(2, { reconnect: false }), "closed");
+	});
+	it("maps closed reasons to message ids", () => {
+		assert.equal(closedMessageId("limit-user"), "monitoring.live.closed.limit");
+		assert.equal(closedMessageId("limit-total"), "monitoring.live.closed.limit");
+		assert.equal(closedMessageId("revoked"), "monitoring.live.closed.revoked");
+		assert.equal(closedMessageId("error"), "monitoring.live.closed.error");
+		assert.equal(closedMessageId("shutdown"), "monitoring.live.closed.error");
+	});
+	it("picks the reconnect action", () => {
+		assert.equal(reconnectAction("session", true), "refresh-then-reopen");
+		assert.equal(reconnectAction("shutdown", true), "browser");
+		assert.equal(reconnectAction("lifetime", true), "browser");
+		assert.equal(reconnectAction("revoked", false), "none");
+		assert.equal(reconnectAction("limit-user", false), "none");
+	});
+});
