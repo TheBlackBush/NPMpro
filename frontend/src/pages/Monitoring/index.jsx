@@ -12,8 +12,9 @@ import Crowdsec from "./Crowdsec";
 import LiveLog, { LiveLogOff } from "./LiveLog";
 import Traffic from "./Traffic";
 
-// the Live log switched off for the user: its own card, not the traffic one
-const LiveOff = () => <LiveLogOff reason="files-off" />;
+// the Live log off for the user: its own card, not the traffic one. No source is available only while the access
+// log is off (it is written with Write log files or the traffic statistics), so that is the reason it names.
+const LiveOff = () => <LiveLogOff reason="access-off" />;
 
 // one entry per tab, in the URL as /monitoring/<id>; `flag` is the user field that turns the tab on, `off` the card
 // shown instead when it is off (default: the traffic one)
@@ -109,6 +110,8 @@ const Monitoring = () => {
 						</nav>
 						{!current ? <ErrorNotFound level={2} /> : user[current.flag] ? <Tab /> : <Off />}
 					</>
+				) : current?.off ? (
+					<Off />
 				) : (
 					<MonitoringOff goaccess={user?.goaccess} />
 				)}
