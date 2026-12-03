@@ -31,6 +31,7 @@ export * from "./NginxConfigField";
 export * from "./PageChoiceField";
 export * from "./PasswordInput";
 export * from "./ProxyOptionsFields";
+export * from "./RateLimitFields";
 export * from "./ServerOptionsMenu";
 export * from "./SettingBadge";
 export * from "./SettingLine";

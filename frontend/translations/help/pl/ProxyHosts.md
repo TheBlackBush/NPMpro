@@ -76,4 +76,21 @@ Każdy serwer używa schematu i ścieżki hosta. Dodatkowe serwery nie są możl
 
 Własna konfiguracja nginx dla całego hosta (blok server) i dla głównej lokalizacji `location /`. Tylko administratorzy mogą ją zmieniać.
 
-Więcej w wiki: Host options.
+### Limit żądań
+
+Na karcie **Zaawansowane**. **Ogranicz żądania na adres IP klienta** daje każdemu adresowi IP klienta własny limit, a żądania ponad niego dostają błąd. Limit jest wyłączony, dopóki go nie włączysz.
+
+- **Ustawienie**: Ścisłe, Normalne, Łagodne lub API wypełniają tempo, burst i obsługę nadmiarowych żądań. Ręczna zmiana wartości przełącza ustawienie na Własne.
+- **Tempo**: ile żądań na sekundę lub na minutę może wysłać klient.
+- **Burst**: dodatkowe żądania ponad tempo, które klient może wysłać naraz (od 0 do 10000). Żądania ponad burst są odrzucane.
+- **Nadmiarowe żądania**: co dzieje się z żądaniami w obrębie burstu. **Obsłuż od razu** obsługuje je natychmiast. **Opóźnij wszystkie** spowalnia każde żądanie ponad tempo do tempa. **Opóźnienie po** obsługuje od razu pierwsze N żądań ponad tempo i spowalnia kolejne; N to liczba opóźnienia, od 1 do burst minus 1.
+- **Status**: odrzucone żądania dostają 429 Too Many Requests lub 503 Service Unavailable. Przy 503 odwiedzający widzą stronę błędu upstreamu hosta, jeśli jest ustawiona.
+- **Wyjątki**: adresy IP lub zakresy CIDR (jeden w wierszu, najwyżej 100), które nigdy nie są ograniczane.
+- **Ograniczaj także adresy prywatne**: domyślnie wyłączone, więc adresy prywatne i lokalne nigdy nie są ograniczane, tak jak w regułach krajów.
+- **Tylko zliczaj i zapisuj** (próba): zlicza i zapisuje, ale niczego nie odrzuca, więc możesz najpierw wypróbować limit. Wiersze z próby nigdy nie prowadzą do blokady CrowdSec.
+
+Za innym proxy najpierw ustaw **Zaufane adresy IP proxy** (Ustawienia, Sieć). W przeciwnym razie wszyscy odwiedzający dzielą adres proxy i jeden limit dotyka wszystkich.
+
+Każda własna lokalizacja ma wybór **Limit**: **Limit hosta**, **Własny limit** (własne tempo, burst i reszta) lub **Brak limitu**. Najpierw włącz limit hosta, aby ustawić limit lokalizacji.
+
+CrowdSec może blokować klientów, którzy wciąż osiągają limit (scenariusz nginx-req-limit-exceeded): dodaj dziennik błędów nginx do jego acquisition. Więcej w wiki: Host options i CrowdSec.

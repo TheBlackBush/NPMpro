@@ -7,6 +7,7 @@ import {
 	HostDnsTab,
 	ModalTabs,
 	NginxConfigField,
+	RateLimitFields,
 	ReadOnlyFields,
 	SelectField,
 	SSLCertificateField,
@@ -23,8 +24,8 @@ import {
 	domainNamesOptions,
 	REDIRECTION_HOST_TABS,
 	redirectionHostDefaults,
+	redirectionHostPayload,
 	redirectionHostValidate,
-	requestValues,
 } from "src/modules/HostForms";
 import { REDIRECTION_HOSTS } from "src/modules/Permissions";
 import { validations } from "src/modules/Validations";
@@ -33,13 +34,16 @@ import { createHostEditorModal } from "./HostEditorModal";
 // the redirect status codes, in the select's order
 const REDIRECTION_HTTP_CODES = [301, 302, 303, 307, 308];
 
-function RedirectionHostFields({ hostId }) {
+function RedirectionHostFields({ isAdmin, hostId }) {
 	const { register } = useFormContext();
-	const [certificateId, npmproDnsChallenge, advancedConfig] = useWatch({
-		name: ["certificateId", "npmproDnsChallenge", "advancedConfig"],
+	const [certificateId, npmproDnsChallenge, advancedConfig, rateLimitEnabled] = useWatch({
+		name: ["certificateId", "npmproDnsChallenge", "advancedConfig", "npmproRateLimitEnabled"],
 	});
 	return (
-		<ModalTabs tabs={REDIRECTION_HOST_TABS} markers={{ advanced: advancedConfig?.trim() ? "*" : null }}>
+		<ModalTabs
+			tabs={REDIRECTION_HOST_TABS}
+			markers={{ advanced: advancedConfig?.trim() || rateLimitEnabled ? "*" : null }}
+		>
 			<TabPane id="details" selfReadOnly>
 				<ReadOnlyFields>
 					<DomainNamesField {...domainNamesOptions({ certificateId, npmproDnsChallenge })} />
@@ -106,6 +110,9 @@ function RedirectionHostFields({ hostId }) {
 			</TabPane>
 			{/* the config fields are read-only in a View window themselves, so they can still be focused and scrolled */}
 			<TabPane id="advanced" selfReadOnly>
+				<ReadOnlyFields>
+					<RateLimitFields isAdmin={isAdmin} />
+				</ReadOnlyFields>
 				<NginxConfigField label="nginx-config.server.label" hint="nginx-config.server.hint" />
 			</TabPane>
 		</ModalTabs>
@@ -120,7 +127,7 @@ const showRedirectionHostModal = createHostEditorModal({
 	useSave: useSetRedirectionHost,
 	defaults: redirectionHostDefaults,
 	validate: redirectionHostValidate(validations),
-	payload: requestValues,
+	payload: redirectionHostPayload,
 	Fields: RedirectionHostFields,
 });
 

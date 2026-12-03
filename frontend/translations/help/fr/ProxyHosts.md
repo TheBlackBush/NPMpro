@@ -76,4 +76,21 @@ Chaque serveur utilise le schéma et le chemin de l'hôte. Les serveurs supplém
 
 Configuration nginx personnalisée pour tout l'hôte (bloc server) et pour l'emplacement principal `location /`. Seuls les administrateurs peuvent la modifier.
 
-Plus dans le wiki : Host options.
+### Limite de débit
+
+Dans l'onglet **Avancé**. **Limiter les requêtes par IP cliente** donne à chaque IP cliente sa propre limite, et les requêtes au-delà reçoivent une erreur. La limite est désactivée tant que vous ne l'activez pas.
+
+- **Préréglage** : Strict, Normal, Souple ou API renseignent le débit, la rafale et le traitement des requêtes en excès. Modifier une valeur à la main passe le préréglage sur Personnalisé.
+- **Débit** : combien de requêtes par seconde ou par minute un client peut envoyer.
+- **Rafale** : requêtes supplémentaires au-dessus du débit qu'un client peut envoyer d'un coup (de 0 à 10000). Les requêtes au-delà de la rafale sont refusées.
+- **Requêtes en excès** : ce qui arrive aux requêtes dans la rafale. **Servir tout de suite** les sert immédiatement. **Tout retarder** ralentit chaque requête au-dessus du débit jusqu'au débit. **Délai après** sert tout de suite les N premières requêtes au-dessus du débit et ralentit les suivantes ; N est le nombre du délai, de 1 à la rafale moins 1.
+- **Statut** : les requêtes refusées reçoivent 429 Too Many Requests ou 503 Service Unavailable. Avec 503, les visiteurs voient la page d'erreur amont de l'hôte quand il y en a une.
+- **Exclusions** : adresses IP ou plages CIDR (une par ligne, 100 au maximum) qui ne sont jamais limitées.
+- **Limiter aussi les adresses privées** : désactivé par défaut, donc les adresses privées et locales ne sont jamais limitées, comme pour les règles par pays.
+- **Compter et journaliser seulement** (simulation) : compte et journalise mais ne refuse rien, pour essayer une limite d'abord. Les lignes de simulation ne mènent jamais à un bannissement CrowdSec.
+
+Derrière un autre proxy, définissez d'abord les **IP de proxy de confiance** (Paramètres, Réseau). Sinon tous les visiteurs partagent l'adresse du proxy et une seule limite les touche tous.
+
+Chaque emplacement personnalisé a un choix **Limite** : **Limite de l'hôte**, **Limite propre** (son propre débit, sa propre rafale et le reste) ou **Aucune limite**. Activez d'abord la limite de l'hôte pour régler celle d'un emplacement.
+
+CrowdSec peut bannir les clients qui atteignent sans cesse une limite (scénario nginx-req-limit-exceeded) : ajoutez le journal d'erreurs nginx à son acquisition. Plus dans le wiki : Host options et CrowdSec.

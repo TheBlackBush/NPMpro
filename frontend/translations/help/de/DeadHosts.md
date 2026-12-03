@@ -27,3 +27,15 @@ NPMpro prüft die Namen des Hosts nach einem Speichern im Hintergrund, wenn der 
 Ein Name, den eine Wildcard abdeckt (zum Beispiel `*.example.com`), kann die Wildcard nutzen oder einen eigenen Eintrag bekommen. Wählen Sie in einem neuen Host **Wildcard verwenden** (die Vorgabe: nichts wird angelegt) oder **Eigener Eintrag**. In einem gespeicherten Host legt **In eigenen Eintrag umwandeln** beim Speichern den eigenen Eintrag des Namens an; die Wildcard bleibt bestehen. **In Wildcard umwandeln** löscht beim Speichern den eigenen Eintrag, den NPMpro angelegt hat, sodass die Wildcard wieder antwortet; ein übernommener Eintrag wird nie gelöscht und hat daher kein In Wildcard umwandeln. Hält ein Name bereits einen anderen Eintrag, übernimmt **In eigenen Eintrag umwandeln** ihn im selben Speichern und schreibt die Adresse dieses Servers. Hält der Name mehrere Werte oder einen CNAME, entfernen Sie diese zuerst beim Anbieter. **Rückgängig** nimmt eine Umwandlung vor dem Speichern zurück.
 
 Beim Anbieter ändert sich nichts, solange kein Name angehakt ist.
+
+### Ratenbegrenzung
+
+Auf dem Tab **Erweitert**. **Anfragen pro Client-IP begrenzen** gibt jeder Client-IP ein eigenes Limit, und Anfragen darüber erhalten einen Fehler. Es ist aus, bis Sie es einschalten.
+
+- **Rate** und **Burst**: wie viele Anfragen pro Sekunde oder pro Minute ein Client senden darf und wie viele zusätzliche Anfragen darüber er auf einmal senden darf. **Voreinstellung** setzt gängige Werte.
+- **Überschüssige Anfragen**: **Sofort bedienen**, **Alle verzögern** (bremst jede Anfrage über der Rate auf die Rate) oder **Verzögerung nach** (die ersten N Anfragen über der Rate werden sofort bedient, die späteren gebremst; N ist die Verzögerungszahl, von 1 bis zum Burst minus 1). Anfragen über den Burst hinaus werden abgewiesen.
+- **Status**: abgewiesene Anfragen erhalten 429 Too Many Requests oder 503 Service Unavailable.
+- **Ausnahmen** werden nie begrenzt; private Adressen werden nur begrenzt, wenn Sie **Auch private Adressen begrenzen** ankreuzen.
+- **Nur zählen und protokollieren** zählt und protokolliert, weist aber nichts ab und führt nie zu einer CrowdSec-Sperre.
+
+Hinter einem weiteren Proxy zuerst **Vertrauenswürdige Proxy-IPs** setzen (Einstellungen, Netzwerk), sonst teilen alle Besucher die Adresse des Proxys. Mehr im Wiki: Host options und CrowdSec.

@@ -76,4 +76,21 @@ Cada servidor usa el esquema y la ruta del host. No se pueden añadir servidores
 
 Configuración de nginx propia para todo el host (bloque server) y para la ubicación principal `location /`. Solo los administradores pueden cambiarla.
 
-Más en la wiki: Host options.
+### Límite de tasa
+
+En la pestaña **Avanzado**. **Limitar las solicitudes por IP de cliente** da a cada IP de cliente su propio límite, y las solicitudes por encima reciben un error. El límite está desactivado hasta que lo active.
+
+- **Preajuste**: Estricto, Normal, Flexible o API rellenan la tasa, la ráfaga y el tratamiento de las solicitudes en exceso. Cambiar un valor a mano pasa el preajuste a Personalizado.
+- **Tasa**: cuántas solicitudes por segundo o por minuto puede enviar un cliente.
+- **Ráfaga**: solicitudes adicionales por encima de la tasa que un cliente puede enviar de golpe (de 0 a 10000). Las solicitudes más allá de la ráfaga se rechazan.
+- **Solicitudes en exceso**: qué ocurre con las solicitudes dentro de la ráfaga. **Atender de inmediato** las atiende al instante. **Retrasar todas** frena cada solicitud por encima de la tasa hasta la tasa. **Retardo después de** atiende de inmediato las primeras N solicitudes por encima de la tasa y frena las siguientes; N es el número del retardo, de 1 a la ráfaga menos 1.
+- **Estado**: las solicitudes rechazadas reciben 429 Too Many Requests o 503 Service Unavailable. Con 503 los visitantes ven la página de error del upstream del host cuando hay una.
+- **Exclusiones**: direcciones IP o rangos CIDR (uno por línea, como máximo 100) que nunca se limitan.
+- **Limitar también las direcciones privadas**: desactivado por defecto, así que las direcciones privadas y locales nunca se limitan, como las reglas por país.
+- **Solo contar y registrar** (simulación): cuenta y registra pero no rechaza nada, para probar primero un límite. Las líneas de simulación nunca provocan un bloqueo de CrowdSec.
+
+Detrás de otro proxy, configure primero las **IP de proxy de confianza** (Ajustes, Red). De lo contrario todos los visitantes comparten la dirección del proxy y un solo límite los afecta a todos.
+
+Cada ubicación personalizada tiene una opción **Límite**: **Límite del host**, **Límite propio** (su propia tasa, ráfaga y el resto) o **Sin límite**. Active primero el límite del host para fijar el de una ubicación.
+
+CrowdSec puede bloquear a los clientes que alcanzan un límite una y otra vez (escenario nginx-req-limit-exceeded): añada el registro de errores de nginx a su acquisition. Más en la wiki: Host options y CrowdSec.

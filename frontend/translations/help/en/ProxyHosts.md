@@ -76,4 +76,21 @@ Every server uses the host's scheme and path. Extra servers are not possible for
 
 Custom nginx config for the whole host (server block) and for the main location `location /`. Only administrators can change it.
 
-More in the wiki: Host options.
+### Rate limit
+
+On the **Advanced** tab. **Limit requests per client IP** gives every client IP its own limit, and requests over it get an error. The limit is off until you turn it on.
+
+- **Preset**: Strict, Normal, Relaxed or API fill in the rate, burst and excess handling. Changing a value by hand switches the preset to Custom.
+- **Rate**: how many requests per second or per minute one client may send.
+- **Burst**: extra requests above the rate that a client may send at once (0 to 10000). Requests beyond the burst are refused.
+- **Excess requests**: what happens to requests inside the burst. **Serve at once** serves them immediately. **Delay all** slows every request above the rate down to the rate. **Delay after** serves the first N requests above the rate at once and slows the later ones down; N is the delay number, from 1 to the burst minus 1.
+- **Status**: refused requests get 429 Too Many Requests or 503 Service Unavailable. With 503 visitors see the host's upstream error page when one is set.
+- **Exclusions**: IP addresses or CIDR ranges (one per line, at most 100) that are never limited.
+- **Also limit private addresses**: off by default, so private and local addresses are never limited, like country rules.
+- **Count and log only** (dry run): counts and logs but refuses nothing, so you can try a limit first. Dry-run lines never lead to a CrowdSec ban.
+
+Behind another proxy, set **Trusted proxy IPs** (Settings, Network) first. Otherwise every visitor shares the proxy's address and one limit hits all.
+
+Each custom location has a **Limit** choice: **Host's limit**, **Own limit** (its own rate, burst and the rest) or **No limit**. Turn on the host's limit first to set a location's limit.
+
+CrowdSec can ban clients that keep hitting a limit (scenario nginx-req-limit-exceeded): add the nginx error log to its acquisition. More in the wiki: Host options and CrowdSec.
