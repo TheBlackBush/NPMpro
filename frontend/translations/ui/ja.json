@@ -1383,6 +1383,7 @@
 	"monitoring.live.search": "行を検索",
 	"monitoring.live.source": "ソース",
 	"monitoring.live.source.access": "アクセスログ",
+	"monitoring.live.source.backend": "バックエンドログ",
 	"monitoring.live.source.error": "エラーログ",
 	"monitoring.live.source.off": "{name}（オフ）",
 	"monitoring.live.source.stream": "ストリームログ",

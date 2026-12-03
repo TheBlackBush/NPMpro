@@ -31,17 +31,15 @@ export const NAV_ITEMS = Object.freeze([
 ]);
 
 /**
- * The links a user may open. Monitoring shows while traffic statistics, CrowdSec (user.monitoring) or the live log
- * (user.liveLog) are on. GoAccess forces the log files on, so liveLog is true whenever GoAccess runs.
+ * The links a user may open. Monitoring shows for every admin: the Live log tab always has the backend log.
  *
- * @param   {{ roles?: string[], permissions?: Object, monitoring?: boolean, liveLog?: boolean }|undefined} user
+ * @param   {{ roles?: string[], permissions?: Object }|undefined} user
  * @returns {Array<{ id: string, to: string, labelKey: string, external: boolean }>}
  */
 export function visibleNavItems(user) {
 	return NAV_ITEMS.flatMap((item) => {
 		if (!item.permissionSection) return [{ ...item, external: false }];
 		if (!user || !hasPermission(item.permissionSection, VIEW, user.permissions, user.roles)) return [];
-		if (item.id === "monitoring" && !user.monitoring && !user.liveLog) return [];
 		return [{ ...item, external: false }];
 	});
 }

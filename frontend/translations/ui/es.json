@@ -1383,6 +1383,7 @@
 	"monitoring.live.search": "Buscar en las líneas",
 	"monitoring.live.source": "Origen",
 	"monitoring.live.source.access": "Registro de acceso",
+	"monitoring.live.source.backend": "Registro del backend",
 	"monitoring.live.source.error": "Registro de errores",
 	"monitoring.live.source.off": "{name} (desactivado)",
 	"monitoring.live.source.stream": "Registro de streams",

@@ -22,6 +22,8 @@ const SEND_TRIES = 5;
 // biome-ignore lint/style/noProcessEnv: the proxy port of the instance, as in the log sample check
 const HTTP_PORT = Number(process.env.CHECK_HTTP_PORT ?? 80);
 const NEW_LINES = /new lines?$/u;
+// <ISO time> [<scope>] <type> <message>
+const BACKEND_LINE = /^\d{4}-\d{2}-\d{2}T\S+ \[/u;
 const SETTINGS_LINK = "Open Monitoring settings";
 
 const lines = (page) => page.getByRole("region", { name: "Log lines", exact: true });
@@ -173,7 +175,28 @@ async function jumpButton(page, base) {
 	await jump.waitFor({ state: "detached" });
 }
 
-// 5. the sources that are off: the card, its link, and the Source options
+// 5. the backend log: plain lines (no columns, no Host, Status or redaction control), filtered by the search box
+async function backendSource(page) {
+	await page.goto("/monitoring/live");
+	await live(page).waitFor();
+	await pickSource(page, "Backend log");
+	const region = lines(page);
+	await region.locator("[data-row-key]").first().waitFor();
+	if ((await page.locator("#live-host").count()) > 0) throw new Error("the Host filter shows on the backend log");
+	if ((await page.getByRole("toolbar", { name: "Status", exact: true }).count()) > 0)
+		throw new Error("the Status filter shows on the backend log");
+	if ((await page.locator("#live-redact").count()) > 0) throw new Error("the redaction box shows on the backend log");
+	if ((await region.locator("button[aria-expanded]").count()) > 0)
+		throw new Error("a backend line is a button with columns");
+	const first = (await region.locator("[data-row-key]").first().textContent()) ?? "";
+	if (!BACKEND_LINE.test(first.trim())) throw new Error(`a backend line has no time and scope: ${first}`);
+	await page.locator("#live-search").fill("flow-no-such-text-in-the-backend-log");
+	await page.getByText("No lines match the filters", { exact: true }).waitFor();
+	await page.locator("#live-search").fill("");
+	await region.locator("[data-row-key]").first().waitFor();
+}
+
+// 6. the sources that are off: the card, its link, and the Source options
 async function offSources(page, api, base) {
 	const switches = await readLogSwitches(api);
 	// the page needs one of the two on: with the statistics locked off, Write log files off leaves no Monitoring page
@@ -242,6 +265,7 @@ async function liveLog({ admin, base }) {
 		await pauseAndResume(page, base);
 		await statusFilter(page, base);
 		await jumpButton(page, base);
+		await backendSource(page);
 		await offSources(page, api, base);
 	} finally {
 		await cleanUp(api);

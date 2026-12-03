@@ -1383,6 +1383,7 @@
 	"monitoring.live.search": "Cerca nelle righe",
 	"monitoring.live.source": "Sorgente",
 	"monitoring.live.source.access": "Log di accesso",
+	"monitoring.live.source.backend": "Log del backend",
 	"monitoring.live.source.error": "Log degli errori",
 	"monitoring.live.source.off": "{name} (disattivato)",
 	"monitoring.live.source.stream": "Log degli stream",

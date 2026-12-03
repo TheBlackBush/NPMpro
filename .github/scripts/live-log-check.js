@@ -1,6 +1,7 @@
 // Part of the image smoke test (.github/workflows/docker.yml): opens the live log stream through nginx and fails unless
-// the open comment and the live event arrive within 2 seconds (a buffering proxy holds them back) and the same URL
-// without a cookie answers 401. The Write log files setting is put back as it was found.
+// the open comment and the live event arrive within 2 seconds (a buffering proxy holds them back), for the error log
+// and for the backend log, and the same URL without a cookie answers 401. The Write log files setting is put back as
+// it was found.
 // Usage: CHECK_PASSWORD=... node .github/scripts/live-log-check.js <base URL>
 // Environment: CHECK_PASSWORD (admin password), NODE_TLS_REJECT_UNAUTHORIZED=0.
 // The instance must already be set up (the CSP check does that).
@@ -11,6 +12,7 @@ const password = process.env.CHECK_PASSWORD;
 if (!password) throw new Error("CHECK_PASSWORD is not set");
 const STREAM_URL = `${base}/api/monitoring/logs/stream?source=error&history=1`;
 const DEADLINE_MS = 2000;
+const BACKEND_URL = `${base}/api/monitoring/logs/stream?source=backend&history=1`;
 // the longest any request may take before the check fails instead of hanging
 const REQUEST_MS = 10000;
 const STREAM_MS = 5000;
@@ -52,14 +54,14 @@ async function login() {
 // Opens the stream and reads until both marks have arrived. The deadline of DEADLINE_MS runs from the response
 // headers, the whole request ends after STREAM_MS. Returns the time of each mark in milliseconds since the headers,
 // null for one that did not arrive, and whether the stream ended before both arrived.
-async function openStream() {
+async function openStream(url = STREAM_URL) {
 	const controller = new AbortController();
 	const overall = setTimeout(() => controller.abort(), STREAM_MS);
 	const marks = { open: null, live: null, ended: false };
 	let deadline;
 	let text = "";
 	try {
-		const answer = await fetch(STREAM_URL, { headers: { cookie }, signal: controller.signal });
+		const answer = await fetch(url, { headers: { cookie }, signal: controller.signal });
 		if (answer.status !== 200) throw new Error(`stream: ${answer.status} ${await answer.text()}`);
 		const started = performance.now();
 		deadline = setTimeout(() => controller.abort(), DEADLINE_MS);
@@ -100,6 +102,14 @@ try {
 				? `the stream ended before ${missing.join(" and ")} arrived`
 				: `no ${missing.join(" and ")} within ${DEADLINE_MS} ms of the response headers (the proxy buffers the stream?)`,
 		);
+	}
+	// the backend source needs no setting: it is available whatever the logs settings are
+	const backend = await openStream(BACKEND_URL);
+	console.log(
+		`backend stream: open after ${backend.open ?? "never"} ms, live event after ${backend.live ?? "never"} ms`,
+	);
+	if (backend.open === null || backend.live === null) {
+		failures.push(`the backend stream did not send its open comment and live event within ${DEADLINE_MS} ms`);
 	}
 	const anonymous = await fetch(STREAM_URL, {
 		headers: { connection: "close" },

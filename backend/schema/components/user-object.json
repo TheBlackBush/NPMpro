@@ -112,7 +112,7 @@
 		},
 		"live_log": {
 			"type": "boolean",
-			"description": "Only on the requesting user: whether the Live log tab has a source",
+			"description": "Only on the requesting user: true for admins (the Live log tab always has the backend log)",
 			"example": true
 		},
 		"permissions": {

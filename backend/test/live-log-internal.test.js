@@ -178,21 +178,7 @@ describe("getSources", () => {
 			{ id: "error", available: false, reason: "files-off" },
 			{ id: "stream", available: false, reason: "files-off" },
 			{ id: "tls", available: false, reason: "files-off" },
-		]);
-	});
-});
-
-describe("getSourceStates", () => {
-	it("returns the source states without an access check", async () => {
-		const { live, state, reads } = make();
-		state.logs = { ...ON, write_log_files: false };
-		const states = await live.getSourceStates();
-		assert.deepEqual(reads, ["monitoring", "logs"]);
-		assert.deepEqual(states, [
-			{ id: "access", available: false, reason: "access-off" },
-			{ id: "error", available: false, reason: "files-off" },
-			{ id: "stream", available: false, reason: "files-off" },
-			{ id: "tls", available: false, reason: "files-off" },
+			{ id: "backend", available: true },
 		]);
 	});
 });

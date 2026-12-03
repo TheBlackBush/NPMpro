@@ -1383,6 +1383,7 @@
 	"monitoring.live.search": "Szukaj w wierszach",
 	"monitoring.live.source": "Źródło",
 	"monitoring.live.source.access": "Dziennik dostępu",
+	"monitoring.live.source.backend": "Dziennik backendu",
 	"monitoring.live.source.error": "Dziennik błędów",
 	"monitoring.live.source.off": "{name} (wyłączony)",
 	"monitoring.live.source.stream": "Dziennik strumieni",

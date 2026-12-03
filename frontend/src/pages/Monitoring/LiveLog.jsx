@@ -18,14 +18,16 @@ import {
 	SEARCH_DEBOUNCE_MS,
 	STATUS_CLASSES,
 	serverNoteId,
+	settleSource,
 	streamUrl,
 } from "src/modules/LiveLog";
 import { LiveLogRows } from "./LiveLogRows";
 import { LiveLogToolbar } from "./LiveLogToolbar";
 
 const SETTINGS = "/settings/monitoring";
+const NOTES_WITHOUT_LINK = ["monitoring.live.note.waiting", "monitoring.load-error"];
 
-// the card in place of the lines: a source that is off (or, with `reason` unset, the Live log switched off)
+// the card in place of the lines: a source that is off
 function LiveLogOff({ reason, toolbar }) {
 	return (
 		<Card className="gap-0 py-0">
@@ -107,30 +109,38 @@ const useAnnouncements = (stream, active, resetKey) => {
 
 /** The Live log tab: the toolbar, the server note, then the lines (or the card of a source that is off). */
 export default function LiveLog() {
-	const [source, setSource] = useState("access");
+	const [chosen, setChosen] = useState(null);
 	const [host, setHost] = useState("");
 	const [status, setStatus] = useState([]);
 	const [text, setText] = useState("");
 	const [redact, setRedact] = useState(true);
 	const q = useDebounced(text, SEARCH_DEBOUNCE_MS);
 
-	const { data: sourceData } = useLiveLogSources();
+	const { data: sourceData, isError: sourcesFailed } = useLiveLogSources();
 	const { data: proxy } = useProxyHosts();
 	const { data: redirection } = useRedirectionHosts();
 	const { data: dead } = useDeadHosts();
 	const { data: streams } = useStreams();
+	// the tab opens on the first nginx source that is on, else the backend log, and stays there until the user picks
+	// another (a later sources answer does not move it); nothing opens before the sources are known
+	const loaded = sourceData !== undefined;
+	const source = settleSource(chosen, sourceData?.sources) ?? "backend";
+	if (chosen === null && loaded) {
+		setChosen(source);
+	}
 	const entry = sourceData?.sources.find((item) => item.id === source);
 	const off = entry?.available === false;
 
-	const params = off
-		? null
-		: { source, host, status: STATUS_CLASSES.filter((name) => status.includes(name)), q, redact };
+	const params =
+		off || !loaded
+			? null
+			: { source, host, status: STATUS_CLASSES.filter((name) => status.includes(name)), q, redact };
 	const stream = useLogStream(params);
 	const note = useAnnouncements(stream, !off, params && streamUrl(params));
 	const { state } = stream;
 
 	const changeSource = (next) => {
-		setSource(next);
+		setChosen(next);
 		setHost("");
 	};
 
@@ -160,7 +170,10 @@ export default function LiveLog() {
 			lineCount={lineRowCount(state.rows)}
 		/>
 	);
-	const noteId = off ? null : serverNoteId(stream.serverState);
+	// a failed sources request opens nothing, so the note says why; a failed refetch keeps the sources it had
+	const failed = !loaded && sourcesFailed;
+	const noteId = failed ? "monitoring.load-error" : off ? null : serverNoteId(stream.serverState);
+	const settingsLink = noteId !== null && !NOTES_WITHOUT_LINK.includes(noteId);
 
 	return (
 		<>
@@ -175,11 +188,11 @@ export default function LiveLog() {
 					{noteId ? (
 						<p className="m-0 flex flex-wrap items-center gap-x-2 border-t px-4 py-2 text-sm text-muted-foreground">
 							<T id={noteId} />
-							{noteId === "monitoring.live.note.waiting" ? null : (
+							{settingsLink ? (
 								<Link to={SETTINGS} className="text-primary underline underline-offset-2">
 									<T id="monitoring.live.off.action" />
 								</Link>
-							)}
+							) : null}
 						</p>
 					) : null}
 					<div className="border-t">
@@ -196,5 +209,3 @@ export default function LiveLog() {
 		</>
 	);
 }
-
-export { LiveLogOff };

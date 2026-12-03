@@ -1,10 +1,21 @@
-const createLogger = (scope) =>
-	Object.fromEntries(
+import { backendRing } from "./lib/logs/backend-ring.js";
+
+const createLogger = (scope) => {
+	const name = scope.trim();
+	return Object.fromEntries(
 		["info", "warn", "error", "success", "start", "complete", "fatal", "debug"].map((type) => [
 			type,
-			(...args) => console.log(`[${scope}] › ${type.padEnd(9)}`, ...args),
+			(...args) => {
+				console.log(`[${scope}] › ${type.padEnd(9)}`, ...args);
+				try {
+					backendRing.push({ time: Date.now(), scope: name, type, args });
+				} catch {
+					// the ring is a copy for the live log: a failure there never breaks logging
+				}
+			},
 		]),
 	);
+};
 
 const global = createLogger("Global        ");
 const migrate = createLogger("Migrate       ");

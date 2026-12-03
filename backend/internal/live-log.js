@@ -2,13 +2,16 @@ import Access from "../lib/access.js";
 import { bearerOf } from "../lib/api-token.js";
 import errs from "../lib/error.js";
 import { COOKIE } from "../lib/express/jwt-decode.js";
+import { backendRing } from "../lib/logs/backend-ring.js";
+import { createBackendSource, withBackendSource } from "../lib/logs/backend-source.js";
 import { createLineFilter } from "../lib/logs/filter.js";
 import { readHistory } from "../lib/logs/history.js";
 import { closeAtOnce, createLogHub } from "../lib/logs/hub.js";
 import { fieldsOf } from "../lib/logs/parse-live.js";
 import { parseLiveLogQuery } from "../lib/logs/query.js";
 import { redactLine } from "../lib/logs/redact.js";
-import { LOG_FILES, sourceStates } from "../lib/logs/sources.js";
+import { RING_SIZE } from "../lib/logs/ring.js";
+import { BACKEND_STATE, LOG_FILES, sourceStates } from "../lib/logs/sources.js";
 import { createTailerPool } from "../lib/logs/tailer.js";
 import { getMonitoringConfig } from "../lib/monitoring-config.js";
 import { getRuntimeConfig } from "../lib/runtime-config.js";
@@ -52,6 +55,13 @@ const findHostNames = async (host) => {
 	return row?.domain_names ?? [];
 };
 
+const pickHistory = (count, isBackend, fromRing, fromFile) => {
+	if (count === 0) {
+		return null;
+	}
+	return isBackend ? fromRing : fromFile;
+};
+
 const newAccess = ({ cookie, bearer }) =>
 	bearer === undefined ? new Access(cookie ?? null) : new Access(null, { apiToken: bearer });
 
@@ -83,7 +93,8 @@ const sharedHub = () => {
 	}
 	if (shared === null) {
 		const pool = createTailerPool({ files: LOG_FILES, log: logger });
-		shared = { pool, hub: createLogHub({ pool, log: logger, limits: testLimits() }) };
+		const sources = withBackendSource(pool, createBackendSource(backendRing));
+		shared = { pool, hub: createLogHub({ pool: sources, log: logger, limits: testLimits() }) };
 	}
 	return shared.hub;
 };
@@ -112,7 +123,7 @@ const resetLiveLog = () => {
 
 /**
  * @param   {object}    [deps]  every dependency can be replaced in tests
- * @returns {{getSources: Function, getSourceStates: Function, openStream: Function}}
+ * @returns {{getSources: Function, openStream: Function}}
  */
 const createLiveLog = ({
 	getMonitoring = getMonitoringConfig,
@@ -159,16 +170,7 @@ const createLiveLog = ({
 		async getSources(access) {
 			access.canAdmin();
 			const { states, historyMax } = await readState();
-			return { sources: states, history: historyMax };
-		},
-
-		/**
-		 * The source states with no access check, for the callers that only need to know whether a source is available.
-		 *
-		 * @returns {Promise<Array<{id: string, available: boolean, reason?: string}>>}
-		 */
-		async getSourceStates() {
-			return (await readState()).states;
+			return { sources: [...states, BACKEND_STATE], history: historyMax };
 		},
 
 		/**
@@ -187,7 +189,12 @@ const createLiveLog = ({
 			const unavailable = states.find((state) => state.id === source)?.reason;
 			const credential = credentialOf(req);
 
+			const isBackend = source === "backend";
+			// a backend line was scrubbed when it was kept, so it is shown as it is
 			const transform = (raw) => {
+				if (isBackend) {
+					return { raw };
+				}
 				const line = redactLine(source, raw, { redact: params.redact });
 				return { raw: line, fields: fieldsOf(source, line) };
 			};
@@ -195,32 +202,44 @@ const createLiveLog = ({
 			const filter = createLineFilter({ ...params, hostNames });
 			const expiry = access.token.getExpiry?.();
 
+			// the kept backend lines up to `end.seq` (what the hub took when it subscribed), the last ones that pass the filter
+			const ringHistory = (end) => {
+				const kept = [];
+				for (const entry of backendRing.ring().last(RING_SIZE)) {
+					const line = transform(entry.raw);
+					if (entry.seq <= end.seq && filter(line)) {
+						kept.push(line);
+					}
+				}
+				return kept.slice(-params.history);
+			};
+			// each line read is transformed once; the kept ones are sent as they were filtered
+			const fileHistory = async (end) => {
+				const kept = new Map();
+				const lines = await readLines(files[source], {
+					count: params.history,
+					accept: (raw) => {
+						const line = transform(raw);
+						if (!filter(line)) {
+							return false;
+						}
+						kept.set(raw, line);
+						return true;
+					},
+					end,
+				});
+				return lines.map((raw) => kept.get(raw) ?? transform(raw));
+			};
+
+			const historyReader = pickHistory(params.history, isBackend, ringHistory, fileHistory);
+
 			getHub().open({
 				res,
 				userId: access.token.getUserId(),
 				source,
 				filter,
 				transform,
-				history:
-					params.history > 0
-						? async (end) => {
-								// each line read is transformed once; the kept ones are sent as they were filtered
-								const kept = new Map();
-								const lines = await readLines(files[source], {
-									count: params.history,
-									accept: (raw) => {
-										const line = transform(raw);
-										if (!filter(line)) {
-											return false;
-										}
-										kept.set(raw, line);
-										return true;
-									},
-									end,
-								});
-								return lines.map((raw) => kept.get(raw) ?? transform(raw));
-							}
-						: null,
+				history: historyReader,
 				lastEventId: req.get("last-event-id") || undefined,
 				expiresAt: expiry === undefined ? undefined : expiry * 1000,
 				...(unavailable === undefined ? {} : { off: unavailable }),

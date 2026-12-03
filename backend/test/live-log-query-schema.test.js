@@ -46,7 +46,7 @@ it("lists exactly the parameters the parser knows, source required", async () =>
 it("accepts and refuses the same values as the schema", async () => {
 	const params = await parameters();
 	const samples = {
-		source: [...SOURCES, "backend", "", "ACCESS"],
+		source: [...SOURCES, "", "ACCESS", "other"],
 		host: [
 			"proxy-1",
 			"redirection-12",
