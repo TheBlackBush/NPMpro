@@ -63,11 +63,16 @@ const sqlite = async () => {
 		t.json("meta").notNull();
 		t.string("npmpro_lb_method").notNull().defaultTo("round_robin");
 		t.integer("npmpro_lb_weight").notNull().defaultTo(1);
+		t.boolean("npmpro_rate_limit_enabled").notNull().defaultTo(false);
+		t.integer("npmpro_rate_limit_rate").notNull().defaultTo(10);
+		t.json("npmpro_rate_limit_exclude").notNull().defaultTo([]);
 	});
 	await knex.schema.createTable("npmpro_location", (t) => {
 		t.increments("id");
 		t.integer("proxy_host_id").notNull();
 		t.text("path").notNull();
+		t.string("npmpro_rate_limit_mode").notNull().defaultTo("host");
+		t.integer("npmpro_rate_limit_rate").notNull().defaultTo(10);
 		t.string("npmpro_lb_method").notNull().defaultTo("round_robin");
 	});
 	for (const [table, column] of [
@@ -714,4 +719,35 @@ it("restores an access list backup from before country rules: mode off, the inst
 	} finally {
 		await knex.destroy();
 	}
+});
+
+it("restores rate limits and exclusions, and a backup from before them leaves the defaults", async () => {
+	const knex = await sqlite();
+	const limit = {
+		npmpro_rate_limit_enabled: 1,
+		npmpro_rate_limit_rate: 7,
+		npmpro_rate_limit_exclude: ["10.0.0.1", "10.1.0.0/16"],
+	};
+	const data = hostsData([host(5, limit)], {
+		npmpro_location: [
+			{ id: 6, proxy_host_id: 5, path: "/new", npmpro_rate_limit_mode: "own", npmpro_rate_limit_rate: 3 },
+		],
+	});
+	await replaceTypes({ knex, data, types: ["proxy_hosts"], adminUserId: 1, box, now: NOW });
+	const row = await knex("proxy_host").where({ id: 5 }).first();
+	assert.equal(row.npmpro_rate_limit_enabled, 1);
+	assert.equal(row.npmpro_rate_limit_rate, 7);
+	assert.deepEqual(JSON.parse(row.npmpro_rate_limit_exclude), ["10.0.0.1", "10.1.0.0/16"]);
+	const location = await knex("npmpro_location").where({ id: 6 }).first();
+	assert.equal(location.npmpro_rate_limit_mode, "own");
+	assert.equal(location.npmpro_rate_limit_rate, 3);
+	const older = hostsData([host(5)], { npmpro_location: [{ id: 6, proxy_host_id: 5, path: "/new" }] });
+	await replaceTypes({ knex, data: older, types: ["proxy_hosts"], adminUserId: 1, box, now: NOW });
+	const plain = await knex("proxy_host").where({ id: 5 }).first();
+	assert.equal(plain.npmpro_rate_limit_enabled, 0);
+	assert.equal(plain.npmpro_rate_limit_rate, 10);
+	assert.equal(plain.npmpro_rate_limit_exclude, "[]");
+	const plainLocation = await knex("npmpro_location").where({ id: 6 }).first();
+	assert.equal(plainLocation.npmpro_rate_limit_mode, "host");
+	await knex.destroy();
 });

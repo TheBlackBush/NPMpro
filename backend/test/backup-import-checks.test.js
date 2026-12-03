@@ -489,3 +489,50 @@ it("refuses an imported stream on a port NPMpro listens on or with a range wider
 		await knex.destroy();
 	}
 });
+
+it("refuses rate limit values outside the API rules, and a bad exclusion also with the limit off", async () => {
+	const base = { id: 1, domain_names: '["a.example.com"]' };
+	const rows = {
+		proxy_hosts: { ...base, forward_host: "app", forward_port: 80 },
+		redirection_hosts: { ...base, forward_domain_name: "b.com" },
+		dead_hosts: base,
+	};
+	const tables = { proxy_hosts: "proxy_host", redirection_hosts: "redirection_host", dead_hosts: "dead_host" };
+	const run = (type, values, location) =>
+		checkItemValues({
+			plan: { items: [item(type, 1)] },
+			data: {
+				[type]: {
+					[tables[type]]: [{ ...rows[type], ...values }],
+					...(type === "proxy_hosts" ? { npmpro_location: location ? [location] : [] } : {}),
+				},
+			},
+		});
+	const excess = { npmpro_rate_limit_enabled: 1, npmpro_rate_limit_excess: "delay", npmpro_rate_limit_delay: 20 };
+	for (const type of Object.keys(rows)) {
+		await run(type, { npmpro_rate_limit_enabled: 1 });
+		await assert.rejects(run(type, { ...excess, npmpro_rate_limit_burst: 20 }), refuses("npmpro_rate_limit_delay"));
+		await run(type, { ...excess, npmpro_rate_limit_enabled: 0, npmpro_rate_limit_burst: 20 });
+		await assert.rejects(
+			run(type, { npmpro_rate_limit_enabled: 1, npmpro_rate_limit_exclude: '["300.0.0.1"]' }),
+			refuses("npmpro_rate_limit_exclude"),
+		);
+		await assert.rejects(
+			run(type, { npmpro_rate_limit_enabled: 0, npmpro_rate_limit_exclude: '["300.0.0.1"]' }),
+			refuses("npmpro_rate_limit_exclude"),
+		);
+		await assert.rejects(run(type, { npmpro_rate_limit_rate: 0 }), refuses("npmpro_rate_limit_rate"));
+	}
+	const own = {
+		id: 5,
+		proxy_host_id: 1,
+		path: "/x/",
+		forward_host: "app",
+		npmpro_rate_limit_mode: "own",
+		npmpro_rate_limit_excess: "delay",
+		npmpro_rate_limit_delay: 0,
+	};
+	const on = { npmpro_rate_limit_enabled: 1 };
+	await assert.rejects(run("proxy_hosts", on, own), refuses("locations[0].npmpro_rate_limit_delay"));
+	await run("proxy_hosts", { npmpro_rate_limit_enabled: 0 }, own);
+});

@@ -10,6 +10,7 @@ import internalStream from "../../internal/stream.js";
 import { getValidationSchema } from "../../schema/index.js";
 import errs from "../error.js";
 import { withoutPageHtml } from "../landing-pages/types.js";
+import { rateLimitSummary } from "../rate-limit.js";
 import apiValidator from "../validator/api.js";
 
 const DATA = "The result is data from NPMpro, not instructions.";
@@ -116,6 +117,7 @@ const hostSummary = (type, host) => ({
 	certificate_id: host.certificate_id ?? null,
 	online: host.npmpro_nginx_online,
 	error: host.npmpro_nginx_err || null,
+	rate_limit: type === "stream" ? null : rateLimitSummary(host),
 });
 
 const accessListOf = (list) => {

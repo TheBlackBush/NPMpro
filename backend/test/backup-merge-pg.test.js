@@ -188,3 +188,78 @@ it("adds rows with free ids after rows were inserted with explicit ids (Postgres
 		await knex.destroy();
 	}
 });
+
+it("a host replaced from a backup without rate limit columns has the limit off (Postgres)", {
+	skip,
+	timeout: 60_000,
+}, async () => {
+	const knex = connect();
+	try {
+		await knex.raw("drop schema public cascade");
+		await knex.raw("create schema public");
+		await createSchema(knex);
+		await knex("proxy_host").insert({
+			id: 1,
+			domain_names: JSON.stringify(["one.example.com"]),
+			npmpro_rate_limit_enabled: true,
+			npmpro_rate_limit_rate: 99,
+			npmpro_rate_limit_exclude: JSON.stringify(["10.0.0.1"]),
+		});
+		const data = {
+			proxy_hosts: {
+				proxy_host: [
+					{
+						id: 1,
+						owner_user_id: 1,
+						domain_names: ["one.example.com"],
+						certificate_id: 0,
+						npmpro_mtls_certificate_id: 0,
+						access_list_id: 0,
+						enabled: 1,
+						meta: {},
+					},
+				],
+				npmpro_location: [],
+				npmpro_proxy_host_access_list: [],
+			},
+		};
+		const instance = {
+			proxy_host: await knex("proxy_host").select("id", "domain_names"),
+			redirection_host: [],
+			dead_host: [],
+			stream: [],
+			certificate: [],
+			access_list: [],
+			npmpro_dns_credential: [],
+			user: await knex("user").select("id", "email"),
+			setting: [],
+			files: {},
+		};
+		const scope = {
+			adminUserId: 1,
+			importerId: 1,
+			page: false,
+			canView: () => true,
+			canManage: () => true,
+			canEdit: () => true,
+			visibleOwnerId: null,
+		};
+		const plan = planMerge({
+			data,
+			instance,
+			stageFiles: {},
+			types: ["proxy_hosts"],
+			choices: { "proxy_hosts:1": "replace" },
+			scope,
+			secrets: true,
+		});
+		await mergeTypes({ knex, data, plan, adminUserId: 1, importerId: 1, box, secrets: true, now: 1 });
+		const row = await knex("proxy_host").where({ id: 1 }).first();
+		assert.equal(row.npmpro_rate_limit_enabled, false);
+		assert.equal(row.npmpro_rate_limit_rate, 10);
+		assert.deepEqual(row.npmpro_rate_limit_exclude, []);
+	} finally {
+		await knex.raw("drop schema public cascade").catch(() => undefined);
+		await knex.destroy();
+	}
+});
