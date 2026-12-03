@@ -180,7 +180,7 @@ describe("presets", () => {
 });
 
 describe("errors", () => {
-	it("checks only the exclusions while off (D24)", () => {
+	it("checks the exclusions while off, not the delay relation to the burst (D24)", () => {
 		const off = rateLimitDefaults({});
 		assert.deepEqual(
 			rateLimitErrors(rules, { ...off, npmproRateLimitExcess: "delay", npmproRateLimitDelay: "0" }),
