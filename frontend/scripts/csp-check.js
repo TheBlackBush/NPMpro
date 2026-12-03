@@ -353,11 +353,10 @@ async function snapshot() {
 // the second try would otherwise find it (a refused duplicate, a second row of the same name)
 async function removeAdded(before) {
 	const added = addedRows(before, await snapshot());
-	for (const path of COLLECTIONS) {
-		for (const id of added[path] ?? []) {
-			// biome-ignore lint/performance/noAwaitInLoops: one request after another
-			await apiOf("DELETE", `${path}/${id}`).catch(() => undefined);
-		}
+	const paths = COLLECTIONS.flatMap((path) => (added[path] ?? []).map((id) => `${path}/${id}`));
+	for (const path of paths) {
+		// biome-ignore lint/performance/noAwaitInLoops: one request after another
+		await apiOf("DELETE", path).catch(() => undefined);
 	}
 }
 
