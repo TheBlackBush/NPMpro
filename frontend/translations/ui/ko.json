@@ -1590,7 +1590,7 @@
 	"rate-limit.location.mode.own": "자체 제한",
 	"rate-limit.location.summary.host": "호스트의 제한",
 	"rate-limit.location.summary.off": "제한 없음",
-	"rate-limit.location.summary.own": "자체: {unit} {rate}",
+	"rate-limit.location.summary.own": "자체: {rate} {unit}",
 	"rate-limit.location.title": "속도 제한",
 	"rate-limit.log-files-off": "제한 줄은 컨테이너 로그에만 기록됩니다(로그 파일 쓰기가 꺼져 있습니다).",
 	"rate-limit.preset": "프리셋",

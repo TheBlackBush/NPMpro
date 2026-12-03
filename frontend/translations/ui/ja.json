@@ -1590,7 +1590,7 @@
 	"rate-limit.location.mode.own": "独自の制限",
 	"rate-limit.location.summary.host": "ホストの制限",
 	"rate-limit.location.summary.off": "制限なし",
-	"rate-limit.location.summary.own": "独自: {unit} {rate}",
+	"rate-limit.location.summary.own": "独自: {rate} {unit}",
 	"rate-limit.location.title": "レート制限",
 	"rate-limit.log-files-off": "制限の行はコンテナのログにのみ出力されます(「ログファイルを書き込む」がオフです)。",
 	"rate-limit.preset": "プリセット",
