@@ -3,7 +3,7 @@
 # Run from the repository root.
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
-cp -r Dockerfile rootfs .github "$dir"/
+cp -R Dockerfile rootfs .github "$dir"/
 cd "$dir" || exit 1
 before="$(sha256sum Dockerfile)"
 : > empty
