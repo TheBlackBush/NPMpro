@@ -70,7 +70,7 @@ function PresetLine() {
 function RateLine() {
 	const { register } = useFormContext();
 	const error = useFieldError(RATE);
-	const label = intl.formatMessage({ id: "rate-limit.rate" });
+	const label = intl.formatMessage({ id: "rate-limit.unit" });
 	return (
 		<SettingLine
 			id={RATE}
