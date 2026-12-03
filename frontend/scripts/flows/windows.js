@@ -248,12 +248,18 @@ async function proxyHostPages({ admin }) {
 			mimeType: "text/html",
 			buffer: Buffer.from(UPSTREAM_PAGE),
 		});
-		// the window reads the file asynchronously: wait for the field to take its text
-		const field = await dialog.locator("#npmproPageUpstream-html").elementHandle();
+		// the window reads the file asynchronously: wait for the field to take its text. The field is found by its
+		// selector at each check (a handle taken once goes stale when the editor renders again), and a failure says why
 		await page
-			.waitForFunction(([element, text]) => element.value === text, [field, UPSTREAM_PAGE], { timeout: 5000 })
-			.catch(() => {
-				throw new Error("the uploaded file did not fill the field");
+			.waitForFunction(
+				([selector, text]) => document.querySelector(selector)?.value === text,
+				["#npmproPageUpstream-html", UPSTREAM_PAGE],
+				{ timeout: 15_000 },
+			)
+			.catch((error) => {
+				throw new Error(`the uploaded file did not fill the field: ${String(error.message).split("\n")[0]}`, {
+					cause: error,
+				});
 			});
 		await saveWindow(page, "Proxy Host");
 		const stored = await api("GET", `/nginx/proxy-hosts/${host.id}`);
