@@ -32,7 +32,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 import { chromium, webkit } from "playwright";
-import { rerunWarning, shotName, shouldRetry } from "./flows/runner.js";
+import { addedRows, rerunWarning, shotName, shouldRetry } from "./flows/runner.js";
 
 const [base = "https://127.0.0.1:81", engine = "chromium", ...only] = process.argv.slice(2);
 const config = JSON.parse(readFileSync(new URL("csp-check.json", import.meta.url), "utf8"));
@@ -322,6 +322,45 @@ async function appLinks(target) {
 	return hrefs.filter((href) => !href.startsWith("/api"));
 }
 
+// the collections an action can add rows to through its windows, children before what they use (a host before its
+// access list or certificate, a Dynamic DNS record before its credential)
+const COLLECTIONS = [
+	"/nginx/ddns-records",
+	"/nginx/proxy-hosts",
+	"/nginx/redirection-hosts",
+	"/nginx/dead-hosts",
+	"/nginx/streams",
+	"/webhooks",
+	"/nginx/access-lists",
+	"/nginx/certificates",
+	"/nginx/dns-credentials",
+	"/api-tokens",
+	"/users",
+];
+
+// the ids of every collection now
+async function snapshot() {
+	const ids = {};
+	for (const path of COLLECTIONS) {
+		// biome-ignore lint/performance/noAwaitInLoops: one request after another
+		const answer = await apiOf("GET", path);
+		ids[path] = answer.ok() ? (await answer.json()).map((row) => row.id) : [];
+	}
+	return ids;
+}
+
+// what an action that failed made through its windows (a user, an access list) is removed by id before it runs again:
+// the second try would otherwise find it (a refused duplicate, a second row of the same name)
+async function removeAdded(before) {
+	const added = addedRows(before, await snapshot());
+	for (const path of COLLECTIONS) {
+		for (const id of added[path] ?? []) {
+			// biome-ignore lint/performance/noAwaitInLoops: one request after another
+			await apiOf("DELETE", `${path}/${id}`).catch(() => undefined);
+		}
+	}
+}
+
 // where an action stopped: its step, the page and a screenshot
 async function describeFailure(page, action, failure, tryNo) {
 	const step = JSON.stringify(action.steps[failure.stepIndex]);
@@ -486,6 +525,7 @@ try {
 
 	for (const action of actions) {
 		let firstFailure = null;
+		const rowsBefore = await snapshot();
 		for (let tryNo = 0; tryNo < 2; tryNo++) {
 			const problemsBefore = problems.length;
 			// biome-ignore lint/performance/noAwaitInLoops: one page, one action after another
@@ -508,6 +548,7 @@ try {
 				break;
 			}
 			firstFailure = failure.error.message.split("\n")[0];
+			await removeAdded(rowsBefore);
 			console.log(`${page.step}: running once more`);
 		}
 	}
