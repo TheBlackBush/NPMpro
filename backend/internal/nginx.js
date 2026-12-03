@@ -6,6 +6,7 @@ import { AUTH_REQUEST_PROVIDERS, ownUpstream, usesProvider } from "../lib/forwar
 import { certificateUnusable } from "../lib/landing-pages/certificate.js";
 import { removePlacePages, writePlacePages } from "../lib/landing-pages/files.js";
 import { pageWiring } from "../lib/landing-pages/wiring.js";
+import { isLocationOff } from "../lib/location-state.js";
 import { beautify } from "../lib/nginx-beautify.js";
 import { quoteLocation, serverNames } from "../lib/nginx-quote.js";
 import { fetchOcsp, staplingFileReady } from "../lib/ocsp-fetch.js";
@@ -307,7 +308,7 @@ const internalNginx = {
 		let renderedLocations = "";
 
 		for (const [idx, location] of (host.locations || []).entries()) {
-			if (location.npmpro_enabled === false) {
+			if (isLocationOff(location)) {
 				continue;
 			}
 
@@ -338,7 +339,7 @@ const internalNginx = {
 		}
 
 		for (const [idx, location] of (host.locations || []).entries()) {
-			if (location.npmpro_enabled === false) {
+			if (isLocationOff(location)) {
 				continue;
 			}
 

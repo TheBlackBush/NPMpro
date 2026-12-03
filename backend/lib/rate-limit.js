@@ -1,6 +1,7 @@
 import { servesAcmeChallengeOnly } from "./acme-challenge.js";
 import errs from "./error.js";
 import { canonicalIpList, isIpOrCidr } from "./ip-entry.js";
+import { isLocationOff } from "./location-state.js";
 
 const UNITS = ["s", "m"];
 const EXCESS = ["nodelay", "delay", "delay_all"];
@@ -45,9 +46,6 @@ const listOf = (value) => {
 };
 // a stored flag is on only as true or 1: a text such as "0" or "false" must never read as on
 const flagOn = (value) => value === true || value === 1;
-// a location is skipped only when its stored flag says off (missing means enabled)
-const isDisabled = (location) =>
-	location.npmpro_enabled !== undefined && location.npmpro_enabled !== null && !flagOn(location.npmpro_enabled);
 const maxDelay = (burst) => (Number.isInteger(burst) ? Math.max(burst - 1, 0) : 0);
 const isInt = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
@@ -119,7 +117,7 @@ const rateLimitProblem = (host) => {
 		};
 	}
 	for (const [index, location] of (host.locations ?? []).entries()) {
-		if (isDisabled(location)) continue;
+		if (isLocationOff(location)) continue;
 		const own = locationLimit(location);
 		if (own.mode === "own" && !delayOk(own)) {
 			return {
@@ -178,7 +176,7 @@ const renderRateLimit = (hostType, host) => {
 	});
 	const zoneLines = [`limit_req_zone $${name} zone=${name}:${ZONE_SIZE} rate=${limit.rate}r/${limit.unit};`];
 	for (const [index, location] of (host.locations ?? []).entries()) {
-		if (isDisabled(location)) continue;
+		if (isLocationOff(location)) continue;
 		const own = locationLimit(location);
 		if (!LOCATION_MODES.includes(own.mode)) throw new Error(`Rate limit ${name}: unknown location mode`);
 		if (own.mode === "own") {
