@@ -32,6 +32,16 @@ const {
 		enabled: true,
 		hstsEnabled: false,
 		hstsSubdomains: false,
+		npmproRateLimitEnabled: false,
+		npmproRateLimitRate: 10,
+		npmproRateLimitUnit: "s",
+		npmproRateLimitBurst: 20,
+		npmproRateLimitExcess: "nodelay",
+		npmproRateLimitDelay: 0,
+		npmproRateLimitStatus: 429,
+		npmproRateLimitDryRun: false,
+		npmproRateLimitExclude: [],
+		npmproRateLimitPrivate: false,
 	}),
 });
 

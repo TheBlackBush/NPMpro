@@ -2,11 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getEnvironment, getRuntimeSettings, updateRuntimeSettings } from "src/api/backend";
 import { isEmptyPayload } from "src/modules/RuntimeSettings";
 
-const useRuntimeSettings = (group) =>
+// enabled false: the read does not run (a window that shows a note to administrators only)
+const useRuntimeSettings = (group, { enabled = true } = {}) =>
 	useQuery({
 		queryKey: ["runtime-settings", group],
 		queryFn: () => getRuntimeSettings(group),
 		staleTime: 60 * 1000,
+		enabled,
 	});
 
 /**

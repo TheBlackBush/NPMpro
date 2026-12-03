@@ -18,6 +18,7 @@ import {
 	isProxyTlsPossible,
 	REDIRECTION_HOST_TABS,
 	redirectionHostDefaults,
+	redirectionHostPayload,
 	redirectionHostValidate,
 	requestValues,
 	STREAM_TABS,
@@ -30,6 +31,7 @@ import {
 	windowTitleId,
 } from "./HostForms.js";
 import { tabOfPath } from "./ModalTabs.js";
+import { RATE_LIMIT_FIELDS } from "./RateLimit.js";
 import { LB_FIELDS, newServer } from "./UpstreamServers.js";
 import { createValidations } from "./ValidationRules.js";
 
@@ -218,6 +220,7 @@ it("starts every window with complete values in the window's order", () => {
 		"npmproDnsProvider",
 		"npmproDnsCredentialId",
 		"npmproPropagationSeconds",
+		...RATE_LIMIT_FIELDS,
 		"advancedConfig",
 		"npmproDirectory",
 		"npmproTags",
@@ -692,4 +695,72 @@ it("stream: the server rules (duplicate, $server_port, an empty port counts as n
 	const variable = { ...filled, forwardingPort: "$server_port" };
 	assert.equal(validate(variable).npmproServers[0].host, rules.message("error.upstream.server-port-variable"));
 	assert.equal(validate({ ...variable, npmproServers: [], npmproLbMethod: "round_robin" }).npmproServers, undefined);
+});
+
+const storedLimit = {
+	npmproRateLimitEnabled: true,
+	npmproRateLimitRate: 5,
+	npmproRateLimitUnit: "m",
+	npmproRateLimitBurst: 12,
+	npmproRateLimitExcess: "delay",
+	npmproRateLimitDelay: 4,
+	npmproRateLimitStatus: 503,
+	npmproRateLimitDryRun: true,
+	npmproRateLimitExclude: ["10.0.0.0/8", "192.0.2.1"],
+	npmproRateLimitPrivate: true,
+};
+const limitValues = {
+	npmproRateLimitEnabled: true,
+	npmproRateLimitRate: "5",
+	npmproRateLimitUnit: "m",
+	npmproRateLimitBurst: "12",
+	npmproRateLimitExcess: "delay",
+	npmproRateLimitDelay: "4",
+	npmproRateLimitStatus: "503",
+	npmproRateLimitDryRun: true,
+	npmproRateLimitExclude: "10.0.0.0/8\n192.0.2.1",
+	npmproRateLimitPrivate: true,
+};
+const limitPayload = {
+	...storedLimit,
+	npmproRateLimitExclude: ["10.0.0.0/8", "192.0.2.1"],
+};
+
+it("starts the redirection and 404 windows with the stored rate limit as form text, a clone by a non-admin too", () => {
+	for (const defaults of [redirectionHostDefaults, deadHostDefaults]) {
+		const values = defaults({ ...newRedirection, ...storedLimit });
+		for (const [key, value] of Object.entries(limitValues)) assert.deepEqual(values[key], value, key);
+		const clone = defaults({ ...newRedirection, ...storedLimit }, { isClone: true, isAdmin: false });
+		for (const [key, value] of Object.entries(limitValues)) assert.deepEqual(clone[key], value, key);
+		assert.equal(defaults(newRedirection).npmproRateLimitEnabled, false);
+	}
+});
+
+it("puts the rate limit fields first on the Advanced tab of the redirection and 404 windows", () => {
+	for (const tabs of [REDIRECTION_HOST_TABS, DEAD_HOST_TABS]) {
+		assert.deepEqual(tabs.at(-1).fields, [...RATE_LIMIT_FIELDS, "advancedConfig"]);
+		assert.equal(tabOfPath(tabs, "npmproRateLimitDelay"), "advanced");
+	}
+});
+
+it("sends the API values of the rate limit from the redirection and 404 windows", () => {
+	const redirection = redirectionHostPayload({ ...redirectionHostDefaults(newRedirection), ...limitValues });
+	const dead = deadHostPayload({ ...deadHostDefaults(newRedirection), ...limitValues });
+	for (const payload of [redirection, dead]) {
+		for (const [key, value] of Object.entries(limitPayload)) assert.deepEqual(payload[key], value, key);
+		assert.equal("npmproReuseKey" in payload, false);
+	}
+});
+
+it("refuses a bad delay of the redirection and 404 windows only while the limit is on", () => {
+	for (const [validate, defaults] of [
+		[redirectionHostValidate, redirectionHostDefaults],
+		[deadHostValidate, deadHostDefaults],
+	]) {
+		const bad = { ...defaults({ ...newRedirection, forwardDomainName: "a.example.com" }), ...limitValues };
+		bad.npmproRateLimitDelay = "99";
+		const on = validate(rules)(bad);
+		assert.ok(on.npmproRateLimitDelay, "on");
+		assert.equal(validate(rules)({ ...bad, npmproRateLimitEnabled: false }).npmproRateLimitDelay, undefined);
+	}
 });

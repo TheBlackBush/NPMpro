@@ -18,6 +18,7 @@ import {
 import { tagsError } from "./HostTags.js";
 import { htmlName, PLACE_FIELDS, placeDefaults, placeErrors, placePayload } from "./LandingPageForms.js";
 import { hasOwnUpstream } from "./ProxyOptions.js";
+import { RATE_LIMIT_FIELDS, rateLimitDefaults, rateLimitErrors, rateLimitPayload } from "./RateLimit.js";
 import { clonedServers, LB_FIELDS, lbDefaults, lbPayload, serverErrors } from "./UpstreamServers.js";
 
 // the backend's rules (schema/components/proxy-host-object.json, lib/host-config-guard.js)
@@ -270,6 +271,7 @@ export function proxyHostDefaults(data, { isClone = false, isAdmin = false } = {
 		hstsEnabled: data.hstsEnabled,
 		hstsSubdomains: data.hstsSubdomains,
 		...CERTIFICATE_REQUEST_DEFAULTS,
+		...rateLimitDefaults(data),
 		advancedConfig: dropConfig ? "" : data.advancedConfig,
 		npmproDirectory: data.npmproDirectory,
 		npmproTags: data.npmproTags ?? [],
@@ -315,7 +317,7 @@ export const PROXY_HOST_TABS = Object.freeze([
 		labelId: "landing-pages.tab",
 		fields: ["npmproMaintenance", ...PLACE_FIELDS.proxyHost.flatMap(({ name }) => [name, htmlName(name)])],
 	},
-	advancedTab("advancedConfig", "npmproLocationConfig"),
+	advancedTab(...RATE_LIMIT_FIELDS, "advancedConfig", "npmproLocationConfig"),
 ]);
 
 /**
@@ -342,6 +344,7 @@ export const proxyHostValidate = (rules, { savedLocations = [] } = {}) =>
 			}
 			Object.assign(errors, serverErrors(rules, values));
 			Object.assign(errors, placeErrors(rules, "proxyHost", values));
+			Object.assign(errors, rateLimitErrors(rules, values));
 			const rows = locationErrors(rules, values.locations, savedLocations);
 			return rows ? mergeErrors(errors, { locations: rows }) : errors;
 		},
@@ -359,6 +362,7 @@ export const proxyHostPayload = (values) => ({
 	npmproAccessListIds: values.npmproAccessListType === "public" ? [] : values.npmproAccessListIds,
 	forwardPort: Number(values.forwardPort) || 0,
 	...lbPayload(values),
+	...rateLimitPayload(values),
 	locations: values.locations.map((location) => ({
 		...location,
 		forwardPort: Number(location.forwardPort) || 0,
