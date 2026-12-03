@@ -260,6 +260,7 @@ it("a host replaced from a backup without rate limit columns has the limit off (
 		assert.deepEqual(row.npmpro_rate_limit_exclude, []);
 	} finally {
 		await knex.raw("drop schema public cascade").catch(() => undefined);
+		await knex.raw("create schema public").catch(() => undefined);
 		await knex.destroy();
 	}
 });
