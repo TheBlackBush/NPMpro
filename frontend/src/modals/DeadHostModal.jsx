@@ -8,6 +8,7 @@ import {
 	NginxConfigField,
 	PageChoiceField,
 	PageLines,
+	RateLimitFields,
 	ReadOnlyFields,
 	SSLCertificateField,
 	SSLOptionsFields,
@@ -30,11 +31,14 @@ import { validations } from "src/modules/Validations";
 import { createHostEditorModal } from "./HostEditorModal";
 
 function DeadHostFields({ isAdmin, hostId }) {
-	const [certificateId, npmproDnsChallenge, advancedConfig] = useWatch({
-		name: ["certificateId", "npmproDnsChallenge", "advancedConfig"],
+	const [certificateId, npmproDnsChallenge, advancedConfig, rateLimitEnabled] = useWatch({
+		name: ["certificateId", "npmproDnsChallenge", "advancedConfig", "npmproRateLimitEnabled"],
 	});
 	return (
-		<ModalTabs tabs={DEAD_HOST_TABS} markers={{ advanced: advancedConfig?.trim() ? "*" : null }}>
+		<ModalTabs
+			tabs={DEAD_HOST_TABS}
+			markers={{ advanced: advancedConfig?.trim() || rateLimitEnabled ? "*" : null }}
+		>
 			<TabPane id="details" selfReadOnly>
 				<ReadOnlyFields>
 					<DomainNamesField {...domainNamesOptions({ certificateId, npmproDnsChallenge })} />
@@ -77,6 +81,9 @@ function DeadHostFields({ isAdmin, hostId }) {
 			</TabPane>
 			{/* the config fields are read-only in a View window themselves, so they can still be focused and scrolled */}
 			<TabPane id="advanced" selfReadOnly>
+				<ReadOnlyFields>
+					<RateLimitFields isAdmin={isAdmin} />
+				</ReadOnlyFields>
 				<NginxConfigField label="nginx-config.server.label" hint="nginx-config.server.hint" />
 			</TabPane>
 		</ModalTabs>

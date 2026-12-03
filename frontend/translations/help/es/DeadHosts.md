@@ -27,3 +27,15 @@ NPMpro comprueba los nombres del host en segundo plano tras un guardado cuando e
 Un nombre cubierto por un comodín (por ejemplo `*.example.com`) puede usar el comodín o tener su propio registro. En un host nuevo elige **Usar el comodín** (el valor por defecto: no se crea nada) o **Registro propio**. En un host guardado, **Convertir en registro propio** crea al guardar el registro propio del nombre; el comodín se mantiene. **Convertir en comodín** elimina al guardar el registro propio que creó NPMpro, de modo que el comodín vuelve a responder; un registro adoptado nunca se elimina, así que no tiene Convertir en comodín. Cuando un nombre ya tiene otro registro, **Convertir en registro propio** lo asume en el mismo guardado y escribe la dirección de este servidor. Cuando el nombre tiene varios valores o un CNAME, elimínalos primero en el proveedor. **Deshacer** revierte una conversión antes de guardar.
 
 No cambia nada en el proveedor a menos que se marque un nombre.
+
+### Límite de tasa
+
+En la pestaña **Avanzado**. **Limitar las solicitudes por IP de cliente** da a cada IP de cliente su propio límite, y las solicitudes por encima reciben un error. Está desactivado hasta que lo active.
+
+- **Tasa** y **Ráfaga**: cuántas solicitudes por segundo o por minuto puede enviar un cliente y cuántas adicionales puede enviar de golpe. **Preajuste** rellena valores habituales.
+- **Solicitudes en exceso**: **Atender de inmediato**, **Retrasar todas** (frena cada solicitud por encima de la tasa hasta la tasa) o **Retardo después de** (las primeras N solicitudes por encima de la tasa se atienden de inmediato y las siguientes se frenan; N es el número del retardo, de 1 a la ráfaga menos 1). Las solicitudes más allá de la ráfaga se rechazan.
+- **Estado**: las solicitudes rechazadas reciben 429 Too Many Requests o 503 Service Unavailable.
+- Las **Exclusiones** nunca se limitan; las direcciones privadas solo si marca **Limitar también las direcciones privadas**.
+- **Solo contar y registrar** cuenta y registra pero no rechaza nada, y nunca provoca un bloqueo de CrowdSec.
+
+Detrás de otro proxy, configure primero las **IP de proxy de confianza** (Ajustes, Red), o todos los visitantes comparten la dirección del proxy. Más en la wiki: Host options y CrowdSec.

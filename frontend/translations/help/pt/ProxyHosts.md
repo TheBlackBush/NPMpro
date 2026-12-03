@@ -76,4 +76,21 @@ Cada servidor usa o esquema e o caminho do host. Não é possível adicionar ser
 
 Configuração nginx personalizada para o host inteiro (bloco server) e para a location principal `location /`. Só os administradores a podem alterar.
 
-Mais na wiki: Host options.
+### Limite de taxa
+
+No separador **Avançado**. **Limitar os pedidos por IP do cliente** dá a cada IP de cliente o seu próprio limite, e os pedidos acima recebem um erro. O limite está desativado até o ativar.
+
+- **Predefinição**: Estrito, Normal, Flexível ou API preenchem a taxa, a rajada e o tratamento dos pedidos em excesso. Alterar um valor à mão passa a predefinição para Personalizado.
+- **Taxa**: quantos pedidos por segundo ou por minuto um cliente pode enviar.
+- **Rajada**: pedidos extra acima da taxa que um cliente pode enviar de uma vez (de 0 a 10000). Os pedidos além da rajada são recusados.
+- **Pedidos em excesso**: o que acontece aos pedidos dentro da rajada. **Servir de imediato** serve-os logo. **Atrasar todos** abranda cada pedido acima da taxa até à taxa. **Atraso após** serve de imediato os primeiros N pedidos acima da taxa e abranda os seguintes; N é o número do atraso, de 1 até à rajada menos 1.
+- **Estado**: os pedidos recusados recebem 429 Too Many Requests ou 503 Service Unavailable. Com 503 os visitantes veem a página de erro do upstream do anfitrião quando existe uma.
+- **Exclusões**: endereços IP ou intervalos CIDR (um por linha, no máximo 100) que nunca são limitados.
+- **Limitar também os endereços privados**: desativado por predefinição, por isso os endereços privados e locais nunca são limitados, tal como as regras por país.
+- **Apenas contar e registar** (simulação): conta e regista mas não recusa nada, para experimentar primeiro um limite. As linhas de simulação nunca provocam um banimento do CrowdSec.
+
+Atrás de outro proxy, defina primeiro os **IPs de proxy de confiança** (Definições, Rede). Caso contrário todos os visitantes partilham o endereço do proxy e um só limite atinge todos.
+
+Cada localização personalizada tem uma escolha **Limite**: **Limite do anfitrião**, **Limite próprio** (a sua própria taxa, rajada e o resto) ou **Sem limite**. Ative primeiro o limite do anfitrião para definir o de uma localização.
+
+O CrowdSec pode banir clientes que atingem um limite repetidamente (cenário nginx-req-limit-exceeded): adicione o registo de erros do nginx à sua acquisition. Mais na wiki: Host options e CrowdSec.

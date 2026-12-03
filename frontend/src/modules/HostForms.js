@@ -4,12 +4,13 @@
  * request a save sends. Pure, so node --test checks them without a DOM.
  */
 import { dnsChallengeRules } from "./CertificateForms.js";
-import { fieldsValidate } from "./HookForm.js";
+import { fieldsValidate, mergeErrors } from "./HookForm.js";
 import { wantedFromForm } from "./HostDnsRecords.js";
 import { DNS_TAB } from "./HostDnsTab.js";
 import { tagsError } from "./HostTags.js";
 import { placeDefaults, placeErrors, placePayload } from "./LandingPageForms.js";
 import { ACCESS_LISTS, CERTIFICATES, hasPermission, VIEW } from "./Permissions.js";
+import { RATE_LIMIT_FIELDS, rateLimitDefaults, rateLimitErrors, rateLimitPayload } from "./RateLimit.js";
 import { clonedServers, LB_FIELDS, lbDefaults, lbPayload, serverErrors } from "./UpstreamServers.js";
 import { HOST_PATTERN } from "./ValidationRules.js";
 
@@ -300,6 +301,7 @@ export const redirectionHostDefaults = (data, options) =>
 			hstsEnabled: data.hstsEnabled,
 			hstsSubdomains: data.hstsSubdomains,
 			...CERTIFICATE_REQUEST_DEFAULTS,
+			...rateLimitDefaults(data),
 			advancedConfig: data.advancedConfig,
 			npmproDirectory: data.npmproDirectory,
 			npmproTags: data.npmproTags ?? [],
@@ -328,20 +330,32 @@ export const REDIRECTION_HOST_TABS = Object.freeze([
 	},
 	DNS_TAB,
 	{ id: "tls", labelId: "column.ssl", fields: TLS_TAB_FIELDS },
-	advancedTab("advancedConfig"),
+	advancedTab(...RATE_LIMIT_FIELDS, "advancedConfig"),
 ]);
 
 /**
  * Redirection host: the domain names, the forward domain (required, at most 253, the backend's host rule), the TLS tab
  */
 export const redirectionHostValidate = (rules) =>
-	fieldsValidate((values) => ({
-		domainNames: domainNamesRule(rules, domainNamesOptions(values)),
-		npmproDescription: rules.validateString(0, 255),
-		npmproTags: (value) => tagsError(rules, value),
-		forwardDomainName: (value) => forwardHostError(rules, value),
-		...tlsRules(rules, values),
-	}));
+	fieldsValidate(
+		(values) => ({
+			domainNames: domainNamesRule(rules, domainNamesOptions(values)),
+			npmproDescription: rules.validateString(0, 255),
+			npmproTags: (value) => tagsError(rules, value),
+			forwardDomainName: (value) => forwardHostError(rules, value),
+			...tlsRules(rules, values),
+		}),
+		(values) => rateLimitErrors(rules, values),
+	);
+
+/**
+ * The request of a redirection host: the request fields only for a requested certificate, the rate limit as the API
+ * takes it
+ *
+ * @param   {Object} values
+ * @returns {Object}
+ */
+export const redirectionHostPayload = (values) => ({ ...requestValues(values), ...rateLimitPayload(values) });
 
 /**
  * The starting values of a 404 host; a clone's as cloneValues makes them
@@ -365,6 +379,7 @@ export const deadHostDefaults = (data, options) =>
 			hstsEnabled: data.hstsEnabled,
 			hstsSubdomains: data.hstsSubdomains,
 			...CERTIFICATE_REQUEST_DEFAULTS,
+			...rateLimitDefaults(data),
 			advancedConfig: data.advancedConfig,
 			npmproDirectory: data.npmproDirectory,
 			npmproTags: data.npmproTags ?? [],
@@ -385,7 +400,7 @@ export const DEAD_HOST_TABS = Object.freeze([
 	},
 	DNS_TAB,
 	{ id: "tls", labelId: "column.ssl", fields: TLS_TAB_FIELDS },
-	advancedTab("advancedConfig"),
+	advancedTab(...RATE_LIMIT_FIELDS, "advancedConfig"),
 ]);
 
 /**
@@ -399,16 +414,19 @@ export const deadHostValidate = (rules) =>
 			npmproTags: (value) => tagsError(rules, value),
 			...tlsRules(rules, values),
 		}),
-		(values) => placeErrors(rules, "deadHost", values),
+		(values) => mergeErrors(placeErrors(rules, "deadHost", values), rateLimitErrors(rules, values)),
 	);
 
 /**
- * The request of a 404 host: its page html only for a custom page
+ * The request of a 404 host: its page html only for a custom page, the rate limit as the API takes it
  *
  * @param   {Object} values
  * @returns {Object}
  */
-export const deadHostPayload = (values) => placePayload("deadHost", requestValues(values));
+export const deadHostPayload = (values) => ({
+	...placePayload("deadHost", requestValues(values)),
+	...rateLimitPayload(values),
+});
 
 // the balancing fields of a stream; a clone by a non-admin drops the servers only an admin may keep
 const clonedStreamLb = (data, dropAdminOnly) => {

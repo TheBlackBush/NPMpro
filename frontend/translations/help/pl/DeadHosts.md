@@ -24,3 +24,15 @@ NPMpro sprawdza nazwy hosta w tle po zapisie, gdy host jest nowy, jego nazwy si�
 Nazwa objęta symbolem wieloznacznym (na przykład `*.example.com`) może z niego korzystać albo dostać własny rekord. W nowym hoście wybierz **Użyj symbolu wieloznacznego** (domyślnie: nic nie jest tworzone) lub **Własny rekord**. W zapisanym hoście **Zamień na własny rekord** tworzy przy zapisie własny rekord nazwy; symbol wieloznaczny pozostaje. **Zamień na symbol wieloznaczny** usuwa przy zapisie własny rekord utworzony przez NPMpro, więc symbol wieloznaczny znów odpowiada; przejęty rekord nigdy nie jest usuwany, więc nie ma dla niego Zamień na symbol wieloznaczny. Gdy nazwa ma już inny rekord, **Zamień na własny rekord** przejmuje go w tym samym zapisie i wpisuje adres tego serwera. Gdy nazwa ma kilka wartości lub CNAME, najpierw usuń je u dostawcy. **Cofnij** wycofuje zamianę przed zapisem.
 
 U dostawcy nic się nie zmienia, dopóki nie zaznaczysz żadnej nazwy.
+
+### Limit żądań
+
+Na karcie **Zaawansowane**. **Ogranicz żądania na adres IP klienta** daje każdemu adresowi IP klienta własny limit, a żądania ponad niego dostają błąd. Jest wyłączony, dopóki go nie włączysz.
+
+- **Tempo** i **Burst**: ile żądań na sekundę lub na minutę może wysłać klient i ile dodatkowych naraz. **Ustawienie** wypełnia typowe wartości.
+- **Nadmiarowe żądania**: **Obsłuż od razu**, **Opóźnij wszystkie** (spowalnia każde żądanie ponad tempo do tempa) lub **Opóźnienie po** (pierwsze N żądań ponad tempo jest obsługiwane od razu, kolejne są spowalniane; N to liczba opóźnienia, od 1 do burst minus 1). Żądania ponad burst są odrzucane.
+- **Status**: odrzucone żądania dostają 429 Too Many Requests lub 503 Service Unavailable.
+- **Wyjątki** nigdy nie są ograniczane; adresy prywatne tylko po zaznaczeniu **Ograniczaj także adresy prywatne**.
+- **Tylko zliczaj i zapisuj** zlicza i zapisuje, ale niczego nie odrzuca i nigdy nie prowadzi do blokady CrowdSec.
+
+Za innym proxy najpierw ustaw **Zaufane adresy IP proxy** (Ustawienia, Sieć), inaczej wszyscy odwiedzający dzielą adres proxy. Więcej w wiki: Host options i CrowdSec.

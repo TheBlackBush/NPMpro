@@ -45,4 +45,14 @@ Todas las opciones TLS están desactivadas por defecto.
 
 Configuración de nginx propia añadida dentro del bloque server del host. Solo los administradores pueden cambiarla; los demás usuarios la ven en solo lectura.
 
-Más en la wiki: Host options.
+### Límite de tasa
+
+En la pestaña **Avanzado**. **Limitar las solicitudes por IP de cliente** da a cada IP de cliente su propio límite, y las solicitudes por encima reciben un error. Está desactivado hasta que lo active.
+
+- **Tasa** y **Ráfaga**: cuántas solicitudes por segundo o por minuto puede enviar un cliente y cuántas adicionales puede enviar de golpe. **Preajuste** rellena valores habituales.
+- **Solicitudes en exceso**: **Atender de inmediato**, **Retrasar todas** (frena cada solicitud por encima de la tasa hasta la tasa) o **Retardo después de** (las primeras N solicitudes por encima de la tasa se atienden de inmediato y las siguientes se frenan; N es el número del retardo, de 1 a la ráfaga menos 1). Las solicitudes más allá de la ráfaga se rechazan.
+- **Estado**: las solicitudes rechazadas reciben 429 Too Many Requests o 503 Service Unavailable.
+- Las **Exclusiones** nunca se limitan; las direcciones privadas solo si marca **Limitar también las direcciones privadas**.
+- **Solo contar y registrar** cuenta y registra pero no rechaza nada, y nunca provoca un bloqueo de CrowdSec.
+
+Detrás de otro proxy, configure primero las **IP de proxy de confianza** (Ajustes, Red), o todos los visitantes comparten la dirección del proxy. Más en la wiki: Host options y CrowdSec.

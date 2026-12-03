@@ -151,6 +151,8 @@ function HostEditor({ config, id, isClone, isAdmin, data, save, remove, dirtyRef
 				if (saved.certificateId !== undefined) methods.setValue("certificateId", saved.certificateId);
 				resetToSaved();
 			}
+			// an API refusal (a rate limit field too) shows in this banner as it is: the window's rules equal the server's,
+			// so a refusal that passed them is not one the user can fix in one field
 			setErrorMsg(<ApiErrorContent error={err} />);
 		}
 	};

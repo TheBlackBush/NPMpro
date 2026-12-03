@@ -24,3 +24,15 @@ NPMpro vérifie les noms de l'hôte en arrière-plan après une sauvegarde lorsq
 Un nom couvert par un joker (wildcard, par exemple `*.example.com`) peut utiliser le joker ou avoir son propre enregistrement. Dans un nouvel hôte, choisissez **Utiliser le joker** (par défaut : rien n'est créé) ou **Enregistrement propre**. Dans un hôte enregistré, **Convertir en enregistrement propre** crée l'enregistrement propre du nom à la sauvegarde ; le joker reste en place. **Convertir en joker** supprime à la sauvegarde l'enregistrement propre créé par NPMpro, de sorte que le joker répond de nouveau; un enregistrement repris n'est jamais supprimé, il n'a donc pas de Convertir en joker. Lorsqu'un nom porte déjà un autre enregistrement, **Convertir en enregistrement propre** le reprend lors de la même sauvegarde et y écrit l'adresse de ce serveur. Lorsque le nom porte plusieurs valeurs ou un CNAME, supprimez-les d'abord chez le fournisseur. **Annuler** reprend une conversion avant la sauvegarde.
 
 Rien ne change chez le fournisseur tant qu'aucun nom n'est coché.
+
+### Limite de débit
+
+Dans l'onglet **Avancé**. **Limiter les requêtes par IP cliente** donne à chaque IP cliente sa propre limite, et les requêtes au-delà reçoivent une erreur. Elle est désactivée tant que vous ne l'activez pas.
+
+- **Débit** et **Rafale** : combien de requêtes par seconde ou par minute un client peut envoyer, et combien de requêtes en plus il peut envoyer d'un coup. **Préréglage** renseigne des valeurs courantes.
+- **Requêtes en excès** : **Servir tout de suite**, **Tout retarder** (ralentit chaque requête au-dessus du débit jusqu'au débit) ou **Délai après** (les N premières requêtes au-dessus du débit sont servies tout de suite, les suivantes ralenties ; N est le nombre du délai, de 1 à la rafale moins 1). Les requêtes au-delà de la rafale sont refusées.
+- **Statut** : les requêtes refusées reçoivent 429 Too Many Requests ou 503 Service Unavailable.
+- Les **Exclusions** ne sont jamais limitées ; les adresses privées ne le sont que si vous cochez **Limiter aussi les adresses privées**.
+- **Compter et journaliser seulement** compte et journalise mais ne refuse rien, et ne mène jamais à un bannissement CrowdSec.
+
+Derrière un autre proxy, définissez d'abord les **IP de proxy de confiance** (Paramètres, Réseau), sinon tous les visiteurs partagent l'adresse du proxy. Plus dans le wiki : Host options et CrowdSec.
