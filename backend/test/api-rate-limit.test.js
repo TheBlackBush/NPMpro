@@ -51,8 +51,8 @@ const location = (extra = {}) => ({
 });
 const refused = async (promise, key) => {
 	const res = await promise;
-	assert.equal(res.status, 400, res.text);
-	if (key) assert.equal(res.body.error.message_i18n, key, res.text);
+	const wrong = res.status !== 400 || (key && res.body.error.message_i18n !== key);
+	if (wrong) throw new Error(`expected a 400 ${key ?? ""}, got ${res.status} ${res.text}`);
 	return res;
 };
 
@@ -128,24 +128,91 @@ it("an update that leaves the fields out keeps them, and the locations keep thei
 	assert.equal(kept.body.npmpro_rate_limit_enabled, true);
 });
 
-it("refuses values outside the schema", async () => {
+it("refuses values outside the schema and names the property that failed", async () => {
 	const bad = [
-		{ npmpro_rate_limit_rate: 0 },
-		{ npmpro_rate_limit_rate: 10001 },
-		{ npmpro_rate_limit_rate: 1.5 },
-		{ npmpro_rate_limit_unit: "h" },
-		{ npmpro_rate_limit_burst: 10001 },
-		{ npmpro_rate_limit_excess: "x" },
-		{ npmpro_rate_limit_status: 404 },
-		{ npmpro_rate_limit_exclude: Array.from({ length: 101 }, (_unused, i) => `10.0.${Math.floor(i / 200)}.${i}`) },
-		{ npmpro_rate_limit_exclude: ["1".repeat(44)] },
-		{ npmpro_rate_limit_exclude: ["10.0.0.1 1"] },
-		{ locations: [location({ npmpro_rate_limit_mode: "other" })] },
-		{ locations: [location({ npmpro_rate_limit_unknown: 1 })] },
+		[{ npmpro_rate_limit_rate: 0 }, "data/npmpro_rate_limit_rate "],
+		[{ npmpro_rate_limit_rate: 10001 }, "data/npmpro_rate_limit_rate "],
+		[{ npmpro_rate_limit_rate: 1.5 }, "data/npmpro_rate_limit_rate "],
+		[{ npmpro_rate_limit_unit: "h" }, "data/npmpro_rate_limit_unit "],
+		[{ npmpro_rate_limit_burst: 10001 }, "data/npmpro_rate_limit_burst "],
+		[{ npmpro_rate_limit_excess: "x" }, "data/npmpro_rate_limit_excess "],
+		[{ npmpro_rate_limit_status: 404 }, "data/npmpro_rate_limit_status "],
+		[
+			{
+				npmpro_rate_limit_exclude: Array.from(
+					{ length: 101 },
+					(_unused, i) => `10.0.${Math.floor(i / 200)}.${i}`,
+				),
+			},
+			"data/npmpro_rate_limit_exclude ",
+		],
+		[{ npmpro_rate_limit_exclude: ["1".repeat(44)] }, "data/npmpro_rate_limit_exclude/0 "],
+		[{ npmpro_rate_limit_exclude: ["10.0.0.1 1"] }, "data/npmpro_rate_limit_exclude/0 "],
+		[{ locations: [location({ npmpro_rate_limit_mode: "other" })] }, "data/locations/0/npmpro_rate_limit_mode "],
+		[{ locations: [location({ npmpro_rate_limit_unknown: 1 })] }, "data/locations/0 must NOT have additional"],
 	];
-	for (const extra of bad) await refused(post("proxy", extra));
-	await refused(post("redirection", { npmpro_rate_limit_rate: 0 }));
-	await refused(post("dead", { npmpro_rate_limit_status: 404 }));
+	for (const [extra, field] of bad) {
+		const res = await refused(post("proxy", extra));
+		assert.ok(
+			res.body.error.message.startsWith(field),
+			`${JSON.stringify(extra).slice(0, 60)}: ${res.body.error.message}`,
+		);
+	}
+	for (const [type, extra, field] of [
+		["redirection", { npmpro_rate_limit_rate: 0 }, "data/npmpro_rate_limit_rate "],
+		["dead", { npmpro_rate_limit_status: 404 }, "data/npmpro_rate_limit_status "],
+	]) {
+		const res = await refused(post(type, extra));
+		assert.ok(res.body.error.message.startsWith(field), res.body.error.message);
+	}
+});
+
+it("keeps the fields of a 404 host on an update that leaves them out", async () => {
+	const host = await make("dead", {
+		npmpro_rate_limit_enabled: true,
+		npmpro_rate_limit_rate: 4,
+		npmpro_rate_limit_status: 503,
+	});
+	const res = await ctx.admin.put(`${TYPES.dead[0]}/${host.id}`, { npmpro_description: "d" });
+	assert.equal(res.status, 200, res.text);
+	assert.equal(res.body.npmpro_rate_limit_enabled, true);
+	assert.equal(res.body.npmpro_rate_limit_rate, 4);
+	assert.equal(res.body.npmpro_rate_limit_status, 503);
+});
+
+it("saves a disabled location with bad own values, and refuses the same location once enabled", async () => {
+	const badOwn = { npmpro_rate_limit_mode: "own", npmpro_rate_limit_excess: "delay", npmpro_rate_limit_delay: 0 };
+	const host = await make("proxy", {
+		npmpro_rate_limit_enabled: true,
+		locations: [location({ ...badOwn, npmpro_enabled: false })],
+	});
+	assert.equal(host.locations[0].npmpro_rate_limit_excess, "delay");
+	const res = await ctx.admin.put(`${TYPES.proxy[0]}/${host.id}`, {
+		locations: [location({ ...badOwn, npmpro_enabled: true })],
+	});
+	assert.equal(res.status, 400, res.text);
+	assert.equal(res.body.error.message_i18n, "error.rate-limit.location-delay");
+});
+
+it("refuses a location delay on update", async () => {
+	const host = await make("proxy", { npmpro_rate_limit_enabled: true, locations: [location()] });
+	const res = await ctx.admin.put(`${TYPES.proxy[0]}/${host.id}`, {
+		locations: [
+			location({ npmpro_rate_limit_mode: "own", npmpro_rate_limit_excess: "delay", npmpro_rate_limit_delay: 0 }),
+		],
+	});
+	assert.equal(res.status, 400, res.text);
+	assert.equal(res.body.error.message_i18n, "error.rate-limit.location-delay");
+});
+
+it("stores and returns a location with mode off", async () => {
+	const host = await make("proxy", {
+		npmpro_rate_limit_enabled: true,
+		locations: [location({ npmpro_rate_limit_mode: "off" })],
+	});
+	assert.equal(host.locations[0].npmpro_rate_limit_mode, "off");
+	const again = await ctx.admin.get(`${TYPES.proxy[0]}/${host.id}`);
+	assert.equal(again.body.locations[0].npmpro_rate_limit_mode, "off");
 });
 
 it("refuses a bad exclusion or delay with its message key", async () => {
