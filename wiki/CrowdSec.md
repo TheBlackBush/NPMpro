@@ -498,7 +498,7 @@ For hosts used by apps, turn on Disable Crowdsec Appsec (this also turns off bot
 
 ## Rate limiting
 
-Set a rate limit on the host (proxy host, redirection host or 404 host, see [Rate limiting per host](Host-options#rate-limiting)). nginx writes a `limiting requests, excess` line to the error log for every refused request, and the scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection bans a client after 6 refused requests within a minute. Those lines go only to the error log, so add it to the first part of the acquisition file:
+Set a rate limit on the host (proxy host, redirection host or 404 host, see [Rate limiting per host](Host-options#rate-limiting)). nginx writes a `limiting requests, excess` line to the error log for every refused request, and the scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection bans a client after 6 refused requests in quick succession (a leaky bucket of capacity 5 that drains one request per minute). Those lines go only to the error log, so add it to the first part of the acquisition file:
 
 ```yaml
 filenames:

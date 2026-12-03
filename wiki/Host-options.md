@@ -97,7 +97,9 @@ The host window will offer these presets. Until then set the values yourself thr
 | Relaxed | 50 r/s | 200 | `nodelay` |
 | Normal | 10 r/s | 20 | `nodelay` |
 | Strict | 2 r/s | 10 | `nodelay` |
-| API | 5 r/s | 10 | `delay` after 5 |
+| API | 5 r/s | 10 | `delay` after 5 (`npmpro_rate_limit_delay` 5) |
+
+The other presets leave `npmpro_rate_limit_delay` at its default.
 
 ### What is never limited
 
@@ -113,7 +115,7 @@ Answers NPMpro gives before the request reaches the location (the redirect to ht
 
 ### Memory
 
-Each limited host uses 1 MB of shared memory in nginx, plus 1 MB for every location with its own limit. One MB holds about 8,000 client addresses. A busy host with more distinct clients than that can refuse requests of new clients until old entries expire.
+Each limited host uses 1 MB of shared memory in nginx, plus 1 MB for every location with its own limit. One MB holds about 8,000 client addresses. When the zone is full, nginx drops the least recently used client entries to make room, so those clients start with a fresh budget again; only if no room can be made is a request refused with an error. A busy host with more distinct clients than that therefore limits less strictly. Size the table for your peak number of distinct clients.
 
 | Limited hosts | Shared memory |
 | --- | --- |
@@ -129,4 +131,4 @@ A `limit_req` in the advanced config of a host or a location applies as well. Wh
 
 ### Names in the log
 
-Refused requests are written to the error log (`limiting requests, excess: ... by zone "npmpro_rl_proxy_5"`). The zone name is `npmpro_rl_<type>_<id>` with the host type (`proxy`, `redirection`, `dead`) and the host's id, and `npmpro_rl_<type>_<id>_loc_<n>` for a location with its own limit. See [Troubleshooting](Troubleshooting#visitors-get-429-too-many-requests). CrowdSec can ban clients that keep hitting a limit: [CrowdSec](CrowdSec#rate-limiting).
+Refused requests are written to the error log (`limiting requests, excess: ... by zone "npmpro_rl_proxy_5"`). The zone name is `npmpro_rl_<type>_<id>` with the host type (`proxy`, `redirection`, `dead`) and the host's id, and `npmpro_rl_<type>_<id>_loc_<n>` for a location with its own limit. A request that is only delayed is logged as `delaying request, excess: ...` (warning level), not as a refusal. See [Troubleshooting](Troubleshooting#visitors-get-429-too-many-requests). CrowdSec can ban clients that keep hitting a limit: [CrowdSec](CrowdSec#rate-limiting).
