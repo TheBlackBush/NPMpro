@@ -1,4 +1,4 @@
-import { isIpOrCidr } from "./IpEntry.js";
+import { canonicalIpList, isIpOrCidr } from "./IpEntry.js";
 
 // the same rules as the backend (lib/rate-limit.js)
 const RATE_MAX = 10000;
@@ -161,7 +161,7 @@ export const presetFields = (id, base = "") => {
 const maxDelay = (burst) => (DIGITS.test(burst) ? Math.max(Number(burst) - 1, 0) : 0);
 
 // rate, burst and the delay of one place (a host or a location), by the field names of values
-const rateErrors = (rules, values) => {
+const rateErrors = (rules, values, withDelay = true) => {
 	const errors = {};
 	const check = (key, rule) => {
 		const error = rule(values[key]);
@@ -169,7 +169,7 @@ const rateErrors = (rules, values) => {
 	};
 	check("npmproRateLimitRate", rules.validateInteger({ required: true, min: 1, max: RATE_MAX }));
 	check("npmproRateLimitBurst", rules.validateInteger({ required: true, min: 0, max: BURST_MAX }));
-	if (values.npmproRateLimitExcess === "delay" && !errors.npmproRateLimitBurst) {
+	if (withDelay && values.npmproRateLimitExcess === "delay" && !errors.npmproRateLimitBurst) {
 		const delay = String(values.npmproRateLimitDelay ?? "").trim();
 		const max = maxDelay(String(values.npmproRateLimitBurst).trim());
 		if (!(DIGITS.test(delay) && Number(delay) >= 1 && Number(delay) <= max)) {
@@ -179,13 +179,12 @@ const rateErrors = (rules, values) => {
 	return errors;
 };
 
+// the backend canonicalises first, then counts and checks each entry (lib/rate-limit.js)
 const excludeError = (rules, text) => {
-	const lines = excludeLines(text);
-	const bad = lines.find((entry) => entry.length > MAX_ENTRY_LENGTH || !isIpOrCidr(entry));
+	const list = canonicalIpList(excludeLines(text));
+	if (list.length > MAX_EXCLUDE) return rules.message("error.rate-limit.exclude-list", { max: MAX_EXCLUDE });
+	const bad = list.find((entry) => entry.length > MAX_ENTRY_LENGTH || !isIpOrCidr(entry));
 	if (bad !== undefined) return rules.message("error.rate-limit.exclude", { entry: bad });
-	if (new Set(lines.map((entry) => entry.toLowerCase())).size > MAX_EXCLUDE) {
-		return rules.message("rate-limit.error.exclude-count", { max: MAX_EXCLUDE });
-	}
 };
 
 /**
@@ -194,17 +193,18 @@ const excludeError = (rules, text) => {
  * @returns {Object}  field name to message
  */
 export const rateLimitErrors = (rules, values) => {
-	const errors = values.npmproRateLimitEnabled ? rateErrors(rules, values) : {};
+	// the schema refuses a rate or burst out of range whatever the limit state; the delay counts only while on
+	const errors = rateErrors(rules, values, Boolean(values.npmproRateLimitEnabled));
 	const exclude = excludeError(rules, values.npmproRateLimitExclude);
 	if (exclude) errors.npmproRateLimitExclude = exclude;
 	return errors;
 };
 
 /**
- * The refused fields of a location row: only an own limit under a host that is on
+ * The refused fields of a location row: only an own limit of a switched-on location under a host that is on
  */
 export const locationRateLimitErrors = (rules, hostEnabled, row) =>
-	hostEnabled && row.npmproRateLimitMode === "own" ? rateErrors(rules, row) : {};
+	hostEnabled && row.npmproEnabled !== false && row.npmproRateLimitMode === "own" ? rateErrors(rules, row) : {};
 
 /**
  * The list badge of a host, null while the limit is off

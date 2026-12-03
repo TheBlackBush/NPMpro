@@ -153,10 +153,13 @@ describe("presets", () => {
 describe("errors", () => {
 	it("checks only the exclusions while off (D24)", () => {
 		const off = rateLimitDefaults({});
-		assert.deepEqual(rateLimitErrors(rules, { ...off, npmproRateLimitRate: "0", npmproRateLimitBurst: "x" }), {});
+		assert.deepEqual(
+			rateLimitErrors(rules, { ...off, npmproRateLimitExcess: "delay", npmproRateLimitDelay: "0" }),
+			{},
+		);
 		const errors = rateLimitErrors(rules, { ...off, npmproRateLimitExclude: "300.0.0.1" });
 		assert.deepEqual(Object.keys(errors), ["npmproRateLimitExclude"]);
-		assert.match(errors.npmproRateLimitExclude, /error\.rate-limit\.exclude .*300\.0\.0\.1/u);
+		assert.equal(errors.npmproRateLimitExclude, 'error.rate-limit.exclude {"entry":"300.0.0.1"}');
 	});
 
 	it("accepts the defaults while on", () => {
@@ -190,7 +193,7 @@ describe("errors", () => {
 
 	it("names the bad exclusion", () => {
 		const errors = rateLimitErrors(rules, on({ npmproRateLimitExclude: "10.0.0.1\n300.0.0.1" }));
-		assert.match(errors.npmproRateLimitExclude, /300\.0\.0\.1/u);
+		assert.ok(errors.npmproRateLimitExclude.includes("300.0.0.1"));
 		const long = rateLimitErrors(rules, on({ npmproRateLimitExclude: `${"1".repeat(44)}` }));
 		assert.ok(long.npmproRateLimitExclude);
 	});
@@ -198,7 +201,7 @@ describe("errors", () => {
 	it("limits the exclusions to 100 distinct entries", () => {
 		const lines = (count) => Array.from({ length: count }, (_v, i) => `10.0.${Math.floor(i / 250)}.${i % 250}`);
 		const over = rateLimitErrors(rules, on({ npmproRateLimitExclude: lines(101).join("\n") }));
-		assert.equal(over.npmproRateLimitExclude, 'rate-limit.error.exclude-count {"max":100}');
+		assert.equal(over.npmproRateLimitExclude, 'error.rate-limit.exclude-list {"max":100}');
 		const repeats = [...lines(100), ...lines(1).map((l) => l.toUpperCase())].join("\n");
 		assert.deepEqual(rateLimitErrors(rules, on({ npmproRateLimitExclude: repeats })), {});
 		const upper = ["2001:DB8::1", "2001:db8::1"].join("\n");
@@ -206,7 +209,59 @@ describe("errors", () => {
 	});
 });
 
+describe("ranges in every state", () => {
+	it("refuses a rate or burst out of range while the limit is off", () => {
+		const off = rateLimitDefaults({});
+		for (const bad of ["", "0", "10001", "1.5"]) {
+			assert.ok(rateLimitErrors(rules, { ...off, npmproRateLimitRate: bad }).npmproRateLimitRate, bad);
+		}
+		assert.ok(rateLimitErrors(rules, { ...off, npmproRateLimitBurst: "10001" }).npmproRateLimitBurst);
+		assert.deepEqual(rateLimitErrors(rules, { ...off, npmproRateLimitBurst: "0" }), {});
+	});
+});
+
+describe("canonical exclusions", () => {
+	const hundred = Array.from({ length: 100 }, (_v, i) => `10.${Math.floor(i / 250)}.${i % 250}.0/24`);
+	it("counts networks, not spellings", () => {
+		const text = [...hundred, "10.0.0.5/24", "10.0.1.0/24", "10.0.2.9/24"].join("\n");
+		assert.deepEqual(rateLimitErrors(rules, on({ npmproRateLimitExclude: text })), {});
+		const bare = ["192.0.2.1", "192.0.2.1/32"];
+		assert.deepEqual(
+			rateLimitErrors(rules, on({ npmproRateLimitExclude: [...hundred.slice(1), ...bare].join("\n") })),
+			{},
+		);
+		const over = [...hundred, "192.0.2.1"].join("\n");
+		assert.ok(rateLimitErrors(rules, on({ npmproRateLimitExclude: over })).npmproRateLimitExclude);
+	});
+
+	it("measures the canonical entry", () => {
+		const long = "0000:0000:0000:0000:0000:ffff:255.255.255.255";
+		assert.equal(long.length, 45);
+		const longer = "0000:0000:0000:0000:0000:ffff:255.255.255.255/128";
+		assert.deepEqual(rateLimitErrors(rules, on({ npmproRateLimitExclude: longer })), {});
+	});
+
+	it("names a bad entry as the backend does", () => {
+		const errors = rateLimitErrors(rules, on({ npmproRateLimitExclude: " 300.0.0.1 " }));
+		assert.equal(errors.npmproRateLimitExclude, 'error.rate-limit.exclude {"entry":"300.0.0.1"}');
+	});
+});
+
 describe("location errors", () => {
+	it("skips a switched-off location", () => {
+		const row = {
+			...locationRateLimitDefaults({}),
+			npmproEnabled: false,
+			npmproRateLimitMode: "own",
+			npmproRateLimitExcess: "delay",
+			npmproRateLimitBurst: "10",
+			npmproRateLimitDelay: "0",
+		};
+		assert.deepEqual(locationRateLimitErrors(rules, true, row), {});
+		assert.ok(locationRateLimitErrors(rules, true, { ...row, npmproEnabled: true }).npmproRateLimitDelay);
+		assert.ok(locationRateLimitErrors(rules, true, { ...row, npmproEnabled: undefined }).npmproRateLimitDelay);
+	});
+
 	const row = { ...locationRateLimitDefaults({}), npmproRateLimitMode: "own" };
 	it("checks only an own limit under a host that is on", () => {
 		const bad = { ...row, npmproRateLimitRate: "0", npmproRateLimitBurst: "10001" };
