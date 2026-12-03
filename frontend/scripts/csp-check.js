@@ -19,17 +19,27 @@
 // through the API and removed when the action ends), seedDdnsRecord (true: a Cloudflare credential for
 // flow-csp-ddns.example and a disabled Dynamic DNS record flow-csp.flow-csp-ddns.example are created through the API
 // and removed when the action ends; no provider is called) or reload (the page is reloaded).
-// Usage: node scripts/csp-check.js <base URL> [chromium|webkit]
+// An action that fails runs once more (its seeded data is removed first): a pass on the second try prints a GitHub
+// warning annotation, a second failure fails the run. A CSP violation or a page error is never tried again. A failed
+// try prints the step it was on and saves a screenshot in FLOWS_SHOTS (default flow-failures).
+// Usage: node scripts/csp-check.js <base URL> [chromium|webkit] [action name ...]
+// (with action names only those actions run and the routes are not walked: for a local look at one action)
 // The browser flows (scripts/flows/run.js) run after it on the same instance.
 // A fresh instance gets its first user through the setup page (a random password); for an instance that is already
 // set up, give that user's password in CSP_CHECK_PASSWORD (email admin@example.com).
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import process from "node:process";
 import { chromium, webkit } from "playwright";
+import { rerunWarning, shotName, shouldRetry } from "./flows/runner.js";
 
-const [base = "https://127.0.0.1:81", engine = "chromium"] = process.argv.slice(2);
-const { routes, actions } = JSON.parse(readFileSync(new URL("csp-check.json", import.meta.url), "utf8"));
+const [base = "https://127.0.0.1:81", engine = "chromium", ...only] = process.argv.slice(2);
+const config = JSON.parse(readFileSync(new URL("csp-check.json", import.meta.url), "utf8"));
+const { routes } = config;
+const actions = config.actions.filter((action) => only.length === 0 || only.includes(action.name));
+// biome-ignore lint/style/noProcessEnv: the folder of the failure screenshots, as in flows/run.js
+const shotsDir = process.env.FLOWS_SHOTS || "flow-failures";
 const EMAIL = "admin@example.com";
 // biome-ignore lint/style/noProcessEnv: a local run against an instance that is already set up
 const password = process.env.CSP_CHECK_PASSWORD || `Ci-${randomBytes(12).toString("hex")}-9`;
@@ -164,6 +174,13 @@ async function watchedPage(browserContext) {
 			deviceScaleFactor: 1,
 			mobile: false,
 		});
+	}
+	// FLOWS_CPU_THROTTLE=4 slows the page's CPU four times (Chromium): a local way to make a slow runner's races show
+	// biome-ignore lint/style/noProcessEnv: a local switch, as in flows/run.js
+	const cpuThrottle = Number(process.env.FLOWS_CPU_THROTTLE) || 1;
+	if (cpuThrottle > 1 && engine !== "webkit") {
+		const session = await browserContext.newCDPSession(watched);
+		await session.send("Emulation.setCPUThrottlingRate", { rate: cpuThrottle });
 	}
 	// a missing button fails its action in 10 s, not 30
 	watched.setDefaultTimeout(10_000);
@@ -305,6 +322,116 @@ async function appLinks(target) {
 	return hrefs.filter((href) => !href.startsWith("/api"));
 }
 
+// where an action stopped: its step, the page and a screenshot
+async function describeFailure(page, action, failure, tryNo) {
+	const step = JSON.stringify(action.steps[failure.stepIndex]);
+	console.log(
+		`${page.step}: try ${tryNo + 1} failed at step ${failure.stepIndex + 1} of ${action.steps.length} (${step}), page ${page.url()}: ${failure.error.message.split("\n")[0]}`,
+	);
+	mkdirSync(shotsDir, { recursive: true });
+	await page
+		.screenshot({ path: join(shotsDir, `csp-${shotName(action.name)}-try${tryNo + 1}.png`), timeout: 10_000 })
+		.catch(() => undefined);
+}
+
+// one step of an action; true when the rest of the action is skipped (skipIfDisabled, skipIfMissing)
+async function runStep(page, step) {
+	// an action that needs a control an env var may lock (TRAFFIC_STATS): skipped, and said so, when disabled
+	if (step.skipIfDisabled && (await page.locator(step.skipIfDisabled).first().isDisabled())) {
+		console.log(`${page.step}: skipped (${step.skipIfDisabled} is disabled)`);
+		return true;
+	}
+	// an action on a part that needs outside data (the map needs GeoIP databases): skipped, and said so, when absent
+	if (
+		step.skipIfMissing &&
+		!(await page
+			.locator(step.skipIfMissing)
+			.first()
+			.waitFor({ timeout: 5000 })
+			.then(
+				() => true,
+				() => false,
+			))
+	) {
+		console.log(`${page.step}: skipped (${step.skipIfMissing} is not on the page)`);
+		return true;
+	}
+	if (step.seedAccessLists) await seedAccessLists(step.seedAccessLists);
+	if (step.seedDnsCredential) await seedDnsCredential();
+	if (step.seedProxyHost) await seedProxyHost();
+	if (step.seedWebhook) await seedWebhook();
+	if (step.seedDdnsRecord) await seedDdnsRecord();
+	if (step.providerDomains)
+		await page.route("**/api/nginx/dns-credentials/provider-domains", (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({
+					supported: true,
+					truncated: false,
+					zones: [
+						{ name: "flow-csp-a.example", state: "new" },
+						{ name: "flow-csp-b.example", state: "new" },
+					],
+				}),
+			}),
+		);
+	if (step.routeHostDns) await routeHostDns(page, step.routeHostDns);
+	if (step.routeChallenges)
+		await page.route("**/api/nginx/dns-credentials/*/challenges", (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify(CHALLENGES_ANSWER),
+			}),
+		);
+	if (step.reload) await page.reload();
+	if (step.viewport) await page.setViewportSize({ width: step.viewport[0], height: step.viewport[1] });
+	if (step.colorScheme) await page.emulateMedia({ colorScheme: step.colorScheme });
+	if (step.click) await page.locator(step.click).first().click();
+	if (step.hover) {
+		// stepped pointer moves: a teleported pointer does not open a second tooltip while the first is open
+		const target = page.locator(step.hover).first();
+		await target.waitFor({ state: "visible" });
+		await target.scrollIntoViewIfNeeded();
+		const box = await target.boundingBox();
+		const x = box.x + box.width / 2;
+		const y = box.y + box.height / 2;
+		await page.mouse.move(x, y, { steps: 8 });
+		// a small move inside the element: the tooltip of the previous trigger leaves its pointer state on the last move
+		await page.mouse.move(x + 3, y, { steps: 3 });
+	}
+	if (step.waitFor) await page.locator(step.waitFor).first().waitFor();
+	if (step.gone) await page.locator(step.gone).first().waitFor({ state: "hidden" });
+	if (step.fill) await page.locator(step.fill[0]).first().fill(step.fill[1]);
+	if (step.scroll) await page.locator(step.scroll).first().scrollIntoViewIfNeeded();
+	if (step.press) await page.keyboard.press(step.press);
+	return false;
+}
+
+// one try of an action's steps; returns null, or the error and the index of the step it stopped on
+async function runAction(page, action) {
+	let stepIndex = 0;
+	try {
+		for (const [index, step] of action.steps.entries()) {
+			stepIndex = index;
+			// biome-ignore lint/performance/noAwaitInLoops: the steps of an action run in order
+			if (await runStep(page, step)) break;
+		}
+		// biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: what opened may still add its styles
+		await page.waitForTimeout(500);
+		return null;
+	} catch (error) {
+		return { error, stepIndex };
+	} finally {
+		await removeSeeded();
+		// a phone action changes the size: every action starts on the desktop size again
+		await page.setViewportSize(options.viewport);
+		// a dark action leaves the system theme to the next one
+		await page.emulateMedia({ colorScheme: null });
+	}
+}
+
 // setup on a fresh instance, then the login page itself in a context without a session
 try {
 	const setupContext = await browser.newContext(options);
@@ -346,7 +473,8 @@ try {
 	await page.locator("#login-email").waitFor({ state: "detached" });
 
 	// every listed route, then every app link found on the way that is not listed (one page at a time)
-	const queue = [...routes];
+	// with action names given the routes are not walked
+	const queue = only.length > 0 ? [] : [...routes];
 	while (queue.length > 0) {
 		const route = queue.shift();
 		if (!visited.has(route)) {
@@ -357,98 +485,31 @@ try {
 	}
 
 	for (const action of actions) {
-		// biome-ignore lint/performance/noAwaitInLoops: one page, one action after another
-		await open(page, action.route);
-		page.step = `${action.route}: ${action.name}`;
-		try {
-			for (const step of action.steps) {
-				// an action that needs a control an env var may lock (TRAFFIC_STATS): skipped, and said so, when disabled
-				// biome-ignore lint/performance/noAwaitInLoops: the steps of an action run in order
-				if (step.skipIfDisabled && (await page.locator(step.skipIfDisabled).first().isDisabled())) {
-					console.log(`${page.step}: skipped (${step.skipIfDisabled} is disabled)`);
-					break;
+		let firstFailure = null;
+		for (let tryNo = 0; tryNo < 2; tryNo++) {
+			const problemsBefore = problems.length;
+			// biome-ignore lint/performance/noAwaitInLoops: one page, one action after another
+			await open(page, action.route);
+			page.step = `${action.route}: ${action.name}`;
+			const failure = await runAction(page, action);
+			await checkErrorPage(page, `on ${action.route} (after ${action.name})`);
+			if (!failure) {
+				if (firstFailure) {
+					console.log(`${page.step}: passed on its second try`);
+					console.log(rerunWarning("action", page.step, firstFailure));
 				}
-				// an action on a part that needs outside data (the map needs GeoIP databases): skipped, and said so, when absent
-				if (
-					step.skipIfMissing &&
-					!(await page
-						.locator(step.skipIfMissing)
-						.first()
-						.waitFor({ timeout: 5000 })
-						.then(
-							() => true,
-							() => false,
-						))
-				) {
-					console.log(`${page.step}: skipped (${step.skipIfMissing} is not on the page)`);
-					break;
-				}
-				if (step.seedAccessLists) await seedAccessLists(step.seedAccessLists);
-				if (step.seedDnsCredential) await seedDnsCredential();
-				if (step.seedProxyHost) await seedProxyHost();
-				if (step.seedWebhook) await seedWebhook();
-				if (step.seedDdnsRecord) await seedDdnsRecord();
-				if (step.providerDomains)
-					await page.route("**/api/nginx/dns-credentials/provider-domains", (route) =>
-						route.fulfill({
-							status: 200,
-							contentType: "application/json",
-							body: JSON.stringify({
-								supported: true,
-								truncated: false,
-								zones: [
-									{ name: "flow-csp-a.example", state: "new" },
-									{ name: "flow-csp-b.example", state: "new" },
-								],
-							}),
-						}),
-					);
-				if (step.routeHostDns) await routeHostDns(page, step.routeHostDns);
-				if (step.routeChallenges)
-					await page.route("**/api/nginx/dns-credentials/*/challenges", (route) =>
-						route.fulfill({
-							status: 200,
-							contentType: "application/json",
-							body: JSON.stringify(CHALLENGES_ANSWER),
-						}),
-					);
-				if (step.reload) await page.reload();
-				if (step.viewport) await page.setViewportSize({ width: step.viewport[0], height: step.viewport[1] });
-				if (step.colorScheme) await page.emulateMedia({ colorScheme: step.colorScheme });
-				if (step.click) await page.locator(step.click).first().click();
-				if (step.hover) {
-					// stepped pointer moves: a teleported pointer does not open a second tooltip while the first is open
-					const target = page.locator(step.hover).first();
-					await target.waitFor({ state: "visible" });
-					await target.scrollIntoViewIfNeeded();
-					const box = await target.boundingBox();
-					const x = box.x + box.width / 2;
-					const y = box.y + box.height / 2;
-					await page.mouse.move(x, y, { steps: 8 });
-					// a small move inside the element: the tooltip of the previous trigger leaves its pointer state on the last move
-					await page.mouse.move(x + 3, y, { steps: 3 });
-				}
-				if (step.waitFor) await page.locator(step.waitFor).first().waitFor();
-				if (step.gone) await page.locator(step.gone).first().waitFor({ state: "hidden" });
-				if (step.fill) await page.locator(step.fill[0]).first().fill(step.fill[1]);
-				if (step.scroll) await page.locator(step.scroll).first().scrollIntoViewIfNeeded();
-				if (step.press) await page.keyboard.press(step.press);
+				break;
 			}
-			// biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: what opened may still add its styles
-			await page.waitForTimeout(500);
-		} catch (error) {
-			problems.push(
+			await describeFailure(page, action, failure, tryNo);
+			// a CSP violation or a page error of the try is the app's own error: the action is not tried again
+			if (problems.length > problemsBefore || !shouldRetry(failure.error, tryNo)) {
 				// the whole Playwright error: its call log says which locator waited for what (the CI log keeps only this)
-				`${page.step}: the action failed (fix scripts/csp-check.json): ${error.message}`,
-			);
-		} finally {
-			await removeSeeded();
-			// a phone action changes the size: every action starts on the desktop size again
-			await page.setViewportSize(options.viewport);
-			// a dark action leaves the system theme to the next one
-			await page.emulateMedia({ colorScheme: null });
+				problems.push(`${page.step}: the action failed (fix scripts/csp-check.json): ${failure.error.message}`);
+				break;
+			}
+			firstFailure = failure.error.message.split("\n")[0];
+			console.log(`${page.step}: running once more`);
 		}
-		await checkErrorPage(page, `on ${action.route} (after ${action.name})`);
 	}
 } catch (error) {
 	// a throw (login, navigation) is a failure too; the findings collected so far are printed below
