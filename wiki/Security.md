@@ -9,6 +9,7 @@ How NPMpro is hardened and the security options you can add. CrowdSec (with AppS
 - several access lists per host and per location, see [Usage](Usage#access-lists)
 - a hardened web UI: https, strict CSP, an httpOnly cookie instead of local storage, rate limits and more
 - opt-in logging: no log files on disk unless you turn them on
+- rate limiting per host: requests per client IP for proxy, redirection and 404 hosts, see [Rate limiting per host](Host-options#rate-limiting)
 - CrowdSec support, including AppSec (WAF) and bot detection: [CrowdSec](CrowdSec)
 - forward authentication in front of your services: [Forward authentication](Forward-Authentication)
 - API tokens for scripts: stored only as a SHA-256 hash, each permission capped at the owner's, failed attempts rate limited, see [API tokens and MCP](API-tokens-and-MCP)
@@ -22,7 +23,9 @@ How NPMpro is hardened and the security options you can add. CrowdSec (with AppS
 
 ## Bot detection and rate limiting
 
-Both are described on the CrowdSec page: [Bot detection](CrowdSec#bot-detection-optional) and [Rate limiting](CrowdSec#rate-limiting-optional).
+Bot detection is described on the CrowdSec page: [Bot detection](CrowdSec#bot-detection-optional). A host can also limit requests per client IP itself, see [Rate limiting per host](Host-options#rate-limiting); CrowdSec can ban clients that keep hitting a limit: [Rate limiting](CrowdSec#rate-limiting).
+
+Behind another proxy, load balancer or tunnel, set Trusted proxy IPs (Settings, Network) before you turn a rate limit on. Without it every visitor has the proxy's address and one limit hits all of them. The same holds for country rules, see [Private and local addresses](#private-and-local-addresses).
 
 ## Verify an image
 

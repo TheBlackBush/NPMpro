@@ -496,9 +496,9 @@ Bot detection challenges every request without a valid cookie, so clients that c
 
 For hosts used by apps, turn on Disable Crowdsec Appsec (this also turns off bot detection there).
 
-## Rate limiting (optional)
+## Rate limiting
 
-If you added rate limiting (`limit_req_zone`/`limit_req`) through the advanced config of a host or `/opt/npmpro/custom_nginx`, the scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection can ban clients that exceed it. nginx writes the `limiting requests, excess` lines only to the error log, so add it to the first part of the acquisition file:
+Set a rate limit on the host (proxy host, redirection host or 404 host, see [Rate limiting per host](Host-options#rate-limiting)). nginx writes a `limiting requests, excess` line to the error log for every refused request, and the scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection bans a client after 6 refused requests within a minute. Those lines go only to the error log, so add it to the first part of the acquisition file:
 
 ```yaml
 filenames:
@@ -509,6 +509,12 @@ labels:
 ```
 
 Then restart CrowdSec. nginx writes the client IP itself, so bans cannot be forged. The request line however is written as the client sent it: a crafted one can put any value into `target_fqdn`, so do not build whitelists on the domain of an error log alert. With the error log added, failed basic auth attempts show up in both logs, so `crowdsecurity/http-generic-bf` counts each of them twice and bans after roughly half as many failed attempts (3 instead of 6 in quick succession). With the NPMpro parser ([JSON log format and the NPMpro parser](#json-log-format-and-the-npmpro-parser)) the double counting is gone.
+
+Lines of a host in dry run and lines of requests that were only delayed never match the scenario, so only enforced refusals count.
+
+### Your own limit_req_zone
+
+You can still write the limit yourself with `limit_req_zone` and `limit_req` in the advanced config of a host or in `/opt/npmpro/custom_nginx`, for cases the host setting does not cover. The same scenario and the same error log line apply. Do not reuse the zone names `npmpro_rl_*` that NPMpro generates.
 
 ## Firewall bouncer
 
