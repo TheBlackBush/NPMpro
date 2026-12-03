@@ -717,6 +717,14 @@ it("a host with a rate limit, two exclusions and an own location round trips thr
 		new RegExp(`limit_req_zone \\$npmpro_rl_proxy_${row.id} zone=npmpro_rl_proxy_${row.id}:1m rate=5r/m;`, "u"),
 	);
 	assert.match(config, new RegExp(`npmpro_rl_proxy_${row.id}_loc_0`, "u"));
+	// the restored exclusions reach the rendered geo block
+	assert.match(
+		config,
+		new RegExp(
+			`geo \\$npmpro_rl_proxy_${row.id}_skip \\{\\s+default 0;\\s+203\\.0\\.113\\.7 1;\\s+198\\.51\\.100\\.0/24 1;\\s+\\}`,
+			"u",
+		),
+	);
 });
 
 it("a backup of DNS credentials restores their domains", async () => {
