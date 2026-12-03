@@ -92,6 +92,15 @@
 						"npmpro_lb_down": {
 							"$ref": "../../../../components/stream-object.json#/properties/npmpro_lb_down"
 						},
+						"npmpro_rate_limit_enabled": {
+							"$ref": "../../../../components/stream-object.json#/properties/npmpro_rate_limit_enabled"
+						},
+						"npmpro_rate_limit_connections": {
+							"$ref": "../../../../components/stream-object.json#/properties/npmpro_rate_limit_connections"
+						},
+						"npmpro_rate_limit_dry_run": {
+							"$ref": "../../../../components/stream-object.json#/properties/npmpro_rate_limit_dry_run"
+						},
 						"tcp_forwarding": {
 							"$ref": "../../../../components/stream-object.json#/properties/tcp_forwarding"
 						},
@@ -179,6 +188,9 @@
 								"npmpro_lb_fail_timeout": 10,
 								"npmpro_lb_backup": false,
 								"npmpro_lb_down": false,
+								"npmpro_rate_limit_enabled": false,
+								"npmpro_rate_limit_connections": 10,
+								"npmpro_rate_limit_dry_run": false,
 								"tcp_forwarding": true,
 								"udp_forwarding": true,
 								"npmpro_proxy_protocol_forwarding": 0,

@@ -383,3 +383,46 @@ it("refuses a port range wider than 1000 ports", async () => {
 	assert.equal(answer.body.error.message_i18n, "error.stream-port-range-too-wide");
 	assert.equal((await ctx.admin.post(URL, body({ incoming_port: "21000-21999" }))).status, 201);
 });
+
+const STREAM_RATE_LIMIT_DEFAULTS = {
+	npmpro_rate_limit_enabled: false,
+	npmpro_rate_limit_connections: 10,
+	npmpro_rate_limit_dry_run: false,
+};
+const streamLimit = (stream) =>
+	Object.fromEntries(Object.keys(STREAM_RATE_LIMIT_DEFAULTS).map((key) => [key, stream[key]]));
+
+it("returns the connection limit defaults for a stream created without them", async () => {
+	const stream = await created(await ctx.admin.post(URL, body()), "create");
+	assert.deepEqual(streamLimit(stream), STREAM_RATE_LIMIT_DEFAULTS);
+});
+
+it("stores the connection limit, keeps it on an update that leaves it out and changes it on request", async () => {
+	const set = { npmpro_rate_limit_enabled: true, npmpro_rate_limit_connections: 25, npmpro_rate_limit_dry_run: true };
+	const stream = await created(await ctx.admin.post(URL, body(set)), "create");
+	assert.deepEqual(streamLimit(stream), set);
+	const kept = await ctx.admin.put(`${URL}/${stream.id}`, { npmpro_description: "kept" });
+	assert.equal(kept.status, 200, kept.text);
+	assert.deepEqual(streamLimit(kept.body), set);
+	const changed = await ctx.admin.put(`${URL}/${stream.id}`, { npmpro_rate_limit_connections: 1 });
+	assert.equal(changed.status, 200, changed.text);
+	assert.deepEqual(streamLimit(changed.body), { ...set, npmpro_rate_limit_connections: 1 });
+	assert.deepEqual(streamLimit((await ctx.admin.get(`${URL}/${stream.id}`)).body), {
+		...set,
+		npmpro_rate_limit_connections: 1,
+	});
+});
+
+it("refuses 0 and 100001 connections on create and on update, and accepts 1 and 100000", async () => {
+	const stored = await created(await ctx.admin.post(URL, body()), "create");
+	for (const value of [0, 100001]) {
+		const post = await ctx.admin.post(URL, body({ npmpro_rate_limit_connections: value }));
+		assert.equal(post.status, 400, `post ${value}: ${post.text}`);
+		const put = await ctx.admin.put(`${URL}/${stored.id}`, { npmpro_rate_limit_connections: value });
+		assert.equal(put.status, 400, `put ${value}: ${put.text}`);
+	}
+	for (const value of [1, 100000]) {
+		const post = await ctx.admin.post(URL, body({ npmpro_rate_limit_connections: value }));
+		assert.equal(post.status, 201, `post ${value}: ${post.text}`);
+	}
+});
