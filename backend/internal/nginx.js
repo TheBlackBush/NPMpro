@@ -10,6 +10,7 @@ import { beautify } from "../lib/nginx-beautify.js";
 import { quoteLocation, serverNames } from "../lib/nginx-quote.js";
 import { fetchOcsp, staplingFileReady } from "../lib/ocsp-fetch.js";
 import { rooted } from "../lib/paths.js";
+import { RATE_LIMIT_TYPES, renderRateLimit } from "../lib/rate-limit.js";
 import { beautifierOn, effectiveEnv } from "../lib/runtime-config.js";
 import { upstreamBlock } from "../lib/upstream-servers.js";
 import utils from "../lib/utils.js";
@@ -448,6 +449,16 @@ const internalNginx = {
 		host.npmpro_geo_targets = pages.geoTargets;
 		for (const [index, location] of (host.locations ?? []).entries())
 			location.npmpro_pages = pages.byLocation[index];
+
+		// the rate limit (lib/rate-limit.js): the zones before the server block, the lines of location / and of each
+		// custom location; nothing while it is off
+		if (Object.hasOwn(RATE_LIMIT_TYPES, host_type)) {
+			const limit = renderRateLimit(host_type, host);
+			host.npmpro_rate_limit_zones = limit.zones;
+			host.npmpro_rate_limit_place = limit.place;
+			for (const [index, location] of (host.locations ?? []).entries())
+				location.npmpro_rate_limit_place = limit.locations[index];
+		}
 
 		if (host.locations) host.locations = await internalNginx.renderLocations(host);
 
