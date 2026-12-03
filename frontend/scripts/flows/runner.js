@@ -28,8 +28,7 @@ const SCRIPT_FRAME = /(?<place>scripts\/[^\s():]+:\d+:\d+)/u;
  */
 export function firstScriptFrame(error) {
 	for (const line of String(error?.stack ?? "").split("\n")) {
-		if (line.includes("node_modules")) continue;
-		const match = SCRIPT_FRAME.exec(line);
+		const match = line.includes("node_modules") ? null : SCRIPT_FRAME.exec(line);
 		if (match) return match.groups.place;
 	}
 	return null;
@@ -118,8 +117,8 @@ export function trackContexts(browser, cpuThrottle = 1) {
 		},
 		// closes the contexts whose flow asked to close them (the admin session stays)
 		async closeAll(keep) {
-			for (const entry of [...tracked]) {
-				if (entry.context === keep || !entry.wanted()) continue;
+			const done = [...tracked].filter((entry) => entry.context !== keep && entry.wanted());
+			for (const entry of done) {
 				tracked.delete(entry);
 				// biome-ignore lint/performance/noAwaitInLoops: one context after another
 				await entry.close().catch(() => undefined);
