@@ -141,12 +141,12 @@ On the **Advanced** tab of a proxy host, a redirection host or a 404 host, the *
 - **Preset**: **Relaxed**, **Normal**, **Strict** or **API** fill in the rate, unit, burst and excess handling from the presets table. When the values are changed by hand and match no preset, the select shows **Custom**.
 - **Rate**, **Unit** (**per second** or **per minute**) and **Burst**.
 - **Excess requests**: **Serve at once**, **Delay after** (its number, the delay, is used only with this choice) or **Delay all**.
-- **Status**: **429 Too Many Requests** or **503 Service Unavailable**. The hint says that visitors see the host's upstream error page when one is set.
+- **Status**: **429 Too Many Requests** or **503 Service Unavailable**. On a proxy host, with **503** chosen, a hint says that visitors see the host's upstream error page when one is set; redirection and 404 hosts show nginx's own page.
 - **Count and log only**: the dry run.
 - **Exclusions**: one IP address or CIDR range per line, at most 100. These clients are never limited.
 - **Also limit private addresses**: private and local addresses are never limited unless this is on.
 
-The card also shows notes. Behind another proxy, set Trusted proxy IPs (Settings, Network) first. When **Write log files** is off, the limit lines go only to the container log. When the CrowdSec bouncer is on, an administrator sees that CrowdSec can ban clients that keep hitting the limit, with a link to [CrowdSec, Rate limiting](CrowdSec#rate-limiting).
+The card also shows notes. Behind another proxy, set Trusted proxy IPs (Settings, Network) first. When **Write log files** is off, an administrator also sees a note that the limit lines go only to the container log. When the CrowdSec bouncer is on, an administrator sees that CrowdSec can ban clients that keep hitting the limit, with a link to [CrowdSec, Rate limiting](CrowdSec#rate-limiting).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/rate-limit-card-dark.png">
