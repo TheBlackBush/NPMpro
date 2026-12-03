@@ -31,6 +31,11 @@ const RATE_LIMIT_DEFAULTS = Object.freeze({
 	npmpro_rate_limit_exclude: Object.freeze([]),
 	npmpro_rate_limit_private: false,
 });
+const STREAM_RATE_LIMIT_DEFAULTS = Object.freeze({
+	npmpro_rate_limit_enabled: false,
+	npmpro_rate_limit_connections: 10,
+	npmpro_rate_limit_dry_run: false,
+});
 const LOCATION_RATE_LIMIT_DEFAULTS = Object.freeze({ npmpro_rate_limit_mode: "host", ...RATE_DEFAULTS });
 
 // a stored row may hold integers as digit strings (some drivers) and the list as JSON text (backups)
@@ -219,4 +224,5 @@ export {
 	rateLimitProblem,
 	rateLimitSummary,
 	renderRateLimit,
+	STREAM_RATE_LIMIT_DEFAULTS,
 };
