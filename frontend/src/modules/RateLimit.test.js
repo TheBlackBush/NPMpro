@@ -363,6 +363,27 @@ describe("location rows in every state", () => {
 	});
 });
 
+describe("delay range when the relation is not checked", () => {
+	it("refuses a delay that is not a number while the host limit is off", () => {
+		const off = { ...rateLimitDefaults({}), npmproRateLimitExcess: "delay" };
+		assert.ok(rateLimitErrors(rules, { ...off, npmproRateLimitDelay: "abc" }).npmproRateLimitDelay);
+		assert.ok(rateLimitErrors(rules, { ...off, npmproRateLimitDelay: "10001" }).npmproRateLimitDelay);
+		assert.deepEqual(rateLimitErrors(rules, { ...off, npmproRateLimitDelay: "0" }), {});
+	});
+
+	it("refuses it for an own row of a disabled location", () => {
+		const row = {
+			...locationRateLimitDefaults({}),
+			npmproEnabled: false,
+			npmproRateLimitMode: "own",
+			npmproRateLimitExcess: "delay",
+			npmproRateLimitDelay: "abc",
+		};
+		assert.ok(locationRateLimitErrors(rules, true, row).npmproRateLimitDelay);
+		assert.deepEqual(locationRateLimitErrors(rules, true, { ...row, npmproRateLimitDelay: "0" }), {});
+	});
+});
+
 describe("badge and summary", () => {
 	it("has no badge while off", () => {
 		assert.equal(rateLimitBadge({ npmproRateLimitEnabled: false }), null);
