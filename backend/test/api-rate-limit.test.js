@@ -85,12 +85,12 @@ it("stores every field and normalizes the exclusions", async () => {
 	for (const type of Object.keys(TYPES)) {
 		const host = await make(type, {
 			...set,
-			npmpro_rate_limit_exclude: [" 2001:DB8::1 ", "2001:db8::1", "10.0.0.0/8"],
+			npmpro_rate_limit_exclude: [" 2001:DB8::1 ", "2001:db8::1/128", "10.0.0.0/8", "198.51.100.5/24"],
 		});
 		assert.deepEqual(pick(host, set), set, type);
-		assert.deepEqual(host.npmpro_rate_limit_exclude, ["2001:db8::1", "10.0.0.0/8"], type);
+		assert.deepEqual(host.npmpro_rate_limit_exclude, ["2001:db8::1", "10.0.0.0/8", "198.51.100.0/24"], type);
 		const again = await ctx.admin.get(`${TYPES[type][0]}/${host.id}`);
-		assert.deepEqual(again.body.npmpro_rate_limit_exclude, ["2001:db8::1", "10.0.0.0/8"], type);
+		assert.deepEqual(again.body.npmpro_rate_limit_exclude, ["2001:db8::1", "10.0.0.0/8", "198.51.100.0/24"], type);
 	}
 	const own = {
 		npmpro_rate_limit_mode: "own",

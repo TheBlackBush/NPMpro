@@ -1,6 +1,6 @@
 import { servesAcmeChallengeOnly } from "./acme-challenge.js";
 import errs from "./error.js";
-import { isIpOrCidr } from "./ip-entry.js";
+import { canonicalIpList, isIpOrCidr } from "./ip-entry.js";
 
 const UNITS = ["s", "m"];
 const EXCESS = ["nodelay", "delay", "delay_all"];
@@ -80,19 +80,8 @@ const locationLimit = (location) => ({
 const delayOk = (values) => values.excess !== "delay" || isInt(values.delay, 1, values.burst - 1);
 const isEntry = (entry) => typeof entry === "string" && entry.length <= MAX_ENTRY_LENGTH && isIpOrCidr(entry);
 
-const normalizeExclude = (list) => {
-	if (!Array.isArray(list)) return list;
-	const seen = new Set();
-	const out = [];
-	for (const raw of list) {
-		const entry = typeof raw === "string" ? raw.trim().toLowerCase() : raw;
-		const key = typeof entry === "string" ? entry : JSON.stringify(entry);
-		if (seen.has(key)) continue;
-		seen.add(key);
-		out.push(entry);
-	}
-	return out;
-};
+// stored and rendered in canonical form: host bits masked, repeats of a network dropped, so nginx prints no warning
+const normalizeExclude = canonicalIpList;
 
 /**
  * The first rate limit value a save or an import must refuse: the exclusions always (D24); among the other values

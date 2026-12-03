@@ -91,6 +91,15 @@ describe("renderRateLimit", () => {
 		assert.equal(rateLimitSummary(host), "10r/s burst 20");
 	});
 
+	it("renders a stored list in its canonical form, so nginx prints no warning (M1)", () => {
+		const out = renderRateLimit(
+			"proxy_host",
+			on({ npmpro_rate_limit_exclude: '["203.0.113.7", "203.0.113.7/32", "198.51.100.5/24", "FE80:0::1"]' }),
+		);
+		const geo = out.zones.split("\n").filter((line) => line.endsWith(" 1;"));
+		assert.deepEqual(geo, ["  203.0.113.7 1;", "  198.51.100.0/24 1;", "  fe80::1 1;"]);
+	});
+
 	it("writes an empty geo without exclusions and drops the private line when private is limited", () => {
 		const out = renderRateLimit("dead_host", { id: 3, npmpro_rate_limit_enabled: 1 });
 		assert.ok(out.zones.includes("geo $npmpro_rl_dead_3_skip {\n  default 0;\n}"));
@@ -245,6 +254,34 @@ describe("normalizeExclude", () => {
 		assert.equal(normalizeExclude("x"), "x");
 		assert.equal(normalizeExclude(null), null);
 	});
+
+	it("stores each entry as its network: host bits masked, a full prefix bare, repeats by network dropped (M1)", () => {
+		assert.deepEqual(normalizeExclude(["203.0.113.7", "203.0.113.7/32", "198.51.100.5/24"]), [
+			"203.0.113.7",
+			"198.51.100.0/24",
+		]);
+		assert.deepEqual(normalizeExclude(["203.0.113.7/32"]), ["203.0.113.7"]);
+		assert.deepEqual(normalizeExclude(["FE80:0::1", "fe80::1", "fe80::1/128"]), ["fe80::1"]);
+		assert.deepEqual(normalizeExclude(["2001:DB8:0:0:1::5/64", "2001:db8::/64"]), ["2001:db8::/64"]);
+		assert.deepEqual(normalizeExclude(["2001:0db8:0000:0000:0000:0000:0000:0001/128"]), ["2001:db8::1"]);
+		assert.deepEqual(normalizeExclude(["::ffff:192.0.2.1", "0.0.0.0/0", "::/0", "10.255.255.255/0"]), [
+			"::ffff:192.0.2.1",
+			"0.0.0.0/0",
+			"::/0",
+		]);
+		assert.deepEqual(normalizeExclude(["2001:db8::ffff/120", "2001:db8:1:2:3:4:5:6/127"]), [
+			"2001:db8::ff00/120",
+			"2001:db8:1:2:3:4:5:6/127",
+		]);
+	});
+
+	it("keeps nested networks and leaves an invalid entry as typed for the check (M1)", () => {
+		assert.deepEqual(normalizeExclude(["10.0.0.0/8", "10.1.0.0/16"]), ["10.0.0.0/8", "10.1.0.0/16"]);
+		assert.deepEqual(normalizeExclude([" 10.0.0.300 ", "10.0.0.1/33", "10.0.0.300"]), [
+			"10.0.0.300",
+			"10.0.0.1/33",
+		]);
+	});
 });
 
 describe("rateLimitProblem", () => {
@@ -325,6 +362,9 @@ describe("cleanRateLimit", () => {
 		const host = { npmpro_rate_limit_exclude: [" 10.0.0.1 ", "10.0.0.1"] };
 		assert.equal(cleanRateLimit(host), host);
 		assert.deepEqual(host.npmpro_rate_limit_exclude, ["10.0.0.1"]);
+		const masked = { npmpro_rate_limit_exclude: ["198.51.100.5/24", "198.51.100.0/24", "203.0.113.7/32"] };
+		cleanRateLimit(masked);
+		assert.deepEqual(masked.npmpro_rate_limit_exclude, ["198.51.100.0/24", "203.0.113.7"]);
 		const untouched = { npmpro_rate_limit_exclude: "null" };
 		assert.throws(() => cleanRateLimit(untouched), errs.ValidationError);
 		assert.equal(untouched.npmpro_rate_limit_exclude, "null");

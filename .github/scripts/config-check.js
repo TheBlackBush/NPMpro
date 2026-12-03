@@ -427,6 +427,8 @@ const hosts = [
 		"proxy-hosts",
 		"proxy with overlapping rate limit exclusions",
 		{ ...plainProxy("rate-limit-overlap"), npmpro_rate_limit_enabled: true, npmpro_rate_limit_exclude: ["203.0.113.7", "203.0.113.7/32", "198.51.100.5/24"] },
+		// stored as networks, so nginx prints no "duplicate network" or "low address bits" warning
+		{ npmpro_rate_limit_exclude: ["203.0.113.7", "198.51.100.0/24"] },
 	],
 	[
 		"streams",
@@ -503,12 +505,17 @@ const hosts = [
 
 const failures = [];
 let checked = 0;
-for (const [type, label, body] of hosts) {
+for (const [type, label, body, stored] of hosts) {
 	const made = await must("POST", `/nginx/${type}`, body);
 	const row = await stateOf(type, made.id);
 	checked += 1;
 	if (row.npmpro_nginx_online !== true) failures.push(`${label}: ${row.npmpro_nginx_err}`);
 	else console.log(`online: ${label}`);
+	for (const [field, value] of Object.entries(stored ?? {})) {
+		if (JSON.stringify(row[field]) !== JSON.stringify(value)) {
+			failures.push(`${label}: ${field} stored as ${JSON.stringify(row[field])}, not ${JSON.stringify(value)}`);
+		}
+	}
 }
 
 // the geo of the trusted proxies, with filled ranges and with none, through a real nginx -t; the saved list is put
