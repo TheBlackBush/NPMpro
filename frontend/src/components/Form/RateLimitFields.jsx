@@ -1,18 +1,30 @@
-import { Info } from "lucide-react";
+import { ChevronDown, ChevronRight, Info } from "lucide-react";
+import { useState } from "react";
 import { useFormContext, useFormState, useWatch } from "react-hook-form";
 import { AppSelect, FormSelect } from "src/components/AppSelect";
 import { TapTooltip } from "src/components/TapTooltip";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "src/components/ui/collapsible";
 import { Input } from "src/components/ui/input";
 import { useCrowdsecSettings, useRuntimeSettings } from "src/hooks";
 import { intl, T } from "src/locale";
-import { EXCESS_MODES, PRESETS, presetFields, presetOf, STATUSES, UNITS } from "src/modules/RateLimit";
-import { hasErrorIn, settingsCardClass } from "src/modules/SettingLayout";
+import {
+	EXCESS_MODES,
+	LOCATION_MODES,
+	locationRateLimitSummary,
+	PRESETS,
+	presetFields,
+	presetOf,
+	STATUSES,
+	UNITS,
+} from "src/modules/RateLimit";
+import { hasErrorIn, openOnRefusedSave, settingsCardClass } from "src/modules/SettingLayout";
 import { SelectField, TextField } from "./FormField";
 import { useFieldError, useReadOnly } from "./HookForm";
 import { SettingLine, SettingLineNote } from "./SettingLine";
 import { SwitchField } from "./SwitchField";
 
 const CROWDSEC_LINK = "https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec#rate-limiting";
+const MODE = "npmproRateLimitMode";
 const RATE = "npmproRateLimitRate";
 const UNIT = "npmproRateLimitUnit";
 const BURST = "npmproRateLimitBurst";
@@ -24,6 +36,11 @@ const PRESET_NAMES = [RATE, UNIT, BURST, EXCESS, DELAY];
 const GROUP = { role: "group", "aria-labelledby": "rate-limit-title" };
 const SETTING_OPTIONS = { shouldDirty: true, shouldValidate: true };
 
+// the form path and the control id of a rate field: the host card has neither prefix, a location row has its path
+// (base) and its row key (idSuffix)
+const fieldName = (base, name) => (base ? `${base}.${name}` : name);
+const fieldId = (idSuffix, name) => (idSuffix ? `${name}-${idSuffix}` : name);
+
 // the labels of a list of { value, labelId } as <option> children for SelectField
 const options = (list) =>
 	list.map(({ value, labelId }) => (
@@ -34,10 +51,11 @@ const options = (list) =>
 
 // the preset line: the select shows the preset that matches the values, "Custom" (not chosen by hand) otherwise; a
 // choice fills the five rate fields and stores nothing of its own
-function PresetLine() {
+function PresetLine({ base = "", idSuffix = "" }) {
 	const { setValue } = useFormContext();
 	const readOnly = useReadOnly();
-	const [rate, unit, burst, excess, delay] = useWatch({ name: PRESET_NAMES });
+	const [rate, unit, burst, excess, delay] = useWatch({ name: PRESET_NAMES.map((name) => fieldName(base, name)) });
+	const selectId = fieldId(idSuffix, "npmproRateLimitPreset");
 	const current = presetOf({ rate, unit, burst, excess, delay });
 	const choices = [
 		...PRESETS.map(({ id, labelId }) => ({ value: id, label: intl.formatMessage({ id: labelId }) })),
@@ -47,17 +65,17 @@ function PresetLine() {
 	];
 	return (
 		<SettingLine
-			id="npmproRateLimitPreset"
-			labelFor="npmproRateLimitPreset"
+			id={selectId}
+			labelFor={selectId}
 			title={<T id="rate-limit.preset" />}
 			control={
 				<AppSelect
-					id="npmproRateLimitPreset"
+					id={selectId}
 					value={current}
 					options={choices}
 					disabled={readOnly}
-					onValueChange={(id) => {
-						for (const [name, value] of Object.entries(presetFields(id)))
+					onValueChange={(preset) => {
+						for (const [name, value] of Object.entries(presetFields(preset, base ? `${base}.` : "")))
 							setValue(name, value, SETTING_OPTIONS);
 					}}
 				/>
@@ -67,30 +85,34 @@ function PresetLine() {
 }
 
 // rate and its unit on one row
-function RateLine() {
+function RateLine({ base = "", idSuffix = "" }) {
 	const { register } = useFormContext();
-	const error = useFieldError(RATE);
+	const rate = fieldName(base, RATE);
+	const unit = fieldName(base, UNIT);
+	const rateId = fieldId(idSuffix, RATE);
+	const unitId = fieldId(idSuffix, UNIT);
+	const error = useFieldError(rate);
 	const label = intl.formatMessage({ id: "rate-limit.unit" });
 	return (
 		<SettingLine
-			id={RATE}
-			labelFor={RATE}
+			id={rateId}
+			labelFor={rateId}
 			title={<T id="rate-limit.rate" />}
 			controlClassName="@lg:w-64"
 			error={error}
 			control={
 				<div className="flex items-center gap-2">
 					<Input
-						id={RATE}
+						id={rateId}
 						type="text"
 						inputMode="numeric"
 						autoComplete="off"
 						className="w-24 shrink-0"
 						aria-invalid={error ? "true" : undefined}
-						aria-describedby={error ? `${RATE}-error` : undefined}
-						{...register(RATE)}
+						aria-describedby={error ? `${rateId}-error` : undefined}
+						{...register(rate)}
 					/>
-					<FormSelect id={UNIT} name={UNIT} aria-label={label} options={UNITS.map(labelled)} />
+					<FormSelect id={unitId} name={unit} aria-label={label} options={UNITS.map(labelled)} />
 				</div>
 			}
 		/>
@@ -100,31 +122,35 @@ function RateLine() {
 const labelled = ({ value, labelId }) => ({ value, label: intl.formatMessage({ id: labelId }) });
 
 // the excess select, and for "Delay after" the delay number beside it
-function ExcessLine({ excess }) {
+function ExcessLine({ excess, base = "", idSuffix = "" }) {
 	const { register } = useFormContext();
-	const error = useFieldError(DELAY);
+	const excessName = fieldName(base, EXCESS);
+	const delay = fieldName(base, DELAY);
+	const excessId = fieldId(idSuffix, EXCESS);
+	const delayId = fieldId(idSuffix, DELAY);
+	const error = useFieldError(delay);
 	return (
 		<SettingLine
-			id={EXCESS}
-			labelFor={EXCESS}
+			id={excessId}
+			labelFor={excessId}
 			title={<T id="rate-limit.excess" />}
 			controlClassName="@lg:w-72"
 			error={error}
-			errorId={`${DELAY}-error`}
+			errorId={`${delayId}-error`}
 			control={
 				<div className="flex items-center gap-2">
-					<FormSelect id={EXCESS} name={EXCESS} options={EXCESS_MODES.map(labelled)} />
+					<FormSelect id={excessId} name={excessName} options={EXCESS_MODES.map(labelled)} />
 					{excess === "delay" ? (
 						<Input
-							id={DELAY}
+							id={delayId}
 							type="text"
 							inputMode="numeric"
 							autoComplete="off"
 							className="w-20 shrink-0"
 							aria-label={intl.formatMessage({ id: "rate-limit.delay" })}
 							aria-invalid={error ? "true" : undefined}
-							aria-describedby={error ? `${DELAY}-error` : undefined}
-							{...register(DELAY)}
+							aria-describedby={error ? `${delayId}-error` : undefined}
+							{...register(delay)}
 						/>
 					) : null}
 				</div>
@@ -271,9 +297,97 @@ export function RateLimitFields({ isAdmin, upstreamHint = false }) {
 	);
 }
 
+// the form paths of a location row's rate fields that a refused save opens the part for
+const locationNames = (base) => [MODE, ...PRESET_NAMES].map((name) => fieldName(base, name));
+
 /**
- * The rate limit part of one custom location row (task 2.3 fills it)
+ * The rate limit part of one custom location row of the proxy host window: a collapsible part (closed; a refused save
+ * with an error in it opens it) whose trigger shows the summary. Inside: the mode select and, for an own limit, the
+ * preset, rate with unit, burst, excess and delay lines of the host card. While the host limit is off the select is
+ * disabled and a note says why; the own values stay shown and editable (their ranges are still checked). The trigger
+ * is the caller's to place outside the row's disabled fieldset, so a View window can open it; the fields inside are
+ * disabled there.
+ *
+ * @param {Object} props
+ * @param {string} props.base      the row's form path, "locations.0"
+ * @param {string} props.idSuffix  the row key the ids of the row's fields end with
  */
-export function LocationRateLimitPart() {
-	return null;
+export function LocationRateLimitPart({ base, idSuffix }) {
+	const readOnly = useReadOnly();
+	const [mode, rate, unit, excess, hostEnabled] = useWatch({
+		name: [MODE, RATE, UNIT, EXCESS].map((name) => fieldName(base, name)).concat("npmproRateLimitEnabled"),
+	});
+	const { errors, submitCount } = useFormState({ name: locationNames(base) });
+	const [state, setState] = useState(() => ({ open: false, seenSubmits: submitCount }));
+	const next = openOnRefusedSave(state, { submitCount, errors, names: locationNames(base) });
+	if (next !== state) setState(next);
+	const summary = locationRateLimitSummary({
+		npmproRateLimitMode: mode,
+		npmproRateLimitRate: rate,
+		npmproRateLimitUnit: unit,
+	});
+	const panelId = `rate-limit-panel-${idSuffix}`;
+	return (
+		<Collapsible
+			open={next.open}
+			onOpenChange={(open) => setState({ ...next, open })}
+			className="rounded-lg border bg-card"
+		>
+			<CollapsibleTrigger
+				type="button"
+				aria-controls={panelId}
+				className="flex w-full items-center gap-2 rounded-lg p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+			>
+				{next.open ? (
+					<ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+				) : (
+					<ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+				)}
+				<span className="font-medium">
+					<T id="rate-limit.location.title" />
+				</span>
+				<span className="truncate text-muted-foreground">
+					{intl.formatMessage({ id: summary.id }, summary.values)}
+				</span>
+			</CollapsibleTrigger>
+			<CollapsibleContent id={panelId} className="border-t">
+				<fieldset disabled={readOnly} className="min-w-0">
+					<div className="divide-y">
+						<SelectField
+							line="inline"
+							id={fieldId(idSuffix, MODE)}
+							name={fieldName(base, MODE)}
+							label={<T id="rate-limit.location.mode" />}
+							hint={<T id="rate-limit.location.mode.hint" />}
+							disabled={!hostEnabled}
+						>
+							{options(LOCATION_MODES)}
+						</SelectField>
+						{hostEnabled ? null : (
+							<SettingLineNote icon={Info}>
+								<T id="rate-limit.location.host-off" />
+							</SettingLineNote>
+						)}
+						{mode === "own" ? (
+							<>
+								<PresetLine base={base} idSuffix={idSuffix} />
+								<RateLine base={base} idSuffix={idSuffix} />
+								<TextField
+									line="inline"
+									id={fieldId(idSuffix, BURST)}
+									name={fieldName(base, BURST)}
+									label={<T id="rate-limit.burst" />}
+									hint={<T id="rate-limit.burst.hint" />}
+									type="text"
+									inputMode="numeric"
+									autoComplete="off"
+								/>
+								<ExcessLine excess={excess} base={base} idSuffix={idSuffix} />
+							</>
+						) : null}
+					</div>
+				</fieldset>
+			</CollapsibleContent>
+		</Collapsible>
+	);
 }

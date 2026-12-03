@@ -594,3 +594,89 @@ it("refuses a bad delay of a proxy host only while the limit is on", () => {
 	assert.ok(validate(values).npmproRateLimitDelay);
 	assert.equal(validate({ ...values, npmproRateLimitEnabled: false }).npmproRateLimitDelay, undefined);
 });
+
+const ownRow = (extra = {}) => ({
+	...newLocation({ path: "/api", forwardHost: "h" }),
+	npmproRateLimitMode: "own",
+	npmproRateLimitRate: "5",
+	npmproRateLimitUnit: "m",
+	npmproRateLimitBurst: "5",
+	npmproRateLimitExcess: "delay",
+	npmproRateLimitDelay: "7",
+	...extra,
+});
+
+it("starts a new location with the host's limit and the rate defaults", () => {
+	const row = newLocation();
+	assert.equal(row.npmproRateLimitMode, "host");
+	assert.equal(row.npmproRateLimitRate, "10");
+	assert.equal(row.npmproRateLimitUnit, "s");
+	assert.equal(row.npmproRateLimitBurst, "20");
+	assert.equal(row.npmproRateLimitExcess, "nodelay");
+	assert.equal(row.npmproRateLimitDelay, "0");
+});
+
+it("round trips the stored limit of a location as form text and API numbers", () => {
+	const stored = {
+		...savedLocation,
+		npmproRateLimitMode: "own",
+		npmproRateLimitRate: 5,
+		npmproRateLimitUnit: "m",
+		npmproRateLimitBurst: 12,
+		npmproRateLimitExcess: "delay",
+		npmproRateLimitDelay: 4,
+	};
+	const values = proxyHostDefaults({ ...savedHost, locations: [stored] });
+	assert.equal(values.locations[0].npmproRateLimitMode, "own");
+	assert.equal(values.locations[0].npmproRateLimitRate, "5");
+	assert.equal(values.locations[0].npmproRateLimitBurst, "12");
+	const sent = proxyHostPayload(values).locations[0];
+	assert.equal(sent.npmproRateLimitMode, "own");
+	assert.equal(sent.npmproRateLimitRate, 5);
+	assert.equal(sent.npmproRateLimitUnit, "m");
+	assert.equal(sent.npmproRateLimitBurst, 12);
+	assert.equal(sent.npmproRateLimitExcess, "delay");
+	assert.equal(sent.npmproRateLimitDelay, 4);
+});
+
+it("sends defaults for the invalid hidden values of a location that does not use its own limit", () => {
+	const row = newLocation({ path: "/x", forwardHost: "h", npmproRateLimitRate: "abc", npmproRateLimitBurst: "-1" });
+	const sent = proxyHostPayload({ ...proxyHostDefaults(savedHost), locations: [row] }).locations[0];
+	assert.equal(sent.npmproRateLimitRate, 10);
+	assert.equal(sent.npmproRateLimitBurst, 20);
+});
+
+it("gives a row that breaks only the delay relation no error while the host limit is off", () => {
+	const validate = proxyHostValidate(rules);
+	const values = { ...proxyHostDefaults({ ...savedHost, locations: [] }), locations: [ownRow()] };
+	assert.equal(validate(values).locations?.[0]?.npmproRateLimitDelay, undefined);
+	assert.equal(locationErrors(rules, [ownRow()]), undefined);
+});
+
+it("still refuses a delay outside the range of an own row while the host limit is off", () => {
+	const rows = locationErrors(rules, [ownRow({ npmproRateLimitDelay: "abc" })]);
+	assert.ok(rows[0].npmproRateLimitDelay);
+});
+
+it("gives the delay error to the row under a host with the limit on, and the rate range always", () => {
+	const validate = proxyHostValidate(rules);
+	const values = {
+		...proxyHostDefaults({ ...savedHost, ...limited, locations: [] }),
+		locations: [newLocation({ path: "/a", forwardHost: "h" }), ownRow()],
+	};
+	const errors = validate(values);
+	assert.equal(errors.locations[0], undefined);
+	assert.ok(errors.locations[1].npmproRateLimitDelay);
+	const off = validate({ ...values, locations: [ownRow({ npmproRateLimitRate: "0" })] });
+	assert.ok(off.locations[0].npmproRateLimitRate);
+});
+
+it("gives no row error to a host or off row whatever its hidden values", () => {
+	const rows = locationErrors(
+		rules,
+		[newLocation({ path: "/a", forwardHost: "h", npmproRateLimitRate: "abc" })],
+		[],
+		true,
+	);
+	assert.equal(rows, undefined);
+});
