@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { describe, it } from "node:test";
 import { firstScriptFrame, NoRetryError, rerunWarning, shotName, shouldRetry, trackContexts } from "./runner.js";
 
@@ -9,6 +10,10 @@ describe("shouldRetry", () => {
 	});
 	it("never repeats a page error or a CSP violation", () => {
 		assert.equal(shouldRetry(new NoRetryError("page error: boom"), 0), false);
+	});
+	it("does not repeat a failure while a page of the try reported a page error, whatever the failure says", () => {
+		assert.equal(shouldRetry(new Error("timeout"), 0, ["page error: chunk failed"]), false);
+		assert.equal(shouldRetry(new Error("timeout"), 0, []), true);
 	});
 });
 
@@ -45,6 +50,28 @@ describe("rerunWarning", () => {
 describe("shotName", () => {
 	it("keeps letters and digits", () => {
 		assert.equal(shotName("/nginx/proxy: Host DNS (tab)"), "nginx-proxy-host-dns-tab");
+	});
+});
+
+describe("trackContexts page errors", () => {
+	const withPage = async () => {
+		const page = new EventEmitter();
+		const context = new EventEmitter();
+		context.close = () => Promise.resolve();
+		const browser = { newContext: () => Promise.resolve(context) };
+		const tracker = trackContexts(browser);
+		await browser.newContext();
+		context.emit("page", page);
+		return { page, tracker };
+	};
+	it("collects the page errors and CSP violations of every page, and clears them per flow", async () => {
+		const { page, tracker } = await withPage();
+		page.emit("pageerror", new Error("chunk failed"));
+		page.emit("console", { type: () => "error", text: () => "Refused: Content Security Policy directive" });
+		page.emit("console", { type: () => "error", text: () => "some other console error" });
+		assert.equal(tracker.pageErrors().length, 2);
+		tracker.clearEvents();
+		assert.deepEqual(tracker.pageErrors(), []);
 	});
 });
 
