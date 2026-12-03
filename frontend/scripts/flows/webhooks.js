@@ -21,8 +21,9 @@ const COPY_BUTTON = /^Copy/u;
 const TOO_MANY = "Too many requests, try again later.";
 // the secret is shown after the 15 s the test waits for the receiver; the wait below leaves room for the browser
 const TEST_WAIT = 30_000;
-// biome-ignore lint/style/noProcessEnv: a rerun of the flows on the same instance is marked from the command line
-const RERUN = process.env.FLOWS_RERUN === "1";
+// read at each use: run.js marks the second try of a failed flow, the command line a rerun of all of them
+// biome-ignore lint/style/noProcessEnv: a rerun is marked by the runner or from the command line
+const isRerun = () => process.env.FLOWS_RERUN === "1";
 
 const dialogOf = (page) => page.getByRole("dialog");
 const storedWebhooks = (api) => api("GET", "/webhooks");
@@ -85,7 +86,7 @@ async function sendTest(page) {
 			.waitFor({ timeout: TEST_WAIT })
 			.then(() => "limited"),
 	]);
-	if (answer === "limited" && !RERUN) throw new Error("Send test was answered by the limiter (not a rerun)");
+	if (answer === "limited" && !isRerun()) throw new Error("Send test was answered by the limiter (not a rerun)");
 	console.log(
 		`webhooks: the test ${answer === "failed" ? `failed as expected after ${Date.now() - started} ms` : "was answered by the limiter"}`,
 	);

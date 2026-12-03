@@ -2,3 +2,4 @@ node_modules
 dist
 .claude-flow/
 .swarm/
+flow-failures/
