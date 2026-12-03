@@ -42,8 +42,16 @@ const DEFAULTS = {
 		advanced_config: "",
 		npmpro_nginx_err: "",
 		npmpro_page: "global",
+		npmpro_rate_limit_exclude: [],
 	},
-	redirection: { domain_names: [], meta: {}, npmpro_tags: [], advanced_config: "", npmpro_nginx_err: "" },
+	redirection: {
+		domain_names: [],
+		meta: {},
+		npmpro_tags: [],
+		advanced_config: "",
+		npmpro_nginx_err: "",
+		npmpro_rate_limit_exclude: [],
+	},
 	stream: { meta: {}, npmpro_tags: [], npmpro_advanced_config: "", npmpro_nginx_err: "" },
 	proxy: {
 		domain_names: [],
@@ -56,8 +64,10 @@ const DEFAULTS = {
 		npmpro_page_not_found: "upstream",
 		npmpro_page_upstream: "global",
 		npmpro_page_maintenance: "global",
+		npmpro_rate_limit_exclude: [],
 	},
 };
+const RATE_LIMIT_BOOLS = ["npmpro_rate_limit_enabled", "npmpro_rate_limit_dry_run", "npmpro_rate_limit_private"];
 const TABLES = { dead: "dead_host", redirection: "redirection_host", stream: "stream", proxy: "proxy_host" };
 const FILES = { dead: "dead_host", redirection: "redirection_host", stream: "stream", proxy: "proxy_host" };
 let api;
@@ -117,6 +127,34 @@ for (const name of Object.keys(FILES)) {
 		row.$beforeUpdate();
 		assert.ok(row.modified_on);
 		assert.equal(models[name].tableName, TABLES[name]);
+	});
+}
+
+for (const name of ["proxy", "redirection", "dead"]) {
+	it(`${name}: reads the rate limit booleans and the exclude list, writes them back`, () => {
+		const read = models[name].fromDatabaseJson({
+			id: 1,
+			npmpro_rate_limit_enabled: 1,
+			npmpro_rate_limit_dry_run: 0,
+			npmpro_rate_limit_private: 1,
+			npmpro_rate_limit_exclude: '["10.0.0.0/8"]',
+		});
+		assert.deepEqual(
+			RATE_LIMIT_BOOLS.map((key) => read[key]),
+			[true, false, true],
+		);
+		assert.deepEqual(read.npmpro_rate_limit_exclude, ["10.0.0.0/8"]);
+		const written = new models[name]().$formatDatabaseJson({
+			npmpro_rate_limit_enabled: true,
+			npmpro_rate_limit_dry_run: false,
+			npmpro_rate_limit_private: true,
+			npmpro_rate_limit_exclude: ["10.0.0.0/8"],
+		});
+		assert.deepEqual(
+			RATE_LIMIT_BOOLS.map((key) => written[key]),
+			[1, 0, 1],
+		);
+		assert.equal(written.npmpro_rate_limit_exclude, '["10.0.0.0/8"]');
 	});
 }
 
