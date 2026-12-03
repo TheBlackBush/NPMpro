@@ -13,6 +13,7 @@ import {
 	PageChoiceField,
 	PageLines,
 	ProxyOptionsFields,
+	RateLimitFields,
 	ReadOnlyFields,
 	SSLCertificateField,
 	SSLOptionsFields,
@@ -63,17 +64,25 @@ function LocationsTabMarker() {
 
 function ProxyHostFields({ isAdmin, hostId }) {
 	const { register } = useFormContext();
-	const [certificateId, npmproDnsChallenge, npmproLocationConfig, npmproAuthRequest, advancedConfig, maintenance] =
-		useWatch({
-			name: [
-				"certificateId",
-				"npmproDnsChallenge",
-				"npmproLocationConfig",
-				"npmproAuthRequest",
-				"advancedConfig",
-				"npmproMaintenance",
-			],
-		});
+	const [
+		certificateId,
+		npmproDnsChallenge,
+		npmproLocationConfig,
+		npmproAuthRequest,
+		advancedConfig,
+		maintenance,
+		rateLimitEnabled,
+	] = useWatch({
+		name: [
+			"certificateId",
+			"npmproDnsChallenge",
+			"npmproLocationConfig",
+			"npmproAuthRequest",
+			"advancedConfig",
+			"npmproMaintenance",
+			"npmproRateLimitEnabled",
+		],
+	});
 	// a non-admin with no config at all gets the one hint, not one per field
 	const isEmptyBoth = !(isAdmin || advancedConfig?.trim() || npmproLocationConfig?.trim());
 	return (
@@ -82,7 +91,7 @@ function ProxyHostFields({ isAdmin, hostId }) {
 			markers={{
 				locations: <LocationsTabMarker />,
 				pages: maintenance ? "*" : null,
-				advanced: advancedConfig?.trim() || npmproLocationConfig?.trim() ? "*" : null,
+				advanced: advancedConfig?.trim() || npmproLocationConfig?.trim() || rateLimitEnabled ? "*" : null,
 			}}
 		>
 			<TabPane id="details" selfReadOnly>
@@ -163,6 +172,9 @@ function ProxyHostFields({ isAdmin, hostId }) {
 			</TabPane>
 			{/* the config fields are read-only in a View window themselves, so they can still be focused and scrolled */}
 			<TabPane id="advanced" selfReadOnly>
+				<ReadOnlyFields>
+					<RateLimitFields isAdmin={isAdmin} upstreamHint />
+				</ReadOnlyFields>
 				<NginxConfigField
 					label="nginx-config.server.label"
 					hint="proxy-host.server-config.hint"

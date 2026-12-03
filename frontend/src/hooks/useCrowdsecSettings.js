@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCrowdsecSettings, testCrowdsecSettings, updateCrowdsecSettings } from "src/api/backend";
 
-const useCrowdsecSettings = () =>
+// enabled false: the read does not run (a window that shows a note to administrators only)
+const useCrowdsecSettings = ({ enabled = true } = {}) =>
 	useQuery({
 		queryKey: ["crowdsec-settings"],
 		queryFn: () => getCrowdsecSettings(),
 		staleTime: 60 * 1000,
+		enabled,
 	});
 
 // a save changes what the Monitoring pages and the current user's Monitoring entry show
