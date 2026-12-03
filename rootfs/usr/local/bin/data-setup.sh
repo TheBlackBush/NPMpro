@@ -6,7 +6,7 @@ umask 022
 
 php_setup() {
     mkdir -vp /data/php
-    cp -varnT /etc/php"$1" /data/php/"$1"
+    cp -vanT /etc/php"$1" /data/php/"$1"
     sed -i "s|#\?listen =.*|listen = /run/php$1.sock|" /data/php/"$1"/php-fpm.d/www.conf
     sed -i "s|;error_log =.*|error_log = /proc/self/fd/2|g" /data/php/"$1"/php-fpm.conf
     sed -i "s|include=.*|include=/data/php/$1/php-fpm.d/*.conf|g" /data/php/"$1"/php-fpm.conf

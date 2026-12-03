@@ -129,6 +129,14 @@ jobs:
         env:
           FLOWS_PASSWORD: ${{ env.CHECK_PASSWORD }}
         run: node scripts/flows/run.js https://127.0.0.1:81 chromium
+      - name: Failure Screenshots
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flow-failures
+          path: frontend/flow-failures
+          if-no-files-found: ignore
+          retention-days: 7
       - name: nginx Accepts Every Host Type
         env:
           NODE_TLS_REJECT_UNAUTHORIZED: "0"

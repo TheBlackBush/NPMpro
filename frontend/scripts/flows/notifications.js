@@ -366,8 +366,9 @@ async function switchResetLanguage(page, checks) {
 // runs once (the reloads of the language switch answer from a stub that gives the same refusal), one real request for
 // an unknown address, and the one sign-in at the end is on the login page loaded last. An answer of the limit itself
 // is logged only on a marked rerun (FLOWS_RERUN=1); otherwise a limit or a wrong status fails the flow.
-// biome-ignore lint/style/noProcessEnv: a rerun of the flows on the same instance is marked from the command line
-const RERUN = process.env.FLOWS_RERUN === "1";
+// read at each use: run.js marks the second try of a failed flow, the command line a rerun of all of them
+// biome-ignore lint/style/noProcessEnv: a rerun is marked by the runner or from the command line
+const isRerun = () => process.env.FLOWS_RERUN === "1";
 const STUB_REFUSAL = {
 	status: 400,
 	contentType: "application/json",
@@ -391,7 +392,7 @@ async function pagesWithoutSession({ browser, base, password, offered }) {
 		const checkResponse = page.waitForResponse((r) => r.url().includes("/api/password-reset/check"));
 		await page.goto("/reset-password#token=x");
 		const checkStatus = (await checkResponse).status();
-		if (checkStatus !== 400 && !(RERUN && checkStatus === 429))
+		if (checkStatus !== 400 && !(isRerun() && checkStatus === 429))
 			throw new Error(`the real token check answered ${checkStatus}, expected 400`);
 		const answer = await Promise.race([
 			page
@@ -405,7 +406,8 @@ async function pagesWithoutSession({ browser, base, password, offered }) {
 		]);
 		if (page.url().includes("#") || page.url().includes("token"))
 			throw new Error(`the address bar still shows the token: ${new URL(page.url()).pathname}`);
-		if (answer === "limited" && !RERUN) throw new Error("the wrong token was answered by the limit (not a rerun)");
+		if (answer === "limited" && !isRerun())
+			throw new Error("the wrong token was answered by the limit (not a rerun)");
 		console.log(
 			`password reset: the wrong token is ${answer === "invalid" ? "refused as invalid" : "answered by the limit"}`,
 		);
@@ -428,7 +430,7 @@ async function pagesWithoutSession({ browser, base, password, offered }) {
 		);
 		await page.getByRole("button", { name: "Send", exact: true }).click();
 		const sendStatus = (await sendResponse).status();
-		if (sendStatus >= 500 || (sendStatus === 429 && !RERUN))
+		if (sendStatus >= 500 || (sendStatus === 429 && !isRerun()))
 			throw new Error(`the reset request answered ${sendStatus}`);
 		const sent = await Promise.race([
 			page
@@ -440,7 +442,8 @@ async function pagesWithoutSession({ browser, base, password, offered }) {
 				.waitFor()
 				.then(() => "limited"),
 		]);
-		if (sent === "limited" && !RERUN) throw new Error("the reset request was answered by the limit (not a rerun)");
+		if (sent === "limited" && !isRerun())
+			throw new Error("the reset request was answered by the limit (not a rerun)");
 		console.log(
 			`password reset: an unknown address is ${sent === "sent" ? "answered as on its way" : "answered by the limit"}`,
 		);
