@@ -23,6 +23,16 @@
 		"npmpro_directory",
 		"npmpro_description",
 		"npmpro_tags",
+		"npmpro_rate_limit_enabled",
+		"npmpro_rate_limit_rate",
+		"npmpro_rate_limit_unit",
+		"npmpro_rate_limit_burst",
+		"npmpro_rate_limit_excess",
+		"npmpro_rate_limit_delay",
+		"npmpro_rate_limit_status",
+		"npmpro_rate_limit_dry_run",
+		"npmpro_rate_limit_exclude",
+		"npmpro_rate_limit_private",
 		"npmpro_mtls_certificate_id",
 		"npmpro_mtls_verify_client_optional"
 	],
@@ -119,6 +129,36 @@
 		},
 		"npmpro_tags": {
 			"$ref": "../common.json#/properties/npmpro_tags"
+		},
+		"npmpro_rate_limit_enabled": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_enabled"
+		},
+		"npmpro_rate_limit_rate": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_rate"
+		},
+		"npmpro_rate_limit_unit": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_unit"
+		},
+		"npmpro_rate_limit_burst": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_burst"
+		},
+		"npmpro_rate_limit_excess": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_excess"
+		},
+		"npmpro_rate_limit_delay": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_delay"
+		},
+		"npmpro_rate_limit_status": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_status"
+		},
+		"npmpro_rate_limit_dry_run": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_dry_run"
+		},
+		"npmpro_rate_limit_exclude": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_exclude"
+		},
+		"npmpro_rate_limit_private": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_private"
 		},
 		"npmpro_mtls_certificate_id": {
 			"$ref": "../common.json#/properties/npmpro_mtls_certificate_id"
