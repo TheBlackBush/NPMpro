@@ -10,7 +10,16 @@ import { DNS_TAB } from "./HostDnsTab.js";
 import { tagsError } from "./HostTags.js";
 import { placeDefaults, placeErrors, placePayload } from "./LandingPageForms.js";
 import { ACCESS_LISTS, CERTIFICATES, hasPermission, VIEW } from "./Permissions.js";
-import { RATE_LIMIT_FIELDS, rateLimitDefaults, rateLimitErrors, rateLimitPayload } from "./RateLimit.js";
+import {
+	RATE_LIMIT_FIELDS,
+	rateLimitDefaults,
+	rateLimitErrors,
+	rateLimitPayload,
+	STREAM_RATE_LIMIT_FIELDS,
+	streamRateLimitDefaults,
+	streamRateLimitErrors,
+	streamRateLimitPayload,
+} from "./RateLimit.js";
 import { clonedServers, LB_FIELDS, lbDefaults, lbPayload, serverErrors } from "./UpstreamServers.js";
 import { HOST_PATTERN } from "./ValidationRules.js";
 
@@ -468,6 +477,7 @@ export const streamDefaults = (data, options) =>
 			npmproAdvancedConfig: data.npmproAdvancedConfig,
 			npmproDirectory: data.npmproDirectory,
 			npmproTags: data.npmproTags ?? [],
+			...streamRateLimitDefaults(data),
 		},
 		CLONE_RULES.stream,
 		options,
@@ -495,7 +505,7 @@ export const STREAM_TABS = Object.freeze([
 		],
 	},
 	{ id: "tls", labelId: "column.ssl", fields: STREAM_TLS_TAB_FIELDS },
-	advancedTab("npmproAdvancedConfig"),
+	advancedTab(...STREAM_RATE_LIMIT_FIELDS, "npmproAdvancedConfig"),
 ]);
 
 // the backend's cap (lib/stream-rules.js): a range opens one socket per port
@@ -536,7 +546,7 @@ export const streamValidate = (rules, { savedIncomingPort } = {}) =>
 			},
 			...tlsRules(rules, values, { forHttp: false }),
 		}),
-		(values) => serverErrors(rules, values, "stream"),
+		(values) => mergeErrors(serverErrors(rules, values, "stream"), streamRateLimitErrors(rules, values)),
 	);
 
 /**
@@ -578,6 +588,7 @@ export function forwardingChanges(values, name, checked) {
 export const streamPayload = (values) => ({
 	...requestValues(values),
 	...lbPayload(values, "stream"),
+	...streamRateLimitPayload(values),
 	domainNames: values.certificateId === "new" ? values.domainNames : undefined,
 	npmproProxyTls: values.npmproProxyTls && isProxyTlsPossible(values),
 });

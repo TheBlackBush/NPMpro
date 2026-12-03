@@ -21,3 +21,7 @@ Cada servidor tiene las opciones **Peso** (un peso mayor recibe más conexiones)
 Los servidores se retiran tras solicitudes fallidas (fallos máx. dentro del tiempo de fallo) y vuelven pasado el tiempo de fallo. NPMpro no envía comprobaciones de estado.
 
 TCP y UDP funcionan igual; UDP reparte por sesión de cliente de datagramas. El TLS hacia el upstream y el protocolo proxy se aplican por igual a cada servidor. No se pueden añadir servidores a un stream en `$server_port`, ni cuando el host de reenvío es un nombre `cu_` o contiene una variable (`$`); cambiar el puerto de reenvío a `$server_port` los elimina con un aviso. Un upstream `cu_` propio sigue siendo posible para configuraciones avanzadas (ver Load balancing en la wiki).
+
+### Límite de conexiones
+
+Activa **Limitar conexiones por IP de cliente** en la pestaña Avanzado para limitar cuántas conexiones puede mantener abiertas a la vez una IP de cliente hacia el stream. Las conexiones por encima de **Máx. de conexiones por IP de cliente** se cierran. Las conexiones TCP y las sesiones UDP se cuentan por separado. Un stream ve la dirección propia del cliente, o la de la cabecera del protocolo PROXY cuando un listener la acepta, nunca `X-Forwarded-For`: detrás de un proxy TCP, todos los clientes comparten una dirección y un límite. **Solo contar y registrar** registra lo que se rechazaría y no bloquea a nadie. Ningún escenario de CrowdSec lee estas líneas. Más en la wiki: Host options.

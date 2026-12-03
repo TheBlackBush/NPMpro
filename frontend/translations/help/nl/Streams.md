@@ -20,3 +20,7 @@ Elke server heeft de opties **Gewicht** (een groter gewicht krijgt meer verbindi
 Servers worden uit de rotatie gehaald na mislukte verzoeken (max. fouten binnen de time-out bij falen) en komen na die time-out terug. NPMpro stuurt geen gezondheidscontroles.
 
 TCP en UDP werken hetzelfde; UDP verdeelt per clientsessie van datagrammen. TLS naar de upstream en het proxyprotocol gelden voor elke server op dezelfde manier. Extra servers zijn niet mogelijk bij een stream op `$server_port`, en niet als de doorstuurhost een `cu_`-naam is of een variabele (`$`) bevat; de doorstuurpoort omzetten naar `$server_port` verwijdert ze met een melding. Een eigen `cu_`-upstream blijft mogelijk voor geavanceerde opstellingen (zie Load balancing in de wiki).
+
+### Verbindingslimiet
+
+Zet op het tabblad Geavanceerd **Verbindingen per client-IP beperken** aan om te beperken hoeveel verbindingen één client-IP tegelijk open kan houden naar de stream. Verbindingen boven **Max. verbindingen per client-IP** worden gesloten. TCP-verbindingen en UDP-sessies worden apart geteld. Een stream ziet het eigen adres van de client, of het adres uit de PROXY-protocolheader wanneer een listener die accepteert, nooit `X-Forwarded-For`: achter een TCP-proxy delen alle clients één adres en één limiet. **Alleen tellen en loggen** logt wat geweigerd zou worden en blokkeert niemand. Geen CrowdSec-scenario leest deze regels. Meer in de wiki: Host options.
