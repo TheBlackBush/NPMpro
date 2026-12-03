@@ -230,7 +230,7 @@ There is no scenario for a flood of connections to a stream: limit those with co
 
 ### Install the NPMpro items before they are on the hub
 
-Until the collection `TheBlackBush/npmpro` is on the CrowdSec hub, the script `scripts/crowdsec-npmpro.sh` of this repository installs its parser, its five scenarios and its alert context into your CrowdSec container as local items. It runs inside the CrowdSec container, so it finds CrowdSec's config folder and `cscli` by itself and needs nothing else on the host. Run it from the Docker host:
+Until the collection `TheBlackBush/npmpro` is on the CrowdSec hub, the script `scripts/crowdsec-npmpro.sh` of this repository installs its parser, its four scenarios and its alert context into your CrowdSec container as local items. It runs inside the CrowdSec container, so it finds CrowdSec's config folder and `cscli` by itself and needs nothing else on the host. Run it from the Docker host:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/TheBlackBush/NPMpro/develop/scripts/crowdsec-npmpro.sh | docker exec -i crowdsec sh
@@ -241,7 +241,7 @@ Replace `crowdsec` with the name of your CrowdSec container. From the first NPMp
 The script:
 
 1. Installs the hub items that the collection needs with `cscli`: `crowdsecurity/base-http-scenarios`, the AppSec collections `crowdsecurity/appsec-virtual-patching`, `crowdsecurity/appsec-generic-rules` and `crowdsecurity/appsec-wordpress`, `crowdsecurity/wordpress` and the scenario `crowdsecurity/nginx-req-limit-exceeded`.
-2. Writes the NPMpro parser, the five scenarios and the alert context into CrowdSec's config folder (`/etc/crowdsec` in the container). A file that is already there and different is first copied to `npmpro-backup/<date>/` in the config folder. The alert context needs CrowdSec 1.6.4 or newer; with an older CrowdSec the script leaves it out and says so.
+2. Writes the NPMpro parser, the four scenarios and the alert context into CrowdSec's config folder (`/etc/crowdsec` in the container). A file that is already there and different is first copied to `npmpro-backup/<date>/` in the config folder. The alert context needs CrowdSec 1.6.4 or newer; with an older CrowdSec the script leaves it out and says so.
 3. Changes `type: npmplus` to `type: npmpro` in the acquisition files (`acquis.yaml` and `acquis.d/`), copying each file it changes to `npmpro-backup/<date>/` first. The JSON log format, `error.log`, `stream.log` and `tls.log` need the NPMpro parser, see the acquisition of [JSON log format and the NPMpro parser](#json-log-format-and-the-npmpro-parser).
 4. Checks the configuration with `crowdsec -t`.
 
@@ -496,9 +496,9 @@ Bot detection challenges every request without a valid cookie, so clients that c
 
 For hosts used by apps, turn on Disable Crowdsec Appsec (this also turns off bot detection there).
 
-## Rate limiting (optional)
+## Rate limiting
 
-If you added rate limiting (`limit_req_zone`/`limit_req`) through the advanced config of a host or `/opt/npmpro/custom_nginx`, the scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection can ban clients that exceed it. nginx writes the `limiting requests, excess` lines only to the error log, so add it to the first part of the acquisition file:
+Set a rate limit on the host (proxy host, redirection host or 404 host, see [Rate limiting per host](Host-options#rate-limiting)). nginx writes a `limiting requests, excess` line to the error log for every refused request, and the scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection bans a client after 6 refused requests in quick succession (a leaky bucket of capacity 5 that drains one request per minute). Those lines go only to the error log, so add it to the first part of the acquisition file:
 
 ```yaml
 filenames:
@@ -509,6 +509,14 @@ labels:
 ```
 
 Then restart CrowdSec. nginx writes the client IP itself, so bans cannot be forged. The request line however is written as the client sent it: a crafted one can put any value into `target_fqdn`, so do not build whitelists on the domain of an error log alert. With the error log added, failed basic auth attempts show up in both logs, so `crowdsecurity/http-generic-bf` counts each of them twice and bans after roughly half as many failed attempts (3 instead of 6 in quick succession). With the NPMpro parser ([JSON log format and the NPMpro parser](#json-log-format-and-the-npmpro-parser)) the double counting is gone.
+
+Lines of a host in dry run and lines of requests that were only delayed never match the scenario, so only enforced refusals count.
+
+nginx checks the rate limit before the CrowdSec bouncer (`limit_req` runs in an earlier request phase than the bouncer's check), so a banned client that is also over the limit gets the 429 or 503 of the limit instead of the ban or captcha page, and AppSec never sees the requests the limit refused. Such a request is still refused: the limit is no way around a ban.
+
+### Your own limit_req_zone
+
+You can still write the limit yourself with `limit_req_zone` and `limit_req` in the advanced config of a host or in `/opt/npmpro/custom_nginx`, for cases the host setting does not cover. The same scenario and the same error log line apply. Do not reuse the zone names `npmpro_rl_*` that NPMpro generates.
 
 ## Firewall bouncer
 

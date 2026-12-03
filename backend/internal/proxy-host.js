@@ -3,6 +3,7 @@ import { upstreamConflicts } from "../lib/forward-auth.js";
 import { locationKey } from "../lib/host-config-guard.js";
 import { PROXY_HOST_EXPAND, PROXY_HOST_GRAPH } from "../lib/host-expand.js";
 import { assertPageFields, keepSavedPages } from "../lib/landing-pages/html.js";
+import { cleanRateLimit, LOCATION_RATE_LIMIT_DEFAULTS } from "../lib/rate-limit.js";
 import { assertServerRules, cleanLbFields, LB_DEFAULTS } from "../lib/upstream-servers.js";
 import locationModel from "../models/location.js";
 import proxyHostModel from "../models/proxy_host.js";
@@ -56,19 +57,22 @@ const cleanForwardOptions = (item) => {
 };
 
 /**
- * A location that leaves out its servers or any balancing option keeps each left-out one from the stored location with
- * the same type and path; a location without a match gets the defaults.
+ * A location that leaves out its servers, any balancing option or any rate limit field keeps each left-out one from
+ * the stored location with the same type and path; a location without a match gets the defaults.
  *
  * @param {Object[]} [locations]        payload locations (changed in place)
  * @param {Object[]} [storedLocations]
  */
-const keepLocationServers = (locations, storedLocations) => {
+const keepLocationFields = (locations, storedLocations) => {
 	const stored = new Map((storedLocations ?? []).map((location) => [locationKey(location), location]));
 	for (const location of locations ?? []) {
 		const match = stored.get(locationKey(location));
 		if (!match) continue;
 		if (location.npmpro_servers === undefined) location.npmpro_servers = match.npmpro_servers;
 		for (const key of Object.keys(LB_DEFAULTS)) {
+			if (location[key] === undefined && match[key] !== undefined) location[key] = match[key];
+		}
+		for (const key of Object.keys(LOCATION_RATE_LIMIT_DEFAULTS)) {
 			if (location[key] === undefined && match[key] !== undefined) location[key] = match[key];
 		}
 	}
@@ -95,11 +99,12 @@ const internalProxyHost = createHostService({
 			// an API request that leaves out a location's Auth Request means Same as host
 			for (const location of cleaned.locations ?? []) location.npmpro_auth_request ??= "global";
 			for (const item of [cleaned, ...(cleaned.locations ?? [])]) cleanForwardOptions(item);
-			keepLocationServers(cleaned.locations, existingRow?.locations);
+			keepLocationFields(cleaned.locations, existingRow?.locations);
 			for (const item of [cleaned, ...(cleaned.locations ?? [])]) {
 				cleanLbFields(item, "http");
 				assertServerRules(item, "http");
 			}
+			cleanRateLimit(cleaned);
 			// a host stored with such a pair keeps saving while that pair stays (in any location order); any other
 			// conflict is refused
 			const sameSet = (left, right) => left.toSorted().join("\n") === right.toSorted().join("\n");
@@ -146,5 +151,5 @@ const internalProxyHost = createHostService({
 	},
 });
 
-export { keepLocationServers };
+export { keepLocationFields };
 export default internalProxyHost;

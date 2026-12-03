@@ -7,6 +7,7 @@ What NPMpro offers, grouped by topic. Each group links to the page that explains
 - A stream's incoming port is a port from 1 to 65535 or a range such as `8000-8010` (lowest first). It must be unique per protocol: a second enabled stream cannot use a port (or overlap a range) another enabled stream has for TCP or for UDP, but TCP and UDP may share one port. A disabled stream is checked when you enable it.
 - HTTP/3 (QUIC), needs the https port exposed over udp
 - more ways to serve a host: gRPC, proxy protocol, load balancing over several upstreams from the host form (see [Load Balancing](Load-balancing)), and serving files or PHP directly with fancyindex support
+- rate limiting per client IP for proxy hosts (and their custom locations), redirection hosts and 404 hosts: rate, burst, excess handling, 429 or 503, dry run and exclusions ([Rate limiting per host](Host-options#rate-limiting))
 - zstd and brotli compression in addition to gzip
 - punycode domain support
 - host configs that are missing on startup are regenerated, even when no variable or template changed

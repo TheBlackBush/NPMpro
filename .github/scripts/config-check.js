@@ -393,6 +393,44 @@ const hosts = [
 	["dead-hosts", "dead host with a custom page", { domain_names: ["dead-page.check.example.com"], npmpro_page: "custom", npmpro_page_html: PAGE }],
 	["dead-hosts", "dead host", { ...tls, domain_names: ["dead.check.example.com"], npmpro_http3_support: true }],
 	[
+		"proxy-hosts",
+		"proxy with a rate limit, exclusions, an own and an off location, dry run and 503",
+		{
+			...plainProxy("rate-limit"),
+			npmpro_rate_limit_enabled: true,
+			npmpro_rate_limit_rate: 10,
+			npmpro_rate_limit_burst: 20,
+			npmpro_rate_limit_excess: "delay",
+			npmpro_rate_limit_delay: 5,
+			npmpro_rate_limit_status: 503,
+			npmpro_rate_limit_dry_run: true,
+			npmpro_rate_limit_exclude: ["203.0.113.7", "2001:db8::/32"],
+			locations: [
+				{ path: "/api", forward_scheme: "http", forward_host: "127.0.0.1", forward_port: 8081, npmpro_rate_limit_mode: "own", npmpro_rate_limit_rate: 5, npmpro_rate_limit_unit: "m", npmpro_rate_limit_burst: 0 },
+				{ path: "/static", forward_scheme: "http", forward_host: "127.0.0.1", forward_port: 8082, npmpro_rate_limit_mode: "off" },
+				{ path: "/inherit", forward_scheme: "http", forward_host: "127.0.0.1", forward_port: 8083 },
+			],
+		},
+	],
+	[
+		"proxy-hosts",
+		"proxy with a rate limit that also limits private addresses",
+		{ ...plainProxy("rate-limit-private"), npmpro_rate_limit_enabled: true, npmpro_rate_limit_private: true, npmpro_rate_limit_excess: "delay_all", npmpro_rate_limit_burst: 0 },
+	],
+	[
+		"redirection-hosts",
+		"redirection with a rate limit",
+		{ domain_names: ["redirect-limit.check.example.com"], forward_scheme: "$scheme", forward_domain_name: "example.org", forward_http_code: 301, preserve_path: true, npmpro_rate_limit_enabled: true },
+	],
+	["dead-hosts", "dead host with a rate limit", { domain_names: ["dead-limit.check.example.com"], npmpro_rate_limit_enabled: true }],
+	[
+		"proxy-hosts",
+		"proxy with overlapping rate limit exclusions",
+		{ ...plainProxy("rate-limit-overlap"), npmpro_rate_limit_enabled: true, npmpro_rate_limit_exclude: ["203.0.113.7", "203.0.113.7/32", "198.51.100.5/24"] },
+		// stored as networks, so nginx prints no "duplicate network" or "low address bits" warning
+		{ npmpro_rate_limit_exclude: ["203.0.113.7", "198.51.100.0/24"] },
+	],
+	[
 		"streams",
 		"stream TCP and UDP with TLS",
 		{
@@ -467,12 +505,17 @@ const hosts = [
 
 const failures = [];
 let checked = 0;
-for (const [type, label, body] of hosts) {
+for (const [type, label, body, stored] of hosts) {
 	const made = await must("POST", `/nginx/${type}`, body);
 	const row = await stateOf(type, made.id);
 	checked += 1;
 	if (row.npmpro_nginx_online !== true) failures.push(`${label}: ${row.npmpro_nginx_err}`);
 	else console.log(`online: ${label}`);
+	for (const [field, value] of Object.entries(stored ?? {})) {
+		if (JSON.stringify(row[field]) !== JSON.stringify(value)) {
+			failures.push(`${label}: ${field} stored as ${JSON.stringify(row[field])}, not ${JSON.stringify(value)}`);
+		}
+	}
 }
 
 // the geo of the trusted proxies, with filled ranges and with none, through a real nginx -t; the saved list is put

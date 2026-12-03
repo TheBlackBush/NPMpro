@@ -58,6 +58,15 @@ If NPMpro sits behind another proxy, load balancer or tunnel, nginx only sees th
 - Behind Cloudflare, turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`), but read the [notes on Cloudflare](Security#notes-on-cloudflare) first.
 - A proxy that sends the PROXY protocol needs `LISTEN_PROXY_PROTOCOL` (or the `_HTTP` / `_HTTPS` variant).
 
+## Visitors get 429 Too Many Requests
+
+The host has a rate limit that the visitor exceeded, see [Rate limiting per host](Host-options#rate-limiting). The error log line names the host type and id: `limiting requests, excess: ... by zone "npmpro_rl_proxy_5"` is proxy host 5 (`redirection` and `dead` are redirection hosts and 404 hosts; a `_loc_<n>` suffix is a custom location with its own limit).
+
+- Raise the rate or the burst of the host (the presets come with the host window).
+- Add the address to the host's exclusions if one client (a monitor, an office) is allowed more.
+- If everyone is limited at once, the host sees one shared address: set Trusted proxy IPs (Settings, Network) so nginx sees the real client IPs, see [The logs show the wrong client IPs](#the-logs-show-the-wrong-client-ips).
+- Turn on dry run to see who would be limited without refusing anyone.
+
 ## OIDC sign-in fails
 
 The sign-in page shows an error code:

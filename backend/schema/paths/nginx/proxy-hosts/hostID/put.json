@@ -258,6 +258,36 @@
 						"npmpro_tags": {
 							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_tags"
 						},
+						"npmpro_rate_limit_enabled": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_enabled"
+						},
+						"npmpro_rate_limit_rate": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_rate"
+						},
+						"npmpro_rate_limit_unit": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_unit"
+						},
+						"npmpro_rate_limit_burst": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_burst"
+						},
+						"npmpro_rate_limit_excess": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_excess"
+						},
+						"npmpro_rate_limit_delay": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_delay"
+						},
+						"npmpro_rate_limit_status": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_status"
+						},
+						"npmpro_rate_limit_dry_run": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_dry_run"
+						},
+						"npmpro_rate_limit_exclude": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_exclude"
+						},
+						"npmpro_rate_limit_private": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_private"
+						},
 						"npmpro_mtls_certificate_id": {
 							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_mtls_certificate_id"
 						},
@@ -360,6 +390,18 @@
 								"npmpro_tags": [
 									"Production"
 								],
+								"npmpro_rate_limit_enabled": true,
+								"npmpro_rate_limit_rate": 10,
+								"npmpro_rate_limit_unit": "s",
+								"npmpro_rate_limit_burst": 20,
+								"npmpro_rate_limit_excess": "nodelay",
+								"npmpro_rate_limit_delay": 0,
+								"npmpro_rate_limit_status": 429,
+								"npmpro_rate_limit_dry_run": false,
+								"npmpro_rate_limit_exclude": [
+									"203.0.113.7"
+								],
+								"npmpro_rate_limit_private": false,
 								"npmpro_description": "Internal app on the new server",
 								"npmpro_mtls_certificate_id": 0,
 								"npmpro_mtls_verify_client_optional": false,
@@ -391,7 +433,13 @@
 										"npmpro_lb_max_fails": 1,
 										"npmpro_lb_fail_timeout": 10,
 										"npmpro_lb_backup": false,
-										"npmpro_lb_down": false
+										"npmpro_lb_down": false,
+										"npmpro_rate_limit_mode": "own",
+										"npmpro_rate_limit_rate": 5,
+										"npmpro_rate_limit_unit": "m",
+										"npmpro_rate_limit_burst": 0,
+										"npmpro_rate_limit_excess": "nodelay",
+										"npmpro_rate_limit_delay": 0
 									}
 								],
 								"npmpro_servers": [

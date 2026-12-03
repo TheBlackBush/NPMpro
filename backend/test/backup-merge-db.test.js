@@ -239,6 +239,49 @@ it("a host replaced from a backup without the balancing columns takes their defa
 	}
 });
 
+it("a location from a backup without the location rate limit columns takes the host's limit (mode host)", async () => {
+	const knex = await open();
+	try {
+		const own = {
+			npmpro_rate_limit_mode: "own",
+			npmpro_rate_limit_rate: 5,
+			npmpro_rate_limit_unit: "m",
+			npmpro_rate_limit_burst: 4,
+			npmpro_rate_limit_excess: "delay",
+			npmpro_rate_limit_delay: 2,
+		};
+		await knex("proxy_host").insert({ id: 5, domain_names: '["rl.example.com"]', owner_user_id: 1 });
+		await knex("npmpro_location").insert({ id: 2, proxy_host_id: 5, path: "/api", ...own });
+		// a backup made before rate limits: its location rows have none of the columns
+		const data = {
+			proxy_hosts: proxyHosts(
+				[host(1, "rl.example.com"), host(2, "added.example.com")],
+				[
+					{ id: 1, proxy_host_id: 1, path: "/api" },
+					{ id: 3, proxy_host_id: 2, path: "/new" },
+				],
+			),
+		};
+		const { result } = await merge(knex, { data, types: ["proxy_hosts"], choices: { "proxy_hosts:1": "replace" } });
+		const defaults = {
+			npmpro_rate_limit_mode: "host",
+			npmpro_rate_limit_rate: 10,
+			npmpro_rate_limit_unit: "s",
+			npmpro_rate_limit_burst: 20,
+			npmpro_rate_limit_excess: "nodelay",
+			npmpro_rate_limit_delay: 0,
+		};
+		const columns = Object.keys(defaults);
+		for (const id of ["1", "3"]) {
+			const location = result.maps.npmpro_location.get(id);
+			assert.deepEqual(await knex("npmpro_location").where({ id: location }).first(columns), defaults, id);
+		}
+		assert.equal((await knex("npmpro_location").where({ id: 2 })).length, 0);
+	} finally {
+		await knex.destroy();
+	}
+});
+
 it("adds a proxy host with new ids for it, its locations and links, linked to an existing access list", async () => {
 	const knex = await open();
 	try {
@@ -933,5 +976,66 @@ it("keeps the owner of a replaced host, on a page import and in Settings", async
 		} finally {
 			await knex.destroy();
 		}
+	}
+});
+
+it("a host added or replaced from a backup without rate limit columns has the limit off with the defaults", async () => {
+	const knex = await open();
+	try {
+		const on = {
+			npmpro_rate_limit_enabled: 1,
+			npmpro_rate_limit_rate: 99,
+			npmpro_rate_limit_unit: "m",
+			npmpro_rate_limit_burst: 5,
+			npmpro_rate_limit_excess: "delay",
+			npmpro_rate_limit_delay: 3,
+			npmpro_rate_limit_status: 503,
+			npmpro_rate_limit_dry_run: 1,
+			npmpro_rate_limit_exclude: '["10.0.0.1"]',
+			npmpro_rate_limit_private: 1,
+		};
+		const defaults = {
+			npmpro_rate_limit_enabled: 0,
+			npmpro_rate_limit_rate: 10,
+			npmpro_rate_limit_unit: "s",
+			npmpro_rate_limit_burst: 20,
+			npmpro_rate_limit_excess: "nodelay",
+			npmpro_rate_limit_delay: 0,
+			npmpro_rate_limit_status: 429,
+			npmpro_rate_limit_dry_run: 0,
+			npmpro_rate_limit_exclude: "[]",
+			npmpro_rate_limit_private: 0,
+		};
+		const columns = Object.keys(defaults);
+		await knex("proxy_host").insert({ id: 5, domain_names: '["rl.example.com"]', owner_user_id: 1, ...on });
+		await knex("redirection_host").insert({ id: 6, domain_names: '["rr.example.com"]', owner_user_id: 1, ...on });
+		await knex("dead_host").insert({ id: 7, domain_names: '["rd.example.com"]', owner_user_id: 1, ...on });
+		const data = {
+			proxy_hosts: proxyHosts([host(1, "rl.example.com"), host(2, "added.example.com")]),
+			redirection_hosts: {
+				redirection_host: [{ ...host(1, "rr.example.com"), forward_domain_name: "t.example.com" }],
+			},
+			dead_hosts: { dead_host: [host(1, "rd.example.com")] },
+		};
+		await merge(knex, {
+			data,
+			types: ["proxy_hosts", "redirection_hosts", "dead_hosts"],
+			choices: { "proxy_hosts:1": "replace", "redirection_hosts:1": "replace", "dead_hosts:1": "replace" },
+		});
+		assert.deepEqual(await knex("proxy_host").where({ id: 5 }).first(columns), defaults);
+		assert.deepEqual(await knex("redirection_host").where({ id: 6 }).first(columns), defaults);
+		assert.deepEqual(await knex("dead_host").where({ id: 7 }).first(columns), defaults);
+		const added = await knex("proxy_host").whereNot({ id: 5 }).first(columns);
+		assert.deepEqual(added, defaults);
+		// a backup that has the columns keeps its values
+		const withLimit = {
+			proxy_hosts: proxyHosts([host(1, "rl.example.com", { ...on, npmpro_rate_limit_exclude: ["10.0.0.1"] })]),
+		};
+		await merge(knex, { data: withLimit, types: ["proxy_hosts"], choices: { "proxy_hosts:1": "replace" } });
+		const kept = await knex("proxy_host").where({ id: 5 }).first(columns);
+		assert.equal(kept.npmpro_rate_limit_rate, 99);
+		assert.equal(kept.npmpro_rate_limit_exclude, '["10.0.0.1"]');
+	} finally {
+		await knex.destroy();
 	}
 });

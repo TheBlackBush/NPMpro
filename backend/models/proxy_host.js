@@ -25,6 +25,9 @@ class ProxyHost extends HostModel {
 		"npmpro_mtls_verify_client_optional",
 		"npmpro_mtls_bypass_auth_request",
 		"npmpro_maintenance",
+		"npmpro_rate_limit_enabled",
+		"npmpro_rate_limit_dry_run",
+		"npmpro_rate_limit_private",
 	];
 
 	static droppedColumns = [
@@ -55,12 +58,13 @@ class ProxyHost extends HostModel {
 			npmpro_page_not_found: "upstream",
 			npmpro_page_upstream: "global",
 			npmpro_page_maintenance: "global",
+			npmpro_rate_limit_exclude: [],
 		};
 	}
 
 	static tableName = "proxy_host";
 
-	static jsonAttributes = ["domain_names", "meta", "npmpro_tags"];
+	static jsonAttributes = ["domain_names", "meta", "npmpro_tags", "npmpro_rate_limit_exclude"];
 
 	static get relationMappings() {
 		return {

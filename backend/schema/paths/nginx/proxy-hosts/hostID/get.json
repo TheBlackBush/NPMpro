@@ -62,6 +62,18 @@
 								"npmpro_tags": [
 									"Production"
 								],
+								"npmpro_rate_limit_enabled": true,
+								"npmpro_rate_limit_rate": 10,
+								"npmpro_rate_limit_unit": "s",
+								"npmpro_rate_limit_burst": 20,
+								"npmpro_rate_limit_excess": "nodelay",
+								"npmpro_rate_limit_delay": 0,
+								"npmpro_rate_limit_status": 429,
+								"npmpro_rate_limit_dry_run": false,
+								"npmpro_rate_limit_exclude": [
+									"203.0.113.7"
+								],
+								"npmpro_rate_limit_private": false,
 								"npmpro_description": "Internal app",
 								"npmpro_mtls_certificate_id": 0,
 								"npmpro_mtls_verify_client_optional": false,
@@ -93,7 +105,13 @@
 										"npmpro_lb_max_fails": 1,
 										"npmpro_lb_fail_timeout": 10,
 										"npmpro_lb_backup": false,
-										"npmpro_lb_down": false
+										"npmpro_lb_down": false,
+										"npmpro_rate_limit_mode": "own",
+										"npmpro_rate_limit_rate": 5,
+										"npmpro_rate_limit_unit": "m",
+										"npmpro_rate_limit_burst": 0,
+										"npmpro_rate_limit_excess": "nodelay",
+										"npmpro_rate_limit_delay": 0
 									}
 								],
 								"npmpro_servers": [

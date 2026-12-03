@@ -12,6 +12,9 @@ class DeadHost extends HostModel {
 		"hsts_subdomains",
 		"npmpro_nginx_online",
 		"npmpro_mtls_verify_client_optional",
+		"npmpro_rate_limit_enabled",
+		"npmpro_rate_limit_dry_run",
+		"npmpro_rate_limit_private",
 	];
 
 	static droppedColumns = ["is_deleted", "meta", "http2_support"];
@@ -26,12 +29,13 @@ class DeadHost extends HostModel {
 			advanced_config: "",
 			npmpro_nginx_err: "",
 			npmpro_page: "global",
+			npmpro_rate_limit_exclude: [],
 		};
 	}
 
 	static tableName = "dead_host";
 
-	static jsonAttributes = ["domain_names", "meta", "npmpro_tags"];
+	static jsonAttributes = ["domain_names", "meta", "npmpro_tags", "npmpro_rate_limit_exclude"];
 
 	static get relationMappings() {
 		return {

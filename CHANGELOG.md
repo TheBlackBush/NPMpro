@@ -8,6 +8,7 @@ below as its release notes.
 
 ### Added
 
+- **Hosts:** rate limiting per client IP for proxy hosts (with their custom locations), redirection hosts and 404 hosts: rate, burst, excess handling, 429 or 503, dry run, exclusions; refused requests feed the CrowdSec scenario nginx-req-limit-exceeded.
 - **Streams:** several servers per stream with round robin, least connections, hash on the client address or random two, and the same server options as proxy hosts.
 - **Access lists:** country rules (allow only some countries or block some countries) checked by nginx before the IP and password rules, with an optional comment per rule; private and local addresses always pass, certificate challenges are never blocked.
 - **Access lists:** a Countries tab with a searchable country picker, a comment per IP rule, country badges in the list and a warning when country rules have no database.
