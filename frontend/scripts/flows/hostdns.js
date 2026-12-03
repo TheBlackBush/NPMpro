@@ -1464,11 +1464,27 @@ async function layoutAt({ browser, base, password }, hostId, viewport) {
 		const dialog = await openHost(page, C1);
 		await openDnsTab(page, dialog);
 		const line = recordLine(page, C1);
-		const badge = line.locator("[data-dns-state]").first();
 		const address = line.locator("[data-dns-addresses]").first();
 		await address.waitFor();
-		const [top, bottom] = [await badge.boundingBox(), await address.boundingBox()];
-		if (!(top && bottom)) throw new Error("the badge or the address has no box");
+		// the plan's "loading" line and the dialog's own opening animation move the lines: wait for them, then measure
+		// both boxes in one step of the page, so nothing can move between the two readings
+		await dialog.locator("[data-dns-plan-loading]").waitFor({ state: "detached" });
+		await page.evaluate(() =>
+			Promise.all(
+				document
+					.querySelector("[role=dialog]")
+					.getAnimations({ subtree: true })
+					.filter((animation) => animation.effect.getComputedTiming().iterations !== Number.POSITIVE_INFINITY)
+					.map((animation) => animation.finished),
+			),
+		);
+		const [top, bottom] = await line.evaluate((element) => {
+			const box = (selector) => {
+				const { y, height } = element.querySelector(selector).getBoundingClientRect();
+				return { y, height };
+			};
+			return [box("[data-dns-state]"), box("[data-dns-addresses]")];
+		});
 		if (bottom.y < top.y + top.height - 1)
 			throw new Error(
 				`${viewport.width}px: the address starts at ${bottom.y}, the badge ends at ${top.y + top.height}`,
