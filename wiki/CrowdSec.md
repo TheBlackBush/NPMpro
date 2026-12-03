@@ -230,7 +230,7 @@ There is no scenario for a flood of connections to a stream: limit those with co
 
 ### Install the NPMpro items before they are on the hub
 
-Until the collection `TheBlackBush/npmpro` is on the CrowdSec hub, the script `scripts/crowdsec-npmpro.sh` of this repository installs its parser, its five scenarios and its alert context into your CrowdSec container as local items. It runs inside the CrowdSec container, so it finds CrowdSec's config folder and `cscli` by itself and needs nothing else on the host. Run it from the Docker host:
+Until the collection `TheBlackBush/npmpro` is on the CrowdSec hub, the script `scripts/crowdsec-npmpro.sh` of this repository installs its parser, its four scenarios and its alert context into your CrowdSec container as local items. It runs inside the CrowdSec container, so it finds CrowdSec's config folder and `cscli` by itself and needs nothing else on the host. Run it from the Docker host:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/TheBlackBush/NPMpro/develop/scripts/crowdsec-npmpro.sh | docker exec -i crowdsec sh
@@ -241,7 +241,7 @@ Replace `crowdsec` with the name of your CrowdSec container. From the first NPMp
 The script:
 
 1. Installs the hub items that the collection needs with `cscli`: `crowdsecurity/base-http-scenarios`, the AppSec collections `crowdsecurity/appsec-virtual-patching`, `crowdsecurity/appsec-generic-rules` and `crowdsecurity/appsec-wordpress`, `crowdsecurity/wordpress` and the scenario `crowdsecurity/nginx-req-limit-exceeded`.
-2. Writes the NPMpro parser, the five scenarios and the alert context into CrowdSec's config folder (`/etc/crowdsec` in the container). A file that is already there and different is first copied to `npmpro-backup/<date>/` in the config folder. The alert context needs CrowdSec 1.6.4 or newer; with an older CrowdSec the script leaves it out and says so.
+2. Writes the NPMpro parser, the four scenarios and the alert context into CrowdSec's config folder (`/etc/crowdsec` in the container). A file that is already there and different is first copied to `npmpro-backup/<date>/` in the config folder. The alert context needs CrowdSec 1.6.4 or newer; with an older CrowdSec the script leaves it out and says so.
 3. Changes `type: npmplus` to `type: npmpro` in the acquisition files (`acquis.yaml` and `acquis.d/`), copying each file it changes to `npmpro-backup/<date>/` first. The JSON log format, `error.log`, `stream.log` and `tls.log` need the NPMpro parser, see the acquisition of [JSON log format and the NPMpro parser](#json-log-format-and-the-npmpro-parser).
 4. Checks the configuration with `crowdsec -t`.
 
