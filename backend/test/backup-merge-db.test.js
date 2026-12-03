@@ -200,6 +200,42 @@ it("a replaced stream keeps only the servers of the backup, and one from an olde
 	}
 });
 
+it("a replaced stream from a backup made before connection limits loses its limit", async () => {
+	const knex = await open();
+	try {
+		await knex("stream").insert({
+			id: 7,
+			incoming_port: "5007",
+			npmpro_rate_limit_enabled: true,
+			npmpro_rate_limit_connections: 20,
+			npmpro_rate_limit_dry_run: true,
+		});
+		const older = { streams: { stream: [streamRow(1, "5007")] } };
+		await merge(knex, { data: older, types: ["streams"], choices: { "streams:1": "replace" } });
+		const row = await knex("stream")
+			.where({ id: 7 })
+			.first("npmpro_rate_limit_enabled", "npmpro_rate_limit_connections", "npmpro_rate_limit_dry_run");
+		assert.deepEqual(row, {
+			npmpro_rate_limit_enabled: 0,
+			npmpro_rate_limit_connections: 10,
+			npmpro_rate_limit_dry_run: 0,
+		});
+		// a backup with the limit keeps it
+		const newer = {
+			streams: {
+				stream: [streamRow(1, "5007", { npmpro_rate_limit_enabled: 1, npmpro_rate_limit_connections: 30 })],
+			},
+		};
+		await merge(knex, { data: newer, types: ["streams"], choices: { "streams:1": "replace" } });
+		const kept = await knex("stream")
+			.where({ id: 7 })
+			.first("npmpro_rate_limit_enabled", "npmpro_rate_limit_connections");
+		assert.deepEqual(kept, { npmpro_rate_limit_enabled: 1, npmpro_rate_limit_connections: 30 });
+	} finally {
+		await knex.destroy();
+	}
+});
+
 it("a host replaced from a backup without the balancing columns takes their defaults, as do its locations", async () => {
 	const knex = await open();
 	try {

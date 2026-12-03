@@ -11,6 +11,7 @@ const MAX_EXCLUDE = 100;
 const MAX_ENTRY_LENGTH = 43; // a full IPv6 address and /128
 const RATE_MAX = 10000;
 const BURST_MAX = 10000;
+const STREAM_CONNECTIONS_MAX = 100000;
 const ZONE_SIZE = "1m";
 const DIGITS = /^\d+$/u;
 
@@ -209,7 +210,31 @@ const renderRateLimit = (hostType, host) => {
 	return { zones: `${zones.join("\n")}\n`, place: place(name, limit), locations };
 };
 
+const renderStreamRateLimit = (stream) => {
+	if (!flagOn(stream.npmpro_rate_limit_enabled)) return { zones: "", place: null };
+	if (!Number.isInteger(stream.id) || stream.id < 1) {
+		throw new Error(`The stream id is not a positive integer: ${stream.id}`);
+	}
+	const zone = `npmpro_rl_stream_${stream.id}`;
+	const connections = intOf(
+		stream.npmpro_rate_limit_connections ?? STREAM_RATE_LIMIT_DEFAULTS.npmpro_rate_limit_connections,
+	);
+	if (!isInt(connections, 1, STREAM_CONNECTIONS_MAX)) {
+		throw new Error(`Rate limit ${zone}: connections not 1 to ${STREAM_CONNECTIONS_MAX}`);
+	}
+	return {
+		// $protocol in the key: TCP connections and UDP sessions of one client count apart in one zone
+		zones: `# connection limit (Advanced tab)\nlimit_conn_zone $protocol$binary_remote_addr zone=${zone}:${ZONE_SIZE};\n`,
+		place: { zone, connections, dry_run: flagOn(stream.npmpro_rate_limit_dry_run) },
+	};
+};
+
 const rateLimitSummary = (host) => {
+	if (host.npmpro_rate_limit_connections !== undefined) {
+		if (!flagOn(host.npmpro_rate_limit_enabled)) return null;
+		const dryRun = flagOn(host.npmpro_rate_limit_dry_run) ? " (dry run)" : "";
+		return `${intOf(host.npmpro_rate_limit_connections)} connections${dryRun}`;
+	}
 	const limit = hostLimit(host);
 	if (!limit.enabled) return null;
 	return `${limit.rate}r/${limit.unit} burst ${limit.burst}${limit.dryRun ? " (dry run)" : ""}`;
@@ -224,5 +249,6 @@ export {
 	rateLimitProblem,
 	rateLimitSummary,
 	renderRateLimit,
+	renderStreamRateLimit,
 	STREAM_RATE_LIMIT_DEFAULTS,
 };
