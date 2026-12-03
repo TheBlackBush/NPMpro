@@ -1,12 +1,14 @@
+import { canonicalIpList } from "../ip-entry.js";
+
 // Rows independent of the database engine: JSON columns as values, dates as ISO strings with an offset (written by
 // exportRows(), turned back by coerceRow()). The app stores local time (SQLite datetime('now','localtime'), MySQL NOW()
 // read by mysql2), so naive dates are read and written in the process time zone (TZ), which keeps the wall-clock time.
 
 const JSON_COLUMNS = {
 	// locations: left over from before npmpro_location ("[]"), still a column
-	proxy_host: ["domain_names", "meta", "locations", "npmpro_tags"],
-	redirection_host: ["domain_names", "meta", "npmpro_tags"],
-	dead_host: ["domain_names", "meta", "npmpro_tags"],
+	proxy_host: ["domain_names", "meta", "locations", "npmpro_tags", "npmpro_rate_limit_exclude"],
+	redirection_host: ["domain_names", "meta", "npmpro_tags", "npmpro_rate_limit_exclude"],
+	dead_host: ["domain_names", "meta", "npmpro_tags", "npmpro_rate_limit_exclude"],
 	stream: ["meta", "npmpro_tags"],
 	certificate: ["domain_names", "meta"],
 	access_list: ["meta"],
@@ -23,6 +25,9 @@ const JSON_COLUMNS = {
 const ORDER_BY = {
 	npmpro_proxy_host_access_list: ["proxy_host_id", "location_id", "access_list_id"],
 };
+
+// imported values stored in the form a save stores them
+const CANONICAL = { npmpro_rate_limit_exclude: canonicalIpList };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T/u;
 const NAIVE_DATE =
@@ -109,9 +114,10 @@ const coerceRow = (columns, table, row) => {
 	const sqlite = SQLITE_CLIENTS.has(client);
 	const jsonColumns = JSON_COLUMNS[table] ?? [];
 	const out = {};
-	for (const [key, value] of Object.entries(row)) {
+	for (const [key, stored] of Object.entries(row)) {
 		const column = Object.hasOwn(columns, key) && key !== "__client" ? columns[key] : null;
 		if (!column) continue;
+		const value = jsonColumns.includes(key) && Object.hasOwn(CANONICAL, key) ? CANONICAL[key](stored) : stored;
 		const type = String(column.type ?? "");
 		const boolColumn = BOOL_TYPE.test(type) && !sqlite;
 		if (jsonColumns.includes(key)) out[key] = value === null || value === undefined ? null : JSON.stringify(value);

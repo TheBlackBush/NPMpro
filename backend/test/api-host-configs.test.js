@@ -1513,3 +1513,235 @@ it("fetches the servers of a stream for the runtime settings re-render like the 
 	assert.ok(graphOf("stream").includes("npmpro_servers"));
 	assert.ok(graphOf("proxy_host").includes("npmpro_servers"));
 });
+
+// The rate limit lines (templates/_rate_limit_zones.conf, _rate_limit.conf; lib/rate-limit.js builds the values). The
+// helpers above take the host type from the API path, so the redirection and 404 host tests here post their own bodies.
+const limitBody = (overrides = {}) => body({ npmpro_rate_limit_enabled: true, ...overrides });
+const makeLimited = async (overrides) => created(await ctx.admin.post(URL, limitBody(overrides)), "create");
+const PRIVATE_MAP_LINES = /"~\^1:" "";\s+"0:1" "";/u;
+const DRY_RUN_LINE = /limit_req_dry_run/u;
+const LIMIT_REQ_ZONE = /limit_req zone=/u;
+const PHP_LOCATION = /location ~\* \[\^\/\]\\\.php/u;
+const PRIVATE_EXEMPT_LINE = /"0:1" "";/u;
+const INLINE_RETURN = /location \/ \{ return/u;
+const RETURN_404 = /return 404;/u;
+const ERROR_PAGE_404 = /error_page 404 \/\.npmpro-page\//u;
+const ANY_LIMIT_REQ = /limit_req/u;
+const LIMIT_REQ = /^\s*limit_req /gmu;
+const beforeServer = (config) => config.slice(0, config.indexOf("server {"));
+const insideServer = (config) => config.slice(config.indexOf("server {"));
+const MAIN_LOCATION = /\n\s*location \/ \{/u;
+const afterMainLocation = (config) => insideServer(config).slice(insideServer(config).search(MAIN_LOCATION));
+
+it("a limited proxy host writes the zones before server and the limit lines only in location /", async () => {
+	const host = await makeLimited({
+		npmpro_rate_limit_exclude: ["203.0.113.7", "198.51.100.0/24"],
+		npmpro_rate_limit_private: false,
+	});
+	const config = await configOf(host);
+	const name = `npmpro_rl_proxy_${host.id}`;
+	const zones = beforeServer(config);
+	assert.match(
+		zones,
+		new RegExp(
+			`geo \\$${name}_skip \\{\\s+default 0;\\s+203\\.0\\.113\\.7 1;\\s+198\\.51\\.100\\.0/24 1;\\s+\\}`,
+			"u",
+		),
+	);
+	assert.match(zones, new RegExp(`map "\\$${name}_skip:\\$npmpro_geo_private" \\$${name} \\{`, "u"));
+	assert.match(zones, PRIVATE_MAP_LINES);
+	assert.match(zones, new RegExp(`limit_req_zone \\$${name} zone=${name}:1m rate=10r/s;`, "u"));
+	assert.doesNotMatch(insideServer(config).slice(0, insideServer(config).search(MAIN_LOCATION)), ANY_LIMIT_REQ);
+	const main = block(config, "location / {");
+	assert.match(main, new RegExp(`limit_req zone=${name} burst=20 nodelay;\\s+limit_req_status 429;`, "u"));
+	assert.doesNotMatch(main, DRY_RUN_LINE);
+	assert.doesNotMatch(block(config, "location ^~ /.well-known/acme-challenge/ {"), ANY_LIMIT_REQ);
+	for (const match of config.matchAll(/location [^\n]*\.npmpro-page[^\n]*\{/gu)) {
+		assert.doesNotMatch(block(config, match[0]), ANY_LIMIT_REQ);
+	}
+});
+
+it("custom locations: inheriting, own, off, disabled and ACME-only", async () => {
+	const host = await makeLimited({
+		locations: [
+			{ path: "/inherit", forward_host: "10.9.0.1", forward_port: 80 },
+			{
+				path: "/own",
+				forward_host: "10.9.0.2",
+				forward_port: 80,
+				npmpro_rate_limit_mode: "own",
+				npmpro_rate_limit_rate: 5,
+				npmpro_rate_limit_unit: "m",
+			},
+			{ path: "/off", forward_host: "10.9.0.3", forward_port: 80, npmpro_rate_limit_mode: "off" },
+			{
+				path: "/disabled",
+				forward_host: "10.9.0.4",
+				forward_port: 80,
+				npmpro_enabled: false,
+				npmpro_rate_limit_mode: "own",
+			},
+			{
+				path: "/last",
+				forward_host: "10.9.0.5",
+				forward_port: 80,
+				npmpro_rate_limit_mode: "own",
+				npmpro_rate_limit_rate: 2,
+			},
+			{ path: ACME_PATH, location_type: "^~ ", forward_host: "10.9.0.6", forward_port: 80 },
+		],
+	});
+	const config = await configOf(host);
+	const name = `npmpro_rl_proxy_${host.id}`;
+	assert.match(block(config, 'location "/inherit" {'), new RegExp(`limit_req zone=${name} `, "u"));
+	assert.match(config, new RegExp(`limit_req_zone \\$${name} zone=${name}_loc_1:1m rate=5r/m;`, "u"));
+	assert.match(block(config, 'location "/own" {'), new RegExp(`limit_req zone=${name}_loc_1 `, "u"));
+	assert.doesNotMatch(block(config, 'location "/off" {'), ANY_LIMIT_REQ);
+	assert.doesNotMatch(config, new RegExp(`zone=${name}_loc_3:`, "u"));
+	assert.ok(!config.includes('location "/disabled"'), "a disabled location is not rendered");
+	assert.equal(count(config, LIMIT_REQ), 4, "limit_req only in location /, /inherit, /own and /last");
+	assert.match(config, new RegExp(`limit_req_zone \\$${name} zone=${name}_loc_4:1m rate=2r/s;`, "u"));
+	assert.match(block(config, 'location "/last" {'), new RegExp(`limit_req zone=${name}_loc_4 `, "u"));
+	assert.doesNotMatch(block(config, `location ^~ "${ACME_PATH}" {`), ANY_LIMIT_REQ);
+});
+
+it("the path scheme with PHP writes one limit_req line, in location /", async () => {
+	const host = await makeLimited({ forward_scheme: "path", forward_host: "/var/www/x", forward_port: 9000 });
+	const config = await configOf(host);
+	assert.equal(count(config, LIMIT_REQ), 1);
+	assert.match(afterMainLocation(config), LIMIT_REQ_ZONE);
+	assert.match(config, PHP_LOCATION);
+});
+
+it("writes burst, excess, status, dry run, private and exclusion variants", async () => {
+	const forms = [
+		[{ npmpro_rate_limit_burst: 0 }, (n) => `limit_req zone=${n} nodelay;`],
+		[{ npmpro_rate_limit_burst: 0, npmpro_rate_limit_excess: "delay_all" }, (n) => `limit_req zone=${n};`],
+		[
+			{ npmpro_rate_limit_burst: 8, npmpro_rate_limit_excess: "delay", npmpro_rate_limit_delay: 5 },
+			(n) => `limit_req zone=${n} burst=8 delay=5;`,
+		],
+		[
+			{ npmpro_rate_limit_burst: 10, npmpro_rate_limit_excess: "delay_all" },
+			(n) => `limit_req zone=${n} burst=10;`,
+		],
+		[{ npmpro_rate_limit_dry_run: true }, () => "limit_req_dry_run on;"],
+		[{ npmpro_rate_limit_status: 503 }, () => "limit_req_status 503;"],
+	];
+	for (const [fields, line] of forms) {
+		const host = await makeLimited(fields);
+		const config = await configOf(host);
+		assert.ok(config.includes(line(`npmpro_rl_proxy_${host.id}`)), JSON.stringify(fields));
+	}
+	const limited = await makeLimited({ npmpro_rate_limit_private: true });
+	assert.doesNotMatch(await configOf(limited), PRIVATE_EXEMPT_LINE);
+	const plain = await makeLimited();
+	assert.match(
+		await configOf(plain),
+		new RegExp(`geo \\$npmpro_rl_proxy_${plain.id}_skip \\{\\s*default 0;\\s*\\}`, "u"),
+	);
+});
+
+it("a redirection host with the limit answers from try_files and a named location", async () => {
+	const makeRedirect = async (overrides) =>
+		created(
+			await ctx.admin.post("/nginx/redirection-hosts", {
+				npmpro_rate_limit_enabled: true,
+				forward_domain_name: "target.example.org",
+				forward_http_code: 301,
+				preserve_path: true,
+				forward_scheme: "$scheme",
+				...overrides,
+			}),
+			"redirection",
+		);
+	const keep = await makeRedirect({ domain_names: ["rl-keep.example.com"] });
+	const config = await read(`data/nginx/redirection_host/${keep.id}.conf`);
+	const name = `npmpro_rl_redirection_${keep.id}`;
+	assert.match(beforeServer(config), new RegExp(`limit_req_zone \\$${name} zone=${name}:1m rate=10r/s;`, "u"));
+	assert.match(
+		block(config, "location / {"),
+		new RegExp(
+			`limit_req zone=${name} burst=20 nodelay;\\s+limit_req_status 429;\\s+(?:#[^\\n]*\\s+)?try_files /\\.npmpro-none @npmpro_redirect;`,
+			"u",
+		),
+	);
+	assert.ok(
+		config.includes(
+			"location @npmpro_redirect { return 301 $npmpro_forwarded_proto://target.example.org$request_uri; }",
+		),
+	);
+	assert.doesNotMatch(config, INLINE_RETURN);
+	const fixed = await makeRedirect({
+		domain_names: ["rl-fixed.example.com"],
+		forward_scheme: "https",
+		forward_domain_name: "other.example.org",
+		forward_http_code: 308,
+		preserve_path: false,
+	});
+	assert.ok(
+		(await read(`data/nginx/redirection_host/${fixed.id}.conf`)).includes(
+			"location @npmpro_redirect { return 308 https://other.example.org; }",
+		),
+	);
+});
+
+it("a 404 host with the limit answers from try_files and keeps its error page", async () => {
+	const host = await created(
+		await ctx.admin.post("/nginx/dead-hosts", {
+			domain_names: ["rl-dead.example.com"],
+			npmpro_rate_limit_enabled: true,
+		}),
+		"dead",
+	);
+	const config = await read(`data/nginx/dead_host/${host.id}.conf`);
+	const name = `npmpro_rl_dead_${host.id}`;
+	assert.match(beforeServer(config), new RegExp(`limit_req_zone \\$${name} zone=${name}:1m rate=10r/s;`, "u"));
+	assert.match(
+		block(config, "location / {"),
+		new RegExp(`limit_req zone=${name} burst=20 nodelay;[\\s\\S]*try_files /\\.npmpro-none =404;`, "u"),
+	);
+	assert.doesNotMatch(config, RETURN_404);
+	assert.match(config, ERROR_PAGE_404);
+});
+
+it("keeps the limit lines after an update that sends only the description, and drops them with the limit off", async () => {
+	const host = await makeLimited({ domain_names: ["rl-keep-update.example.com"], forward_host: "10.9.5.1" });
+	const kept = await ctx.admin.put(`${URL}/${host.id}`, { npmpro_description: "x" });
+	assert.equal(kept.status, 200, kept.text);
+	assert.match(await configOf(host), LIMIT_REQ_ZONE);
+	const off = await ctx.admin.put(`${URL}/${host.id}`, { npmpro_rate_limit_enabled: false });
+	assert.equal(off.status, 200, off.text);
+	const fresh = await created(
+		await ctx.admin.post(URL, {
+			domain_names: ["rl-fresh.example.com"],
+			forward_scheme: "http",
+			forward_host: "10.9.5.1",
+			forward_port: host.forward_port,
+			npmpro_description: "x",
+		}),
+		"fresh",
+	);
+	// only a whole number token is an id: digits next to a dot or another digit (10.9.5.1, a port) stay
+	const normalize = (config, id, domain) =>
+		config.replace(new RegExp(`(?<![\\d.])${id}(?![\\d.])`, "gu"), "ID").replaceAll(domain, "DOMAIN");
+	assert.equal(
+		normalize(await configOf(host), host.id, "rl-keep-update.example.com"),
+		normalize(await configOf(fresh), fresh.id, "rl-fresh.example.com"),
+	);
+	// the comparison is not blind: a different address in the fresh host's file is a difference
+	const other = await created(
+		await ctx.admin.post(URL, {
+			domain_names: ["rl-other.example.com"],
+			forward_scheme: "http",
+			forward_host: "10.9.5.2",
+			forward_port: host.forward_port,
+			npmpro_description: "x",
+		}),
+		"other",
+	);
+	assert.notEqual(
+		normalize(await configOf(host), host.id, "rl-keep-update.example.com"),
+		normalize(await configOf(other), other.id, "rl-other.example.com"),
+	);
+});

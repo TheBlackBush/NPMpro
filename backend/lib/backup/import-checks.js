@@ -20,6 +20,7 @@ import {
 	locationKey,
 } from "../host-config-guard.js";
 import { PAGE_HTML_FIELDS } from "../landing-pages/types.js";
+import { rateLimitProblem } from "../rate-limit.js";
 import { effectiveEnv } from "../runtime-config.js";
 import { assertIncomingPort, reservedPortClash } from "../stream-rules.js";
 import { assertServerRules, cleanLbFields } from "../upstream-servers.js";
@@ -296,6 +297,10 @@ const checkRowValues = ({ typeId, row, data }) => {
 			assertUniqueLocations(locations);
 		} catch {
 			throw new FieldError("locations");
+		}
+		if (typeId !== "streams") {
+			const problem = rateLimitProblem({ ...row, locations });
+			if (problem) throw new FieldError(problem.field);
 		}
 		if (typeId === "proxy_hosts") checkServers(data, row, locations);
 		if (typeId === "streams") {

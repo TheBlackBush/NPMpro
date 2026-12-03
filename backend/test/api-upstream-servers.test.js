@@ -302,8 +302,8 @@ it("gives a new host no servers of a deleted one", async () => {
 	assert.equal(await rowsOf("npmpro_proxy_host_server", "proxy_host_id", next.id), 0);
 });
 
-it("keepLocationServers copies the servers and options of the stored location with the same type and path", async () => {
-	const { keepLocationServers } = await import("../internal/proxy-host.js");
+it("keepLocationFields copies the servers and options of the stored location with the same type and path", async () => {
+	const { keepLocationFields } = await import("../internal/proxy-host.js");
 	const stored = [
 		{
 			path: "/y",
@@ -320,7 +320,7 @@ it("keepLocationServers copies the servers and options of the stored location wi
 		{ path: "/z" },
 		{ path: "/y", npmpro_servers: [] },
 	];
-	keepLocationServers(locations, stored);
+	keepLocationFields(locations, stored);
 	assert.deepEqual(locations[0], {
 		path: "/y",
 		npmpro_lb_weight: 2,

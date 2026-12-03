@@ -679,6 +679,54 @@ it("restores the tags of a host from a backup", async () => {
 	assert.deepEqual(row.npmpro_tags, ["Lab"]);
 });
 
+it("a host with a rate limit, two exclusions and an own location round trips through a backup", async () => {
+	const host = await addHost("limited-bk.example.com");
+	const limit = {
+		npmpro_rate_limit_enabled: true,
+		npmpro_rate_limit_rate: 5,
+		npmpro_rate_limit_unit: "m",
+		npmpro_rate_limit_exclude: ["203.0.113.7", "198.51.100.0/24"],
+		locations: [
+			{
+				path: "/api",
+				forward_host: "10.0.8.1",
+				forward_port: 80,
+				npmpro_rate_limit_mode: "own",
+				npmpro_rate_limit_rate: 2,
+			},
+		],
+	};
+	assert.equal((await admin.put(`/nginx/proxy-hosts/${host.id}`, limit)).status, 200);
+	const entry = await keep();
+	assert.equal((await admin.put(`/nginx/proxy-hosts/${host.id}`, { npmpro_rate_limit_enabled: false })).status, 200);
+	const { token } = await inspect(entry.name);
+	const done = await admin.post(`${BASE}/restore/${token}`, { types: ["proxy_hosts"], confirm: true });
+	assert.equal(done.status, 200, done.text);
+	const row = (await admin.get("/nginx/proxy-hosts")).body.find(
+		(item) => item.domain_names[0] === "limited-bk.example.com",
+	);
+	assert.equal(row.npmpro_rate_limit_enabled, true);
+	assert.equal(row.npmpro_rate_limit_rate, 5);
+	assert.equal(row.npmpro_rate_limit_unit, "m");
+	assert.deepEqual(row.npmpro_rate_limit_exclude, ["203.0.113.7", "198.51.100.0/24"]);
+	assert.equal(row.locations[0].npmpro_rate_limit_mode, "own");
+	assert.equal(row.locations[0].npmpro_rate_limit_rate, 2);
+	const config = await readFile(path.join(api.root, `data/nginx/proxy_host/${row.id}.conf`), "utf8");
+	assert.match(
+		config,
+		new RegExp(`limit_req_zone \\$npmpro_rl_proxy_${row.id} zone=npmpro_rl_proxy_${row.id}:1m rate=5r/m;`, "u"),
+	);
+	assert.match(config, new RegExp(`npmpro_rl_proxy_${row.id}_loc_0`, "u"));
+	// the restored exclusions reach the rendered geo block
+	assert.match(
+		config,
+		new RegExp(
+			`geo \\$npmpro_rl_proxy_${row.id}_skip \\{\\s+default 0;\\s+203\\.0\\.113\\.7 1;\\s+198\\.51\\.100\\.0/24 1;\\s+\\}`,
+			"u",
+		),
+	);
+});
+
 it("a backup of DNS credentials restores their domains", async () => {
 	const created = await admin.post("/nginx/dns-credentials", {
 		name: "Backed up",

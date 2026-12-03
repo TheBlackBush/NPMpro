@@ -27,6 +27,16 @@
 		"npmpro_directory",
 		"npmpro_description",
 		"npmpro_tags",
+		"npmpro_rate_limit_enabled",
+		"npmpro_rate_limit_rate",
+		"npmpro_rate_limit_unit",
+		"npmpro_rate_limit_burst",
+		"npmpro_rate_limit_excess",
+		"npmpro_rate_limit_delay",
+		"npmpro_rate_limit_status",
+		"npmpro_rate_limit_dry_run",
+		"npmpro_rate_limit_exclude",
+		"npmpro_rate_limit_private",
 		"npmpro_mtls_certificate_id",
 		"npmpro_mtls_verify_client_optional",
 		"npmpro_mtls_bypass_auth_request",
@@ -267,6 +277,36 @@
 		"npmpro_tags": {
 			"$ref": "../common.json#/properties/npmpro_tags"
 		},
+		"npmpro_rate_limit_enabled": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_enabled"
+		},
+		"npmpro_rate_limit_rate": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_rate"
+		},
+		"npmpro_rate_limit_unit": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_unit"
+		},
+		"npmpro_rate_limit_burst": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_burst"
+		},
+		"npmpro_rate_limit_excess": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_excess"
+		},
+		"npmpro_rate_limit_delay": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_delay"
+		},
+		"npmpro_rate_limit_status": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_status"
+		},
+		"npmpro_rate_limit_dry_run": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_dry_run"
+		},
+		"npmpro_rate_limit_exclude": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_exclude"
+		},
+		"npmpro_rate_limit_private": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_private"
+		},
 		"npmpro_mtls_certificate_id": {
 			"$ref": "../common.json#/properties/npmpro_mtls_certificate_id"
 		},
@@ -413,6 +453,24 @@
 					"npmpro_noindex": {
 						"$ref": "#/properties/npmpro_noindex"
 					},
+					"npmpro_rate_limit_mode": {
+						"$ref": "../common.json#/properties/npmpro_rate_limit_mode"
+					},
+					"npmpro_rate_limit_rate": {
+						"$ref": "#/properties/npmpro_rate_limit_rate"
+					},
+					"npmpro_rate_limit_unit": {
+						"$ref": "#/properties/npmpro_rate_limit_unit"
+					},
+					"npmpro_rate_limit_burst": {
+						"$ref": "#/properties/npmpro_rate_limit_burst"
+					},
+					"npmpro_rate_limit_excess": {
+						"$ref": "#/properties/npmpro_rate_limit_excess"
+					},
+					"npmpro_rate_limit_delay": {
+						"$ref": "#/properties/npmpro_rate_limit_delay"
+					},
 					"npmpro_crowdsec_appsec": {
 						"$ref": "#/properties/npmpro_crowdsec_appsec"
 					},
@@ -477,7 +535,13 @@
 						1,
 						2
 					],
-					"npmpro_access_list_type": "custom"
+					"npmpro_access_list_type": "custom",
+					"npmpro_rate_limit_mode": "own",
+					"npmpro_rate_limit_rate": 5,
+					"npmpro_rate_limit_unit": "m",
+					"npmpro_rate_limit_burst": 0,
+					"npmpro_rate_limit_excess": "nodelay",
+					"npmpro_rate_limit_delay": 0
 				}
 			],
 			"description": "Custom locations: other paths of the host sent to their own upstream, in the order given. A save replaces the whole list. An answer also carries each location's id, proxy_host_id and access_lists, which are not in this schema."

@@ -36,3 +36,99 @@ What visitors see when a host cannot answer is chosen per host, with **Global se
 
 When using multiple Access Lists on a Proxy Host or a Proxy Location, they are evaluated in a top-down order from the UI.
 The `Satisfy Any` or `Pass Auth to Upstream` only get applied if they are set on the first Access List assigned to a proxy host/location. More on access lists: [Usage](Usage#access-lists).
+
+## Rate limiting
+
+A host can limit how many requests each client IP may send. nginx counts the requests per client address (`limit_req`) and refuses or slows down the ones over the limit. It is set per host, for proxy hosts (and their custom locations), redirection hosts and 404 hosts. Streams follow in a later version. The limit is off for every host until you turn it on. In this version the setting is available through the API and the MCP tools (the fields below); the card in the host windows follows.
+
+The client address is the one nginx sees after the trusted proxies are applied. Behind another proxy, load balancer or tunnel set Trusted proxy IPs (Settings, Network) first: otherwise every visitor shares the proxy's address and one limit hits all of them.
+
+### Fields
+
+| API field | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| `npmpro_rate_limit_enabled` | `false` | | Turns the limit on |
+| `npmpro_rate_limit_rate` | 10 | 1 to 10000 | Requests allowed per unit and client |
+| `npmpro_rate_limit_unit` | `s` | `s` or `m` | Per second (`r/s`) or per minute (`r/m`) |
+| `npmpro_rate_limit_burst` | 20 | 0 to 10000 | Requests above the rate that are still accepted at once (burst 0 means none) |
+| `npmpro_rate_limit_excess` | `nodelay` | `nodelay`, `delay`, `delay_all` | How requests inside the burst are handled, see below |
+| `npmpro_rate_limit_delay` | 0 | 0 to 10000 | Only with `delay`: from 1 to the burst minus 1 |
+| `npmpro_rate_limit_status` | 429 | 429 or 503 | Status of a refused request |
+| `npmpro_rate_limit_dry_run` | `false` | | Count and log only, refuse nothing |
+| `npmpro_rate_limit_exclude` | empty | at most 100 entries | IPv4 or IPv6 addresses or CIDR ranges that are never limited |
+| `npmpro_rate_limit_private` | `false` | | `true`: also limit private addresses |
+
+A value that does not apply to the chosen mode (for example the delay while the excess mode is not `delay`) is kept but not checked and not used.
+
+### Excess modes
+
+- **`nodelay`:** requests inside the burst are served at once. Only requests beyond the burst are refused.
+- **`delay`:** the first `delay` requests of the burst are served at once, the rest of the burst is slowed down to the rate. Beyond the burst requests are refused.
+- **`delay_all`:** every request above the rate is slowed down to the rate, up to the burst. Beyond the burst requests are refused.
+
+### Status and dry run
+
+A refused request gets status 429 (Too Many Requests) or 503 (Service Unavailable). On a proxy host with an upstream error page set (see [Landing pages per host](#landing-pages-per-host)), a 503 shows that page. Redirection and 404 hosts show nginx's own page for a 503.
+
+With dry run on, nothing is refused: requests over the limit are served and nginx writes the same error log line marked as a dry run. Use it to find a good rate before you enforce it. Dry run lines never trigger a CrowdSec ban, see [CrowdSec](CrowdSec#rate-limiting).
+
+### Exclusions and private addresses
+
+Addresses and ranges in the exclusions are never limited. They are checked on every save, also while the limit is off, so a bad entry is refused at once. Each entry is stored as its network: `198.51.100.5/24` becomes `198.51.100.0/24`, `203.0.113.7/32` becomes `203.0.113.7`, IPv6 is written compressed in lower case, and an entry for a network already in the list is dropped. A range inside a wider one in the list is kept.
+
+Private and local addresses are never limited by default. It is the same list as for country rules, see [Private and local addresses](Security#private-and-local-addresses). Turn on `npmpro_rate_limit_private` to limit them too, for example to test from your own network.
+
+### Custom locations
+
+Each custom location of a proxy host has a rate limit mode (`npmpro_rate_limit_mode`):
+
+- **`host`** (default): the location uses the host's limit and shares the host's budget with the rest of the host.
+- **`own`:** the location has its own rate, unit, burst, excess mode and delay (`npmpro_rate_limit_rate`, `_unit`, `_burst`, `_excess` and `_delay` on the location). It replaces the host's limit there and has a budget of its own. It uses the host's status, dry run and exclusions.
+- **`off`:** no limit in this location.
+
+Location settings apply only while the host's limit is on.
+
+### Presets
+
+The host window will offer these presets. Until then set the values yourself through the API:
+
+| Preset | Rate | Burst | Excess |
+| --- | --- | --- | --- |
+| Relaxed | 50 r/s | 200 | `nodelay` |
+| Normal | 10 r/s | 20 | `nodelay` |
+| Strict | 2 r/s | 10 | `nodelay` |
+| API | 5 r/s | 10 | `delay` after 5 (`npmpro_rate_limit_delay` 5) |
+
+The other presets leave `npmpro_rate_limit_delay` at its default.
+
+### What is never limited
+
+The limit sits inside the host's main location and its custom locations only, so these are never limited:
+
+- the certificate challenge (`/.well-known/acme-challenge/`), also a custom location that serves only the challenge unless it has its own limit
+- landing pages and country refusal pages
+- the helper paths of forward authentication
+- the maintenance page
+- the admin UI port
+
+Answers NPMpro gives before the request reaches the location (the redirect to https, the mTLS refusal) are not limited either.
+
+### Memory
+
+Each limited host uses 1 MB of shared memory in nginx, plus 1 MB for every location with its own limit. One MB holds about 8,000 client addresses. When the zone is full, nginx drops the least recently used client entries to make room, so those clients start with a fresh budget again; only if no room can be made is a request refused with an error. A busy host with more distinct clients than that therefore limits less strictly. Size the table for your peak number of distinct clients.
+
+| Limited hosts | Shared memory |
+| --- | --- |
+| 10 | 10 MB |
+| 100 | 100 MB |
+| 500 | 500 MB |
+
+Add 1 MB for each location with its own limit.
+
+### Your own limit_req
+
+A `limit_req` in the advanced config of a host or a location applies as well. When several limits apply to a request, all of them must pass.
+
+### Names in the log
+
+Refused requests are written to the error log (`limiting requests, excess: ... by zone "npmpro_rl_proxy_5"`). The zone name is `npmpro_rl_<type>_<id>` with the host type (`proxy`, `redirection`, `dead`) and the host's id, and `npmpro_rl_<type>_<id>_loc_<n>` for a location with its own limit. A request that is only delayed is logged as `delaying request, excess: ...` (warning level), not as a refusal. See [Troubleshooting](Troubleshooting#visitors-get-429-too-many-requests). CrowdSec can ban clients that keep hitting a limit: [CrowdSec](CrowdSec#rate-limiting). The limit is checked before the CrowdSec bouncer, so a banned client that is over the limit gets the limit's 429 or 503 instead of the ban page; it is still refused.

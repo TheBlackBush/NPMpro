@@ -410,3 +410,35 @@ it("the stream summary counts the extra servers, and shows no suffix without the
 	assert.equal(forwards[plain.id], "10.0.0.1:80");
 	assert.equal(forwards[many.id], "10.0.0.1:80 (+2 servers)");
 });
+
+it("list_hosts shows the rate limit of a host as a summary, and null without one", async () => {
+	const token = await adminToken();
+	const limited = await run(token, "create_proxy_host", {
+		domain_names: ["rl-p.example.com"],
+		forward_host: "10.0.0.1",
+		npmpro_rate_limit_enabled: true,
+	});
+	const dry = await run(token, "create_redirection_host", {
+		domain_names: ["rl-r.example.com"],
+		forward_domain_name: "t.example.org",
+		npmpro_rate_limit_enabled: true,
+		npmpro_rate_limit_rate: 5,
+		npmpro_rate_limit_unit: "m",
+		npmpro_rate_limit_burst: 0,
+		npmpro_rate_limit_dry_run: true,
+	});
+	const plain = await run(token, "create_dead_host", { domain_names: ["rl-d.example.com"] });
+	const stream = await run(token, "create_stream", {
+		incoming_port: 5399,
+		forwarding_host: "10.0.0.2",
+		forwarding_port: 80,
+		tcp_forwarding: true,
+	});
+	// other tests leave hosts behind: pick the ones of this test by id
+	const summary = async (type, id) =>
+		(await run(token, "list_hosts", { type })).items.find((item) => item.id === id).rate_limit;
+	assert.equal(await summary("proxy", limited.id), "10r/s burst 20");
+	assert.equal(await summary("redirection", dry.id), "5r/m burst 0 (dry run)");
+	assert.equal(await summary("dead", plain.id), null);
+	assert.equal(await summary("stream", stream.id), null);
+});

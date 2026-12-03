@@ -120,6 +120,14 @@ describe("renderGeoipLists", () => {
 		assert.equal(text.includes("map "), false);
 	});
 
+	it("keeps the private geo for the rate limit map, also for a list that is off", () => {
+		for (const lists of [[], [{ id: 1, npmpro_geo_mode: "off" }]]) {
+			const text = renderGeoipLists(lists);
+			assert.ok(text.includes("geo $npmpro_geo_private {\n  default 0;\n"));
+			for (const range of PRIVATE_RANGES) assert.ok(text.includes(`  ${range} 1;\n`), range);
+		}
+	});
+
 	it("writes an allow list with unknown auto as blocked", () => {
 		const text = renderGeoipLists([list(3, "allow", "auto", ["DE", "FR"])]);
 		assert.ok(
