@@ -522,6 +522,12 @@ it("refuses rate limit values outside the API rules, and a bad exclusion also wi
 			refuses("npmpro_rate_limit_exclude"),
 		);
 		await assert.rejects(run(type, { npmpro_rate_limit_rate: 0 }), refuses("npmpro_rate_limit_rate"));
+		// a valid list passes, as JSON text (as a backup holds it) and as a list, with the limit on and off
+		const valid = '["203.0.113.7", "198.51.100.0/24", "2001:db8::/32"]';
+		for (const enabled of [0, 1]) {
+			await run(type, { npmpro_rate_limit_enabled: enabled, npmpro_rate_limit_exclude: valid });
+			await run(type, { npmpro_rate_limit_enabled: enabled, npmpro_rate_limit_exclude: JSON.parse(valid) });
+		}
 	}
 	const own = {
 		id: 5,
