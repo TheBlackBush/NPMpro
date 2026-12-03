@@ -122,10 +122,29 @@ export const locationRateLimitDefaults = (location) => ({
 	...rateDefaults(location),
 });
 
-export const locationRateLimitPayload = (location) => ({
-	npmproRateLimitMode: location.npmproRateLimitMode,
-	...ratePayload(location),
-});
+// a whole number from min to max as text, else the default: hidden fields must never cause a schema refusal
+const textOrDefault = (value, min, max, fallback) => {
+	const text = String(value ?? "").trim();
+	return DIGITS.test(text) && Number(text) >= min && Number(text) <= max ? text : String(fallback);
+};
+
+/**
+ * The API values of a location row. Rate and burst of a row that does not use its own limit (host, off) and the delay
+ * of a row that does not use Delay after are hidden: an invalid one is replaced by its default (the schema refuses
+ * it in every mode); an own row's rate and burst are checked by locationRateLimitErrors
+ */
+export const locationRateLimitPayload = (location) => {
+	const own = location.npmproRateLimitMode === "own";
+	const values = { ...location };
+	if (!own) {
+		values.npmproRateLimitRate = textOrDefault(location.npmproRateLimitRate, 1, RATE_MAX, 10);
+		values.npmproRateLimitBurst = textOrDefault(location.npmproRateLimitBurst, 0, BURST_MAX, 20);
+	}
+	if (!own || location.npmproRateLimitExcess !== "delay") {
+		values.npmproRateLimitDelay = textOrDefault(location.npmproRateLimitDelay, 0, BURST_MAX, 0);
+	}
+	return { npmproRateLimitMode: location.npmproRateLimitMode, ...ratePayload(values) };
+};
 
 /**
  * The preset id whose values match, else "custom"; the delay counts only with "delay"
@@ -210,10 +229,11 @@ export const rateLimitErrors = (rules, values) => {
 };
 
 /**
- * The refused fields of a location row: only an own limit of a switched-on location under a host that is on
+ * The refused fields of a location row: the rate and burst ranges of an own limit always (the schema), the delay only
+ * for a switched-on location under a host that is on
  */
 export const locationRateLimitErrors = (rules, hostEnabled, row) =>
-	hostEnabled && row.npmproEnabled !== false && row.npmproRateLimitMode === "own" ? rateErrors(rules, row) : {};
+	row.npmproRateLimitMode === "own" ? rateErrors(rules, row, hostEnabled && row.npmproEnabled !== false) : {};
 
 /**
  * The list badge of a host, null while the limit is off

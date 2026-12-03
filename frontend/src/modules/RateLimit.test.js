@@ -269,13 +269,16 @@ describe("location errors", () => {
 	});
 
 	const row = { ...locationRateLimitDefaults({}), npmproRateLimitMode: "own" };
-	it("checks only an own limit under a host that is on", () => {
+	it("checks the ranges of an own limit only", () => {
 		const bad = { ...row, npmproRateLimitRate: "0", npmproRateLimitBurst: "10001" };
 		assert.deepEqual(Object.keys(locationRateLimitErrors(rules, true, bad)), [
 			"npmproRateLimitRate",
 			"npmproRateLimitBurst",
 		]);
-		assert.deepEqual(locationRateLimitErrors(rules, false, bad), {});
+		assert.deepEqual(Object.keys(locationRateLimitErrors(rules, false, bad)), [
+			"npmproRateLimitRate",
+			"npmproRateLimitBurst",
+		]);
 		assert.deepEqual(locationRateLimitErrors(rules, true, { ...bad, npmproRateLimitMode: "host" }), {});
 		assert.deepEqual(locationRateLimitErrors(rules, true, { ...bad, npmproRateLimitMode: "off" }), {});
 	});
@@ -287,6 +290,76 @@ describe("location errors", () => {
 			'error.rate-limit.delay {"max":4}',
 		);
 		assert.deepEqual(locationRateLimitErrors(rules, true, row), {});
+	});
+});
+
+describe("location rows in every state", () => {
+	const own = { ...locationRateLimitDefaults({}), npmproRateLimitMode: "own" };
+
+	it("checks the ranges of an own row whatever the host state or the enabled flag", () => {
+		const bad = { ...own, npmproRateLimitRate: "0" };
+		assert.ok(locationRateLimitErrors(rules, false, bad).npmproRateLimitRate);
+		const disabled = { ...own, npmproEnabled: false, npmproRateLimitBurst: "99999" };
+		assert.ok(locationRateLimitErrors(rules, true, disabled).npmproRateLimitBurst);
+		assert.ok(locationRateLimitErrors(rules, false, disabled).npmproRateLimitBurst);
+	});
+
+	it("checks the delay relation only for an enabled own row under a host that is on", () => {
+		const delay = { ...own, npmproRateLimitExcess: "delay", npmproRateLimitBurst: "5", npmproRateLimitDelay: "5" };
+		assert.deepEqual(locationRateLimitErrors(rules, false, delay), {});
+		assert.deepEqual(locationRateLimitErrors(rules, true, { ...delay, npmproEnabled: false }), {});
+		assert.ok(locationRateLimitErrors(rules, true, delay).npmproRateLimitDelay);
+	});
+
+	it("sends the defaults for an invalid hidden value of a host or off row", () => {
+		for (const mode of ["host", "off"]) {
+			for (const bad of ["", "abc"]) {
+				const row = {
+					...own,
+					npmproRateLimitMode: mode,
+					npmproRateLimitRate: bad,
+					npmproRateLimitBurst: bad,
+					npmproRateLimitDelay: bad,
+				};
+				const payload = locationRateLimitPayload(row);
+				assert.equal(payload.npmproRateLimitRate, 10, mode + bad);
+				assert.equal(payload.npmproRateLimitBurst, 20, mode + bad);
+				assert.equal(payload.npmproRateLimitDelay, 0, mode + bad);
+			}
+		}
+		for (const bad of ["0", "10001", "1.5"]) {
+			assert.equal(
+				locationRateLimitPayload({ ...own, npmproRateLimitMode: "host", npmproRateLimitRate: bad })
+					.npmproRateLimitRate,
+				10,
+				bad,
+			);
+		}
+		assert.equal(
+			locationRateLimitPayload({ ...own, npmproRateLimitMode: "host", npmproRateLimitDelay: "10001" })
+				.npmproRateLimitDelay,
+			0,
+		);
+	});
+
+	it("keeps a valid hidden value", () => {
+		const row = {
+			...own,
+			npmproRateLimitMode: "off",
+			npmproRateLimitRate: "7",
+			npmproRateLimitBurst: "0",
+			npmproRateLimitDelay: "3",
+		};
+		const payload = locationRateLimitPayload(row);
+		assert.deepEqual(
+			[payload.npmproRateLimitRate, payload.npmproRateLimitBurst, payload.npmproRateLimitDelay],
+			[7, 0, 3],
+		);
+	});
+
+	it("sends a delay of 0 for an own row whose delay is not in use and not valid", () => {
+		const row = { ...own, npmproRateLimitExcess: "nodelay", npmproRateLimitDelay: "abc" };
+		assert.equal(locationRateLimitPayload(row).npmproRateLimitDelay, 0);
 	});
 });
 
