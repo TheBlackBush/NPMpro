@@ -23,11 +23,25 @@ const streamUrl = ({ source, host, status, q, redact }) => {
 	if (text) {
 		params.set("q", text);
 	}
-	if (redact === false) {
+	if (redact === false && HOST_SOURCES.includes(source)) {
 		params.set("redact", "0");
 	}
 	return `/api/monitoring/logs/stream?${params}`;
 };
+
+const NGINX_SOURCES = ["access", "error", "stream", "tls"];
+
+// the source the tab opens with: the first nginx source that is on (picker order), else the backend log, which is
+// always there; also while the sources are not loaded yet
+const defaultSource = (sources) =>
+	NGINX_SOURCES.find((id) => sources?.find((s) => s.id === id)?.available) ?? "backend";
+
+/**
+ * The source the tab shows: the one already settled or picked, else the default once the sources are known, else
+ * null (nothing opens yet). A settled source stays when a later sources answer changes what is on, so the view never
+ * moves by itself; a source that went off then shows its off card.
+ */
+const settleSource = (current, sources) => current ?? (sources ? defaultSource(sources) : null);
 
 // `opened` turns true with the first `live` event of a stream
 const initialState = () => ({
@@ -273,6 +287,7 @@ export {
 	CLIENT_CAP,
 	closedMessageId,
 	connectionState,
+	defaultSource,
 	droppedCount,
 	emptyMessageId,
 	FOLLOW_SLACK_PX,
@@ -291,6 +306,7 @@ export {
 	SEARCH_DEBOUNCE_MS,
 	STATUS_CLASSES,
 	serverNoteId,
+	settleSource,
 	shouldCloseHidden,
 	sourceUses,
 	splitHighlight,

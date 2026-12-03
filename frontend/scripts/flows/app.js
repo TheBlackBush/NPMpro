@@ -1583,7 +1583,8 @@ async function geoipProvider({ admin }) {
 	if (errors.length > 0) throw new Error(`page error: ${errors[0]}`);
 }
 
-// the main menu: Monitoring shows while Write log files is on, and is gone with it and the traffic statistics off
+// the main menu: Monitoring shows for every admin, also with Write log files and the traffic statistics off (the Live
+// log always has the backend log)
 async function monitoringMenu({ admin }) {
 	const { page, api } = admin;
 	const before = await readLogSwitches(api);
@@ -1609,12 +1610,16 @@ async function monitoringMenu({ admin }) {
 		await link.first().waitFor({ state: "attached" });
 		await setLogSwitches(api, { writeLogFiles: false, trafficEnabled: false });
 		await menuReady();
-		if ((await link.count()) > 0) throw new Error("the Monitoring entry shows with the logs and statistics off");
-		// a typed /monitoring/live shows the Live log card (not the traffic one) with the access log's reason
-		await page.goto("/monitoring/live");
-		await page.getByText("The access log is off", { exact: true }).waitFor();
-		if (await page.getByText("Monitoring is off", { exact: true }).count())
-			throw new Error("the typed live log address shows the traffic card");
+		await link.first().waitFor({ state: "attached" });
+		// /monitoring leads to the Live log, which opens on the backend log: lines, no off card
+		await link.first().click();
+		await page.waitForURL("**/monitoring/live");
+		await page.getByText("Backend log", { exact: true }).first().waitFor();
+		await page.getByRole("region", { name: "Log lines", exact: true }).locator("[data-row-key]").first().waitFor();
+		if ((await page.getByText("The access log is off", { exact: true }).count()) > 0)
+			throw new Error("the Live log shows the access log off card with the nginx logs off");
+		if ((await page.getByText("Monitoring is off", { exact: true }).count()) > 0)
+			throw new Error("the Live log shows the traffic card");
 	} finally {
 		await setLogSwitches(api, { writeLogFiles: before.writeLogFiles, trafficEnabled: before.trafficEnabled });
 	}

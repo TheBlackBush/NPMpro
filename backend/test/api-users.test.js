@@ -181,7 +181,10 @@ it("reads one user: an administrator any, a user itself and me, with the permiss
 	assert.equal(me.body.id, id);
 	assert.equal(me.body.email, account.user.email);
 	assert.equal(me.body.monitoring, false);
-	assert.equal((await admin.get("/users/me")).body.email, "admin@example.com");
+	assert.equal(me.body.live_log, false);
+	const adminMe = (await admin.get("/users/me")).body;
+	assert.equal(adminMe.email, "admin@example.com");
+	assert.equal(adminMe.live_log, true);
 });
 
 it("refuses reading another user without being an administrator, and unknown users and ids", async () => {

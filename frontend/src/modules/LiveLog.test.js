@@ -4,6 +4,7 @@ import {
 	CLIENT_CAP,
 	closedMessageId,
 	connectionState,
+	defaultSource,
 	droppedCount,
 	emptyMessageId,
 	fixedHostOptions,
@@ -20,6 +21,7 @@ import {
 	reduce,
 	STATUS_CLASSES,
 	serverNoteId,
+	settleSource,
 	shouldCloseHidden,
 	sourceUses,
 	splitHighlight,
@@ -34,6 +36,51 @@ describe("constants", () => {
 	it("has the exact values", () => {
 		assert.equal(CLIENT_CAP, 2000);
 		assert.deepEqual(STATUS_CLASSES, ["2xx", "3xx", "4xx", "5xx", "other"]);
+	});
+});
+
+describe("defaultSource", () => {
+	const nginx = (id, available) => ({ id, available });
+	it("is the first available nginx source in the picker order", () => {
+		const sources = [
+			nginx("access", false),
+			nginx("error", true),
+			nginx("stream", true),
+			{ id: "backend", available: true },
+		];
+		assert.equal(defaultSource(sources), "error");
+		assert.equal(defaultSource([nginx("access", true), { id: "backend", available: true }]), "access");
+	});
+	it("is backend when no nginx source is on, or the sources are not loaded", () => {
+		assert.equal(
+			defaultSource([nginx("access", false), nginx("tls", false), { id: "backend", available: true }]),
+			"backend",
+		);
+		assert.equal(defaultSource([]), "backend");
+		assert.equal(defaultSource(undefined), "backend");
+	});
+});
+
+describe("settleSource", () => {
+	const on = [
+		{ id: "access", available: true },
+		{ id: "backend", available: true },
+	];
+	const accessOff = [
+		{ id: "access", available: false },
+		{ id: "backend", available: true },
+	];
+	it("is nothing until the sources are known", () => {
+		assert.equal(settleSource(null, undefined), null);
+	});
+	it("is the default once the sources are known", () => {
+		assert.equal(settleSource(null, on), "access");
+		assert.equal(settleSource(null, accessOff), "backend");
+	});
+	it("keeps a settled or picked source when the availability changes", () => {
+		assert.equal(settleSource("access", accessOff), "access");
+		assert.equal(settleSource("backend", on), "backend");
+		assert.equal(settleSource("error", undefined), "error");
 	});
 });
 
@@ -77,6 +124,10 @@ describe("streamUrl", () => {
 		}
 		const err = new URL(streamUrl({ source: "error", host: "proxy-1", status: ["2xx"] }), "http://x").searchParams;
 		assert.equal(err.has("status"), false);
+	});
+	it("sends only source and q for the backend log", () => {
+		const url = streamUrl({ source: "backend", host: "proxy-1", status: ["2xx"], q: " boot ", redact: false });
+		assert.equal(url, "/api/monitoring/logs/stream?source=backend&q=boot");
 	});
 	it("leaves out status when all or none, and an empty q or host", () => {
 		for (const status of [undefined, [], STATUS_CLASSES]) {

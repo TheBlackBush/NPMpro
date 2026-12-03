@@ -1383,6 +1383,7 @@
 	"monitoring.live.search": "줄 검색",
 	"monitoring.live.source": "소스",
 	"monitoring.live.source.access": "액세스 로그",
+	"monitoring.live.source.backend": "백엔드 로그",
 	"monitoring.live.source.error": "오류 로그",
 	"monitoring.live.source.off": "{name} (꺼짐)",
 	"monitoring.live.source.stream": "스트림 로그",

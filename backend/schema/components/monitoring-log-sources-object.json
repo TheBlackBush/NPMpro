@@ -1,6 +1,6 @@
 {
 	"type": "object",
-	"description": "The nginx log sources the live log can show and the history setting",
+	"description": "The log sources the live log can show and the history setting",
 	"additionalProperties": false,
 	"required": [
 		"sources",
@@ -9,7 +9,7 @@
 	"properties": {
 		"sources": {
 			"type": "array",
-			"description": "Every source in a fixed order, with whether the effective settings write it now",
+			"description": "Every source in a fixed order, with whether the effective settings write it now (`backend` is always available)",
 			"items": {
 				"type": "object",
 				"description": "One log source",
@@ -25,7 +25,8 @@
 							"access",
 							"error",
 							"stream",
-							"tls"
+							"tls",
+							"backend"
 						],
 						"description": "The source name used as `source` of the stream"
 					},

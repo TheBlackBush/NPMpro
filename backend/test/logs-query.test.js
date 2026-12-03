@@ -21,9 +21,27 @@ describe("parseLiveLogQuery", () => {
 	it("source is required and one of the list", () => {
 		assert.ok(isRefused({}));
 		assert.ok(isRefused({ source: "nope" }));
-		assert.ok(isRefused({ source: "backend" }));
-		for (const source of ["access", "error", "stream", "tls"]) {
+		assert.ok(isRefused({ source: "nginx" }));
+		for (const source of ["access", "error", "stream", "tls", "backend"]) {
 			assert.equal(parse({ source }).source, source);
+		}
+	});
+
+	it("the backend source takes only q and history", () => {
+		assert.deepEqual(parse({ source: "backend", q: " boom ", history: "5" }), {
+			source: "backend",
+			q: "boom",
+			redact: true,
+			history: 5,
+		});
+		for (const extra of [
+			{ host: "npmpro" },
+			{ host: "proxy-1" },
+			{ status: "2xx" },
+			{ redact: "0" },
+			{ redact: "1" },
+		]) {
+			assert.ok(isRefused({ source: "backend", ...extra }), JSON.stringify(extra));
 		}
 	});
 

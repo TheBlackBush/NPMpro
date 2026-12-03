@@ -1383,6 +1383,7 @@
 	"monitoring.live.search": "Пошук у рядках",
 	"monitoring.live.source": "Джерело",
 	"monitoring.live.source.access": "Журнал доступу",
+	"monitoring.live.source.backend": "Журнал бекенду",
 	"monitoring.live.source.error": "Журнал помилок",
 	"monitoring.live.source.off": "{name} (вимк.)",
 	"monitoring.live.source.stream": "Журнал потоків",

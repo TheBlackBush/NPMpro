@@ -1383,6 +1383,7 @@
 	"monitoring.live.search": "Rechercher dans les lignes",
 	"monitoring.live.source": "Source",
 	"monitoring.live.source.access": "Journal d’accès",
+	"monitoring.live.source.backend": "Journal du backend",
 	"monitoring.live.source.error": "Journal d’erreurs",
 	"monitoring.live.source.off": "{name} (désactivé)",
 	"monitoring.live.source.stream": "Journal des streams",

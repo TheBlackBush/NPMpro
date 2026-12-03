@@ -1,6 +1,7 @@
 import { rooted } from "../paths.js";
 
-const SOURCES = ["access", "error", "stream", "tls"];
+// the four nginx logs are files; `backend` is the backend's own log, kept in memory (lib/logs/backend-ring.js)
+const SOURCES = ["access", "error", "stream", "tls", "backend"];
 const LOG_FILES = {
 	access: rooted("/data/nginx/logs/access.log"),
 	error: rooted("/data/nginx/logs/error.log"),
@@ -37,4 +38,7 @@ const sourceStates = ({ writeLogFiles, tlsHandshakeLog, trafficEnabled }) => {
 	];
 };
 
-export { LOG_FILES, SOURCES, sourceStates };
+/** The backend source is always available: it needs no setting and has no file to rotate. */
+const BACKEND_STATE = Object.freeze({ id: "backend", available: true });
+
+export { BACKEND_STATE, LOG_FILES, SOURCES, sourceStates };
