@@ -381,4 +381,102 @@ async function rateLimit(env) {
 	}
 }
 
-export const rateLimitFlows = [{ name: "rate limit", run: rateLimit }];
+const STREAM_PORT = "5341";
+const STREAM_NOTE = "flow-rl";
+const CONNECTIONS_FIELD = "#npmproRateLimitConnections";
+const streamOf = async (api) =>
+	(await api("GET", "/nginx/streams")).find((row) => row.npmpro_description === STREAM_NOTE);
+
+// the stream window: the connection limit card, its values stored, the badges, a refused 0 and the View window
+async function streamRateLimit({ admin, browser, base, viewerPassword }) {
+	const { page, api } = admin;
+	const dialog = page.getByRole("dialog");
+	try {
+		await page.goto("/nginx/stream");
+		await page.getByRole("button", { name: "Add Stream", exact: true }).first().click();
+		await windowTitled(page, "Add Stream");
+		await dialog.locator("input[name=incomingPort]").fill(STREAM_PORT);
+		await dialog.locator("input[name=npmproDescription]").fill(STREAM_NOTE);
+		await dialog.locator("input[name=forwardingHost]").fill("10.0.0.5");
+		await dialog.locator("input[name=forwardingPort]").fill("53");
+		await dialog.locator("#udpForwarding").click();
+		await openTab(dialog, "advanced");
+		await dialog.locator("#npmproRateLimitEnabled").click();
+		await dialog.locator(CONNECTIONS_FIELD).fill("20");
+		await dialog.locator("#npmproRateLimitDryRun").click();
+		await saveWindow(page, "Stream");
+		assertFields(
+			await streamOf(api),
+			{
+				tcp_forwarding: true,
+				udp_forwarding: true,
+				npmpro_rate_limit_enabled: true,
+				npmpro_rate_limit_connections: 20,
+				npmpro_rate_limit_dry_run: true,
+			},
+			"the stored stream",
+		);
+		await rowShows(page, STREAM_PORT, "20 conn");
+		await rowShows(page, STREAM_PORT, "dry run");
+
+		await rowAction(page, STREAM_PORT, "Edit");
+		await windowTitled(page, "Edit Stream");
+		await openTab(dialog, "advanced");
+		assertFields(
+			{ connections: await dialog.locator(CONNECTIONS_FIELD).inputValue() },
+			{ connections: "20" },
+			"the reopened stream card",
+		);
+		for (const id of ["Enabled", "DryRun"]) {
+			// biome-ignore lint/performance/noAwaitInLoops: one switch after the other
+			if (!(await dialog.locator(`#npmproRateLimit${id}`).isChecked()))
+				throw new Error(`the reopened #npmproRateLimit${id} is not on`);
+		}
+		await dialog.locator(CONNECTIONS_FIELD).fill("0");
+		await openTab(dialog, "details");
+		await refusedSave(dialog);
+		await dialog.locator("[role=tab][data-tab=advanced][aria-selected=true]").waitFor();
+		await dialog.locator(`${CONNECTIONS_FIELD}[aria-invalid=true]`).waitFor();
+		assertFields(await streamOf(api), { npmpro_rate_limit_connections: 20 }, "the stream after the refused 0");
+		await page.keyboard.press("Escape");
+		await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes", exact: true }).click();
+		await windowClosed(page);
+
+		const viewer = await signIn(browser, base, VIEWER_EMAIL, viewerPassword);
+		try {
+			await viewer.page.goto("/nginx/stream");
+			await viewer.page
+				.getByRole("button", { name: `View ${STREAM_PORT}`, exact: true })
+				.filter({ visible: true })
+				.click();
+			await windowTitled(viewer.page, "View Stream");
+			const viewDialog = viewer.page.getByRole("dialog");
+			await assertViewOnly(viewDialog, "the stream View window");
+			await openTab(viewDialog, "advanced");
+			for (const id of ["#npmproRateLimitEnabled", CONNECTIONS_FIELD, "#npmproRateLimitDryRun"]) {
+				const control = viewDialog.locator(id);
+				// biome-ignore lint/performance/noAwaitInLoops: one control after the other
+				await control.waitFor();
+				if (!(await control.isDisabled())) throw new Error(`the stream View window's ${id} is enabled`);
+			}
+			await viewer.page.keyboard.press("Escape");
+			await windowClosed(viewer.page);
+			if (viewer.errors.length > 0) throw new Error(`page error for the viewer: ${viewer.errors[0]}`);
+		} finally {
+			await viewer.context.close();
+		}
+
+		await rowAction(page, STREAM_PORT, "Delete");
+		await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+		await page.locator("tbody tr").filter({ hasText: STREAM_PORT }).first().waitFor({ state: "detached" });
+		if (await streamOf(api)) throw new Error("the stream is still stored after the delete");
+	} finally {
+		await cleanUp(admin.api);
+	}
+	console.log("stream rate limit: the connection limit, badges, refused 0, View window and delete");
+}
+
+export const rateLimitFlows = [
+	{ name: "rate limit", run: rateLimit },
+	{ name: "stream rate limit", run: streamRateLimit },
+];

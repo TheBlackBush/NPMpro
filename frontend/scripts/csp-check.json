@@ -288,6 +288,19 @@
 			]
 		},
 		{
+			"name": "stream connection limit card",
+			"route": "/nginx/stream",
+			"steps": [
+				{ "click": "role=button[name='Add Stream']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=advanced]" },
+				{ "click": "#npmproRateLimitEnabled" },
+				{ "waitFor": "#npmproRateLimitConnections" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
 			"name": "location rate limit part",
 			"route": "/nginx/proxy",
 			"steps": [
