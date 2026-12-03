@@ -76,4 +76,23 @@ Jeder Server verwendet das Schema und den Pfad des Hosts. Weitere Server sind be
 
 Eigene nginx-Konfiguration für den ganzen Host (Server-Block) und für die Haupt-Location `location /`. Nur Administratoren können sie ändern.
 
+### Ratenbegrenzung
+
+Auf dem Tab **Erweitert**. **Anfragen pro Client-IP begrenzen** gibt jeder Client-IP ein eigenes Limit, und Anfragen darüber erhalten einen Fehler. Das Limit ist aus, bis Sie es einschalten.
+
+- **Voreinstellung**: Streng, Normal, Großzügig oder API setzen Rate, Burst und Behandlung überschüssiger Anfragen. Ändern Sie einen Wert von Hand, wechselt die Voreinstellung zu Benutzerdefiniert.
+- **Rate**: wie viele Anfragen pro Sekunde oder pro Minute ein Client senden darf.
+- **Burst**: zusätzliche Anfragen über der Rate, die ein Client auf einmal senden darf (0 bis 10000). Anfragen über den Burst hinaus werden abgewiesen.
+- **Überschüssige Anfragen**: was mit Anfragen im Burst geschieht. **Sofort bedienen** bedient sie sofort. **Alle verzögern** bremst jede Anfrage über der Rate auf die Rate. **Verzögerung nach** bedient die ersten N Anfragen über der Rate sofort und bremst die späteren; N ist die Verzögerungszahl, von 1 bis zum Burst minus 1.
+- **Status**: abgewiesene Anfragen erhalten 429 Too Many Requests oder 503 Service Unavailable. Bei 503 sehen Besucher die Upstream-Fehlerseite des Hosts, wenn eine gesetzt ist.
+- **Ausnahmen**: IP-Adressen oder CIDR-Bereiche (eine pro Zeile, höchstens 100), die nie begrenzt werden.
+- **Auch private Adressen begrenzen**: standardmäßig aus, private und lokale Adressen werden also nie begrenzt, wie bei den Länderregeln.
+- **Nur zählen und protokollieren** (Testlauf): zählt und protokolliert, weist aber nichts ab, sodass Sie ein Limit zuerst ausprobieren können. Zeilen aus dem Testlauf führen nie zu einer CrowdSec-Sperre.
+
+Hinter einem weiteren Proxy zuerst **Vertrauenswürdige Proxy-IPs** setzen (Einstellungen, Netzwerk). Sonst teilen alle Besucher die Adresse des Proxys und ein Limit trifft alle.
+
+Jeder eigene Pfad hat eine Auswahl **Limit**: **Limit des Hosts**, **Eigenes Limit** (eigene Rate, eigener Burst und der Rest) oder **Kein Limit**. Schalten Sie zuerst das Limit des Hosts ein, um das Limit eines Pfads zu setzen.
+
+CrowdSec kann Clients sperren, die ein Limit immer wieder erreichen (Szenario nginx-req-limit-exceeded): Fügen Sie das nginx-Fehlerprotokoll zur Acquisition hinzu. Mehr im Wiki: Host options und CrowdSec.
+
 Mehr im Wiki: Host options.

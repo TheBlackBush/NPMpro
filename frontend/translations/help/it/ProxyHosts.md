@@ -76,4 +76,23 @@ Ogni server usa lo schema e il percorso dell'host. Non sono possibili server agg
 
 Configurazione nginx personalizzata per l'intero host (blocco server) e per la location principale `location /`. Solo gli amministratori possono modificarla.
 
+### Limite di frequenza
+
+Nella scheda **Avanzate**. **Limita le richieste per IP del client** dà a ogni IP client il proprio limite, e le richieste oltre ricevono un errore. Il limite resta disattivato finché non lo attivi.
+
+- **Preimpostazione**: Rigorosa, Normale, Ampia o API compilano frequenza, burst e gestione delle richieste in eccesso. Cambiare un valore a mano porta la preimpostazione su Personalizzata.
+- **Frequenza**: quante richieste al secondo o al minuto può inviare un client.
+- **Burst**: richieste extra oltre la frequenza che un client può inviare in una volta (da 0 a 10000). Le richieste oltre il burst vengono rifiutate.
+- **Richieste in eccesso**: cosa succede alle richieste dentro il burst. **Servi subito** le serve immediatamente. **Ritarda tutte** rallenta ogni richiesta oltre la frequenza fino alla frequenza. **Ritardo dopo** serve subito le prime N richieste oltre la frequenza e rallenta le successive; N è il numero del ritardo, da 1 al burst meno 1.
+- **Stato**: le richieste rifiutate ricevono 429 Too Many Requests o 503 Service Unavailable. Con 503 i visitatori vedono la pagina di errore upstream dell'host se ne è impostata una.
+- **Esclusioni**: indirizzi IP o intervalli CIDR (uno per riga, al massimo 100) che non vengono mai limitati.
+- **Limita anche gli indirizzi privati**: disattivato di default, quindi gli indirizzi privati e locali non vengono mai limitati, come le regole per paese.
+- **Solo conta e registra** (simulazione): conta e registra ma non rifiuta nulla, così puoi provare prima un limite. Le righe della simulazione non portano mai a un ban di CrowdSec.
+
+Dietro un altro proxy, imposta prima gli **IP dei proxy affidabili** (Impostazioni, Rete). Altrimenti tutti i visitatori condividono l'indirizzo del proxy e un solo limite colpisce tutti.
+
+Ogni percorso personalizzato ha una scelta **Limite**: **Limite dell'host**, **Limite proprio** (con frequenza, burst e il resto propri) o **Nessun limite**. Attiva prima il limite dell'host per impostare quello di un percorso.
+
+CrowdSec può bannare i client che raggiungono ripetutamente un limite (scenario nginx-req-limit-exceeded): aggiungi il log degli errori di nginx alla sua acquisition. Altro nel wiki: Host options e CrowdSec.
+
 Altro nel wiki: Host options.

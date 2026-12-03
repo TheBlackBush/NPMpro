@@ -76,4 +76,23 @@ Elke server gebruikt het schema en het pad van de host. Extra servers zijn niet 
 
 Eigen nginx-configuratie voor de hele host (serverblok) en voor de hoofdlocatie `location /`. Alleen beheerders kunnen die wijzigen.
 
+### Limiet
+
+Op het tabblad **Geavanceerd**. **Verzoeken per client-IP beperken** geeft elk client-IP een eigen limiet, en verzoeken daarboven krijgen een fout. De limiet staat uit tot u hem aanzet.
+
+- **Voorinstelling**: Streng, Normaal, Ruim of API vullen snelheid, burst en de behandeling van overtollige verzoeken in. Een waarde met de hand wijzigen zet de voorinstelling op Aangepast.
+- **Snelheid**: hoeveel verzoeken per seconde of per minuut één client mag sturen.
+- **Burst**: extra verzoeken boven de snelheid die een client in één keer mag sturen (0 tot 10000). Verzoeken voorbij de burst worden geweigerd.
+- **Overtollige verzoeken**: wat er gebeurt met verzoeken binnen de burst. **Direct afhandelen** handelt ze meteen af. **Alles vertragen** remt elk verzoek boven de snelheid af tot de snelheid. **Vertraging na** handelt de eerste N verzoeken boven de snelheid meteen af en remt de latere af; N is het vertragingsgetal, van 1 tot de burst min 1.
+- **Status**: geweigerde verzoeken krijgen 429 Too Many Requests of 503 Service Unavailable. Bij 503 zien bezoekers de upstream-foutpagina van de host als die is ingesteld.
+- **Uitzonderingen**: IP-adressen of CIDR-bereiken (één per regel, maximaal 100) die nooit worden beperkt.
+- **Ook privéadressen beperken**: standaard uit, dus privé- en lokale adressen worden nooit beperkt, net als landregels.
+- **Alleen tellen en loggen** (proefrun): telt en logt maar weigert niets, zodat u een limiet eerst kunt uitproberen. Regels van een proefrun leiden nooit tot een CrowdSec-ban.
+
+Stel achter een andere proxy eerst **Vertrouwde proxy-IP's** in (Instellingen, Netwerk). Anders delen alle bezoekers het adres van de proxy en raakt één limiet iedereen.
+
+Elke eigen locatie heeft een keuze **Limiet**: **Limiet van de host**, **Eigen limiet** (eigen snelheid, burst en de rest) of **Geen limiet**. Zet eerst de limiet van de host aan om die van een locatie in te stellen.
+
+CrowdSec kan clients bannen die een limiet steeds raken (scenario nginx-req-limit-exceeded): voeg het nginx-foutlogboek toe aan de acquisition. Meer in de wiki: Host options en CrowdSec.
+
 Meer in de wiki: Host options.
