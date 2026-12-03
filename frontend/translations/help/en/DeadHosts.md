@@ -27,3 +27,15 @@ NPMpro checks the host's names in the background after a save when the host is n
 A name covered by a wildcard (for example `*.example.com`) can use the wildcard or get its own record. In a new host choose **Use the wildcard** (the default: nothing is created) or **Own record**. In a saved host, **Convert to own record** creates the name's own record when you save; the wildcard stays. **Convert to wildcard** deletes the own record NPMpro created when you save, so the wildcard answers again; an adopted record is never deleted, so it has no Convert to wildcard. Where a name already holds another record, **Convert to own record** takes it over in the same save and writes this server's address. Where the name holds several values or a CNAME, remove them at the provider first. **Undo** takes a convert back before you save.
 
 Nothing changes at the provider unless a name is ticked.
+
+### Rate limit
+
+On the **Advanced** tab. **Limit requests per client IP** gives every client IP its own limit, and requests over it get an error. It is off until you turn it on.
+
+- **Rate** and **Burst**: how many requests per second or per minute one client may send, and how many extra requests above that it may send at once. **Preset** fills in common values.
+- **Excess requests**: **Serve at once**, **Delay all** (slows every request above the rate down to the rate) or **Delay after** (the first N requests above the rate are served at once and the later ones are slowed down; N is the delay number, from 1 to the burst minus 1). Requests beyond the burst are refused.
+- **Status**: refused requests get 429 Too Many Requests or 503 Service Unavailable.
+- **Exclusions** are never limited; private addresses are not limited unless you tick **Also limit private addresses**.
+- **Count and log only** counts and logs but refuses nothing, and never leads to a CrowdSec ban.
+
+Behind another proxy, set **Trusted proxy IPs** (Settings, Network) first, or every visitor shares the proxy's address. More in the wiki: Host options and CrowdSec.

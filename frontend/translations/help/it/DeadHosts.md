@@ -26,3 +26,15 @@ NPMpro controlla i nomi dell'host in background dopo un salvataggio quando l'hos
 Un nome coperto da un wildcard (ad esempio `*.example.com`) può usare il wildcard oppure avere un record proprio. In un nuovo host scegli **Usa il wildcard** (predefinito: non viene creato nulla) oppure **Record proprio**. In un host salvato, **Converti in record proprio** crea al salvataggio il record proprio del nome; il wildcard resta. **Converti in wildcard** elimina al salvataggio il record proprio creato da NPMpro, così il wildcard risponde di nuovo; un record adottato non viene mai eliminato, quindi non ha Converti in wildcard. Quando un nome ha già un altro record, **Converti in record proprio** lo adotta nello stesso salvataggio e vi scrive l'indirizzo di questo server. Quando il nome ha più valori o un CNAME, rimuovili prima presso il provider. **Annulla** ritira una conversione prima del salvataggio.
 
 Presso il provider non cambia nulla se nessun nome è selezionato.
+
+### Limite di frequenza
+
+Nella scheda **Avanzate**. **Limita le richieste per IP del client** dà a ogni IP client il proprio limite, e le richieste oltre ricevono un errore. Resta disattivato finché non lo attivi.
+
+- **Frequenza** e **Burst**: quante richieste al secondo o al minuto può inviare un client e quante extra può inviarne in una volta. **Preimpostazione** inserisce valori comuni.
+- **Richieste in eccesso**: **Servi subito**, **Ritarda tutte** (rallenta ogni richiesta oltre la frequenza fino alla frequenza) o **Ritardo dopo** (le prime N richieste oltre la frequenza sono servite subito e le successive rallentate; N è il numero del ritardo, da 1 al burst meno 1). Le richieste oltre il burst vengono rifiutate.
+- **Stato**: le richieste rifiutate ricevono 429 Too Many Requests o 503 Service Unavailable.
+- Le **Esclusioni** non vengono mai limitate; gli indirizzi privati solo se spunti **Limita anche gli indirizzi privati**.
+- **Solo conta e registra** conta e registra ma non rifiuta nulla, e non porta mai a un ban di CrowdSec.
+
+Dietro un altro proxy, imposta prima gli **IP dei proxy affidabili** (Impostazioni, Rete), o tutti i visitatori condividono l'indirizzo del proxy. Altro nel wiki: Host options e CrowdSec.
