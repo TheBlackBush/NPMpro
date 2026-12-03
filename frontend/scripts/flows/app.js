@@ -1220,11 +1220,13 @@ const FAKE_TOKEN = `npmpro_0000000000000000_${"A".repeat(43)}`;
 // an operation that starts with its method badge (a text search for DELETE also finds a POST whose text says delete)
 const DELETE_OPERATION = /^DELETE/u;
 const apiOperation = (page, anchor) => page.locator(`[data-api-op][id="${anchor}"]`);
-// every request the page sends to the API from now on
+// every request the page sends to the API from now on, but the health check the app repeats every 15 seconds on its
+// own (GET /api/): it says nothing about what a click sent
 const apiRequests = (page) => {
 	const seen = [];
 	page.on("request", (sent) => {
-		if (sent.url().includes("/api/")) seen.push(`${sent.method()} ${sent.url()}`);
+		const { pathname } = new URL(sent.url());
+		if (pathname.startsWith("/api/") && pathname !== "/api/") seen.push(`${sent.method()} ${sent.url()}`);
 	});
 	return seen;
 };
