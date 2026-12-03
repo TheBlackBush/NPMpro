@@ -57,9 +57,11 @@ for (const [name, label] of [
 			const { up } = await import(`../migrations/${MIGRATION}`);
 			await up(ctx.knex);
 		});
+		// the next file of the real-server step drops single tables: leave the database empty, not fully migrated
 		after(async () => {
 			await ctx.knex?.destroy();
 			if (ctx.dir) await rm(ctx.dir, { recursive: true, force: true });
+			await resetEngine(name);
 		});
 
 		it("had no rate limit column before the migration", () => {
