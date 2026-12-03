@@ -6,6 +6,7 @@ import { availableParallelism } from "node:os";
 import { LETSENCRYPT_SERVER, resolveAcmeServer, STAPLING_SERVERS } from "./acme-server.js";
 import { isBlockedAddress } from "./blocked-address.js";
 import { DEFAULT_IPV4_SERVICES, DEFAULT_IPV6_SERVICES } from "./ddns/public-ip.js";
+import { isIpOrCidr } from "./ip-entry.js";
 import { LOG_FORMATS } from "./log-format.js";
 import { parseCpuList, readCpusAllowed } from "./nginx-core.js";
 import { rooted } from "./paths.js";
@@ -21,8 +22,6 @@ const UPSTREAM = /^https?:\/\/(?:(?:[^\s/:;{}#"'$\\]+|\[[a-fA-F0-9:]+\]):[0-9]+|
 const PROFILE = /^[A-Za-z0-9._-]*$/u;
 const DIGITS = /^\d+$/u;
 const WHITESPACE = /\s+/u;
-// envs.sh TRUST_IP charset
-const TRUST_IP_CHARS = /^[0-9a-fA-F.:/]+$/u;
 
 const TIME_VALUE = /^[0-9]+(?:ms|s|m|h|d|w|M|y)?(?:[0-9]+(?:ms|s|m|h|d|w|M|y))*$/u;
 
@@ -190,26 +189,9 @@ const validateUpstream = (value) => {
 	return "must be scheme://host:port or scheme://cu_name, without a path";
 };
 
-/**
- * One trusted IP entry: an IPv4/IPv6 address or a CIDR range
- *
- * @param   {string}  entry
- * @returns {boolean}
- */
-const isTrustedIp = (entry) => {
-	if (typeof entry !== "string" || !TRUST_IP_CHARS.test(entry)) return false;
-	const parts = entry.split("/");
-	if (parts.length > 2) return false;
-	const version = isIP(parts[0]);
-	if (version === 0) return false;
-	if (parts.length === 1) return true;
-	const prefix = parseDigits(parts[1]);
-	return prefix !== undefined && prefix <= (version === 4 ? 32 : 128);
-};
-
 const validateTrustedIps = (value) => {
 	if (!Array.isArray(value)) return "must be a list of IP addresses or CIDR ranges";
-	const bad = value.find((entry) => !isTrustedIp(entry));
+	const bad = value.find((entry) => !isIpOrCidr(entry));
 	return bad === undefined ? null : `"${bad}" is not an IPv4/IPv6 address or CIDR range`;
 };
 
