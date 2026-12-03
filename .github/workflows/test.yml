@@ -148,7 +148,7 @@ jobs:
         # --test-coverage-* flags read 98.5 as 98, so scripts/coverage-floor.js checks the decimals
         run: |
           set -o pipefail
-          node --test --experimental-test-coverage --test-coverage-include='src/modules/**' 'src/**/*.test.js' \
+          node --test --experimental-test-coverage --test-coverage-include='src/modules/**' 'src/**/*.test.js' 'scripts/**/*.test.js' \
             | tee "$RUNNER_TEMP/coverage.txt"
           node scripts/coverage-floor.js 98.5 95.1 97.2 < "$RUNNER_TEMP/coverage.txt"
       - name: Build
