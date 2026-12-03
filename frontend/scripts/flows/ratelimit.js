@@ -1,0 +1,316 @@
+// The rate limit of the host windows (item 41): the card on the Advanced tab of a proxy, redirection and 404 host (the
+// presets and Custom, a refused save that opens the tab and shows the error on its field, the canonical exclusions,
+// dry run), the rate limit part of the custom locations (own limit, no limit, the note while the host limit is off),
+// the badge of the lists and the View window of a limited user. The flow creates its data as flow-rl... and removes it,
+// also when a step fails.
+import {
+	addDomain,
+	assertFields,
+	assertViewOnly,
+	cleanUp,
+	openTab,
+	rowAction,
+	rowShows,
+	saveWindow,
+	saveWindowSent,
+	signIn,
+	VIEWER_EMAIL,
+	windowClosed,
+	windowTitled,
+} from "./lib.js";
+
+const PROXY = "flow-rl.example.com";
+const REDIRECT = "flow-rl-redirect.example.com";
+const DEAD = "flow-rl-dead.example.com";
+const DELAY_MESSAGE = "With Delay after, the delay must be from 1 to the burst minus 1 (10).";
+const EXCLUDE_MESSAGE = '"300.0.0.1" is not an IPv4/IPv6 address or CIDR range.';
+// the CrowdSec and log file notes, which only an administrator sees
+const NOTES = /CrowdSec can ban clients|Limit lines go only to the container log/u;
+const SAVE_ONLY = { name: "Save", exact: true };
+
+// the Save of a form that holds an error is blocked (not clickable by actionability): the click is forced
+const refusedSave = (dialog) => dialog.getByRole("button", SAVE_ONLY).click({ force: true });
+const hostOf = async (api, path, name) =>
+	(await api("GET", `/nginx/${path}`)).find((row) => row.domain_names.includes(name));
+const choose = async (page, trigger, option) => {
+	await trigger.click();
+	await page.getByRole("option", { name: option, exact: true }).click();
+};
+const shows = (locator, text) => locator.filter({ hasText: text }).waitFor();
+
+async function newProxy(page, dialog) {
+	await page.goto("/nginx/proxy");
+	await page.getByRole("button", { name: "Add Proxy Host", exact: true }).first().click();
+	await windowTitled(page, "Add Proxy Host");
+	await addDomain(dialog, PROXY);
+	await dialog.locator("input[name=forwardHost]").fill("10.0.0.5");
+	await dialog.locator("input[name=forwardPort]").fill("80");
+}
+
+// 1: switch on, the presets and Custom, the refused save, the canonical exclusions and the badge
+async function cardAndRefusedSave({ admin }) {
+	const { page, api } = admin;
+	const dialog = page.getByRole("dialog");
+	await newProxy(page, dialog);
+	await openTab(dialog, "advanced");
+	await dialog.locator("#npmproRateLimitEnabled").click();
+	const preset = dialog.locator("#npmproRateLimitPreset");
+	await shows(preset, "Normal");
+	await choose(page, preset, "Strict");
+	await shows(preset, "Strict");
+	assertFields(
+		{
+			rate: await dialog.locator("#npmproRateLimitRate").inputValue(),
+			burst: await dialog.locator("#npmproRateLimitBurst").inputValue(),
+		},
+		{ rate: "2", burst: "10" },
+		"the Strict preset",
+	);
+	await dialog.locator("#npmproRateLimitBurst").fill("11");
+	await shows(preset, "Custom");
+	await dialog.locator("#npmproRateLimitExclude").fill("203.0.113.7\n 2001:DB8::1 \n2001:db8::1");
+	await choose(page, dialog.locator("#npmproRateLimitExcess"), "Delay after");
+	await dialog.locator("#npmproRateLimitDelay").fill("11");
+	// a refused save opens the tab that holds the error: leave it first
+	await openTab(dialog, "details");
+	await refusedSave(dialog);
+	await dialog.locator("[role=tab][data-tab=advanced][aria-selected=true]").waitFor();
+	await dialog.locator("#npmproRateLimitDelay-error").filter({ hasText: DELAY_MESSAGE }).waitFor();
+	if ((await page.locator("[data-sonner-toast]").filter({ hasText: "has been saved" }).count()) !== 0)
+		throw new Error("the refused save was reported as saved");
+	await dialog.locator("#npmproRateLimitDelay").fill("5");
+	const sent = await saveWindowSent(page, "Proxy Host", "/nginx/proxy-hosts");
+	assertFields(
+		sent,
+		{
+			npmpro_rate_limit_burst: 11,
+			npmpro_rate_limit_delay: 5,
+			npmpro_rate_limit_exclude: ["203.0.113.7", "2001:db8::1"],
+		},
+		"the proxy host request",
+	);
+	const stored = await hostOf(api, "proxy-hosts", PROXY);
+	assertFields(
+		stored,
+		{
+			npmpro_rate_limit_enabled: true,
+			npmpro_rate_limit_rate: 2,
+			npmpro_rate_limit_burst: 11,
+			npmpro_rate_limit_excess: "delay",
+			npmpro_rate_limit_delay: 5,
+			npmpro_rate_limit_exclude: ["203.0.113.7", "2001:db8::1"],
+		},
+		"the stored proxy host",
+	);
+	await rowShows(page, PROXY, "2/s");
+	console.log("rate limit: presets, Custom, the refused delay, canonical exclusions and the badge");
+}
+
+// 2: the values come back, Serve at once keeps the delay without an error, dry run and its badge
+async function reopenAndDryRun({ admin }) {
+	const { page, api } = admin;
+	const dialog = page.getByRole("dialog");
+	await rowAction(page, PROXY, "Edit");
+	await windowTitled(page, "Edit Proxy Host");
+	await openTab(dialog, "advanced");
+	await shows(dialog.locator("#npmproRateLimitPreset"), "Custom");
+	assertFields(
+		{
+			rate: await dialog.locator("#npmproRateLimitRate").inputValue(),
+			burst: await dialog.locator("#npmproRateLimitBurst").inputValue(),
+			delay: await dialog.locator("#npmproRateLimitDelay").inputValue(),
+			exclude: await dialog.locator("#npmproRateLimitExclude").inputValue(),
+		},
+		{ rate: "2", burst: "11", delay: "5", exclude: "203.0.113.7\n2001:db8::1" },
+		"the reopened card",
+	);
+	await choose(page, dialog.locator("#npmproRateLimitExcess"), "Serve at once");
+	await dialog.locator("#npmproRateLimitDelay").waitFor({ state: "detached" });
+	await dialog.locator("#npmproRateLimitDryRun").click();
+	await saveWindow(page, "Proxy Host");
+	assertFields(
+		await hostOf(api, "proxy-hosts", PROXY),
+		{ npmpro_rate_limit_excess: "nodelay", npmpro_rate_limit_delay: 5, npmpro_rate_limit_dry_run: true },
+		"the proxy host after Serve at once",
+	);
+	await rowShows(page, PROXY, "dry run");
+	console.log("rate limit: the reopened values, Serve at once with a kept delay and the dry run badge");
+}
+
+// opens the row's card when it is collapsed and returns the row's body
+async function openRow(dialog, index) {
+	const body = dialog.locator("[id^=location-body-]").nth(index);
+	if (!(await body.isVisible())) await dialog.locator("button[aria-controls^=location-body-]").nth(index).click();
+	return body;
+}
+
+const partTrigger = (dialog, index) => dialog.locator("button[aria-controls^=rate-limit-panel-]").nth(index);
+
+async function openPart(dialog, index) {
+	const trigger = partTrigger(dialog, index);
+	if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+	await trigger.locator("xpath=..").locator("[id^=rate-limit-panel-]").waitFor();
+}
+
+async function addLocation(dialog, index, path) {
+	await dialog.getByRole("button", { name: "Add Location", exact: true }).click();
+	await dialog.locator(`input[name="locations.${index}.path"]`).fill(path);
+	await dialog.locator(`input[name="locations.${index}.forwardHost"]`).fill("10.0.0.6");
+	await dialog.locator(`input[name="locations.${index}.forwardPort"]`).fill("8080");
+}
+
+// 3: an own limit with the API preset and a location without a limit
+async function locations({ admin }) {
+	const { page, api } = admin;
+	const dialog = page.getByRole("dialog");
+	await rowAction(page, PROXY, "Edit");
+	await windowTitled(page, "Edit Proxy Host");
+	await openTab(dialog, "locations");
+	await addLocation(dialog, 0, "/api");
+	await openPart(dialog, 0);
+	await choose(page, dialog.locator("[role=combobox][id^=npmproRateLimitMode-]").first(), "Own limit");
+	await choose(page, dialog.locator("[role=combobox][id^=npmproRateLimitPreset-]").first(), "API");
+	await shows(partTrigger(dialog, 0), "Own: 5 r/s");
+	await addLocation(dialog, 1, "/static");
+	await openPart(dialog, 1);
+	await choose(page, dialog.locator("[role=combobox][id^=npmproRateLimitMode-]").nth(1), "No limit");
+	await shows(partTrigger(dialog, 1), "No limit");
+	await saveWindow(page, "Proxy Host");
+	const stored = (await hostOf(api, "proxy-hosts", PROXY)).locations;
+	assertFields(
+		stored[0],
+		{
+			npmpro_rate_limit_mode: "own",
+			npmpro_rate_limit_rate: 5,
+			npmpro_rate_limit_unit: "s",
+			npmpro_rate_limit_burst: 10,
+			npmpro_rate_limit_excess: "delay",
+			npmpro_rate_limit_delay: 5,
+		},
+		"the /api location",
+	);
+	assertFields(stored[1], { npmpro_rate_limit_mode: "off" }, "the /static location");
+
+	await rowAction(page, PROXY, "Edit");
+	await windowTitled(page, "Edit Proxy Host");
+	await openTab(dialog, "locations");
+	await openRow(dialog, 0);
+	await openRow(dialog, 1);
+	await shows(partTrigger(dialog, 0), "Own: 5 r/s");
+	await shows(partTrigger(dialog, 1), "No limit");
+	console.log("rate limit: the own and the no limit location, saved and reopened with their summaries");
+}
+
+// 4: the host limit off: the locations keep their modes, the select is disabled and a note says why
+async function hostLimitOff({ admin }) {
+	const { page, api } = admin;
+	const dialog = page.getByRole("dialog");
+	await openTab(dialog, "advanced");
+	await dialog.locator("#npmproRateLimitEnabled").click();
+	await openTab(dialog, "locations");
+	await openRow(dialog, 0);
+	await openPart(dialog, 0);
+	await dialog.getByText("Turn on the rate limit on the Advanced tab to limit this location").first().waitFor();
+	if (!(await dialog.locator("[role=combobox][id^=npmproRateLimitMode-]").first().isDisabled()))
+		throw new Error("the location's limit select is enabled while the host limit is off");
+	await saveWindow(page, "Proxy Host");
+	const host = await hostOf(api, "proxy-hosts", PROXY);
+	assertFields(host, { npmpro_rate_limit_enabled: false }, "the proxy host with the limit off");
+	assertFields(host.locations[0], { npmpro_rate_limit_mode: "own" }, "the /api location with the host limit off");
+	assertFields(host.locations[1], { npmpro_rate_limit_mode: "off" }, "the /static location with the host limit off");
+	console.log("rate limit: the host limit off keeps the location modes");
+}
+
+// 5: the card of a redirection and a 404 host, and a refused exclusion that stays visible while the limit is off
+async function otherTypes({ admin }) {
+	const { page, api } = admin;
+	const dialog = page.getByRole("dialog");
+	await page.goto("/nginx/redirection");
+	await page.getByRole("button", { name: "Add Redirection Host", exact: true }).first().click();
+	await windowTitled(page, "Add Redirection Host");
+	await addDomain(dialog, REDIRECT);
+	await dialog.locator("input[name=forwardDomainName]").fill("target.example.org");
+	await openTab(dialog, "advanced");
+	await dialog.locator("#npmproRateLimitEnabled").click();
+	await saveWindow(page, "Redirection Host");
+	await rowShows(page, REDIRECT, "10/s");
+	assertFields(
+		await hostOf(api, "redirection-hosts", REDIRECT),
+		{ npmpro_rate_limit_enabled: true },
+		"the redirection host",
+	);
+
+	await page.goto("/nginx/404");
+	await page.getByRole("button", { name: "Add 404 Host", exact: true }).first().click();
+	await windowTitled(page, "Add 404 Host");
+	await addDomain(dialog, DEAD);
+	await openTab(dialog, "advanced");
+	await dialog.locator("#npmproRateLimitEnabled").click();
+	await saveWindow(page, "404 Host");
+	await rowShows(page, DEAD, "10/s");
+
+	await rowAction(page, DEAD, "Edit");
+	await windowTitled(page, "Edit 404 Host");
+	await openTab(dialog, "advanced");
+	await dialog.locator("#npmproRateLimitExclude").fill("300.0.0.1");
+	await dialog.locator("#npmproRateLimitEnabled").click();
+	await openTab(dialog, "details");
+	await refusedSave(dialog);
+	await dialog.locator("[role=tab][data-tab=advanced][aria-selected=true]").waitFor();
+	await dialog.locator("#npmproRateLimitExclude").waitFor();
+	await dialog.getByText(EXCLUDE_MESSAGE).waitFor();
+	await dialog.locator("#npmproRateLimitExclude").fill("");
+	await saveWindow(page, "404 Host");
+	assertFields(
+		await hostOf(api, "dead-hosts", DEAD),
+		{ npmpro_rate_limit_enabled: false, npmpro_rate_limit_exclude: [] },
+		"the 404 host after the refused exclusion",
+	);
+	console.log("rate limit: the redirection and 404 host cards and the exclusion refused while the limit is off");
+}
+
+// 6: the View window of a limited user: card and location part read only, no CrowdSec or log file note
+async function viewOnly({ browser, base, viewerPassword }) {
+	const viewer = await signIn(browser, base, VIEWER_EMAIL, viewerPassword);
+	try {
+		const { page } = viewer;
+		await page.goto("/nginx/proxy");
+		await page
+			.getByRole("button", { name: `View ${PROXY}`, exact: true })
+			.filter({ visible: true })
+			.click();
+		await windowTitled(page, "View Proxy Host");
+		const dialog = page.getByRole("dialog");
+		await assertViewOnly(dialog, "the proxy host View window");
+		await openTab(dialog, "advanced");
+		await dialog.locator("#npmproRateLimitEnabled").waitFor();
+		const notes = await dialog.getByText(NOTES).count();
+		if (notes !== 0) throw new Error("the limited user sees the CrowdSec or log file note");
+		await openTab(dialog, "locations");
+		await openRow(dialog, 0);
+		await openPart(dialog, 0);
+		if (!(await dialog.locator("[role=combobox][id^=npmproRateLimitMode-]").first().isDisabled()))
+			throw new Error("the location's limit select is enabled in the View window");
+		await page.keyboard.press("Escape");
+		await windowClosed(page);
+		if (viewer.errors.length > 0) throw new Error(`page error for the viewer: ${viewer.errors[0]}`);
+	} finally {
+		await viewer.context.close();
+	}
+	console.log("rate limit: the View window is read only and shows no CrowdSec or log file note");
+}
+
+async function rateLimit(env) {
+	try {
+		await cardAndRefusedSave(env);
+		await reopenAndDryRun(env);
+		await locations(env);
+		await hostLimitOff(env);
+		await viewOnly(env);
+		await otherTypes(env);
+	} finally {
+		await cleanUp(env.admin.api);
+	}
+}
+
+export const rateLimitFlows = [{ name: "rate limit", run: rateLimit }];
