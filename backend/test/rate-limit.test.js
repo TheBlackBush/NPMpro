@@ -280,7 +280,7 @@ describe("rateLimitProblem", () => {
 	});
 
 	it("reads a stored null as no exclusions", () => {
-		// the column holds JSON text: the text "null" parses to null, which is not a list
+		// an SQL null (no value stored) is not a problem; the text "null" is covered above
 		assert.equal(rateLimitProblem({ npmpro_rate_limit_exclude: null }), null);
 	});
 
@@ -342,5 +342,97 @@ describe("cleanRateLimit", () => {
 				return true;
 			},
 		);
+	});
+});
+
+describe("fix round 1", () => {
+	it("does not refuse the values of a disabled location", () => {
+		const own = { npmpro_rate_limit_mode: "own", npmpro_rate_limit_excess: "delay", npmpro_rate_limit_delay: 0 };
+		for (const flag of [false, 0, "0", "false"]) {
+			assert.equal(rateLimitProblem(on({ locations: [{ ...own, npmpro_enabled: flag }] })), null, String(flag));
+			assert.equal(
+				renderRateLimit("proxy_host", on({ locations: [{ ...own, npmpro_enabled: flag }] })).locations[0],
+				null,
+			);
+		}
+		assert.notEqual(rateLimitProblem(on({ locations: [{ ...own, npmpro_enabled: true }] })), null);
+		assert.notEqual(rateLimitProblem(on({ locations: [{ ...own, npmpro_enabled: 1 }] })), null);
+		assert.notEqual(rateLimitProblem(on({ locations: [{ ...own, npmpro_enabled: null }] })), null);
+	});
+
+	it("reads a stored flag as on only for true or 1", () => {
+		for (const flag of ["0", "false", "1", "true", 2, "", null]) {
+			assert.equal(
+				renderRateLimit("proxy_host", { id: 5, npmpro_rate_limit_enabled: flag }).place,
+				null,
+				String(flag),
+			);
+			assert.equal(rateLimitSummary({ npmpro_rate_limit_enabled: flag }), null, String(flag));
+		}
+		for (const flag of ["0", "false"]) {
+			const out = renderRateLimit(
+				"proxy_host",
+				on({ npmpro_rate_limit_dry_run: flag, npmpro_rate_limit_private: flag }),
+			);
+			assert.equal(out.place.dry_run, false);
+			assert.ok(out.zones.includes('"0:1"'));
+			assert.ok(!rateLimitSummary(on({ npmpro_rate_limit_dry_run: flag })).includes("dry run"));
+		}
+		const set = renderRateLimit(
+			"proxy_host",
+			on({ npmpro_rate_limit_dry_run: 1, npmpro_rate_limit_private: true }),
+		);
+		assert.equal(set.place.dry_run, true);
+		assert.ok(!set.zones.includes('"0:1"'));
+	});
+
+	it("renders the delay of an own location", () => {
+		const out = renderRateLimit(
+			"proxy_host",
+			on({
+				locations: [
+					{
+						npmpro_rate_limit_mode: "own",
+						npmpro_rate_limit_burst: 10,
+						npmpro_rate_limit_excess: "delay",
+						npmpro_rate_limit_delay: 4,
+					},
+				],
+			}),
+		);
+		assert.deepEqual(
+			out.locations[0],
+			placeOf("npmpro_rl_proxy_5_loc_0", { burst: 10, excess: "delay", delay: 4 }),
+		);
+		assert.throws(
+			() =>
+				renderRateLimit(
+					"proxy_host",
+					on({
+						locations: [
+							{
+								npmpro_rate_limit_mode: "own",
+								npmpro_rate_limit_excess: "delay",
+								npmpro_rate_limit_delay: 0,
+							},
+						],
+					}),
+				),
+			ZONE_LOC,
+		);
+	});
+
+	it("never gives a NaN maximum for a burst that is not an integer", () => {
+		const problem = rateLimitProblem(
+			on({ npmpro_rate_limit_excess: "delay", npmpro_rate_limit_delay: 1, npmpro_rate_limit_burst: "abc" }),
+		);
+		assert.deepEqual(problem.values, { max: 0 });
+		const location = {
+			path: "/x",
+			npmpro_rate_limit_mode: "own",
+			npmpro_rate_limit_excess: "delay",
+			npmpro_rate_limit_burst: 1.5,
+		};
+		assert.deepEqual(rateLimitProblem(on({ locations: [location] })).values, { path: "/x", max: 0 });
 	});
 });
