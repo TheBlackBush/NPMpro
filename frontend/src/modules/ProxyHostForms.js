@@ -18,7 +18,15 @@ import {
 import { tagsError } from "./HostTags.js";
 import { htmlName, PLACE_FIELDS, placeDefaults, placeErrors, placePayload } from "./LandingPageForms.js";
 import { hasOwnUpstream } from "./ProxyOptions.js";
-import { RATE_LIMIT_FIELDS, rateLimitDefaults, rateLimitErrors, rateLimitPayload } from "./RateLimit.js";
+import {
+	locationRateLimitDefaults,
+	locationRateLimitErrors,
+	locationRateLimitPayload,
+	RATE_LIMIT_FIELDS,
+	rateLimitDefaults,
+	rateLimitErrors,
+	rateLimitPayload,
+} from "./RateLimit.js";
 import { clonedServers, LB_FIELDS, lbDefaults, lbPayload, serverErrors } from "./UpstreamServers.js";
 
 // the backend's rules (schema/components/proxy-host-object.json, lib/host-config-guard.js)
@@ -75,6 +83,7 @@ export const newLocation = (location = {}) => ({
 	npmproAuthRequestUpstream: "",
 	npmproAccessListType: "global",
 	...lbDefaults(),
+	...locationRateLimitDefaults({}),
 	...location,
 });
 
@@ -177,9 +186,10 @@ export const aliasPrefixError = (row, savedRows = []) => {
  * @param   {Object}   rules  createValidations(intl)
  * @param   {Object[]} rows
  * @param   {Object[]} [savedRows]  the saved locations (the alias rule keeps a saved one)
+ * @param   {boolean}  [hostEnabled]  the host's rate limit is on (the delay relation of an own limit counts)
  * @returns {Object[]|undefined}
  */
-export function locationErrors(rules, rows, savedRows = []) {
+export function locationErrors(rules, rows, savedRows = [], hostEnabled = false) {
 	const seen = new Set();
 	const errors = rows.map((row) => {
 		const error = {};
@@ -208,6 +218,7 @@ export function locationErrors(rules, rows, savedRows = []) {
 		if (row.npmproAccessListType === "custom" && !(row.npmproAccessListIds?.length > 0)) {
 			error.npmproAccessListIds = rules.message("error.required");
 		}
+		Object.assign(error, locationRateLimitErrors(rules, hostEnabled, row));
 		return Object.keys(error).length > 0 ? error : undefined;
 	});
 	return errors.some(Boolean) ? errors : undefined;
@@ -259,6 +270,7 @@ export function proxyHostDefaults(data, { isClone = false, isAdmin = false } = {
 				forwardHost: clonedPath(location.forwardScheme, location.forwardHost),
 				forwardPort: portText(location.forwardPort),
 				...clonedLb(location, dropConfig),
+				...locationRateLimitDefaults(location),
 				npmproAccessListIds: accessLists.map((accessList) => accessList.id),
 			}),
 		),
@@ -345,7 +357,12 @@ export const proxyHostValidate = (rules, { savedLocations = [] } = {}) =>
 			Object.assign(errors, serverErrors(rules, values));
 			Object.assign(errors, placeErrors(rules, "proxyHost", values));
 			Object.assign(errors, rateLimitErrors(rules, values));
-			const rows = locationErrors(rules, values.locations, savedLocations);
+			const rows = locationErrors(
+				rules,
+				values.locations,
+				savedLocations,
+				Boolean(values.npmproRateLimitEnabled),
+			);
 			return rows ? mergeErrors(errors, { locations: rows }) : errors;
 		},
 	);
@@ -367,5 +384,6 @@ export const proxyHostPayload = (values) => ({
 		...location,
 		forwardPort: Number(location.forwardPort) || 0,
 		...lbPayload(location),
+		...locationRateLimitPayload(location),
 	})),
 });

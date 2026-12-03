@@ -18,6 +18,7 @@ import { FormField, TextField } from "./FormField";
 import { FormSection } from "./FormSection";
 import { useListRecheck, useReadOnly, useRecheckDependent } from "./HookForm";
 import { ForwardFields, ProxyOptionsFields } from "./ProxyOptionsFields";
+import { LocationRateLimitPart } from "./RateLimitFields";
 import { UpstreamServersFields } from "./UpstreamServersFields";
 
 // the nginx location modifiers; the empty one is a plain prefix match
@@ -164,6 +165,10 @@ function LocationRow({
 							<T id="proxy-host.location-auth-request-none-warning" />
 						</NoticeAlert>
 					) : null}
+				</fieldset>
+				{/* outside the disabled fieldsets of a View window: its trigger opens there, its own fields are disabled */}
+				<LocationRateLimitPart base={base} idSuffix={rowKey} />
+				<fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4">
 					<FormSection heading legend={<T id="proxy-host.access-lists" />} className="mb-0">
 						<AccessFields
 							name={`${base}.npmproAccessListIds`}
