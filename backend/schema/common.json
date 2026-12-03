@@ -262,7 +262,7 @@
 			"example": false
 		},
 		"npmpro_rate_limit_exclude": {
-			"description": "IPv4/IPv6 addresses and CIDR ranges that are never limited. Stored trimmed, in lower case, each once.",
+			"description": "IPv4/IPv6 addresses and CIDR ranges that are never limited. Stored as networks: host bits masked (198.51.100.5/24 becomes 198.51.100.0/24), a /32 or /128 as the bare address, IPv6 compressed in lower case, each network once.",
 			"type": "array",
 			"maxItems": 100,
 			"items": {

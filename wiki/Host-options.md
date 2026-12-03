@@ -74,7 +74,7 @@ With dry run on, nothing is refused: requests over the limit are served and ngin
 
 ### Exclusions and private addresses
 
-Addresses and ranges in the exclusions are never limited. They are checked on every save, also while the limit is off, so a bad entry is refused at once.
+Addresses and ranges in the exclusions are never limited. They are checked on every save, also while the limit is off, so a bad entry is refused at once. Each entry is stored as its network: `198.51.100.5/24` becomes `198.51.100.0/24`, `203.0.113.7/32` becomes `203.0.113.7`, IPv6 is written compressed in lower case, and an entry for a network already in the list is dropped. A range inside a wider one in the list is kept.
 
 Private and local addresses are never limited by default. It is the same list as for country rules, see [Private and local addresses](Security#private-and-local-addresses). Turn on `npmpro_rate_limit_private` to limit them too, for example to test from your own network.
 

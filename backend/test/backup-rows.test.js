@@ -128,3 +128,15 @@ it("stringifies object and array values whatever the column, so mysql2 and pg bu
 		'insert into "proxy_host" ("extra", "id", "locations") values (\'{"a":1}\', 1, \'[]\')',
 	);
 });
+
+it("stores the rate limit exclusions of an imported host in their canonical form (M1)", () => {
+	const columns = { __client: "pg", id: { type: "integer" }, npmpro_rate_limit_exclude: { type: "json" } };
+	for (const table of ["proxy_host", "redirection_host", "dead_host"]) {
+		const row = coerceRow(columns, table, {
+			id: 1,
+			npmpro_rate_limit_exclude: ["203.0.113.7", "203.0.113.7/32", "198.51.100.5/24", "FE80:0::1"],
+		});
+		assert.equal(row.npmpro_rate_limit_exclude, '["203.0.113.7","198.51.100.0/24","fe80::1"]', table);
+	}
+	assert.equal(coerceRow(columns, "proxy_host", { npmpro_rate_limit_exclude: null }).npmpro_rate_limit_exclude, null);
+});
