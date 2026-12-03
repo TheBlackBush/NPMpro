@@ -1,6 +1,7 @@
 import { Copy, Eye, Power, SquarePen, Trash2 } from "lucide-react";
 import { DnsCheckBadge } from "src/components/DnsCheckBadge";
 import { HostRecordsBadge } from "src/components/HostRecordsBadge";
+import { RateLimitBadge } from "src/components/RateLimitBadge";
 import { RowActions } from "src/components/RowActions";
 import { useCanManage } from "src/hooks/useUser";
 import { intl, T } from "src/locale";
@@ -101,6 +102,7 @@ export const domainsColumn = () =>
 						<>
 							{check ? <DnsCheckBadge names={check.names} /> : null}
 							<HostRecordsBadge records={value.npmproDnsRecords} />
+							<RateLimitBadge host={value} />
 						</>
 					}
 					below={
