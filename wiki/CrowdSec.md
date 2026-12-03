@@ -512,6 +512,8 @@ Then restart CrowdSec. nginx writes the client IP itself, so bans cannot be forg
 
 Lines of a host in dry run and lines of requests that were only delayed never match the scenario, so only enforced refusals count.
 
+nginx checks the rate limit before the CrowdSec bouncer (`limit_req` runs in an earlier request phase than the bouncer's check), so a banned client that is also over the limit gets the 429 or 503 of the limit instead of the ban or captcha page, and AppSec never sees the requests the limit refused. Such a request is still refused: the limit is no way around a ban.
+
 ### Your own limit_req_zone
 
 You can still write the limit yourself with `limit_req_zone` and `limit_req` in the advanced config of a host or in `/opt/npmpro/custom_nginx`, for cases the host setting does not cover. The same scenario and the same error log line apply. Do not reuse the zone names `npmpro_rl_*` that NPMpro generates.
