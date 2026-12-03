@@ -56,5 +56,3 @@ Dans l'onglet **Avancé**. **Limiter les requêtes par IP cliente** donne à cha
 - **Compter et journaliser seulement** compte et journalise mais ne refuse rien, et ne mène jamais à un bannissement CrowdSec.
 
 Derrière un autre proxy, définissez d'abord les **IP de proxy de confiance** (Paramètres, Réseau), sinon tous les visiteurs partagent l'adresse du proxy. Plus dans le wiki : Host options et CrowdSec.
-
-Plus dans le wiki : Host options.

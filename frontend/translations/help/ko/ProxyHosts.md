@@ -94,5 +94,3 @@
 사용자 지정 위치마다 **제한** 선택이 있습니다. **호스트의 제한**, **자체 제한**(자체 속도, 버스트 등) 또는 **제한 없음**입니다. 위치의 제한을 설정하려면 먼저 호스트의 제한을 켜세요.
 
 CrowdSec은 제한에 계속 걸리는 클라이언트를 차단할 수 있습니다(시나리오 nginx-req-limit-exceeded). nginx 오류 로그를 acquisition에 추가하세요. 자세한 내용은 wiki의 Host options와 CrowdSec를 참고하세요.
-
-자세한 내용은 위키를 참조하세요: Host options.

@@ -56,5 +56,3 @@ Auf dem Tab **Erweitert**. **Anfragen pro Client-IP begrenzen** gibt jeder Clien
 - **Nur zählen und protokollieren** zählt und protokolliert, weist aber nichts ab und führt nie zu einer CrowdSec-Sperre.
 
 Hinter einem weiteren Proxy zuerst **Vertrauenswürdige Proxy-IPs** setzen (Einstellungen, Netzwerk), sonst teilen alle Besucher die Adresse des Proxys. Mehr im Wiki: Host options und CrowdSec.
-
-Mehr im Wiki: Host options.

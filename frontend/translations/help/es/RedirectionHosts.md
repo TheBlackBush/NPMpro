@@ -56,5 +56,3 @@ En la pestaña **Avanzado**. **Limitar las solicitudes por IP de cliente** da a 
 - **Solo contar y registrar** cuenta y registra pero no rechaza nada, y nunca provoca un bloqueo de CrowdSec.
 
 Detrás de otro proxy, configure primero las **IP de proxy de confianza** (Ajustes, Red), o todos los visitantes comparten la dirección del proxy. Más en la wiki: Host options y CrowdSec.
-
-Más en la wiki: Host options.

@@ -94,5 +94,3 @@ Za innym proxy najpierw ustaw **Zaufane adresy IP proxy** (Ustawienia, Sieć). W
 Każda własna lokalizacja ma wybór **Limit**: **Limit hosta**, **Własny limit** (własne tempo, burst i reszta) lub **Brak limitu**. Najpierw włącz limit hosta, aby ustawić limit lokalizacji.
 
 CrowdSec może blokować klientów, którzy wciąż osiągają limit (scenariusz nginx-req-limit-exceeded): dodaj dziennik błędów nginx do jego acquisition. Więcej w wiki: Host options i CrowdSec.
-
-Więcej w wiki: Host options.

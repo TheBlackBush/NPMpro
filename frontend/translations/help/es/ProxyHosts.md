@@ -94,5 +94,3 @@ Detrás de otro proxy, configure primero las **IP de proxy de confianza** (Ajust
 Cada ubicación personalizada tiene una opción **Límite**: **Límite del host**, **Límite propio** (su propia tasa, ráfaga y el resto) o **Sin límite**. Active primero el límite del host para fijar el de una ubicación.
 
 CrowdSec puede bloquear a los clientes que alcanzan un límite una y otra vez (escenario nginx-req-limit-exceeded): añada el registro de errores de nginx a su acquisition. Más en la wiki: Host options y CrowdSec.
-
-Más en la wiki: Host options.

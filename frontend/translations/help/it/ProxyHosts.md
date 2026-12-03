@@ -94,5 +94,3 @@ Dietro un altro proxy, imposta prima gli **IP dei proxy affidabili** (Impostazio
 Ogni percorso personalizzato ha una scelta **Limite**: **Limite dell'host**, **Limite proprio** (con frequenza, burst e il resto propri) o **Nessun limite**. Attiva prima il limite dell'host per impostare quello di un percorso.
 
 CrowdSec può bannare i client che raggiungono ripetutamente un limite (scenario nginx-req-limit-exceeded): aggiungi il log degli errori di nginx alla sua acquisition. Altro nel wiki: Host options e CrowdSec.
-
-Altro nel wiki: Host options.

@@ -94,5 +94,3 @@ WebSocket 始终开启。
 每个自定义位置都有一个**限制**选项:**主机的限制**、**自己的限制**(自己的速率、突发值等)或**不限制**。要设置位置的限制,请先开启主机的限制。
 
 CrowdSec 可以封禁不断触及限制的客户端(场景 nginx-req-limit-exceeded):请把 nginx 错误日志加入它的 acquisition。详见 wiki:Host options 和 CrowdSec。
-
-更多内容见 wiki：Host options。

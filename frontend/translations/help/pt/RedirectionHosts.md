@@ -56,5 +56,3 @@ No separador **Avançado**. **Limitar os pedidos por IP do cliente** dá a cada 
 - **Apenas contar e registar** conta e regista mas não recusa nada, e nunca provoca um banimento do CrowdSec.
 
 Atrás de outro proxy, defina primeiro os **IPs de proxy de confiança** (Definições, Rede), ou todos os visitantes partilham o endereço do proxy. Mais na wiki: Host options e CrowdSec.
-
-Mais na wiki: Host options.
