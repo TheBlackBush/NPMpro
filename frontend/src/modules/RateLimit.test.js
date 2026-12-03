@@ -17,6 +17,10 @@ import {
 	rateLimitErrors,
 	rateLimitPayload,
 	STATUSES,
+	STREAM_RATE_LIMIT_FIELDS,
+	streamRateLimitDefaults,
+	streamRateLimitErrors,
+	streamRateLimitPayload,
 	UNITS,
 } from "./RateLimit.js";
 import { createValidations } from "./ValidationRules.js";
@@ -447,5 +451,58 @@ describe("badge and summary", () => {
 			}),
 			{ id: "rate-limit.location.summary.own", values: { rate: "3", unit: "r/m" } },
 		);
+	});
+});
+
+describe("stream connection limit", () => {
+	const stored = { npmproRateLimitEnabled: true, npmproRateLimitConnections: 25, npmproRateLimitDryRun: true };
+
+	it("names its three fields", () => {
+		assert.deepEqual(STREAM_RATE_LIMIT_FIELDS, [
+			"npmproRateLimitEnabled",
+			"npmproRateLimitConnections",
+			"npmproRateLimitDryRun",
+		]);
+	});
+
+	it("starts off with 10 connections, a stored limit as form text", () => {
+		assert.deepEqual(streamRateLimitDefaults({}), {
+			npmproRateLimitEnabled: false,
+			npmproRateLimitConnections: "10",
+			npmproRateLimitDryRun: false,
+		});
+		assert.deepEqual(streamRateLimitDefaults(stored), {
+			npmproRateLimitEnabled: true,
+			npmproRateLimitConnections: "25",
+			npmproRateLimitDryRun: true,
+		});
+	});
+
+	it("sends numbers, and the default for a hidden bad value", () => {
+		assert.deepEqual(streamRateLimitPayload(streamRateLimitDefaults(stored)), stored);
+		const bad = { ...streamRateLimitDefaults(stored), npmproRateLimitConnections: "abc" };
+		assert.equal(streamRateLimitPayload(bad).npmproRateLimitConnections, 10);
+		assert.equal(streamRateLimitPayload({ ...bad, npmproRateLimitConnections: "7" }).npmproRateLimitConnections, 7);
+	});
+
+	it("checks 1 to 100000 whatever the state", () => {
+		const check = (value, over = {}) =>
+			streamRateLimitErrors(rules, { npmproRateLimitEnabled: true, npmproRateLimitConnections: value, ...over });
+		assert.deepEqual(check("1"), {});
+		assert.deepEqual(check("100000"), {});
+		for (const bad of ["", "0", "100001", "x", "1.5"]) {
+			assert.ok(check(bad).npmproRateLimitConnections, bad);
+			assert.ok(check(bad, { npmproRateLimitEnabled: false }).npmproRateLimitConnections, `off ${bad}`);
+		}
+	});
+
+	it("shows a connections badge while on, with the dry run flag", () => {
+		assert.equal(rateLimitBadge({ npmproRateLimitEnabled: false, npmproRateLimitConnections: 10 }), null);
+		assert.deepEqual(rateLimitBadge(stored), {
+			textId: "rate-limit.badge.connections",
+			titleId: "rate-limit.badge.connections-title",
+			values: { connections: 25 },
+			dryRun: true,
+		});
 	});
 });

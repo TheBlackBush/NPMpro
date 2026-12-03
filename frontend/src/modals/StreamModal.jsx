@@ -4,10 +4,12 @@ import {
 	FormSection,
 	ModalTabs,
 	NginxConfigField,
+	ReadOnlyFields,
 	SelectField,
 	SSLCertificateField,
 	SSLOptionsFields,
 	StreamForwardFields,
+	StreamRateLimitFields,
 	SwitchField,
 	SwitchList,
 	TabPane,
@@ -62,8 +64,8 @@ function ProxyTlsSwitch({ possible, udpForwarding }) {
 
 function StreamFields() {
 	const { register, getValues, setValue, clearErrors } = useFormContext();
-	const [udpForwarding, tcpForwarding, certificateId, npmproAdvancedConfig] = useWatch({
-		name: ["udpForwarding", "tcpForwarding", "certificateId", "npmproAdvancedConfig"],
+	const [udpForwarding, tcpForwarding, certificateId, npmproAdvancedConfig, rateLimitEnabled] = useWatch({
+		name: ["udpForwarding", "tcpForwarding", "certificateId", "npmproAdvancedConfig", "npmproRateLimitEnabled"],
 	});
 	// TCP or UDP stays on; UDP drops TLS, the certificate and PROXY protocol v1. register has set the switch, the
 	// change map sets the rest; the fields UDP hides lose their messages
@@ -77,7 +79,7 @@ function StreamFields() {
 	return (
 		<ModalTabs
 			tabs={STREAM_TABS}
-			markers={{ advanced: npmproAdvancedConfig?.trim() ? "*" : null }}
+			markers={{ advanced: npmproAdvancedConfig?.trim() || rateLimitEnabled ? "*" : null }}
 			disabled={{ tls: udpForwarding }}
 		>
 			<TabPane id="details">
@@ -142,6 +144,9 @@ function StreamFields() {
 			</TabPane>
 			{/* the config fields are read-only in a View window themselves, so they can still be focused and scrolled */}
 			<TabPane id="advanced" selfReadOnly>
+				<ReadOnlyFields>
+					<StreamRateLimitFields />
+				</ReadOnlyFields>
 				<NginxConfigField
 					name="npmproAdvancedConfig"
 					id="npmproAdvancedConfig"

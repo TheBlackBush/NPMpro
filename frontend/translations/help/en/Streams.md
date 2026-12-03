@@ -21,3 +21,7 @@ Each server has the options **Weight** (a bigger weight gets more connections), 
 Servers are taken out after failed requests (max fails within the fail timeout) and come back after the fail timeout. NPMpro sends no health checks.
 
 TCP and UDP work alike; UDP balances per client session of datagrams. TLS to the upstream and the proxy protocol apply to every server alike. Extra servers are not possible for a stream on `$server_port`, or when the forward host is a `cu_` name or holds a variable (`$`); switching the forward port to `$server_port` removes them with a notice. A custom `cu_` upstream stays possible for advanced setups (see Load balancing in the wiki).
+
+### Connection limit
+
+Switch on **Limit connections per client IP** on the Advanced tab to cap how many connections one client IP can hold open to the stream at once. Connections over **Max connections per client IP** are closed. TCP connections and UDP sessions are counted apart. A stream sees the client's own address, or the address of the PROXY protocol header when a listener takes it, never `X-Forwarded-For`: behind a TCP proxy all clients share one address and one limit. **Count and log only** logs what would be refused and blocks no one. No CrowdSec scenario reads these lines. More in the wiki: Host options.

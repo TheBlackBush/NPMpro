@@ -31,9 +31,8 @@ const BURST = "npmproRateLimitBurst";
 const EXCESS = "npmproRateLimitExcess";
 const DELAY = "npmproRateLimitDelay";
 const EXCLUDE = "npmproRateLimitExclude";
+const CONNECTIONS = "npmproRateLimitConnections";
 const PRESET_NAMES = [RATE, UNIT, BURST, EXCESS, DELAY];
-// a titled card is a group named by its title (as SettingsCard)
-const GROUP = { role: "group", "aria-labelledby": "rate-limit-title" };
 const SETTING_OPTIONS = { shouldDirty: true, shouldValidate: true };
 
 // the form path and the control id of a rate field: the host card has neither prefix, a location row has its path
@@ -192,6 +191,35 @@ function RateLimitNotes({ isAdmin }) {
 	);
 }
 
+// a titled card is a group named by its title (as SettingsCard)
+const groupOf = (headingId) => ({ role: "group", "aria-labelledby": headingId });
+
+// a titled card of lines with the title's info tooltip, shared by the rate limit and the stream connection limit
+function RateLimitCard({ headingId, titleId, infoId, children }) {
+	const card = settingsCardClass({ lines: true });
+	return (
+		<div {...groupOf(headingId)} className={`${card.card} mt-3 mb-3`}>
+			<div className={card.header}>
+				<div className="flex min-w-0 flex-1 items-center gap-1.5">
+					<h3 id={headingId} className="min-w-0 text-base font-medium">
+						<T id={titleId} />
+					</h3>
+					<TapTooltip content={<T id={infoId} />}>
+						<button
+							type="button"
+							aria-labelledby={headingId}
+							className="inline-flex shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+						>
+							<Info aria-hidden="true" className="size-3.5" />
+						</button>
+					</TapTooltip>
+				</div>
+			</div>
+			<div className={card.body}>{children}</div>
+		</div>
+	);
+}
+
 /**
  * The rate limit card of the Advanced tab of the proxy, redirection and 404 host windows, in the Settings line design.
  * The lines of the limit show while it is on; a field with an error shows while it is off too (the schema and the
@@ -207,93 +235,125 @@ export function RateLimitFields({ isAdmin, upstreamHint = false }) {
 	const [enabled, excess, status, dryRun] = useWatch({
 		name: ["npmproRateLimitEnabled", EXCESS, "npmproRateLimitStatus", "npmproRateLimitDryRun"],
 	});
-	const card = settingsCardClass({ lines: true });
 	// a line shows while the limit is on or one of its fields is refused
 	const shows = (...names) => enabled || hasErrorIn(errors, names);
 	return (
-		<div {...GROUP} className={`${card.card} mt-3 mb-3`}>
-			<div className={card.header}>
-				<div className="flex min-w-0 flex-1 items-center gap-1.5">
-					<h3 id="rate-limit-title" className="min-w-0 text-base font-medium">
-						<T id="rate-limit.title" />
-					</h3>
-					<TapTooltip content={<T id="rate-limit.info" />}>
-						<button
-							type="button"
-							aria-labelledby="rate-limit-title"
-							className="inline-flex shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-						>
-							<Info aria-hidden="true" className="size-3.5" />
-						</button>
-					</TapTooltip>
-				</div>
-			</div>
-			<div className={card.body}>
+		<RateLimitCard headingId="rate-limit-title" titleId="rate-limit.title" infoId="rate-limit.info">
+			<SwitchField
+				line
+				id="npmproRateLimitEnabled"
+				label={<T id="rate-limit.enabled" />}
+				hint={<T id="rate-limit.enabled.hint" />}
+				{...register("npmproRateLimitEnabled")}
+			/>
+			{enabled ? <PresetLine /> : null}
+			{shows(RATE, UNIT) ? <RateLine /> : null}
+			{shows(BURST) ? (
+				<TextField
+					line="inline"
+					name={BURST}
+					label={<T id="rate-limit.burst" />}
+					hint={<T id="rate-limit.burst.hint" />}
+					type="text"
+					inputMode="numeric"
+					autoComplete="off"
+				/>
+			) : null}
+			{shows(EXCESS, DELAY) ? <ExcessLine excess={excess} /> : null}
+			{enabled ? (
+				<SelectField
+					line="inline"
+					name="npmproRateLimitStatus"
+					label={<T id="rate-limit.status" />}
+					hint={Number(status) === 503 && upstreamHint ? <T id="rate-limit.status.503-hint" /> : null}
+				>
+					{options(STATUSES)}
+				</SelectField>
+			) : null}
+			{enabled ? (
 				<SwitchField
 					line
-					id="npmproRateLimitEnabled"
-					label={<T id="rate-limit.enabled" />}
-					hint={<T id="rate-limit.enabled.hint" />}
-					{...register("npmproRateLimitEnabled")}
+					id="npmproRateLimitDryRun"
+					label={<T id="rate-limit.dry-run" />}
+					hint={dryRun ? <T id="rate-limit.dry-run.crowdsec" /> : null}
+					{...register("npmproRateLimitDryRun")}
 				/>
-				{enabled ? <PresetLine /> : null}
-				{shows(RATE, UNIT) ? <RateLine /> : null}
-				{shows(BURST) ? (
-					<TextField
-						line="inline"
-						name={BURST}
-						label={<T id="rate-limit.burst" />}
-						hint={<T id="rate-limit.burst.hint" />}
-						type="text"
-						inputMode="numeric"
-						autoComplete="off"
-					/>
-				) : null}
-				{shows(EXCESS, DELAY) ? <ExcessLine excess={excess} /> : null}
-				{enabled ? (
-					<SelectField
-						line="inline"
-						name="npmproRateLimitStatus"
-						label={<T id="rate-limit.status" />}
-						hint={Number(status) === 503 && upstreamHint ? <T id="rate-limit.status.503-hint" /> : null}
-					>
-						{options(STATUSES)}
-					</SelectField>
-				) : null}
-				{enabled ? (
-					<SwitchField
-						line
-						id="npmproRateLimitDryRun"
-						label={<T id="rate-limit.dry-run" />}
-						hint={dryRun ? <T id="rate-limit.dry-run.crowdsec" /> : null}
-						{...register("npmproRateLimitDryRun")}
-					/>
-				) : null}
-				{shows(EXCLUDE) ? (
-					<TextField
-						line="block"
-						as="textarea"
-						name={EXCLUDE}
-						label={<T id="rate-limit.exclude" />}
-						hint={<T id="rate-limit.exclude.hint" />}
-						rows={4}
-						spellCheck={false}
-						autoComplete="off"
-						controlClassName="min-h-24 resize-y font-mono"
-					/>
-				) : null}
-				{enabled ? (
-					<SwitchField
-						line
-						id="npmproRateLimitPrivate"
-						label={<T id="rate-limit.private" />}
-						hint={<T id="rate-limit.private.hint" />}
-						{...register("npmproRateLimitPrivate")}
-					/>
-				) : null}
-				<RateLimitNotes isAdmin={isAdmin} />
-			</div>
-		</div>
+			) : null}
+			{shows(EXCLUDE) ? (
+				<TextField
+					line="block"
+					as="textarea"
+					name={EXCLUDE}
+					label={<T id="rate-limit.exclude" />}
+					hint={<T id="rate-limit.exclude.hint" />}
+					rows={4}
+					spellCheck={false}
+					autoComplete="off"
+					controlClassName="min-h-24 resize-y font-mono"
+				/>
+			) : null}
+			{enabled ? (
+				<SwitchField
+					line
+					id="npmproRateLimitPrivate"
+					label={<T id="rate-limit.private" />}
+					hint={<T id="rate-limit.private.hint" />}
+					{...register("npmproRateLimitPrivate")}
+				/>
+			) : null}
+			<RateLimitNotes isAdmin={isAdmin} />
+		</RateLimitCard>
+	);
+}
+
+/**
+ * The connection limit card of the Advanced tab of the stream window, in the same design. A stream sees the peer
+ * address (or the PROXY protocol address), has no exclusions, no status and no CrowdSec scenario.
+ */
+export function StreamRateLimitFields() {
+	const { register } = useFormContext();
+	const { errors } = useFormState({ name: [CONNECTIONS] });
+	const [enabled] = useWatch({ name: ["npmproRateLimitEnabled"] });
+	return (
+		<RateLimitCard
+			headingId="rate-limit-stream-title"
+			titleId="rate-limit.stream.title"
+			infoId="rate-limit.stream.info"
+		>
+			<SwitchField
+				line
+				id="npmproRateLimitEnabled"
+				label={<T id="rate-limit.stream.enabled" />}
+				{...register("npmproRateLimitEnabled")}
+			/>
+			{enabled || hasErrorIn(errors, [CONNECTIONS]) ? (
+				<TextField
+					line="inline"
+					name={CONNECTIONS}
+					label={<T id="rate-limit.stream.connections" />}
+					hint={<T id="rate-limit.stream.connections.hint" />}
+					type="text"
+					inputMode="numeric"
+					autoComplete="off"
+				/>
+			) : null}
+			{enabled ? (
+				<SwitchField
+					line
+					id="npmproRateLimitDryRun"
+					label={<T id="rate-limit.dry-run" />}
+					{...register("npmproRateLimitDryRun")}
+				/>
+			) : null}
+			<SettingLineNote icon={Info}>
+				<T id="rate-limit.stream.peer-address" />
+			</SettingLineNote>
+			{enabled ? (
+				<SettingLineNote icon={Info}>
+					<T id="rate-limit.stream.no-crowdsec" />
+				</SettingLineNote>
+			) : null}
+		</RateLimitCard>
 	);
 }
 

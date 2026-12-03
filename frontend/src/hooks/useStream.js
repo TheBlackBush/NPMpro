@@ -38,6 +38,9 @@ const {
 		enabled: true,
 		certificateId: 0,
 		npmproDescription: "",
+		npmproRateLimitEnabled: false,
+		npmproRateLimitConnections: 10,
+		npmproRateLimitDryRun: false,
 	}),
 });
 
