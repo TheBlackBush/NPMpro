@@ -106,14 +106,14 @@ export const rateLimitDefaults = (data) => ({
 });
 
 /**
- * The API values of the form; the backend stores the exclusions canonical (R12), so nothing is changed here
+ * The API values of the form; the exclusions are sent canonical, as the backend stores them (R12)
  */
 export const rateLimitPayload = (values) => ({
 	npmproRateLimitEnabled: Boolean(values.npmproRateLimitEnabled),
 	...ratePayload(values),
 	npmproRateLimitStatus: Number(values.npmproRateLimitStatus),
 	npmproRateLimitDryRun: Boolean(values.npmproRateLimitDryRun),
-	npmproRateLimitExclude: excludeLines(values.npmproRateLimitExclude),
+	npmproRateLimitExclude: exclusionList(values.npmproRateLimitExclude),
 	npmproRateLimitPrivate: Boolean(values.npmproRateLimitPrivate),
 });
 
@@ -179,9 +179,18 @@ const rateErrors = (rules, values, withDelay = true) => {
 	return errors;
 };
 
+/**
+ * The exclusions of the textarea as the API takes them: canonical entries, repeats of a network dropped, so the count
+ * rule and the schema's maxItems agree
+ *
+ * @param   {string}  text  one entry per line
+ * @returns {string[]}
+ */
+export const exclusionList = (text) => canonicalIpList(excludeLines(text));
+
 // the backend canonicalises first, then counts and checks each entry (lib/rate-limit.js)
 const excludeError = (rules, text) => {
-	const list = canonicalIpList(excludeLines(text));
+	const list = exclusionList(text);
 	if (list.length > MAX_EXCLUDE) return rules.message("error.rate-limit.exclude-list", { max: MAX_EXCLUDE });
 	const bad = list.find((entry) => entry.length > MAX_ENTRY_LENGTH || !isIpOrCidr(entry));
 	if (bad !== undefined) return rules.message("error.rate-limit.exclude", { entry: bad });
