@@ -43,6 +43,12 @@ const listOf = (value) => {
 		return value;
 	}
 };
+// a stored flag is on only as true or 1: a text such as "0" or "false" must never read as on
+const flagOn = (value) => value === true || value === 1;
+// a location is skipped only when its stored flag says off (missing means enabled)
+const isDisabled = (location) =>
+	location.npmpro_enabled !== undefined && location.npmpro_enabled !== null && !flagOn(location.npmpro_enabled);
+const maxDelay = (burst) => (Number.isInteger(burst) ? Math.max(burst - 1, 0) : 0);
 const isInt = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
 // the values of one place: a host, or a location with its own limit
@@ -59,12 +65,12 @@ const rateOf = (owner, defaults) => {
 const hostLimit = (host) => {
 	const pick = (key) => host[key] ?? RATE_LIMIT_DEFAULTS[key];
 	return {
-		enabled: Boolean(pick("npmpro_rate_limit_enabled")),
+		enabled: flagOn(pick("npmpro_rate_limit_enabled")),
 		...rateOf(host, RATE_LIMIT_DEFAULTS),
 		status: intOf(pick("npmpro_rate_limit_status")),
-		dryRun: Boolean(pick("npmpro_rate_limit_dry_run")),
+		dryRun: flagOn(pick("npmpro_rate_limit_dry_run")),
 		exclude: listOf(host.npmpro_rate_limit_exclude),
-		limitPrivate: Boolean(pick("npmpro_rate_limit_private")),
+		limitPrivate: flagOn(pick("npmpro_rate_limit_private")),
 	};
 };
 const locationLimit = (location) => ({
@@ -120,17 +126,18 @@ const rateLimitProblem = (host) => {
 			field: "npmpro_rate_limit_delay",
 			key: "error.rate-limit.delay",
 			message: "With Delay after, the delay must be from 1 to the burst minus 1 ({max}).",
-			values: { max: Math.max(limit.burst - 1, 0) },
+			values: { max: maxDelay(limit.burst) },
 		};
 	}
 	for (const [index, location] of (host.locations ?? []).entries()) {
+		if (isDisabled(location)) continue;
 		const own = locationLimit(location);
 		if (own.mode === "own" && !delayOk(own)) {
 			return {
 				field: `locations[${index}].npmpro_rate_limit_delay`,
 				key: "error.rate-limit.location-delay",
 				message: "Location {path}: with Delay after, the delay must be from 1 to the burst minus 1 ({max}).",
-				values: { path: String(location.path ?? ""), max: Math.max(own.burst - 1, 0) },
+				values: { path: String(location.path ?? ""), max: maxDelay(own.burst) },
 			};
 		}
 	}
@@ -182,7 +189,7 @@ const renderRateLimit = (hostType, host) => {
 	});
 	const zoneLines = [`limit_req_zone $${name} zone=${name}:${ZONE_SIZE} rate=${limit.rate}r/${limit.unit};`];
 	for (const [index, location] of (host.locations ?? []).entries()) {
-		if (location.npmpro_enabled === false) continue;
+		if (isDisabled(location)) continue;
 		const own = locationLimit(location);
 		if (!LOCATION_MODES.includes(own.mode)) throw new Error(`Rate limit ${name}: unknown location mode`);
 		if (own.mode === "own") {
