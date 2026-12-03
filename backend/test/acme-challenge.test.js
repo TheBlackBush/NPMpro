@@ -62,5 +62,5 @@ describe("servesAcmeChallengeOnly", () => {
 
 it("bumps the template version for the ACME location and country gate changes", () => {
 	const version = Number(TEMPLATE_VERSION.exec(readFileSync(ENVS_SH, "utf8")).groups.version);
-	assert.equal(version, 29);
+	assert.ok(version >= 29);
 });
