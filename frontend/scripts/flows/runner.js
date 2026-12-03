@@ -36,6 +36,23 @@ export function firstScriptFrame(error) {
 	return null;
 }
 
+/**
+ * The rows of each collection that are not in an earlier snapshot ({ path: [ids] }): what an action made through the
+ * window, to be removed before the action runs again. A collection with nothing new is left out.
+ *
+ * @param   {Object<string, number[]>} before
+ * @param   {Object<string, number[]>} after
+ * @returns {Object<string, number[]>}
+ */
+export function addedRows(before, after) {
+	const added = {};
+	for (const [path, ids] of Object.entries(after)) {
+		const fresh = ids.filter((id) => !(before[path] ?? []).includes(id));
+		if (fresh.length > 0) added[path] = fresh;
+	}
+	return added;
+}
+
 // the characters GitHub reads in a workflow command's message
 const escapeCommand = (text) => text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 

@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { describe, it } from "node:test";
-import { firstScriptFrame, NoRetryError, rerunWarning, shotName, shouldRetry, trackContexts } from "./runner.js";
+import {
+	addedRows,
+	firstScriptFrame,
+	NoRetryError,
+	rerunWarning,
+	shotName,
+	shouldRetry,
+	trackContexts,
+} from "./runner.js";
 
 describe("shouldRetry", () => {
 	it("gives a failure one more try", () => {
@@ -50,6 +58,17 @@ describe("rerunWarning", () => {
 describe("shotName", () => {
 	it("keeps letters and digits", () => {
 		assert.equal(shotName("/nginx/proxy: Host DNS (tab)"), "nginx-proxy-host-dns-tab");
+	});
+});
+
+describe("addedRows", () => {
+	it("lists the rows that are not in the snapshot taken before, per collection", () => {
+		const before = { "/users": [1, 2], "/nginx/access-lists": [] };
+		const after = { "/users": [1, 2, 5], "/nginx/access-lists": [7, 8], "/webhooks": [3] };
+		assert.deepEqual(addedRows(before, after), { "/users": [5], "/nginx/access-lists": [7, 8], "/webhooks": [3] });
+	});
+	it("leaves out a collection with nothing new", () => {
+		assert.deepEqual(addedRows({ "/users": [1] }, { "/users": [1] }), {});
 	});
 });
 
