@@ -195,6 +195,11 @@ const rateErrors = (rules, values, withDelay = true) => {
 			errors.npmproRateLimitDelay = rules.message("error.rate-limit.delay", { max });
 		}
 	}
+	// the schema takes a delay of 0 to 10000 in every state, so a shown delay is checked for that at least
+	if (!withDelay && values.npmproRateLimitExcess === "delay") {
+		const error = rules.validateInteger({ required: true, min: 0, max: BURST_MAX })(values.npmproRateLimitDelay);
+		if (error) errors.npmproRateLimitDelay = error;
+	}
 	return errors;
 };
 
