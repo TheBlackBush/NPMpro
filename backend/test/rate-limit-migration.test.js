@@ -31,8 +31,8 @@ const HOSTS = {
 const pick = (row, keys) => Object.fromEntries(keys.map((key) => [key, row[key]]));
 
 // 20261203120000_rate_limit on SQLite: the columns and their defaults on a fresh row of each table and a rerun that
-// changes nothing; the backfill of existing rows is proven by migrations-upgrade.test.js and
-// test/rate-limit-servers.test.js (Postgres and MySQL)
+// changes nothing; the backfill of existing rows is proven by test/rate-limit-servers.test.js (Postgres
+// and MySQL, rows inserted before the migration runs)
 it("adds the rate limit columns with their defaults, and survives a rerun", async () => {
 	const db = await migratedSqlite();
 	try {
