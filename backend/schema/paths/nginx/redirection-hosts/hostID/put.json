@@ -163,6 +163,36 @@
 						"npmpro_tags": {
 							"$ref": "../../../../components/redirection-host-object.json#/properties/npmpro_tags"
 						},
+						"npmpro_rate_limit_enabled": {
+							"$ref": "../../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_enabled"
+						},
+						"npmpro_rate_limit_rate": {
+							"$ref": "../../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_rate"
+						},
+						"npmpro_rate_limit_unit": {
+							"$ref": "../../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_unit"
+						},
+						"npmpro_rate_limit_burst": {
+							"$ref": "../../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_burst"
+						},
+						"npmpro_rate_limit_excess": {
+							"$ref": "../../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_excess"
+						},
+						"npmpro_rate_limit_delay": {
+							"$ref": "../../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_delay"
+						},
+						"npmpro_rate_limit_status": {
+							"$ref": "../../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_status"
+						},
+						"npmpro_rate_limit_dry_run": {
+							"$ref": "../../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_dry_run"
+						},
+						"npmpro_rate_limit_exclude": {
+							"$ref": "../../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_exclude"
+						},
+						"npmpro_rate_limit_private": {
+							"$ref": "../../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_private"
+						},
 						"npmpro_mtls_certificate_id": {
 							"$ref": "../../../../components/redirection-host-object.json#/properties/npmpro_mtls_certificate_id"
 						},
@@ -224,6 +254,16 @@
 								"npmpro_nginx_err": "",
 								"npmpro_directory": "",
 								"npmpro_tags": [],
+								"npmpro_rate_limit_enabled": false,
+								"npmpro_rate_limit_rate": 10,
+								"npmpro_rate_limit_unit": "s",
+								"npmpro_rate_limit_burst": 20,
+								"npmpro_rate_limit_excess": "nodelay",
+								"npmpro_rate_limit_delay": 0,
+								"npmpro_rate_limit_status": 429,
+								"npmpro_rate_limit_dry_run": false,
+								"npmpro_rate_limit_exclude": [],
+								"npmpro_rate_limit_private": false,
 								"npmpro_description": "Old www address",
 								"npmpro_mtls_certificate_id": 0,
 								"npmpro_mtls_verify_client_optional": false,

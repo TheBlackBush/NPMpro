@@ -194,6 +194,105 @@
 			"default": false,
 			"example": false
 		},
+		"npmpro_rate_limit_enabled": {
+			"description": "Limit requests per client IP with nginx limit_req, in location / and the custom locations.",
+			"type": "boolean",
+			"default": false,
+			"example": false
+		},
+		"npmpro_rate_limit_rate": {
+			"description": "Requests per unit each client IP may make.",
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 10000,
+			"default": 10,
+			"example": 10
+		},
+		"npmpro_rate_limit_unit": {
+			"description": "s: requests per second, m: requests per minute.",
+			"type": "string",
+			"enum": [
+				"s",
+				"m"
+			],
+			"default": "s",
+			"example": "s"
+		},
+		"npmpro_rate_limit_burst": {
+			"description": "Requests above the rate that are still accepted at once or delayed (nginx burst).",
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 10000,
+			"default": 20,
+			"example": 20
+		},
+		"npmpro_rate_limit_excess": {
+			"description": "nodelay: requests within the burst are served at once; delay: the first npmpro_rate_limit_delay are served at once, the rest delayed to the rate; delay_all: all are delayed.",
+			"type": "string",
+			"enum": [
+				"nodelay",
+				"delay",
+				"delay_all"
+			],
+			"default": "nodelay",
+			"example": "nodelay"
+		},
+		"npmpro_rate_limit_delay": {
+			"description": "With delay: how many excess requests are served at once, 1 to the burst minus 1. Kept and ignored with the other modes.",
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 10000,
+			"default": 0,
+			"example": 0
+		},
+		"npmpro_rate_limit_status": {
+			"description": "Status of a refused request. 503 shows the host's upstream error page on proxy hosts only when one is set; redirection and 404 hosts show nginx's own page.",
+			"type": "integer",
+			"enum": [
+				429,
+				503
+			],
+			"default": 429,
+			"example": 429
+		},
+		"npmpro_rate_limit_dry_run": {
+			"description": "Count and log only: nothing is refused. Dry-run lines never trigger a CrowdSec ban.",
+			"type": "boolean",
+			"default": false,
+			"example": false
+		},
+		"npmpro_rate_limit_exclude": {
+			"description": "IPv4/IPv6 addresses and CIDR ranges that are never limited. Stored trimmed, in lower case, each once.",
+			"type": "array",
+			"maxItems": 100,
+			"items": {
+				"type": "string",
+				"minLength": 1,
+				"maxLength": 43,
+				"pattern": "^[0-9a-fA-F.:/]+$"
+			},
+			"default": [],
+			"example": [
+				"203.0.113.7"
+			]
+		},
+		"npmpro_rate_limit_private": {
+			"description": "Also limit private and local addresses (by default they are never limited, like for country rules).",
+			"type": "boolean",
+			"default": false,
+			"example": false
+		},
+		"npmpro_rate_limit_mode": {
+			"description": "host: the host's limit; own: this location's own rate, unit, burst, excess and delay with the host's status, dry run and exclusions; off: no limit. Only while the host's limit is on.",
+			"type": "string",
+			"enum": [
+				"host",
+				"own",
+				"off"
+			],
+			"default": "host",
+			"example": "host"
+		},
 		"npmpro_crowdsec_appsec": {
 			"description": "Disable Crowdsec Appsec",
 			"type": "boolean",
