@@ -1590,7 +1590,7 @@
 	"rate-limit.location.mode.own": "自己的限制",
 	"rate-limit.location.summary.host": "主机的限制",
 	"rate-limit.location.summary.off": "不限制",
-	"rate-limit.location.summary.own": "自己:{unit} {rate}",
+	"rate-limit.location.summary.own": "自己:{rate} {unit}",
 	"rate-limit.location.title": "速率限制",
 	"rate-limit.log-files-off": "限制日志行只写入容器日志(“写入日志文件”已关闭)。",
 	"rate-limit.preset": "预设",
