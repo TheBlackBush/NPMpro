@@ -56,5 +56,3 @@ Nella scheda **Avanzate**. **Limita le richieste per IP del client** dà a ogni 
 - **Solo conta e registra** conta e registra ma non rifiuta nulla, e non porta mai a un ban di CrowdSec.
 
 Dietro un altro proxy, imposta prima gli **IP dei proxy affidabili** (Impostazioni, Rete), o tutti i visitatori condividono l'indirizzo del proxy. Altro nel wiki: Host options e CrowdSec.
-
-Altro nel wiki: Host options.

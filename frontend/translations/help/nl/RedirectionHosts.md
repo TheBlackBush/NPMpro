@@ -56,5 +56,3 @@ Op het tabblad **Geavanceerd**. **Verzoeken per client-IP beperken** geeft elk c
 - **Alleen tellen en loggen** telt en logt maar weigert niets, en leidt nooit tot een CrowdSec-ban.
 
 Stel achter een andere proxy eerst **Vertrouwde proxy-IP's** in (Instellingen, Netwerk), anders delen alle bezoekers het adres van de proxy. Meer in de wiki: Host options en CrowdSec.
-
-Meer in de wiki: Host options.

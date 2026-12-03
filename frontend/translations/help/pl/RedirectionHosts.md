@@ -56,5 +56,3 @@ Na karcie **Zaawansowane**. **Ogranicz żądania na adres IP klienta** daje każ
 - **Tylko zliczaj i zapisuj** zlicza i zapisuje, ale niczego nie odrzuca i nigdy nie prowadzi do blokady CrowdSec.
 
 Za innym proxy najpierw ustaw **Zaufane adresy IP proxy** (Ustawienia, Sieć), inaczej wszyscy odwiedzający dzielą adres proxy. Więcej w wiki: Host options i CrowdSec.
-
-Więcej w wiki: Host options.

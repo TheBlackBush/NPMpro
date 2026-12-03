@@ -56,5 +56,3 @@
 - **仅计数和记录**只计数和记录,不拒绝任何请求,也不会触发 CrowdSec 封禁。
 
 位于另一个代理之后时,请先设置**受信任的代理 IP**(设置,网络),否则所有访客共用代理的地址。详见 wiki:Host options 和 CrowdSec。
-
-更多内容见 wiki：Host options。

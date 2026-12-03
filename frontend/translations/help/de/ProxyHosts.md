@@ -94,5 +94,3 @@ Hinter einem weiteren Proxy zuerst **Vertrauenswürdige Proxy-IPs** setzen (Eins
 Jeder eigene Pfad hat eine Auswahl **Limit**: **Limit des Hosts**, **Eigenes Limit** (eigene Rate, eigener Burst und der Rest) oder **Kein Limit**. Schalten Sie zuerst das Limit des Hosts ein, um das Limit eines Pfads zu setzen.
 
 CrowdSec kann Clients sperren, die ein Limit immer wieder erreichen (Szenario nginx-req-limit-exceeded): Fügen Sie das nginx-Fehlerprotokoll zur Acquisition hinzu. Mehr im Wiki: Host options und CrowdSec.
-
-Mehr im Wiki: Host options.

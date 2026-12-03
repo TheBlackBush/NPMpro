@@ -56,5 +56,3 @@ On the **Advanced** tab. **Limit requests per client IP** gives every client IP 
 - **Count and log only** counts and logs but refuses nothing, and never leads to a CrowdSec ban.
 
 Behind another proxy, set **Trusted proxy IPs** (Settings, Network) first, or every visitor shares the proxy's address. More in the wiki: Host options and CrowdSec.
-
-More in the wiki: Host options.
