@@ -524,6 +524,7 @@ try {
 
 	for (const action of actions) {
 		let firstFailure = null;
+		// biome-ignore lint/performance/noAwaitInLoops: one action after another
 		const rowsBefore = await snapshot();
 		for (let tryNo = 0; tryNo < 2; tryNo++) {
 			const problemsBefore = problems.length;
