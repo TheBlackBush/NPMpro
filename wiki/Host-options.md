@@ -39,7 +39,7 @@ The `Satisfy Any` or `Pass Auth to Upstream` only get applied if they are set on
 
 ## Rate limiting
 
-A host can limit how many requests each client IP may send. nginx counts the requests per client address (`limit_req`) and refuses or slows down the ones over the limit. It is set per host, for proxy hosts (and their custom locations), redirection hosts and 404 hosts. Streams follow in a later version. The limit is off for every host until you turn it on. In this version the setting is available through the API and the MCP tools (the fields below); the card in the host windows follows.
+A host can limit how many requests each client IP may send. nginx counts the requests per client address (`limit_req`) and refuses or slows down the ones over the limit. It is set per host, for proxy hosts (and their custom locations), redirection hosts and 404 hosts. Streams follow in a later version. The limit is off for every host until you turn it on. Set it in the Rate limit card on the Advanced tab of the host window (see [In the host window](#in-the-host-window)), or through the API and the MCP tools (the fields below).
 
 The client address is the one nginx sees after the trusted proxies are applied. Behind another proxy, load balancer or tunnel set Trusted proxy IPs (Settings, Network) first: otherwise every visitor shares the proxy's address and one limit hits all of them.
 
@@ -90,7 +90,7 @@ Location settings apply only while the host's limit is on.
 
 ### Presets
 
-The host window will offer these presets. Until then set the values yourself through the API:
+The Rate limit card offers these presets; through the API set the values yourself:
 
 | Preset | Rate | Burst | Excess |
 | --- | --- | --- | --- |
@@ -132,3 +132,30 @@ A `limit_req` in the advanced config of a host or a location applies as well. Wh
 ### Names in the log
 
 Refused requests are written to the error log (`limiting requests, excess: ... by zone "npmpro_rl_proxy_5"`). The zone name is `npmpro_rl_<type>_<id>` with the host type (`proxy`, `redirection`, `dead`) and the host's id, and `npmpro_rl_<type>_<id>_loc_<n>` for a location with its own limit. A request that is only delayed is logged as `delaying request, excess: ...` (warning level), not as a refusal. See [Troubleshooting](Troubleshooting#visitors-get-429-too-many-requests). CrowdSec can ban clients that keep hitting a limit: [CrowdSec](CrowdSec#rate-limiting). The limit is checked before the CrowdSec bouncer, so a banned client that is over the limit gets the limit's 429 or 503 instead of the ban page; it is still refused.
+
+### In the host window
+
+On the **Advanced** tab of a proxy host, a redirection host or a 404 host, the **Rate limit** card holds the settings above. Its labels are the ones the window shows:
+
+- **Limit requests per client IP**: the switch that turns the limit on. Every client IP gets its own limit.
+- **Preset**: **Relaxed**, **Normal**, **Strict** or **API** fill in the rate, unit, burst and excess handling from the presets table. When the values are changed by hand and match no preset, the select shows **Custom**.
+- **Rate**, **Unit** (**per second** or **per minute**) and **Burst**.
+- **Excess requests**: **Serve at once**, **Delay after** (its number, the delay, is used only with this choice) or **Delay all**.
+- **Status**: **429 Too Many Requests** or **503 Service Unavailable**. The hint says that visitors see the host's upstream error page when one is set.
+- **Count and log only**: the dry run.
+- **Exclusions**: one IP address or CIDR range per line, at most 100. These clients are never limited.
+- **Also limit private addresses**: private and local addresses are never limited unless this is on.
+
+The card also shows notes. Behind another proxy, set Trusted proxy IPs (Settings, Network) first. When **Write log files** is off, the limit lines go only to the container log. When the CrowdSec bouncer is on, an administrator sees that CrowdSec can ban clients that keep hitting the limit, with a link to [CrowdSec, Rate limiting](CrowdSec#rate-limiting).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/rate-limit-card-dark.png">
+  <img alt="The Rate limit card on the Advanced tab of a proxy host, with the preset, rate, burst and excess settings" src="images/rate-limit-card-light.png" width="720">
+</picture>
+
+Each custom location of a proxy host has a **Rate limit** part, with a **Limit** select: **Host's limit**, **Own limit** or **No limit**. These are the modes described in [Custom locations](#custom-locations). **Own limit** shows the location's own rate, unit, burst, excess and delay. While the host's limit is off, the part says "Turn on the rate limit on the Advanced tab to limit this location".
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/rate-limit-location-dark.png">
+  <img alt="The Rate limit part of a custom location, with the Limit select set to Own limit" src="images/rate-limit-location-light.png" width="720">
+</picture>
