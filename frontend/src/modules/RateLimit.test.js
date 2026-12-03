@@ -102,6 +102,29 @@ describe("defaults and payload", () => {
 		assert.deepEqual(rateLimitPayload(on({ npmproRateLimitExclude: "" })).npmproRateLimitExclude, []);
 	});
 
+	it("sends a hidden invalid delay as 0 and a hidden valid one as kept", () => {
+		for (const enabled of [true, false]) {
+			for (const excess of ["nodelay", "delay_all"]) {
+				for (const delay of ["-1", "1.5", "2.5", "abc"]) {
+					const values = on({
+						npmproRateLimitEnabled: enabled,
+						npmproRateLimitExcess: excess,
+						npmproRateLimitDelay: delay,
+					});
+					assert.equal(rateLimitPayload(values).npmproRateLimitDelay, 0, `${enabled} ${excess} ${delay}`);
+				}
+				const kept = on({
+					npmproRateLimitEnabled: enabled,
+					npmproRateLimitExcess: excess,
+					npmproRateLimitDelay: "7",
+				});
+				assert.equal(rateLimitPayload(kept).npmproRateLimitDelay, 7);
+			}
+		}
+		const shown = on({ npmproRateLimitExcess: "delay", npmproRateLimitBurst: "20", npmproRateLimitDelay: "7" });
+		assert.equal(rateLimitPayload(shown).npmproRateLimitDelay, 7);
+	});
+
 	it("does the same for a location", () => {
 		assert.deepEqual(locationRateLimitDefaults({}), {
 			npmproRateLimitMode: "host",

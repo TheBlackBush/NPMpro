@@ -106,11 +106,16 @@ export const rateLimitDefaults = (data) => ({
 });
 
 /**
- * The API values of the form; the exclusions are sent canonical, as the backend stores them (R12)
+ * The API values of the form; the exclusions are sent canonical, as the backend stores them (R12). The delay is
+ * hidden unless Excess is Delay after: an invalid one is replaced by 0 (the schema refuses it in every state)
  */
 export const rateLimitPayload = (values) => ({
 	npmproRateLimitEnabled: Boolean(values.npmproRateLimitEnabled),
-	...ratePayload(values),
+	...ratePayload(
+		values.npmproRateLimitExcess === "delay"
+			? values
+			: { ...values, npmproRateLimitDelay: textOrDefault(values.npmproRateLimitDelay, 0, BURST_MAX, 0) },
+	),
 	npmproRateLimitStatus: Number(values.npmproRateLimitStatus),
 	npmproRateLimitDryRun: Boolean(values.npmproRateLimitDryRun),
 	npmproRateLimitExclude: exclusionList(values.npmproRateLimitExclude),
