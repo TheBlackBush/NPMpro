@@ -9,10 +9,12 @@ import {
 	assertViewOnly,
 	cleanUp,
 	openTab,
+	readLogSwitches,
 	rowAction,
 	rowShows,
 	saveWindow,
 	saveWindowSent,
+	setLogSwitches,
 	signIn,
 	VIEWER_EMAIL,
 	windowClosed,
@@ -29,7 +31,10 @@ const NOTES = /CrowdSec can ban clients|Limit lines go only to the container log
 const SAVE_ONLY = { name: "Save", exact: true };
 
 // the Save of a form that holds an error is blocked (not clickable by actionability): the click is forced
-const refusedSave = (dialog) => dialog.getByRole("button", SAVE_ONLY).click({ force: true });
+async function refusedSave(dialog) {
+	await dialog.locator('button[aria-disabled="true"]', { hasText: "Save" }).waitFor();
+	await dialog.getByRole("button", SAVE_ONLY).click({ force: true });
+}
 const hostOf = async (api, path, name) =>
 	(await api("GET", `/nginx/${path}`)).find((row) => row.domain_names.includes(name));
 const choose = async (page, trigger, option) => {
@@ -76,8 +81,7 @@ async function cardAndRefusedSave({ admin }) {
 	await refusedSave(dialog);
 	await dialog.locator("[role=tab][data-tab=advanced][aria-selected=true]").waitFor();
 	await dialog.locator("#npmproRateLimitDelay-error").filter({ hasText: DELAY_MESSAGE }).waitFor();
-	if ((await page.locator("[data-sonner-toast]").filter({ hasText: "has been saved" }).count()) !== 0)
-		throw new Error("the refused save was reported as saved");
+	if (await hostOf(api, "proxy-hosts", PROXY)) throw new Error("the refused save created the host");
 	await dialog.locator("#npmproRateLimitDelay").fill("5");
 	const sent = await saveWindowSent(page, "Proxy Host", "/nginx/proxy-hosts");
 	assertFields(
@@ -198,6 +202,8 @@ async function locations({ admin }) {
 	await openRow(dialog, 1);
 	await shows(partTrigger(dialog, 0), "Own: 5 r/s");
 	await shows(partTrigger(dialog, 1), "No limit");
+	await page.keyboard.press("Escape");
+	await windowClosed(page);
 	console.log("rate limit: the own and the no limit location, saved and reopened with their summaries");
 }
 
@@ -205,6 +211,8 @@ async function locations({ admin }) {
 async function hostLimitOff({ admin }) {
 	const { page, api } = admin;
 	const dialog = page.getByRole("dialog");
+	await rowAction(page, PROXY, "Edit");
+	await windowTitled(page, "Edit Proxy Host");
 	await openTab(dialog, "advanced");
 	await dialog.locator("#npmproRateLimitEnabled").click();
 	await openTab(dialog, "locations");
@@ -248,6 +256,7 @@ async function otherTypes({ admin }) {
 	await dialog.locator("#npmproRateLimitEnabled").click();
 	await saveWindow(page, "404 Host");
 	await rowShows(page, DEAD, "10/s");
+	assertFields(await hostOf(api, "dead-hosts", DEAD), { npmpro_rate_limit_enabled: true }, "the 404 host");
 
 	await rowAction(page, DEAD, "Edit");
 	await windowTitled(page, "Edit 404 Host");
@@ -259,6 +268,11 @@ async function otherTypes({ admin }) {
 	await dialog.locator("[role=tab][data-tab=advanced][aria-selected=true]").waitFor();
 	await dialog.locator("#npmproRateLimitExclude").waitFor();
 	await dialog.getByText(EXCLUDE_MESSAGE).waitFor();
+	assertFields(
+		await hostOf(api, "dead-hosts", DEAD),
+		{ npmpro_rate_limit_enabled: true, npmpro_rate_limit_exclude: [] },
+		"the 404 host after the refused save",
+	);
 	await dialog.locator("#npmproRateLimitExclude").fill("");
 	await saveWindow(page, "404 Host");
 	assertFields(
@@ -270,6 +284,10 @@ async function otherTypes({ admin }) {
 }
 
 // 6: the View window of a limited user: card and location part read only, no CrowdSec or log file note
+const LOG_NOTE = "Limit lines go only to the container log";
+
+// the card and the location part of the proxy host (host limit on, an own and a no limit location) as a limited user:
+// every field read only, and no CrowdSec or log file note
 async function viewOnly({ browser, base, viewerPassword }) {
 	const viewer = await signIn(browser, base, VIEWER_EMAIL, viewerPassword);
 	try {
@@ -283,21 +301,70 @@ async function viewOnly({ browser, base, viewerPassword }) {
 		const dialog = page.getByRole("dialog");
 		await assertViewOnly(dialog, "the proxy host View window");
 		await openTab(dialog, "advanced");
-		await dialog.locator("#npmproRateLimitEnabled").waitFor();
-		const notes = await dialog.getByText(NOTES).count();
-		if (notes !== 0) throw new Error("the limited user sees the CrowdSec or log file note");
+		for (const id of ["Enabled", "Preset", "Rate", "Burst", "Excess", "Exclude", "DryRun"]) {
+			const control = dialog.locator(`#npmproRateLimit${id}`);
+			// biome-ignore lint/performance/noAwaitInLoops: one control after the other
+			await control.waitFor();
+			if (!(await control.isDisabled())) throw new Error(`the View window's #npmproRateLimit${id} is enabled`);
+		}
+		if ((await dialog.getByText(NOTES).count()) !== 0)
+			throw new Error("the limited user sees a CrowdSec or log file note");
 		await openTab(dialog, "locations");
 		await openRow(dialog, 0);
 		await openPart(dialog, 0);
-		if (!(await dialog.locator("[role=combobox][id^=npmproRateLimitMode-]").first().isDisabled()))
-			throw new Error("the location's limit select is enabled in the View window");
+		for (const field of ["Mode", "Preset", "Rate", "Burst", "Excess"]) {
+			const control = dialog
+				.locator(`[id^=npmproRateLimit${field}-]:not([id$=-label]):not([id$=-hint]):not([id$=-error])`)
+				.first();
+			// biome-ignore lint/performance/noAwaitInLoops: one control after the other
+			await control.waitFor();
+			if (!(await control.isDisabled())) throw new Error(`the View window's location ${field} is enabled`);
+		}
 		await page.keyboard.press("Escape");
 		await windowClosed(page);
 		if (viewer.errors.length > 0) throw new Error(`page error for the viewer: ${viewer.errors[0]}`);
 	} finally {
 		await viewer.context.close();
 	}
-	console.log("rate limit: the View window is read only and shows no CrowdSec or log file note");
+	console.log("rate limit: the View window is read only with the limit on");
+}
+
+// Write log files off: the administrator's card says so and the limited user's does not (a positive control for the
+// notes); the switch is set back
+async function logFilesNote({ admin, browser, base, viewerPassword }) {
+	const { page, api } = admin;
+	const before = (await readLogSwitches(api)).writeLogFiles;
+	try {
+		await setLogSwitches(api, { writeLogFiles: false });
+		const dialog = page.getByRole("dialog");
+		await page.goto("/nginx/proxy");
+		await rowAction(page, PROXY, "Edit");
+		await windowTitled(page, "Edit Proxy Host");
+		await openTab(dialog, "advanced");
+		await dialog.getByText(LOG_NOTE).waitFor();
+		await page.keyboard.press("Escape");
+		await windowClosed(page);
+		const viewer = await signIn(browser, base, VIEWER_EMAIL, viewerPassword);
+		try {
+			await viewer.page.goto("/nginx/proxy");
+			await viewer.page
+				.getByRole("button", { name: `View ${PROXY}`, exact: true })
+				.filter({ visible: true })
+				.click();
+			await windowTitled(viewer.page, "View Proxy Host");
+			const viewDialog = viewer.page.getByRole("dialog");
+			await openTab(viewDialog, "advanced");
+			await viewDialog.locator("#npmproRateLimitEnabled").waitFor();
+			await viewDialog.getByText("Behind another proxy").waitFor();
+			if ((await viewDialog.getByText(LOG_NOTE).count()) !== 0)
+				throw new Error("the limited user sees the log file note");
+		} finally {
+			await viewer.context.close();
+		}
+	} finally {
+		await setLogSwitches(api, { writeLogFiles: before });
+	}
+	console.log("rate limit: the log file note shows for the administrator only");
 }
 
 async function rateLimit(env) {
@@ -305,8 +372,9 @@ async function rateLimit(env) {
 		await cardAndRefusedSave(env);
 		await reopenAndDryRun(env);
 		await locations(env);
-		await hostLimitOff(env);
 		await viewOnly(env);
+		await logFilesNote(env);
+		await hostLimitOff(env);
 		await otherTypes(env);
 	} finally {
 		await cleanUp(env.admin.api);
