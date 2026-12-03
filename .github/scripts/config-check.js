@@ -444,6 +444,33 @@ const hosts = [
 	],
 	[
 		"streams",
+		"stream TCP and UDP with a connection limit and dry run",
+		{
+			incoming_port: "9604",
+			forwarding_host: "127.0.0.1",
+			forwarding_port: 9,
+			tcp_forwarding: true,
+			udp_forwarding: true,
+			npmpro_rate_limit_enabled: true,
+			npmpro_rate_limit_connections: 20,
+			npmpro_rate_limit_dry_run: true,
+		},
+	],
+	[
+		"streams",
+		"stream TCP and UDP with a connection limit",
+		{
+			incoming_port: "9605",
+			forwarding_host: "127.0.0.1",
+			forwarding_port: 9,
+			tcp_forwarding: true,
+			udp_forwarding: true,
+			npmpro_rate_limit_enabled: true,
+			npmpro_rate_limit_connections: 20,
+		},
+	],
+	[
+		"streams",
 		"stream with a port range",
 		{
 			incoming_port: "9500-9510",

@@ -117,7 +117,7 @@ const hostSummary = (type, host) => ({
 	certificate_id: host.certificate_id ?? null,
 	online: host.npmpro_nginx_online,
 	error: host.npmpro_nginx_err || null,
-	rate_limit: type === "stream" ? null : rateLimitSummary(host),
+	rate_limit: rateLimitSummary(host),
 });
 
 const accessListOf = (list) => {
