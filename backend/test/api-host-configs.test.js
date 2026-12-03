@@ -1598,6 +1598,8 @@ it("custom locations: inheriting, own, off, disabled and ACME-only", async () =>
 	assert.match(block(config, 'location "/own" {'), new RegExp(`limit_req zone=${name}_loc_1 `, "u"));
 	assert.doesNotMatch(block(config, 'location "/off" {'), ANY_LIMIT_REQ);
 	assert.doesNotMatch(config, new RegExp(`zone=${name}_loc_3:`, "u"));
+	assert.ok(!config.includes('location "/disabled"'), "a disabled location is not rendered");
+	assert.equal(count(config, LIMIT_REQ), 4, "limit_req only in location /, /inherit, /own and /last");
 	assert.match(config, new RegExp(`limit_req_zone \\$${name} zone=${name}_loc_4:1m rate=2r/s;`, "u"));
 	assert.match(block(config, 'location "/last" {'), new RegExp(`limit_req zone=${name}_loc_4 `, "u"));
 	assert.doesNotMatch(block(config, `location ^~ "${ACME_PATH}" {`), ANY_LIMIT_REQ);
@@ -1720,9 +1722,26 @@ it("keeps the limit lines after an update that sends only the description, and d
 		}),
 		"fresh",
 	);
-	const normalize = (config, id, domain) => config.replaceAll(`${id}`, "ID").replaceAll(domain, "DOMAIN");
+	// only a whole number token is an id: digits next to a dot or another digit (10.9.5.1, a port) stay
+	const normalize = (config, id, domain) =>
+		config.replace(new RegExp(`(?<![\\d.])${id}(?![\\d.])`, "gu"), "ID").replaceAll(domain, "DOMAIN");
 	assert.equal(
 		normalize(await configOf(host), host.id, "rl-keep-update.example.com"),
 		normalize(await configOf(fresh), fresh.id, "rl-fresh.example.com"),
+	);
+	// the comparison is not blind: a different address in the fresh host's file is a difference
+	const other = await created(
+		await ctx.admin.post(URL, {
+			domain_names: ["rl-other.example.com"],
+			forward_scheme: "http",
+			forward_host: "10.9.5.2",
+			forward_port: host.forward_port,
+			npmpro_description: "x",
+		}),
+		"other",
+	);
+	assert.notEqual(
+		normalize(await configOf(host), host.id, "rl-keep-update.example.com"),
+		normalize(await configOf(other), other.id, "rl-other.example.com"),
 	);
 });
