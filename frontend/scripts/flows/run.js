@@ -135,7 +135,11 @@ async function runWithRerun(flow, env) {
 			break;
 		} catch (error) {
 			await describeFailure(flow, error, tryNo);
-			if (!shouldRetry(error, tryNo)) {
+			// a page error or a CSP violation of any page of the try (the flow's own contexts too) ends the flow here
+			const pageErrors = tracker.pageErrors();
+			if (!shouldRetry(error, tryNo, pageErrors)) {
+				if (pageErrors.length > 0)
+					console.log(`${flow.name}: not tried again, a page reported ${pageErrors[0]}`);
 				failed.push(flow.name);
 				break;
 			}
