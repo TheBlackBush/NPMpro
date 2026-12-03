@@ -4,9 +4,9 @@
 
 const JSON_COLUMNS = {
 	// locations: left over from before npmpro_location ("[]"), still a column
-	proxy_host: ["domain_names", "meta", "locations", "npmpro_tags"],
-	redirection_host: ["domain_names", "meta", "npmpro_tags"],
-	dead_host: ["domain_names", "meta", "npmpro_tags"],
+	proxy_host: ["domain_names", "meta", "locations", "npmpro_tags", "npmpro_rate_limit_exclude"],
+	redirection_host: ["domain_names", "meta", "npmpro_tags", "npmpro_rate_limit_exclude"],
+	dead_host: ["domain_names", "meta", "npmpro_tags", "npmpro_rate_limit_exclude"],
 	stream: ["meta", "npmpro_tags"],
 	certificate: ["domain_names", "meta"],
 	access_list: ["meta"],

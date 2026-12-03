@@ -1,5 +1,6 @@
 import { global as logger } from "../../logger.js";
 import { withValidPages } from "../landing-pages/backup-rows.js";
+import { RATE_LIMIT_DEFAULTS } from "../rate-limit.js";
 import { LB_DEFAULTS } from "../upstream-servers.js";
 import { freeName } from "./references.js";
 import { clientOf, createInserter, key, movedAvatar, SECRET_TYPES, typeData } from "./restore-db.js";
@@ -32,6 +33,7 @@ const LOCATION_SERVER_TABLE = "npmpro_location_server";
 const STREAM_SERVER_TABLE = "npmpro_stream_server";
 // the host types with balancing columns and server rows
 const HAS_BALANCING = new Set(["proxy_hosts", "streams"]);
+const HAS_RATE_LIMIT = new Set(["proxy_hosts", "redirection_hosts", "dead_hosts"]);
 const ROW_ACTIONS = {
 	users: new Set(["add", "replace", "existing", "skip"]),
 	link: new Set(["add", "existing", "skip"]),
@@ -404,8 +406,12 @@ const mergeTypes = async ({
 				const target = await trx(table).where({ id: hostId }).first("owner_user_id");
 				if (target) row.owner_user_id = target.owner_user_id;
 				// a backup made before load balancing has no balancing columns: the defaults go under it, as its servers
-				// are deleted below
-				await updateRow(table, hostId, HAS_BALANCING.has(item.type) ? { ...LB_DEFAULTS, ...row } : row);
+				// are deleted below; likewise one made before rate limits has none, so a replaced host loses its limit
+				await updateRow(table, hostId, {
+					...(HAS_BALANCING.has(item.type) ? LB_DEFAULTS : {}),
+					...(HAS_RATE_LIMIT.has(item.type) ? RATE_LIMIT_DEFAULTS : {}),
+					...row,
+				});
 				if (item.type === "proxy_hosts") {
 					await trx(LINK_TABLE).where({ proxy_host_id: hostId }).del();
 					await trx(LOCATION_SERVER_TABLE)
