@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	EXCESS_MODES,
+	exclusionList,
 	LOCATION_MODES,
 	locationRateLimitDefaults,
 	locationRateLimitErrors,
@@ -90,9 +91,14 @@ describe("defaults and payload", () => {
 		assert.deepEqual(rateLimitPayload(values), data);
 	});
 
-	it("splits, trims and drops empty exclusion lines without changing the entries", () => {
+	it("splits, trims, drops empty lines and sends the exclusions canonical", () => {
 		const payload = rateLimitPayload(on({ npmproRateLimitExclude: "\n 203.0.113.7 \n\n2001:DB8::1\r\n" }));
-		assert.deepEqual(payload.npmproRateLimitExclude, ["203.0.113.7", "2001:DB8::1"]);
+		assert.deepEqual(payload.npmproRateLimitExclude, ["203.0.113.7", "2001:db8::1"]);
+		const repeats = rateLimitPayload(
+			on({ npmproRateLimitExclude: "10.0.0.5/24\n10.0.0.0/24\n192.0.2.1/32\n192.0.2.1" }),
+		);
+		assert.deepEqual(repeats.npmproRateLimitExclude, ["10.0.0.0/24", "192.0.2.1"]);
+		assert.deepEqual(exclusionList(" 192.0.2.1/32 \n"), ["192.0.2.1"]);
 		assert.deepEqual(rateLimitPayload(on({ npmproRateLimitExclude: "" })).npmproRateLimitExclude, []);
 	});
 
