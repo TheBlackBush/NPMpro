@@ -14,10 +14,11 @@ const createLogger = (scope) => {
 			type,
 			(...args) => {
 				const prefix = `[${scope}] › ${type.padEnd(9)}`;
-				// the same text console.log would print, with the secret values hidden; the ring runs its key-name scrub on top
+				// stdout: what console.log(prefix, ...args) prints, so the first argument stays literal, with the secret
+				// values hidden. The ring gets the formatted arguments and runs its key-name scrub on top.
 				const text = hasSecrets ? hideValues(format(...args)) : undefined;
 				if (text === undefined) console.log(prefix, ...args);
-				else console.log(prefix, text);
+				else console.log(hideValues(format(prefix, ...args)));
 				try {
 					backendRing.push({ time: Date.now(), scope: name, type, args: text === undefined ? args : [text] });
 				} catch {
