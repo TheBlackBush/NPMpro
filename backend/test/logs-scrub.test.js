@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { SECRET_KEYS, scrub } from "../lib/logs/scrub.js";
+import { sealedValues } from "../lib/value-registry.js";
 
 const PLUGINS = JSON.parse(readFileSync(new URL("../certbot/dns-plugins.json", import.meta.url), "utf8"));
 const CREDENTIAL_KEY = /(?:key|secret|token|pass|passwd|password|auth|credentials?)$/iu;
@@ -20,6 +21,8 @@ const credentialLines = () =>
 	);
 
 const HIDDEN = "[hidden]";
+// biome-ignore lint/security/noSecrets: a fake value for the tests
+const FAKE_VALUE = "abcdefgh1234";
 // biome-ignore lint/security/noSecrets: a fake token for the tests
 const JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
 const PEM = (kind) => `-----BEGIN ${kind}-----\nMIIEvQIBADANBgkq\nhkiG9w0BAQEFAASC\n-----END ${kind}-----`;
@@ -240,5 +243,18 @@ describe("scrub", () => {
 			scrub(line);
 			assert.ok(performance.now() - start < 100, line.slice(0, 20));
 		}
+	});
+});
+
+describe("scrub and the registry", () => {
+	it("hides the value of every sealed name (values and url never reach a log)", () => {
+		const names = new Set(sealedValues().map((entry) => entry.key));
+		for (const name of names) {
+			if (name === "values" || name === "url") continue;
+			const out = scrub(`${name}=${FAKE_VALUE}`);
+			assert.equal(out.includes(FAKE_VALUE), false, name);
+		}
+		assert.ok(SECRET_KEYS.includes("eab_kid"));
+		assert.ok(SECRET_KEYS.includes("passphrase"));
 	});
 });

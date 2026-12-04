@@ -284,3 +284,18 @@ it("answers 401 without a session and 403 for a user who is not an administrator
 	assert.equal((await stored()).value, "congratulations");
 	assert.equal(await fileExists(api, DEFAULT_CONF), true);
 });
+
+it("lists the oidc row without its secret and with client_secret_set, as before", async () => {
+	await api.db("setting").where({ id: "oidc" }).delete();
+	await api.db("setting").insert({
+		id: "oidc",
+		name: "oidc",
+		description: "zz oidc",
+		value: "x",
+		meta: JSON.stringify({ client_id: "cid", client_secret: "enc:abc" }),
+	});
+	const all = await admin.get("/settings");
+	const row = all.body.find((entry) => entry.id === "oidc");
+	assert.deepEqual(row.meta, { client_id: "cid", client_secret_set: true });
+	assert.equal(JSON.stringify(all.body).includes("enc:abc"), false);
+});

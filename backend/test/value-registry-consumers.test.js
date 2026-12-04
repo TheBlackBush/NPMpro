@@ -8,12 +8,14 @@ import { EMAIL_ENV_KEYS, NOTIFICATION_ENV_KEYS } from "../lib/mail/settings-rule
 import { GEOIP_ENV_KEYS, MONITORING_ENV_KEYS } from "../lib/monitoring-rules.js";
 import { ENV_KEYS as OIDC_ENV_KEYS } from "../lib/oidc-rules.js";
 import { RUNTIME_RULES } from "../lib/runtime-rules.js";
+import { HIDDEN_IDS } from "../lib/setting-ids.js";
 import {
 	ENV_VALUES,
 	envEntry,
 	fileFormNames,
 	lockOf,
 	pageNames,
+	STORED_VALUES,
 	sealedValues,
 	secretEnvNames,
 } from "../lib/value-registry.js";
@@ -270,5 +272,16 @@ describe("value registry, compose.yaml and the Unraid template", () => {
 				`unraid-npmpro.xml: ${target} is ${masked ? "masked but is no secret" : 'a secret without Mask="true"'}`,
 			);
 		}
+	});
+});
+
+describe("sealed settings rows", () => {
+	it("are hidden from the generic settings route or sanitized by sanitizeRow (oidc, geoip)", () => {
+		const ids = new Set(
+			STORED_VALUES.filter((entry) => entry.sealed && entry.store.startsWith("setting:")).map((entry) =>
+				entry.store.slice("setting:".length),
+			),
+		);
+		for (const id of ids) assert.ok(HIDDEN_IDS.includes(id) || ["oidc", "geoip"].includes(id), id);
 	});
 });
