@@ -128,12 +128,17 @@ it(
 	}),
 );
 
-it("GET /settings/environment is the same for a token while no listed variable is hidden by value", async () => {
+it("GET /settings/environment is the same for a token except the first-start email, which is shown as set or not set", async () => {
 	const [asSession, asToken] = [await admin.get("/settings/environment"), await token.get("/settings/environment")];
 	assert.equal(asToken.status, 200, asToken.text);
-	assert.deepEqual(asToken.body.groups, asSession.body.groups);
+	const without = (groups) =>
+		groups.map((group) => ({
+			...group,
+			items: group.items.filter((entry) => entry.name !== "INITIAL_ADMIN_EMAIL"),
+		}));
+	assert.deepEqual(without(asToken.body.groups), without(asSession.body.groups));
 	assert.equal("token_hidden" in asSession.body, false);
-	assert.deepEqual(asToken.body.token_hidden, []);
+	assert.deepEqual(asToken.body.token_hidden, ["INITIAL_ADMIN_EMAIL"]);
 });
 
 it("the PUT answers a session gets are unchanged", async () => {

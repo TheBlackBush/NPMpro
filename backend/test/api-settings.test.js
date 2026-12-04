@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, it } from "node:test";
+import { adminToken } from "./support/admin-token.js";
 import { startApi } from "./support/api.js";
 import { fileExists, reloads } from "./support/hosts.js";
 
@@ -254,6 +255,27 @@ it("shows the startup environment to an administrator, with secrets only as set 
 		delete process.env.INITIAL_ADMIN_PASSWORD;
 	}
 	assert.ok(Array.isArray(done.body.locked_runtime));
+});
+
+it("hides the first-start email from an API token and lists it in token_hidden, a session sees the value", async () => {
+	const token = await adminToken(api);
+	process.env.INITIAL_ADMIN_EMAIL = "first@example.com";
+	process.env.NPMPRO_USER_ENV = `${process.env.NPMPRO_USER_ENV ?? ""} INITIAL_ADMIN_EMAIL`;
+	try {
+		const find = (res) =>
+			res.body.groups.flatMap((group) => group.items).find((entry) => entry.name === "INITIAL_ADMIN_EMAIL");
+		const session = await admin.get("/settings/environment");
+		assert.equal(find(session).value, "first@example.com");
+		const viaToken = await token.get("/settings/environment");
+		assert.equal(viaToken.status, 200, viaToken.text);
+		assert.equal("value" in find(viaToken), false);
+		assert.equal(find(viaToken).set, true);
+		assert.ok(viaToken.body.token_hidden.includes("INITIAL_ADMIN_EMAIL"));
+		assert.equal(viaToken.text.includes("first@example.com"), false);
+	} finally {
+		delete process.env.INITIAL_ADMIN_EMAIL;
+		process.env.NPMPRO_USER_ENV = process.env.NPMPRO_USER_ENV.replace(" INITIAL_ADMIN_EMAIL", "");
+	}
 });
 
 it("lists the settings the environment locks, with the variable that does it", async () => {
