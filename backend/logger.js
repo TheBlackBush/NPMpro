@@ -4,9 +4,8 @@ import { createValueScrub, secretEnvValues } from "./lib/logs/value-scrub.js";
 
 // The set secret variables, read once (envs.sh has already turned NAME_FILE into NAME). When none is long enough to be
 // scrubbed, hideValues is the identity and a log call takes the plain path below.
-const secretValues = secretEnvValues(process.env);
-const hideValues = createValueScrub(secretValues);
-const hasSecrets = secretValues.some((value) => typeof value === "string" && value.length >= 8);
+const hideValues = createValueScrub(secretEnvValues(process.env));
+const hasSecrets = hideValues.active;
 
 const createLogger = (scope) => {
 	const name = scope.trim();

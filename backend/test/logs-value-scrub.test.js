@@ -36,6 +36,18 @@ describe("createValueScrub", () => {
 		assert.ok(text.includes("[hidden]"));
 	});
 
+	it("hides a value with quotes and a backslash as a string, in an object, in an array and in JSON", () => {
+		const value = `pa'ss\\word"12345`;
+		const hide = createValueScrub([value]);
+		for (const arg of [value, { a: value }, [value], { a: [value] }]) {
+			const text = hide(format("x", arg, JSON.stringify(arg)));
+			assert.ok(!text.includes("word"), text);
+			assert.ok(text.includes("[hidden]"));
+		}
+		assert.equal(hide.active, true);
+		assert.equal(createValueScrub(["short"]).active, false);
+	});
+
 	it("reads the set values of the secret variables", () => {
 		assert.ok(secretEnvValues({ SMTP_PASSWORD: "abc", OTHER: "x" }).includes("abc"));
 	});
@@ -50,11 +62,19 @@ describe("logger", () => {
 	const script = `import { global } from ${JSON.stringify(LOGGER)};
 import { backendRing } from ${JSON.stringify(fileURLToPath(new URL("../lib/logs/backend-ring.js", import.meta.url)))};
 global.error("x", new Error("bad fake-smtp-password-123"));
+const odd = process.env.ODD;
+if (odd) { global.warn("s", odd, { a: odd }, [odd], JSON.stringify({ a: odd })); }
 console.log("RING " + JSON.stringify(backendRing.ring()));`;
 
 	it("hides a secret variable value in the printed line and in the ring", () => {
 		const result = run({ SMTP_PASSWORD: "fake-smtp-password-123" }, script);
 		assert.ok(!result.stdout.includes("fake-smtp-password-123"), result.stdout);
+		assert.ok(result.stdout.includes("[hidden]"));
+	});
+
+	it("hides a value with quotes and a backslash in every form, printed and in the ring", () => {
+		const result = run({ SMTP_PASSWORD: `pa'ss\\word"12345`, ODD: `pa'ss\\word"12345` }, script);
+		assert.ok(!result.stdout.includes("12345"), result.stdout);
 		assert.ok(result.stdout.includes("[hidden]"));
 	});
 
