@@ -95,6 +95,7 @@ below as its release notes.
 
 ### Changed
 
+- **Docs:** how NPMpro classifies environment values and settings (secret, personal, plain), and that a backup without secrets holds personal data.
 - **CrowdSec:** the NPMpro CrowdSec items no longer include the stream flood scenario (running `scripts/crowdsec-npmpro.sh` again removes it), and the log parser only reads lines from their start, so a forged Referer cannot be parsed as a log line.
 - **Access lists:** a host with several access lists ends with deny all unless every list on the host ends with allow all.
 - **Access lists:** an access list whose only rule is deny all now refuses every visitor; it left the host open before.

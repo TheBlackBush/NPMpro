@@ -1,7 +1,7 @@
 import express from "express";
 import internalMailSetting from "../internal/mail-setting.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
-import sessionOnly from "../lib/express/session-only.js";
+import { sessionOnlyFor } from "../lib/express/session-only.js";
 import { testMailLimiter } from "../lib/express/test-mail-limiter.js";
 import apiValidator from "../lib/validator/api.js";
 import { getValidationSchema } from "../schema/index.js";
@@ -25,7 +25,7 @@ router
 	})
 
 	/** PUT /api/settings/email: the server and the login the app mails go through, so an API token is refused */
-	.put(sessionOnly(), async (req, res) => {
+	.put(sessionOnlyFor("PUT /settings/email"), async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/settings/email", "put"), req.body);
 		res.status(200).send(await internalMailSetting.updateEmail(res.locals.access, payload));
 	});

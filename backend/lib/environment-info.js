@@ -3,22 +3,19 @@ import { EMAIL_ENV_KEYS, NOTIFICATION_ENV_KEYS } from "./mail/settings-rules.js"
 import { GEOIP_ENV_KEYS, MONITORING_ENV_KEYS } from "./monitoring-rules.js";
 import { ENV_KEYS as OIDC_ENV_KEYS } from "./oidc-rules.js";
 import { RUNTIME_RULES, SETTING_LOCK_REASONS, userSetNames } from "./runtime-rules.js";
+import { displaysSet, envEntry } from "./value-registry.js";
 
 const ENVIRONMENT_GROUPS = ["network", "users", "modules", "goaccess", "database", "certificates-account"];
 
 const GOACLA_DEFAULT =
 	"--agent-list --real-os --double-decode --anonymize-ip --anonymize-level=1 --keep-last=30 --with-output-resolver --no-query-string";
 
-const item = (group, name, fallback = "", secret = false) => ({
-	group,
-	name,
-	default: secret ? null : fallback,
-	secret,
-	description_key: `environment.${group}.${name}`,
-});
+const item = (group, name, fallback = "") => {
+	const secret = displaysSet(envEntry(name));
+	return { group, name, default: secret ? null : fallback, secret, description_key: `environment.${group}.${name}` };
+};
 
 const flag = (group, name, fallback = "false") => item(group, name, fallback);
-const secretItem = (group, name) => item(group, name, null, true);
 // a default that envs.sh works out at start (shown as the value it exported, still marked as the default)
 // also a setting that applies after a restart (Settings section id): set by env it locks the setting, else the value
 // shown is the one from the section the container started with
@@ -26,8 +23,8 @@ const settingItem = (group, name, fallback, section) => ({ ...item(group, name, 
 
 /**
  * The startup (container) variables shown on the read-only Environment page. Variables that are also runtime settings
- * are not listed here (they appear in their settings section). A variable is secret when its value is a credential,
- * personal data, or not clearly safe to show: its value is then never returned. The names must be listed in
+ * are not listed here (they appear in their settings section). A variable shows `set` only when the registry says so
+ * (lib/value-registry.js): its value is then never returned. The names must be listed in
  * NPMPRO_STARTUP_ENVS in rootfs/usr/local/bin/envs.sh (checked by a test), so that values filled in by its defaults do
  * not look user-set.
  */
@@ -69,15 +66,15 @@ const ENVIRONMENT_ITEMS = [
 	item("database", "DB_MYSQL_HOST"),
 	item("database", "DB_MYSQL_PORT", "3306"),
 	item("database", "DB_MYSQL_NAME"),
-	secretItem("database", "DB_MYSQL_USER"),
-	secretItem("database", "DB_MYSQL_PASSWORD"),
+	item("database", "DB_MYSQL_USER"),
+	item("database", "DB_MYSQL_PASSWORD"),
 	item("database", "DB_POSTGRES_HOST"),
 	item("database", "DB_POSTGRES_PORT", "5432"),
 	item("database", "DB_POSTGRES_NAME"),
-	secretItem("database", "DB_POSTGRES_USER"),
-	secretItem("database", "DB_POSTGRES_PASSWORD"),
-	secretItem("database", "INITIAL_ADMIN_EMAIL"),
-	secretItem("database", "INITIAL_ADMIN_PASSWORD"),
+	item("database", "DB_POSTGRES_USER"),
+	item("database", "DB_POSTGRES_PASSWORD"),
+	item("database", "INITIAL_ADMIN_EMAIL"),
+	item("database", "INITIAL_ADMIN_PASSWORD"),
 	item("database", "INITIAL_DEFAULT_PAGE"),
 	// read by entrypoint.sh, before envs.sh
 	flag("database", "ENABLE_PRERUN"),
