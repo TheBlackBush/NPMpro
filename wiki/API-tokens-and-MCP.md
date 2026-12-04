@@ -17,6 +17,15 @@ works whether password login is off, OIDC is the only sign-in, or the user has M
   off), test them or change the OIDC button icon, and no token can save the forward authentication settings. A token
   is also refused by the nginx checks of the admin pages (`/api/auth`, `/api/auth/admin`), and cannot restore or merge
   the OIDC or runtime settings of a backup.
+- **Session only writes.** A token cannot save the places the stored keys are sent to, because a token that could would
+  send a stored key to a server of its own: Settings, CrowdSec (and its connection test, which sends the stored key to
+  a URL in the request), Settings, GeoIP (the account id and the stored license key travel together), the ACME server
+  of Settings, ACME (a token may save other ACME fields while the server stays the instance server), and in the
+  runtime settings the Dynamic DNS IP services (`ipv4_services`, `ipv6_services`) and resolver and the nginx resolver
+  addresses. A repeated value, one equal to the stored one, is accepted. Such a refused write answers 403.
+  Restoring or merging the backup types `settings_crowdsec` and `settings_monitoring` is refused for the same reason
+  (they moved the URL or the account while the stored key stayed), next to the users, OIDC, notifications, runtime
+  and webhooks parts.
 - No token manages users, whatever its switches: creating, listing, editing, disabling and deleting users, their
   permissions and their tokens need a signed-in session. A token can read only its own user (`GET /api/users/me`, or
   its own id). A token also cannot restore or merge the Users part of a backup.
@@ -29,6 +38,27 @@ works whether password login is off, OIDC is the only sign-in, or the user has M
   token.
 - Creating, revoking and expiring a token and its first use are in the audit log, and every change a token makes
   shows the token's name next to the user.
+
+## What a token reads
+
+A token reads settings without the personal values and account ids, so a script or an assistant never sees them.
+Secrets are never returned to anyone.
+
+- **Settings.** In the answers of Settings, OIDC (client id), Email (username, from address, from name, reply to),
+  Notifications (alert addresses), GeoIP (account id) and ACME (the account email, also in the accounts list) these
+  values are `null` and `token_hidden` lists the names that were present. The dedicated answers always carry
+  `token_hidden` (an empty list when nothing was present). `GET /api/settings` returns every row, and only a row that
+  had a hidden field carries `token_hidden`. A session gets every value and no `token_hidden`.
+- **Environment page.** A variable that holds an email address or an id (for example `INITIAL_ADMIN_EMAIL` and
+  `ACME_EMAIL`) is returned as set or not set only, and the answer lists the names in `token_hidden`.
+- **Database.** For everyone, the Database page and the database API return no database user, only `user_set`.
+- **Audit log.** In `meta`, every key named `email`, `name`, `nickname`, `client_id`, `username`, `from_address`,
+  `from_name`, `reply_to`, `alerts_addresses`, `account_id` or `identity` is `null` at any depth. So the names of access
+  lists or webhooks in the meta are `null` for a token too. The expanded user of an entry keeps its id and has `email`,
+  `name` and `nickname` as `null`. `token_hidden` lists the paths that were nulled. The `list_audit_log` and
+  `get_audit_entry` MCP tools read the same filter.
+- **Accepted limit.** The `query` parameter of the audit log search still matches the stored meta, so a token can find
+  out whether a given personal value appears in the log by searching for it.
 
 ## Creating a token
 
