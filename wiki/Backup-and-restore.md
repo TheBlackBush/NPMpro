@@ -34,6 +34,8 @@ A backup never holds traffic statistics (they are not backed up at all), logs, t
 
 With **Include secrets** off the file is not encrypted and leaves the secrets out. It still contains host names, users and settings, so keep it private as well. After restoring it, enter the passwords, keys and credentials again (the restore lists the parts that came without them). The CrowdSec settings come back without the API key: with an AppSec URL, AppSec would refuse every request without it, so NPMpro keeps the bouncer off (nothing is blocked, and nothing is checked) and Settings, CrowdSec shows a warning. Enter the CrowdSec API key in Settings, CrowdSec and save, and the bouncer is on again (see [TLS client authentication and AppSec](CrowdSec#tls-client-authentication-and-appsec)).
 
+A backup without secrets is not encrypted and holds personal data: user email addresses and names, the ACME and alert addresses, the sender addresses, the SMTP username, the OIDC client id and the GeoIP account id. Keep it private like a password file.
+
 ## Stored backups
 
 The list shows the backups in `/data/backups` with their contents. Use the menu of a row to download, restore or delete a backup, and **Upload backup** to add a file from your computer (up to 2 GiB).

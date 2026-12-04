@@ -86,6 +86,16 @@ The five `DDNS_*` variables configure the dynamic DNS updater (see [DNS](DNS)). 
 
 Changes that need an nginx reload are tested with `nginx -t` first: if the test fails, nothing is saved, the previous files are kept and the nginx message is shown.
 
+## How values are classified
+
+Every setting and variable belongs to one of three classes. The class decides where its value is shown, where it is stored and what a backup keeps.
+
+- **Secret** (passwords, keys, tokens): never shown. The page and the API only say that it is set. When it is saved in the UI it is sealed with the instance key, and it is never copied from the environment into the database. One exception: the CrowdSec API key is also written to `crowdsec.conf` (mode 600), because the bouncer reads it there. Secrets are hidden in logs and are only in a backup that includes secrets.
+- **Personal** (email addresses and names of people): shown to signed-in administrators and kept out of log lines. It is present in every backup. From the next release it is not returned to API tokens.
+- **Plain** (everything else): shown, and copied only where it is needed, for example the ACME email and the values used on the first start.
+
+Credential ids (the SMTP username, the OIDC client id, the GeoIP account id and the database users) are plain values, but API tokens treat them like personal values from the next release.
+
 ## COOKIE_SECRET
 
 `COOKIE_SECRET` is the secret that signs the session cookie of the web UI. It is a startup variable without a field in the web UI. Set it, because:
