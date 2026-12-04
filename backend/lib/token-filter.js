@@ -88,7 +88,8 @@ const forReaderEnvironment = (access, answer, lookup = envEntry) => {
 			const registered = lookup(entry.name);
 			if (entry.secret || !registered || !isTokenHidden(registered)) return entry;
 			names.push(entry.name);
-			return { name: entry.name, default: null, is_default: !entry.set, secret: true, set: entry.set };
+			const hidden = { name: entry.name, default: null, is_default: !entry.set, secret: true, set: entry.set };
+			return entry.first_start_only ? { ...hidden, first_start_only: true } : hidden;
 		}),
 	}));
 	return { ...answer, groups, token_hidden: names.sort(byText) };

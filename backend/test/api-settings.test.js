@@ -270,6 +270,7 @@ it("hides the first-start email from an API token and lists it in token_hidden, 
 		assert.equal(viaToken.status, 200, viaToken.text);
 		assert.equal("value" in find(viaToken), false);
 		assert.equal(find(viaToken).set, true);
+		assert.equal(find(viaToken).first_start_only, true);
 		assert.ok(viaToken.body.token_hidden.includes("INITIAL_ADMIN_EMAIL"));
 		assert.equal(viaToken.text.includes("first@example.com"), false);
 	} finally {
