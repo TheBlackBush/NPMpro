@@ -226,7 +226,7 @@ The NPMpro collection also brings four scenarios:
 | `TheBlackBush/npmpro-tls-probe` | A client that fails the TLS handshake of the default site or the admin UI on purpose (rejected, old TLS version, no shared cipher, not TLS): more than 10 from one IP, HTTP/3 counted apart (the count drops by one every 30 seconds). Needs the [TLS handshake log](#tls-handshake-log). |
 | `TheBlackBush/npmpro-stream-tls-probe` | A client whose connections to a TLS stream keep failing before the handshake ends (status 500): more than 15 to one stream (the count drops by one every 5 seconds), see [TLS streams](#tls-streams). |
 
-There is no scenario for a flood of connections to a stream: limit those with connection limits (nginx `limit_conn` for streams) or a firewall (see [Firewall bouncer](#firewall-bouncer)).
+There is no scenario for a flood of connections to a stream: limit those with connection limits (nginx `limit_conn` for streams) or a firewall (see [Firewall bouncer](#firewall-bouncer)). A stream has its own connection limit on its Advanced tab (see [Streams](Host-options#streams)); its error log lines (`limiting connections by zone "npmpro_rl_stream_<id>"`) feed no scenario either.
 
 ### Install the NPMpro items before they are on the hub
 
