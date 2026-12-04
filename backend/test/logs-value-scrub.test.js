@@ -10,6 +10,7 @@ const LOGGER = fileURLToPath(new URL("../logger.js", import.meta.url));
 const SETUP_EMAIL = /logger\.\w+\(`[^`]*initialAdminEmail/u;
 const OIDC_EMAIL = /logger\.\w+\(`[^`]*user\.email/u;
 const ROUTE_EMAIL = /logger\.\w+\(`[^`]*\$\{logValue\(email\)\}/u;
+const LITERAL_LINE = /\[Global {8}\] › info {6}a %s b c\n/u;
 const USERNAME = /logger\.\w+\(`[^`]*item\.username/u;
 const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 
@@ -99,7 +100,7 @@ console.log("RING " + JSON.stringify(backendRing.ring().last(50).map((entry) => 
 	it("prints the first argument literally, with and without a secret value set", () => {
 		for (const env of [{}, { SMTP_PASSWORD: "fake-smtp-password-123" }]) {
 			const { printed } = split(run(env, script).stdout);
-			assert.match(printed, /\[Global {8}\] › info {6}a %s b c\n/u, printed);
+			assert.match(printed, LITERAL_LINE, printed);
 		}
 	});
 });
