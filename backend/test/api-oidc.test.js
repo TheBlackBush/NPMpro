@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { after, before, it, mock } from "node:test";
 import { generate } from "otplib";
+import { backendRing } from "../lib/logs/backend-ring.js";
 import { PASSWORD, startApi } from "./support/api.js";
 import { setCookie } from "./support/auth.js";
 import { fileExists } from "./support/hosts.js";
@@ -25,6 +26,16 @@ let idp;
 let keys;
 let seen;
 
+// the last refusal line the backend logged for a code: it names the subject, never the email address
+const refusalLine = (code) => {
+	const line = backendRing
+		.ring()
+		.last(200)
+		.map((entry) => entry.raw)
+		.findLast((raw) => raw.includes(`Login refused (${code})`));
+	assert.ok(line, `no refusal line for ${code}`);
+	return line;
+};
 const base64url = (value) => Buffer.from(value).toString("base64url");
 // one subject per address, as a provider keeps it: a user signs in with the same subject every time
 const subOf = (email) => `sub-${String(email).toLowerCase().trim()}`;
@@ -453,9 +464,15 @@ it("refuses a callback without a started login, with a wrong state or with a wro
 
 it("refuses a login for a user that does not exist while auto creation is off, and for claims without a verified email", async () => {
 	const unknown = await startLogin();
-	seen.idToken = idToken({ nonce: unknown.params.get("nonce"), email: "stranger@example.com", email_verified: true });
+	seen.idToken = idToken({
+		nonce: unknown.params.get("nonce"),
+		email: "stranger@example.com",
+		email_verified: true,
+		sub: "sub-stranger",
+	});
 	const noUser = await finishLogin(unknown.browser, unknown.params.get("state"));
 	assert.equal(errorOf(noUser), "no_user");
+	assert.ok(!refusalLine("no_user").includes("stranger@example.com"), refusalLine("no_user"));
 	assert.equal(setCookie(noUser, "__Host-Http-token"), undefined);
 
 	const unverified = await startLogin();
@@ -522,8 +539,10 @@ it("creates a user on the first login when auto creation allows the domain, with
 		nonce: outsider.params.get("nonce"),
 		email: "eve@other.example.com",
 		email_verified: true,
+		sub: "sub-eve",
 	});
 	assert.equal(errorOf(await finishLogin(outsider.browser, outsider.params.get("state"))), "domain_not_allowed");
+	assert.ok(!refusalLine("domain_not_allowed").includes("other.example.com"), refusalLine("domain_not_allowed"));
 	assert.equal(await api.db("user").where({ email: "eve@other.example.com" }).first(), undefined);
 
 	const login = await startLogin();
@@ -567,8 +586,14 @@ it("refuses a login for a disabled user", async () => {
 	assert.equal(created.status, 201, created.text);
 	await api.db("user").where({ id: created.body.id }).update({ is_disabled: 1 });
 	const login = await startLogin();
-	seen.idToken = idToken({ nonce: login.params.get("nonce"), email: "off@example.com", email_verified: true });
+	seen.idToken = idToken({
+		nonce: login.params.get("nonce"),
+		email: "off@example.com",
+		email_verified: true,
+		sub: "sub-off",
+	});
 	assert.equal(errorOf(await finishLogin(login.browser, login.params.get("state"))), "user_disabled");
+	assert.ok(!refusalLine("user_disabled").includes("off@example.com"), refusalLine("user_disabled"));
 });
 
 it("asks for the second factor of a user who has one, unless the settings skip it", async () => {

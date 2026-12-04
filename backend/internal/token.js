@@ -217,14 +217,14 @@ export default {
 			throw new OidcLoginError("identity_mismatch", `The identity is linked to user ${holderId}`);
 		}
 		if (!user) {
-			if (!config.auto_create?.enabled) throw new OidcLoginError("no_user", `No user for ${email}`);
+			if (!config.auto_create?.enabled) throw new OidcLoginError("no_user", "No user has this email address");
 			if (!emailDomainAllowed(email, config.auto_create.allowed_domains)) {
-				throw new OidcLoginError("domain_not_allowed", `Domain of ${email} is not allowed`);
+				throw new OidcLoginError("domain_not_allowed", "The domain of the email address is not allowed");
 			}
 			user = await oidcProvision.createUser({ ...claims, email }, config.auto_create.permissions);
 		}
 
-		if (user.is_disabled) throw new OidcLoginError("user_disabled", `User for ${email} is disabled`);
+		if (user.is_disabled) throw new OidcLoginError("user_disabled", `User ${user.id} is disabled`);
 
 		// a mismatch is refused before any challenge; the link itself is written once the session is granted (R7)
 		const action = linkAction(user, identity, holderId);
