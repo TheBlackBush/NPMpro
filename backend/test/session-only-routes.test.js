@@ -6,11 +6,15 @@ import { fileURLToPath } from "node:url";
 import { SESSION_ONLY, sessionOnlyEntry } from "../lib/value-registry.js";
 
 const routesDir = join(dirname(fileURLToPath(import.meta.url)), "..", "routes");
+const ID_CALL = /sessionOnlyFor\("(?<id>[^"]+)"\)/gu;
+const BARE_CALL = /\bsessionOnly\(\)/u;
 
-const listFiles = (dir) =>
-	readdirSync(dir, { withFileTypes: true }).flatMap((item) =>
-		item.isDirectory() ? listFiles(join(dir, item.name)) : item.name.endsWith(".js") ? [join(dir, item.name)] : [],
-	);
+const filesOf = (dir, item) => {
+	if (item.isDirectory()) return listFiles(join(dir, item.name));
+	return item.name.endsWith(".js") ? [join(dir, item.name)] : [];
+};
+
+const listFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((item) => filesOf(dir, item));
 
 const sources = listFiles(routesDir).map((path) => ({
 	name: relative(routesDir, path),
@@ -18,12 +22,12 @@ const sources = listFiles(routesDir).map((path) => ({
 }));
 
 const usedIds = sources.flatMap(({ name, text }) =>
-	[...text.matchAll(/sessionOnlyFor\("([^"]+)"\)/gu)].map((match) => ({ name, id: match[1] })),
+	[...text.matchAll(ID_CALL)].map((match) => ({ name, id: match.groups.id })),
 );
 
 it("no route file calls the bare sessionOnly()", () => {
 	for (const { name, text } of sources) {
-		assert.doesNotMatch(text, /\bsessionOnly\(\)/u, name);
+		assert.doesNotMatch(text, BARE_CALL, name);
 	}
 });
 
