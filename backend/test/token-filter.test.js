@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { forReader, forReaderEnvironment, forReaderRows, nullPaths } from "../lib/token-filter.js";
-import { envEntry, isTokenHidden, STORED_VALUES, TOKEN_ANSWERS, tokenHiddenKeys } from "../lib/value-registry.js";
+import {
+	AUDIT_PERSONAL_KEYS,
+	forReader,
+	forReaderAudit,
+	forReaderEnvironment,
+	forReaderRows,
+	nullPaths,
+} from "../lib/token-filter.js";
+import { envEntry, isTokenHidden, TOKEN_ANSWERS, tokenHiddenKeys } from "../lib/value-registry.js";
 
 const session = { apiToken: null };
 const token = { apiToken: { id: 1 } };
@@ -90,7 +97,6 @@ it("TOKEN_ANSWERS ends in token hidden stored keys of the matching store", () =>
 	}
 	assert.deepEqual(TOKEN_ANSWERS["settings/acme"], ["email", "account.email", "accounts[].email"]);
 	assert.deepEqual(TOKEN_ANSWERS["settings/email"], ["username", "from_address", "from_name", "reply_to"]);
-	assert.ok(STORED_VALUES.length > 0);
 });
 
 const environment = (items) => ({ groups: [{ id: "database", items }], locked_runtime: [] });
@@ -116,4 +122,50 @@ it("shows a token hidden variable of the Environment page as set or not set only
 	assert.deepEqual(filtered.token_hidden, ["SOME_NAME"]);
 	assert.equal(plain.value, "a@example.com");
 	assert.equal(forReaderEnvironment(session, answer, lookup), answer);
+});
+
+it("pins the audit meta keys an API token reads as null", () => {
+	assert.deepEqual(
+		[...AUDIT_PERSONAL_KEYS],
+		[
+			"account_id",
+			"alerts_addresses",
+			"client_id",
+			"email",
+			"from_address",
+			"from_name",
+			"identity",
+			"name",
+			"nickname",
+			"reply_to",
+			"username",
+		],
+	);
+});
+
+it("nulls the personal keys of an audit row at any depth and its user, for a token only", () => {
+	const row = {
+		id: 4,
+		user_id: 1,
+		meta: { name: "N", roles: ["admin"], nested: { list: [{ email: "a@b.c" }, { other: 1 }], identity: "x" } },
+		user: { id: 1, email: "a@b.c", name: "N", nickname: "n", avatar: "//x" },
+	};
+	assert.equal(forReaderAudit(session, row), row);
+	const filtered = forReaderAudit(token, row);
+	assert.deepEqual(filtered.meta, {
+		name: null,
+		roles: ["admin"],
+		nested: { list: [{ email: null }, { other: 1 }], identity: null },
+	});
+	assert.deepEqual(filtered.user, { id: 1, email: null, name: null, nickname: null, avatar: "//x" });
+	assert.deepEqual(filtered.token_hidden, [
+		"meta.name",
+		"meta.nested.identity",
+		"meta.nested.list[].email",
+		"user.email",
+		"user.name",
+		"user.nickname",
+	]);
+	assert.equal(row.meta.name, "N");
+	assert.deepEqual(forReaderAudit(token, { id: 5, meta: { domain_names: ["a.example.com"] } }).token_hidden, []);
 });

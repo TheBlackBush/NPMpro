@@ -1,0 +1,201 @@
+{
+	"type": "object",
+	"description": "The user of an audit entry (User object). For an API token `email`, `name` and `nickname` are null",
+	"required": [
+		"id",
+		"created_on",
+		"modified_on",
+		"is_disabled",
+		"avatar",
+		"roles"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"id": {
+			"type": "integer",
+			"description": "User ID",
+			"minimum": 1,
+			"example": 1
+		},
+		"created_on": {
+			"type": "string",
+			"description": "Created Date",
+			"example": "2020-01-30T09:36:08.000Z"
+		},
+		"modified_on": {
+			"type": "string",
+			"description": "Modified Date",
+			"example": "2020-01-30T09:41:04.000Z"
+		},
+		"is_disabled": {
+			"type": "boolean",
+			"description": "Is user Disabled",
+			"default": false,
+			"example": true
+		},
+		"email": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "Email, null for an API token",
+			"example": "jc@jc21.com"
+		},
+		"name": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "Name, null for an API token",
+			"example": "Jamie Curnow"
+		},
+		"avatar": {
+			"type": "string",
+			"description": "Gravatar URL based on email, without scheme",
+			"example": "//www.gravatar.com/avatar/6193176330f8d38747f038c170ddb193?default=mm"
+		},
+		"roles": {
+			"description": "Roles applied",
+			"default": [],
+			"example": [
+				"admin"
+			],
+			"type": "array",
+			"uniqueItems": true,
+			"items": {
+				"type": "string",
+				"enum": [
+					"admin"
+				]
+			}
+		},
+		"npmpro_token_valid_after": {
+			"type": "integer",
+			"description": "Tokens issued at or before this unix time are rejected",
+			"readOnly": true,
+			"example": 0
+		},
+		"npmpro_oidc_linked_on": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "When the user was linked to an OIDC identity, null when not linked",
+			"readOnly": true,
+			"example": "2026-11-12 12:00:00"
+		},
+		"npmpro_language": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "The UI language of the user (one of the 13 codes), set by the UI after sign-in; mails go out in it. Null until then",
+			"readOnly": true,
+			"example": "de"
+		},
+		"npmpro_has_password": {
+			"type": "boolean",
+			"description": "Whether the user has a password (users list only)",
+			"readOnly": true,
+			"example": true
+		},
+		"goaccess": {
+			"type": "boolean",
+			"description": "Is goaccess enabled, only sent for the requesting user itself",
+			"example": true
+		},
+		"monitoring": {
+			"type": "boolean",
+			"description": "Whether the Monitoring page has anything to show (traffic statistics on or the CrowdSec bouncer configured), only sent for the requesting user itself and false for non-admins",
+			"example": true
+		},
+		"live_log": {
+			"type": "boolean",
+			"description": "Only on the requesting user: true for admins (the Live log tab always has the backend log)",
+			"example": true
+		},
+		"permissions": {
+			"type": "object",
+			"description": "Permissions if expanded in request",
+			"required": [
+				"id",
+				"created_on",
+				"modified_on",
+				"user_id",
+				"visibility",
+				"proxy_hosts",
+				"redirection_hosts",
+				"dead_hosts",
+				"streams",
+				"access_lists",
+				"certificates"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"$ref": "../common.json#/properties/id"
+				},
+				"created_on": {
+					"$ref": "../common.json#/properties/created_on"
+				},
+				"modified_on": {
+					"$ref": "../common.json#/properties/modified_on"
+				},
+				"user_id": {
+					"$ref": "../common.json#/properties/user_id"
+				},
+				"visibility": {
+					"type": "string",
+					"description": "Visibility level",
+					"example": "all",
+					"pattern": "^(all|user)$"
+				},
+				"proxy_hosts": {
+					"type": "string",
+					"description": "Proxy Hosts access level",
+					"example": "manage",
+					"pattern": "^(manage|view|hidden)$"
+				},
+				"redirection_hosts": {
+					"type": "string",
+					"description": "Redirection Hosts access level",
+					"example": "manage",
+					"pattern": "^(manage|view|hidden)$"
+				},
+				"dead_hosts": {
+					"type": "string",
+					"description": "Dead Hosts access level",
+					"example": "manage",
+					"pattern": "^(manage|view|hidden)$"
+				},
+				"streams": {
+					"type": "string",
+					"description": "Streams access level",
+					"example": "manage",
+					"pattern": "^(manage|view|hidden)$"
+				},
+				"access_lists": {
+					"type": "string",
+					"description": "Access Lists access level",
+					"example": "hidden",
+					"pattern": "^(manage|view|hidden)$"
+				},
+				"certificates": {
+					"type": "string",
+					"description": "Certificates access level",
+					"example": "view",
+					"pattern": "^(manage|view|hidden)$"
+				}
+			}
+		},
+		"invited": {
+			"type": "boolean",
+			"description": "Whether the user can still accept an invitation: enabled, no password and no OIDC link (users list and invitation answers only)",
+			"readOnly": true,
+			"example": false
+		},
+		"invitation": {
+			"$ref": "./invitation-object.json"
+		}
+	}
+}
