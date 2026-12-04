@@ -141,13 +141,13 @@ describe("value registry and the lock maps", () => {
 describe("value registry and the environment reads", () => {
 	// names the code reads that are not settings: each is set by the container, the shell scripts or a test
 	const INTERNAL_ENVS = [
-		// set by the entrypoint to the user name the backend runs as
+		// the names of the variables the user set, listed by envs.sh
 		"NPMPRO_USER_ENV",
 		// the checksum of the saved environment, computed by envs.sh
 		"ENV_SHA512SUM",
 		// a flag of the start scripts: rewrite every host config at start
 		"REGENERATE_ALL",
-		// the group id of the nginx worker user, set by envs.sh
+		// the group id of the nginx worker user, set by start.sh
 		"NPMPRO_NGINX_WORKER_GID",
 		// a test seam: the path of the process status file
 		"NPMPRO_PROC_STATUS",
