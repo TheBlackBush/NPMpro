@@ -42,15 +42,18 @@ after(async () => {
 
 const stolen = () => evilHits.filter((key) => key === KEY);
 
-it("a token cannot point the saved CrowdSec URL at another server", { todo: "Task 2.2" }, async () => {
+it("a token cannot point the saved CrowdSec URL at another server", async () => {
+	evilHits.length = 0;
 	const res = await token.put("/settings/crowdsec", { api_url: evilUrl });
+	// the session tests the saved URL: had the token changed it, the stored key would reach the attacker server now
 	await admin.post("/settings/crowdsec/test", {});
 	await admin.put("/settings/crowdsec", { api_url: goodUrl });
-	assert.equal(res.status, 403, res.text);
 	assert.equal(stolen().length, 0);
+	assert.equal(res.status, 403, res.text);
 });
 
-it("a token cannot test the stored key against a URL it names", { todo: "Task 2.2" }, async () => {
+it("a token cannot test the stored key against a URL it names", async () => {
+	evilHits.length = 0;
 	const res = await token.post("/settings/crowdsec/test", { api_url: evilUrl });
 	assert.equal(res.status, 403, res.text);
 	assert.equal(evilHits.length, 0);

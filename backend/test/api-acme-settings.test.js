@@ -373,6 +373,9 @@ it("lets an Administrator API token read, save and register (D14), and refuses a
 	const token = await tokenOf(true);
 	assert.equal((await token.get(SETTINGS)).status, 200);
 	acmeDirectory(api, CA, { status: 503, body: "down", persist: false });
+	// a token may not name another CA (it would receive the account): a session makes CA the instance CA first
+	assert.equal((await token.put(SETTINGS, { server: CA, email: "t@example.com" })).status, 403);
+	assert.equal((await admin.put(SETTINGS, { server: CA })).status, 200);
 	const saved = await token.put(SETTINGS, { server: CA, email: "t@example.com" });
 	assert.equal(saved.status, 200, saved.text);
 	acmeDirectory(api, CA, { persist: false });

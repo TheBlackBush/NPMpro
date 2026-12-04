@@ -1,8 +1,9 @@
 import express from "express";
 import internalAcmeAccount from "../internal/acme-account.js";
+import { resolveAcmeServer, sameServer } from "../lib/acme-server.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
 import pathId from "../lib/express/path-id.js";
-import { sessionOnlyFor } from "../lib/express/session-only.js";
+import { refuseTokenChange, sessionOnlyFor } from "../lib/express/session-only.js";
 import apiValidator from "../lib/validator/api.js";
 import validator from "../lib/validator/index.js";
 import { getCompiledSchema, getQuerySchema, getValidationSchema } from "../schema/index.js";
@@ -26,9 +27,11 @@ router
 		res.status(200).send(await internalAcmeAccount.getSettings(res.locals.access));
 	})
 
-	/** PUT /api/settings/acme */
+	/** PUT /api/settings/acme: a token may not name another CA than the instance CA (it receives the account) */
 	.put(async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/settings/acme", "put"), req.body);
+		const moved = payload.server !== undefined && !sameServer(payload.server, resolveAcmeServer(process.env));
+		refuseTokenChange(res.locals.access, "PUT /settings/acme", moved ? ["server"] : []);
 		res.status(200).send(await internalAcmeAccount.saveSettings(res.locals.access, payload));
 	});
 

@@ -4,7 +4,8 @@ const SECTIONS = ["proxy_hosts", "redirection_hosts", "dead_hosts", "streams", "
 const now = () => Math.floor(Date.now() / 1000);
 let tokens = 0;
 
-// an API token of the admin user with the Administrator switch and the highest levels, and a client that sends it (its own address, no session)
+// an API token of the admin user with the Administrator switch and the highest levels, and a client that sends it
+// (its own address, no session)
 const adminToken = async (api) => {
 	const id = (await (await api.admin()).get("/users/me")).body.id;
 	tokens += 1;
