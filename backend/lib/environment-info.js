@@ -12,7 +12,14 @@ const GOACLA_DEFAULT =
 
 const item = (group, name, fallback = "") => {
 	const secret = displaysSet(envEntry(name));
-	return { group, name, default: secret ? null : fallback, secret, description_key: `environment.${group}.${name}` };
+	return {
+		group,
+		name,
+		default: secret ? null : fallback,
+		secret,
+		firstStartOnly: envEntry(name)?.firstStartOnly === true,
+		description_key: `environment.${group}.${name}`,
+	};
 };
 
 const flag = (group, name, fallback = "false") => item(group, name, fallback);
@@ -68,6 +75,9 @@ const ENVIRONMENT_ITEMS = [
 	item("database", "DB_MYSQL_NAME"),
 	item("database", "DB_MYSQL_USER"),
 	item("database", "DB_MYSQL_PASSWORD"),
+	flag("database", "DB_MYSQL_SSL"),
+	flag("database", "DB_MYSQL_SSL_REJECT_UNAUTHORIZED", "true"),
+	flag("database", "DB_MYSQL_SSL_VERIFY_IDENTITY", "true"),
 	item("database", "DB_POSTGRES_HOST"),
 	item("database", "DB_POSTGRES_PORT", "5432"),
 	item("database", "DB_POSTGRES_NAME"),
@@ -76,6 +86,8 @@ const ENVIRONMENT_ITEMS = [
 	item("database", "INITIAL_ADMIN_EMAIL"),
 	item("database", "INITIAL_ADMIN_PASSWORD"),
 	item("database", "INITIAL_DEFAULT_PAGE"),
+	item("database", "COOKIE_SECRET"),
+	item("database", "NPMPRO_SECRET_KEY_FILE", "/data/npmpro/dns-credentials.key"),
 	// read by entrypoint.sh, before envs.sh
 	flag("database", "ENABLE_PRERUN"),
 
@@ -215,8 +227,9 @@ const environmentInfo = (env, runtimeLocked) => {
 		id,
 		items: ENVIRONMENT_ITEMS.filter((entry) => entry.group === id).map((entry) => {
 			const set = userSet.has(entry.name);
+			const first = entry.firstStartOnly ? { first_start_only: true } : {};
 			if (entry.secret) {
-				return { name: entry.name, default: null, is_default: !set, secret: true, set };
+				return { name: entry.name, default: null, is_default: !set, secret: true, set, ...first };
 			}
 			if (entry.setting) {
 				// a startup setting: without the variable, the value from the settings section the container runs with
@@ -229,6 +242,7 @@ const environmentInfo = (env, runtimeLocked) => {
 					secret: false,
 					set,
 					setting: entry.setting,
+					...first,
 				};
 			}
 			const value = set ? env[entry.name] : entry.default;
@@ -239,6 +253,7 @@ const environmentInfo = (env, runtimeLocked) => {
 				is_default: !set || value === entry.default,
 				secret: false,
 				set,
+				...first,
 			};
 		}),
 	}));

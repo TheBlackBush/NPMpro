@@ -56,7 +56,9 @@ const ENV_VALUES = freezeAll([
 			page: "database",
 		},
 	),
-	...plain(["DB_MYSQL_SSL", "DB_MYSQL_SSL_REJECT_UNAUTHORIZED", "DB_MYSQL_SSL_VERIFY_IDENTITY"]),
+	...plain(["DB_MYSQL_SSL", "DB_MYSQL_SSL_REJECT_UNAUTHORIZED", "DB_MYSQL_SSL_VERIFY_IDENTITY"], {
+		page: "database",
+	}),
 	...["DB_MYSQL_USER", "DB_POSTGRES_USER"].map((name) => ({
 		name,
 		class: "plain",
@@ -74,8 +76,6 @@ const ENV_VALUES = freezeAll([
 	{
 		name: "INITIAL_ADMIN_EMAIL",
 		class: "personal",
-		display: "set",
-		why: "until PR 2: the Environment page still shows it as set",
 		fileForm: true,
 		seed: "user.email",
 		firstStartOnly: true,
@@ -97,8 +97,8 @@ const ENV_VALUES = freezeAll([
 		page: "database",
 	},
 	{ name: "ENABLE_PRERUN", class: "plain", page: "database" },
-	{ name: "COOKIE_SECRET", class: "secret", fileForm: true },
-	{ name: "NPMPRO_SECRET_KEY_FILE", class: "plain" },
+	{ name: "COOKIE_SECRET", class: "secret", fileForm: true, page: "database" },
+	{ name: "NPMPRO_SECRET_KEY_FILE", class: "plain", page: "database" },
 	{ name: "NODE_TLS_REJECT_UNAUTHORIZED", class: "plain", page: "certificates-account" },
 	// ACME account
 	{ name: "ACME_SERVER", class: "plain", locks: { group: "acme", key: "server" } },
