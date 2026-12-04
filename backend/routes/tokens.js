@@ -4,7 +4,7 @@ import errs from "../lib/error.js";
 import { createAuthLimiter } from "../lib/express/auth-limiter.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
 import { createLogoutHandler } from "../lib/express/logout.js";
-import sessionOnly from "../lib/express/session-only.js";
+import { sessionOnlyFor } from "../lib/express/session-only.js";
 import { getOidcConfig } from "../lib/oidc-config.js";
 import { revokeSession } from "../lib/session.js";
 import apiValidator from "../lib/validator/api.js";
@@ -23,7 +23,7 @@ router
 	.route("/")
 
 	/** GET /tokens: refreshes the token of a caller who already has one */
-	.get(jwtdecode(), sessionOnly(), (_, res) => {
+	.get(jwtdecode(), sessionOnlyFor("GET /tokens"), (_, res) => {
 		const data = internalToken.getFreshToken(res.locals.access);
 
 		res.cookie("__Host-Http-token", data.token, {

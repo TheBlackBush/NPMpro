@@ -2,9 +2,10 @@ import express from "express";
 import internalRuntimeSetting from "../internal/runtime-setting.js";
 import errs from "../lib/error.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
-import sessionOnly from "../lib/express/session-only.js";
+import { sessionOnlyFor } from "../lib/express/session-only.js";
 import { isRuntimeGroup } from "../lib/runtime-rules.js";
 import apiValidator from "../lib/validator/api.js";
+import { sessionOnlyEntry } from "../lib/value-registry.js";
 import { getValidationSchema } from "../schema/index.js";
 
 /**
@@ -13,8 +14,8 @@ import { getValidationSchema } from "../schema/index.js";
 const runtimeRouter = express.Router({ caseSensitive: true, strict: true, mergeParams: true });
 
 // the groups that decide who can sign in: an API token cannot change them, the Administrator switch included
-const SESSION_ONLY_GROUPS = new Set(["forward-auth"]);
-const refuseToken = sessionOnly();
+const SESSION_ONLY_GROUPS = new Set(sessionOnlyEntry("PUT /settings/runtime/:group").groups);
+const refuseToken = sessionOnlyFor("PUT /settings/runtime/:group");
 const sessionOnlyGroup = (req, res, next) =>
 	SESSION_ONLY_GROUPS.has(req.params.group) ? refuseToken(req, res, next) : next();
 
