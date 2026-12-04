@@ -2,7 +2,7 @@ import express from "express";
 import internalApiToken from "../internal/api-token.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
 import pathId from "../lib/express/path-id.js";
-import sessionOnly from "../lib/express/session-only.js";
+import { sessionOnlyFor } from "../lib/express/session-only.js";
 
 const router = express.Router({
 	caseSensitive: true,
@@ -18,7 +18,7 @@ router.param("token_id", pathId);
 router
 	.route("/")
 	.all(jwtdecode())
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /api-tokens"))
 
 	/** GET /api/api-tokens */
 	.get(async (_, res) => {
@@ -31,7 +31,7 @@ router
 router
 	.route("/:token_id")
 	.all(jwtdecode())
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /api-tokens/:token_id"))
 
 	/** DELETE /api/api-tokens/123 */
 	.delete(async (req, res) => {

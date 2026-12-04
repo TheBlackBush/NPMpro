@@ -9,7 +9,7 @@ import errs from "../lib/error.js";
 import { warningDays } from "../lib/expiry.js";
 import hostRouter from "../lib/express/host-router.js";
 import requireLogin from "../lib/express/require-login.js";
-import sessionOnly from "../lib/express/session-only.js";
+import { sessionOnlyFor } from "../lib/express/session-only.js";
 import { getOidcConfig } from "../lib/oidc-config.js";
 import { OIDC_DEFAULTS } from "../lib/oidc-rules.js";
 import { isSetup } from "../setup.js";
@@ -83,7 +83,7 @@ router.get(["/api", "/api/"], async (_, res /*, next*/) => {
  * Auth Check, used by the nginx auth_request directive for browser pages: a session only
  * GET /api/auth
  */
-router.get("/api/auth", requireLogin(), sessionOnly(), (_, res) => {
+router.get("/api/auth", requireLogin(), sessionOnlyFor("GET /auth"), (_, res) => {
 	res.sendStatus(200);
 });
 
@@ -91,7 +91,7 @@ router.get("/api/auth", requireLogin(), sessionOnly(), (_, res) => {
  * Admin Auth Check, used by the nginx auth_request directive for browser pages: a session only
  * GET /api/auth/admin
  */
-router.get("/api/auth/admin", requireLogin(), sessionOnly(), (_, res) => {
+router.get("/api/auth/admin", requireLogin(), sessionOnlyFor("GET /auth/admin"), (_, res) => {
 	res.locals.access.canAdmin();
 	res.sendStatus(200);
 });
