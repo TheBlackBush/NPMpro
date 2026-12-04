@@ -1,7 +1,7 @@
 {
 	"operationId": "updateRuntimeNginxSettings",
 	"summary": "Update the nginx settings",
-	"description": "Saves the nginx settings; send only what changes. Fields set by environment variables are ignored, and tls12 and secp_curves are locked while force_mlkem is on. worker_processes must be auto or from 1 to cpu_count, and a new cpu_affinity list may only name CPUs the container may use; resolver_addresses holds at most 8 unique addresses and resolver_valid is empty or an nginx time other than 0; a refused value answers 400 with the field name. nginx -t runs on the new core config and nginx is reloaded: when applying fails, nothing is saved.\n\nNeeds: an administrator (a token needs its Administrator switch)",
+	"description": "Saves the nginx settings; send only what changes. Fields set by environment variables are ignored, and tls12 and secp_curves are locked while force_mlkem is on. worker_processes must be auto or from 1 to cpu_count, and a new cpu_affinity list may only name CPUs the container may use; resolver_addresses holds at most 8 unique addresses and resolver_valid is empty or an nginx time other than 0; a refused value answers 400 with the field name. nginx -t runs on the new core config and nginx is reloaded: when applying fails, nothing is saved. An API token is refused (403) when the body changes `resolver_addresses`; a value equal to the one in use passes. A session may change them.\n\nNeeds: an administrator (a token needs its Administrator switch)",
 	"tags": [
 		"settings"
 	],
@@ -173,6 +173,9 @@
 					}
 				}
 			}
+		},
+		"403": {
+			"description": "Not allowed: the caller is not an administrator, or an API token sent a request where the body changes `resolver_addresses`. The answer is an error with the message `API tokens cannot be used for this request` in the second case."
 		}
 	}
 }

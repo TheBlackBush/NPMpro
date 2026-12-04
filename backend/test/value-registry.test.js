@@ -146,7 +146,7 @@ describe("value registry", () => {
 		assert.equal(sessionOnlyEntry("PUT /settings/oidc").file, "settings-oidc.js");
 		assert.equal(sessionOnlyEntry("GET /nothing"), undefined);
 		assert.deepEqual(sessionOnlyEntry("PUT /settings/runtime/:group").groups, ["forward-auth"]);
-		assert.equal(SESSION_ONLY.length, 30);
+		assert.equal(SESSION_ONLY.length, 36);
 	});
 
 	it("freezes the lists and their entries", () => {

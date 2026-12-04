@@ -410,10 +410,44 @@ const SESSION_ONLY = freezeAll([
 	sessionOnlyAt(
 		"settings-runtime.js",
 		"PUT /settings/runtime/:group",
-		"the forward-auth group decides who can sign in",
+		"forward-auth decides who signs in; the IP services and resolvers decide where lookups go",
 		{
-			keys: null,
 			groups: ["forward-auth"],
+			keys: { ddns: ["ipv4_services", "ipv6_services", "resolver"], nginx: ["resolver_addresses"] },
+		},
+	),
+	sessionOnlyAt(
+		"settings-crowdsec.js",
+		"PUT /settings/crowdsec",
+		"sends the stored key to the chosen LAPI and AppSec; the bouncer decides what traffic passes",
+	),
+	sessionOnlyAt("settings-crowdsec.js", "POST /settings/crowdsec/test", "sends the stored key to a URL in the body"),
+	sessionOnlyAt(
+		"settings-monitoring.js",
+		"PUT /settings/geoip",
+		"the account id and the stored license key travel together",
+	),
+	sessionOnlyAt(
+		"settings-acme.js",
+		"PUT /settings/acme",
+		"the instance CA receives the account and every new certificate request",
+		{ keys: ["server"] },
+	),
+	sessionOnlyAt("users.js", "ALL /users", "no token manages users; a token reads only its own user", { guard: true }),
+	sessionOnlyAt(
+		"../internal/backup.js",
+		"POST /backups (types)",
+		"a restore or merge of these types changes who signs in or where a stored secret goes",
+		{
+			types: [
+				"users",
+				"settings_oidc",
+				"settings_notifications",
+				"settings_runtime",
+				"settings_crowdsec",
+				"settings_monitoring",
+				"webhooks",
+			],
 		},
 	),
 	sessionOnlyAt("tokens.js", "GET /tokens", "refreshes the token of a caller who already has one"),

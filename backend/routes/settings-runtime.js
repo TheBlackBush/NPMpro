@@ -2,7 +2,8 @@ import express from "express";
 import internalRuntimeSetting from "../internal/runtime-setting.js";
 import errs from "../lib/error.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
-import { sessionOnlyFor } from "../lib/express/session-only.js";
+import { refuseTokenChange, sessionOnlyFor } from "../lib/express/session-only.js";
+import { getRuntimeConfig } from "../lib/runtime-config.js";
 import { isRuntimeGroup } from "../lib/runtime-rules.js";
 import apiValidator from "../lib/validator/api.js";
 import { sessionOnlyEntry } from "../lib/value-registry.js";
@@ -18,6 +19,14 @@ const SESSION_ONLY_GROUPS = new Set(sessionOnlyEntry("PUT /settings/runtime/:gro
 const refuseToken = sessionOnlyFor("PUT /settings/runtime/:group");
 const sessionOnlyGroup = (req, res, next) =>
 	SESSION_ONLY_GROUPS.has(req.params.group) ? refuseToken(req, res, next) : next();
+
+// the keys of the group whose value in this body differs from the value in use (a repeated value is no change)
+const changedMarkedKeys = async (group, payload) => {
+	const marked = sessionOnlyEntry("PUT /settings/runtime/:group").keys[group] ?? [];
+	if (marked.length === 0) return [];
+	const { values } = await getRuntimeConfig(group);
+	return marked.filter((key) => key in payload && JSON.stringify(payload[key]) !== JSON.stringify(values[key]));
+};
 
 const groupOf = (req) => {
 	const { group } = req.params;
@@ -44,6 +53,7 @@ runtimeRouter
 	.put(sessionOnlyGroup, async (req, res) => {
 		const group = groupOf(req);
 		const payload = apiValidator(getValidationSchema(`/settings/runtime/${group}`, "put"), req.body);
+		refuseTokenChange(res.locals.access, "PUT /settings/runtime/:group", await changedMarkedKeys(group, payload));
 		res.status(200).send(await internalRuntimeSetting.updateRuntime(res.locals.access, group, payload));
 	});
 

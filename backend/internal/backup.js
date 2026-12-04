@@ -7,6 +7,7 @@ import { BackupError, readHeader } from "../lib/backup/format.js";
 import { loadStageData, previewReplace } from "../lib/backup/restore-db.js";
 import { CATEGORIES, TYPES } from "../lib/backup/types.js";
 import errs from "../lib/error.js";
+import { sessionOnlyEntry } from "../lib/value-registry.js";
 import { createBackupWriter } from "./backup-create.js";
 import { createMerge } from "./backup-merge.js";
 import { createOfflineChecks } from "./backup-offline.js";
@@ -96,9 +97,10 @@ const createBackupService = ({
 
 	// a token may not replace or add users, nor the settings that decide who can sign in (the OIDC settings with the
 	// password login switch, the mail settings that send the reset mail, and the runtime settings with forward-auth):
-	// their restore or merge stays in a session (the webhooks hold URLs and signing secrets, and their writes are session only)
+	// their restore or merge stays in a session (the webhooks hold URLs and signing secrets, and their writes are session
+	// only; the CrowdSec and monitoring settings hold the URL and the account that the stored keys are sent to)
 	// (the routes require types, so "every part" is a list holding them)
-	const SESSION_ONLY_TYPES = ["users", "settings_oidc", "settings_notifications", "settings_runtime", "webhooks"];
+	const SESSION_ONLY_TYPES = sessionOnlyEntry("POST /backups (types)").types;
 	const refuseTokenUsers = (access, types) => {
 		if (access.apiToken && Array.isArray(types) && types.some((type) => SESSION_ONLY_TYPES.includes(type))) {
 			throw new errs.PermissionError();

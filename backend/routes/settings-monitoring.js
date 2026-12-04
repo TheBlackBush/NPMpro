@@ -1,6 +1,7 @@
 import express from "express";
 import internalMonitoringSetting from "../internal/monitoring-setting.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
+import { sessionOnlyFor } from "../lib/express/session-only.js";
 import apiValidator from "../lib/validator/api.js";
 import { getValidationSchema } from "../schema/index.js";
 
@@ -49,9 +50,9 @@ geoipRouter
 	})
 
 	/**
-	 * PUT /api/settings/geoip
+	 * PUT /api/settings/geoip: a session only, the account id and the stored license key travel together
 	 */
-	.put(async (req, res) => {
+	.put(sessionOnlyFor("PUT /settings/geoip"), async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/settings/geoip", "put"), req.body);
 		res.status(200).send(await internalMonitoringSetting.updateGeoip(res.locals.access, payload));
 	});
