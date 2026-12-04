@@ -55,7 +55,10 @@ describe("value registry", () => {
 		for (const name of secretEnvNames()) assert.equal(envEntry(name).fileForm, true, name);
 		const fromEnvsSh = readFileSync(ENVS_SH, "utf8").match(SECRET_LINE).groups.names.split(" ");
 		assert.equal(fromEnvsSh.length, 17);
-		assert.deepEqual([...fileFormNames()].sort(), [...fromEnvsSh].sort());
+		assert.deepEqual(
+			[...fileFormNames()].sort((a, b) => a.localeCompare(b)),
+			[...fromEnvsSh].sort((a, b) => a.localeCompare(b)),
+		);
 	});
 
 	it("hides exactly the personal values and the credential ids from a token", () => {
@@ -63,12 +66,10 @@ describe("value registry", () => {
 			const expected = entry.class === "personal" || entry.credentialId === true;
 			assert.equal(isTokenHidden(entry), expected, entry.name ?? `${entry.store} ${entry.key}`);
 		}
-		assert.deepEqual(tokenHiddenKeys("setting:email").sort(), [
-			"from_address",
-			"from_name",
-			"reply_to",
-			"username",
-		]);
+		assert.deepEqual(
+			tokenHiddenKeys("setting:email").sort((a, b) => a.localeCompare(b)),
+			["from_address", "from_name", "reply_to", "username"],
+		);
 		assert.deepEqual(tokenHiddenKeys("setting:notifications"), ["alerts_addresses"]);
 	});
 
