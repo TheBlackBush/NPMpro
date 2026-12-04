@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import { after, before, it } from "node:test";
+import { adminToken } from "./support/admin-token.js";
 import { startApi } from "./support/api.js";
 
 // /audit-log (schema/paths/audit-log, wiki/Usage): every write through the API leaves a row an administrator can list,
 // filter, page and open.
 
 const BASE = "/audit-log";
+const CREATED_USERS = new URLSearchParams({
+	object_type: "user",
+	action: "created",
+	expand: "user",
+	limit: "200",
+}).toString();
 
 let api;
 let admin;
@@ -287,4 +294,53 @@ it("answers 401 without a session and 403 for a user who is not an administrator
 		assert.equal(refused.status, 403, url);
 		assert.equal(refused.text.includes("example.com"), false, url);
 	}
+});
+
+it("reads personal values of an entry as null for an API token, and unchanged in a session", async () => {
+	const made = await admin.post("/users", {
+		name: "Token Subject",
+		email: "token-subject@example.com",
+		roles: [],
+		auth: { type: "password", secret: "correct-horse-battery-9" },
+	});
+	assert.equal(made.status, 201, made.text);
+	const oidc = await api.db("audit_log").insert({
+		user_id: 1,
+		object_type: "setting",
+		object_id: 0,
+		action: "updated",
+		meta: JSON.stringify({ id: "oidc", client_id: "cid-123", issuer: "https://idp.example.com" }),
+		created_on: new Date().toISOString().slice(0, 19).replace("T", " "),
+		modified_on: new Date().toISOString().slice(0, 19).replace("T", " "),
+	});
+	assert.ok(oidc);
+	const token = await adminToken(api);
+
+	const userRow = (await token.get(`${BASE}?${CREATED_USERS}`)).body.find(
+		(entry) => entry.object_id === made.body.id,
+	);
+	assert.equal(userRow.meta.name, null);
+	assert.equal(userRow.meta.email, null);
+	assert.deepEqual(userRow.user, { ...userRow.user, id: 1, email: null, name: null });
+	assert.deepEqual(userRow.token_hidden, ["meta.email", "meta.name", "user.email", "user.name"]);
+	assert.equal(userRow.user_id, 1);
+	assert.equal(JSON.stringify(userRow).includes("token-subject@example.com"), false);
+
+	const oneUser = await token.get(`${BASE}/${userRow.id}?expand=user`);
+	assert.equal(oneUser.status, 200, oneUser.text);
+	assert.equal(oneUser.body.meta.email, null);
+	assert.equal(oneUser.body.user.email, null);
+	assert.equal(oneUser.body.user.id, 1);
+
+	const oidcRow = (await token.get(`${BASE}?object_type=setting&limit=200`)).body.find(
+		(entry) => entry.meta.id === "oidc",
+	);
+	assert.equal(oidcRow.meta.client_id, null);
+	assert.equal(oidcRow.meta.issuer, "https://idp.example.com");
+	assert.deepEqual(oidcRow.token_hidden, ["meta.client_id"]);
+
+	const sessionRow = (await list(`?${CREATED_USERS}`)).body.find((entry) => entry.object_id === made.body.id);
+	assert.equal(sessionRow.meta.email, "token-subject@example.com");
+	assert.equal(sessionRow.user.email, "admin@example.com");
+	assert.equal("token_hidden" in sessionRow, false);
 });

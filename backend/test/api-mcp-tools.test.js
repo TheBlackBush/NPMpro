@@ -259,10 +259,14 @@ it("a call for each tool, and no secret in any result", async () => {
 	// every entry so far fits in one page, so each audit meta (DNS credential, access list, certificate) is read
 	assert.equal(audit.total, audit.items.length);
 	assert.ok(!("meta" in audit.items[0]));
+	// MCP always reads as a token: the user's name is null, the details hide the personal values
+	assert.ok(audit.items.every((item) => item.user === null || item.user.name === null));
 	for (const item of audit.items) {
 		const entry = await run(token, "get_audit_entry", { id: item.id });
 		assert.equal(entry.id, item.id);
 		assert.ok("meta" in entry);
+		assert.ok(Array.isArray(entry.token_hidden));
+		assert.equal(entry.user?.name ?? null, null);
 	}
 
 	// no secret is in any result so far: the answers of this test and of the tests before it

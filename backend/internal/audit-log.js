@@ -1,5 +1,6 @@
 import errs from "../lib/error.js";
 import { castJsonIfNeed } from "../lib/helpers.js";
+import { forReaderAudit } from "../lib/token-filter.js";
 import auditLogModel from "../models/audit-log.js";
 import { fromAudit } from "./notify.js";
 
@@ -40,7 +41,7 @@ const internalAuditLog = {
 		if (expand) rowsQuery.withGraphFetched(`[${expand.join(", ")}]`);
 
 		const [rows, total] = await Promise.all([rowsQuery, applyFilters(auditLogModel.query()).resultSize()]);
-		return { rows, total };
+		return { rows: rows.map((row) => forReaderAudit(access, row)), total };
 	},
 
 	/**
@@ -62,7 +63,7 @@ const internalAuditLog = {
 			throw new errs.ItemNotFoundError(data.id);
 		}
 
-		return row;
+		return forReaderAudit(access, row);
 	},
 
 	/**
