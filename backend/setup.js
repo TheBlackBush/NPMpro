@@ -33,12 +33,12 @@ const setupDefaultUser = async () => {
 
 	const userIsetup = await isSetup();
 	if (!userIsetup) {
-		logger.info(`Creating initial user: ${initialAdminEmail}`);
+		logger.info("Creating the first administrator from INITIAL_ADMIN_EMAIL");
 
 		const access = new Access(null);
 		await access.load(true);
 
-		await internalUser.create(access, {
+		const user = await internalUser.create(access, {
 			email: initialAdminEmail,
 			name: "Administrator",
 			roles: ["admin"],
@@ -47,7 +47,7 @@ const setupDefaultUser = async () => {
 				secret: initialAdminPassword,
 			},
 		});
-		logger.info(`Initial admin user creation completed: ${initialAdminEmail}`);
+		logger.info(`Created the first administrator (user ${user.id})`);
 	}
 };
 
