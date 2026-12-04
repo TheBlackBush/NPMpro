@@ -19,6 +19,7 @@ import { isResolverAddress } from "../lib/resolver-address.js";
 import { createRuntimeConfig } from "../lib/runtime-config.js";
 import { RUNTIME_RULES } from "../lib/runtime-rule-table.js";
 import { RUNTIME_ENV_NAMES, userSetEnvNames } from "../lib/runtime-rules.js";
+import { displaysSet, envEntry, secretEnvNames } from "../lib/value-registry.js";
 
 const RUNTIME_LINE = /^NPMPRO_RUNTIME_ENVS="(?<names>[^"]*)"$/mu;
 const SECRET_LINE = /^NPMPRO_SECRET_ENVS="(?<names>[^"]*)"$/mu;
@@ -74,9 +75,13 @@ it("leaves the ACME account variables to the card: no item, in the startup and s
 	assert.deepEqual(settingLocksOf({ acme: [] }), []);
 });
 
-it("keeps the Global Constraints secrets secret", () => {
+it("marks an item secret exactly when the registry says it shows set", () => {
 	for (const item of ENVIRONMENT_ITEMS) {
-		if (/PASSWORD|SECRET|_KEY(_|$)/u.test(item.name)) assert.equal(item.secret, true, item.name);
+		assert.equal(item.secret, displaysSet(envEntry(item.name)), item.name);
+	}
+	for (const name of secretEnvNames()) {
+		const item = ENVIRONMENT_ITEMS.find((entry) => entry.name === name);
+		if (item) assert.equal(item.secret, true, name);
 	}
 });
 

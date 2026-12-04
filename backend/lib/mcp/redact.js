@@ -1,3 +1,5 @@
+import { sealedValues } from "../value-registry.js";
+
 // keys whose values are secrets or credentials: removed from every MCP result, at any depth
 const SECRET_KEYS = new Set([
 	"password",
@@ -14,6 +16,10 @@ const SECRET_KEYS = new Set([
 	"passphrase",
 	"dns_provider_credentials",
 	"npmpro_dns_provider_credentials",
+	// every sealed value that an answer could carry under its own name (lib/value-registry.js)
+	...sealedValues()
+		.map((entry) => entry.mcpKey)
+		.filter((key) => typeof key === "string"),
 ]);
 
 /** @returns {*} a copy without secret keys, Dates as ISO text */
