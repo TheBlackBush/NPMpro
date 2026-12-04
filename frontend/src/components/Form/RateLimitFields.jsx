@@ -307,8 +307,8 @@ export function RateLimitFields({ isAdmin, upstreamHint = false }) {
 }
 
 /**
- * The connection limit card of the Advanced tab of the stream window, in the same design. A stream sees the peer
- * address (or the PROXY protocol address), has no exclusions, no status and no CrowdSec scenario.
+ * The connection limit card of the Advanced tab of the stream window, in the same design. A stream sees the address
+ * of the connecting peer, has no exclusions, no status and no CrowdSec scenario.
  */
 export function StreamRateLimitFields() {
 	const { register } = useFormContext();

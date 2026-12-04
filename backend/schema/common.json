@@ -209,7 +209,7 @@
 			"example": 10
 		},
 		"npmpro_rate_limit_connections": {
-			"description": "Concurrent connections (TCP) or sessions (UDP) per client address; the stream sees the peer address or the PROXY protocol address, never X-Forwarded-For.",
+			"description": "Concurrent connections (TCP) or sessions (UDP) per client address; the stream sees the connecting peer's address, never X-Forwarded-For.",
 			"type": "integer",
 			"minimum": 1,
 			"maximum": 100000,

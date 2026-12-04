@@ -1613,7 +1613,7 @@
 	"rate-limit.stream.enabled": "클라이언트 IP당 연결 수 제한",
 	"rate-limit.stream.info": "한 클라이언트 IP가 이 스트림에 동시에 열어 둘 수 있는 연결 수를 제한합니다. 제한을 넘는 연결은 닫힙니다. '집계 및 기록만'을 켜면 아무도 차단하지 않고 제한을 시험할 수 있습니다.",
 	"rate-limit.stream.no-crowdsec": "이 줄을 읽는 CrowdSec 시나리오가 없으므로 제한을 넘은 클라이언트는 차단되지 않습니다.",
-	"rate-limit.stream.peer-address": "스트림은 클라이언트 자신의 주소를 보며, 리스너가 받는 경우에는 PROXY 프로토콜 헤더의 주소를 봅니다. X-Forwarded-For는 사용하지 않습니다. TCP 프록시 뒤에서는 모든 클라이언트가 하나의 주소와 하나의 제한을 공유합니다.",
+	"rate-limit.stream.peer-address": "스트림은 자신에게 연결한 클라이언트의 주소를 봅니다. X-Forwarded-For는 사용하지 않습니다. TCP 프록시나 로드 밸런서 뒤에서는 모든 클라이언트가 하나의 주소와 하나의 제한을 공유합니다.",
 	"rate-limit.stream.title": "연결 제한",
 	"rate-limit.title": "속도 제한",
 	"rate-limit.trusted-proxy": "다른 프록시 뒤에서는 먼저 신뢰할 프록시 IP(설정, 네트워크)를 지정하세요. 그렇지 않으면 모든 방문자가 프록시 주소를 공유해 하나의 제한이 모두에게 적용됩니다",

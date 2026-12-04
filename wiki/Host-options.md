@@ -168,8 +168,8 @@ A stream has its own connection limit, not the request limit above. Set it in th
 - **Max connections per client IP:** the number of connections one client IP may hold at once. TCP connections and UDP sessions are counted apart, so a client has one count for TCP and another for UDP.
 - **Count and log only:** the dry run. Nothing is closed; connections over the limit are logged as a dry run.
 
-The stream sees the client's own address, or the address of the PROXY protocol header when a listener takes it, never `X-Forwarded-For`. Behind a TCP proxy all clients share one address and one limit. There is no exclusion list for streams, so every client is counted.
+The stream sees the address of the client that connects to it, never `X-Forwarded-For`. Behind a TCP proxy or load balancer all clients share one address and one limit. There is no exclusion list for streams, so every client is counted.
 
-No CrowdSec scenario reads the stream's lines, so a client over the limit is not banned. See [CrowdSec](CrowdSec#rate-limiting).
+A refused connection is written to the error log as `limiting connections by zone "npmpro_rl_stream_<id>"`, and in dry run as `limiting connections, dry run, by zone "npmpro_rl_stream_<id>"`, with the stream's id in the zone name. No CrowdSec scenario reads the stream's lines, so a client over the limit is not banned. See [CrowdSec](CrowdSec#rate-limiting).
 
 Each limited stream uses 1 MB of shared memory, which holds about 16,000 client addresses. The stream list shows a badge such as **20 conn** for a limited stream, with **dry run** when the dry run is on.

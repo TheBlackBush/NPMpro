@@ -1613,7 +1613,7 @@
 	"rate-limit.stream.enabled": "Verbindingen per client-IP beperken",
 	"rate-limit.stream.info": "Beperkt hoeveel verbindingen één client-IP tegelijk open kan houden naar deze stream. Verbindingen boven de limiet worden gesloten. Zet Alleen tellen en loggen aan om een limiet te proberen zonder iemand te blokkeren.",
 	"rate-limit.stream.no-crowdsec": "Geen CrowdSec-scenario leest deze regels, dus een client boven de limiet wordt niet verbannen.",
-	"rate-limit.stream.peer-address": "Een stream ziet het eigen adres van de client, of het adres uit de PROXY-protocolheader wanneer een listener die accepteert, nooit X-Forwarded-For. Achter een TCP-proxy delen alle clients één adres en één limiet.",
+	"rate-limit.stream.peer-address": "Een stream ziet het adres van de client die ermee verbindt, nooit X-Forwarded-For. Achter een TCP-proxy of load balancer delen alle clients één adres en één limiet.",
 	"rate-limit.stream.title": "Verbindingslimiet",
 	"rate-limit.title": "Limiet",
 	"rate-limit.trusted-proxy": "Achter een andere proxy stelt u eerst Vertrouwde proxy-IP's in (Instellingen, Netwerk): anders delen alle bezoekers het adres van de proxy en raakt één limiet iedereen",

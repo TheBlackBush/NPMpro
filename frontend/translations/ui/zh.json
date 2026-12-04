@@ -1613,7 +1613,7 @@
 	"rate-limit.stream.enabled": "限制每个客户端 IP 的连接数",
 	"rate-limit.stream.info": "限制单个客户端 IP 可同时向此 Stream 保持的连接数。超出限制的连接会被关闭。开启“仅计数并记录”可试用限制而不阻止任何人。",
 	"rate-limit.stream.no-crowdsec": "没有 CrowdSec 场景读取这些日志行，因此超出限制的客户端不会被封禁。",
-	"rate-limit.stream.peer-address": "Stream 看到的是客户端自身的地址，或监听器接受 PROXY 协议头时该头中的地址，绝不是 X-Forwarded-For。在 TCP 代理之后，所有客户端共用一个地址和一个限制。",
+	"rate-limit.stream.peer-address": "Stream 看到的是连接到它的客户端的地址，绝不是 X-Forwarded-For。在 TCP 代理或负载均衡器之后，所有客户端共用一个地址和一个限制。",
 	"rate-limit.stream.title": "连接限制",
 	"rate-limit.title": "速率限制",
 	"rate-limit.trusted-proxy": "位于另一个代理之后时,请先设置“受信任的代理 IP”(设置,网络):否则所有访客共用代理的地址,一个限制会影响所有人",

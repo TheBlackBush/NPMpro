@@ -158,7 +158,7 @@ Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`: it turns off every certificate chec
 
 | Tool | Needs | What it does |
 | --- | --- | --- |
-| `list_hosts` | View | Lists the hosts of one type (proxy, redirection, dead or stream) with their state; `rate_limit` shows a host's limit (for example `10r/s burst 20`, with ` (dry run)` added in dry run) and is null when the limit is off or for streams |
+| `list_hosts` | View | Lists the hosts of one type (proxy, redirection, dead or stream) with their state; `rate_limit` shows a host's limit (for example `10r/s burst 20`, or `20 connections` for a stream, with ` (dry run)` added in dry run) and is null when the limit is off |
 | `get_host` | View | Returns one host of the given type, without its custom page HTML |
 | `create_proxy_host`, `create_redirection_host`, `create_dead_host`, `create_stream` | Manage | Creates a host |
 | `update_proxy_host`, `update_redirection_host`, `update_dead_host`, `update_stream` | Manage | Changes a host |
