@@ -1613,7 +1613,7 @@
 	"rate-limit.stream.enabled": "Ogranicz połączenia na IP klienta",
 	"rate-limit.stream.info": "Ogranicza, ile połączeń jedno IP klienta może jednocześnie utrzymywać z tym strumieniem. Połączenia ponad limit są zamykane. Włącz „Tylko zliczaj i zapisuj w dzienniku”, aby wypróbować limit bez blokowania kogokolwiek.",
 	"rate-limit.stream.no-crowdsec": "Żaden scenariusz CrowdSec nie czyta tych wierszy, więc klient ponad limit nie jest banowany.",
-	"rate-limit.stream.peer-address": "Strumień widzi własny adres klienta lub adres z nagłówka protokołu PROXY, gdy nasłuch go przyjmuje, nigdy X-Forwarded-For. Za proxy TCP wszyscy klienci dzielą jeden adres i jeden limit.",
+	"rate-limit.stream.peer-address": "Strumień widzi adres klienta, który się z nim łączy, nigdy X-Forwarded-For. Za proxy TCP lub load balancerem wszyscy klienci dzielą jeden adres i jeden limit.",
 	"rate-limit.stream.title": "Limit połączeń",
 	"rate-limit.title": "Limit żądań",
 	"rate-limit.trusted-proxy": "Za innym proxy najpierw ustaw Zaufane adresy IP proxy (Ustawienia, Sieć): w przeciwnym razie wszyscy odwiedzający dzielą adres proxy i jeden limit dotyka wszystkich",

@@ -1613,7 +1613,7 @@
 	"rate-limit.stream.enabled": "Limitar conexões por IP de cliente",
 	"rate-limit.stream.info": "Limita quantas conexões um IP de cliente pode manter abertas ao mesmo tempo com este stream. As conexões acima do limite são fechadas. Ative «Apenas contar e registrar» para testar um limite sem bloquear ninguém.",
 	"rate-limit.stream.no-crowdsec": "Nenhum cenário do CrowdSec lê estas linhas, então um cliente acima do limite não é banido.",
-	"rate-limit.stream.peer-address": "Um stream vê o endereço próprio do cliente, ou o do cabeçalho do protocolo PROXY quando um listener o aceita, nunca X-Forwarded-For. Atrás de um proxy TCP, todos os clientes compartilham um endereço e um limite.",
+	"rate-limit.stream.peer-address": "Um stream vê o endereço do cliente que se liga a ele, nunca X-Forwarded-For. Atrás de um proxy TCP ou de um balanceador de carga, todos os clientes compartilham um endereço e um limite.",
 	"rate-limit.stream.title": "Limite de conexões",
 	"rate-limit.title": "Limite de taxa",
 	"rate-limit.trusted-proxy": "Atrás de outro proxy, defina primeiro os IPs de proxy de confiança (Definições, Rede): caso contrário todos os visitantes partilham o endereço do proxy e um só limite atinge todos",
