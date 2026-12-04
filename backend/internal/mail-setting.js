@@ -18,6 +18,7 @@ import { checkSmtpTarget } from "../lib/mail/smtp-target.js";
 import { MailError } from "../lib/mail/transport.js";
 import { getOidcConfig } from "../lib/oidc-config.js";
 import { defaultSecretBox } from "../lib/secret-box.js";
+import { forReader } from "../lib/token-filter.js";
 import { global as logger } from "../logger.js";
 import settingModel from "../models/setting.js";
 import userModel from "../models/user.js";
@@ -203,7 +204,7 @@ const internalMailSetting = {
 	 */
 	getEmail: async (access) => {
 		access.canAdmin();
-		return emailAnswer(await getEmailConfig());
+		return forReader(access, "settings/email", emailAnswer(await getEmailConfig()));
 	},
 
 	/**
@@ -316,7 +317,7 @@ const internalMailSetting = {
 	 */
 	getNotifications: async (access) => {
 		access.canAdmin();
-		return notificationsAnswer(await getNotificationsConfig());
+		return forReader(access, "settings/notifications", notificationsAnswer(await getNotificationsConfig()));
 	},
 
 	/**

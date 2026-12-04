@@ -57,6 +57,13 @@
 				"html": "<h1>404</h1>"
 			},
 			"type": "object"
+		},
+		"token_hidden": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Fields set to null because the request used an API token"
 		}
 	}
 }

@@ -144,6 +144,13 @@
 					}
 				}
 			}
+		},
+		"token_hidden": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Variables shown as set or not set only because the request used an API token"
 		}
 	}
 }

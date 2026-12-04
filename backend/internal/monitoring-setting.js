@@ -8,6 +8,7 @@ import {
 } from "../lib/monitoring-config.js";
 import { mergeGeoipConfig, sanitizeGeoipMeta } from "../lib/monitoring-rules.js";
 import { defaultSecretBox } from "../lib/secret-box.js";
+import { forReader } from "../lib/token-filter.js";
 import { deleteIps } from "../lib/traffic/store.js";
 import { global as logger } from "../logger.js";
 import settingModel from "../models/setting.js";
@@ -126,7 +127,7 @@ const internalMonitoringSetting = {
 	 */
 	getGeoip: async (access) => {
 		access.canAdmin();
-		return geoipView(await getGeoipConfig());
+		return forReader(access, "settings/geoip", geoipView(await getGeoipConfig()));
 	},
 
 	/**
@@ -187,7 +188,7 @@ const internalMonitoringSetting = {
 				.then(() => hooks.onGeoipCredentialsChange())
 				.catch((err) => logger.error(`GeoIP update after saving the settings failed: ${err.message}`));
 		}
-		return geoipView(after);
+		return forReader(access, "settings/geoip", geoipView(after));
 	},
 
 	/**
