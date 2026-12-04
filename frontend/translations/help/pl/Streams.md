@@ -20,3 +20,7 @@ Każdy serwer ma opcje **Waga** (większa waga dostaje więcej połączeń), **M
 Serwery są wyłączane z obsługi po nieudanych żądaniach (maks. błędów w limicie czasu awarii) i wracają po upływie limitu czasu awarii. NPMpro nie wysyła kontroli stanu.
 
 TCP i UDP działają tak samo; UDP równoważy według sesji klienta złożonej z datagramów. TLS do upstreamu i protokół proxy obowiązują każdy serwer jednakowo. Dodatkowe serwery nie są możliwe dla streamu na `$server_port` ani gdy host przekazywania jest nazwą `cu_` lub zawiera zmienną (`$`); przełączenie portu przekazywania na `$server_port` usuwa je z komunikatem. Własny upstream `cu_` nadal jest możliwy w zaawansowanych konfiguracjach (zobacz Load balancing w wiki).
+
+### Limit połączeń
+
+Włącz **Ogranicz połączenia na IP klienta** na karcie Zaawansowane, aby ograniczyć, ile połączeń jedno IP klienta może jednocześnie utrzymywać ze strumieniem. Połączenia ponad **Maks. połączeń na IP klienta** są zamykane. Połączenia TCP i sesje UDP są liczone osobno. Strumień widzi adres klienta, który się z nim łączy, nigdy `X-Forwarded-For`: za proxy TCP lub load balancerem wszyscy klienci dzielą jeden adres i jeden limit. **Tylko zliczaj i zapisuj w dzienniku** zapisuje to, co zostałoby odrzucone, i nikogo nie blokuje. Żaden scenariusz CrowdSec nie czyta tych wierszy. Więcej w wiki: Host options.

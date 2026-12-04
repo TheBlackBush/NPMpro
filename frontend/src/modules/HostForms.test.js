@@ -31,7 +31,7 @@ import {
 	windowTitleId,
 } from "./HostForms.js";
 import { tabOfPath } from "./ModalTabs.js";
-import { RATE_LIMIT_FIELDS } from "./RateLimit.js";
+import { RATE_LIMIT_FIELDS, STREAM_RATE_LIMIT_FIELDS } from "./RateLimit.js";
 import { LB_FIELDS, newServer } from "./UpstreamServers.js";
 import { createValidations } from "./ValidationRules.js";
 
@@ -763,4 +763,25 @@ it("refuses a bad delay of the redirection and 404 windows only while the limit 
 		assert.ok(on.npmproRateLimitDelay, "on");
 		assert.equal(validate(rules)({ ...bad, npmproRateLimitEnabled: false }).npmproRateLimitDelay, undefined);
 	}
+});
+
+it("stream: starts with the connection limit, puts it first on the Advanced tab and sends it", () => {
+	const stored = {
+		...newStream,
+		npmproRateLimitEnabled: true,
+		npmproRateLimitConnections: 25,
+		npmproRateLimitDryRun: true,
+	};
+	const values = streamDefaults(stored);
+	assert.equal(values.npmproRateLimitEnabled, true);
+	assert.equal(values.npmproRateLimitConnections, "25");
+	assert.equal(values.npmproRateLimitDryRun, true);
+	assert.equal(streamDefaults(newStream).npmproRateLimitConnections, "10");
+	assert.deepEqual(STREAM_TABS.at(-1).fields, [...STREAM_RATE_LIMIT_FIELDS, "npmproAdvancedConfig"]);
+	const filled = { ...values, incomingPort: "80", forwardingHost: "h" };
+	const payload = streamPayload(filled);
+	assert.equal(payload.npmproRateLimitConnections, 25);
+	assert.equal(payload.npmproRateLimitEnabled, true);
+	assert.ok(streamValidate(rules)({ ...filled, npmproRateLimitConnections: "0" }).npmproRateLimitConnections);
+	assert.equal(streamValidate(rules)(filled).npmproRateLimitConnections, undefined);
 });

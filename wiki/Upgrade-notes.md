@@ -6,6 +6,7 @@ Notes for installs that update to a newer NPMpro, and the variables that are not
 
 For installs that update to this version:
 
+- **Connection limit for streams:** stream configs are rewritten once at the first start (template version 31). Every stream starts with the limit off.
 - **Rate limiting per host:** host configs are rewritten once at the first start (template version 30). Every host starts with the limit off.
 - **Country rules (access lists):** host configs are rewritten once at the first start (template version 29).
   - A proxy host or location with several access lists now ends with `allow all` only when every list on it ends with `allow all` (#3808). A list without IP rules (users only) or with another last rule makes it `deny all`: such a host may refuse visitors it let in before.

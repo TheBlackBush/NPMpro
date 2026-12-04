@@ -3,6 +3,8 @@ import { canonicalIpList, isIpOrCidr } from "./IpEntry.js";
 // the same rules as the backend (lib/rate-limit.js)
 const RATE_MAX = 10000;
 const BURST_MAX = 10000;
+const CONNECTIONS_MAX = 100000;
+const CONNECTIONS_DEFAULT = 10;
 const MAX_EXCLUDE = 100;
 const MAX_ENTRY_LENGTH = 43;
 const DIGITS = /^\d+$/u;
@@ -19,6 +21,12 @@ export const RATE_LIMIT_FIELDS = [
 	"npmproRateLimitDryRun",
 	"npmproRateLimitExclude",
 	"npmproRateLimitPrivate",
+];
+
+export const STREAM_RATE_LIMIT_FIELDS = [
+	"npmproRateLimitEnabled",
+	"npmproRateLimitConnections",
+	"npmproRateLimitDryRun",
 ];
 
 export const PRESETS = [
@@ -121,6 +129,42 @@ export const rateLimitPayload = (values) => ({
 	npmproRateLimitExclude: exclusionList(values.npmproRateLimitExclude),
 	npmproRateLimitPrivate: Boolean(values.npmproRateLimitPrivate),
 });
+
+/**
+ * The form values of a stream's connection limit (off, 10 connections for a new stream); the number as text
+ *
+ * @param   {Object}  data  the API object, camelCase
+ * @returns {Object}
+ */
+export const streamRateLimitDefaults = (data) => ({
+	npmproRateLimitEnabled: Boolean(data.npmproRateLimitEnabled),
+	npmproRateLimitConnections: String(data.npmproRateLimitConnections ?? CONNECTIONS_DEFAULT),
+	npmproRateLimitDryRun: Boolean(data.npmproRateLimitDryRun),
+});
+
+/**
+ * The API values of a stream's connection limit; a bad number is replaced by the default (the error list refuses it
+ * before a save, this keeps the request valid)
+ */
+export const streamRateLimitPayload = (values) => ({
+	npmproRateLimitEnabled: Boolean(values.npmproRateLimitEnabled),
+	npmproRateLimitConnections: Number(
+		textOrDefault(values.npmproRateLimitConnections, 1, CONNECTIONS_MAX, CONNECTIONS_DEFAULT),
+	),
+	npmproRateLimitDryRun: Boolean(values.npmproRateLimitDryRun),
+});
+
+/**
+ * The refused connections field of a stream: the range counts whatever the limit state (the schema checks it)
+ *
+ * @returns {Object}  field name to message
+ */
+export const streamRateLimitErrors = (rules, values) => {
+	const error = rules.validateInteger({ required: true, min: 1, max: CONNECTIONS_MAX })(
+		values.npmproRateLimitConnections,
+	);
+	return error ? { npmproRateLimitConnections: error } : {};
+};
 
 export const locationRateLimitDefaults = (location) => ({
 	npmproRateLimitMode: location.npmproRateLimitMode ?? "host",
@@ -250,6 +294,15 @@ export const locationRateLimitErrors = (rules, hostEnabled, row) =>
  */
 export const rateLimitBadge = (host) => {
 	if (!host.npmproRateLimitEnabled) return null;
+	// a stream has a connection limit and no rate
+	if (host.npmproRateLimitConnections !== undefined) {
+		return {
+			textId: "rate-limit.badge.connections",
+			titleId: "rate-limit.badge.connections-title",
+			values: { connections: host.npmproRateLimitConnections },
+			dryRun: Boolean(host.npmproRateLimitDryRun),
+		};
+	}
 	return {
 		textId: host.npmproRateLimitUnit === "m" ? "rate-limit.badge.per-minute" : "rate-limit.badge.per-second",
 		titleId: "rate-limit.badge.title",

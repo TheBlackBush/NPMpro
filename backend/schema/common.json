@@ -208,6 +208,14 @@
 			"default": 10,
 			"example": 10
 		},
+		"npmpro_rate_limit_connections": {
+			"description": "Concurrent connections (TCP) or sessions (UDP) per client address; the stream sees the connecting peer's address, never X-Forwarded-For.",
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 100000,
+			"default": 10,
+			"example": 10
+		},
 		"npmpro_rate_limit_unit": {
 			"description": "s: requests per second, m: requests per minute.",
 			"type": "string",

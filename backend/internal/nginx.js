@@ -11,7 +11,7 @@ import { beautify } from "../lib/nginx-beautify.js";
 import { quoteLocation, serverNames } from "../lib/nginx-quote.js";
 import { fetchOcsp, staplingFileReady } from "../lib/ocsp-fetch.js";
 import { rooted } from "../lib/paths.js";
-import { RATE_LIMIT_TYPES, renderRateLimit } from "../lib/rate-limit.js";
+import { RATE_LIMIT_TYPES, renderRateLimit, renderStreamRateLimit } from "../lib/rate-limit.js";
 import { beautifierOn, effectiveEnv } from "../lib/runtime-config.js";
 import { upstreamBlock } from "../lib/upstream-servers.js";
 import utils from "../lib/utils.js";
@@ -463,7 +463,13 @@ const internalNginx = {
 
 		if (host.locations) host.locations = await internalNginx.renderLocations(host);
 
-		if (host_type === "stream") host.npmpro_upstream_block = upstreamBlock(host, "stream");
+		if (host_type === "stream") {
+			host.npmpro_upstream_block = upstreamBlock(host, "stream");
+			// the connection limit (lib/rate-limit.js): the zone before the servers, a limit in each server
+			const limit = renderStreamRateLimit(host);
+			host.npmpro_rate_limit_zones = limit.zones;
+			host.npmpro_rate_limit_place = limit.place;
+		}
 
 		const config_text = await utils.renderTemplate(`${host_type}.conf`, host);
 

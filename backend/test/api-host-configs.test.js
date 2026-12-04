@@ -1745,3 +1745,95 @@ it("keeps the limit lines after an update that sends only the description, and d
 		normalize(await configOf(other), other.id, "rl-other.example.com"),
 	);
 });
+
+// The connection limit of a stream (templates/_rate_limit_conn.conf; lib/rate-limit.js renderStreamRateLimit)
+const streamBody = (overrides = {}) => {
+	counter += 1;
+	return { incoming_port: String(7000 + counter), forwarding_host: "10.9.8.7", forwarding_port: "53", ...overrides };
+};
+const makeStream = async (overrides) =>
+	created(await ctx.admin.post("/nginx/streams", streamBody(overrides)), "stream");
+const streamConf = (stream) => read(`data/nginx/stream/${stream.id}.conf`);
+const LIMIT_CONN = /^\s*limit_conn npmpro_rl_stream_\d+ \d+;/gmu;
+const CONN_ZONE = /^limit_conn_zone \$protocol\$binary_remote_addr zone=npmpro_rl_stream_\d+:1m;/gmu;
+const CONN_DRY_RUN = /limit_conn_dry_run on;/gu;
+const PORT_COMMENT = /# \d+ TCP/u;
+const PORT_SUFFIX = /:\d{4}(?!\d)/gu;
+const ANY_CONN = /limit_conn/u;
+const serverBlocks = (config) => config.split(/^\s*server \{/gmu).slice(1);
+
+it("a limited stream with TCP and UDP writes one zone and a limit in each server", async () => {
+	const stream = await makeStream({
+		tcp_forwarding: true,
+		udp_forwarding: true,
+		npmpro_rate_limit_enabled: true,
+		npmpro_rate_limit_connections: 20,
+	});
+	const config = await streamConf(stream);
+	assert.equal(count(config, CONN_ZONE), 1);
+	assert.equal(count(config, LIMIT_CONN), 2);
+	assert.ok(config.includes(`limit_conn npmpro_rl_stream_${stream.id} 20;`));
+	assert.ok(config.indexOf("limit_conn_zone") < config.indexOf("server {"));
+	const blocks = serverBlocks(config);
+	assert.equal(blocks.length, 2);
+	for (const part of blocks) assert.equal(count(part, LIMIT_CONN), 1);
+	assert.doesNotMatch(config, CONN_DRY_RUN);
+});
+
+it("a limited TCP only and a limited UDP only stream write one limit", async () => {
+	const tcp = await makeStream({ tcp_forwarding: true, udp_forwarding: false, npmpro_rate_limit_enabled: true });
+	const udp = await makeStream({ tcp_forwarding: false, udp_forwarding: true, npmpro_rate_limit_enabled: true });
+	for (const one of [tcp, udp]) {
+		const config = await streamConf(one);
+		assert.equal(count(config, CONN_ZONE), 1);
+		assert.equal(count(config, LIMIT_CONN), 1);
+		assert.ok(config.includes(`limit_conn npmpro_rl_stream_${one.id} 10;`));
+	}
+});
+
+it("a dry run stream writes limit_conn_dry_run in each server", async () => {
+	const stream = await makeStream({
+		tcp_forwarding: true,
+		udp_forwarding: true,
+		npmpro_rate_limit_enabled: true,
+		npmpro_rate_limit_dry_run: true,
+	});
+	const config = await streamConf(stream);
+	assert.equal(count(config, CONN_DRY_RUN), 2);
+	for (const part of serverBlocks(config)) assert.equal(count(part, CONN_DRY_RUN), 1);
+});
+
+it("a stream forwarding to $server_port or to a custom upstream is limited too", async () => {
+	const range = await makeStream({
+		incoming_port: "7900-7910",
+		forwarding_port: "$server_port",
+		tcp_forwarding: true,
+		npmpro_rate_limit_enabled: true,
+	});
+	assert.equal(count(await streamConf(range), LIMIT_CONN), 1);
+	const custom = await makeStream({
+		forwarding_host: "cu_limited_stream",
+		forwarding_port: "",
+		tcp_forwarding: true,
+		udp_forwarding: true,
+		npmpro_rate_limit_enabled: true,
+	});
+	assert.equal(count(await streamConf(custom), LIMIT_CONN), 2);
+});
+
+it("a stream with the limit switched off again writes the file of a never limited stream", async () => {
+	const fields = { tcp_forwarding: true, udp_forwarding: true };
+	const stream = await makeStream({ ...fields, npmpro_rate_limit_enabled: true });
+	assert.match(await streamConf(stream), ANY_CONN);
+	const off = await ctx.admin.put(`/nginx/streams/${stream.id}`, { npmpro_rate_limit_enabled: false });
+	assert.equal(off.status, 200, off.text);
+	const fresh = await makeStream(fields);
+	const plainOf = (config, host) =>
+		config
+			.replaceAll(new RegExp(`(?<![\\d.])${host.id}(?![\\d.])`, "gu"), "ID")
+			.replace(PORT_COMMENT, "# PORT TCP")
+			.replace(PORT_SUFFIX, ":PORT");
+	const written = await streamConf(stream);
+	assert.doesNotMatch(written, ANY_CONN);
+	assert.equal(plainOf(written, stream), plainOf(await streamConf(fresh), fresh));
+});

@@ -17,6 +17,9 @@
 		"npmpro_lb_fail_timeout",
 		"npmpro_lb_backup",
 		"npmpro_lb_down",
+		"npmpro_rate_limit_enabled",
+		"npmpro_rate_limit_connections",
+		"npmpro_rate_limit_dry_run",
 		"tcp_forwarding",
 		"udp_forwarding",
 		"npmpro_proxy_protocol_forwarding",
@@ -135,6 +138,15 @@
 			"default": false,
 			"example": false,
 			"description": "The first server's own down flag: marked unavailable, it gets no connections."
+		},
+		"npmpro_rate_limit_enabled": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_enabled"
+		},
+		"npmpro_rate_limit_connections": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_connections"
+		},
+		"npmpro_rate_limit_dry_run": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_dry_run"
 		},
 		"tcp_forwarding": {
 			"type": "boolean",

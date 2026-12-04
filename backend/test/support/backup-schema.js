@@ -11,6 +11,7 @@ import { up as addAccessListCountries } from "../../migrations/20261129120000_ac
 import { up as addLoadBalancing } from "../../migrations/20261130120000_load_balancing.js";
 import { up as addStreamLoadBalancing } from "../../migrations/20261201120000_stream_load_balancing.js";
 import { up as addRateLimit } from "../../migrations/20261203120000_rate_limit.js";
+import { up as addStreamRateLimit } from "../../migrations/20261204120000_stream_rate_limit.js";
 
 export const createSchema = async (knex) => {
 	const hostTable = (name, extra = () => {}) =>
@@ -139,6 +140,7 @@ export const createSchema = async (knex) => {
 	await addLoadBalancing(knex);
 	await addStreamLoadBalancing(knex);
 	await addRateLimit(knex);
+	await addStreamRateLimit(knex);
 	await knex.schema.createTable("setting", (t) => {
 		t.string("id").primary();
 		t.string("name").notNull().defaultTo("");

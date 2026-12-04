@@ -20,3 +20,7 @@ Chaque serveur a les options **Poids** (un poids plus grand reçoit plus de conn
 Les serveurs sont retirés après des requêtes échouées (échecs max. dans le délai d'échec) et reviennent après le délai d'échec. NPMpro n'envoie aucune vérification d'état.
 
 TCP et UDP fonctionnent de la même façon ; UDP répartit par session client de datagrammes. Le TLS vers l'upstream et le protocole proxy s'appliquent de la même façon à chaque serveur. Les serveurs supplémentaires ne sont pas possibles pour un stream sur `$server_port`, ni quand l'hôte de destination est un nom `cu_` ou contient une variable (`$`) ; passer le port de destination à `$server_port` les supprime avec un avis. Un upstream `cu_` personnalisé reste possible pour les configurations avancées (voir Load balancing dans le wiki).
+
+### Limite de connexions
+
+Activez **Limiter les connexions par IP client** dans l'onglet Avancé pour plafonner le nombre de connexions qu'une IP client peut garder ouvertes vers le flux. Les connexions au-delà de **Connexions max. par IP client** sont fermées. Les connexions TCP et les sessions UDP sont comptées séparément. Un flux voit l'adresse du client qui s'y connecte, jamais `X-Forwarded-For` : derrière un proxy TCP ou un répartiteur de charge, tous les clients partagent une adresse et une limite. **Compter et journaliser seulement** journalise ce qui serait refusé et ne bloque personne. Aucun scénario CrowdSec ne lit ces lignes. Plus dans le wiki : Host options.

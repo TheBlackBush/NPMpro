@@ -1,6 +1,6 @@
 import { global as logger } from "../../logger.js";
 import { withValidPages } from "../landing-pages/backup-rows.js";
-import { RATE_LIMIT_DEFAULTS } from "../rate-limit.js";
+import { RATE_LIMIT_DEFAULTS, STREAM_RATE_LIMIT_DEFAULTS } from "../rate-limit.js";
 import { LB_DEFAULTS } from "../upstream-servers.js";
 import { freeName } from "./references.js";
 import { clientOf, createInserter, key, movedAvatar, SECRET_TYPES, typeData } from "./restore-db.js";
@@ -410,6 +410,7 @@ const mergeTypes = async ({
 				await updateRow(table, hostId, {
 					...(HAS_BALANCING.has(item.type) ? LB_DEFAULTS : {}),
 					...(HAS_RATE_LIMIT.has(item.type) ? RATE_LIMIT_DEFAULTS : {}),
+					...(item.type === "streams" ? STREAM_RATE_LIMIT_DEFAULTS : {}),
 					...row,
 				});
 				if (item.type === "proxy_hosts") {
