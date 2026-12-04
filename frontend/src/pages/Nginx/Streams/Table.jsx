@@ -1,5 +1,6 @@
 import { Disc3 } from "lucide-react";
 import { useMemo } from "react";
+import { RateLimitBadge } from "src/components/RateLimitBadge";
 import { BreakableHost } from "src/components/Table/Formatter/BreakableHost";
 import { HostLabels } from "src/components/Table/Formatter/HostLabels";
 import { ValueWithDateFormatter } from "src/components/Table/Formatter/ValueWithDateFormatter";
@@ -57,6 +58,7 @@ export function useColumns() {
 						<ValueWithDateFormatter
 							value={value.incomingPort}
 							createdOn={value.createdOn}
+							after={<RateLimitBadge host={value} />}
 							below={
 								<HostLabels
 									tags={value.npmproTags}

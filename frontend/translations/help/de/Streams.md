@@ -21,3 +21,7 @@ Jeder Server hat die Optionen **Gewicht** (ein größeres Gewicht erhält mehr V
 Server werden nach fehlgeschlagenen Anfragen (max. Fehlversuche innerhalb des Fail-Timeouts) aus der Verteilung genommen und kehren nach dem Fail-Timeout zurück. NPMpro sendet keine Health-Checks.
 
 TCP und UDP funktionieren gleich; UDP verteilt pro Client-Sitzung von Datagrammen. TLS zum Upstream und das Proxy-Protokoll gelten für jeden Server gleich. Weitere Server sind bei einem Stream auf `$server_port` nicht möglich, ebenso nicht, wenn der Forward-Host ein `cu_`-Name ist oder eine Variable (`$`) enthält; beim Wechsel des Forward-Ports auf `$server_port` werden sie mit einem Hinweis entfernt. Ein eigener `cu_`-Upstream bleibt für fortgeschrittene Setups möglich (siehe Load balancing im Wiki).
+
+### Verbindungslimit
+
+Aktivieren Sie auf dem Tab Erweitert **Verbindungen pro Client-IP begrenzen**, um zu begrenzen, wie viele Verbindungen eine Client-IP gleichzeitig zum Stream offen halten kann. Verbindungen über **Max. Verbindungen pro Client-IP** werden geschlossen. TCP-Verbindungen und UDP-Sitzungen werden getrennt gezählt. Ein Stream sieht die Adresse des Clients, der sich mit ihm verbindet, nie `X-Forwarded-For`: Hinter einem TCP-Proxy oder Load Balancer teilen sich alle Clients eine Adresse und ein Limit. **Nur zählen und protokollieren** protokolliert, was abgelehnt würde, und blockiert niemanden. Kein CrowdSec-Szenario liest diese Zeilen. Mehr im Wiki: Host options.

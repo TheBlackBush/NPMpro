@@ -107,6 +107,7 @@ jobs:
             test/servers-mysql.test.js \
             test/servers-postgres.test.js \
             test/stream-load-balancing-servers.test.js \
+            test/stream-rate-limit-servers.test.js \
             test/traffic-totals-servers.test.js \
             test/user-language-servers.test.js \
             test/webhook-store-mysql.test.js \

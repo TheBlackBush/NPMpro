@@ -39,7 +39,7 @@ The `Satisfy Any` or `Pass Auth to Upstream` only get applied if they are set on
 
 ## Rate limiting
 
-A host can limit how many requests each client IP may send. nginx counts the requests per client address (`limit_req`) and refuses or slows down the ones over the limit. It is set per host, for proxy hosts (and their custom locations), redirection hosts and 404 hosts. Streams follow in a later version. The limit is off for every host until you turn it on. Set it in the Rate limit card on the Advanced tab of the host window (see [In the host window](#in-the-host-window)), or through the API and the MCP tools (the fields below).
+A host can limit how many requests each client IP may send. nginx counts the requests per client address (`limit_req`) and refuses or slows down the ones over the limit. It is set per host, for proxy hosts (and their custom locations), redirection hosts and 404 hosts. Streams have their own connection limit, see [Streams](#streams). The limit is off for every host until you turn it on. Set it in the Rate limit card on the Advanced tab of the host window (see [In the host window](#in-the-host-window)), or through the API and the MCP tools (the fields below).
 
 The client address is the one nginx sees after the trusted proxies are applied. Behind another proxy, load balancer or tunnel set Trusted proxy IPs (Settings, Network) first: otherwise every visitor shares the proxy's address and one limit hits all of them.
 
@@ -159,3 +159,17 @@ Each custom location of a proxy host has a **Rate limit** part, with a **Limit**
   <source media="(prefers-color-scheme: dark)" srcset="images/rate-limit-location-dark.png">
   <img alt="The Rate limit part of a custom location, with the Limit select set to Own limit" src="images/rate-limit-location-light.png" width="720">
 </picture>
+
+### Streams
+
+A stream has its own connection limit, not the request limit above. Set it in the **Connection limit** card on the Advanced tab of the stream. A limit counts the connections one client IP holds open at once, and a connection over the limit is closed (for UDP, the datagrams of a new session are dropped). It is off until you turn it on. Through the API, set `npmpro_rate_limit_enabled`, `npmpro_rate_limit_connections` (1 to 100000, default 10) and `npmpro_rate_limit_dry_run` on the stream.
+
+- **Limit connections per client IP:** the switch that turns the limit on.
+- **Max connections per client IP:** the number of connections one client IP may hold at once. TCP connections and UDP sessions are counted apart, so a client has one count for TCP and another for UDP.
+- **Count and log only:** the dry run. Nothing is closed; connections over the limit are logged as a dry run.
+
+The stream sees the address of the client that connects to it, never `X-Forwarded-For`. Behind a TCP proxy or load balancer all clients share one address and one limit. There is no exclusion list for streams, so every client is counted.
+
+A refused connection is written to the error log as `limiting connections by zone "npmpro_rl_stream_<id>"`, and in dry run as `limiting connections, dry run, by zone "npmpro_rl_stream_<id>"`, with the stream's id in the zone name. No CrowdSec scenario reads the stream's lines, so a client over the limit is not banned. See [CrowdSec](CrowdSec#rate-limiting).
+
+Each limited stream uses 1 MB of shared memory, which holds about 16,000 client addresses. The stream list shows a badge such as **20 conn** for a limited stream, with **dry run** when the dry run is on.

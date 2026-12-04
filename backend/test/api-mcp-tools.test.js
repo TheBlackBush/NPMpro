@@ -434,6 +434,23 @@ it("list_hosts shows the rate limit of a host as a summary, and null without one
 		forwarding_port: 80,
 		tcp_forwarding: true,
 	});
+	const limitedStream = await run(token, "create_stream", {
+		incoming_port: 5398,
+		forwarding_host: "10.0.0.2",
+		forwarding_port: 80,
+		tcp_forwarding: true,
+		npmpro_rate_limit_enabled: true,
+		npmpro_rate_limit_connections: 20,
+	});
+	const dryStream = await run(token, "create_stream", {
+		incoming_port: 5397,
+		forwarding_host: "10.0.0.2",
+		forwarding_port: 80,
+		tcp_forwarding: true,
+		npmpro_rate_limit_enabled: true,
+		npmpro_rate_limit_connections: 20,
+		npmpro_rate_limit_dry_run: true,
+	});
 	// other tests leave hosts behind: pick the ones of this test by id
 	const summary = async (type, id) =>
 		(await run(token, "list_hosts", { type })).items.find((item) => item.id === id).rate_limit;
@@ -441,4 +458,6 @@ it("list_hosts shows the rate limit of a host as a summary, and null without one
 	assert.equal(await summary("redirection", dry.id), "5r/m burst 0 (dry run)");
 	assert.equal(await summary("dead", plain.id), null);
 	assert.equal(await summary("stream", stream.id), null);
+	assert.equal(await summary("stream", limitedStream.id), "20 connections");
+	assert.equal(await summary("stream", dryStream.id), "20 connections (dry run)");
 });

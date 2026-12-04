@@ -92,6 +92,8 @@ const sqlite = async () => {
 		t.integer("owner_user_id").notNull().defaultTo(1);
 		t.string("incoming_port").notNull().defaultTo("");
 		t.string("npmpro_lb_method").notNull().defaultTo("round_robin");
+		t.boolean("npmpro_rate_limit_enabled").notNull().defaultTo(false);
+		t.integer("npmpro_rate_limit_connections").notNull().defaultTo(10);
 	});
 	await knex.schema.createTable("npmpro_stream_server", (t) => {
 		t.increments("id");
@@ -277,6 +279,30 @@ it("restores the extra servers of streams, and a backup from before them leaves 
 	assert.deepEqual(loaded.streams.npmpro_stream_server, []);
 	await replaceTypes({ knex, data: loaded, types: ["streams"], adminUserId: 1, box, now: NOW });
 	assert.equal((await knex("npmpro_stream_server")).length, 0);
+	await knex.destroy();
+});
+
+it("restores the connection limit of streams, and a backup from before it leaves the stream off", async () => {
+	const knex = await sqlite();
+	await knex("stream").insert({
+		id: 1,
+		incoming_port: "5000",
+		npmpro_rate_limit_enabled: true,
+		npmpro_rate_limit_connections: 99,
+	});
+	const stream = (extra = {}) => ({ id: 5, owner_user_id: 1, incoming_port: "5001", ...extra });
+	const limited = {
+		streams: { stream: [stream({ npmpro_rate_limit_enabled: 1, npmpro_rate_limit_connections: 20 })] },
+	};
+	await replaceTypes({ knex, data: limited, types: ["streams"], adminUserId: 1, box, now: NOW });
+	const row = await knex("stream").where({ id: 5 }).first();
+	assert.equal(row.npmpro_rate_limit_enabled, 1);
+	assert.equal(row.npmpro_rate_limit_connections, 20);
+	const older = { streams: { stream: [stream()] } };
+	await replaceTypes({ knex, data: older, types: ["streams"], adminUserId: 1, box, now: NOW });
+	const plain = await knex("stream").where({ id: 5 }).first();
+	assert.equal(plain.npmpro_rate_limit_enabled, 0);
+	assert.equal(plain.npmpro_rate_limit_connections, 10);
 	await knex.destroy();
 });
 

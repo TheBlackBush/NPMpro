@@ -14,6 +14,8 @@ class Stream extends HostModel {
 		"npmpro_mtls_verify_client_optional",
 		"npmpro_lb_backup",
 		"npmpro_lb_down",
+		"npmpro_rate_limit_enabled",
+		"npmpro_rate_limit_dry_run",
 	];
 
 	static droppedColumns = ["is_deleted", "meta"];

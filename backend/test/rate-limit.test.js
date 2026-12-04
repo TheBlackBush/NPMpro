@@ -10,8 +10,11 @@ import {
 	rateLimitProblem,
 	rateLimitSummary,
 	renderRateLimit,
+	renderStreamRateLimit,
 } from "../lib/rate-limit.js";
 
+const BAD_CONNECTIONS = /connections not 1 to 100000/u;
+const BAD_STREAM_ID = /stream id is not a positive integer/u;
 const NO_TYPE = /No rate limit for host type stream/u;
 const ZONE_HOST = /npmpro_rl_proxy_5/u;
 const ZONE_LOC = /npmpro_rl_proxy_5_loc_0/u;
@@ -474,5 +477,69 @@ describe("fix round 1", () => {
 			npmpro_rate_limit_burst: 1.5,
 		};
 		assert.deepEqual(rateLimitProblem(on({ locations: [location] })).values, { path: "/x", max: 0 });
+	});
+});
+
+describe("renderStreamRateLimit", () => {
+	const stream = (extra = {}) => ({ id: 4, npmpro_rate_limit_enabled: true, ...extra });
+
+	it("renders nothing while off", () => {
+		assert.deepEqual(renderStreamRateLimit({ id: 4 }), { zones: "", place: null });
+		assert.deepEqual(renderStreamRateLimit({ id: 0, npmpro_rate_limit_enabled: false }), {
+			zones: "",
+			place: null,
+		});
+	});
+
+	it("renders the zone with the protocol in the key and the default count", () => {
+		assert.deepEqual(renderStreamRateLimit(stream()), {
+			zones: "# connection limit (Advanced tab)\nlimit_conn_zone $protocol$binary_remote_addr zone=npmpro_rl_stream_4:1m;\n",
+			place: { zone: "npmpro_rl_stream_4", connections: 10, dry_run: false },
+		});
+	});
+
+	it("takes the count and the dry run, also as a stored row holds them", () => {
+		assert.deepEqual(
+			renderStreamRateLimit(stream({ npmpro_rate_limit_connections: 20, npmpro_rate_limit_dry_run: true })).place,
+			{
+				zone: "npmpro_rl_stream_4",
+				connections: 20,
+				dry_run: true,
+			},
+		);
+		assert.equal(
+			renderStreamRateLimit({ id: 4, npmpro_rate_limit_enabled: 1, npmpro_rate_limit_connections: "20" }).place
+				.connections,
+			20,
+		);
+	});
+
+	it("refuses a bad count and a bad id", () => {
+		for (const connections of [0, 100001, 1.5, "x", -1]) {
+			assert.throws(
+				() => renderStreamRateLimit(stream({ npmpro_rate_limit_connections: connections })),
+				BAD_CONNECTIONS,
+			);
+		}
+		for (const id of [0, -1, 1.5, "4", undefined]) {
+			assert.throws(() => renderStreamRateLimit(stream({ id })), BAD_STREAM_ID);
+		}
+	});
+
+	it("summarizes a stream", () => {
+		assert.equal(
+			rateLimitSummary({ npmpro_rate_limit_enabled: true, npmpro_rate_limit_connections: 20 }),
+			"20 connections",
+		);
+		assert.equal(
+			rateLimitSummary({
+				npmpro_rate_limit_enabled: true,
+				npmpro_rate_limit_connections: 20,
+				npmpro_rate_limit_dry_run: true,
+			}),
+			"20 connections (dry run)",
+		);
+		assert.equal(rateLimitSummary({ npmpro_rate_limit_enabled: false, npmpro_rate_limit_connections: 20 }), null);
+		assert.equal(Object.hasOwn(RATE_LIMIT_TYPES, "stream"), false);
 	});
 });
