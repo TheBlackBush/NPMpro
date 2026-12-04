@@ -234,6 +234,8 @@ The mail server is an outbound connection, so it goes through the same check as 
 
 The mail password is encrypted in the database. It is never returned by the API or shown in the UI (the form shows only that one is set), and it goes into a backup only with secrets, where the whole file is encrypted. Saving the mail server settings needs a signed-in session, so an API token cannot change where mail goes.
 
+**Session only settings.** An [API token](API-tokens-and-MCP) cannot save the CrowdSec settings, run the CrowdSec connection test, save the GeoIP settings, change the ACME server, the Dynamic DNS IP services and resolver or the nginx resolver addresses, or restore or merge the CrowdSec and Monitoring parts of a backup. Each of them sends a stored key or an account to an address the request names, so a token that could would send the key to a server of its own. A token reads settings without email addresses, names and account ids (`null`, listed in `token_hidden`), and the backend log hides the value of every secret variable of 8 or more characters.
+
 ## Webhooks
 
 Webhooks (see [Notifications](Notifications#webhooks)) make NPMpro send requests to addresses an administrator chooses, so they are guarded like the mail server and more:

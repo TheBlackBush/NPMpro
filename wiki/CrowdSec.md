@@ -391,6 +391,8 @@ AppSec authenticates with the API key, not with the TLS client certificate. With
 
 ### Environment variables
 
+Saving Settings, CrowdSec and its connection test need a signed-in session: an [API token](API-tokens-and-MCP) is refused, because they send the stored API key to the URL they name.
+
 These variables win over Settings, CrowdSec and lock their field there: `CROWDSEC_ENABLED` (`true` or `false`), `CROWDSEC_LAPI_URL`, `CROWDSEC_API_KEY`, `CROWDSEC_APPSEC_URL`. A value NPMpro cannot use (not `true`/`false`, not an http or https URL) is ignored and named in the startup log. A variable set to an empty value counts as unset: `CROWDSEC_APPSEC_URL=""` does not lock AppSec off, and the field stays editable. The other settings have no variable. `CROWDSEC_API_KEY_FILE` reads the API key from a file instead, see [Secrets from files](Configuration#secrets-from-files). See [Configuration](Configuration).
 
 ### If the bouncer file is broken
