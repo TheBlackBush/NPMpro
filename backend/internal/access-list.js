@@ -481,7 +481,7 @@ const internalAccessList = {
 	 */
 	writeData: async (htpasswdFile, items) => {
 		const validItems = (items ?? []).filter((item) => item.username?.length > 0 && item.password?.length > 0);
-		for (const item of validItems) logger.info(`Adding: ${item.username}`);
+		logger.info(`Adding ${validItems.length} user(s) to the access file`);
 		await writeSecretFile(htpasswdFile, validItems.map((item) => `${item.username}:${item.password}\n`).join(""), {
 			workerReadable: true,
 		});
