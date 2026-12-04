@@ -62,6 +62,7 @@ const make = async ({
 	source,
 	sourceKnex,
 	env = false,
+	connection,
 	busy = false,
 	failPause = false,
 	failBackup = false,
@@ -93,7 +94,7 @@ const make = async ({
 		knex: sourceKnex ?? source.knex,
 		current: () => ({
 			source: env ? "env" : "default",
-			connection: { engine: "sqlite", file: source.file },
+			connection: connection ?? { engine: "sqlite", file: source.file },
 			moved_at: null,
 			moved_from: null,
 		}),
@@ -574,6 +575,32 @@ it("reports the database in use without secrets", async () => {
 	}
 });
 
+it("reports a server database from the environment without its user, only whether one is set", async () => {
+	const source = await seededSqlite();
+	const ctx = await make({
+		source,
+		env: true,
+		connection: { engine: "postgres", host: "db", port: 5432, name: "npmpro", user: "secret-user", password: "pw" },
+	});
+	try {
+		const status = await ctx.service.status(access);
+		assert.equal(status.source, "env");
+		assert.equal(status.host, "db");
+		assert.equal(Object.hasOwn(status, "user"), false);
+		assert.equal(status.user_set, true);
+		assert.equal(JSON.stringify(status).includes("secret-user"), false);
+		const sqlite = await make({ source });
+		try {
+			assert.equal(Object.hasOwn(await sqlite.service.status(access), "user_set"), false);
+		} finally {
+			await sqlite.target.cleanup();
+		}
+	} finally {
+		await source.cleanup();
+		await ctx.target.cleanup();
+	}
+});
+
 it("moves SQLite to Postgres with a sealed password", { skip: pgSkip, timeout: 180_000 }, async () => {
 	const source = await seededSqlite();
 	const lines = [];
@@ -591,6 +618,8 @@ it("moves SQLite to Postgres with a sealed password", { skip: pgSkip, timeout: 1
 		const { move } = ctx.service.progress(access);
 		assert.equal(move.state, "restarting", JSON.stringify(move.error));
 		assert.equal(leaksPassword(move), false);
+		assert.equal(Object.hasOwn(move.target, "user"), false);
+		assert.equal(move.target.user_set, true);
 		assert.equal(leaksPassword(await ctx.service.status(access)), false);
 		assert.ok(lines.length > 0);
 		assert.equal(hideNames(lines.join("\n")).includes(pgConnection.password), false);

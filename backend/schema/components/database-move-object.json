@@ -86,9 +86,9 @@
 					"type": "string",
 					"description": "The target database name."
 				},
-				"user": {
-					"type": "string",
-					"description": "The target database user."
+				"user_set": {
+					"type": "boolean",
+					"description": "Whether a database user is configured; the name is never returned."
 				},
 				"ssl": {
 					"type": "object",
@@ -178,7 +178,7 @@
 			"host": "db.lan",
 			"port": 5432,
 			"name": "npmpro",
-			"user": "npmpro",
+			"user_set": true,
 			"ssl": {
 				"enabled": false
 			}
