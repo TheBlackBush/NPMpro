@@ -25,8 +25,11 @@
 			"example": "https://acme-v02.api.letsencrypt.org/directory"
 		},
 		"email": {
-			"type": "string",
-			"description": "The contact email, empty when none or not recorded",
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "The contact email, empty when none or not recorded. null for API tokens",
 			"example": "ops@example.com"
 		},
 		"eab_kid_set": {

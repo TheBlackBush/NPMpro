@@ -4,6 +4,7 @@ import { getGeoipConfig, getMonitoringConfig } from "../lib/monitoring-config.js
 import { getOidcConfig } from "../lib/oidc-config.js";
 import { getRuntimeConfig } from "../lib/runtime-config.js";
 import { RUNTIME_GROUPS } from "../lib/runtime-rules.js";
+import { forReaderEnvironment } from "../lib/token-filter.js";
 import { lockedKeys as acmeLockedKeys } from "./acme-account.js";
 import { getEmailConfig, getNotificationsConfig } from "./mail-setting.js";
 
@@ -35,7 +36,7 @@ const internalEnvironment = {
 				crowdsec: (await getCrowdsecConfig()).locked,
 			}),
 		);
-		return environmentInfo(process.env, locked);
+		return forReaderEnvironment(access, environmentInfo(process.env, locked));
 	},
 };
 

@@ -502,6 +502,26 @@ const lockOf = (name) => envEntry(name)?.locks;
 const sealedValues = () => STORED_VALUES.filter((entry) => entry.sealed === true);
 const tokenHiddenKeys = (store) =>
 	STORED_VALUES.filter((entry) => entry.store === store && isTokenHidden(entry)).map((entry) => entry.key);
+// The answers an API token reads with the token hidden values set to null (lib/token-filter.js). Each is the store of
+// the values and the places of the store's keys in the answer; the paths are derived from the stored entries, so a
+// value the registry marks token hidden cannot be left out.
+const ANSWER_SHAPES = Object.freeze({
+	"settings/oidc": { store: "setting:oidc", prefixes: [""] },
+	"settings/email": { store: "setting:email", prefixes: [""] },
+	"settings/notifications": { store: "setting:notifications", prefixes: [""] },
+	"settings/geoip": { store: "setting:geoip", prefixes: [""] },
+	"settings/acme": { store: "npmpro_acme_account", prefixes: ["", "account.", "accounts[]."] },
+	"settings-row:oidc": { store: "setting:oidc", prefixes: ["meta."] },
+	"settings-row:geoip": { store: "setting:geoip", prefixes: ["meta."] },
+});
+const TOKEN_ANSWERS = Object.freeze(
+	Object.fromEntries(
+		Object.entries(ANSWER_SHAPES).map(([id, { store, prefixes }]) => [
+			id,
+			Object.freeze(prefixes.flatMap((prefix) => tokenHiddenKeys(store).map((key) => `${prefix}${key}`))),
+		]),
+	),
+);
 const sessionOnlyEntry = (routeId) => SESSION_ONLY.find((entry) => entry.route === routeId);
 
 export {
@@ -518,5 +538,6 @@ export {
 	sealedValues,
 	secretEnvNames,
 	sessionOnlyEntry,
+	TOKEN_ANSWERS,
 	tokenHiddenKeys,
 };
