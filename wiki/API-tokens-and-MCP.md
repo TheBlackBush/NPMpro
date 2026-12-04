@@ -17,12 +17,15 @@ works whether password login is off, OIDC is the only sign-in, or the user has M
   off), test them or change the OIDC button icon, and no token can save the forward authentication settings. A token
   is also refused by the nginx checks of the admin pages (`/api/auth`, `/api/auth/admin`), and cannot restore or merge
   the OIDC or runtime settings of a backup.
-- **Session only writes.** A token cannot save the places the stored keys are sent to, because a token that could would
-  send a stored key to a server of its own: Settings, CrowdSec (and its connection test, which sends the stored key to
-  a URL in the request), Settings, GeoIP (the account id and the stored license key travel together), the ACME server
-  of Settings, ACME (a token may save other ACME fields while the server stays the instance server), and in the
-  runtime settings the Dynamic DNS IP services (`ipv4_services`, `ipv6_services`) and resolver and the nginx resolver
-  addresses. A repeated value, one equal to the stored one, is accepted. Such a refused write answers 403.
+- **Session only writes.** A token cannot save settings that redirect something to an address it could choose. Two
+  send a stored secret: Settings, CrowdSec (the LAPI and AppSec URLs receive the stored key, and the connection test
+  sends the stored key to a URL in the request) and Settings, GeoIP (the account id and the stored license key travel
+  together). The others redirect traffic that is not a stored key: the ACME server receives the account and every new
+  certificate request, the Dynamic DNS IP services (`ipv4_services`, `ipv6_services`) and resolver and the nginx
+  resolver addresses decide where lookups go, and the forward authentication settings decide who signs in. A token
+  may still save other ACME fields and the other Dynamic DNS and nginx fields. A token is refused when its body
+  changes the ACME server away from the instance server in use, or one of the marked runtime keys away from the value
+  in use; a body that repeats the value in use is accepted. Such a refused write answers 403.
   Restoring or merging the backup types `settings_crowdsec` and `settings_monitoring` is refused for the same reason
   (they moved the URL or the account while the stored key stayed), next to the users, OIDC, notifications, runtime
   and webhooks parts.
@@ -49,9 +52,9 @@ Secrets are never returned to anyone.
   values are `null` and `token_hidden` lists the names that were present. The dedicated answers always carry
   `token_hidden` (an empty list when nothing was present). `GET /api/settings` returns every row, and only a row that
   had a hidden field carries `token_hidden`. A session gets every value and no `token_hidden`.
-- **Environment page.** A variable that holds an email address or an id (for example `INITIAL_ADMIN_EMAIL` and
-  `ACME_EMAIL`) is returned as set or not set only, and the answer lists the names in `token_hidden`.
-- **Database.** For everyone, the Database page and the database API return no database user, only `user_set`.
+- **Environment page.** A variable that holds an email address or an id (on this page that is
+  `INITIAL_ADMIN_EMAIL`) is returned as set or not set only, and the answer lists the names in `token_hidden`.
+- **Database.** For everyone, the Database page and the database API return no database user, only `user_set` (a SQLite connection has neither).
 - **Audit log.** In `meta`, every key named `email`, `name`, `nickname`, `client_id`, `username`, `from_address`,
   `from_name`, `reply_to`, `alerts_addresses`, `account_id` or `identity` is `null` at any depth. So the names of access
   lists or webhooks in the meta are `null` for a token too. The expanded user of an entry keeps its id and has `email`,
