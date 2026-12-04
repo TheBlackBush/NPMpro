@@ -62,25 +62,45 @@ describe("logger", () => {
 	const script = `import { global } from ${JSON.stringify(LOGGER)};
 import { backendRing } from ${JSON.stringify(fileURLToPath(new URL("../lib/logs/backend-ring.js", import.meta.url)))};
 global.error("x", new Error("bad fake-smtp-password-123"));
+global.info("a %s b", "c");
 const odd = process.env.ODD;
 if (odd) { global.warn("s", odd, { a: odd }, [odd], JSON.stringify({ a: odd })); }
-console.log("RING " + JSON.stringify(backendRing.ring()));`;
+console.log("RING " + JSON.stringify(backendRing.ring().last(50).map((entry) => entry.raw)));`;
+	// what the process printed before the ring dump, and the ring lines it dumped
+	const split = (stdout) => {
+		const at = stdout.lastIndexOf("RING ");
+		return { printed: stdout.slice(0, at), ring: JSON.parse(stdout.slice(at + 5)).join("\n") };
+	};
 
 	it("hides a secret variable value in the printed line and in the ring", () => {
-		const result = run({ SMTP_PASSWORD: "fake-smtp-password-123" }, script);
-		assert.ok(!result.stdout.includes("fake-smtp-password-123"), result.stdout);
-		assert.ok(result.stdout.includes("[hidden]"));
+		const { printed, ring } = split(run({ SMTP_PASSWORD: "fake-smtp-password-123" }, script).stdout);
+		for (const text of [printed, ring]) {
+			assert.ok(!text.includes("fake-smtp-password-123"), text);
+			assert.ok(text.includes("Error: bad [hidden]"), text);
+		}
 	});
 
 	it("hides a value with quotes and a backslash in every form, printed and in the ring", () => {
-		const result = run({ SMTP_PASSWORD: `pa'ss\\word"12345`, ODD: `pa'ss\\word"12345` }, script);
-		assert.ok(!result.stdout.includes("12345"), result.stdout);
-		assert.ok(result.stdout.includes("[hidden]"));
+		const { printed, ring } = split(
+			run({ SMTP_PASSWORD: `pa'ss\\word"12345`, ODD: `pa'ss\\word"12345` }, script).stdout,
+		);
+		for (const text of [printed, ring]) {
+			assert.ok(!text.includes("12345"), text);
+			assert.ok(text.includes("[hidden]"), text);
+		}
 	});
 
 	it("keeps the plain path when no secret value is set", () => {
-		const result = run({}, script);
-		assert.ok(result.stdout.includes("fake-smtp-password-123"));
+		const { printed, ring } = split(run({}, script).stdout);
+		assert.ok(printed.includes("fake-smtp-password-123"));
+		assert.ok(ring.includes("fake-smtp-password-123"));
+	});
+
+	it("prints the first argument literally, with and without a secret value set", () => {
+		for (const env of [{}, { SMTP_PASSWORD: "fake-smtp-password-123" }]) {
+			const { printed } = split(run(env, script).stdout);
+			assert.match(printed, /\[Global {8}\] › info {6}a %s b c\n/u, printed);
+		}
 	});
 });
 
