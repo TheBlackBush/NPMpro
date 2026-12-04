@@ -23,6 +23,9 @@ const SECRET_KEYS = [
 	"privateKey",
 	"secret_key",
 	"secretKey",
+	// sealed names of lib/value-registry.js that no rule above reaches (checked by test/logs-scrub.test.js)
+	"eab_kid",
+	"passphrase",
 ];
 
 const LOWER = /[a-z]/u;

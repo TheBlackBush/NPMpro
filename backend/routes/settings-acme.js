@@ -2,7 +2,7 @@ import express from "express";
 import internalAcmeAccount from "../internal/acme-account.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
 import pathId from "../lib/express/path-id.js";
-import sessionOnly from "../lib/express/session-only.js";
+import { sessionOnlyFor } from "../lib/express/session-only.js";
 import apiValidator from "../lib/validator/api.js";
 import validator from "../lib/validator/index.js";
 import { getCompiledSchema, getQuerySchema, getValidationSchema } from "../schema/index.js";
@@ -48,7 +48,7 @@ router
 router
 	.route("/replace")
 	.all(jwtdecode())
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /settings/acme/replace"))
 	.post(async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/settings/acme/replace", "post"), req.body);
 		res.status(200).send(await internalAcmeAccount.replaceAccount(res.locals.access, payload));
@@ -78,7 +78,7 @@ router
 			await internalAcmeAccount.updateAccount(res.locals.access, Number(req.params.account_id), payload),
 		);
 	})
-	.delete(sessionOnly(), async (req, res) => {
+	.delete(sessionOnlyFor("DELETE /settings/acme/accounts/:account_id"), async (req, res) => {
 		res.status(200).send(await internalAcmeAccount.removeAccount(res.locals.access, Number(req.params.account_id)));
 	});
 

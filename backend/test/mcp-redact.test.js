@@ -1,6 +1,37 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { redact, SECRET_KEYS } from "../lib/mcp/redact.js";
+import { sealedValues } from "../lib/value-registry.js";
+
+const TODAYS_KEYS = [
+	"password",
+	"secret",
+	"secret_hash",
+	"token",
+	"values",
+	"certificate_key",
+	"private_key",
+	"client_secret",
+	"api_key",
+	"license_key",
+	"captcha_secret_key",
+	"passphrase",
+	"dns_provider_credentials",
+	"npmpro_dns_provider_credentials",
+];
+
+it("hides every sealed value's mcpKey and keeps the keys it hid before", () => {
+	const keys = sealedValues()
+		.map((entry) => entry.mcpKey)
+		.filter((key) => key !== null);
+	assert.deepEqual(
+		keys.filter((key) => !SECRET_KEYS.has(key)),
+		[],
+	);
+	for (const key of ["visitor_key", "eab_kid", "eab_hmac_key", "previous_secret"])
+		assert.ok(SECRET_KEYS.has(key), key);
+	for (const key of TODAYS_KEYS) assert.ok(SECRET_KEYS.has(key), key);
+});
 
 it("removes every secret key at any depth and keeps the rest", () => {
 	const secrets = Object.fromEntries([...SECRET_KEYS].map((key) => [key, "x"]));

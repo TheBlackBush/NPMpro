@@ -11,7 +11,7 @@ import errs from "../lib/error.js";
 import { createAuthLimiter } from "../lib/express/auth-limiter.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
 import pathId from "../lib/express/path-id.js";
-import sessionOnly from "../lib/express/session-only.js";
+import { sessionOnlyFor } from "../lib/express/session-only.js";
 import userIdFromMe from "../lib/express/user-id-from-me.js";
 import { addMonitoringFlag, createMonitoringAvailable } from "../lib/monitoring-available.js";
 import { getMonitoringConfig } from "../lib/monitoring-config.js";
@@ -200,7 +200,7 @@ router
 	.route("/:user_id/auth")
 	.all(jwtdecode())
 	.all(userIdFromMe)
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/:user_id/auth"))
 
 	/** PUT /api/users/123/auth */
 	.put(async (req, res) => {
@@ -227,7 +227,7 @@ router
 	.route("/:user_id/invite")
 	.all(jwtdecode())
 	.all(userIdFromMe)
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/:user_id/invite"))
 
 	/** POST /api/users/123/invite: a new invitation mail; the new link replaces the old one */
 	.post(async (req, res) => {
@@ -258,7 +258,7 @@ router
 	.route("/:user_id/mfa")
 	.all(jwtdecode())
 	.all(userIdFromMe)
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/:user_id/mfa"))
 
 	/** GET /api/users/123/mfa */
 	.get(async (req, res) => {
@@ -283,7 +283,7 @@ router
 	.route("/:user_id/mfa/totp")
 	.all(jwtdecode())
 	.all(userIdFromMe)
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/:user_id/mfa/totp"))
 
 	/** POST /api/users/123/mfa/totp */
 	.post(async (req, res) => {
@@ -298,7 +298,7 @@ router
 	.route("/:user_id/mfa/totp/enable")
 	.all(jwtdecode())
 	.all(userIdFromMe)
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/:user_id/mfa/totp/enable"))
 
 	/** POST /api/users/123/mfa/totp/enable */
 	.post(async (req, res) => {
@@ -319,7 +319,7 @@ router
 	.route("/:user_id/mfa/totp/disable")
 	.all(jwtdecode())
 	.all(userIdFromMe)
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/:user_id/mfa/totp/disable"))
 
 	/** POST /api/users/123/mfa/totp/disable */
 	.post(async (req, res) => {
@@ -335,7 +335,7 @@ router
 	.route("/:user_id/mfa/backup-codes")
 	.all(jwtdecode())
 	.all(userIdFromMe)
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/:user_id/mfa/backup-codes"))
 
 	/** POST /api/users/123/mfa/backup-codes */
 	.post(async (req, res) => {
@@ -356,7 +356,7 @@ router
 	.route("/:user_id/sessions")
 	.all(jwtdecode())
 	.all(userIdFromMe)
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/:user_id/sessions"))
 
 	/**
 	 * DELETE /api/users/123/sessions
@@ -387,7 +387,7 @@ router
 	.route("/:user_id/oidc")
 	.all(jwtdecode())
 	.all(userIdFromMe)
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/:user_id/oidc"))
 
 	/**
 	 * DELETE /api/users/123/oidc
@@ -405,7 +405,7 @@ router
 router
 	.route("/me/language")
 	.all(jwtdecode())
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/me/language"))
 
 	/** PUT /api/users/me/language */
 	.put(async (req, res) => {
@@ -421,7 +421,7 @@ router
 	.route("/:user_id/avatar")
 	.all(jwtdecode())
 	.all(userIdFromMe)
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/:user_id/avatar"))
 
 	/** POST /api/users/123/avatar */
 	.post(
@@ -449,7 +449,7 @@ router
 	.route("/:user_id/api-tokens")
 	.all(jwtdecode())
 	.all(userIdFromMe)
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/:user_id/api-tokens"))
 
 	/** GET /api/users/me/api-tokens */
 	.get(async (req, res) => {
@@ -471,7 +471,7 @@ router
 	.route("/:user_id/api-tokens/:token_id")
 	.all(jwtdecode())
 	.all(userIdFromMe)
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /users/:user_id/api-tokens/:token_id"))
 
 	/** DELETE /api/users/me/api-tokens/123 */
 	.delete(async (req, res) => {

@@ -284,3 +284,33 @@ it("answers 401 without a session and 403 for a user who is not an administrator
 	assert.equal((await stored()).value, "congratulations");
 	assert.equal(await fileExists(api, DEFAULT_CONF), true);
 });
+
+it("lists the oidc row without its secret and with client_secret_set, as before", async () => {
+	await api.db("setting").where({ id: "oidc" }).delete();
+	await api.db("setting").insert({
+		id: "oidc",
+		name: "oidc",
+		description: "zz oidc",
+		value: "x",
+		meta: JSON.stringify({ client_id: "cid", client_secret: "enc:abc" }),
+	});
+	const all = await admin.get("/settings");
+	const row = all.body.find((entry) => entry.id === "oidc");
+	assert.deepEqual(row.meta, { client_id: "cid", client_secret_set: true });
+	assert.equal(JSON.stringify(all.body).includes("enc:abc"), false);
+});
+
+it("lists the geoip row without its license key and with license_key_set", async () => {
+	await api.db("setting").where({ id: "geoip" }).delete();
+	await api.db("setting").insert({
+		id: "geoip",
+		name: "geoip",
+		description: "zz geoip",
+		value: "x",
+		meta: JSON.stringify({ account_id: "1234", license_key: "enc:geo" }),
+	});
+	const all = await admin.get("/settings");
+	const row = all.body.find((entry) => entry.id === "geoip");
+	assert.deepEqual(row.meta, { account_id: "1234", license_key_set: true });
+	assert.equal(JSON.stringify(all.body).includes("enc:geo"), false);
+});

@@ -3,7 +3,7 @@ import multer from "multer";
 import internalOidcSetting from "../internal/oidc-setting.js";
 import errs from "../lib/error.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
-import sessionOnly from "../lib/express/session-only.js";
+import { sessionOnlyFor } from "../lib/express/session-only.js";
 import { ICON_MAX_BYTES } from "../lib/oidc-icon.js";
 import apiValidator from "../lib/validator/api.js";
 import { getValidationSchema } from "../schema/index.js";
@@ -31,7 +31,7 @@ router
 	})
 
 	/** PUT /api/settings/oidc: it decides who can sign in, so an API token is refused */
-	.put(sessionOnly(), async (req, res) => {
+	.put(sessionOnlyFor("PUT /settings/oidc"), async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/settings/oidc", "put"), req.body);
 		res.status(200).send(await internalOidcSetting.update(res.locals.access, payload));
 	});
@@ -42,7 +42,7 @@ router
 router
 	.route("/test")
 	.all(jwtdecode())
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /settings/oidc/test"))
 
 	/** POST /api/settings/oidc/test */
 	.post(async (req, res) => {
@@ -82,7 +82,7 @@ const uploadIcon = (req, res, next) => {
 router
 	.route("/icon")
 	.all(jwtdecode())
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /settings/oidc/icon"))
 	.all(requireAdmin)
 
 	/**
@@ -109,7 +109,7 @@ router
 router
 	.route("/icon/url")
 	.all(jwtdecode())
-	.all(sessionOnly())
+	.all(sessionOnlyFor("ALL /settings/oidc/icon/url"))
 	.all(requireAdmin)
 
 	/** POST /api/settings/oidc/icon/url */

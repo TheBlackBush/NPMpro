@@ -1,20 +1,33 @@
 import { writeFile } from "node:fs/promises";
 import { applyDefaultSite, assertDefaultSiteMeta } from "../lib/default-site.js";
 import errs from "../lib/error.js";
-import { sanitizeGeoipMeta } from "../lib/monitoring-rules.js";
 import { rooted } from "../lib/paths.js";
 import { DEDICATED_IDS, HIDDEN_IDS, isDedicatedSettingId } from "../lib/setting-ids.js";
+import { sealedValues } from "../lib/value-registry.js";
 import settingModel from "../models/setting.js";
 import internalAuditLog from "./audit-log.js";
 import internalNginx from "./nginx.js";
-import { sanitizeOidcRow } from "./oidc-setting-rules.js";
 import { runtimeExclusive } from "./runtime-queue.js";
 
-// The oidc and geoip rows hold encrypted secrets, which no API returns
+// A row of a setting that holds sealed values never leaves with them: the registry names the meta keys, and each
+// is replaced by `<key>_set`
+const SEALED_META_KEYS = sealedValues()
+	.filter((entry) => entry.store.startsWith("setting:") && entry.metaKey)
+	.reduce(
+		(byId, entry) => byId.set(entry.rowFilter.id, [...(byId.get(entry.rowFilter.id) ?? []), entry.metaKey]),
+		new Map(),
+	);
+
 const sanitizeRow = (row) => {
-	if (row?.id === "oidc") return { ...row, meta: sanitizeOidcRow(row.meta) };
-	if (row?.id === "geoip") return { ...row, meta: sanitizeGeoipMeta(row.meta) };
-	return row;
+	const keys = SEALED_META_KEYS.get(row?.id);
+	if (!keys) return row;
+	const meta = { ...row.meta };
+	for (const key of keys) {
+		const value = meta[key];
+		delete meta[key];
+		meta[`${key}_set`] = Boolean(value);
+	}
+	return { ...row, meta };
 };
 
 const internalSetting = {
