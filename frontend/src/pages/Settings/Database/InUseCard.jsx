@@ -71,7 +71,7 @@ function InUseCard({ data }) {
 						{data.name}
 					</Item>
 					<Item id="user" titleId="settings.database.user">
-						{data.user}
+						{data.userSet ? <T id="settings.database.user-set" /> : null}
 					</Item>
 				</>
 			)}

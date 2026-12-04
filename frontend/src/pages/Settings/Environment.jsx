@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "s
 import { useEnvironment } from "src/hooks";
 import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
+import { environmentCell } from "src/modules/EnvironmentItems";
 import { PHONE_HIDDEN_CELL, titleClass } from "src/modules/MobileColumns";
 import { hasLockReason, LockedBadge, LockReason } from "./Authentication/LockedBadge";
 import { SettingsCard } from "./SettingsCard";
@@ -230,24 +231,29 @@ function LockedSettings({ locked }) {
 }
 
 function Value({ item }) {
-	if (item.secret) {
+	const cell = environmentCell(item);
+	const note = cell.firstStartOnly ? (
+		<span className="block text-xs text-muted-foreground">
+			<T id="settings.environment.first-start-only" />
+		</span>
+	) : null;
+	if (cell.kind === "value") {
 		return (
-			<span className="text-muted-foreground">
-				<T id={item.set ? "settings.environment.secret.set" : "settings.environment.secret.unset"} />
-			</span>
-		);
-	}
-	if (item.value === "") {
-		return (
-			<span className="text-muted-foreground">
-				<T id="settings.environment.empty" />
-			</span>
+			<>
+				<code className={cn("font-mono text-xs", cell.value.length > 24 ? "break-all" : "whitespace-nowrap")}>
+					{cell.value}
+				</code>
+				{note}
+			</>
 		);
 	}
 	return (
-		<code className={cn("font-mono text-xs", item.value.length > 24 ? "break-all" : "whitespace-nowrap")}>
-			{item.value}
-		</code>
+		<>
+			<span className="text-muted-foreground">
+				<T id={cell.textId} />
+			</span>
+			{note}
+		</>
 	);
 }
 
