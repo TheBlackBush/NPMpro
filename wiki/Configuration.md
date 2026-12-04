@@ -90,9 +90,11 @@ Changes that need an nginx reload are tested with `nginx -t` first: if the test 
 
 Every setting and variable belongs to one of three classes. The class decides where its value is shown, where it is stored and what a backup keeps.
 
-- **Secret** (passwords, keys, tokens): never shown. The page and the API only say that it is set. When it is saved in the UI it is sealed with the instance key, and it is never copied from the environment into the database. One exception: the CrowdSec API key is also written to `crowdsec.conf` (mode 600), because the bouncer reads it there. Secrets are hidden in logs and are only in a backup that includes secrets.
-- **Personal** (email addresses and names of people): shown to signed-in administrators and kept out of log lines. It is present in every backup. From the next release it is not returned to API tokens.
-- **Plain** (everything else): shown, and copied only where it is needed, for example the ACME email and the values used on the first start.
+- **Secret** (passwords, keys, tokens): never shown. The page and the API only say that it is set. When it is saved in the UI it is sealed with the instance key, and it is never copied from the environment into the database (the first-start admin password is stored only as a hash). One exception: the CrowdSec API key is also written to `crowdsec.conf` (mode 600), because the bouncer reads it there. Log lines hide secrets by their key names (`password=...`, `"api_key": ...`), and from the next release also by their value. Secrets are only in a backup that includes secrets.
+- **Personal** (email addresses and names of people): shown to signed-in administrators. It is present in every backup. Some log lines still name an email address (the first admin created on the first start, a user created by an OIDC sign-in). From the next release personal values are kept out of log lines and are not returned to API tokens.
+- **Plain** (everything else): shown.
+
+A few values are copied from the environment, each only where it is needed: `ACME_EMAIL` (personal) becomes the email of the instance ACME account, and on the first start `INITIAL_ADMIN_EMAIL` (personal) and `INITIAL_ADMIN_PASSWORD` (secret, stored as a hash) create the first admin and `INITIAL_DEFAULT_PAGE` (plain) sets the default site.
 
 Credential ids (the SMTP username, the OIDC client id, the GeoIP account id and the database users) are plain values, but API tokens treat them like personal values from the next release.
 
