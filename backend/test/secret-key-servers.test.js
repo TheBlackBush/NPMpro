@@ -215,7 +215,7 @@ for (const [name, label] of [
 
 		it("forgets what the new key cannot open and audits counts", async () => {
 			const earlier = await listSealed(ctx.knex);
-			// a value sealed with another key: the first webhook text
+			// the email password, sealed with another key
 			const other = createSecretBox({ forEncrypt: () => keyB, current: () => keyB });
 			await ctx
 				.knex("setting")
