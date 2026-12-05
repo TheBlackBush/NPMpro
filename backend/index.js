@@ -14,18 +14,11 @@ import { createBackupScheduler } from "./lib/backup/scheduler.js";
 import { startupRetryLog } from "./lib/config.js";
 import { defaultInstanceKey } from "./lib/instance-key.js";
 import { checkInstanceKey } from "./lib/instance-key-check.js";
-import { createSecretBox } from "./lib/secret-box.js";
 import { workerGid } from "./lib/secret-file.js";
+import { openWith, sampleSealed } from "./lib/secret-key/sealed-values.js";
 import { global as logger } from "./logger.js";
 import { migrateUp } from "./migrate.js";
 import { prepareApp } from "./startup.js";
-
-// A walker that samples nothing, until the sealed value walker of the instance key replaces it; with an empty sample the
-// check relies on the check file and database.json.
-const sealedWalker = {
-	sampleSealed: () => Promise.resolve([]),
-	openWith: (key, text) => createSecretBox({ forEncrypt: () => key, current: () => key }).decrypt(text),
-};
 
 // the backup scheduler is created once, a startup retry calls appStart again
 let backupScheduler = null;
@@ -44,7 +37,7 @@ async function appStart() {
 		await checkInstanceKey({
 			knex: db(),
 			instanceKey: defaultInstanceKey,
-			walker: sealedWalker,
+			walker: { sampleSealed, openWith },
 			fs: nodeFs,
 			log: logger,
 		});

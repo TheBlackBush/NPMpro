@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { createInstanceKey } from "../lib/instance-key.js";
 import { checkInstanceKey } from "../lib/instance-key-check.js";
 import { createSecretBox } from "../lib/secret-box.js";
+import { openWith, sampleSealed } from "../lib/secret-key/sealed-values.js";
+import { migratedSqlite } from "./support/database.js";
+import { insert, keyA, keyB } from "./support/sealed-seed.js";
 
 const REFUSAL_FILE =
 	/^The instance key \(.*secret\.key\) cannot open the saved secrets\. Put back the right key, or run secret-key\.js forget/u;
@@ -315,6 +318,36 @@ describe("instance key start-up check", () => {
 		assert.equal(message, FINISHED_ENV);
 		assert.ok(exists("secret-key.check.next"));
 		assert.ok(exists("database.json.next"));
+	});
+
+	it("the real walker on SQLite: one sealed value under key A passes with key A and is refused with key B", async () => {
+		const db = await migratedSqlite();
+		try {
+			await insert(db.knex, "setting", {
+				id: "oidc",
+				name: "oidc",
+				description: "",
+				value: "",
+				meta: JSON.stringify({ client_secret: boxOf(keyA).encrypt({ secret: "fake" }) }),
+			});
+			const walker = { sampleSealed, openWith };
+			const check = (key) => {
+				write("secret.key", key);
+				return checkInstanceKey({ knex: db.knex, instanceKey: make(), walker, fs, log });
+			};
+			await check(keyA);
+			assert.deepEqual(boxOf(keyA).decrypt(fs.readFileSync(file("secret-key.check"), "utf8")), CHECK);
+			fs.rmSync(file("secret-key.check"));
+			fs.rmSync(file("secret.key"));
+			write("secret.key", keyB);
+			assert.match(
+				await messageOf(checkInstanceKey({ knex: db.knex, instanceKey: make(), walker, fs, log })),
+				REFUSAL_FILE,
+			);
+			assert.ok(!exists("secret-key.check"));
+		} finally {
+			await db.cleanup();
+		}
 	});
 
 	it("a crash while writing the check file leaves no half-written check file", async () => {
