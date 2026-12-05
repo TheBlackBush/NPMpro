@@ -12,7 +12,8 @@
 		"locked",
 		"locked_by",
 		"presets",
-		"accounts"
+		"accounts",
+		"email_sync"
 	],
 	"properties": {
 		"server": {
@@ -119,6 +120,40 @@
 			"items": {
 				"$ref": "./acme-account-object.json"
 			}
+		},
+		"email_sync": {
+			"description": "Set while ACME_EMAIL is set and the instance CA's account still has another email (the update runs at the start): pending is true and error is what the last try left on the account, with any email address replaced by [email]. null when there is nothing to sync",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"pending",
+						"error"
+					],
+					"properties": {
+						"pending": {
+							"description": "Always true: the account's email is not ACME_EMAIL yet",
+							"type": "boolean",
+							"enum": [
+								true
+							],
+							"example": true
+						},
+						"error": {
+							"description": "The last failure of the update, null before the first try",
+							"type": [
+								"string",
+								"null"
+							],
+							"example": "The CA refused the contact [email]"
+						}
+					}
+				},
+				{
+					"type": "null"
+				}
+			]
 		},
 		"warning": {
 			"type": "string",
