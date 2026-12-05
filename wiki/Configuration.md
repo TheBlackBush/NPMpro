@@ -98,6 +98,21 @@ A few values are copied from the environment, each only where it is needed: `ACM
 
 Credential ids (the SMTP username, the OIDC client id, the GeoIP account id and the database users) are plain values, but API tokens treat them like personal values: they read them as null.
 
+## When a variable and a saved setting disagree
+
+Some settings can be set in the web UI and by an environment variable in `compose.yaml`. When the variable is set, it wins over the value saved in the UI. The saved value is kept, not deleted. When you remove the variable and restart the container, the saved value applies again.
+
+- **At start:** when at least one saved setting is hidden, the log has one info line that names the variables and the setting keys, never their values. For example:
+
+  `Saved settings hidden by environment variables (they apply again when the variable is removed): SMTP_PASSWORD (email.password), TZ (advanced.time_zone)`
+
+  A setting whose saved value equals the variable is not listed. A saved secret, such as a password, is listed whenever one is saved, because secrets are not compared. A saved instance CA in Settings, Certificates that differs from `ACME_SERVER` is listed in the start-up line too.
+- **In the UI:** a Settings card with a hidden setting shows the note "A saved value is hidden by NAMES. It applies again when the variable is removed." The Environment page marks the setting as "saved value hidden" in its list of locked settings.
+
+`ACME_EMAIL` is copied to the registered ACME account at the CA at start. While the account still has its previous email, for example because the CA refused the change, the ACME card in Settings, Certificates says "The account at the CA still has its previous email." and shows the error. After you remove `ACME_EMAIL`, the account keeps its last email and nothing is sent to the CA.
+
+The `INITIAL_*` variables (the first admin) are used on the first start only. Changing them later changes nothing.
+
 ## NPMPRO_SECRET_KEY_FILE
 
 `NPMPRO_SECRET_KEY_FILE` is the path of the instance key, the file that seals the stored secrets (DNS credential values, the mail password, the OIDC client secret and others) and the database password. It is a startup variable without a field in the web UI, and without it the key is `/data/npmpro/dns-credentials.key`. Set it only to keep the key outside the data folder. Keep the key file with your backups of the data: without it the sealed values cannot be read (see [Database](Database)). It is a path, not the file form of a secret, so it has no `_FILE` variant.
