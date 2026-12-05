@@ -99,7 +99,7 @@ describe("startupShadowed", () => {
 	it("parses the known names, the last line wins", () => {
 		assert.deepEqual(
 			Object.keys(file).sort((a, b) => a.localeCompare(b)),
-			["ACME_SERVER", "GOA", "TZ", "goaccess_keep_days", "goaccess_real_os"],
+			["ACME_SERVER", "GOA", "goaccess_keep_days", "goaccess_real_os", "TZ"],
 		);
 		assert.equal(parseStartupSettings("TZ=UTC\nTZ=Asia/Tokyo\n").TZ, "Asia/Tokyo");
 		assert.deepEqual(parseStartupSettings(undefined), {});
