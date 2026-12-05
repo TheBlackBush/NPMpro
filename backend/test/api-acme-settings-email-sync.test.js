@@ -13,6 +13,8 @@ const CA = "https://ca.lan/dir";
 const SETTINGS = "/settings/acme";
 const ENV_EMAIL = "env@example.com";
 const OLD_EMAIL = "old@example.com";
+const REFUSED = /refused/u;
+const MASK = /\[email\]/u;
 let api;
 let admin;
 let model;
@@ -29,7 +31,7 @@ before(async () => {
 	model = (await import("../models/acme_account.js")).default;
 	({ syncEnvEmail } = await import("../internal/acme-account.js"));
 	const res = await admin.post(`${SETTINGS}/register`, {});
-	assert.equal(res.status, 200, res.text);
+	if (res.status !== 200) throw new Error(res.text);
 });
 beforeEach(async () => {
 	await rm(path.join(api.root, "fake/update_account.fail"), { force: true });
@@ -60,8 +62,8 @@ it("reports a pending sync with the CA's refusal, without any email address in i
 	const res = await admin.get(SETTINGS);
 	assert.equal(res.body.email_sync.pending, true);
 	const { error } = res.body.email_sync;
-	assert.match(error, /refused/u);
-	assert.match(error, /\[email\]/u);
+	assert.match(error, REFUSED);
+	assert.match(error, MASK);
 	assert.ok(!error.toLowerCase().includes(OLD_EMAIL), error);
 	assert.ok(!error.toLowerCase().includes(ENV_EMAIL), error);
 });
@@ -95,4 +97,31 @@ it("a removed ACME_EMAIL sends nothing: the row keeps its email and the field is
 	assert.ok(!res.body.locked.includes("email"));
 	assert.equal(res.body.email_sync, null);
 	assert.equal((await model.query().where("server", CA).first()).email, OLD_EMAIL);
+});
+
+it("masks the raw, upper-case and URL-encoded forms of both addresses in a stored error", async () => {
+	const forms = (email) => [
+		email,
+		email.toUpperCase(),
+		encodeURIComponent(email),
+		encodeURIComponent(email).toUpperCase(),
+	];
+	const error = `contact ${[...forms(OLD_EMAIL), ...forms(ENV_EMAIL)].join(" | ")} end`;
+	await model.query().where("server", CA).patch({ email: OLD_EMAIL, error });
+	const res = await admin.get(SETTINGS);
+	const shown = res.body.email_sync.error;
+	assert.equal(res.body.email_sync.pending, true);
+	for (const email of [OLD_EMAIL, ENV_EMAIL]) {
+		for (const form of forms(email))
+			assert.ok(!shown.toLowerCase().includes(form.toLowerCase()), `${form} in ${shown}`);
+	}
+	assert.equal(shown, `contact ${new Array(8).fill("[email]").join(" | ")} end`);
+});
+
+it("has no email_sync for a row that is not registered: it registers with ACME_EMAIL", async () => {
+	for (const state of ["pending", "failed"]) {
+		await model.query().where("server", CA).patch({ email: OLD_EMAIL, error: "registration failed", state });
+		assert.equal((await admin.get(SETTINGS)).body.email_sync, null, state);
+	}
+	await model.query().where("server", CA).patch({ state: "registered", error: null });
 });
