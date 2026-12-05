@@ -194,8 +194,6 @@ describe("value registry and the seal call sites", () => {
 	const WRITES = {
 		"internal/acme-account.js": ["npmpro_acme_account eab_kid", "npmpro_acme_account eab_hmac_key"],
 		"internal/backup-schedules.js": ["npmpro_backup_schedule passphrase"],
-		// creates the instance key file; no stored value
-		"internal/backup-service.js": [],
 		"internal/crowdsec-setting.js": ["setting:crowdsec api_key", "setting:crowdsec captcha_secret_key"],
 		"internal/ddns-record.js": ["npmpro_ddns_record secret"],
 		"internal/dns-credential.js": ["npmpro_dns_credential values"],

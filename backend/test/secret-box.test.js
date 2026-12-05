@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { mkdir, mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { it } from "node:test";
+import { createInstanceKey, InstanceKeyError } from "../lib/instance-key.js";
 import { createSecretBox, SecretBoxError } from "../lib/secret-box.js";
 
 const v1Format = /^v1:[^:]+:[^:]+:[^:]+$/u;
@@ -70,4 +72,42 @@ it("an unreadable key file throws SecretBoxError on decrypt", async () => {
 
 it("unknown format throws SecretBoxError", () => {
 	assert.throws(() => createSecretBox("/nonexistent/key").decrypt("plain text"), SecretBoxError);
+});
+
+const fixedKey = (initial) => {
+	let key = initial;
+	return {
+		forEncrypt: () => key,
+		current: () => key,
+		use: (next) => {
+			key = next;
+		},
+	};
+};
+
+it("a box on a key source follows a switched key at once", () => {
+	const source = fixedKey(Buffer.alloc(32, 1));
+	const box = createSecretBox(source);
+	const before = box.encrypt({ a: 1 });
+	source.use(Buffer.alloc(32, 2));
+	const after = box.encrypt({ a: 2 });
+	assert.deepEqual(box.decrypt(after), { a: 2 });
+	assert.throws(() => box.decrypt(before), SecretBoxError);
+	source.use(Buffer.alloc(32, 1));
+	assert.deepEqual(box.decrypt(before), { a: 1 });
+});
+
+it("a box on an instance key reads the key the instance key holds", async () => {
+	const dir = await mkdtemp(path.join(tmpdir(), "secret-box-ik-"));
+	const instanceKey = createInstanceKey({ env: {}, dataDir: dir, fs, log: { info() {}, warn() {} } });
+	instanceKey.resolve();
+	const box = createSecretBox(instanceKey);
+	const text = box.encrypt({ a: 1 });
+	assert.equal((await readFile(path.join(dir, "secret.key"))).length, 32);
+	instanceKey.use(Buffer.alloc(32, 9));
+	assert.throws(() => box.decrypt(text), SecretBoxError);
+});
+
+it("the secret box error is the one class of the instance key module", () => {
+	assert.equal(SecretBoxError, InstanceKeyError);
 });

@@ -9,6 +9,7 @@ import {
 	connectionFileOf,
 	parseConnectionFile,
 	publicConnection,
+	unsealWith,
 	writeConnectionFile,
 } from "../lib/database/connection-file.js";
 import { failingKnexConfig, knexConfigOf } from "../lib/database/knex-config.js";
@@ -365,4 +366,78 @@ it("accepts a dated SQLite file from a move", () => {
 	const chosen = choose({}, { "/data/npmpro/database.json": raw });
 	assert.equal(chosen.source, "file");
 	assert.equal(chosen.connection.file, file);
+});
+
+const REFUSAL =
+	"The instance key (SECRET_KEY) cannot open the saved secrets. Put back the right key, or run secret-key.js forget to clear the secrets this key cannot open";
+const boxOf = (name) => ({
+	decrypt: (sealed) => {
+		if (!sealed.startsWith(`${name}:`))
+			throw new Error("Encrypted value cannot be decrypted, it was saved with another key");
+		return { password: sealed.slice(name.length + 1) };
+	},
+});
+const sealedBy = (name, connection = postgres) => ({
+	...JSON.parse(fileOf(connection)),
+	password: `${name}:${connection.password}`,
+});
+const DB = "/data/npmpro/database.json";
+const chooseWith = (files, boxes, extra = {}) =>
+	chooseDatabase({
+		env: {},
+		dataDir,
+		exists: (file) => Object.hasOwn(files, file),
+		read: (file) => files[file],
+		unseal: unsealWith(boxes),
+		refusal: () => REFUSAL,
+		...extra,
+	});
+
+it("database.json sealed with the next key opens when the current key is another", () => {
+	const files = { [DB]: JSON.stringify(sealedBy("A")) };
+	const chosen = chooseWith(files, [boxOf("B"), boxOf("A")]);
+	assert.equal(chosen.connection.password, postgres.password);
+});
+
+it("database.json.next opens when database.json does not", () => {
+	const files = { [DB]: JSON.stringify(sealedBy("A")), [`${DB}.next`]: JSON.stringify(sealedBy("B")) };
+	assert.equal(chooseWith(files, [boxOf("B")]).connection.password, postgres.password);
+});
+
+it("database.json.next is ignored when database.json opens", () => {
+	const files = {
+		[DB]: JSON.stringify(sealedBy("B")),
+		[`${DB}.next`]: JSON.stringify(sealedBy("B", { ...postgres, password: "other" })),
+	};
+	assert.equal(chooseWith(files, [boxOf("B")]).connection.password, postgres.password);
+});
+
+it("a key that opens nothing gives the refusal, not the delete or rename text", () => {
+	const files = { [DB]: JSON.stringify(sealedBy("A")), [`${DB}.next`]: JSON.stringify(sealedBy("C")) };
+	assert.throws(
+		() => chooseWith(files, [boxOf("B")]),
+		(error) =>
+			error instanceof ConnectionFileError &&
+			error.message === REFUSAL &&
+			!error.message.includes("Delete or rename"),
+	);
+});
+
+it("a damaged database.json keeps the delete or rename text even with a key problem elsewhere", () => {
+	const files = { [DB]: "{ nope" };
+	assert.throws(
+		() => chooseWith(files, [boxOf("B")]),
+		(error) => error.message.includes("Delete or rename it") && error.message.includes("not valid JSON"),
+	);
+});
+
+it("a missing key source error is a key problem too", () => {
+	const files = { [DB]: JSON.stringify(sealedBy("A")) };
+	assert.throws(
+		() =>
+			chooseWith(files, () => {
+				throw new Error("Encryption key /k is missing");
+			}),
+		(error) => error.message === REFUSAL,
+	);
 });
