@@ -5,7 +5,7 @@ import { getGeoipConfig, getMonitoringConfig } from "../lib/monitoring-config.js
 import { getOidcConfig } from "../lib/oidc-config.js";
 import { getRuntimeConfig } from "../lib/runtime-config.js";
 import { RUNTIME_GROUPS } from "../lib/runtime-rules.js";
-import { startupShadowed } from "../lib/shadowed-settings.js";
+import { acmeServerShadowed } from "../lib/shadowed-settings.js";
 import { getEmailConfig, getNotificationsConfig } from "./mail-setting.js";
 import { shadowedFor } from "./shadowed.js";
 
@@ -37,9 +37,7 @@ const shadowedEntries = async () => {
 		const cfg = await read();
 		await add(group, cfg, (key) => lockedByOf(group, [key])[key]);
 	}
-	const server = storedAcmeServer();
-	const fileValues = server && server !== process.env.ACME_SERVER ? { ACME_SERVER: server } : {};
-	entries.push(...startupShadowed({ fileValues, userEnv: process.env }));
+	entries.push(...acmeServerShadowed({ saved: storedAcmeServer(), userEnv: process.env }));
 	const seen = new Set();
 	return entries
 		.filter((entry) => entry.env !== undefined)
