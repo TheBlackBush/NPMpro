@@ -25,6 +25,7 @@ import internalAuditLog from "./audit-log.js";
 import internalLandingPages from "./landing-pages.js";
 import internalNginx from "./nginx.js";
 import { runtimeExclusive } from "./runtime-queue.js";
+import { shadowedFor } from "./shadowed.js";
 
 const TEST_TIMEOUT_MS = 5000;
 const NGINX_DIR = rooted("/data/nginx");
@@ -76,6 +77,7 @@ const viewOf = async (cfg) => {
 		captcha_secret_set: captchaSecret !== "" || cfg.failed.includes("captcha_secret_key"),
 		locked: cfg.locked,
 		locked_by: lockedByOf("crowdsec", cfg.locked),
+		shadowed: await shadowedFor("crowdsec", cfg),
 		secret_error: cfg.secretError,
 		status: await statusOf(),
 	};

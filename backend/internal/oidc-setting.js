@@ -14,6 +14,7 @@ import {
 	passwordLoginDisabled,
 	sanitizeOidcRow,
 } from "./oidc-setting-rules.js";
+import { shadowedFor } from "./shadowed.js";
 
 const TEST_KEYS = ["issuer_url", "client_id", "client_secret"];
 
@@ -66,6 +67,7 @@ const internalOidcSetting = {
 			client_secret_set: Boolean(secret) || cfg.secretError,
 			locked: cfg.locked,
 			locked_by: lockedByOf("oidc", cfg.locked),
+			shadowed: await shadowedFor("oidc", cfg),
 			active: cfg.active,
 			secret_error: cfg.secretError,
 			callback_url: cfg.values.redirect_domain ? callbackUrl(cfg.values.redirect_domain) : "",

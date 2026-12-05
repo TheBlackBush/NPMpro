@@ -215,6 +215,7 @@
 								},
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"active": true,
 								"secret_error": false,
 								"callback_url": "https://npm.example.com/api/oidc/callback",

@@ -114,6 +114,7 @@
 								"reminder_hours": 24,
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"config_errors": []
 							}
 						}

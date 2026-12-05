@@ -5,7 +5,6 @@ import { parseStartupSettings, shadowedOf, startupShadowed } from "../lib/shadow
 describe("shadowedOf", () => {
 	it("runtime group: a locked key with a different saved value is hidden, an equal one is not", () => {
 		const out = shadowedOf({
-			group: "network",
 			stored: { trust_cloudflare: true, rate: 5, other: 1 },
 			envValues: { trust_cloudflare: true, rate: 9 },
 			locked: ["trust_cloudflare", "rate", "other"],
@@ -45,12 +44,11 @@ describe("shadowedOf", () => {
 		it(`${group}: a saved secret counts, a plain key only when it differs`, () => {
 			const stored = { [secret]: "fake-secret-value", [plain]: "same" };
 			const envValues = { [secret]: "fake-secret-value", [plain]: "same" };
-			assert.deepEqual(shadowedOf({ group, stored, envValues, locked: [secret, plain], secretKeys: [secret] }), [
+			assert.deepEqual(shadowedOf({ stored, envValues, locked: [secret, plain], secretKeys: [secret] }), [
 				secret,
 			]);
 			assert.deepEqual(
 				shadowedOf({
-					group,
 					stored: { ...stored, [plain]: "other" },
 					envValues,
 					locked: [secret, plain],
@@ -60,7 +58,6 @@ describe("shadowedOf", () => {
 			);
 			assert.deepEqual(
 				shadowedOf({
-					group,
 					stored: { [plain]: "same" },
 					envValues,
 					locked: [secret, plain],

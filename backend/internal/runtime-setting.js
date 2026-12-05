@@ -10,6 +10,7 @@ import settingModel from "../models/setting.js";
 import internalAuditLog from "./audit-log.js";
 import { runtimeQueue } from "./runtime-queue.js";
 import { createRuntimeUpdater, runtimeView, withCpuCount } from "./runtime-update.js";
+import { shadowedFor } from "./shadowed.js";
 
 const NAMES = {
 	certificates: "Certificates & TLS",
@@ -128,7 +129,7 @@ const updateRuntimeStored = createRuntimeUpdater({
 
 // the advanced view also lists the time zones to pick from, the nginx view the CPU threads
 const viewOf = async (group, cfg) => {
-	const view = runtimeView(group, cfg);
+	const view = { ...runtimeView(group, cfg), shadowed: await shadowedFor(group, cfg) };
 	if (group === "nginx") return withCpuCount(view);
 	return group === "advanced" ? { ...view, time_zones: await listTimeZones() } : view;
 };

@@ -97,6 +97,7 @@
 								"license_key_set": true,
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"secret_error": false,
 								"last_update": "2026-11-17T09:30:00.000Z",
 								"last_check": "2026-11-17T09:30:00.000Z",

@@ -133,6 +133,7 @@ it("starts unconfigured: the defaults, no password, the test mail refused", asyn
 		secret_error: false,
 		locked: [],
 		locked_by: {},
+		shadowed: [],
 		configured: false,
 		config_errors: [],
 	});

@@ -135,8 +135,8 @@ it("lists the locked runtime settings with their env var and names the variable 
 			{ group: "logs", key: "write_log_files" },
 		]);
 		assert.deepEqual(info.locked_runtime, [
-			{ group: "certificates", key: "key_type", env: "ACME_KEY_TYPE", reason: null },
-			{ group: "logs", key: "write_log_files", env: "LOGROTATE", reason: null },
+			{ group: "certificates", key: "key_type", env: "ACME_KEY_TYPE", reason: null, shadowed: false },
+			{ group: "logs", key: "write_log_files", env: "LOGROTATE", reason: null, shadowed: false },
 		]);
 		assert.deepEqual(environmentInfo({}, undefined).locked_runtime, []);
 	}
@@ -161,7 +161,7 @@ it("lists NGINX_LOG_FORMAT as a runtime name and as the variable that locks log_
 	assert.ok(RUNTIME_ENV_NAMES.includes("NGINX_LOG_FORMAT"));
 	assert.ok(RUNTIME_LINE.exec(readFileSync(ENVS_SH, "utf8"))?.groups.names.split(" ").includes("NGINX_LOG_FORMAT"));
 	assert.deepEqual(environmentInfo({}, [{ group: "logs", key: "log_format" }]).locked_runtime, [
-		{ group: "logs", key: "log_format", env: "NGINX_LOG_FORMAT", reason: null },
+		{ group: "logs", key: "log_format", env: "NGINX_LOG_FORMAT", reason: null, shadowed: false },
 	]);
 });
 
@@ -294,7 +294,7 @@ it("lists NGINX_TLS_HANDSHAKE_LOG as a runtime name and as the variable that loc
 		RUNTIME_LINE.exec(readFileSync(ENVS_SH, "utf8"))?.groups.names.split(" ").includes("NGINX_TLS_HANDSHAKE_LOG"),
 	);
 	assert.deepEqual(environmentInfo({}, [{ group: "logs", key: "tls_handshake_log" }]).locked_runtime, [
-		{ group: "logs", key: "tls_handshake_log", env: "NGINX_TLS_HANDSHAKE_LOG", reason: null },
+		{ group: "logs", key: "tls_handshake_log", env: "NGINX_TLS_HANDSHAKE_LOG", reason: null, shadowed: false },
 	]);
 });
 
@@ -489,7 +489,7 @@ it("lists Write log files as locked by CROWDSEC_ENABLED like GOA, and not when C
 	const lock = (reason) =>
 		environmentInfo({}, [{ group: "logs", key: "write_log_files", env: "CROWDSEC_ENABLED", reason }]);
 	assert.deepEqual(lock("crowdsec").locked_runtime, [
-		{ group: "logs", key: "write_log_files", env: "CROWDSEC_ENABLED", reason: "crowdsec" },
+		{ group: "logs", key: "write_log_files", env: "CROWDSEC_ENABLED", reason: "crowdsec", shadowed: false },
 	]);
 	assert.deepEqual(lock("crowdsec-setting").locked_runtime, []);
 });
@@ -506,7 +506,7 @@ it("lists the DDNS names as runtime names, each locking its own ddns key", () =>
 		assert.ok(RUNTIME_ENV_NAMES.includes(env), env);
 		assert.ok(listed.includes(env), env);
 		assert.deepEqual(environmentInfo({}, [{ group: "ddns", key }]).locked_runtime, [
-			{ group: "ddns", key, env, reason: null },
+			{ group: "ddns", key, env, reason: null, shadowed: false },
 		]);
 	}
 });

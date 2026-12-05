@@ -30,6 +30,7 @@ import { initNotify } from "./internal/notify.js";
 import { proxyHostsUsingDefault, renderRuntimeHosts } from "./internal/runtime-hosts.js";
 import { runtimeExclusive } from "./internal/runtime-queue.js";
 import { setRuntimeApply, setRuntimeApplyAll } from "./internal/runtime-setting.js";
+import { logShadowed } from "./internal/shadowed-all.js";
 import { recoverStapling, watchOcspResponses } from "./internal/stapling-recovery.js";
 import { getMonitoringConfig } from "./lib/monitoring-config.js";
 import { createRuntimeApplier } from "./lib/runtime-apply.js";
@@ -124,6 +125,8 @@ const prepareApp = async ({ background = true } = {}) => {
 	} catch (err) {
 		logger.error(`Could not apply the runtime settings at startup: ${err.message}`);
 	}
+	// saved settings an environment variable hides: names only, never a value
+	if (background) await logShadowed(logger);
 
 	try {
 		await syncAccountsWithFiles();
