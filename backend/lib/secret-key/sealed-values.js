@@ -6,14 +6,14 @@ import { sealedValues } from "../value-registry.js";
 // The sealed value walker (item 44, PR 4): every sealed value the value registry names is listed, sampled, opened,
 // re-sealed with another key or cleared from here, so a new sealed entry of the registry is walked without a change.
 // Nothing here logs, returns in an error or prints a value; the functions that write run in the transaction they get.
-// A value of database.json (the registry's file: store) is not a row and is handled by the rotation and the start check.
+// A value of database.json (the registry's file: store) is not a row: it is handled by the rotation and the start check,
+// and the refusal of forget when database.json cannot be opened (R14) belongs to the command (Task 4.9), not to this walker.
 
 const SEALED_PREFIX = "v1:";
 const LEGACY_TOTP_STORE = "auth";
 
 const isSealed = (value) => typeof value === "string" && value.startsWith(SEALED_PREFIX);
 const fixedBox = (key) => createSecretBox({ forEncrypt: () => key, current: () => key });
-const rowEntries = () => sealedValues().filter((entry) => !entry.store.startsWith("file:"));
 const labelOf = (entry) => `${entry.store}.${entry.key}`;
 const isLegacyPlain = (entry, value) => entry.store === LEGACY_TOTP_STORE && !isSealed(value);
 const hasText = (value) => typeof value === "string" && value !== "";
@@ -107,8 +107,7 @@ const listSealed = async (knex) => {
 const sampleSealed = async (knex) => {
 	const found = [];
 	for (const entry of rowEntries()) {
-		const [item] = await itemsOf(knex, entry, true);
-		if (item) found.push({ value: item.value });
+		for (const { value } of await itemsOf(knex, entry, true)) found.push({ value });
 	}
 	return found;
 };
@@ -149,6 +148,8 @@ const resealAll = async (trx, oldKey, newKey) => {
 const fullRow = (trx, table, id) => trx(table).where({ id }).first();
 
 // the empty state of each entry, the one a restore without secrets leaves
+const CLEAR_META = (trx, { entry, id }) => writeValue(trx, entry, id, undefined);
+
 const CLEARERS = {
 	npmpro_dns_credential: (trx, { entry, id }, key) => writeValue(trx, entry, id, fixedBox(key).encrypt({})),
 	npmpro_ddns_record: async (trx, { id }) => {
@@ -192,9 +193,26 @@ const CLEARERS = {
 	},
 	npmpro_backup_schedule: (trx, { id }) =>
 		trx("npmpro_backup_schedule").where({ id }).update({ passphrase: null, enabled: false, next_run_at: null }),
-	npmpro_acme_account: (trx, { entry, id }) => writeValue(trx, entry, id, null),
+	// the EAB pair serves one registration: when either value is lost, both go
+	npmpro_acme_account: (trx, { id }) =>
+		trx("npmpro_acme_account").where({ id }).update({ eab_kid: null, eab_hmac_key: null }),
 	auth: (trx, { id }) => trx("auth").where({ id }).delete(),
 };
+
+// a sealed table entry is handled when its values are found (a settings meta key or an id column) and it has a clearer
+const clearerOf = (entry) => (entry.metaKey ? CLEAR_META : CLEARERS[entry.table]);
+const resealable = (entry) => Boolean(entry.metaKey || (entry.table && entry.idColumn && entry.column));
+const handles = (entry) => resealable(entry) && typeof clearerOf(entry) === "function";
+
+// the table entries of the registry; one the walker has no handling for stops the walk with a named error
+const rowEntries = () =>
+	sealedValues()
+		.filter((entry) => !entry.store.startsWith("file:"))
+		.map((entry) => {
+			if (!handles(entry))
+				throw new InstanceKeyError(`The sealed value ${labelOf(entry)} has no walker handling`);
+			return entry;
+		});
 
 const clearItem = (trx, item, key) => {
 	const clear = item.entry.metaKey
@@ -227,4 +245,4 @@ const forgetUnopenable = async (trx, key) => {
 	return cleared;
 };
 
-export { forgetUnopenable, listSealed, openWith, resealAll, sampleSealed };
+export { forgetUnopenable, handles, listSealed, openWith, resealAll, sampleSealed };

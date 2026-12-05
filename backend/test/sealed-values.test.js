@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { forgetUnopenable, listSealed, openWith, resealAll, sampleSealed } from "../lib/secret-key/sealed-values.js";
+import {
+	forgetUnopenable,
+	handles,
+	listSealed,
+	openWith,
+	resealAll,
+	sampleSealed,
+} from "../lib/secret-key/sealed-values.js";
 import { sealedValues } from "../lib/value-registry.js";
 import { migratedSqlite } from "./support/database.js";
-import { boxOf, keyA, keyB, seedSealed } from "./support/sealed-seed.js";
+import { boxOf, insert, keyA, keyB, NOW, seedSealed } from "./support/sealed-seed.js";
 
 const TOTP_BEFORE = { true: "BASE32TOTP", false: "LEGACYPLAIN" };
 const CANNOT_OPEN = /cannot be opened with the current key/u;
@@ -54,8 +61,12 @@ describe("sealed value walker", () => {
 		try {
 			const cleared = await forgetUnopenable(trx, keyB);
 			const names = new Set(cleared.map(({ entry }) => entry));
-			// a webhook whose URL is lost is emptied whole, so its secrets leave with it
-			const withUrl = new Set(["npmpro_webhook.secret", "npmpro_webhook.previous_secret"]);
+			// a webhook whose URL is lost is emptied whole, so its secrets leave with it; the EAB pair goes together
+			const withUrl = new Set([
+				"npmpro_webhook.secret",
+				"npmpro_webhook.previous_secret",
+				"npmpro_acme_account.eab_hmac_key",
+			]);
 			for (const entry of TABLE_ENTRIES.filter((one) => !withUrl.has(label(one)))) {
 				assert.ok(names.has(label(entry)), `${label(entry)} not cleared`);
 			}
@@ -84,7 +95,11 @@ describe("sealed value walker", () => {
 			await trx.rollback();
 			throw error;
 		}
-		for (const entry of TABLE_ENTRIES) assert.ok(counts[label(entry)] >= 1, `${label(entry)} not re-sealed`);
+		// one value per entry; the TOTP entry holds the sealed row and the legacy plain row
+		assert.deepEqual(
+			counts,
+			Object.fromEntries(TABLE_ENTRIES.map((entry) => [label(entry), label(entry) === "auth.secret" ? 2 : 1])),
+		);
 		const later = await listSealed(db.knex);
 		assert.equal(later.length, earlier.length);
 		for (const item of later) {
@@ -189,6 +204,18 @@ describe("forgetting what a key cannot open", () => {
 		}
 	});
 
+	it("clears both ACME EAB columns when either cannot be opened", async () => {
+		const other = await migratedSqlite();
+		try {
+			const made = await seedSealed(other.knex, { default: keyB, "acme.hmac": keyA });
+			await other.knex.transaction((trx) => forgetUnopenable(trx, keyB));
+			const acme = await other.knex("npmpro_acme_account").where({ id: made.acme }).first();
+			assert.deepEqual([acme.eab_kid, acme.eab_hmac_key], [null, null]);
+		} finally {
+			await other.cleanup();
+		}
+	});
+
 	it("drops only a previous webhook secret that cannot be opened", async () => {
 		const other = await migratedSqlite();
 		try {
@@ -213,5 +240,118 @@ describe("forgetting what a key cannot open", () => {
 		} finally {
 			await other.cleanup();
 		}
+	});
+});
+
+describe("the walker and the registry", () => {
+	it("handles every sealed table entry: found, re-sealed and cleared", () => {
+		for (const entry of TABLE_ENTRIES) assert.ok(handles(entry), `${label(entry)} has no walker handling`);
+		assert.equal(handles({ store: "new_table", key: "k", table: "new_table", column: "k", idColumn: "id" }), false);
+	});
+});
+
+describe("samples and counts with several values per entry", () => {
+	let db;
+	before(async () => {
+		db = await migratedSqlite();
+		// a legacy plain TOTP row with the lowest auth id, before any sealed one
+		const user = await insert(db.knex, "user", {
+			email: "plain@example.com",
+			name: "P",
+			roles: "[]",
+			created_on: NOW,
+			modified_on: NOW,
+		});
+		await insert(db.knex, "auth", {
+			user_id: user,
+			type: "totp",
+			secret: "PLAINFIRST",
+			created_on: NOW,
+			modified_on: NOW,
+		});
+		await seedSealed(db.knex);
+		// a second value for every table entry
+		const seal = (payload) => boxOf(keyA).encrypt(payload);
+		await insert(db.knex, "npmpro_dns_credential", {
+			name: "second",
+			values: seal({ n: 2 }),
+			created_on: NOW,
+			modified_on: NOW,
+		});
+		await insert(db.knex, "npmpro_ddns_record", {
+			name: "second",
+			provider: "custom",
+			enabled: true,
+			state: "ok",
+			secret: seal({ n: 2 }),
+			meta: "{}",
+			created_on: NOW,
+			modified_on: NOW,
+		});
+		await insert(db.knex, "npmpro_webhook", {
+			name: "hook2",
+			url: seal({ n: 2 }),
+			url_hint: "https://h2.example",
+			secret: seal({ n: 2 }),
+			previous_secret: seal({ n: 2 }),
+			events: '["*"]',
+			enabled: true,
+			created_on: NOW,
+			modified_on: NOW,
+		});
+		await insert(db.knex, "npmpro_backup_schedule", {
+			name: "weekly",
+			enabled: true,
+			frequency: "daily",
+			time: "04:00",
+			types: '["settings_runtime"]',
+			protection: "passphrase",
+			passphrase: seal({ passphrase: "another long one" }),
+			keep: 5,
+			created_on: NOW,
+			modified_on: NOW,
+		});
+		await insert(db.knex, "npmpro_acme_account", {
+			server: "https://acme2.example/dir",
+			eab_kid: seal({ n: 2 }),
+			eab_hmac_key: seal({ n: 2 }),
+			created_on: NOW,
+			modified_on: NOW,
+		});
+	});
+	after(() => db.cleanup());
+
+	it("samples exactly one sealed value per entry and never a plain legacy TOTP", async () => {
+		const sample = await sampleSealed(db.knex);
+		assert.equal(sample.length, TABLE_ENTRIES.length);
+		assert.ok(sample.every(({ value }) => value.startsWith("v1:")));
+	});
+
+	it("does not sample a setting value that is not sealed", async () => {
+		await db
+			.knex("setting")
+			.where({ id: "oidc" })
+			.update({ meta: JSON.stringify({ client_secret: "notsealed" }) });
+		assert.equal((await sampleSealed(db.knex)).length, TABLE_ENTRIES.length - 1);
+	});
+
+	it("counts every re-sealed value per entry", async () => {
+		const counts = await db.knex.transaction((trx) => resealAll(trx, keyA, keyB));
+		const twice = new Set([
+			"npmpro_dns_credential.values",
+			"npmpro_ddns_record.secret",
+			"npmpro_webhook.url",
+			"npmpro_webhook.secret",
+			"npmpro_webhook.previous_secret",
+			"npmpro_backup_schedule.passphrase",
+			"npmpro_acme_account.eab_kid",
+			"npmpro_acme_account.eab_hmac_key",
+		]);
+		const expected = Object.fromEntries(
+			TABLE_ENTRIES.map((entry) => [label(entry), twice.has(label(entry)) ? 2 : 1]),
+		);
+		// the TOTP entry: two sealed rows... the plain one first, the seed's sealed and plain ones
+		Object.assign(expected, { "auth.secret": 3, "setting:oidc.client_secret": 0 });
+		assert.deepEqual(counts, expected);
 	});
 });
