@@ -144,6 +144,7 @@ it("GROUP_KEYS match the backend response schemas", () => {
 					"locked",
 					"locked_by",
 					"locked_reason",
+					"shadowed",
 					"applies",
 					"restart_pending",
 					"time_zones",

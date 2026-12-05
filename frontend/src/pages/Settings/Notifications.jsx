@@ -53,6 +53,7 @@ import { SettingsCard } from "./SettingsCard";
 import { SettingsForm } from "./SettingsForm";
 import { SettingsHeading } from "./SettingsHeading";
 import { SettingsLead } from "./SettingsLead";
+import { ShadowedNote } from "./ShadowedNote";
 import { StatusAlert } from "./StatusAlert";
 
 // field name -> label, for the note next to Save (the inputs' ids differ from the field names)
@@ -173,6 +174,21 @@ function PlainLoginWarning() {
 	);
 }
 
+// the saved values of the mail server card (the email answer also holds allowPasswordReset, shown in Authentication)
+const MAIL_SERVER_KEYS = [
+	"host",
+	"port",
+	"security",
+	"verifyTls",
+	"username",
+	"password",
+	"fromName",
+	"fromAddress",
+	"replyTo",
+	"invitations",
+	"accountNotices",
+];
+
 function MailServerCard({ data, locks, defaultTo }) {
 	const { register } = useFormContext();
 	return (
@@ -183,6 +199,7 @@ function MailServerCard({ data, locks, defaultTo }) {
 			info={<T id="settings.email.server.description" />}
 			actions={<TestMailButton configured={data.configured} defaultTo={defaultTo} />}
 		>
+			<ShadowedNote settings={data} keys={MAIL_SERVER_KEYS} fixed={{ password: PASSWORD_ENV }} />
 			<TextField
 				line="inline"
 				name="host"
@@ -392,7 +409,7 @@ function AlertEvents({ events }) {
 }
 
 // hidden until a mail server is set up (the caller): alerts are never queued without one
-function MailAlertsCard({ locks, events, onError, refused }) {
+function MailAlertsCard({ settings, locks, events, onError, refused }) {
 	const { register } = useFormContext();
 	const addresses = useWatch({ name: "alertsAddresses" });
 	return (
@@ -403,6 +420,7 @@ function MailAlertsCard({ locks, events, onError, refused }) {
 			info={<T id="settings.notifications.alerts.description" />}
 			actions={<SampleAlertButton onError={onError} />}
 		>
+			<ShadowedNote settings={settings} keys={["alertsAdmins", "alertsAddresses", "reminderHours"]} />
 			<SwitchField
 				line
 				id="alerts-admins"
@@ -454,7 +472,7 @@ function PublicUrlButton({ disabled }) {
 	);
 }
 
-function LinksCard({ locks }) {
+function LinksCard({ settings, locks }) {
 	const urlLocked = locks.isLocked("publicUrl");
 	const httpsOnly = !browserPublicUrl(window.location);
 	return (
@@ -464,6 +482,7 @@ function LinksCard({ locks }) {
 			title={<T id="settings.notifications.links" />}
 			info={<T id="settings.notifications.links.description" />}
 		>
+			<ShadowedNote settings={settings} keys={["publicUrl", "defaultLanguage"]} />
 			<TextField
 				line="block"
 				name="publicUrl"
@@ -585,6 +604,7 @@ function NotificationsForm({ email, notifications }) {
 			<MailServerCard data={email} locks={emailLocks} defaultTo={me?.email} />
 			{email.configured ? (
 				<MailAlertsCard
+					settings={notifications}
 					locks={notificationLocks}
 					events={events}
 					onError={setErrorMsg}
@@ -594,7 +614,7 @@ function NotificationsForm({ email, notifications }) {
 			<Suspense fallback={<Loading noLogo />}>
 				<WebhooksCard />
 			</Suspense>
-			<LinksCard locks={notificationLocks} />
+			<LinksCard settings={notifications} locks={notificationLocks} />
 			<SaveBar labels={FIELD_LABELS} />
 		</HookForm>
 	);

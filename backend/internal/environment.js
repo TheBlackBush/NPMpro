@@ -7,6 +7,7 @@ import { RUNTIME_GROUPS } from "../lib/runtime-rules.js";
 import { forReaderEnvironment } from "../lib/token-filter.js";
 import { lockedKeys as acmeLockedKeys } from "./acme-account.js";
 import { getEmailConfig, getNotificationsConfig } from "./mail-setting.js";
+import { shadowedEntries } from "./shadowed-all.js";
 
 const internalEnvironment = {
 	/**
@@ -36,7 +37,7 @@ const internalEnvironment = {
 				crowdsec: (await getCrowdsecConfig()).locked,
 			}),
 		);
-		return forReaderEnvironment(access, environmentInfo(process.env, locked));
+		return forReaderEnvironment(access, environmentInfo(process.env, locked, await shadowedEntries()));
 	},
 };
 

@@ -33,6 +33,7 @@
 								"ech_rotation_interval": 1,
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"locked_reason": {},
 								"applies": {
 									"key_type": "next-certificate",
@@ -72,6 +73,7 @@
 									"key_size": "ACME_KEY_SIZE",
 									"key_type": "ACME_KEY_SIZE"
 								},
+								"shadowed": [],
 								"locked_reason": {
 									"key_type": "key-size"
 								},

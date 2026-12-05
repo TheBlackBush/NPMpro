@@ -11,6 +11,7 @@
 		"reminder_hours",
 		"locked",
 		"locked_by",
+		"shadowed",
 		"config_errors"
 	],
 	"properties": {
@@ -77,6 +78,13 @@
 				"type": "string"
 			},
 			"description": "For each locked field, the name of the environment variable that sets it"
+		},
+		"shadowed": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "The locked fields that hold a saved value the environment variable hides (names only, never a value); the saved value applies again when the variable is removed"
 		},
 		"config_errors": {
 			"type": "array",

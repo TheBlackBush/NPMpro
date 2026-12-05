@@ -101,6 +101,7 @@ it("shows the defaults of the traffic statistics settings", async () => {
 		live_log_history: 200,
 		locked: [],
 		locked_by: {},
+		shadowed: [],
 	});
 });
 
@@ -366,6 +367,7 @@ it("shows the GeoIP settings without the license key, and saves account, key and
 		license_key_set: false,
 		locked: [],
 		locked_by: {},
+		shadowed: [],
 		secret_error: false,
 		last_update: null,
 		last_check: null,

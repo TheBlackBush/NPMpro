@@ -39,6 +39,7 @@
 								"module_vts": false,
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"locked_reason": {},
 								"applies": {
 									"worker_processes": "reload",

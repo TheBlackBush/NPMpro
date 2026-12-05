@@ -100,7 +100,8 @@
 					"group",
 					"key",
 					"env",
-					"reason"
+					"reason",
+					"shadowed"
 				],
 				"properties": {
 					"group": {
@@ -145,6 +146,10 @@
 							null
 						],
 						"description": "Why a variable of another setting locks it; null when the setting's own variable sets it"
+					},
+					"shadowed": {
+						"type": "boolean",
+						"description": "Whether the setting has a saved value the variable hides"
 					}
 				}
 			}

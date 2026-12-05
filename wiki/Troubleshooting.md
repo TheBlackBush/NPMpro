@@ -24,6 +24,14 @@ When a check fails at startup, the container prints the reason and then waits in
 - **`NGINX_QUIC_BPF=true`** needs the `BPF`, `PERFMON` and `NET_ADMIN` capabilities.
 - **Port already in use:** another service (or a second proxy) listens on 80, 443 or 81. Stop it, or change `HTTP_PORT`, `HTTPS_PORT` or `NPM_PORT`.
 
+## A Settings change has no effect
+
+An environment variable can hide a value you saved in Settings. The variable wins, so the saved value does not apply.
+
+- Check the start-up line in `docker logs npmpro`. "Saved settings hidden by environment variables" names the variable and the setting.
+- Or check the note on the Settings card: "A saved value is hidden by NAMES."
+- Remove the variable from `compose.yaml`, or change it, then restart the container. The saved value applies again when the variable is removed.
+
 ## A host shows offline or "Config error"
 
 NPMpro tests the nginx config whenever it writes one. If the test fails, the host's config is renamed to `<id>.conf.err`, the host gets a red "Config error" status (click it to see the nginx message), and nginx keeps running with the other hosts.

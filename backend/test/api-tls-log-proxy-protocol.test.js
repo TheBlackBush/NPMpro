@@ -65,6 +65,12 @@ it("lists the lock on the Environment page", async () => {
 	assert.equal(res.status, 200, res.text);
 	assert.deepEqual(
 		res.body.locked_runtime.find((entry) => entry.key === "tls_handshake_log"),
-		{ group: "logs", key: "tls_handshake_log", env: "LISTEN_PROXY_PROTOCOL_HTTPS", reason: "proxy-protocol" },
+		{
+			group: "logs",
+			key: "tls_handshake_log",
+			env: "LISTEN_PROXY_PROTOCOL_HTTPS",
+			reason: "proxy-protocol",
+			shadowed: true,
+		},
 	);
 });
