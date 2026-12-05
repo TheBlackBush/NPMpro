@@ -7,6 +7,7 @@
 		"trust_cloudflare",
 		"locked",
 		"locked_by",
+		"shadowed",
 		"locked_reason",
 		"applies",
 		"restart_pending"
@@ -53,6 +54,13 @@
 					"description": "Name of the variable that locks the trust cloudflare: TRUST_CLOUDFLARE"
 				}
 			}
+		},
+		"shadowed": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "The locked fields that hold a saved value the environment variable hides (names only, never a value); the saved value applies again when the variable is removed"
 		},
 		"locked_reason": {
 			"type": "object",

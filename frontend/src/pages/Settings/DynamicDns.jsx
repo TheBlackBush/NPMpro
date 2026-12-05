@@ -25,10 +25,12 @@ const refusedAddresses = (refused) =>
 				{ address: refused.filter((entry) => !isResolverAddress(entry)).join(", ") },
 			);
 
+const DDNS_KEYS = ["period", "cooldown", "ipv4Services", "ipv6Services", "resolver"];
+
 function Cards() {
 	const { warningsOf } = useRuntimeSection();
 	return (
-		<Part titleId="settings.dynamic-dns.card" infoId="settings.dynamic-dns.card.info">
+		<Part titleId="settings.dynamic-dns.card" infoId="settings.dynamic-dns.card.info" keys={DDNS_KEYS}>
 			<RuntimeText
 				name="period"
 				label={<T id="settings.dynamic-dns.period" />}

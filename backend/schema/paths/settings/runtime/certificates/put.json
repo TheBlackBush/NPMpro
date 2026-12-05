@@ -119,6 +119,7 @@
 								"ech_rotation_interval": 1,
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"locked_reason": {},
 								"applies": {
 									"key_type": "next-certificate",

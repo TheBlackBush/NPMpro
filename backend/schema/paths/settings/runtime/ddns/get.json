@@ -35,6 +35,7 @@
 								"resolver": [],
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"locked_reason": {},
 								"applies": {
 									"period": "immediately",

@@ -17,11 +17,14 @@ import { useTestOidcSettings } from "src/hooks";
 import { intl, T } from "src/locale";
 import { AUTHENTICATION_RECHECKS } from "src/modules/AuthenticationForms";
 import { SettingsCard } from "../SettingsCard";
+import { ShadowedNote } from "../ShadowedNote";
 import { StatusAlert } from "../StatusAlert";
 import { LockedBadge } from "./LockedBadge";
 
 const CONNECTION_KEYS = ["issuerUrl", "clientId", "clientSecret", "redirectDomain"];
 const WATCHED = ["issuerUrl", "clientId", "clientSecret"];
+// the saved values this card holds (the sign-in rules card holds the others)
+const PROVIDER_KEYS = ["enabled", "issuerUrl", "clientId", "clientSecret", "redirectDomain", "scopes"];
 
 /**
  * A text setting of the provider on the form layer's TextField: the lock badge in its label, disabled while locked
@@ -137,6 +140,7 @@ function ProviderFields({ data, isLocked }) {
 				</Button>
 			}
 		>
+			<ShadowedNote settings={data} keys={PROVIDER_KEYS} />
 			{/* the result of Test connection, first under the title bar (always mounted, so it is announced) */}
 			<SettingLineNote role="status" className="space-y-2 empty:hidden">
 				{result?.ok ? (

@@ -25,6 +25,7 @@ import userModel from "../models/user.js";
 import internalAuditLog from "./audit-log.js";
 import internalMail from "./mail.js";
 import internalPasswordToken from "./password-token.js";
+import { shadowedFor } from "./shadowed.js";
 
 const NAMES = { email: "Email", notifications: "Notifications" };
 const TARGET_KEYS = ["host", "port", "security", "username"];
@@ -115,7 +116,7 @@ const changedKeys = (patch, current) =>
 // the fields whose effective value the sender would refuse (a restored row, an env value): the UI names them
 const configErrorsOf = ({ errors }) => Object.keys(errors);
 
-const emailAnswer = (config) => {
+const emailAnswer = async (config) => {
 	const { password, ...values } = config.values;
 	return {
 		...values,
@@ -123,15 +124,17 @@ const emailAnswer = (config) => {
 		secret_error: config.secretError,
 		locked: config.locked,
 		locked_by: lockedByOf("email", config.locked),
+		shadowed: await shadowedFor("email", config),
 		configured: isConfigured(config.values),
 		config_errors: configErrorsOf(validateEmailValues(config.values)),
 	};
 };
 
-const notificationsAnswer = (config) => ({
+const notificationsAnswer = async (config) => ({
 	...config.values,
 	locked: config.locked,
 	locked_by: lockedByOf("notifications", config.locked),
+	shadowed: await shadowedFor("notifications", config),
 	config_errors: configErrorsOf(validateNotificationValues(config.values)),
 });
 
@@ -204,7 +207,7 @@ const internalMailSetting = {
 	 */
 	getEmail: async (access) => {
 		access.canAdmin();
-		return forReader(access, "settings/email", emailAnswer(await getEmailConfig()));
+		return forReader(access, "settings/email", await emailAnswer(await getEmailConfig()));
 	},
 
 	/**
@@ -317,7 +320,7 @@ const internalMailSetting = {
 	 */
 	getNotifications: async (access) => {
 		access.canAdmin();
-		return forReader(access, "settings/notifications", notificationsAnswer(await getNotificationsConfig()));
+		return forReader(access, "settings/notifications", await notificationsAnswer(await getNotificationsConfig()));
 	},
 
 	/**

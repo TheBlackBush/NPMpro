@@ -24,7 +24,11 @@ export default function Network() {
 			toApi={toApi}
 			validate={validate}
 		>
-			<Part titleId="settings.network.client-ip" infoId="settings.network.client-ip.description">
+			<Part
+				titleId="settings.network.client-ip"
+				infoId="settings.network.client-ip.description"
+				keys={["trustedIps", "trustCloudflare"]}
+			>
 				<RuntimeText
 					name="trustedIps"
 					rows={5}

@@ -158,7 +158,7 @@ const accountRow = async (server) => {
 	return (await acmeAccountModel.query()).find((row) => serverKey(row.server) === wanted);
 };
 
-/** The API form of a row: no EAB value, only whether one is stored */
+/** The API form of a row: no EAB value, only whether one is stored; its error holds no email address (withoutEmails) */
 const accountView = (row) => ({
 	id: row.id,
 	server: row.server,
@@ -166,7 +166,7 @@ const accountView = (row) => ({
 	eab_kid_set: Boolean(row.eab_kid),
 	eab_hmac_key_set: Boolean(row.eab_hmac_key),
 	state: row.state,
-	error: row.error ?? null,
+	error: row.error ? withoutEmails(row.error, [row.email, process.env.ACME_EMAIL]) : null,
 	registered_on: row.registered_on ?? null,
 	// the time of the last change: shown with a failure ("Registration failed on ...")
 	modified_on: row.modified_on ?? null,
@@ -184,12 +184,12 @@ const open = (sealed) => {
 	}
 };
 
-const hideAll = (text, secret) => {
+const hideAll = (text, secret, mark = "[hidden]") => {
 	const needle = secret.toLowerCase();
 	let out = "";
 	let from = 0;
 	for (let at = text.toLowerCase().indexOf(needle); at !== -1; at = text.toLowerCase().indexOf(needle, from)) {
-		out += `${text.slice(from, at)}[hidden]`;
+		out += `${text.slice(from, at)}${mark}`;
 		from = at + needle.length;
 	}
 	return out + text.slice(from);
@@ -904,6 +904,26 @@ const refuseValue = (key, message, i18n) => {
 	throw new errs.ValidationError(`${key}: ${message}`, i18n);
 };
 
+/** A stored account error with the row's email and ACME_EMAIL replaced by [email], in any letter case */
+const withoutEmails = (message, emails) => {
+	let text = String(message);
+	for (const email of emails.filter(Boolean)) {
+		for (const form of new Set([email, encodeURIComponent(email)])) text = hideAll(text, form, "[email]");
+	}
+	return text;
+};
+
+/**
+ * ACME_EMAIL is set and the registered instance account still has another email: the start update is pending, with the error it
+ * left on the row (no email address in it)
+ */
+const emailSync = (own) => {
+	if (!acmeEnvSet(process.env).has("ACME_EMAIL") || own?.state !== "registered") return null;
+	if ((own.email ?? "") === process.env.ACME_EMAIL) return null;
+	const error = own.error ? withoutEmails(own.error, [own.email, process.env.ACME_EMAIL]) : null;
+	return { pending: true, error };
+};
+
 /**
  * GET /settings/acme: the instance CA, its account and every stored account (no EAB value, only whether one is set)
  *
@@ -928,6 +948,7 @@ const getSettings = async (access) => {
 		locked_by: Object.fromEntries(locked.map((key) => [key, LOCK_ENV[key]])),
 		presets: ACME_PRESETS,
 		accounts: rows.map(accountView),
+		email_sync: emailSync(own),
 	});
 };
 

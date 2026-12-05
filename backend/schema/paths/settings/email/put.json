@@ -119,6 +119,7 @@
 								"secret_error": false,
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"configured": true,
 								"config_errors": []
 							}

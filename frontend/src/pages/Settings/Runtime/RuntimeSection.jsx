@@ -25,6 +25,7 @@ import { SettingsCard } from "../SettingsCard";
 import { SettingsForm } from "../SettingsForm";
 import { SettingsHeading } from "../SettingsHeading";
 import { SettingsLead } from "../SettingsLead";
+import { ShadowedNote } from "../ShadowedNote";
 import { StatusAlert } from "../StatusAlert";
 
 const camel = (s) => s.replaceAll(/_(?<c>[a-z])/gu, (...m) => m.at(-1).c.toUpperCase());
@@ -263,11 +264,15 @@ function RuntimeSection({ group, titleId, leadId, top, toForm, toApi, validate, 
  * @param {string} props.titleId
  * @param {string} [props.infoId]
  * @param {*}      [props.actions]
+ * @param {string[]} [props.keys]  the keys of the card (camelCase): a note names the variables hiding a saved value
+ * @param {Object} [props.settings]  the loaded settings of the keys when not the section's (the statistics card)
  * @param {*}      props.children
  */
-function Part({ titleId, infoId, actions, children }) {
+function Part({ titleId, infoId, actions, keys, settings, children }) {
+	const section = useRuntimeSection();
 	return (
 		<SettingsCard title={<T id={titleId} />} info={infoId ? <T id={infoId} /> : null} actions={actions} lines>
+			{keys ? <ShadowedNote settings={settings ?? section?.data} keys={keys} /> : null}
 			{children}
 		</SettingsCard>
 	);

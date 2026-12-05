@@ -286,8 +286,14 @@ it("lists the settings the environment locks, with the variable that does it", a
 	assert.deepEqual(
 		done.body.locked_runtime.filter((entry) => entry.group === "advanced" && entry.key !== "time_zone"),
 		[
-			{ group: "advanced", key: "config_beautifier", env: "DISABLE_NGINX_BEAUTIFIER", reason: null },
-			{ group: "advanced", key: "gravatar", env: "DISABLE_GRAVATAR", reason: null },
+			{
+				group: "advanced",
+				key: "config_beautifier",
+				env: "DISABLE_NGINX_BEAUTIFIER",
+				reason: null,
+				shadowed: false,
+			},
+			{ group: "advanced", key: "gravatar", env: "DISABLE_GRAVATAR", reason: null, shadowed: false },
 		],
 	);
 });

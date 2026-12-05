@@ -92,6 +92,7 @@ below as its release notes.
 - **Hosts:** saving a new host, or a host whose names or DNS records changed (a name ticked, unticked or converted), checks its DNS in the background.
 - **Monitoring:** a live log stream of the nginx access, error, stream and TLS logs for administrators (Server-Sent Events), filtered and redacted on the server, with a Live log history setting (`LIVE_LOG_HISTORY`).
 - **Monitoring:** a Live log tab on the Monitoring page: follow the access, error, stream and TLS logs with filters for host, status and text, a detail row per line, Pause and a 2000 line view, and the backend log.
+- **Settings:** a card says when an environment variable hides a saved value, and the start-up log names them.
 
 ### Changed
 

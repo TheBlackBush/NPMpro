@@ -106,6 +106,7 @@
 								"goaccess_resolve_hosts": true,
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"locked_reason": {},
 								"applies": {
 									"write_log_files": "reload",

@@ -57,7 +57,7 @@
 				"string",
 				"null"
 			],
-			"description": "The CA's or certbot's last message, null when there is none",
+			"description": "The CA's or certbot's last message with the account email and ACME_EMAIL replaced by [email], null when there is none",
 			"example": null
 		},
 		"registered_on": {

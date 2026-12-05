@@ -70,7 +70,11 @@ function LogFields() {
 	// written next to the other log files: off and not switchable while Write log files is off
 	const writeLogFiles = useWatch({ name: "writeLogFiles" });
 	return (
-		<Part titleId="settings.logs.files" infoId="settings.logs.files.description">
+		<Part
+			titleId="settings.logs.files"
+			infoId="settings.logs.files.description"
+			keys={["writeLogFiles", "logFormat", "tlsHandshakeLog", "logRotations"]}
+		>
 			<RuntimeSwitch
 				name="writeLogFiles"
 				label={<T id="settings.logs.write" />}
@@ -154,12 +158,25 @@ function GoAccessOptions() {
 	);
 }
 
+const GOACCESS_KEYS = [
+	"goaccess",
+	"goaccessKeepDays",
+	"goaccessAnonymize",
+	"goaccessDropQueryStrings",
+	"goaccessRealOs",
+	"goaccessResolveHosts",
+];
+
 function GoAccessFields() {
 	const { data: user } = useUser("me");
 	const goaccess = useWatch({ name: "goaccess" });
 	const { isLocked } = useRuntimeSection();
 	return (
-		<Part titleId="settings.logs.goaccess.title" infoId="settings.logs.goaccess.title.description">
+		<Part
+			titleId="settings.logs.goaccess.title"
+			infoId="settings.logs.goaccess.title.description"
+			keys={GOACCESS_KEYS}
+		>
 			<RuntimeSwitch
 				name="goaccess"
 				label={<T id="settings.logs.goaccess" />}
@@ -309,13 +326,18 @@ function StatisticsNumber({ name, id, labelId, hint, range, unit, isLocked, envO
 	);
 }
 
-function Fields({ isLocked, envOf }) {
+function Fields({ data, isLocked, envOf }) {
 	const { register, clearErrors } = useFormContext();
 	const uniqueVisitors = useWatch({ name: "uniqueVisitors" });
 	const lock = (key) => (isLocked(key) ? <LockedBadge env={envOf(key)} /> : null);
 	return (
 		<>
-			<Part titleId="settings.monitoring.statistics" infoId="settings.monitoring.statistics.description">
+			<Part
+				titleId="settings.monitoring.statistics"
+				infoId="settings.monitoring.statistics.description"
+				keys={["trafficEnabled", "retentionDays", "showIps", "uniqueVisitors", "visitorsCap"]}
+				settings={data}
+			>
 				<SwitchField
 					line
 					{...register("trafficEnabled")}
@@ -370,7 +392,12 @@ function Fields({ isLocked, envOf }) {
 					/>
 				) : null}
 			</Part>
-			<Part titleId="settings.monitoring.live-log" infoId="settings.monitoring.live-log.description">
+			<Part
+				titleId="settings.monitoring.live-log"
+				infoId="settings.monitoring.live-log.description"
+				keys={["liveLogHistory"]}
+				settings={data}
+			>
 				<StatisticsNumber
 					name="liveLogHistory"
 					id="monitoring-live-log-history"
@@ -482,7 +509,7 @@ function MonitoringForm({ data, logs }) {
 				<LogFields />
 				<GoAccessFields />
 			</RuntimeContext.Provider>
-			<Fields isLocked={isLocked} envOf={(key) => data.lockedBy?.[key]} />
+			<Fields data={data} isLocked={isLocked} envOf={(key) => data.lockedBy?.[key]} />
 			<SaveButton allLocked={allLocked} />
 		</HookForm>
 	);

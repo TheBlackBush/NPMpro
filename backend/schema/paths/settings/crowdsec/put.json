@@ -73,6 +73,7 @@
 								"admin_ui": "checked",
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"secret_error": false,
 								"status": {
 									"loaded": true,

@@ -29,6 +29,7 @@
 								"anubis_custom_images": false,
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"locked_reason": {},
 								"applies": {
 									"anubis_upstream": "reload",

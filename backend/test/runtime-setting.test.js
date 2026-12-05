@@ -231,19 +231,23 @@ it("primes the runtime config with the saved values, effectiveEnv has them befor
 	assert.equal(configReads, 0);
 });
 
+// the answer of GET adds the saved keys a variable hides (internal/runtime-setting.js)
+const withShadowed = (...args) => ({ ...runtimeView(...args), shadowed: [] });
+
 it("matches the OpenAPI schemas: GET view, PUT body", async () => {
 	const schema = await getCompiledSchema();
 	const ajv = new Ajv({ strict: false, allowUnionTypes: true });
 	for (const group of RUNTIME_GROUPS) {
 		const path = schema.paths[`/settings/runtime/${group}`];
 		assert.ok(path?.get && path?.put, group);
-		const view = runtimeView(group, mergeRuntimeConfig(group, {}, BOOT_ENV, noImages), BOOT_ENV);
+		const view = withShadowed(group, mergeRuntimeConfig(group, {}, BOOT_ENV, noImages), BOOT_ENV);
 		const response = path.get.responses["200"].content["application/json"].schema;
 		assert.equal(ajv.validate(response, view), true, `${group}: ${ajv.errorsText()}`);
 		const {
 			locked: _locked,
 			locked_by: _lockedBy,
 			locked_reason: _lockedReason,
+			shadowed: _shadowed,
 			applies: _applies,
 			restart_pending: _restartPending,
 			...values
@@ -256,7 +260,7 @@ it("matches the OpenAPI schemas: GET view, PUT body", async () => {
 	}
 	// a view with locks: locked_by names the variables
 	const lockedEnv = { ...BOOT_ENV, ACME_KEY_SIZE: "4096", NPMPRO_USER_ENV: "ACME_KEY_SIZE" };
-	const lockedView = runtimeView("certificates", mergeRuntimeConfig("certificates", {}, lockedEnv, noImages));
+	const lockedView = withShadowed("certificates", mergeRuntimeConfig("certificates", {}, lockedEnv, noImages));
 	assert.deepEqual(lockedView.locked_by, { key_size: "ACME_KEY_SIZE", key_type: "ACME_KEY_SIZE" });
 	// key_type is locked by the key size variable (indirect), key_size by its own one
 	assert.deepEqual(lockedView.locked_reason, { key_type: "key-size" });
@@ -267,7 +271,7 @@ it("matches the OpenAPI schemas: GET view, PUT body", async () => {
 	assert.equal(ajv.validate(certificates.schema, { ...lockedView, locked_reason: { key_type: "goaccess" } }), false);
 	const logs = schema.paths["/settings/runtime/logs"].get.responses["200"].content["application/json"].schema;
 	const goaEnv = { ...BOOT_ENV, GOA: "true" };
-	const goaView = runtimeView("logs", mergeRuntimeConfig("logs", {}, goaEnv, noImages), goaEnv);
+	const goaView = withShadowed("logs", mergeRuntimeConfig("logs", {}, goaEnv, noImages), goaEnv);
 	// running with GOA=true from the startup settings file: locked by the GoAccess report setting, not by env
 	assert.deepEqual(goaView.locked_reason, { write_log_files: "goaccess-setting" });
 	// stored off: a restart turns it off
@@ -275,18 +279,18 @@ it("matches the OpenAPI schemas: GET view, PUT body", async () => {
 	assert.equal(ajv.validate(logs, goaView), true, ajv.errorsText());
 	const advanced = schema.paths["/settings/runtime/advanced"].get.responses["200"].content["application/json"].schema;
 	const tzView = {
-		...runtimeView("advanced", mergeRuntimeConfig("advanced", { time_zone: "UTC" }, BOOT_ENV), BOOT_ENV),
+		...withShadowed("advanced", mergeRuntimeConfig("advanced", { time_zone: "UTC" }, BOOT_ENV), BOOT_ENV),
 		time_zones: ["UTC"],
 	};
 	assert.equal(ajv.validate(advanced, tzView), true, ajv.errorsText());
 	assert.equal(ajv.validate(advanced, { ...tzView, restart_pending: ["gravatar"] }), false);
 	const network = schema.paths["/settings/runtime/network"].get.responses["200"].content["application/json"].schema;
-	const networkView = runtimeView("network", mergeRuntimeConfig("network", {}, BOOT_ENV), BOOT_ENV);
+	const networkView = withShadowed("network", mergeRuntimeConfig("network", {}, BOOT_ENV), BOOT_ENV);
 	assert.equal(ajv.validate(network, { ...networkView, restart_pending: ["trusted_ips"] }), false);
 });
 
 it("the nginx view carries the CPU thread count", () => {
-	const view = withCpuCount(runtimeView("nginx", mergeRuntimeConfig("nginx", {}, BOOT_ENV), BOOT_ENV));
+	const view = withCpuCount(withShadowed("nginx", mergeRuntimeConfig("nginx", {}, BOOT_ENV), BOOT_ENV));
 	assert.equal(view.cpu_count, availableParallelism());
 	assert.ok("cpus_allowed" in view);
 	for (const key of [

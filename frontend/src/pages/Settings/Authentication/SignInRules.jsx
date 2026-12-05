@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import { SwitchField } from "src/components";
 import { T } from "src/locale";
 import { passwordResetState } from "src/modules/AuthenticationForms";
+import { ruleShadowedNames } from "src/modules/ShadowedNote";
+import { ShadowedNote } from "../ShadowedNote";
 import { LockedBadge } from "./LockedBadge";
 
 function SignInRules({ data, isLocked, email, notifications }) {
@@ -35,6 +37,7 @@ function SignInRules({ data, isLocked, email, notifications }) {
 
 	return (
 		<>
+			<ShadowedNote names={ruleShadowedNames(data, email)} />
 			{rule(
 				"requireVerifiedEmail",
 				"settings.authentication.require-verified-email",

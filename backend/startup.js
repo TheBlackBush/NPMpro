@@ -30,6 +30,7 @@ import { initNotify } from "./internal/notify.js";
 import { proxyHostsUsingDefault, renderRuntimeHosts } from "./internal/runtime-hosts.js";
 import { runtimeExclusive } from "./internal/runtime-queue.js";
 import { setRuntimeApply, setRuntimeApplyAll } from "./internal/runtime-setting.js";
+import { logShadowedOnce } from "./internal/shadowed-all.js";
 import { recoverStapling, watchOcspResponses } from "./internal/stapling-recovery.js";
 import { getMonitoringConfig } from "./lib/monitoring-config.js";
 import { createRuntimeApplier } from "./lib/runtime-apply.js";
@@ -47,9 +48,10 @@ import setup from "./setup.js";
  *
  * @param   {Object}   [options]
  * @param   {boolean}  [options.background]  start the timers, services and watchers
+ * @param   {boolean}  [options.logDrift]    write the line of saved settings a variable hides (default: background)
  * @returns {Promise}
  */
-const prepareApp = async ({ background = true } = {}) => {
+const prepareApp = async ({ background = true, logDrift = background } = {}) => {
 	// the mail sender reads the saved mail settings (with the environment on top), not the environment alone
 	useMailSettings();
 	// invitations off by the env (or a row written while the app was down) end the links that are still out
@@ -124,6 +126,8 @@ const prepareApp = async ({ background = true } = {}) => {
 	} catch (err) {
 		logger.error(`Could not apply the runtime settings at startup: ${err.message}`);
 	}
+	// saved settings an environment variable hides: names only, never a value
+	if (logDrift) await logShadowedOnce(logger);
 
 	try {
 		await syncAccountsWithFiles();
