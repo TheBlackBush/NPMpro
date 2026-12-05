@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseStartupSettings, shadowedOf, startupShadowed } from "../lib/shadowed-settings.js";
+import { acmeServerShadowed, shadowedOf } from "../lib/shadowed-settings.js";
 
 describe("shadowedOf", () => {
 	it("runtime group: a locked key with a different saved value is hidden, an equal one is not", () => {
@@ -79,64 +79,23 @@ describe("shadowedOf", () => {
 	});
 });
 
-describe("startupShadowed", () => {
-	const file = parseStartupSettings(
-		[
-			"# comment",
-			"TZ=Europe/Berlin",
-			"GOA=true",
-			"goaccess_keep_days=10",
-			"goaccess_real_os=false",
-			"ACME_SERVER=https://ca.example.test/dir",
-			"junk=1",
-			"",
-		].join("\n"),
-	);
+describe("acmeServerShadowed", () => {
+	const SAVED = "https://ca.example.test/dir";
+	const ENTRY = [{ env: "ACME_SERVER", group: "acme", key: "server" }];
 
-	it("parses the known names, the last line wins", () => {
+	it("lists the saved CA when ACME_SERVER names another one, names only", () => {
+		const out = acmeServerShadowed({ saved: SAVED, userEnv: { ACME_SERVER: "https://other.example.test/dir" } });
+		assert.deepEqual(out, ENTRY);
+		assert.ok(!JSON.stringify(out).includes("example.test"));
+	});
+
+	it("is empty for an equal CA, no saved CA, or a variable the user did not set", () => {
+		assert.deepEqual(acmeServerShadowed({ saved: SAVED, userEnv: { ACME_SERVER: SAVED } }), []);
+		assert.deepEqual(acmeServerShadowed({ saved: null, userEnv: { ACME_SERVER: SAVED } }), []);
+		assert.deepEqual(acmeServerShadowed({ saved: SAVED, userEnv: {} }), []);
 		assert.deepEqual(
-			Object.keys(file).sort((a, b) => a.localeCompare(b)),
-			["ACME_SERVER", "GOA", "goaccess_keep_days", "goaccess_real_os", "TZ"],
+			acmeServerShadowed({ saved: SAVED, userEnv: { ACME_SERVER: "https://x.test/d", NPMPRO_USER_ENV: "PATH" } }),
+			[],
 		);
-		assert.equal(parseStartupSettings("TZ=UTC\nTZ=Asia/Tokyo\n").TZ, "Asia/Tokyo");
-		assert.deepEqual(parseStartupSettings(undefined), {});
-	});
-
-	it("is empty when the user set none of the variables", () => {
-		assert.deepEqual(startupShadowed({ fileValues: file, userEnv: { TZ: "UTC", NPMPRO_USER_ENV: "PATH" } }), []);
-		assert.deepEqual(startupShadowed({ fileValues: {}, userEnv: { TZ: "UTC" } }), []);
-	});
-
-	it("lists TZ, GOA, GoAccess options (through GOACLA) and ACME_SERVER", () => {
-		const out = startupShadowed({
-			fileValues: file,
-			userEnv: { TZ: "UTC", GOA: "false", GOACLA: "--x", ACME_SERVER: "https://other.example.test/dir" },
-		});
-		assert.deepEqual(out, [
-			{ env: "ACME_SERVER", group: "acme", key: "server" },
-			{ env: "GOA", group: "logs", key: "goaccess" },
-			{ env: "GOACLA", group: "logs", key: "goaccess_keep_days" },
-			{ env: "GOACLA", group: "logs", key: "goaccess_real_os" },
-			{ env: "TZ", group: "advanced", key: "time_zone" },
-		]);
-	});
-
-	it("only what the file holds", () => {
-		assert.deepEqual(startupShadowed({ fileValues: { TZ: "UTC" }, userEnv: { TZ: "Asia/Tokyo", GOA: "true" } }), [
-			{ env: "TZ", group: "advanced", key: "time_zone" },
-		]);
-	});
-
-	it("honours NPMPRO_USER_ENV (a default exported by envs.sh is not set by the user)", () => {
-		const userEnv = { TZ: "UTC", GOA: "false", NPMPRO_USER_ENV: "PATH GOA" };
-		assert.deepEqual(startupShadowed({ fileValues: file, userEnv }), [
-			{ env: "GOA", group: "logs", key: "goaccess" },
-		]);
-	});
-
-	it("never holds a value and never lists ACME_EMAIL", () => {
-		const out = startupShadowed({ fileValues: file, userEnv: { TZ: "UTC", ACME_EMAIL: "a@example.test" } });
-		const text = JSON.stringify(out);
-		assert.ok(!text.includes("Berlin") && !text.includes("ACME_EMAIL") && !text.includes("example.test"));
 	});
 });
