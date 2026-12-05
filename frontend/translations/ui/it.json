@@ -292,7 +292,6 @@
 	"backup.error.nginx-failed": "nginx ha rifiutato la configurazione ripristinata. Tutto è stato annullato.",
 	"backup.error.not-a-backup": "Questo non è un file di backup di NPMpro, oppure il file non è stato trovato.",
 	"backup.error.not-importable": "I backup automatici possono essere ripristinati solo nelle impostazioni dell'istanza che li ha creati.",
-	"backup.error.other-instance": "Questo backup è stato creato con la chiave di un'altra istanza e può essere ripristinato solo sull'istanza che lo ha creato. Usa un backup con passphrase per spostare i dati tra istanze.",
 	"backup.error.partial-replace": "Questo file contiene solo alcuni elementi e può solo essere unito.",
 	"backup.error.plan-changed": "Qualcosa è cambiato su questa istanza dall'anteprima. Controlla di nuovo le modifiche.",
 	"backup.error.restore-failed": "Il ripristino non è riuscito. Tutto è stato annullato.",

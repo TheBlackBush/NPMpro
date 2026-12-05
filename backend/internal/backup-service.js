@@ -37,7 +37,7 @@ const readInstanceKey = () => {
 	return defaultInstanceKey.current();
 };
 
-const backupStore = createBackupStore({ dir: rooted("/data/backups") });
+const backupStore = createBackupStore({ dir: rooted("/data/backups"), instanceKey: defaultInstanceKey });
 
 const internalBackup = createBackupService({
 	knex: db(),
@@ -49,6 +49,7 @@ const internalBackup = createBackupService({
 	// set from .version when the image is built, like the version check
 	npmproVersion: pjson.version,
 	instanceKey: readInstanceKey,
+	retiredKeys: defaultInstanceKey.retiredKeys,
 	audit: (access, data) => internalAuditLog.add(access, data),
 	nginx: internalNginx,
 	renewals: { pause: internalCertificate.pauseRenewals, resume: internalCertificate.resumeRenewals },

@@ -7,6 +7,7 @@ import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
 import { it } from "node:test";
 import { BackupError, openBackupFile, readHeader, writeBackupFile } from "../lib/backup/format.js";
+import { keyIdOf } from "../lib/key-id.js";
 
 const dir = () => mkdtemp(path.join(tmpdir(), "backup-format-"));
 const summary = {
@@ -89,6 +90,28 @@ it("instance mode needs the same instance key", async () => {
 		buffer(await openBackupFile({ file, instanceKey: Buffer.alloc(32, 8) })),
 		(err) => err.code === "wrong-passphrase",
 	);
+});
+
+it("an instance file names its key in the header, and no other file does", async () => {
+	const folder = await dir();
+	const key = Buffer.alloc(32, 7);
+	const file = path.join(folder, "a.npmpro");
+	await writeBackupFile({ source: Readable.from([payload]), file, mode: "instance", instanceKey: key, summary });
+	const { header } = await readHeader(file);
+	assert.equal(header.key_id, keyIdOf(key));
+	assert.equal(header.v, 1);
+	// the id is inside the authenticated header: changing it breaks the file
+	const bytes = await readFile(file);
+	await writeFile(file, Buffer.from(bytes.toString("latin1").replace(header.key_id, "0".repeat(16)), "latin1"));
+	await assert.rejects(
+		buffer(await openBackupFile({ file, instanceKey: key })),
+		(err) => err.code === "wrong-passphrase",
+	);
+	for (const mode of ["passphrase", "none"]) {
+		const other = path.join(folder, `${mode}.npmpro`);
+		await writeBackupFile({ source: Readable.from([payload]), file: other, mode, passphrase: pass, summary });
+		assert.equal((await readHeader(other)).header.key_id, undefined);
+	}
 });
 
 it("refuses a file without the magic", async () => {

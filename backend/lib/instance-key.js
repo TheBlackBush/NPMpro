@@ -1,7 +1,8 @@
-import { createHash, hkdfSync, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import nodeFs from "node:fs";
 import path from "node:path";
 import { global as logger } from "../logger.js";
+import { keyIdOf as idOfKey } from "./key-id.js";
 import { rooted } from "./paths.js";
 
 // A plain error with the same public shape as SecretBoxError (lib/secret-box.js), kept here so the two modules can
@@ -17,18 +18,8 @@ const BAD_ENV_KEY =
 	"The SECRET_KEY variable (or the file SECRET_KEY_FILE names) must be standard base64 of exactly 32 bytes (openssl rand -base64 32)";
 const NOT_READY = "The instance key is not ready";
 
-/**
- * The id of a key: the first 16 hex characters of the SHA-256 over HKDF(key, "npmpro-key-id"). It names a key in
- * backups without revealing it.
- *
- * @param   {Buffer} key
- * @returns {String}
- */
-const keyIdOf = (key) =>
-	createHash("sha256")
-		.update(Buffer.from(hkdfSync("sha256", key, Buffer.alloc(0), "npmpro-key-id", 32)))
-		.digest("hex")
-		.slice(0, 16);
+// the id of a key (lib/key-id.js)
+const keyIdOf = (key) => idOfKey(key);
 
 /**
  * The one place that decides which key encrypts the saved secrets: SECRET_KEY, else the key file (NPMPRO_SECRET_KEY_FILE
@@ -45,6 +36,7 @@ const createInstanceKey = ({ env, dataDir, fs, log }) => {
 	const keyFile = env.NPMPRO_SECRET_KEY_FILE || path.join(dataDir, "secret.key");
 	const oldFile = path.join(dataDir, "dns-credentials.key");
 	const checkFile = path.join(dataDir, "secret-key.check");
+	const retiredDir = path.join(dataDir, "retired-keys");
 	const nextFiles = {
 		key: `${keyFile}.next`,
 		check: `${checkFile}.next`,
@@ -133,9 +125,37 @@ const createInstanceKey = ({ env, dataDir, fs, log }) => {
 		return key;
 	};
 
+	// the keys a rotation retired, newest first (the stamp in a file name sorts by time); a file that is not 32 bytes is
+	// skipped. Writing them is the rotation's job.
+	const retiredKeys = () => {
+		let names;
+		try {
+			names = fs.readdirSync(retiredDir);
+		} catch {
+			return [];
+		}
+		const found = [];
+		for (const name of names
+			.filter((entry) => entry.endsWith(".key"))
+			.sort()
+			.reverse()) {
+			try {
+				const bytes = fs.readFileSync(path.join(retiredDir, name));
+				if (bytes.length === 32) found.push({ id: idOfKey(bytes), key: bytes, stamp: name.slice(0, -4) });
+			} catch {
+				// an unreadable file is skipped
+			}
+		}
+		return found;
+	};
+
 	return {
 		resolve,
 		current,
+		currentId: () => (key ? idOfKey(key) : null),
+		retiredKeys,
+		removeRetired: (stamp) => fs.rmSync(path.join(retiredDir, `${stamp}.key`), { force: true }),
+		retiredDir,
 		forEncrypt: () => {
 			if (!resolved) throw new InstanceKeyError(NOT_READY);
 			if (key) return key;

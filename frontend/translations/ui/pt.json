@@ -292,7 +292,6 @@
 	"backup.error.nginx-failed": "O nginx rejeitou a configuração restaurada. Tudo foi revertido.",
 	"backup.error.not-a-backup": "Este não é um ficheiro de backup do NPMpro, ou o ficheiro não foi encontrado.",
 	"backup.error.not-importable": "Os backups automáticos só podem ser restaurados nas Definições da instância que os criou.",
-	"backup.error.other-instance": "Este backup foi feito com a chave de outra instância e só pode ser restaurado na instância que o criou. Use um backup com frase-passe para mover dados entre instâncias.",
 	"backup.error.partial-replace": "Este ficheiro contém apenas alguns itens e só pode ser intercalado.",
 	"backup.error.plan-changed": "Algo mudou nesta instância desde a pré-visualização. Verifique novamente as alterações.",
 	"backup.error.restore-failed": "O restauro falhou. Tudo foi revertido.",

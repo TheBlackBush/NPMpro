@@ -292,7 +292,6 @@
 	"backup.error.nginx-failed": "nginx odrzucił przywróconą konfigurację. Wszystko zostało wycofane.",
 	"backup.error.not-a-backup": "To nie jest plik kopii zapasowej NPMpro lub plik nie został znaleziony.",
 	"backup.error.not-importable": "Automatyczne kopie zapasowe można przywrócić tylko w Ustawieniach na instancji, która je utworzyła.",
-	"backup.error.other-instance": "Ta kopia zapasowa została utworzona kluczem innej instancji i można ją przywrócić tylko na instancji, która ją utworzyła. Aby przenieść dane między instancjami, użyj kopii zapasowej chronionej hasłem.",
 	"backup.error.partial-replace": "Ten plik zawiera tylko część elementów i można go jedynie scalić.",
 	"backup.error.plan-changed": "Od czasu podglądu coś zmieniło się na tej instancji. Sprawdź zmiany ponownie.",
 	"backup.error.restore-failed": "Przywracanie nie powiodło się. Wszystko zostało wycofane.",

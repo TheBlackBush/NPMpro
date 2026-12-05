@@ -80,7 +80,8 @@
 									},
 									"encrypted": true,
 									"schedule_id": null,
-									"instance_key": false
+									"instance_key": false,
+									"key": null
 								}
 							}
 						}
