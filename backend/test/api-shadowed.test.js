@@ -15,16 +15,24 @@ const ENV = {
 	OIDC_CLIENT_ID: "env-client",
 	OIDC_SKIP_MFA: "true",
 	TRUST_IP: "10.0.0.1",
+	CROWDSEC_LAPI_URL: "http://env.lapi.example:8080",
+	CROWDSEC_API_KEY: "env-crowdsec-key",
+	GEOIP_ACCOUNT_ID: "222222",
+	GEOIP_LICENSE_KEY: "env-geoip-key",
 	...(ZONES ? { TZ: "Europe/Berlin" } : {}),
 };
 const SAVED = {
 	email: { password: "sealed-fake", host: "smtp.saved.example", username: "same-user" },
 	oidc: { client_id: "saved-client", skip_mfa: true },
 	network: { trusted_ips: ["192.0.2.1"] },
+	// a stored secret is listed whenever one is saved, even an old plain value equal to the variable
+	crowdsec: { api_url: "http://saved.lapi.example:8080", api_key: "env-crowdsec-key" },
+	geoip: { account_id: "111111", license_key: "sealed-geoip-fake" },
 	advanced: ZONES ? { time_zone: "America/New_York" } : {},
 };
 
-const SECRET_VALUES = /env-mail-password|sealed-fake|smtp\.saved\.example/u;
+const SECRET_VALUES =
+	/env-mail-password|sealed-fake|smtp\.saved\.example|env-crowdsec-key|env-geoip-key|sealed-geoip-fake|saved\.lapi/u;
 let api;
 let admin;
 let token;
@@ -50,11 +58,15 @@ it("every settings answer lists the keys a variable hides and nothing else", asy
 	assert.deepEqual((await admin.get("/settings/oidc")).body.shadowed, ["client_id"]);
 	assert.deepEqual((await admin.get("/settings/runtime/network")).body.shadowed, ["trusted_ips"]);
 	assert.deepEqual((await admin.get("/settings/runtime/advanced")).body.shadowed, ZONES ? ["time_zone"] : []);
+	const crowdsec = (await admin.get("/settings/crowdsec")).body;
+	assert.deepEqual(crowdsec.shadowed, ["api_key", "api_url"]);
+	assert.doesNotMatch(JSON.stringify(crowdsec), SECRET_VALUES);
+	const geoip = (await admin.get("/settings/geoip")).body;
+	assert.deepEqual(geoip.shadowed, ["account_id", "license_key"]);
+	assert.doesNotMatch(JSON.stringify(geoip), SECRET_VALUES);
 	for (const path of [
 		"/settings/notifications",
 		"/settings/monitoring",
-		"/settings/geoip",
-		"/settings/crowdsec",
 		"/settings/runtime/nginx",
 		"/settings/runtime/logs",
 	]) {
@@ -92,6 +104,8 @@ it("the Environment page marks the locked settings that hide a saved value", asy
 	assert.equal(flag("oidc", "client_id"), true);
 	assert.equal(flag("oidc", "skip_mfa"), false);
 	assert.equal(flag("network", "trusted_ips"), true);
+	assert.equal(flag("crowdsec", "api_key"), true);
+	assert.equal(flag("geoip", "license_key"), true);
 	assert.ok(locked.every((entry) => typeof entry.shadowed === "boolean"));
 	const viaToken = (await token.get("/settings/environment")).body;
 	assert.ok(viaToken.locked_runtime.every((entry) => typeof entry.shadowed === "boolean"));
