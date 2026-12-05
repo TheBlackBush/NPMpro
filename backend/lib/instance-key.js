@@ -19,6 +19,13 @@ const BAD_ENV_KEY =
 	"The SECRET_KEY variable (or the file SECRET_KEY_FILE names) must be standard base64 of exactly 32 bytes (openssl rand -base64 32)";
 const NOT_READY = "The instance key is not ready";
 
+// the key of a SECRET_KEY text (standard base64 of exactly 32 bytes), or the refusal that names the variable
+const parseKeyText = (text) => {
+	const bytes = ENV_KEY.test(text) ? Buffer.from(text, "base64") : null;
+	if (bytes?.length !== 32) throw new InstanceKeyError(BAD_ENV_KEY);
+	return bytes;
+};
+
 // the id of a key (lib/key-id.js)
 const keyIdOf = (key) => idOfKey(key);
 
@@ -60,9 +67,7 @@ const createInstanceKey = ({ env, dataDir, fs, log }) => {
 	};
 
 	const fromEnv = () => {
-		const text = env.SECRET_KEY;
-		const bytes = ENV_KEY.test(text) ? Buffer.from(text, "base64") : null;
-		if (bytes?.length !== 32) throw new InstanceKeyError(BAD_ENV_KEY);
+		const bytes = parseKeyText(env.SECRET_KEY);
 		if (fs.existsSync(keyFile)) {
 			let fileKey = null;
 			try {
@@ -197,4 +202,4 @@ const defaultInstanceKey = createInstanceKey({
 
 setInstanceKeySource(() => defaultInstanceKey.peek());
 
-export { createInstanceKey, defaultInstanceKey, InstanceKeyError, keyIdOf };
+export { createInstanceKey, defaultInstanceKey, InstanceKeyError, keyIdOf, parseKeyText };
