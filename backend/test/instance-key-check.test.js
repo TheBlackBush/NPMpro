@@ -221,6 +221,43 @@ describe("instance key start-up check", () => {
 		assert.ok(log.lines.some(([, line]) => line === "Finished an interrupted key rotation"));
 	});
 
+	it("only a leftover secret.key.next (no new check file) is removed and the live key stays", async () => {
+		const key = randomBytes(32);
+		write("secret.key", key);
+		write("secret.key.next", randomBytes(32));
+		write("secret-key.check", seal(key, CHECK));
+		const instanceKey = make();
+		await run(instanceKey, fakeWalker([seal(key, { a: 1 })]));
+		assert.ok(!exists("secret.key.next"));
+		assert.deepEqual(fs.readFileSync(file("secret.key")), key);
+		assert.deepEqual(instanceKey.current(), key);
+	});
+
+	it("a renamed leftover gets mode 0600 even when it was written wider", async () => {
+		const key = randomBytes(32);
+		const next = randomBytes(32);
+		write("secret.key", key);
+		fs.writeFileSync(file("secret.key.next"), next, { mode: 0o644 });
+		fs.chmodSync(file("secret.key.next"), 0o644);
+		write("secret-key.check", seal(key, CHECK));
+		fs.writeFileSync(file("secret-key.check.next"), seal(next, CHECK), { mode: 0o644 });
+		fs.chmodSync(file("secret-key.check.next"), 0o644);
+		await run(make(), fakeWalker([seal(next, { a: 1 })]));
+		assert.equal(mode("secret.key"), 0o600);
+		assert.equal(mode("secret-key.check"), 0o600);
+	});
+
+	it("an env key after the commit removes a leftover secret.key.next and never writes the key file", async () => {
+		const oldKey = randomBytes(32);
+		const next = randomBytes(32);
+		write("secret-key.check", seal(oldKey, CHECK));
+		write("secret-key.check.next", seal(next, CHECK));
+		write("secret.key.next", next);
+		await run(make({ SECRET_KEY: next.toString("base64") }), fakeWalker([seal(next, { a: 1 })]));
+		assert.ok(!exists("secret.key.next"));
+		assert.ok(!exists("secret.key"));
+	});
+
 	it("a rotation that crashed between the renames still finishes", async () => {
 		const key = randomBytes(32);
 		const next = randomBytes(32);
