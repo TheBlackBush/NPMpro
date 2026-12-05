@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { shadowedNames } from "./ShadowedNote.js";
+import { ruleShadowedNames, shadowedNames } from "./ShadowedNote.js";
 
 const LOCKED_BY = {
 	clientId: "OIDC_CLIENT_ID",
@@ -44,4 +44,27 @@ it("gives nothing for an empty or missing list", () => {
 	assert.deepEqual(shadowedNames([], LOCKED_BY), []);
 	assert.deepEqual(shadowedNames(undefined, LOCKED_BY), []);
 	assert.deepEqual(shadowedNames(["client_id"], undefined), []);
+});
+
+it("sign-in rules: merges the OIDC rule keys with the email answer's allow_password_reset only", () => {
+	const oidc = {
+		shadowed: ["skip_mfa", "client_id"],
+		lockedBy: { skipMfa: "OIDC_SKIP_MFA", clientId: "OIDC_CLIENT_ID" },
+	};
+	const email = {
+		shadowed: ["allow_password_reset", "host"],
+		lockedBy: { allowPasswordReset: "PASSWORD_RESET_X", host: "SMTP_HOST" },
+	};
+	assert.deepEqual(ruleShadowedNames(oidc, email), ["OIDC_SKIP_MFA", "PASSWORD_RESET_X"]);
+});
+
+it("sign-in rules: falls back to PASSWORD_RESET, lists a shared variable once, copes with no email answer", () => {
+	const oidc = { shadowed: ["skip_mfa"], lockedBy: { skipMfa: "PASSWORD_RESET" } };
+	const email = { shadowed: ["allow_password_reset"], lockedBy: {} };
+	assert.deepEqual(ruleShadowedNames(oidc, email), ["PASSWORD_RESET"]);
+	assert.deepEqual(ruleShadowedNames({ shadowed: [], lockedBy: {} }, email), ["PASSWORD_RESET"]);
+	assert.deepEqual(ruleShadowedNames({ shadowed: ["skip_mfa"], lockedBy: { skipMfa: "OIDC_SKIP_MFA" } }, undefined), [
+		"OIDC_SKIP_MFA",
+	]);
+	assert.deepEqual(ruleShadowedNames({ shadowed: [], lockedBy: {} }, { shadowed: [], lockedBy: {} }), []);
 });
