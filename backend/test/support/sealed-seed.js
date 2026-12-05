@@ -123,4 +123,4 @@ const seedSealed = async (knex, keys = {}) => {
 	return ids;
 };
 
-export { boxOf, keyA, keyB, payloadOf, seedSealed };
+export { boxOf, insert, keyA, keyB, NOW, payloadOf, seedSealed };
