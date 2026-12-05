@@ -56,7 +56,7 @@ describe("shadowedOf", () => {
 					locked: [secret, plain],
 					secretKeys: [secret],
 				}),
-				[plain, secret].sort(),
+				[plain, secret].sort((a, b) => a.localeCompare(b)),
 			);
 			assert.deepEqual(
 				shadowedOf({
@@ -97,13 +97,10 @@ describe("startupShadowed", () => {
 	);
 
 	it("parses the known names, the last line wins", () => {
-		assert.deepEqual(Object.keys(file).sort(), [
-			"ACME_SERVER",
-			"GOA",
-			"TZ",
-			"goaccess_keep_days",
-			"goaccess_real_os",
-		]);
+		assert.deepEqual(
+			Object.keys(file).sort((a, b) => a.localeCompare(b)),
+			["ACME_SERVER", "GOA", "TZ", "goaccess_keep_days", "goaccess_real_os"],
+		);
 		assert.equal(parseStartupSettings("TZ=UTC\nTZ=Asia/Tokyo\n").TZ, "Asia/Tokyo");
 		assert.deepEqual(parseStartupSettings(undefined), {});
 	});
