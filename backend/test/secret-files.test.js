@@ -22,6 +22,7 @@ const SECRET_NAMES = [
 	"ACME_EAB_KID",
 	"ACME_EAB_HMAC_KEY",
 	"COOKIE_SECRET",
+	"SECRET_KEY",
 	"OIDC_CLIENT_ID",
 	"OIDC_CLIENT_SECRET",
 	"GEOIP_ACCOUNT_ID",
@@ -236,7 +237,7 @@ it("takes the data folder from the caller and never echoes the value", async () 
 	assert.equal(ECHO_VALUE.test(helper), false);
 });
 
-it("lists exactly the 17 secret names once in envs.sh", () => {
+it("lists exactly the 18 secret names once in envs.sh", () => {
 	const text = readFileSync(ENVS_SH, "utf8");
 	assert.deepEqual(SECRET_LINE.exec(text)?.groups.names.split(" "), SECRET_NAMES);
 	assert.equal(text.split("\nNPMPRO_SECRET_ENVS=").length, 2);
@@ -294,4 +295,34 @@ it("envs.sh counts a variable read from a file as set by the user, and stops whe
 		"DB_POSTGRES_PASSWORD and DB_POSTGRES_PASSWORD_FILE are both set: set only one of them.\n",
 	);
 	assert.equal(`${both.stdout}${both.stderr}`.includes(MARK), false);
+});
+
+it("reads SECRET_KEY_FILE into SECRET_KEY and unsets the file name", async () => {
+	const work = await workDir();
+	const key = Buffer.alloc(32, 9).toString("base64");
+	const out = await read(work, { SECRET_KEY_FILE: await secretFile(work, "secret_key", `${key}\n`) });
+	assert.equal(out.status, 0, out.stdout + out.stderr);
+	assert.equal(out.vars.SECRET_KEY, key);
+	assert.equal(Object.hasOwn(out.vars, "SECRET_KEY_FILE"), false);
+});
+
+it("refuses a SECRET_KEY_FILE in the data folder, over 4096 bytes, and SECRET_KEY with SECRET_KEY_FILE", async () => {
+	const work = await workDir();
+	const inside = path.join(work, "data", "key");
+	await writeFile(inside, MARK);
+	assert.deepEqual(
+		await refusal(work, { SECRET_KEY_FILE: inside }),
+		refusedAs(
+			`SECRET_KEY_FILE points to ${inside}, which is inside the data folder ${path.join(work, "data")}: keep secret files outside it, on their own mount such as /run/secrets.`,
+		),
+	);
+	const big = await secretFile(work, "big", "a".repeat(4097));
+	assert.deepEqual(
+		await refusal(work, { SECRET_KEY_FILE: big }),
+		refusedAs(`SECRET_KEY_FILE points to ${big}, which is larger than 4096 bytes.`),
+	);
+	assert.deepEqual(
+		await refusal(work, { SECRET_KEY: `${MARK}-plain`, SECRET_KEY_FILE: await secretFile(work, "both", MARK) }),
+		refusedAs("SECRET_KEY and SECRET_KEY_FILE are both set: set only one of them."),
+	);
 });

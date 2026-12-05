@@ -26,7 +26,39 @@ const createValueScrub = (values) => {
 	);
 };
 
-// The values of the secret variables that are set (PR 4 adds the instance key in base64).
-const secretEnvValues = (env) => secretEnvNames().map((name) => env[name]);
+// lib/instance-key.js registers a function that returns the instance key once it has resolved (null before, or when
+// there is none). It is set from there, not imported here, because the logger imports this file and instance-key.js
+// imports the logger.
+let keySource = null;
+const setInstanceKeySource = (source) => {
+	keySource = source;
+};
+const instanceKeyText = () => {
+	try {
+		return keySource?.()?.toString("base64");
+	} catch {}
+};
 
-export { createValueScrub, HIDDEN, MIN_LENGTH, secretEnvValues };
+// The values of the secret variables that are set, and the base64 of the resolved instance key (the key from the file
+// is no variable, and the variable holds the same text).
+const secretEnvValues = (env) => [...secretEnvNames().map((name) => env[name]), instanceKeyText()];
+
+// A scrub over the secret variables that also follows the instance key: it is rebuilt when the key text changes (the
+// key resolves after the logger loads). `active` and the call itself read the current state.
+const createLiveScrub = (env) => {
+	let text = null;
+	let scrub = null;
+	const current = () => {
+		const now = instanceKeyText() ?? "";
+		if (scrub === null || now !== text) {
+			text = now;
+			scrub = createValueScrub(secretEnvValues(env));
+		}
+		return scrub;
+	};
+	const hide = (value) => current()(value);
+	Object.defineProperty(hide, "active", { get: () => current().active });
+	return hide;
+};
+
+export { createLiveScrub, createValueScrub, HIDDEN, MIN_LENGTH, secretEnvValues, setInstanceKeySource };

@@ -636,7 +636,12 @@ it("lists the cookie secret as a secret, the MySQL TLS flags and the key file pa
 	assert.equal(itemOf(info, "DB_MYSQL_SSL").default, "false");
 	assert.equal(itemOf(info, "DB_MYSQL_SSL_REJECT_UNAUTHORIZED").default, "true");
 	assert.equal(itemOf(info, "DB_MYSQL_SSL_VERIFY_IDENTITY").default, "true");
-	assert.equal(itemOf(info, "NPMPRO_SECRET_KEY_FILE").default, "/data/npmpro/dns-credentials.key");
+	assert.equal(itemOf(info, "NPMPRO_SECRET_KEY_FILE").default, "/data/npmpro/secret.key");
+	const key = itemOf(environmentInfo({ NPMPRO_USER_ENV: "SECRET_KEY", SECRET_KEY: "x" }, []), "SECRET_KEY");
+	assert.deepEqual(key, { name: "SECRET_KEY", default: null, is_default: false, secret: true, set: true });
+	assert.equal(itemOf(info, "SECRET_KEY").set, false);
+	const names = info.groups.find((group) => group.id === "database").items.map((entry) => entry.name);
+	assert.equal(names.indexOf("SECRET_KEY"), names.indexOf("COOKIE_SECRET") + 1);
 	const database = info.groups.find((group) => group.id === "database").items.map((entry) => entry.name);
 	assert.ok(database.indexOf("DB_MYSQL_SSL") === database.indexOf("DB_MYSQL_PASSWORD") + 1);
 });

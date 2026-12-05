@@ -114,7 +114,9 @@ services:
 #      - "INITIAL_DEFAULT_PAGE=444" # default site on the first start: 404, 444, redirect, congratulations or html, default congratulations
 #      - "COOKIE_SECRET=some-random-string" # secret that signs the session cookie (generate one: openssl rand -hex 32, see https://github.com/TheBlackBush/NPMpro/wiki/Configuration#cookie_secret); without it a new random secret is used at every start, so every restart, recreate and upgrade signs all users out; set a static random string to keep them signed in
 #      - "COOKIE_SECRET_FILE=/run/secrets/cookie_secret" # COOKIE_SECRET from a file instead (a Docker secret, see secrets: below)
-#      - "NPMPRO_SECRET_KEY_FILE=/data/npmpro/dns-credentials.key" # where the instance key is kept; see https://github.com/TheBlackBush/NPMpro/wiki/Configuration#npmpro_secret_key_file
+#      - "SECRET_KEY=..." # the instance key that encrypts saved secrets, standard base64 of 32 bytes (openssl rand -base64 32); keeps the key out of /data, see https://github.com/TheBlackBush/NPMpro/wiki/Configuration#secret_key
+#      - "SECRET_KEY_FILE=/run/secrets/secret_key" # SECRET_KEY from a file instead (a Docker secret, see secrets: below)
+#      - "NPMPRO_SECRET_KEY_FILE=/data/npmpro/secret.key" # where the instance key is kept; see https://github.com/TheBlackBush/NPMpro/wiki/Configuration#npmpro_secret_key_file
 #      - "ENABLE_PRERUN=true" # runs the scripts in /opt/npmpro/prerun/*.sh before NPMpro starts (see the wiki: https://github.com/TheBlackBush/NPMpro/wiki/Configuration#prerun-scripts-expert-option), default false
 #      - "NC_AIO=true" # Nextcloud All-in-One mode: creates a proxy host for NC_DOMAIN to 127.0.0.1:11000 with a new certificate, and DISABLE_HTTP defaults to true, default false
 #      - "NC_DOMAIN=cloud.example.com" # the Nextcloud domain, required with NC_AIO=true
