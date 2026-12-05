@@ -81,7 +81,11 @@ function CpuAffinity() {
 function Resolver() {
 	const { warningsOf } = useRuntimeSection();
 	return (
-		<Part titleId="settings.nginx.resolver" infoId="settings.nginx.resolver.info">
+		<Part
+			titleId="settings.nginx.resolver"
+			infoId="settings.nginx.resolver.info"
+			keys={["resolverAddresses", "resolverHosts", "resolverIpv6", "resolverValid"]}
+		>
 			<RuntimeChips
 				name="resolverAddresses"
 				label={<T id="settings.nginx.resolver.addresses" />}
@@ -106,7 +110,11 @@ function Tls() {
 	// post-quantum only needs TLS 1.3 and X25519MLKEM768, so these two show off as soon as it is switched on
 	const off = Boolean(useWatch({ name: "forceMlkem" }));
 	return (
-		<Part titleId="settings.nginx.tls" infoId="settings.nginx.tls.description">
+		<Part
+			titleId="settings.nginx.tls"
+			infoId="settings.nginx.tls.description"
+			keys={["tls12", "forceMlkem", "secpCurves", "rsaPkcs1"]}
+		>
 			<SettingLineNote>
 				<StatusAlert variant="warning" icon={TriangleAlert} id="settings.nginx.tls.warning" />
 			</SettingLineNote>
@@ -146,7 +154,11 @@ export default function Nginx() {
 			toApi={nginxToApi}
 			validate={validate}
 		>
-			<Part titleId="settings.nginx.workers-part" infoId="settings.nginx.workers-part.description">
+			<Part
+				titleId="settings.nginx.workers-part"
+				infoId="settings.nginx.workers-part.description"
+				keys={["workerProcesses", "workerConnections", "workerShutdownTimeout", "cpuAffinity"]}
+			>
 				<WorkerProcesses />
 				<RuntimeNumber
 					name="workerConnections"
@@ -163,7 +175,7 @@ export default function Nginx() {
 				<CpuAffinity />
 			</Part>
 			<Resolver />
-			<Part titleId="settings.nginx.logging" infoId="settings.nginx.logging.description">
+			<Part titleId="settings.nginx.logging" infoId="settings.nginx.logging.description" keys={["logNotFound"]}>
 				<RuntimeSwitch
 					name="logNotFound"
 					label={<T id="settings.nginx.log-not-found" />}
@@ -171,7 +183,11 @@ export default function Nginx() {
 				/>
 			</Part>
 			<Tls />
-			<Part titleId="settings.nginx.modules" infoId="settings.nginx.modules.description">
+			<Part
+				titleId="settings.nginx.modules"
+				infoId="settings.nginx.modules.description"
+				keys={["moduleNjs", "moduleLdap", "moduleNtlm", "moduleVts"]}
+			>
 				<RuntimeSwitch
 					name="moduleNjs"
 					label={<T id="settings.nginx.module.njs" />}

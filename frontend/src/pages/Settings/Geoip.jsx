@@ -39,6 +39,7 @@ import { SettingsCard } from "./SettingsCard";
 import { SettingsForm } from "./SettingsForm";
 import { SettingsHeading } from "./SettingsHeading";
 import { SettingsLead } from "./SettingsLead";
+import { ShadowedNote } from "./ShadowedNote";
 import { StatusAlert } from "./StatusAlert";
 
 const SIGNUP_URL = "https://www.maxmind.com/en/geolite2/signup";
@@ -75,24 +76,28 @@ function ProviderFields({ data, isLocked }) {
 	const locked = isLocked("provider");
 	return (
 		<SettingsCard
+			lines
 			title={<T id="settings.geoip.provider" />}
 			info={<T id="settings.geoip.provider.description" />}
 			actions={locked ? <LockedBadge env={data.lockedBy?.provider} /> : null}
 		>
-			<ChoiceField
-				name="provider"
-				legend={<T id="settings.geoip.provider" />}
-				hideLegend
-				variant="boxes"
-				vertical
-				className="mb-0"
-				disabled={locked}
-				options={GEOIP_PROVIDERS.map(({ value, key }) => ({
-					value,
-					label: <T id={`settings.geoip.provider.${key}`} />,
-					description: <T id={`settings.geoip.provider.${key}.hint`} />,
-				}))}
-			/>
+			<ShadowedNote settings={data} keys={["provider"]} />
+			<div className="p-4">
+				<ChoiceField
+					name="provider"
+					legend={<T id="settings.geoip.provider" />}
+					hideLegend
+					variant="boxes"
+					vertical
+					className="mb-0"
+					disabled={locked}
+					options={GEOIP_PROVIDERS.map(({ value, key }) => ({
+						value,
+						label: <T id={`settings.geoip.provider.${key}`} />,
+						description: <T id={`settings.geoip.provider.${key}.hint`} />,
+					}))}
+				/>
+			</div>
 		</SettingsCard>
 	);
 }
@@ -110,6 +115,7 @@ function AccountFields({ data, isLocked }) {
 			title={<T id="settings.geoip.account" />}
 			info={<T id="settings.geoip.account.description" />}
 		>
+			<ShadowedNote settings={data} keys={["accountId", "licenseKey"]} />
 			<TextField
 				line="inline"
 				name="accountId"
@@ -160,6 +166,7 @@ function EditionFields({ data, isLocked }) {
 			info={<T id="settings.geoip.editions.description" />}
 			actions={locked ? <LockedBadge env={data.lockedBy?.editions} /> : null}
 		>
+			<ShadowedNote settings={data} keys={["editions"]} />
 			{GEOIP_EDITIONS.map(({ value, key }, index) => (
 				<SwitchField
 					line
@@ -194,6 +201,7 @@ function DbipEditionFields({ data, isLocked }) {
 			info={<T id="settings.geoip.dbip.editions.description" />}
 			actions={locked ? <LockedBadge env={data.lockedBy?.dbipEditions} /> : null}
 		>
+			<ShadowedNote settings={data} keys={["dbipEditions"]} />
 			{DBIP_EDITIONS.map(({ value, key }, index) => (
 				<SwitchField
 					line

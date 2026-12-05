@@ -111,9 +111,10 @@ function Details({ state }) {
 
 /**
  * One connection: the status badge, the CA, the details line and the buttons of its state (actions: the handlers of
- * change, connect, retry and replace); trailing is an extra control after the buttons (Remove)
+ * change, connect, retry and replace); trailing is an extra control after the buttons (Remove); emailSync is the
+ * instance row's pending email update (the account still has its previous email, with the CA's last refusal)
  */
-function AccountRow({ state, ca, actions, trailing, ...rest }) {
+function AccountRow({ state, ca, actions, trailing, emailSync, ...rest }) {
 	const badge = BADGES[state.kind];
 	const BadgeIcon = badge.icon;
 	return (
@@ -131,6 +132,14 @@ function AccountRow({ state, ca, actions, trailing, ...rest }) {
 					<span className="min-w-0 font-medium wrap-anywhere">{ca}</span>
 				</div>
 				<Details state={state} />
+				{emailSync?.pending ? (
+					<>
+						<p className="m-0 mt-1 text-sm text-muted-foreground" data-acme-email-sync="">
+							<T id="settings.acme.email-sync-pending" />
+						</p>
+						{emailSync.error ? <CaMessage message={emailSync.error} /> : null}
+					</>
+				) : null}
 			</div>
 			<div className="flex shrink-0 items-center gap-2 max-md:w-full max-md:[&>button:not([data-acme-action=remove])]:flex-1">
 				{cardButtons(state.kind).map(({ key, primary }) => (
@@ -184,7 +193,7 @@ function AcmeStatus({ data }) {
 		},
 	};
 
-	return <AccountRow state={state} ca={ca} actions={actions} />;
+	return <AccountRow state={state} ca={ca} actions={actions} emailSync={data.emailSync} />;
 }
 
 /** The row of another CA's account: the same layout, its own handlers, and Remove */
