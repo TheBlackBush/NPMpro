@@ -8,7 +8,7 @@ import { countRows, fileExists } from "./support/hosts.js";
 
 const BASE = "/nginx/dns-credentials";
 const TOKEN = "cf-token-SECRET-1234567890";
-const KEY_FILE = "data/npmpro/dns-credentials.key";
+const KEY_FILE = "data/npmpro/secret.key";
 
 let api;
 let admin;

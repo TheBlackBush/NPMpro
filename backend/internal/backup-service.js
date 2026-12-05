@@ -1,8 +1,7 @@
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import os from "node:os";
 import db from "../db.js";
 import { createBackupStore } from "../lib/backup/store.js";
+import { defaultInstanceKey } from "../lib/instance-key.js";
 import { clearDiscoveryCache } from "../lib/oidc-config.js";
 import { rooted } from "../lib/paths.js";
 import { loadRuntimeConfig } from "../lib/runtime-config.js";
@@ -32,14 +31,10 @@ import {
 import { runtimeExclusive } from "./runtime-queue.js";
 import { applyAllRuntime } from "./runtime-setting.js";
 
-const KEY_FILE = process.env.NPMPRO_SECRET_KEY_FILE ?? rooted("/data/npmpro/dns-credentials.key");
-
-// the secret box key (created on its first use), which also derives the key of the automatic backups
-const readInstanceKey = async () => {
-	if (!existsSync(KEY_FILE)) defaultSecretBox.encrypt({});
-	const key = await readFile(KEY_FILE);
-	if (key.length !== 32) throw new Error(`Encryption key ${KEY_FILE} is invalid`);
-	return key;
+// the instance key (created on first use as before, until the start-up check of the instance key creates it), which also derives the key of the automatic backups
+const readInstanceKey = () => {
+	defaultInstanceKey.resolve();
+	return defaultInstanceKey.forEncrypt();
 };
 
 const backupStore = createBackupStore({ dir: rooted("/data/backups") });
