@@ -61,15 +61,29 @@ const shadowedLine = (entries) =>
 /**
  * Writes the start-up line (level info) when a variable hides a saved setting; a failed check is only a warning
  *
- * @param {{info: Function, warn: Function}}  log
+ * @param   {{info: Function, warn: Function}}  log
+ * @returns {Promise<boolean>}  whether the check ran (false: it failed and warned)
  */
 const logShadowed = async (log) => {
 	try {
 		const line = shadowedLine(await shadowedEntries());
 		if (line !== null) log.info(line);
+		return true;
 	} catch (err) {
 		log.warn(`Could not check for saved settings hidden by environment variables: ${err.message}`);
+		return false;
 	}
 };
 
-export { logShadowed, shadowedEntries, shadowedLine };
+let checkedOnce = false;
+
+/**
+ * The start-up line once per process: index.js retries a failed start every second, the line is not repeated then
+ *
+ * @param {{info: Function, warn: Function}}  log
+ */
+const logShadowedOnce = async (log) => {
+	if (!checkedOnce) checkedOnce = await logShadowed(log);
+};
+
+export { logShadowed, logShadowedOnce, shadowedEntries, shadowedLine };
