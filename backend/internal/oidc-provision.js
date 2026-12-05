@@ -39,7 +39,7 @@ const insertUser = async (email, name, permissions) => {
 	if (!created.isNew) return created.user;
 
 	const { user } = created;
-	logger.info(`Created user ${user.id} for ${logValue(user.email)}`);
+	logger.info(`Created user ${user.id} from an OIDC sign-in`);
 	try {
 		await userModel
 			.query()

@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Fails when the npmpro service in compose.yaml misses a supported environment variable or lists one that envs.sh
 # refuses. Supported: NPMPRO_RUNTIME_ENVS and NPMPRO_STARTUP_ENVS in envs.sh, the OIDC_*, TRAFFIC_*, GEOIP_* and SMTP_* names,
-# LIVE_LOG_HISTORY, PUBLIC_URL, MAIL_LANGUAGE, PASSWORD_RESET, MAIL_INVITATIONS, MAIL_ACCOUNT_NOTICES and ALERT_ADDRESSES the backend reads, and COOKIE_SECRET. Refused: the names envs.sh stops on with "not supported" or "replaced by".
+# LIVE_LOG_HISTORY, PUBLIC_URL, MAIL_LANGUAGE, PASSWORD_RESET, MAIL_INVITATIONS, MAIL_ACCOUNT_NOTICES and ALERT_ADDRESSES the backend reads and COOKIE_SECRET. The loop over NAME_FILE lines skips NPMPRO_SECRET_KEY_FILE (a path setting, not a secret file form). Refused: the names envs.sh stops on with "not supported" or "replaced by".
 # Every NPMPRO_SECRET_ENVS name the service lists also needs its commented NAME_FILE=/run/secrets/ line, and a
 # NAME_FILE line must belong to one of them.
 # POSIX sh, sed, awk and grep -E -q only.
@@ -95,6 +95,8 @@ for name in $secret; do
     fi
 done
 for name in $(printf '%s\n' "$service" | sed -n 's/.*"\([A-Z0-9_]*\)_FILE=.*/\1/p'); do
+    # NPMPRO_SECRET_KEY is no secret: NPMPRO_SECRET_KEY_FILE is a path setting, not the file form of a secret
+    [ "$name" = "NPMPRO_SECRET_KEY" ] && continue
     case " $secret " in
         *" $name "*) ;;
         *)

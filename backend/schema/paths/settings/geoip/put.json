@@ -1,16 +1,13 @@
 {
 	"operationId": "updateGeoipSettings",
 	"summary": "Update the GeoIP settings",
-	"description": "Saves the provider, the DB-IP and MaxMind editions and the MaxMind account ID and license key; send only what changes. Fields set by environment variables are ignored. An empty or omitted license_key keeps the saved one. A change of the provider, account, key or editions starts a database download in the background; the answer does not wait for it, the outcome shows in last_update and last_error.\n\nNeeds: an administrator (a token needs its Administrator switch)",
+	"description": "Saves the provider, the DB-IP and MaxMind editions and the MaxMind account ID and license key; send only what changes. Fields set by environment variables are ignored. An empty or omitted license_key keeps the saved one. A change of the provider, account, key or editions starts a database download in the background; the answer does not wait for it, the outcome shows in last_update and last_error. The account id and the stored license key travel together, so a session is required.\n\nNeeds: a signed-in session (API tokens are refused). Administrators only",
 	"tags": [
 		"settings"
 	],
 	"security": [
 		{
 			"cookieAuth": []
-		},
-		{
-			"bearerAuth": []
 		}
 	],
 	"requestBody": {
@@ -112,6 +109,9 @@
 					}
 				}
 			}
+		},
+		"403": {
+			"description": "Not allowed: API tokens are refused here, use a signed-in session. The answer is an error with the message `API tokens cannot be used for this request`."
 		}
 	}
 }

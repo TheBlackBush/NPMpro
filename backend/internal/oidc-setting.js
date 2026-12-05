@@ -5,6 +5,7 @@ import { clearDiscoveryCache, DISCOVERY_TIMEOUT_SECONDS, getOidcConfig, readStor
 import { checkIcon, downloadIcon, removeIconFiles, writeIconFile } from "../lib/oidc-icon.js";
 import { callbackUrl, mergeOidcConfig, OIDC_DEFAULTS, validateDefaultPermissions } from "../lib/oidc-rules.js";
 import { defaultSecretBox } from "../lib/secret-box.js";
+import { forReader } from "../lib/token-filter.js";
 import settingModel from "../models/setting.js";
 import internalAuditLog from "./audit-log.js";
 import {
@@ -60,7 +61,7 @@ const internalOidcSetting = {
 		access.canAdmin();
 		const cfg = await getOidcConfig();
 		const { client_secret: secret, ...values } = cfg.values;
-		return {
+		return forReader(access, "settings/oidc", {
 			...sanitizeOidcRow(values),
 			client_secret_set: Boolean(secret) || cfg.secretError,
 			locked: cfg.locked,
@@ -69,7 +70,7 @@ const internalOidcSetting = {
 			secret_error: cfg.secretError,
 			callback_url: cfg.values.redirect_domain ? callbackUrl(cfg.values.redirect_domain) : "",
 			session_auth_method: access.token.getAuthMethod(),
-		};
+		});
 	},
 
 	/**

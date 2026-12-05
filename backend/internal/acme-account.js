@@ -43,6 +43,7 @@ import { rooted } from "../lib/paths.js";
 import { withFiles, writeStartupSettings } from "../lib/runtime-apply.js";
 import { getRuntimeConfig, invalidate } from "../lib/runtime-config.js";
 import { defaultSecretBox } from "../lib/secret-box.js";
+import { forReader } from "../lib/token-filter.js";
 import { ssl as logger } from "../logger.js";
 import acmeAccountModel from "../models/acme_account.js";
 import certificateModel from "../models/certificate.js";
@@ -916,7 +917,7 @@ const getSettings = async (access) => {
 	const envSet = acmeEnvSet(process.env);
 	const rows = await acmeAccountModel.query().orderBy("server");
 	const own = rows.find((row) => sameServer(row.server, server));
-	return {
+	return forReader(access, "settings/acme", {
 		server,
 		server_source: serverSource(),
 		email: locked.includes("email") ? process.env.ACME_EMAIL : (own?.email ?? ""),
@@ -927,7 +928,7 @@ const getSettings = async (access) => {
 		locked_by: Object.fromEntries(locked.map((key) => [key, LOCK_ENV[key]])),
 		presets: ACME_PRESETS,
 		accounts: rows.map(accountView),
-	};
+	});
 };
 
 /** The instance CA's renewal confs with the instance profile and must-staple (fact 5) */

@@ -21,8 +21,6 @@ import {
 const ENVS_SH = new URL("../../rootfs/usr/local/bin/envs.sh", import.meta.url);
 const SECRET_LINE = /^NPMPRO_SECRET_ENVS="(?<names>[^"]*)"$/mu;
 
-const isUntilPr2 = (entry) => typeof entry.why === "string" && entry.why.startsWith("until PR 2");
-
 describe("value registry", () => {
 	it("gives every entry a known class", () => {
 		assert.deepEqual(CLASSES, ["secret", "personal", "plain"]);
@@ -48,7 +46,7 @@ describe("value registry", () => {
 		const credentialIds = all.filter((entry) => entry.credentialId);
 		assert.deepEqual(credentialIds.filter((entry) => entry.class !== "plain").map(label), []);
 		const shown = all.filter((entry) => entry.display === "set");
-		assert.deepEqual(shown.filter((entry) => !(entry.credentialId === true || isUntilPr2(entry))).map(label), []);
+		assert.deepEqual(shown.filter((entry) => entry.credentialId !== true).map(label), []);
 	});
 
 	it("makes every secret env a file form and lists the 17 names of envs.sh", () => {
@@ -107,17 +105,14 @@ describe("value registry", () => {
 			copied: "npmpro_acme_account.email",
 			locks: { group: "acme", key: "email" },
 		});
-		const { display, why, firstStartOnly, ...admin } = envEntry("INITIAL_ADMIN_EMAIL");
-		assert.deepEqual(admin, {
+		assert.deepEqual(envEntry("INITIAL_ADMIN_EMAIL"), {
 			name: "INITIAL_ADMIN_EMAIL",
 			class: "personal",
 			fileForm: true,
 			seed: "user.email",
+			firstStartOnly: true,
 			page: "database",
 		});
-		assert.equal(display, "set");
-		assert.ok(isUntilPr2(envEntry("INITIAL_ADMIN_EMAIL")));
-		assert.equal(firstStartOnly, true);
 		assert.deepEqual(envEntry("DB_MYSQL_USER"), {
 			name: "DB_MYSQL_USER",
 			class: "plain",
@@ -140,13 +135,13 @@ describe("value registry", () => {
 		assert.deepEqual(lockOf("ACME_SERVER"), { group: "acme", key: "server" });
 		assert.equal(lockOf("HTTP_PORT"), undefined);
 		assert.equal(envEntry("SECRET_KEY"), undefined);
-		assert.equal(envEntry("NPMPRO_SECRET_KEY_FILE").page, undefined);
+		assert.equal(envEntry("NPMPRO_SECRET_KEY_FILE").page, "database");
 		assert.ok(pageNames().includes("HTTP_PORT"));
-		assert.equal(pageNames().includes("COOKIE_SECRET"), false);
+		assert.ok(pageNames().includes("COOKIE_SECRET"));
 		assert.equal(sessionOnlyEntry("PUT /settings/oidc").file, "settings-oidc.js");
 		assert.equal(sessionOnlyEntry("GET /nothing"), undefined);
 		assert.deepEqual(sessionOnlyEntry("PUT /settings/runtime/:group").groups, ["forward-auth"]);
-		assert.equal(SESSION_ONLY.length, 30);
+		assert.equal(SESSION_ONLY.length, 40);
 	});
 
 	it("freezes the lists and their entries", () => {

@@ -19,7 +19,7 @@ import { isResolverAddress } from "../lib/resolver-address.js";
 import { createRuntimeConfig } from "../lib/runtime-config.js";
 import { RUNTIME_RULES } from "../lib/runtime-rule-table.js";
 import { RUNTIME_ENV_NAMES, userSetEnvNames } from "../lib/runtime-rules.js";
-import { displaysSet, envEntry, secretEnvNames } from "../lib/value-registry.js";
+import { displaysSet, envEntry, pageNames, secretEnvNames } from "../lib/value-registry.js";
 
 const RUNTIME_LINE = /^NPMPRO_RUNTIME_ENVS="(?<names>[^"]*)"$/mu;
 const SECRET_LINE = /^NPMPRO_SECRET_ENVS="(?<names>[^"]*)"$/mu;
@@ -605,4 +605,43 @@ it("lists the mail and notification env locks, the mail credentials are secret e
 		invitations: "MAIL_INVITATIONS",
 		account_notices: "MAIL_ACCOUNT_NOTICES",
 	});
+});
+
+it("shows the first-start email as a value and marks the first-start variables", () => {
+	const env = { NPMPRO_USER_ENV: "INITIAL_ADMIN_EMAIL", INITIAL_ADMIN_EMAIL: "admin@example.com" };
+	const email = itemOf(environmentInfo(env, []), "INITIAL_ADMIN_EMAIL");
+	assert.equal(email.value, "admin@example.com");
+	assert.equal(email.secret, false);
+	assert.equal(email.set, true);
+	const all = environmentInfo({}, []).groups.flatMap((group) => group.items);
+	const marked = all.filter((entry) => Object.hasOwn(entry, "first_start_only"));
+	assert.deepEqual(
+		marked.map((entry) => entry.name),
+		["INITIAL_ADMIN_EMAIL", "INITIAL_ADMIN_PASSWORD", "INITIAL_DEFAULT_PAGE"],
+	);
+	assert.deepEqual(
+		marked.map((entry) => entry.first_start_only),
+		[true, true, true],
+	);
+});
+
+it("lists the cookie secret as a secret, the MySQL TLS flags and the key file path", () => {
+	const set = itemOf(
+		environmentInfo({ NPMPRO_USER_ENV: "COOKIE_SECRET", COOKIE_SECRET: "hunter2" }, []),
+		"COOKIE_SECRET",
+	);
+	assert.deepEqual(set, { name: "COOKIE_SECRET", default: null, is_default: false, secret: true, set: true });
+	const info = environmentInfo({}, []);
+	assert.equal(itemOf(info, "COOKIE_SECRET").set, false);
+	assert.equal(itemOf(info, "DB_MYSQL_SSL").default, "false");
+	assert.equal(itemOf(info, "DB_MYSQL_SSL_REJECT_UNAUTHORIZED").default, "true");
+	assert.equal(itemOf(info, "DB_MYSQL_SSL_VERIFY_IDENTITY").default, "true");
+	assert.equal(itemOf(info, "NPMPRO_SECRET_KEY_FILE").default, "/data/npmpro/dns-credentials.key");
+	const database = info.groups.find((group) => group.id === "database").items.map((entry) => entry.name);
+	assert.ok(database.indexOf("DB_MYSQL_SSL") === database.indexOf("DB_MYSQL_PASSWORD") + 1);
+});
+
+it("lists exactly the registry page names as items", () => {
+	const names = ENVIRONMENT_ITEMS.map((entry) => entry.name);
+	assert.deepEqual(sorted(pageNames()), sorted(names));
 });

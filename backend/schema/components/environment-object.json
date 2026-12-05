@@ -70,6 +70,10 @@
 									"type": "boolean",
 									"description": "Whether the variable was set when the container started"
 								},
+								"first_start_only": {
+									"type": "boolean",
+									"description": "true for a variable used on the first start only"
+								},
 								"setting": {
 									"type": "string",
 									"enum": [
@@ -144,6 +148,13 @@
 					}
 				}
 			}
+		},
+		"token_hidden": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Variables shown as set or not set only because the request used an API token"
 		}
 	}
 }

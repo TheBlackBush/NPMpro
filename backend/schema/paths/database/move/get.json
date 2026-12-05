@@ -52,7 +52,7 @@
 										"host": "db.lan",
 										"port": 5432,
 										"name": "npmpro",
-										"user": "npmpro",
+										"user_set": true,
 										"ssl": {
 											"enabled": false
 										}

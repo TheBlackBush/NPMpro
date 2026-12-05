@@ -17,8 +17,11 @@
 	],
 	"properties": {
 		"account_id": {
-			"type": "string",
-			"description": "The MaxMind account ID the databases are downloaded with; empty when not set"
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "The MaxMind account ID the databases are downloaded with; empty when not set. null for API tokens"
 		},
 		"editions": {
 			"type": "array",
@@ -97,6 +100,13 @@
 				"null"
 			],
 			"description": "The error of the last update, null after a success"
+		},
+		"token_hidden": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Fields set to null because the request used an API token"
 		}
 	}
 }

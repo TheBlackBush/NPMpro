@@ -183,6 +183,11 @@ it("an invalid file makes every query fail with its message instead of falling b
 
 it("never shows the password and builds the knex config per engine", () => {
 	assert.equal(Object.hasOwn(publicConnection(postgres), "password"), false);
+	const shown = publicConnection(postgres);
+	assert.equal(Object.hasOwn(shown, "user"), false);
+	assert.equal(shown.user_set, true);
+	assert.equal(publicConnection({ ...postgres, user: "" }).user_set, false);
+	assert.equal(Object.hasOwn(publicConnection({ engine: "sqlite", file: "/x" }), "user_set"), false);
 	const pg = knexConfigOf({ ...postgres, ssl: { enabled: true } }, { timeoutMs: 10_000 });
 	assert.equal(pg.client, "pg");
 	assert.equal(pg.connection.database, "npmpro");
