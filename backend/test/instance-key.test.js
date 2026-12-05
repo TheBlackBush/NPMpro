@@ -71,7 +71,7 @@ describe("instance key", () => {
 		const box = make();
 		const first = box.resolve();
 		fs.rmSync(path.join(dir, "secret.key"));
-		assert.equal(box.resolve(), first);
+		assert.deepEqual(box.resolve(), first);
 		assert.deepEqual(box.current(), bytes);
 	});
 

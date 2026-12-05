@@ -58,9 +58,11 @@ const createDinitService = (execFile = (command, args) => execFileSync(command, 
 		try {
 			execFile("dinitctl", [verb, "backend"]);
 		} catch (error) {
-			throw new Refused(`stop the backend first: dinitctl could not ${verb} it (${error.message})`, {
-				cause: error,
-			});
+			const text =
+				verb === "stop"
+					? `stop the backend first: dinitctl could not stop it (${error.message})`
+					: `the backend could not be started: start it with dinitctl start backend (${error.message})`;
+			throw new Refused(text, { cause: error });
 		}
 	};
 	return { stop: () => act("stop"), start: () => act("start") };
@@ -86,17 +88,13 @@ const writeSynced = (fs, target, content) => {
 	}
 };
 
-// a file replaced in one rename, never half written
-const writeAtomic = (fs, target, content) => {
-	const temporary = `${target}.${process.pid}.tmp`;
-	try {
-		writeSynced(fs, temporary, content);
-		fs.renameSync(temporary, target);
-	} catch (error) {
-		fs.rmSync(temporary, { force: true });
-		throw error;
-	}
+const SOURCE_TEXT = {
+	env: "the DB_* environment variables",
+	file: "database.json",
+	default: "the default database file",
+	invalid: "an invalid database.json",
 };
+const DB_ENV_PREFIXES = ["DB_MYSQL", "DB_POSTGRES"];
 
 const labelOf = (entry) => `${entry.store}.${entry.key}`;
 
@@ -139,6 +137,7 @@ const runSecretKey = async (context) => {
 		now,
 		backups,
 		backupDir,
+		database,
 	} = context;
 	const env = context.env ?? process.env;
 	const out = (text) => stdout.write(`${text}\n`);
@@ -164,6 +163,66 @@ const runSecretKey = async (context) => {
 	const databaseFile = path.join(dataDir, "database.json");
 	const stamp = now().toISOString().replaceAll(/[:.]/gu, "-");
 	const nextList = () => Object.values(nextFiles);
+
+	// what the command creates under /data belongs to the owner of the data folder (the PUID user), not to root: the
+	// backend runs as that user and must read it after the command starts it again
+	const own = (target) => {
+		const { uid, gid } = fs.statSync(dataDir);
+		fs.chownSync(target, uid, gid);
+	};
+	const writeOwned = (target, content) => {
+		writeSynced(fs, target, content);
+		own(target);
+	};
+	const writeAtomicOwned = (target, content) => {
+		const temporary = `${target}.${process.pid}.tmp`;
+		try {
+			writeOwned(temporary, content);
+			fs.renameSync(temporary, target);
+		} catch (error) {
+			fs.rmSync(temporary, { force: true });
+			throw error;
+		}
+	};
+	// a created file is only there after a power cut once its folder entry is synced as well
+	const syncFolder = (folder) => {
+		const handle = fs.openSync(folder, "r");
+		try {
+			fs.fsyncSync(handle);
+		} finally {
+			fs.closeSync(handle);
+		}
+	};
+	const makeFolder = (folder, mode) => {
+		fs.mkdirSync(folder, { recursive: true, ...(mode === undefined ? {} : { mode }) });
+		if (mode !== undefined) fs.chmodSync(folder, mode);
+		own(folder);
+	};
+
+	// the database the backend uses (the same environment), shown before anything is stopped
+	const announceDatabase = () => {
+		if (!database) return;
+		const connection = database.connection ?? {};
+		const where =
+			connection.engine === "sqlite"
+				? connection.file
+				: `${connection.host}:${connection.port}/${connection.name}`;
+		out(
+			`Database: ${connection.engine ?? "none"} ${where} (from ${SOURCE_TEXT[database.source] ?? database.source})`,
+		);
+	};
+	// DB_* variables that do not make a whole connection would make the backend use another database than this one
+	const refusePartialDatabaseEnv = () => {
+		if (!database || database.source === "env") return;
+		for (const prefix of DB_ENV_PREFIXES) {
+			const set = ["HOST", "USER", "NAME"].filter((name) => env[`${prefix}_${name}`]);
+			if (set.length > 0 && set.length < 3) {
+				throw new Refused(
+					`The ${prefix}_* variables are only partly set (HOST, USER and NAME are all needed), so this command would act on another database than the backend. Set them all or none`,
+				);
+			}
+		}
+	};
 
 	// database.json: absent, or its sealed password (null for a SQLite file), or unreadable
 	const readDatabaseFile = () => {
@@ -198,7 +257,7 @@ const runSecretKey = async (context) => {
 	};
 
 	const writeJsonBackup = (key, items) => {
-		fs.mkdirSync(backupDir, { recursive: true });
+		makeFolder(backupDir);
 		const file = path.join(backupDir, `secret-key-${stamp}.json`);
 		const databasePassword = readDatabaseFile().password ?? null;
 		const content = {
@@ -213,7 +272,7 @@ const runSecretKey = async (context) => {
 			})),
 			database_json_password: databasePassword,
 		};
-		writeSynced(fs, file, `${JSON.stringify(content, null, 2)}\n`);
+		writeOwned(file, `${JSON.stringify(content, null, 2)}\n`);
 		return file;
 	};
 
@@ -240,6 +299,7 @@ const runSecretKey = async (context) => {
 	const status = async () => {
 		const resolved = instanceKey.resolve();
 		const key = resolved.key;
+		announceDatabase();
 		const sources = {
 			SECRET_KEY: "SECRET_KEY",
 			none: `none (no key file ${keyFile})`,
@@ -310,6 +370,8 @@ const runSecretKey = async (context) => {
 		if (oldKey === null) throw new Refused("There is no instance key to rotate (the key file is missing)");
 		remember(oldKey);
 		const fromEnv = resolved.source === "SECRET_KEY";
+		announceDatabase();
+		refusePartialDatabaseEnv();
 		refuseLeftovers();
 
 		let newKey = null;
@@ -368,22 +430,26 @@ const runSecretKey = async (context) => {
 			// 3: the JSON backup and, for a key file, the retired key
 			writeJsonBackup(oldKey, items);
 			if (!fromEnv) {
-				fs.mkdirSync(retiredDir, { recursive: true, mode: 0o700 });
-				fs.chmodSync(retiredDir, 0o700);
-				writeSynced(fs, path.join(retiredDir, `${stamp}.key`), oldKey);
+				makeFolder(retiredDir, 0o700);
+				writeOwned(path.join(retiredDir, `${stamp}.key`), oldKey);
 			}
 			crashAt("backed-up");
 
 			// 4: the new key and the files the next start finishes from
 			newKey ??= randomBytes(32);
 			remember(newKey);
-			if (!fromEnv) writeSynced(fs, nextFiles.key, newKey);
-			writeSynced(fs, nextFiles.check, fixedBox(newKey).encrypt(CHECK_PAYLOAD));
+			if (!fromEnv) writeOwned(nextFiles.key, newKey);
+			// database.json.next before the check file: a check file found on start always has its database file
 			const file = readDatabaseFile();
 			if (file.password !== null) {
 				const { password } = fixedBox(oldKey).decrypt(file.password);
 				const content = { ...file.content, password: fixedBox(newKey).encrypt({ password }) };
-				writeSynced(fs, nextFiles.database, `${JSON.stringify(content, null, 2)}\n`);
+				writeOwned(nextFiles.database, `${JSON.stringify(content, null, 2)}\n`);
+			}
+			writeOwned(nextFiles.check, fixedBox(newKey).encrypt(CHECK_PAYLOAD));
+			// the folder entries of everything written, before the commit
+			for (const folder of new Set([dataDir, path.dirname(nextFiles.key), retiredDir, backupDir])) {
+				if (fs.existsSync(folder)) syncFolder(folder);
 			}
 			crashAt("next-written");
 
@@ -401,7 +467,8 @@ const runSecretKey = async (context) => {
 				);
 				return 1;
 			}
-			await startBackend().catch(() => {});
+			if (finished) out("The rotation had been committed and was finished");
+			await startBackend().catch((failure) => err(`ERROR: ${hide(failure.message)}`));
 			throw error;
 		}
 		crashAt("committed");
@@ -409,20 +476,29 @@ const runSecretKey = async (context) => {
 		// 6: every rename is atomic; the database file first, the key file last. With SECRET_KEY the next files stay: the
 		// start with the new key finishes them, and the old key is told that a rotation happened
 		if (!fromEnv) {
-			const rename = (from, to) => {
-				if (fs.existsSync(from)) {
-					fs.renameSync(from, to);
-					fs.chmodSync(to, 0o600);
-				}
-			};
-			rename(nextFiles.database, databaseFile);
-			crashAt("renamed-database");
-			rename(nextFiles.check, checkFile);
-			crashAt("renamed-check");
-			rename(nextFiles.key, keyFile);
-			crashAt("renamed-key");
+			try {
+				const rename = (from, to) => {
+					if (fs.existsSync(from)) {
+						fs.renameSync(from, to);
+						fs.chmodSync(to, 0o600);
+					}
+				};
+				rename(nextFiles.database, databaseFile);
+				crashAt("renamed-database");
+				rename(nextFiles.check, checkFile);
+				crashAt("renamed-check");
+				rename(nextFiles.key, keyFile);
+				crashAt("renamed-key");
+				for (const folder of new Set([dataDir, path.dirname(keyFile)])) syncFolder(folder);
+				instanceKey.use(newKey);
+			} catch (error) {
+				if (error instanceof RotateCrash) throw error;
+				// the values are re-sealed: the next start finishes the rotation from the next files
+				out("The saved secrets were re-sealed; the next start finishes the rotation");
+				await startBackend().catch((failure) => err(`ERROR: ${hide(failure.message)}`));
+				throw error;
+			}
 		}
-		instanceKey.use(newKey);
 
 		// 7
 		if (fromEnv) {
@@ -439,6 +515,8 @@ const runSecretKey = async (context) => {
 		const resolved = instanceKey.resolve();
 		let key = resolved.key;
 		if (key !== null) remember(key);
+		announceDatabase();
+		refusePartialDatabaseEnv();
 		refuseLeftovers();
 		const state = databaseState(key);
 		if (state === "does not open" || state === "unreadable") {
@@ -464,9 +542,13 @@ const runSecretKey = async (context) => {
 				if (error !== ROLLBACK) throw error;
 			}
 
-			if (preview.length === 0 && key !== null) {
-				out("Nothing to clear: the key opens every saved secret");
-				writeAtomic(fs, checkFile, fixedBox(key).encrypt(CHECK_PAYLOAD));
+			if (preview.length === 0) {
+				// no saved secret at all and no key: the start check makes the key
+				if (key === null) out("Nothing to clear: no saved secret exists");
+				else {
+					out("Nothing to clear: the key opens every saved secret");
+					writeAtomicOwned(checkFile, fixedBox(key).encrypt(CHECK_PAYLOAD));
+				}
 				return 0;
 			}
 			out(`Clearing ${preview.length} values the key cannot open:`);
@@ -494,7 +576,7 @@ const runSecretKey = async (context) => {
 				fs.mkdirSync(path.dirname(keyFile), { recursive: true });
 				key = randomBytes(32);
 				remember(key);
-				writeSynced(fs, keyFile, key);
+				writeOwned(keyFile, key);
 				instanceKey.resolve();
 			}
 			let cleared;
@@ -519,7 +601,7 @@ const runSecretKey = async (context) => {
 					}),
 				});
 			});
-			writeAtomic(fs, checkFile, fixedBox(key).encrypt(CHECK_PAYLOAD));
+			writeAtomicOwned(checkFile, fixedBox(key).encrypt(CHECK_PAYLOAD));
 			out(`Cleared ${cleared.length} values. The values before are in ${backupFile}`);
 			return 0;
 		} catch (error) {

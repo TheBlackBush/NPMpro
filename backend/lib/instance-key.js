@@ -118,7 +118,8 @@ const createInstanceKey = ({ env, dataDir, fs, log }) => {
 
 	const resolve = () => {
 		// a missing key is looked up again on the next call (the start retry), so a key file put back is seen
-		if (resolved?.key) return resolved;
+		// after use() the cached result must name the key in use
+		if (resolved?.key) return { ...resolved, key };
 		const result = env.SECRET_KEY ? fromEnv() : fromFile();
 		key = result.key;
 		resolved = result;
