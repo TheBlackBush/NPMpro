@@ -158,7 +158,7 @@ const accountRow = async (server) => {
 	return (await acmeAccountModel.query()).find((row) => serverKey(row.server) === wanted);
 };
 
-/** The API form of a row: no EAB value, only whether one is stored */
+/** The API form of a row: no EAB value, only whether one is stored; its error holds no email address (withoutEmails) */
 const accountView = (row) => ({
 	id: row.id,
 	server: row.server,
@@ -166,7 +166,7 @@ const accountView = (row) => ({
 	eab_kid_set: Boolean(row.eab_kid),
 	eab_hmac_key_set: Boolean(row.eab_hmac_key),
 	state: row.state,
-	error: row.error ?? null,
+	error: row.error ? withoutEmails(row.error, [row.email, process.env.ACME_EMAIL]) : null,
 	registered_on: row.registered_on ?? null,
 	// the time of the last change: shown with a failure ("Registration failed on ...")
 	modified_on: row.modified_on ?? null,
@@ -904,7 +904,7 @@ const refuseValue = (key, message, i18n) => {
 	throw new errs.ValidationError(`${key}: ${message}`, i18n);
 };
 
-/** The stored error of the instance account with the row's email and ACME_EMAIL replaced by [email], in any letter case */
+/** A stored account error with the row's email and ACME_EMAIL replaced by [email], in any letter case */
 const withoutEmails = (message, emails) => {
 	let text = String(message);
 	for (const email of emails.filter(Boolean)) {
