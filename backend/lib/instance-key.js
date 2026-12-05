@@ -1,0 +1,166 @@
+import { createHash, hkdfSync, randomBytes } from "node:crypto";
+import nodeFs from "node:fs";
+import path from "node:path";
+import { global as logger } from "../logger.js";
+import { rooted } from "./paths.js";
+
+// A plain error with the same public shape as SecretBoxError (lib/secret-box.js), kept here so the two modules can
+// import each other's data without a cycle.
+class InstanceKeyError extends Error {
+	name = "SecretBoxError";
+	public = true;
+	status = 400;
+}
+
+const ENV_KEY = /^[A-Za-z0-9+/]{43}=$/u;
+const BAD_ENV_KEY =
+	"The SECRET_KEY variable (or the file SECRET_KEY_FILE names) must be standard base64 of exactly 32 bytes (openssl rand -base64 32)";
+const NOT_READY = "The instance key is not ready";
+
+/**
+ * The id of a key: the first 16 hex characters of the SHA-256 over HKDF(key, "npmpro-key-id"). It names a key in
+ * backups without revealing it.
+ *
+ * @param   {Buffer} key
+ * @returns {String}
+ */
+const keyIdOf = (key) =>
+	createHash("sha256")
+		.update(Buffer.from(hkdfSync("sha256", key, Buffer.alloc(0), "npmpro-key-id", 32)))
+		.digest("hex")
+		.slice(0, 16);
+
+/**
+ * The one place that decides which key encrypts the saved secrets: SECRET_KEY, else the key file (NPMPRO_SECRET_KEY_FILE
+ * or secret.key in the data folder, renamed from dns-credentials.key once), else none until forEncrypt creates one.
+ *
+ * @param   {Object}  options
+ * @param   {Object}  options.env
+ * @param   {String}  options.dataDir
+ * @param   {Object}  options.fs   the node:fs sync subset
+ * @param   {Object}  options.log  the logger
+ * @returns {Object}
+ */
+const createInstanceKey = ({ env, dataDir, fs, log }) => {
+	const keyFile = env.NPMPRO_SECRET_KEY_FILE || path.join(dataDir, "secret.key");
+	const oldFile = path.join(dataDir, "dns-credentials.key");
+	const checkFile = path.join(dataDir, "secret-key.check");
+	const nextFiles = {
+		key: `${keyFile}.next`,
+		check: `${checkFile}.next`,
+		database: path.join(dataDir, "database.json.next"),
+	};
+
+	let resolved = null;
+	let key = null;
+	let checked = false;
+
+	const readKeyFile = (file) => {
+		let bytes;
+		try {
+			bytes = fs.readFileSync(file);
+		} catch (err) {
+			throw new InstanceKeyError(`Encryption key ${file} cannot be read`, { cause: err });
+		}
+		if (bytes.length !== 32) throw new InstanceKeyError(`Encryption key ${file} is invalid`);
+		return bytes;
+	};
+
+	const fromEnv = () => {
+		const text = env.SECRET_KEY;
+		const bytes = ENV_KEY.test(text) ? Buffer.from(text, "base64") : null;
+		if (bytes?.length !== 32) throw new InstanceKeyError(BAD_ENV_KEY);
+		if (fs.existsSync(keyFile) && readKeyFile(keyFile).equals(bytes)) {
+			log.warn(
+				`The SECRET_KEY variable is set and ${keyFile} holds the same key: delete the file so a copy of /data does not hold the key`,
+			);
+		}
+		return { source: "SECRET_KEY", path: null, key: bytes, next: null };
+	};
+
+	const settleNames = () => {
+		if (env.NPMPRO_SECRET_KEY_FILE || !fs.existsSync(oldFile)) return;
+		if (!fs.existsSync(keyFile)) {
+			fs.renameSync(oldFile, keyFile);
+			fs.chmodSync(keyFile, 0o600);
+			log.info("Renamed the instance key dns-credentials.key to secret.key");
+			return;
+		}
+		if (!fs.readFileSync(oldFile).equals(fs.readFileSync(keyFile))) {
+			throw new InstanceKeyError(
+				"Both /data/npmpro/secret.key and /data/npmpro/dns-credentials.key exist and hold different keys. Keep the right one and remove the other",
+			);
+		}
+		fs.rmSync(oldFile);
+	};
+
+	const readNext = () => {
+		if (!fs.existsSync(nextFiles.key)) return null;
+		try {
+			const bytes = fs.readFileSync(nextFiles.key);
+			return bytes.length === 32 ? bytes : null;
+		} catch {
+			return null;
+		}
+	};
+
+	const fromFile = () => {
+		settleNames();
+		if (!fs.existsSync(keyFile)) return { source: "none", path: null, key: null, next: null };
+		return { source: "file", path: keyFile, key: readKeyFile(keyFile), next: readNext() };
+	};
+
+	const resolve = () => {
+		if (resolved) return resolved;
+		const result = env.SECRET_KEY ? fromEnv() : fromFile();
+		key = result.key;
+		resolved = result;
+		return result;
+	};
+
+	const current = () => {
+		if (!resolved) throw new InstanceKeyError(NOT_READY);
+		if (!key) throw new InstanceKeyError(`Encryption key ${keyFile} is missing`);
+		return key;
+	};
+
+	return {
+		resolve,
+		current,
+		forEncrypt: () => {
+			if (!resolved) throw new InstanceKeyError(NOT_READY);
+			if (key) return key;
+			if (checked || fs.existsSync(checkFile)) throw new InstanceKeyError(`Encryption key ${keyFile} is missing`);
+			fs.mkdirSync(path.dirname(keyFile), { recursive: true });
+			const created = randomBytes(32);
+			fs.writeFileSync(keyFile, created, { mode: 0o600, flag: "wx" });
+			key = created;
+			resolved = { ...resolved, source: "file", path: keyFile, key: created };
+			return key;
+		},
+		candidates: () => {
+			const own = current();
+			const next = resolved.source === "file" ? readNext() : null;
+			return next && !next.equals(own) ? [own, next] : [own];
+		},
+		use: (newKey) => {
+			if (!resolved) throw new InstanceKeyError(NOT_READY);
+			key = newKey;
+		},
+		markChecked: () => {
+			checked = true;
+		},
+		keyFile,
+		checkFile,
+		nextFiles,
+	};
+};
+
+const defaultInstanceKey = createInstanceKey({
+	env: process.env,
+	dataDir: rooted("/data/npmpro"),
+	fs: nodeFs,
+	log: logger,
+});
+
+export { createInstanceKey, defaultInstanceKey, InstanceKeyError, keyIdOf };

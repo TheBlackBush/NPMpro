@@ -18,6 +18,16 @@ const WORDS = new RegExp(
 // Calls whose arguments name a secret key without logging its value.
 const ALLOWED = [
 	{
+		file: "lib/instance-key.js",
+		snippet: "The SECRET_KEY variable is set and",
+		reason: "names the variable and the key file path, no key value",
+	},
+	{
+		file: "lib/instance-key.js",
+		snippet: "Renamed the instance key dns-credentials.key to secret.key",
+		reason: "fixed text with the two file names, no key value",
+	},
+	{
 		file: "internal/api-token.js",
 		snippet: "the last use could not be stored",
 		reason: "names the API token row id and the store error, no token value",
