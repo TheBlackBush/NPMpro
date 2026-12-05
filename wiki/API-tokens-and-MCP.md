@@ -26,6 +26,10 @@ works whether password login is off, OIDC is the only sign-in, or the user has M
   may still save other ACME fields and the other Dynamic DNS and nginx fields. A token is refused when its body
   changes the ACME server away from the instance server in use, or one of the marked runtime keys away from the value
   in use; a body that repeats the value in use is accepted. Such a refused write answers 403.
+  Creating a backup with **Include secrets**, and exporting items from a list page with secrets, are session only too
+  (the file would hold private keys and credentials, and it comes back in the same request): a token is refused (403)
+  when the body asks for secrets and may still create and export backups without them. A stored backup made with
+  secrets is encrypted with a passphrase or this instance's key, which a token does not have.
   Restoring or merging the backup types `settings_crowdsec` and `settings_monitoring` is refused for the same reason
   (they moved the URL or the account while the stored key stayed), next to the users, OIDC, notifications, runtime
   and webhooks parts.

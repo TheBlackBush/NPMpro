@@ -450,6 +450,18 @@ const SESSION_ONLY = freezeAll([
 			],
 		},
 	),
+	sessionOnlyAt(
+		"backups.js",
+		"POST /backups",
+		"a backup with secrets holds private keys, password hashes and credentials; the file comes back in this request",
+		{ keys: ["secrets"] },
+	),
+	sessionOnlyAt(
+		"backups.js",
+		"POST /backups/export",
+		"an export with secrets holds private keys, access list passwords and DNS credential values; the file comes back in this request",
+		{ keys: ["secrets"] },
+	),
 	sessionOnlyAt("tokens.js", "GET /tokens", "refreshes the token of a caller who already has one"),
 	sessionOnlyAt("main.js", "GET /auth", "auth_request for browser pages: a session only"),
 	sessionOnlyAt("main.js", "GET /auth/admin", "auth_request for browser pages: a session only"),

@@ -6,7 +6,7 @@ Notes for installs that update to a newer NPMpro, and the variables that are not
 
 For installs that update to this version:
 
-- **API tokens:** tokens can no longer save Settings, CrowdSec or Settings, GeoIP, run the CrowdSec connection test, change the ACME server, the Dynamic DNS IP services and resolver or the nginx resolver addresses, or restore or merge the CrowdSec and Monitoring parts of a backup: use a signed-in session. Token reads of settings and of the audit log return null for email addresses, names and account ids (listed in token_hidden). The Database page and API no longer show the database user.
+- **API tokens:** tokens can no longer save Settings, CrowdSec or Settings, GeoIP, run the CrowdSec connection test, change the ACME server, the Dynamic DNS IP services and resolver or the nginx resolver addresses, create or export a backup with secrets (backups without secrets stay open), or restore or merge the CrowdSec and Monitoring parts of a backup: use a signed-in session. Token reads of settings and of the audit log return null for email addresses, names and account ids (listed in token_hidden). The Database page and API no longer show the database user.
 - **Connection limit for streams:** stream configs are rewritten once at the first start (template version 31). Every stream starts with the limit off.
 - **Rate limiting per host:** host configs are rewritten once at the first start (template version 30). Every host starts with the limit off.
 - **Country rules (access lists):** host configs are rewritten once at the first start (template version 29).

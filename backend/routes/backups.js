@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises";
 import express from "express";
 import internalBackup, { backupStore } from "../internal/backup-service.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
+import { refuseTokenChange } from "../lib/express/session-only.js";
 import apiValidator from "../lib/validator/api.js";
 import { getValidationSchema } from "../schema/index.js";
 
@@ -50,6 +51,7 @@ router
 	 */
 	.post(async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/backups", "post"), req.body);
+		refuseTokenChange(res.locals.access, "POST /backups", payload.secrets ? ["secrets"] : []);
 		res.status(200).send(await internalBackup.create(res.locals.access, payload));
 	});
 
@@ -106,6 +108,7 @@ router
 	 */
 	.post(async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/backups/export", "post"), req.body);
+		refuseTokenChange(res.locals.access, "POST /backups/export", payload.secrets ? ["secrets"] : []);
 		res.status(200).send(await internalBackup.exportItems(res.locals.access, payload));
 	});
 

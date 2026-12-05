@@ -95,7 +95,7 @@ below as its release notes.
 
 ### Changed
 
-- **API tokens:** cannot redirect CrowdSec, GeoIP, the ACME server or resolvers (nor restore or merge the CrowdSec and Monitoring parts of a backup), and read no personal values or account ids.
+- **API tokens:** cannot redirect CrowdSec, GeoIP, the ACME server or resolvers, nor create or export a backup with secrets (nor restore or merge the CrowdSec and Monitoring parts of a backup), and read no personal values or account ids.
 - **Environment page:** shows the first-start admin email and lists COOKIE_SECRET, the MySQL TLS variables and NPMPRO_SECRET_KEY_FILE.
 - **Database:** the page and API show whether a database user is set, not its name.
 - **Docs:** how NPMpro classifies environment values and settings (secret, personal, plain), and that a backup without secrets holds personal data.
