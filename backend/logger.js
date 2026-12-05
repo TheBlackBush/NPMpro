@@ -1,11 +1,10 @@
 import { format } from "node:util";
 import { backendRing } from "./lib/logs/backend-ring.js";
-import { createValueScrub, secretEnvValues } from "./lib/logs/value-scrub.js";
+import { createLiveScrub } from "./lib/logs/value-scrub.js";
 
-// The set secret variables, read once (envs.sh has already turned NAME_FILE into NAME). When none is long enough to be
-// scrubbed, hideValues is the identity and a log call takes the plain path below.
-const hideValues = createValueScrub(secretEnvValues(process.env));
-const hasSecrets = hideValues.active;
+// The set secret variables (envs.sh has already turned NAME_FILE into NAME) and the instance key once it has resolved.
+// When none is long enough to be scrubbed, hideValues is the identity and a log call takes the plain path below.
+const hideValues = createLiveScrub(process.env);
 
 const createLogger = (scope) => {
 	const name = scope.trim();
@@ -16,7 +15,7 @@ const createLogger = (scope) => {
 				const prefix = `[${scope}] › ${type.padEnd(9)}`;
 				// stdout: what console.log(prefix, ...args) prints, so the first argument stays literal, with the secret
 				// values hidden. The ring gets the formatted arguments and runs its key-name scrub on top.
-				const text = hasSecrets ? hideValues(format(...args)) : undefined;
+				const text = hideValues.active ? hideValues(format(...args)) : undefined;
 				if (text === undefined) console.log(prefix, ...args);
 				else console.log(hideValues(format(prefix, ...args)));
 				try {

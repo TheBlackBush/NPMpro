@@ -98,6 +98,7 @@ const ENV_VALUES = freezeAll([
 	},
 	{ name: "ENABLE_PRERUN", class: "plain", page: "database" },
 	{ name: "COOKIE_SECRET", class: "secret", fileForm: true, page: "database" },
+	{ name: "SECRET_KEY", class: "secret", fileForm: true, page: "database" },
 	{ name: "NPMPRO_SECRET_KEY_FILE", class: "plain", page: "database" },
 	{ name: "NODE_TLS_REJECT_UNAUTHORIZED", class: "plain", page: "certificates-account" },
 	// ACME account

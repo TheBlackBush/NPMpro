@@ -49,10 +49,10 @@ describe("value registry", () => {
 		assert.deepEqual(shown.filter((entry) => entry.credentialId !== true).map(label), []);
 	});
 
-	it("makes every secret env a file form and lists the 17 names of envs.sh", () => {
+	it("makes every secret env a file form and lists the 18 names of envs.sh", () => {
 		for (const name of secretEnvNames()) assert.equal(envEntry(name).fileForm, true, name);
 		const fromEnvsSh = readFileSync(ENVS_SH, "utf8").match(SECRET_LINE).groups.names.split(" ");
-		assert.equal(fromEnvsSh.length, 17);
+		assert.equal(fromEnvsSh.length, 18);
 		assert.deepEqual(
 			[...fileFormNames()].sort((a, b) => a.localeCompare(b)),
 			[...fromEnvsSh].sort((a, b) => a.localeCompare(b)),
@@ -134,7 +134,7 @@ describe("value registry", () => {
 		assert.equal(envEntry("NOPE"), undefined);
 		assert.deepEqual(lockOf("ACME_SERVER"), { group: "acme", key: "server" });
 		assert.equal(lockOf("HTTP_PORT"), undefined);
-		assert.equal(envEntry("SECRET_KEY"), undefined);
+		assert.equal(envEntry("SECRET_KEY").fileForm, true);
 		assert.equal(envEntry("NPMPRO_SECRET_KEY_FILE").page, "database");
 		assert.ok(pageNames().includes("HTTP_PORT"));
 		assert.ok(pageNames().includes("COOKIE_SECRET"));

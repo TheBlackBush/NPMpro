@@ -3,6 +3,7 @@ import nodeFs from "node:fs";
 import path from "node:path";
 import { global as logger } from "../logger.js";
 import { keyIdOf as idOfKey } from "./key-id.js";
+import { setInstanceKeySource } from "./logs/value-scrub.js";
 import { rooted } from "./paths.js";
 
 // A plain error with the same public shape as SecretBoxError (lib/secret-box.js), kept here so the two modules can
@@ -176,6 +177,8 @@ const createInstanceKey = ({ env, dataDir, fs, log }) => {
 			if (!resolved) throw new InstanceKeyError(NOT_READY);
 			key = newKey;
 		},
+		// the key if it has resolved, else null; never creates or throws (the log scrub reads it)
+		peek: () => key,
 		markChecked: () => {
 			checked = true;
 		},
@@ -191,5 +194,7 @@ const defaultInstanceKey = createInstanceKey({
 	fs: nodeFs,
 	log: logger,
 });
+
+setInstanceKeySource(() => defaultInstanceKey.peek());
 
 export { createInstanceKey, defaultInstanceKey, InstanceKeyError, keyIdOf };

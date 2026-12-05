@@ -153,8 +153,6 @@ describe("value registry and the environment reads", () => {
 		"NPMPRO_NGINX_WORKER_GID",
 		// a test seam: the path of the process status file
 		"NPMPRO_PROC_STATUS",
-		// the instance key from the environment (lib/instance-key.js); leaves this list when its registry entry is added
-		"SECRET_KEY",
 	];
 	const INTERNAL_PREFIXES = ["NPMPRO_TEST_"];
 	const READS = [
