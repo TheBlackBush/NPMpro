@@ -2771,7 +2771,7 @@
 	"settings.runtime.restart-required.hint": "Перезапустите контейнер, чтобы применить эту настройку.",
 	"settings.save.all-locked": "Все значения заданы переменными окружения",
 	"settings.section": "Раздел настроек",
-	"settings.shadowed.note": "Сохранённое значение скрыто переменной {names}. Оно снова будет действовать после удаления переменной.",
+	"settings.shadowed.note": "Сохранённое значение скрыто переменными окружения: {names}. Оно снова будет действовать после их удаления.",
 	"settings.webhooks": "Вебхуки",
 	"settings.webhooks.add": "Добавить вебхук",
 	"settings.webhooks.area.database": "База данных",
