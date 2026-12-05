@@ -24,6 +24,7 @@ import { notificationsFlows } from "./notifications.js";
 import { rateLimitFlows } from "./ratelimit.js";
 import { firstScriptFrame, NoRetryError, rerunWarning, shotName, shouldRetry, trackContexts } from "./runner.js";
 import { serverFlows } from "./servers.js";
+import { shadowedFlows } from "./shadowed.js";
 import { webhookFlows } from "./webhooks.js";
 import { windowFlows } from "./windows.js";
 
@@ -55,6 +56,7 @@ const flows = [
 	...serverFlows,
 	...liveLogFlows,
 	...rateLimitFlows,
+	...shadowedFlows,
 ].filter((flow) => only.length === 0 || only.includes(flow.name));
 // FLOWS_CDP (a remote Chromium's DevTools WebSocket URL, for machines that cannot launch one) is for local runs only;
 // the smoke test launches Chromium itself. The URL holds a token: no message prints it.
