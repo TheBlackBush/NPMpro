@@ -125,3 +125,21 @@ it("has no email_sync for a row that is not registered: it registers with ACME_E
 	}
 	await model.query().where("server", CA).patch({ state: "registered", error: null });
 });
+
+it("masks both addresses in account.error and accounts[].error, for a session and an API token", async () => {
+	const forms = (email) => [email, email.toUpperCase(), encodeURIComponent(email)];
+	const error = `refused ${[...forms(OLD_EMAIL), ...forms(ENV_EMAIL)].join(" | ")} (mailto:${ENV_EMAIL})`;
+	await model.query().where("server", CA).patch({ email: OLD_EMAIL, error });
+	const token = await adminToken(api);
+	for (const reader of [admin, token]) {
+		const res = await reader.get(SETTINGS);
+		assert.equal(res.status, 200, res.text);
+		const own = res.body.accounts.find((row) => row.server === CA);
+		for (const shown of [res.body.account.error, own.error]) {
+			for (const email of [OLD_EMAIL, ENV_EMAIL]) assert.ok(!shown.toLowerCase().includes(email), shown);
+			assert.ok(!shown.toLowerCase().includes(encodeURIComponent(ENV_EMAIL).toLowerCase()), shown);
+			assert.equal(shown, `refused ${new Array(6).fill("[email]").join(" | ")} (mailto:[email])`);
+		}
+	}
+	await model.query().where("server", CA).patch({ error: null });
+});
