@@ -49,6 +49,23 @@ describe("instance key", () => {
 		assert.equal(box.checkFile, path.join(dir, "secret-key.check"));
 	});
 
+	it("a missing key is not cached: a key file put back is seen by the next resolve", () => {
+		const box = make();
+		assert.equal(box.resolve().source, "none");
+		const bytes = write("secret.key");
+		assert.equal(box.resolve().source, "file");
+		assert.deepEqual(box.current(), bytes);
+	});
+
+	it("a refused key file is not cached: a corrected file is seen by the next resolve", () => {
+		write("secret.key", randomBytes(31));
+		const box = make();
+		assert.throws(() => box.resolve(), INVALID);
+		const bytes = write("secret.key");
+		box.resolve();
+		assert.deepEqual(box.current(), bytes);
+	});
+
 	it("is idempotent once resolved", () => {
 		const bytes = write("secret.key");
 		const box = make();
