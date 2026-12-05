@@ -71,3 +71,21 @@ it("a pass without background writes no line", async () => {
 		.map((entry) => entry.raw);
 	assert.ok(!lines.some((raw) => raw.includes("Saved settings hidden by environment variables")));
 });
+
+it("prepareApp writes the line at start, once per process even when the start is retried", async () => {
+	await save("email", { password: "sealed-fake", host: SAVED_HOST });
+	invalidate();
+	const { prepareApp } = await import("../startup.js");
+	const written = () =>
+		backendRing
+			.ring()
+			.last(2000)
+			.filter((entry) => entry.raw.includes("Saved settings hidden by environment variables"));
+	await prepareApp({ background: false, logDrift: true });
+	assert.equal(written().length, 1);
+	assert.ok(written()[0].raw.includes("SMTP_HOST (email.host)"));
+	for (const value of [MAIL_SECRET, SAVED_HOST, "sealed-fake"]) assert.ok(!written()[0].raw.includes(value));
+	// index.js retries prepareApp every second after a later failure: the line is not repeated
+	await prepareApp({ background: false, logDrift: true });
+	assert.equal(written().length, 1);
+});
