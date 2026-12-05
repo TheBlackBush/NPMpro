@@ -166,6 +166,20 @@ function SettingLabel({ group, name }) {
 	return id ? <T id={id} /> : name;
 }
 
+// the badges of a locked setting: the variable, and when the setting also holds a saved value the variable hides
+function LockBadges({ env, reason, shadowed }) {
+	return (
+		<span className="inline-flex flex-wrap items-center gap-1">
+			<LockedBadge env={env} reason={reason} className="" />
+			{shadowed ? (
+				<Badge variant="outline" data-shadowed="">
+					<T id="settings.environment.shadowed" />
+				</Badge>
+			) : null}
+		</span>
+	);
+}
+
 function LockedSettings({ locked }) {
 	if (locked.length === 0) {
 		return (
@@ -190,12 +204,12 @@ function LockedSettings({ locked }) {
 				</TableRow>
 			</TableHeader>
 			<TableBody className="max-md:[&_tr:last-child]:border!" role="rowgroup">
-				{locked.map(({ group, key, env, reason }) => (
+				{locked.map(({ group, key, env, reason, shadowed }) => (
 					<TableRow key={`${group}/${key}`} className={CARD_ROW} role="row">
 						<TableCell className={CARD_CELL} role="cell">
 							<PhoneTitle
 								title={<SettingLabel group={group} name={key} />}
-								end={<LockedBadge env={env} reason={reason} className="" />}
+								end={<LockBadges env={env} reason={reason} shadowed={shadowed} />}
 								summary={hasLockReason(env, reason) ? <LockReason env={env} reason={reason} /> : null}
 							/>
 							<div className="hidden md:block">
@@ -208,7 +222,7 @@ function LockedSettings({ locked }) {
 							role="cell"
 						>
 							{/* the same wording as the badge in the settings section */}
-							<LockedBadge env={env} reason={reason} className="" />
+							<LockBadges env={env} reason={reason} shadowed={shadowed} />
 							{hasLockReason(env, reason) ? (
 								<div className="mt-1 text-xs text-muted-foreground">
 									<LockReason env={env} reason={reason} />

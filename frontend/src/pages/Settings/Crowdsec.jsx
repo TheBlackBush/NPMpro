@@ -43,6 +43,7 @@ import { SettingsCard } from "./SettingsCard";
 import { SettingsForm } from "./SettingsForm";
 import { SettingsHeading } from "./SettingsHeading";
 import { SettingsLead } from "./SettingsLead";
+import { ShadowedNote } from "./ShadowedNote";
 import { StatusAlert } from "./StatusAlert";
 
 const label = (id) => intl.formatMessage({ id });
@@ -167,6 +168,7 @@ function ConnectionCard({ data, locks }) {
 			title={<T id="settings.crowdsec.connection" />}
 			info={<T id="settings.crowdsec.connection.description" />}
 		>
+			<ShadowedNote settings={data} keys={["enabled", "apiUrl", "apiKey"]} />
 			<SwitchField
 				line
 				id="crowdsec-enabled"
@@ -455,7 +457,7 @@ function CaptchaCard({ data }) {
 	);
 }
 
-function AppsecCard({ locks }) {
+function AppsecCard({ data, locks }) {
 	const [appsecUrl, appsecFailureAction, adminUi] = useWatch({
 		name: ["appsecUrl", "appsecFailureAction", "adminUi"],
 	});
@@ -466,6 +468,7 @@ function AppsecCard({ locks }) {
 			title={<T id="settings.crowdsec.appsec" />}
 			info={<T id="settings.crowdsec.appsec.description" />}
 		>
+			<ShadowedNote settings={data} keys={["appsecUrl"]} />
 			<TextField
 				line="block"
 				name="appsecUrl"
@@ -699,7 +702,7 @@ function CrowdsecForm({ data }) {
 			<ConnectionCard data={data} locks={locks} />
 			<BlockingCard />
 			<CaptchaCard data={data} />
-			<AppsecCard locks={locks} />
+			<AppsecCard data={data} locks={locks} />
 			<AdvancedFields />
 			<SaveBar labels={CROWDSEC_FIELD_LABELS} />
 		</HookForm>
