@@ -885,6 +885,21 @@ it("an instance file made with a key that is now retired still restores", async 
 	}
 });
 
+it("an instance file whose key id matches but whose body is damaged is a damaged file, not unknown-key", async () => {
+	const ctx = await setup({ instanceKey: Buffer.alloc(32, 1), retired: [Buffer.alloc(32, 5)] });
+	try {
+		const { name } = await instanceBackup(ctx);
+		const file = ctx.store.pathOf(name);
+		const bytes = await readFile(file);
+		const at = bytes.length - 40;
+		bytes[at] = 255 - bytes[at];
+		await writeFile(file, bytes);
+		await assert.rejects(ctx.service.inspect(access, name), (err) => err.code === "wrong-passphrase");
+	} finally {
+		await ctx.cleanup();
+	}
+});
+
 // an instance file as the writer made it before key ids: the same bytes under a header without key_id
 const withoutKeyId = async (ctx, name, key) => {
 	const file = ctx.store.pathOf(name);
