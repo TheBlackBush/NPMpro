@@ -166,6 +166,23 @@ describe("instance key", () => {
 			assert.equal(fs.existsSync(path.join(dir, "secret.key")), true);
 		});
 
+		it("ignores a key file that is not 32 bytes, with a warning that holds no key", () => {
+			const file = path.join(dir, "secret.key");
+			write("secret.key", randomBytes(31));
+			const box = make({ SECRET_KEY: good.toString("base64") });
+			assert.deepEqual(box.resolve().key, good);
+			assert.deepEqual(log.lines, [["warn", `SECRET_KEY is set, so the invalid key file ${file} is ignored`]]);
+			assert.equal(log.lines[0][1].includes(good.toString("base64")), false);
+		});
+
+		it("ignores a key file that cannot be read", () => {
+			const file = path.join(dir, "secret.key");
+			fs.mkdirSync(file);
+			const box = make({ SECRET_KEY: good.toString("base64") });
+			assert.deepEqual(box.resolve().key, good);
+			assert.deepEqual(log.lines, [["warn", `SECRET_KEY is set, so the invalid key file ${file} is ignored`]]);
+		});
+
 		it("ignores a key file with another key", () => {
 			write("secret.key");
 			const box = make({ SECRET_KEY: good.toString("base64") });
@@ -193,6 +210,14 @@ describe("instance key", () => {
 			const box = make();
 			box.resolve();
 			assert.deepEqual(box.forEncrypt(), bytes);
+		});
+
+		it("never overwrites a key file that appears after resolve", () => {
+			const box = make();
+			box.resolve();
+			const other = write("secret.key");
+			assert.throws(() => box.forEncrypt(), { code: "EEXIST" });
+			assert.deepEqual(fs.readFileSync(path.join(dir, "secret.key")), other);
 		});
 
 		it("creates no key after markChecked()", () => {
