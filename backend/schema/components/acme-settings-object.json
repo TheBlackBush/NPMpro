@@ -122,7 +122,7 @@
 			}
 		},
 		"email_sync": {
-			"description": "Set while ACME_EMAIL is set and the instance CA's account still has another email (the update runs at the start): pending is true and error is what the last try left on the account, with any email address replaced by [email]. null when there is nothing to sync",
+			"description": "Set while ACME_EMAIL is set and the instance CA's registered account still has another email (the update runs at the start; an account that is not registered yet registers with ACME_EMAIL, so it gives null): pending is true and error is what the last try left on the account, with any email address replaced by [email]. null when there is nothing to sync",
 			"oneOf": [
 				{
 					"type": "object",

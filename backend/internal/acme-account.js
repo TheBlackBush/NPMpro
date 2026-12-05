@@ -914,11 +914,12 @@ const withoutEmails = (message, emails) => {
 };
 
 /**
- * ACME_EMAIL is set and the instance account still has another email: the start update is pending, with the error it
+ * ACME_EMAIL is set and the registered instance account still has another email: the start update is pending, with the error it
  * left on the row (no email address in it)
  */
 const emailSync = (own) => {
-	if (!acmeEnvSet(process.env).has("ACME_EMAIL") || !own || (own.email ?? "") === process.env.ACME_EMAIL) return null;
+	if (!acmeEnvSet(process.env).has("ACME_EMAIL") || own?.state !== "registered") return null;
+	if ((own.email ?? "") === process.env.ACME_EMAIL) return null;
 	const error = own.error ? withoutEmails(own.error, [own.email, process.env.ACME_EMAIL]) : null;
 	return { pending: true, error };
 };
