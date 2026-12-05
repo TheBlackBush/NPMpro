@@ -210,7 +210,8 @@ describe("value registry and the seal call sites", () => {
 		"lib/totp-secret.js": ["auth secret"],
 		"lib/traffic/visitor-hash.js": ["setting:traffic-state visitor_key"],
 	};
-	const SKIPPED = ["lib/backup/types.js", "lib/secret-box.js"];
+	// the key check seals a fixed text, not a saved value
+	const SKIPPED = ["lib/backup/types.js", "lib/instance-key-check.js", "lib/secret-box.js"];
 	const sealedIds = sealedValues().map((entry) => `${entry.store} ${entry.key}`);
 
 	it("maps every file that seals a value to sealed registry entries", () => {

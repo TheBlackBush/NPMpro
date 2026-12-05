@@ -31,10 +31,10 @@ import {
 import { runtimeExclusive } from "./runtime-queue.js";
 import { applyAllRuntime } from "./runtime-setting.js";
 
-// the instance key (created on first use as before, until the start-up check of the instance key creates it), which also derives the key of the automatic backups
+// the instance key (created or confirmed by the start-up check), which also derives the key of the automatic backups
 const readInstanceKey = () => {
 	defaultInstanceKey.resolve();
-	return defaultInstanceKey.forEncrypt();
+	return defaultInstanceKey.current();
 };
 
 const backupStore = createBackupStore({ dir: rooted("/data/backups") });

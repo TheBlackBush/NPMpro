@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 
+import nodeFs from "node:fs";
 import { chmod, chown, rm } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import app from "./app.js";
+import db from "./db.js";
 import { internalBackupSchedules } from "./internal/backup-service.js";
 import { registerMoveWriter } from "./internal/database-service.js";
 import { pauseDdns, resumeDdns } from "./internal/ddns.js";
@@ -10,10 +12,20 @@ import { stopMonitoringServices } from "./internal/monitoring-services.js";
 import { pauseNotify, resumeNotify } from "./internal/notify.js";
 import { createBackupScheduler } from "./lib/backup/scheduler.js";
 import { startupRetryLog } from "./lib/config.js";
+import { defaultInstanceKey } from "./lib/instance-key.js";
+import { checkInstanceKey } from "./lib/instance-key-check.js";
+import { createSecretBox } from "./lib/secret-box.js";
 import { workerGid } from "./lib/secret-file.js";
 import { global as logger } from "./logger.js";
 import { migrateUp } from "./migrate.js";
 import { prepareApp } from "./startup.js";
+
+// A walker that samples nothing, until the sealed value walker of the instance key replaces it; with an empty sample the
+// check relies on the check file and database.json.
+const sealedWalker = {
+	sampleSealed: () => Promise.resolve([]),
+	openWith: (key, text) => createSecretBox({ forEncrypt: () => key, current: () => key }).decrypt(text),
+};
 
 // the backup scheduler is created once, a startup retry calls appStart again
 let backupScheduler = null;
@@ -23,9 +35,20 @@ let moveWriterRegistered = false;
 async function appStart() {
 	let reached = false;
 	try {
+		// phase 1 of the instance key: a key that cannot be read goes to the retry and its log
+		defaultInstanceKey.resolve();
 		await migrateUp();
 		reached = true;
 		startupRetryLog.connected();
+		// phase 2: refuse a key that cannot open the saved secrets, finish or discard an interrupted rotation
+		await checkInstanceKey({
+			knex: db(),
+			instanceKey: defaultInstanceKey,
+			walker: sealedWalker,
+			fs: nodeFs,
+			log: logger,
+		});
+		defaultInstanceKey.markChecked();
 		await prepareApp();
 
 		// scheduled backups, once every startup step that can fail has passed (a retry cleans the backup folder);
