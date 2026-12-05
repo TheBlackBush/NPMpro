@@ -301,7 +301,7 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     \
     ln -s /usr/local/nginx/sbin/nginx /usr/local/bin/nginx && \
     ln -s /app/password-reset.js /usr/local/bin/password-reset.js && \
-    ln -s /app/secret-key.js /usr/local/bin/secret-key.js && \
+    ln -s /usr/local/bin/secret-key.sh /usr/local/bin/secret-key.js && \
     ln -s /app/index.js /usr/local/bin/index.js && \
     \
     addgroup -S -g 101 npmpro-worker && \

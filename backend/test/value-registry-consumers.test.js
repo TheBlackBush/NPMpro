@@ -153,8 +153,6 @@ describe("value registry and the environment reads", () => {
 		"NPMPRO_NGINX_WORKER_GID",
 		// a test seam: the path of the process status file
 		"NPMPRO_PROC_STATUS",
-		// secret-key.js reads it itself: docker exec does not run envs.sh, which turns it into SECRET_KEY
-		"SECRET_KEY_FILE",
 	];
 	const INTERNAL_PREFIXES = ["NPMPRO_TEST_"];
 	const READS = [

@@ -2,27 +2,18 @@
 
 // secret-key.js status | rotate | forget: shows, rotates or clears the instance key (docker exec npmpro secret-key.js status).
 // The logic is in lib/secret-key/command.js; this file only wires the real database, key module, backup store and dinit.
+// In the image /usr/local/bin/secret-key.js is rootfs/usr/local/bin/secret-key.sh, which gives it the environment of the
+// backend (/data/.env and the NAME_FILE variables) and then runs this file.
 
 import nodeFs from "node:fs";
 import db from "./db.js";
 import { createBackupStore } from "./lib/backup/store.js";
+import { configGet } from "./lib/config.js";
 import { defaultInstanceKey } from "./lib/instance-key.js";
 import { rooted } from "./lib/paths.js";
 import { createDinitService, RotateCrash, runSecretKey } from "./lib/secret-key/command.js";
 
 const [action, ...args] = process.argv.slice(2);
-
-// docker exec does not run envs.sh, so SECRET_KEY_FILE has not been turned into SECRET_KEY: read it as envs.sh does
-if (!process.env.SECRET_KEY && process.env.SECRET_KEY_FILE) {
-	try {
-		process.env.SECRET_KEY = nodeFs.readFileSync(process.env.SECRET_KEY_FILE, "utf8").replace(/[\r\n]+$/u, "");
-	} catch (error) {
-		console.error(
-			`ERROR: SECRET_KEY_FILE ${process.env.SECRET_KEY_FILE} cannot be read: ${error.code ?? error.message}`,
-		);
-		process.exit(1);
-	}
-}
 
 let code = 1;
 try {
@@ -33,6 +24,7 @@ try {
 		stdout: process.stdout,
 		stderr: process.stderr,
 		knex: db(),
+		database: configGet("database"),
 		instanceKey: defaultInstanceKey,
 		service: createDinitService(),
 		fs: nodeFs,
