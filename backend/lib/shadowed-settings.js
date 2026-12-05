@@ -7,6 +7,10 @@ import { acmeEnvSet } from "./acme-server.js";
 
 const isEmpty = (value) => value === undefined || value === null || value === "";
 
+// a list is compared without its order: the variables give set-like lists (editions, addresses, IP ranges)
+const comparable = (value) =>
+	JSON.stringify(Array.isArray(value) ? value.map((item) => JSON.stringify(item)).sort() : value);
+
 /**
  * The saved keys of one group an environment variable hides
  *
@@ -24,7 +28,7 @@ const shadowedOf = ({ stored, envValues, locked, secretKeys = [] }) => {
 			const saved = stored?.[key];
 			if (isEmpty(saved)) return false;
 			if (secrets.has(key)) return true;
-			return JSON.stringify(saved) !== JSON.stringify(envValues?.[key]);
+			return comparable(saved) !== comparable(envValues?.[key]);
 		})
 		.sort((a, b) => a.localeCompare(b));
 };

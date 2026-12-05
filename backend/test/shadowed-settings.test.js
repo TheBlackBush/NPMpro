@@ -68,6 +68,22 @@ describe("shadowedOf", () => {
 		});
 	}
 
+	it("does not list a list value saved in another order, but lists one with another member", () => {
+		const envValues = { editions: ["GeoLite2-City", "GeoLite2-Country"], trusted_ips: ["10.0.0.1"] };
+		const locked = ["editions", "trusted_ips"];
+		assert.deepEqual(
+			shadowedOf({ stored: { editions: ["GeoLite2-Country", "GeoLite2-City"] }, envValues, locked }),
+			[],
+		);
+		assert.deepEqual(
+			shadowedOf({ stored: { editions: ["GeoLite2-Country", "GeoLite2-ASN"] }, envValues, locked }),
+			["editions"],
+		);
+		assert.deepEqual(shadowedOf({ stored: { trusted_ips: ["10.0.0.1", "10.0.0.2"] }, envValues, locked }), [
+			"trusted_ips",
+		]);
+	});
+
 	it("answers names only, never a value", () => {
 		const out = shadowedOf({
 			stored: { password: "fake-smtp-password-123" },
