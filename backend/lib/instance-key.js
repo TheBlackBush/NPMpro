@@ -70,10 +70,18 @@ const createInstanceKey = ({ env, dataDir, fs, log }) => {
 		const text = env.SECRET_KEY;
 		const bytes = ENV_KEY.test(text) ? Buffer.from(text, "base64") : null;
 		if (bytes?.length !== 32) throw new InstanceKeyError(BAD_ENV_KEY);
-		if (fs.existsSync(keyFile) && readKeyFile(keyFile).equals(bytes)) {
-			log.warn(
-				`The SECRET_KEY variable is set and ${keyFile} holds the same key: delete the file so a copy of /data does not hold the key`,
-			);
+		if (fs.existsSync(keyFile)) {
+			let fileKey = null;
+			try {
+				fileKey = readKeyFile(keyFile);
+			} catch {
+				log.warn(`SECRET_KEY is set, so the invalid key file ${keyFile} is ignored`);
+			}
+			if (fileKey?.equals(bytes)) {
+				log.warn(
+					`The SECRET_KEY variable is set and ${keyFile} holds the same key: delete the file so a copy of /data does not hold the key`,
+				);
+			}
 		}
 		return { source: "SECRET_KEY", path: null, key: bytes, next: null };
 	};

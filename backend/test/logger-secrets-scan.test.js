@@ -24,6 +24,11 @@ const ALLOWED = [
 	},
 	{
 		file: "lib/instance-key.js",
+		snippet: "SECRET_KEY is set, so the invalid key file",
+		reason: "names the variable and the key file path, no key value",
+	},
+	{
+		file: "lib/instance-key.js",
 		snippet: "Renamed the instance key dns-credentials.key to secret.key",
 		reason: "fixed text with the two file names, no key value",
 	},
