@@ -19,6 +19,7 @@ import {
 	passwordResetState,
 } from "src/modules/AuthenticationForms";
 import { camel, parseDomains } from "src/modules/Oidc";
+import { ruleShadowedNames } from "src/modules/ShadowedNote";
 import { validations } from "src/modules/Validations";
 import { showObjectSuccess } from "src/notifications";
 import { ButtonFields } from "./Authentication/ButtonFields";
@@ -98,6 +99,7 @@ function AuthGroups({ data, isLocked, email, notifications }) {
 			<SettingsCard
 				id="auth-rules"
 				collapsible
+				defaultOpen={ruleShadowedNames(data, email).length > 0}
 				openOn={RULE_FIELDS}
 				lines
 				title={<T id="settings.authentication.rules" />}

@@ -3,10 +3,9 @@ import { Link } from "react-router";
 import { SwitchField } from "src/components";
 import { T } from "src/locale";
 import { passwordResetState } from "src/modules/AuthenticationForms";
+import { ruleShadowedNames } from "src/modules/ShadowedNote";
 import { ShadowedNote } from "../ShadowedNote";
 import { LockedBadge } from "./LockedBadge";
-
-const RULE_KEYS = ["requireVerifiedEmail", "skipMfa", "disablePassword"];
 
 function SignInRules({ data, isLocked, email, notifications }) {
 	const { register, trigger } = useFormContext();
@@ -38,7 +37,7 @@ function SignInRules({ data, isLocked, email, notifications }) {
 
 	return (
 		<>
-			<ShadowedNote settings={data} keys={RULE_KEYS} />
+			<ShadowedNote names={ruleShadowedNames(data, email)} />
 			{rule(
 				"requireVerifiedEmail",
 				"settings.authentication.require-verified-email",

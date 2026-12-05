@@ -20,4 +20,23 @@ const shadowedNames = (shadowed, lockedBy, keys) => {
 	return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 };
 
-export { shadowedNames };
+// the sign-in rules card holds the OIDC rules and the password reset switch, which the email answer carries
+const RULE_KEYS = ["requireVerifiedEmail", "skipMfa", "disablePassword"];
+const RESET_KEY = "allowPasswordReset";
+const RESET_ENV = "PASSWORD_RESET";
+
+/**
+ * The variables hiding a saved value in the sign-in rules card: the OIDC answer's rule keys and the email answer's
+ * allow_password_reset only (named PASSWORD_RESET when locked_by does not carry it), sorted, each name once
+ *
+ * @param   {Object}            oidc   GET /settings/oidc (shadowed, lockedBy)
+ * @param   {Object|undefined}  email  GET /settings/email
+ * @returns {string[]}
+ */
+const ruleShadowedNames = (oidc, email) => {
+	const own = shadowedNames(oidc?.shadowed, oidc?.lockedBy, RULE_KEYS);
+	const reset = shadowedNames(email?.shadowed, { [RESET_KEY]: RESET_ENV, ...email?.lockedBy }, [RESET_KEY]);
+	return [...new Set([...own, ...reset])].sort((a, b) => a.localeCompare(b));
+};
+
+export { ruleShadowedNames, shadowedNames };

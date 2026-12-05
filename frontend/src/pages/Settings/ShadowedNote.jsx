@@ -8,12 +8,13 @@ import { shadowedNames } from "src/modules/ShadowedNote";
  * for the keys of this card only; nothing when none hides a value
  *
  * @param {Object}   props
- * @param {Object}   props.settings  the loaded settings answer (shadowed, lockedBy)
- * @param {string[]} props.keys      the card's keys (camelCase)
- * @param {Object}   [props.fixed]   variable names that locked_by does not carry (key to name)
+ * @param {Object}   [props.settings]  the loaded settings answer (shadowed, lockedBy)
+ * @param {string[]} [props.keys]      the card's keys (camelCase)
+ * @param {Object}   [props.fixed]     variable names that locked_by does not carry (key to name)
+ * @param {string[]} [props.names]     the names already worked out (instead of settings and keys)
  */
-function ShadowedNote({ settings, keys, fixed }) {
-	const names = shadowedNames(settings?.shadowed, { ...settings?.lockedBy, ...fixed }, keys);
+function ShadowedNote({ settings, keys, fixed, names: given }) {
+	const names = given ?? shadowedNames(settings?.shadowed, { ...settings?.lockedBy, ...fixed }, keys);
 	if (names.length === 0) return null;
 	return (
 		<SettingLineNote icon={Lock} data-shadowed-note="">
