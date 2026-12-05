@@ -1,7 +1,7 @@
 {
 	"operationId": "createBackupSchedule",
 	"summary": "Create a backup schedule",
-	"description": "Adds a schedule that writes a backup of the chosen parts into the backups folder and keeps the newest files of it. Its runs are logged under the creating administrator. Times use the container time zone (GET /backups/types, time_zone). passphrase protection needs a passphrase of at least 12 characters, stored encrypted so the schedule can use it. Errors carry a backup.schedule.error.<code> message id: name, name-taken, frequency, every-hours, time, weekday, month-day, types, protection, keep, passphrase, passphrase-required.\n\nNeeds: an administrator (a token needs its Administrator switch)",
+	"description": "Adds a schedule that writes a backup of the chosen parts into the backups folder and keeps the newest files of it. Its runs are logged under the creating administrator. Times use the container time zone (GET /backups/types, time_zone). passphrase protection needs a passphrase of at least 12 characters, stored encrypted so the schedule can use it. Errors carry a backup.schedule.error.<code> message id: name, name-taken, frequency, every-hours, time, weekday, month-day, types, protection, keep, passphrase, passphrase-required. An API token is refused (403, \"API tokens cannot be used for this request\") when the body carries a passphrase; a token may still creates a schedule without one, and an edit without a passphrase keeps the stored one.\n\nNeeds: an administrator (a token needs its Administrator switch)",
 	"tags": [
 		"backups"
 	],
@@ -188,6 +188,9 @@
 					}
 				}
 			}
+		},
+		"403": {
+			"description": "An API token sent a body with a passphrase. The answer is an error with the message `API tokens cannot be used for this request`."
 		}
 	}
 }
