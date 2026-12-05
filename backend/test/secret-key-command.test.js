@@ -47,6 +47,14 @@ const RE_NOTHING_TO_CLEAR = /Nothing to clear/u;
 const RE_DB = /DB_/u;
 const RE_NO_INSTANCE_KEY = /no instance key/iu;
 const RE_USAGE = /usage/iu;
+const RE_DATABASE_LINE = /Database: .+/u;
+const RE_PARTLY_SET = /DB_POSTGRES_\* variables are only partly set/u;
+const CHECK = { npmpro: "key-check" };
+const RE_RENAME_FAILED = /rename failed/u;
+const RE_DINIT_SAID_NO = /dinit said no/u;
+const RE_COMMITTED_FINISHED = /committed and was finished/u;
+const RE_START_IT = /start it with dinitctl start backend/u;
+const RE_HIDDEN = /\[hidden\]/u;
 const FINISHED_ENV =
 	"The instance key (SECRET_KEY) cannot open the saved secrets: a key rotation finished. Set the SECRET_KEY variable to the new key and recreate the container";
 const walker = { sampleSealed, openWith };
@@ -98,14 +106,14 @@ describe("secret-key.js", () => {
 	};
 
 	// a started instance: a key (file or SECRET_KEY), every registry sealed value sealed with it, the check file written
-	const setup = async ({ envKey = false, keys = {}, withDatabaseFile = false } = {}) => {
+	const setup = async ({ envKey = false, keys = {}, withDatabaseFile = false, seed = true } = {}) => {
 		key = randomBytes(32);
 		const env = envKey ? { SECRET_KEY: key.toString("base64") } : {};
 		if (!envKey) fs.writeFileSync(file("secret.key"), key, { mode: 0o600 });
 		instanceKey = createInstanceKey({ env, dataDir, fs, log });
 		instanceKey.resolve();
 		db = await migratedSqlite();
-		await seedSealed(db.knex, { default: key, ...keys });
+		if (seed) await seedSealed(db.knex, { default: key, ...keys });
 		if (withDatabaseFile) {
 			const content = connectionFileOf(
 				{
@@ -125,7 +133,20 @@ describe("secret-key.js", () => {
 		return env;
 	};
 
-	const run = async (action, { args = [], input = "", env = {}, backups, knex, ik } = {}) => {
+	const run = async (
+		action,
+		{
+			args = [],
+			input = "",
+			env = {},
+			backups,
+			knex,
+			ik,
+			fsx = fs,
+			database,
+			at = "2026-12-06T10:11:12.345Z",
+		} = {},
+	) => {
 		const stdout = sink();
 		const stderr = sink();
 		const code = await runSecretKey({
@@ -137,8 +158,9 @@ describe("secret-key.js", () => {
 			knex: knex ?? db.knex,
 			instanceKey: ik ?? instanceKey,
 			service,
-			fs,
-			now: () => new Date("2026-12-06T10:11:12.345Z"),
+			fs: fsx,
+			database,
+			now: () => new Date(at),
 			backups,
 			backupDir,
 			env,
@@ -708,6 +730,291 @@ describe("secret-key.js", () => {
 				throw new Error("refused");
 			});
 			assert.throws(() => broken.stop(), RE_STOP_THE_BACKEND_FIRST);
+		});
+	});
+
+	describe("fix round 1", () => {
+		const SQLITE_DATABASE = {
+			source: "default",
+			connection: { engine: "sqlite", file: "/data/npmpro/database.sqlite" },
+		};
+		const POSTGRES_DATABASE = {
+			source: "env",
+			connection: { engine: "postgres", host: "db", port: 5432, name: "n" },
+		};
+		// the fs with every call that matters recorded in order
+		const recordingFs = (events, { throwOn } = {}) => {
+			const paths = new Map();
+			return {
+				...fs,
+				openSync: (target, ...rest) => {
+					const handle = fs.openSync(target, ...rest);
+					paths.set(handle, target);
+					return handle;
+				},
+				fsyncSync: (handle) => {
+					events.push(`fsync ${paths.get(handle)}`);
+					return fs.fsyncSync(handle);
+				},
+				renameSync: (from, to) => {
+					if (throwOn && from.endsWith(throwOn)) throw new Error("rename failed");
+					events.push(`rename ${from}`);
+					return fs.renameSync(from, to);
+				},
+				chownSync: (target, uid, gid) => {
+					events.push(`chown ${target} ${uid}:${gid}`);
+					return fs.chownSync(target, uid, gid);
+				},
+			};
+		};
+
+		describe("B1: the same database as the backend", () => {
+			it("prints the database before stopping, for status, rotate and forget, and no password", async () => {
+				await setup({ withDatabaseFile: true });
+				for (const action of ["status", "rotate", "forget"]) {
+					const { out } = await run(action, { database: POSTGRES_DATABASE, args: ["--yes"] });
+					assert.match(out, RE_DATABASE_LINE, action);
+					assert.ok(!out.includes("dbpass"));
+				}
+			});
+
+			it("refuses to rotate or forget when DB_* variables are partly set, before stopping", async () => {
+				await setup();
+				for (const action of ["rotate", "forget"]) {
+					const { code, err } = await run(action, {
+						database: SQLITE_DATABASE,
+						args: ["--yes"],
+						env: { DB_POSTGRES_HOST: "db.example" },
+					});
+					assert.equal(code, 1, action);
+					assert.match(err, RE_PARTLY_SET, action);
+				}
+				assert.deepEqual(service.calls, []);
+				assert.deepEqual(fs.readFileSync(file("secret.key")), key);
+			});
+
+			it("does not refuse complete DB_* variables", async () => {
+				await setup();
+				const env = { DB_POSTGRES_HOST: "h", DB_POSTGRES_USER: "u", DB_POSTGRES_NAME: "n" };
+				const { code } = await run("rotate", { database: POSTGRES_DATABASE, env });
+				assert.equal(code, 0);
+			});
+		});
+
+		describe("B2: owner of the files", () => {
+			it("rotate chowns every file and folder it makes to the owner of the data folder", async () => {
+				await setup({ withDatabaseFile: true });
+				const events = [];
+				const { code, err } = await run("rotate", { fsx: recordingFs(events) });
+				assert.equal(code, 0, err);
+				const owner = fs.statSync(dataDir);
+				const chowned = events.filter((event) => event.startsWith("chown ")).map((event) => event.split(" "));
+				for (const [, , ids] of chowned) assert.equal(ids, `${owner.uid}:${owner.gid}`);
+				const names = chowned.map(([, target]) => path.basename(target));
+				for (const name of [
+					"secret.key.next",
+					"secret-key.check.next",
+					"database.json.next",
+					"2026-12-06T10-11-12-345Z.key",
+					"retired-keys",
+					"secret-key-2026-12-06T10-11-12-345Z.json",
+				]) {
+					assert.ok(names.includes(name), `${name} in ${names.join(", ")}`);
+				}
+			});
+
+			it("forget chowns the backup, the check file and a key file it creates", async () => {
+				await setup({ keys: { "webhook.secret": randomBytes(32) } });
+				fs.rmSync(file("secret.key"));
+				const none = createInstanceKey({ env: {}, dataDir, fs, log });
+				none.resolve();
+				const events = [];
+				const { code, err } = await run("forget", { args: ["--yes"], ik: none, fsx: recordingFs(events) });
+				assert.equal(code, 0, err);
+				const names = events
+					.filter((event) => event.startsWith("chown "))
+					.map((event) => path.basename(event.split(" ")[1]));
+				assert.ok(names.includes("secret.key"), names.join(", "));
+				assert.ok(
+					names.some((name) => name.startsWith("secret-key.check")),
+					names.join(", "),
+				);
+				assert.ok(
+					names.some((name) => name.startsWith("secret-key-2026")),
+					names.join(", "),
+				);
+			});
+		});
+
+		describe("I3: rotation with no saved secret in the database", () => {
+			it("SECRET_KEY with database.json only: the start with the new key finishes it", async () => {
+				const env = await setup({ envKey: true, withDatabaseFile: true, seed: false });
+				const fresh = randomBytes(32);
+				const { code, err } = await run("rotate", { input: `${fresh.toString("base64")}\n`, env });
+				assert.equal(code, 0, err);
+				const next = await restart({ SECRET_KEY: fresh.toString("base64") });
+				assert.deepEqual(next.current(), fresh);
+				const password = JSON.parse(fs.readFileSync(file("database.json"), "utf8")).password;
+				assert.equal(boxOf(fresh).decrypt(password).password, "dbpass");
+				assert.deepEqual(boxOf(fresh).decrypt(fs.readFileSync(file("secret-key.check"), "utf8")), CHECK);
+				assert.ok(!fs.existsSync(file("secret-key.check.next")));
+			});
+
+			it("SECRET_KEY on SQLite with nothing saved: the start with the new key finishes it", async () => {
+				const env = await setup({ envKey: true, seed: false });
+				const fresh = randomBytes(32);
+				await run("rotate", { input: `${fresh.toString("base64")}\n`, env });
+				const next = await restart({ SECRET_KEY: fresh.toString("base64") });
+				assert.deepEqual(next.current(), fresh);
+				assert.deepEqual(boxOf(fresh).decrypt(fs.readFileSync(file("secret-key.check"), "utf8")), CHECK);
+			});
+
+			it("a key file, nothing saved, crash after renamed-check: the next start finishes it", async () => {
+				await setup({ seed: false });
+				const crashEnv = { NPMPRO_TEST_ROOT: "/x", NPMPRO_TEST_ROTATE_CRASH: "renamed-check" };
+				await assert.rejects(run("rotate", { env: crashEnv }), RotateCrash);
+				const next = await restart();
+				assert.ok(!next.current().equals(key));
+				assert.deepEqual(fs.readFileSync(file("secret.key")), next.current());
+			});
+
+			it("writes database.json.next before secret-key.check.next", async () => {
+				await setup({ withDatabaseFile: true });
+				const created = [];
+				const base = recordingFs([]);
+				const watching = {
+					...base,
+					openSync: (target, flags, ...rest) => {
+						if (flags === "wx") created.push(path.basename(target));
+						return base.openSync(target, flags, ...rest);
+					},
+				};
+				await run("rotate", { fsx: watching });
+				assert.ok(
+					created.indexOf("database.json.next") < created.indexOf("secret-key.check.next"),
+					created.join(","),
+				);
+			});
+		});
+
+		describe("I4: the backend starts again after a failure past the commit", () => {
+			it("a rename that throws: exit 1, stop and start, the next start finishes it", async () => {
+				await setup();
+				const { code, err } = await run("rotate", {
+					fsx: recordingFs([], { throwOn: "secret-key.check.next" }),
+				});
+				assert.equal(code, 1);
+				assert.match(err, RE_RENAME_FAILED);
+				assert.deepEqual(service.calls, ["stop", "start"]);
+				const next = await restart();
+				assert.ok(!next.current().equals(key));
+				assert.ok(await opensAll(db.knex, next.current()));
+			});
+		});
+
+		describe("I5: folders are synced before the commit", () => {
+			it("fsyncs the data, retired keys and backup folders before the transaction and the data folder after", async () => {
+				await setup();
+				const events = [];
+				const wrapped = Object.assign((...args) => db.knex(...args), {
+					transaction: async (work) => {
+						events.push("transaction");
+						await db.knex.transaction(work);
+						events.push("committed");
+					},
+				});
+				const { code } = await run("rotate", { fsx: recordingFs(events), knex: wrapped });
+				assert.equal(code, 0);
+				const at = (event) => events.indexOf(event);
+				for (const folder of [dataDir, path.join(dataDir, "retired-keys"), backupDir]) {
+					const synced = events.findIndex(
+						(event, index) => event === `fsync ${folder}` && index < at("transaction"),
+					);
+					assert.ok(synced >= 0, `${folder} synced before the transaction: ${events.join(" | ")}`);
+				}
+				const lastRenameIndex = events.findLastIndex((event) => event.startsWith("rename "));
+				assert.ok(lastRenameIndex >= 0);
+				assert.ok(events.lastIndexOf(`fsync ${dataDir}`) > lastRenameIndex);
+			});
+		});
+
+		describe("minors", () => {
+			it("m1: a backend that does not restart after a failed rotation is reported", async () => {
+				await setup({ keys: { "webhook.secret": randomBytes(32) } });
+				service.start = () => {
+					throw new Error("dinit said no");
+				};
+				const { code, err } = await run("rotate");
+				assert.equal(code, 1);
+				assert.match(err, RE_DINIT_SAID_NO);
+			});
+
+			it("m2: says so when it finished a rotation whose commit answer was lost", async () => {
+				await setup();
+				const lost = Object.assign((...args) => db.knex(...args), {
+					transaction: async (work) => {
+						await db.knex.transaction(work);
+						throw new Error("the answer was lost");
+					},
+				});
+				const { err, out } = await run("rotate", { knex: lost });
+				assert.match(out + err, RE_COMMITTED_FINISHED);
+			});
+
+			it("m3: a failed start says how to start the backend", () => {
+				const broken = createDinitService(() => {
+					throw new Error("refused");
+				});
+				assert.throws(() => broken.start(), RE_START_IT);
+			});
+
+			it("m4: forget with no key and nothing saved neither asks nor creates a key", async () => {
+				await setup({ seed: false });
+				fs.rmSync(file("secret.key"));
+				fs.rmSync(file("secret-key.check"));
+				const none = createInstanceKey({ env: {}, dataDir, fs, log });
+				none.resolve();
+				const { code, out } = await run("forget", { ik: none });
+				assert.equal(code, 0);
+				assert.ok(!out.includes("Type forget"));
+				assert.ok(!fs.existsSync(file("secret.key")));
+			});
+
+			it("m7: two rotations in one process both work", async () => {
+				await setup();
+				assert.equal((await run("rotate")).code, 0);
+				const second = await run("rotate", { env: {}, at: "2026-12-06T11:00:00.000Z" });
+				assert.equal(second.code, 0, second.err);
+			});
+
+			it("M13: an error message that holds a key is hidden", async () => {
+				await setup();
+				service.stop = () => {
+					throw new Error(`boom ${key.toString("base64")}`);
+				};
+				const { err } = await run("rotate");
+				assert.ok(!err.includes(key.toString("base64")));
+				assert.match(err, RE_HIDDEN);
+			});
+
+			it("M28: a SECRET_KEY rotation whose commit answer was lost: exit 1, stays stopped, says it finished", async () => {
+				const env = await setup({ envKey: true });
+				const fresh = randomBytes(32);
+				const lost = Object.assign((...args) => db.knex(...args), {
+					transaction: async (work) => {
+						await db.knex.transaction(work);
+						throw new Error("the answer was lost");
+					},
+				});
+				const { code, err, out } = await run("rotate", {
+					input: `${fresh.toString("base64")}\n`,
+					env,
+					knex: lost,
+				});
+				assert.equal(code, 1);
+				assert.match(out + err, RE_COMMITTED_FINISHED);
+				assert.deepEqual(service.calls, ["stop"]);
+			});
 		});
 	});
 });

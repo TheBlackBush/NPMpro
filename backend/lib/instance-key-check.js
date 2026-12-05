@@ -106,8 +106,14 @@ const checkInstanceKey = async ({ knex, instanceKey, walker, fs, log }) => {
 			candidates.find((candidate) => opensCheck(fs, nextFiles.check, candidate)) ??
 			candidates.find((candidate) => !candidate.equals(key) && opensCheck(fs, checkFile, candidate)) ??
 			null;
+		// with nothing sealed in the database the commit is empty: the new database.json (if there is one) decides
 		const committed =
-			newKey !== null && (sample.length > 0 ? sampleOpens(newKey) : databaseOpens(newKey, databaseFile));
+			newKey !== null &&
+			(sample.length > 0
+				? sampleOpens(newKey)
+				: sealedPasswordOf(fs, databaseFile) === null ||
+					databaseOpens(newKey, databaseFile) ||
+					databaseOpens(newKey, nextFiles.database));
 		if (committed) {
 			const renames = [
 				[nextFiles.database, databaseFile],
