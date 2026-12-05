@@ -104,6 +104,7 @@ jobs:
             test/oidc-identity-servers.test.js \
             test/rate-limit-servers.test.js \
             test/rename-migration-servers.test.js \
+            test/secret-key-servers.test.js \
             test/servers-mysql.test.js \
             test/servers-postgres.test.js \
             test/stream-load-balancing-servers.test.js \
