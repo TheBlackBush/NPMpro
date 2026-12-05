@@ -68,6 +68,7 @@
 								"trust_cloudflare": false,
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"locked_reason": {},
 								"applies": {
 									"trusted_ips": "reload",

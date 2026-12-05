@@ -133,15 +133,17 @@ const ENV_OF_RUNTIME = new Map(RUNTIME_RULES.map((rule) => [`${rule.group}/${rul
  * @param   {{group: string, key: string, env?: string, reason?: string|null}[]}  runtimeLocked  env: the variable that
  *          locks it (locked_by), else the key's own env var; reason: why another setting's variable locks it
  *          (locked_reason), null for a lock by its own variable
- * @returns {{group: string, key: string, env: string, reason: string|null}[]}
+ * @param   {{group: string, key: string}[]}  [shadowed]  the locked settings that hide a saved value
+ * @returns {{group: string, key: string, env: string, reason: string|null, shadowed: boolean}[]}
  */
-const lockedRuntimeOf = (runtimeLocked) =>
+const lockedRuntimeOf = (runtimeLocked, shadowed = []) =>
 	(runtimeLocked ?? [])
 		.map(({ group, key, env, reason }) => ({
 			group,
 			key,
 			env: env ?? ENV_OF_RUNTIME.get(`${group}/${key}`),
 			reason: reason ?? null,
+			shadowed: shadowed.some((hidden) => hidden.group === group && hidden.key === key),
 		}))
 		// a lock caused by a setting (GoAccess report from the UI) is not set by an environment variable
 		.filter((entry) => entry.env !== undefined && !SETTING_LOCK_REASONS.includes(entry.reason))
@@ -219,9 +221,10 @@ const lockedByOf = (group, locked) => {
  * @param   {Object}  env            process.env or a test object
  * @param   {{group: string, key: string, env?: string, reason?: string|null}[]}  runtimeLocked  runtime settings locked
  *          by env, with the variable that locks each and the reason of an indirect lock
+ * @param   {{group: string, key: string}[]}  [shadowed]  the locked settings that hide a saved value (a `shadowed` flag each)
  * @returns {{groups: {id: string, items: Object[]}[], locked_runtime: {group: string, key: string, env: string, reason: string|null}[]}}
  */
-const environmentInfo = (env, runtimeLocked) => {
+const environmentInfo = (env, runtimeLocked, shadowed = []) => {
 	const userSet = userSetNames(env, ENVIRONMENT_NAMES);
 	const groups = ENVIRONMENT_GROUPS.map((id) => ({
 		id,
@@ -257,7 +260,7 @@ const environmentInfo = (env, runtimeLocked) => {
 			};
 		}),
 	}));
-	return { groups, locked_runtime: lockedRuntimeOf(runtimeLocked) };
+	return { groups, locked_runtime: lockedRuntimeOf(runtimeLocked, shadowed) };
 };
 
 export {

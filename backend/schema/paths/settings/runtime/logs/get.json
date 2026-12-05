@@ -32,6 +32,7 @@
 								"goaccess_resolve_hosts": true,
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"locked_reason": {},
 								"applies": {
 									"write_log_files": "reload",
@@ -69,6 +70,7 @@
 									"goaccess": "GOA",
 									"write_log_files": "GOA"
 								},
+								"shadowed": [],
 								"locked_reason": {
 									"write_log_files": "goaccess"
 								},

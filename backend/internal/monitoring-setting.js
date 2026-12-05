@@ -17,6 +17,7 @@ import { syncGeoipConf } from "./geoip-nginx.js";
 import { applyGeoipProvider } from "./geoip-provider.js";
 import { reportGeoipState } from "./geoip-state.js";
 import { createMonitoringUpdater, pickEditable } from "./monitoring-update.js";
+import { shadowedFor } from "./shadowed.js";
 
 const noop = async () => {};
 
@@ -65,7 +66,7 @@ const saveStored = async (id, name, meta) => {
 	}
 };
 
-const geoipView = (cfg) => {
+const geoipView = async (cfg) => {
 	const { license_key: key, ...values } = cfg.values;
 	return {
 		account_id: values.account_id,
@@ -75,6 +76,7 @@ const geoipView = (cfg) => {
 		license_key_set: Boolean(key) || cfg.secretError,
 		locked: cfg.locked,
 		locked_by: lockedByOf("geoip", cfg.locked),
+		shadowed: await shadowedFor("geoip", cfg),
 		secret_error: cfg.secretError,
 		last_update: values.last_update ?? null,
 		last_check: values.last_check ?? null,
@@ -99,7 +101,12 @@ const internalMonitoringSetting = {
 	getMonitoring: async (access) => {
 		access.canAdmin();
 		const cfg = await getMonitoringConfig();
-		return { ...cfg.values, locked: cfg.locked, locked_by: lockedByOf("monitoring", cfg.locked) };
+		return {
+			...cfg.values,
+			locked: cfg.locked,
+			locked_by: lockedByOf("monitoring", cfg.locked),
+			shadowed: await shadowedFor("monitoring", cfg),
+		};
 	},
 
 	/**
@@ -127,7 +134,7 @@ const internalMonitoringSetting = {
 	 */
 	getGeoip: async (access) => {
 		access.canAdmin();
-		return forReader(access, "settings/geoip", geoipView(await getGeoipConfig()));
+		return forReader(access, "settings/geoip", await geoipView(await getGeoipConfig()));
 	},
 
 	/**
@@ -188,7 +195,7 @@ const internalMonitoringSetting = {
 				.then(() => hooks.onGeoipCredentialsChange())
 				.catch((err) => logger.error(`GeoIP update after saving the settings failed: ${err.message}`));
 		}
-		return forReader(access, "settings/geoip", geoipView(after));
+		return forReader(access, "settings/geoip", await geoipView(after));
 	},
 
 	/**

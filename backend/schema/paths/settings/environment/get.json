@@ -52,13 +52,15 @@
 										"group": "certificates",
 										"key": "key_type",
 										"env": "ACME_KEY_SIZE",
-										"reason": "key-size"
+										"reason": "key-size",
+										"shadowed": false
 									},
 									{
 										"group": "monitoring",
 										"key": "retention_days",
 										"env": "TRAFFIC_RETENTION_DAYS",
-										"reason": null
+										"reason": null,
+										"shadowed": true
 									}
 								]
 							}

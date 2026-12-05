@@ -58,6 +58,7 @@
 								"time_zone": "Europe/Berlin",
 								"locked": [],
 								"locked_by": {},
+								"shadowed": [],
 								"locked_reason": {},
 								"applies": {
 									"config_beautifier": "immediately",

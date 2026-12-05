@@ -12,7 +12,6 @@ const isEmpty = (value) => value === undefined || value === null || value === ""
  * The saved keys of one group an environment variable hides
  *
  * @param   {Object}    args
- * @param   {string}    args.group       the group (for the caller's own bookkeeping, not used to pick keys)
  * @param   {Object}    args.stored      the saved values of the group, by key
  * @param   {Object}    args.envValues   the values the variables give, by key, in the same form as `stored`
  * @param   {string[]}  args.locked      the keys a variable locks

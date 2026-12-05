@@ -10,6 +10,7 @@
 		"license_key_set",
 		"locked",
 		"locked_by",
+		"shadowed",
 		"secret_error",
 		"last_update",
 		"last_check",
@@ -72,6 +73,13 @@
 				"type": "string"
 			},
 			"description": "The environment variable that sets each locked field (name only, never the value)"
+		},
+		"shadowed": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "The locked fields that hold a saved value the environment variable hides (names only, never a value); the saved value applies again when the variable is removed"
 		},
 		"secret_error": {
 			"type": "boolean",

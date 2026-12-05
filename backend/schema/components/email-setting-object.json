@@ -18,6 +18,7 @@
 		"secret_error",
 		"locked",
 		"locked_by",
+		"shadowed",
 		"configured",
 		"config_errors"
 	],
@@ -106,6 +107,13 @@
 				"type": "string"
 			},
 			"description": "For each locked field, the name of the environment variable that sets it. The name for password comes back blank (the API blanks every value under a key named password); locked is the source of truth and the variable is SMTP_PASSWORD"
+		},
+		"shadowed": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "The locked fields that hold a saved value the environment variable hides (names only, never a value); the saved value applies again when the variable is removed"
 		},
 		"configured": {
 			"type": "boolean",
