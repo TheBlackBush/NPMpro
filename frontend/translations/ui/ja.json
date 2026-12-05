@@ -292,7 +292,6 @@
 	"backup.error.nginx-failed": "nginx が復元された設定を拒否しました。すべてロールバックされました。",
 	"backup.error.not-a-backup": "これは NPMpro のバックアップファイルではないか、ファイルが見つかりませんでした。",
 	"backup.error.not-importable": "自動バックアップは、作成したインスタンスの設定画面でのみ復元できます。",
-	"backup.error.other-instance": "このバックアップは別のインスタンスのキーで作成されたため、作成したインスタンスでのみ復元できます。インスタンス間でデータを移行するには、パスフレーズ付きバックアップを使用してください。",
 	"backup.error.partial-replace": "このファイルには一部の項目しか含まれていないため、マージのみ可能です。",
 	"backup.error.plan-changed": "プレビュー以降にこのインスタンスで変更がありました。変更内容をもう一度確認してください。",
 	"backup.error.restore-failed": "復元に失敗しました。すべてロールバックされました。",

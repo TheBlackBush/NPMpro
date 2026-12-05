@@ -292,7 +292,6 @@
 	"backup.error.nginx-failed": "nginx rechazó la configuración restaurada. Se ha revertido todo.",
 	"backup.error.not-a-backup": "No es un archivo de copia de seguridad de NPMpro, o no se encontró el archivo.",
 	"backup.error.not-importable": "Las copias de seguridad automáticas solo se pueden restaurar en la configuración de la instancia que las creó.",
-	"backup.error.other-instance": "Esta copia de seguridad se creó con la clave de otra instancia y solo se puede restaurar en la instancia que la creó. Usa una copia de seguridad con frase de contraseña para mover datos entre instancias.",
 	"backup.error.partial-replace": "Este archivo contiene solo algunos elementos y solo se puede fusionar.",
 	"backup.error.plan-changed": "Algo cambió en esta instancia desde la vista previa. Revisa los cambios de nuevo.",
 	"backup.error.restore-failed": "La restauración falló. Se ha revertido todo.",

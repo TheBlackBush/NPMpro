@@ -292,7 +292,6 @@
 	"backup.error.nginx-failed": "nginx a refusé la configuration restaurée. Tout a été annulé.",
 	"backup.error.not-a-backup": "Ce n'est pas un fichier de sauvegarde NPMpro, ou le fichier est introuvable.",
 	"backup.error.not-importable": "Les sauvegardes automatiques ne peuvent être restaurées que dans les paramètres de l'instance qui les a créées.",
-	"backup.error.other-instance": "Cette sauvegarde a été créée avec la clé d'une autre instance et ne peut être restaurée que sur l'instance qui l'a créée. Utilisez une sauvegarde protégée par phrase secrète pour transférer des données entre instances.",
 	"backup.error.partial-replace": "Ce fichier ne contient que certains éléments et ne peut qu'être fusionné.",
 	"backup.error.plan-changed": "Quelque chose a changé sur cette instance depuis l'aperçu. Vérifiez à nouveau les modifications.",
 	"backup.error.restore-failed": "La restauration a échoué. Tout a été annulé.",

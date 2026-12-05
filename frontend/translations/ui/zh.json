@@ -292,7 +292,6 @@
 	"backup.error.nginx-failed": "nginx 拒绝了恢复后的配置。所有更改已回滚。",
 	"backup.error.not-a-backup": "这不是 NPMpro 备份文件，或未找到该文件。",
 	"backup.error.not-importable": "自动备份只能在创建它的实例的设置中恢复。",
-	"backup.error.other-instance": "此备份使用另一个实例的密钥创建，只能在创建它的实例上恢复。如需在实例之间迁移数据，请使用口令备份。",
 	"backup.error.partial-replace": "此文件只包含部分项目，只能合并。",
 	"backup.error.plan-changed": "自预览以来此实例发生了变化。请重新检查更改。",
 	"backup.error.restore-failed": "恢复失败。所有更改已回滚。",

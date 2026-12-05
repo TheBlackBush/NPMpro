@@ -292,7 +292,6 @@
 	"backup.error.nginx-failed": "nginx heeft de herstelde configuratie geweigerd. Alles is teruggedraaid.",
 	"backup.error.not-a-backup": "Dit is geen NPMpro-back-upbestand, of het bestand is niet gevonden.",
 	"backup.error.not-importable": "Automatische back-ups kunnen alleen onder Instellingen worden hersteld op de instantie die ze heeft gemaakt.",
-	"backup.error.other-instance": "Deze back-up is gemaakt met de sleutel van een andere instantie en kan alleen worden hersteld op de instantie die hem heeft gemaakt. Gebruik een back-up met wachtwoordzin om gegevens tussen instanties te verplaatsen.",
 	"backup.error.partial-replace": "Dit bestand bevat maar een deel van de items en kan alleen worden samengevoegd.",
 	"backup.error.plan-changed": "Er is iets veranderd op deze instantie sinds de voorvertoning. Controleer de wijzigingen opnieuw.",
 	"backup.error.restore-failed": "Het herstel is mislukt. Alles is teruggedraaid.",

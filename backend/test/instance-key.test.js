@@ -298,4 +298,48 @@ describe("instance key", () => {
 		assert.equal(id, "0f852ce0027c8e9c");
 		assert.notEqual(keyIdOf(Buffer.alloc(32, 2)), id);
 	});
+
+	describe("retired keys", () => {
+		const retire = (name, bytes = randomBytes(32)) => {
+			fs.mkdirSync(path.join(dir, "retired-keys"), { recursive: true, mode: 0o700 });
+			fs.writeFileSync(path.join(dir, "retired-keys", name), bytes, { mode: 0o600 });
+			return bytes;
+		};
+
+		it("are none without the folder", () => {
+			const box = make();
+			assert.deepEqual(box.retiredKeys(), []);
+			assert.equal(box.currentId(), null);
+		});
+
+		it("are read newest first with their id and stamp, and a bad file is skipped", () => {
+			const older = retire("2026-12-01T10-00-00-000Z.key");
+			const newer = retire("2026-12-03T10-00-00-000Z.key");
+			retire("2026-12-04T10-00-00-000Z.key", randomBytes(31));
+			retire("notes.txt");
+			const box = make();
+			assert.deepEqual(
+				box.retiredKeys().map(({ id, key, stamp }) => ({ id, key, stamp })),
+				[
+					{ id: keyIdOf(newer), key: newer, stamp: "2026-12-03T10-00-00-000Z" },
+					{ id: keyIdOf(older), key: older, stamp: "2026-12-01T10-00-00-000Z" },
+				],
+			);
+		});
+
+		it("removeRetired deletes the file of a stamp, and a missing one is fine", () => {
+			retire("a.key");
+			const box = make();
+			box.removeRetired("a");
+			box.removeRetired("a");
+			assert.deepEqual(box.retiredKeys(), []);
+		});
+
+		it("currentId names the key in use", () => {
+			const bytes = write("secret.key");
+			const box = make();
+			box.resolve();
+			assert.equal(box.currentId(), keyIdOf(bytes));
+		});
+	});
 });

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { finished } from "node:stream/promises";
 import { extractTo } from "../lib/backup/archive.js";
@@ -16,6 +16,7 @@ import { allowFile, RESTORE_ORDER, TYPES } from "../lib/backup/types.js";
 import { caaCache } from "../lib/dns-check/caa-cache.js";
 import { hostCheckCache } from "../lib/dns-check/host-cache.js";
 import { withAllOwnerLocks } from "../lib/dns-domain-lock.js";
+import { keyIdOf } from "../lib/key-id.js";
 import { isRestartRule, rulesOf } from "../lib/runtime-rules.js";
 import { invalid, isTypeList, unknownMigrations, withoutStage } from "./backup-shared.js";
 
@@ -26,11 +27,8 @@ const TYPE_OF_TABLE = Object.fromEntries(
 	),
 );
 
-// an instance-key file whose key does not open it was made by another instance
-const otherInstance = (header, error) =>
-	header.kdf === "instance" && error?.code === "wrong-passphrase"
-		? new BackupError("other-instance", "This backup was made with another instance's key", { cause: error })
-		: error;
+const unknownKey = (cause) =>
+	new BackupError("unknown-key", "This automatic backup was made with a key this instance no longer has", { cause });
 
 // extracting and checking a backup, and the apply shared by a restore and a merge (rollback included)
 const createRestore = (
@@ -41,6 +39,7 @@ const createRestore = (
 		store,
 		dbMigrations,
 		instanceKey,
+		retiredKeys = () => [],
 		audit,
 		nginx,
 		regenerate,
@@ -52,6 +51,16 @@ const createRestore = (
 	},
 	{ automaticBackup, offlineHosts, onlineHosts, refuseTakenOffline },
 ) => {
+	// the keys to try for an instance file: the one its key_id names (current or retired), else, for a file from before
+	// key ids, the current key and then the retired ones, newest first
+	const instanceKeysOf = async (header) => {
+		const all = [{ id: keyIdOf(await instanceKey()), key: await instanceKey() }, ...retiredKeys()];
+		if (!header.key_id) return all.map((entry) => entry.key);
+		const own = all.find((entry) => entry.id === header.key_id);
+		if (!own) throw unknownKey();
+		return [own.key];
+	};
+
 	// the stage of a backup file: extracted, checked against its manifest; removed again on any failure
 	const extractBackup = async (file, { passphrase } = {}) => {
 		const { header } = await readHeader(file);
@@ -64,25 +73,44 @@ const createRestore = (
 		}
 		const stageDir = await store.createStageDir("restore");
 		try {
-			const open = async () =>
-				openBackupFile({
-					file,
-					passphrase,
-					instanceKey: header.kdf === "instance" ? await instanceKey() : undefined,
-				});
-			try {
-				await extractTo({ source: await open(), dir: stageDir, allow: (rel) => allowFile(summary.types, rel) });
-			} catch (error) {
-				// an encrypted file is authenticated only at its end, so the garbage of a wrong passphrase or a changed
-				// byte fails the gzip or tar parsing first: an invalid archive counts only once the file proved authentic
-				if (header.kdf !== "none" && error?.code === "invalid-archive") {
-					try {
+			const extractWith = async (key) => {
+				const open = () => openBackupFile({ file, passphrase, instanceKey: key });
+				try {
+					await extractTo({
+						source: await open(),
+						dir: stageDir,
+						allow: (rel) => allowFile(summary.types, rel),
+					});
+				} catch (error) {
+					// an encrypted file is authenticated only at its end, so the garbage of a wrong passphrase or a changed
+					// byte fails the gzip or tar parsing first: an invalid archive counts only once the file proved authentic
+					if (header.kdf !== "none" && error?.code === "invalid-archive") {
 						await finished((await open()).resume());
-					} catch (authError) {
-						throw otherInstance(header, authError);
+					}
+					throw error;
+				}
+			};
+			if (header.kdf !== "instance") {
+				await extractWith(undefined);
+			} else {
+				const keys = await instanceKeysOf(header);
+				for (const [index, key] of keys.entries()) {
+					try {
+						await extractWith(key);
+						break;
+					} catch (error) {
+						if (error?.code !== "wrong-passphrase") throw error;
+						if (index < keys.length - 1) {
+							// the next try starts on an empty stage
+							await rm(stageDir, { recursive: true, force: true });
+							await mkdir(stageDir, { mode: 0o700 });
+						} else if (header.key_id) {
+							throw error;
+						} else {
+							throw unknownKey(error);
+						}
 					}
 				}
-				throw otherInstance(header, error);
 			}
 			let manifest;
 			try {

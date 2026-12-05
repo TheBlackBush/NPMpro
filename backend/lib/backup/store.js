@@ -53,6 +53,8 @@ const createBackupStore = ({
 	logger = defaultLogger,
 	removeFile = rm,
 	linkFile = link,
+	// the instance key: currentId(), retiredKeys() ([{ id, stamp }], newest first) and removeRetired(stamp)
+	instanceKey = { currentId: () => null, retiredKeys: () => [], removeRetired: () => {} },
 }) => {
 	const autoDir = path.join(dir, "auto");
 	let running = false;
@@ -85,6 +87,15 @@ const createBackupStore = ({
 		return candidate;
 	};
 
+	// which key opens an instance file: by its key_id; a file from before key ids was made with the key that was current
+	// before the first rotation, so it counts as retired once a retired key exists
+	const keyState = (keyId) => {
+		const retired = instanceKey.retiredKeys();
+		if (!keyId) return retired.length > 0 ? "retired" : "current";
+		if (keyId === instanceKey.currentId()) return "current";
+		return retired.some((entry) => entry.id === keyId) ? "retired" : "unknown";
+	};
+
 	const describeFile = async (folder, name) => {
 		const file = path.join(folder, name);
 		let info;
@@ -98,12 +109,14 @@ const createBackupStore = ({
 		if (!info.isFile()) return null;
 		let summary = null;
 		let encrypted = null;
-		let instanceKey = null;
+		let instance = null;
+		let key = null;
 		try {
 			const { header } = await readHeader(file);
 			summary = header.summary ?? null;
 			encrypted = header.kdf !== "none";
-			instanceKey = header.kdf === "instance";
+			instance = header.kdf === "instance";
+			if (instance) key = keyState(header.key_id);
 		} catch {
 			// Unreadable headers stay listed so the file can still be deleted.
 		}
@@ -114,7 +127,8 @@ const createBackupStore = ({
 			auto: folder === autoDir,
 			summary,
 			encrypted,
-			instance_key: instanceKey,
+			instance_key: instance,
+			key,
 			schedule_id: folder === autoDir ? null : Number(SCHEDULE_PART.exec(name)?.[1] ?? Number.NaN) || null,
 		};
 	};
@@ -150,12 +164,36 @@ const createBackupStore = ({
 		}
 	};
 
+	// a retired key no stored instance file uses is removed: files name theirs by key_id, and files without one use the
+	// oldest retired key. A file whose header cannot be read keeps every key (nothing is known about it).
+	const pruneRetiredKeys = async () => {
+		const retired = instanceKey.retiredKeys();
+		if (retired.length === 0) return;
+		const used = new Set();
+		let withoutId = false;
+		for (const folder of [dir, autoDir]) {
+			for (const name of await names(folder)) {
+				try {
+					const { header } = await readHeader(path.join(folder, name));
+					if (header.kdf !== "instance") continue;
+					if (header.key_id) used.add(header.key_id);
+					else withoutId = true;
+				} catch (err) {
+					if (err.code !== "ENOENT") return;
+				}
+			}
+		}
+		if (withoutId) used.add(retired.at(-1).id);
+		for (const entry of retired) if (!used.has(entry.id)) instanceKey.removeRetired(entry.stamp);
+	};
+
 	const pruneAuto = async () => {
 		const items = (await list()).filter((item) => item.auto);
 		for (const page of [false, true]) {
 			const group = items.filter((item) => item.name.includes(`${PAGE_MARK}-`) === page);
 			for (const item of group.slice(keepAuto)) await remove(item.name);
 		}
+		await pruneRetiredKeys();
 	};
 
 	// newest first by the file time: the stamp in a name is local time, so a time zone change or the repeated hour at
@@ -272,6 +310,7 @@ const createBackupStore = ({
 					await rm(path.join(folder, entry), { recursive: true, force: true });
 			}
 		}
+		await pruneRetiredKeys();
 		for (const entry of pending.values()) clearTimeout(entry.timer);
 		pending.clear();
 	};
@@ -406,6 +445,7 @@ const createBackupStore = ({
 		list,
 		remove,
 		pruneAuto,
+		pruneRetiredKeys,
 		scheduleFiles,
 		scheduleCounts,
 		pruneSchedule,

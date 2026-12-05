@@ -292,7 +292,6 @@
 	"backup.error.nginx-failed": "nginx hat die wiederhergestellte Konfiguration abgelehnt. Alles wurde zurückgesetzt.",
 	"backup.error.not-a-backup": "Dies ist keine NPMpro-Sicherungsdatei, oder die Datei wurde nicht gefunden.",
 	"backup.error.not-importable": "Automatische Sicherungen können nur unter Einstellungen auf der Instanz wiederhergestellt werden, die sie erstellt hat.",
-	"backup.error.other-instance": "Diese Sicherung wurde mit dem Schlüssel einer anderen Instanz erstellt und kann nur auf dieser Instanz wiederhergestellt werden. Verwenden Sie eine Sicherung mit Passphrase, um Daten zwischen Instanzen zu übertragen.",
 	"backup.error.partial-replace": "Diese Datei enthält nur einige Elemente und kann nur zusammengeführt werden.",
 	"backup.error.plan-changed": "Seit der Vorschau hat sich auf dieser Instanz etwas geändert. Prüfen Sie die Änderungen erneut.",
 	"backup.error.restore-failed": "Die Wiederherstellung ist fehlgeschlagen. Alles wurde zurückgesetzt.",
