@@ -184,12 +184,12 @@ const open = (sealed) => {
 	}
 };
 
-const hideAll = (text, secret) => {
+const hideAll = (text, secret, mark = "[hidden]") => {
 	const needle = secret.toLowerCase();
 	let out = "";
 	let from = 0;
 	for (let at = text.toLowerCase().indexOf(needle); at !== -1; at = text.toLowerCase().indexOf(needle, from)) {
-		out += `${text.slice(from, at)}[hidden]`;
+		out += `${text.slice(from, at)}${mark}`;
 		from = at + needle.length;
 	}
 	return out + text.slice(from);
@@ -904,6 +904,25 @@ const refuseValue = (key, message, i18n) => {
 	throw new errs.ValidationError(`${key}: ${message}`, i18n);
 };
 
+/** The stored error of the instance account with the row's email and ACME_EMAIL replaced by [email], in any letter case */
+const withoutEmails = (message, emails) => {
+	let text = String(message);
+	for (const email of emails.filter(Boolean)) {
+		for (const form of new Set([email, encodeURIComponent(email)])) text = hideAll(text, form, "[email]");
+	}
+	return text;
+};
+
+/**
+ * ACME_EMAIL is set and the instance account still has another email: the start update is pending, with the error it
+ * left on the row (no email address in it)
+ */
+const emailSync = (own) => {
+	if (!acmeEnvSet(process.env).has("ACME_EMAIL") || !own || (own.email ?? "") === process.env.ACME_EMAIL) return null;
+	const error = own.error ? withoutEmails(own.error, [own.email, process.env.ACME_EMAIL]) : null;
+	return { pending: true, error };
+};
+
 /**
  * GET /settings/acme: the instance CA, its account and every stored account (no EAB value, only whether one is set)
  *
@@ -928,6 +947,7 @@ const getSettings = async (access) => {
 		locked_by: Object.fromEntries(locked.map((key) => [key, LOCK_ENV[key]])),
 		presets: ACME_PRESETS,
 		accounts: rows.map(accountView),
+		email_sync: emailSync(own),
 	});
 };
 

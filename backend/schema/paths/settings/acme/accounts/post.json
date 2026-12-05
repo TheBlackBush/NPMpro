@@ -86,6 +86,7 @@
 								},
 								"locked": [],
 								"locked_by": {},
+								"email_sync": null,
 								"presets": [
 									{
 										"id": "letsencrypt",
