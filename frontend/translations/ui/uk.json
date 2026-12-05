@@ -2771,7 +2771,7 @@
 	"settings.runtime.restart-required.hint": "Перезапустіть контейнер, щоб застосувати це налаштування.",
 	"settings.save.all-locked": "Усі значення задано змінними середовища",
 	"settings.section": "Розділ налаштувань",
-	"settings.shadowed.note": "Збережене значення приховано змінною {names}. Воно знову діятиме після видалення змінної.",
+	"settings.shadowed.note": "Збережене значення приховано змінними середовища: {names}. Воно знову діятиме після їх видалення.",
 	"settings.webhooks": "Вебхуки",
 	"settings.webhooks.add": "Додати вебхук",
 	"settings.webhooks.area.database": "База даних",
