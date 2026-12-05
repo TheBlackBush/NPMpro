@@ -1,7 +1,7 @@
 {
 	"operationId": "createBackup",
 	"summary": "Create a backup",
-	"description": "Writes a backup of the chosen parts. With keep it is stored in the backups folder and returned as entry; without keep it is returned as a pending download (GET /backups/pending/{id}), which can be fetched once within 30 minutes. With secrets the file holds private keys, password hashes and credentials and is encrypted with the passphrase (at least 12 characters, never stored); without secrets it is not encrypted. API tokens are never part of a backup. busy (409) while another backup or restore runs. Errors carry a backup.error.<code> message id: invalid-types, weak-passphrase, busy.\n\nNeeds: an administrator (a token needs its Administrator switch)",
+	"description": "Writes a backup of the chosen parts. With keep it is stored in the backups folder and returned as entry; without keep it is returned as a pending download (GET /backups/pending/{id}), which can be fetched once within 30 minutes. With secrets the file holds private keys, password hashes and credentials and is encrypted with the passphrase (at least 12 characters, never stored); without secrets it is not encrypted. API tokens are never part of a backup. An API token is refused (403, \"API tokens cannot be used for this request\") when the body asks for secrets; a token may create a backup without secrets. busy (409) while another backup or restore runs. Errors carry a backup.error.<code> message id: invalid-types, weak-passphrase, busy.\n\nNeeds: an administrator (a token needs its Administrator switch)",
 	"tags": [
 		"backups"
 	],
@@ -178,6 +178,9 @@
 					}
 				}
 			}
+		},
+		"403": {
+			"description": "An API token sent a body that asks for secrets (`secrets` true), so it cannot make a backup with secrets. The answer is an error with the message `API tokens cannot be used for this request`."
 		}
 	}
 }
