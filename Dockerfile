@@ -301,6 +301,7 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     \
     ln -s /usr/local/nginx/sbin/nginx /usr/local/bin/nginx && \
     ln -s /app/password-reset.js /usr/local/bin/password-reset.js && \
+    ln -s /app/secret-key.js /usr/local/bin/secret-key.js && \
     ln -s /app/index.js /usr/local/bin/index.js && \
     \
     addgroup -S -g 101 npmpro-worker && \
@@ -320,7 +321,7 @@ COPY --from=frontend /app/dist /app/frontend
 # CI passes the version (a plain build keeps 0.0.0); chmod covers a checkout without file modes
 ARG VERSION
 RUN rm /usr/local/bin/git-clone-commit.sh && \
-    chmod +x /usr/local/bin/*.sh /app/index.js /app/password-reset.js && \
+    chmod +x /usr/local/bin/*.sh /app/index.js /app/password-reset.js /app/secret-key.js && \
     if [ -n "$VERSION" ]; then \
         jq --arg v "$VERSION" ".version = \$v" /app/package.json > /tmp/package.json && \
         mv /tmp/package.json /app/package.json; \

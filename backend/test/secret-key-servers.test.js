@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { Readable } from "node:stream";
 import { after, before, describe, it } from "node:test";
 import knexFactory from "knex";
+import { connectionFileOf, sealWith } from "../lib/database/connection-file.js";
 import { runMigrations } from "../lib/database/schema.js";
-import { forgetUnopenable, listSealed, openWith, resealAll } from "../lib/secret-key/sealed-values.js";
+import { createInstanceKey } from "../lib/instance-key.js";
+import { checkInstanceKey } from "../lib/instance-key-check.js";
+import { createSecretBox } from "../lib/secret-box.js";
+import { runSecretKey } from "../lib/secret-key/command.js";
+import { forgetUnopenable, listSealed, openWith, resealAll, sampleSealed } from "../lib/secret-key/sealed-values.js";
 import { keyA, keyB, seedSealed } from "./support/sealed-seed.js";
 import { ENGINES, resetEngine } from "./support/servers.js";
 
@@ -109,6 +119,115 @@ for (const [name, label] of [
 			assert.equal(Number(schedule.enabled), 0);
 			assert.equal(await ctx.knex("auth").where({ id: ids.totp }).first(), undefined);
 			assert.ok(opensWith(keyB, await listSealed(ctx.knex)));
+		});
+	});
+}
+
+// the command on the real servers: rotate and forget with the full seed, database.json holding a server password
+for (const [name, label] of [
+	["postgres", "Postgres"],
+	["mysql", "MySQL"],
+]) {
+	const engine = ENGINES[name];
+	const ctx = {};
+	describe(`secret-key.js on ${label}`, { skip: engine.skip, timeout: 180_000 }, () => {
+		before(async () => {
+			await resetEngine(name);
+			ctx.knex = knexFactory({ client: engine.client, connection: engine.connection() });
+			await runMigrations(ctx.knex);
+			ctx.dir = fs.mkdtempSync(path.join(os.tmpdir(), "secret-key-servers-"));
+			ctx.data = path.join(ctx.dir, "data", "npmpro");
+			fs.mkdirSync(ctx.data, { recursive: true });
+			ctx.key = randomBytes(32);
+			fs.writeFileSync(path.join(ctx.data, "secret.key"), ctx.key, { mode: 0o600 });
+		});
+		after(async () => {
+			await ctx.knex?.destroy();
+			fs.rmSync(ctx.dir, { recursive: true, force: true });
+			await resetEngine(name);
+		});
+
+		const quiet = () => ({ write: () => true });
+		const log = { info: () => {}, warn: () => {}, error: () => {} };
+		const instance = () => {
+			const instanceKey = createInstanceKey({ env: {}, dataDir: ctx.data, fs, log });
+			instanceKey.resolve();
+			return instanceKey;
+		};
+		let tick = 0;
+		const command = (action, { input = "", args = [] } = {}) =>
+			runSecretKey({
+				action,
+				args,
+				stdin: Readable.from(input === "" ? [] : [input]),
+				stdout: quiet(),
+				stderr: quiet(),
+				knex: ctx.knex,
+				instanceKey: instance(),
+				service: { stop: () => {}, start: () => {} },
+				fs,
+				now: () => new Date(Date.UTC(2026, 11, 6, 10, 11, tick++)),
+				backupDir: path.join(ctx.dir, "data", "backups", "database"),
+				env: {},
+			});
+
+		it("rotates every registry sealed entry, legacy plain TOTP and database.json in one transaction", async () => {
+			await seedSealed(ctx.knex, { default: ctx.key });
+			const box = createSecretBox({ forEncrypt: () => ctx.key, current: () => ctx.key });
+			const content = connectionFileOf(
+				{
+					engine: "postgres",
+					host: "db",
+					port: 5432,
+					user: "u",
+					name: "n",
+					password: "dbpass",
+					ssl: { enabled: false },
+				},
+				{ seal: sealWith(box) },
+			);
+			fs.writeFileSync(path.join(ctx.data, "database.json"), `${JSON.stringify(content)}\n`, { mode: 0o600 });
+			await checkInstanceKey({
+				knex: ctx.knex,
+				instanceKey: instance(),
+				walker: { sampleSealed, openWith },
+				fs,
+				log,
+			});
+			const earlier = await listSealed(ctx.knex);
+
+			assert.equal(await command("rotate"), 0);
+
+			const newKey = fs.readFileSync(path.join(ctx.data, "secret.key"));
+			assert.ok(!newKey.equals(ctx.key));
+			const later = await listSealed(ctx.knex);
+			assert.equal(later.length, earlier.length);
+			assert.ok(later.every(({ value }) => value.startsWith("v1:")));
+			assert.ok(later.every(({ value }) => openWith(newKey, value) !== undefined));
+			assert.ok(!fs.existsSync(path.join(ctx.data, "database.json.next")));
+			const password = JSON.parse(fs.readFileSync(path.join(ctx.data, "database.json"), "utf8")).password;
+			assert.equal(
+				createSecretBox({ forEncrypt: () => newKey, current: () => newKey }).decrypt(password).password,
+				"dbpass",
+			);
+			ctx.key = newKey;
+		});
+
+		it("forgets what the new key cannot open and audits counts", async () => {
+			const earlier = await listSealed(ctx.knex);
+			// a value sealed with another key: the first webhook text
+			const other = createSecretBox({ forEncrypt: () => keyB, current: () => keyB });
+			await ctx
+				.knex("setting")
+				.where({ id: "email" })
+				.update({ meta: JSON.stringify({ password: other.encrypt({ place: "x" }) }) });
+			assert.equal(await command("forget", { args: ["--yes"] }), 0);
+			const later = await listSealed(ctx.knex);
+			assert.equal(later.length, earlier.length - 1);
+			const rows = await ctx.knex("audit_log").where({ action: "updated", object_type: "setting" });
+			assert.equal(rows.length, 1);
+			const meta = typeof rows[0].meta === "string" ? JSON.parse(rows[0].meta) : rows[0].meta;
+			assert.deepEqual(meta.forgot, { "setting:email.password": 1 });
 		});
 	});
 }
