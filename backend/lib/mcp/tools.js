@@ -499,7 +499,7 @@ const adminTools = [
 				items: rows.map((row) => ({
 					id: row.id,
 					created_on: row.created_on,
-					user: row.user ? { id: row.user.id, name: row.user.name } : null,
+					user: row.user ? { id: row.user.id, name: access.apiToken ? null : row.user.name } : null,
 					api_token: row.npmpro_api_token_name ?? null,
 					action: row.action,
 					object_type: row.object_type,

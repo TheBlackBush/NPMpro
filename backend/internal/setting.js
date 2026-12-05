@@ -3,6 +3,7 @@ import { applyDefaultSite, assertDefaultSiteMeta } from "../lib/default-site.js"
 import errs from "../lib/error.js";
 import { rooted } from "../lib/paths.js";
 import { DEDICATED_IDS, HIDDEN_IDS, isDedicatedSettingId } from "../lib/setting-ids.js";
+import { forReader, forReaderRows } from "../lib/token-filter.js";
 import { sealedValues } from "../lib/value-registry.js";
 import settingModel from "../models/setting.js";
 import internalAuditLog from "./audit-log.js";
@@ -30,6 +31,15 @@ const sanitizeRow = (row) => {
 	return { ...row, meta };
 };
 
+// the row as the API shows it (sealed values replaced), before the reader's filter
+const readRow = async (id) => {
+	const row = await settingModel.query().where("id", id).first();
+	if (!row?.id || HIDDEN_IDS.includes(row.id)) {
+		throw new errs.ItemNotFoundError(id);
+	}
+	return sanitizeRow(row);
+};
+
 const internalSetting = {
 	/**
 	 * @param  {Access}  access
@@ -42,7 +52,7 @@ const internalSetting = {
 		const refused = () => new errs.ValidationError("This setting has its own endpoint under /api/settings");
 		if (isDedicatedSettingId(data.id)) throw refused();
 
-		const existingRow = await internalSetting.get(access, { id: data.id });
+		const existingRow = await readRow(data.id);
 		if (DEDICATED_IDS.includes(existingRow.id)) throw refused();
 
 		const merged = { ...existingRow, ...data };
@@ -66,16 +76,14 @@ const internalSetting = {
 			await save();
 		}
 
-		const row = await internalSetting.get(access, {
-			id: data.id,
-		});
+		const row = await readRow(data.id);
 
 		await internalAuditLog.add(access, {
 			action: "updated",
 			object_type: "setting",
 			meta: row,
 		});
-		return row;
+		return forReader(access, `settings-row:${row.id}`, row);
 	},
 
 	/**
@@ -87,12 +95,8 @@ const internalSetting = {
 	get: async (access, data) => {
 		access.canAdmin();
 
-		const row = await settingModel.query().where("id", data.id).first();
-		if (!row?.id || HIDDEN_IDS.includes(row.id)) {
-			throw new errs.ItemNotFoundError(data.id);
-		}
-
-		return sanitizeRow(row);
+		const row = await readRow(data.id);
+		return forReader(access, `settings-row:${row.id}`, row);
 	},
 
 	/**
@@ -102,7 +106,7 @@ const internalSetting = {
 	getAll: async (access) => {
 		access.canAdmin();
 		const rows = await settingModel.query().orderBy("description", "ASC");
-		return rows.filter((row) => !HIDDEN_IDS.includes(row.id)).map(sanitizeRow);
+		return forReaderRows(access, rows.filter((row) => !HIDDEN_IDS.includes(row.id)).map(sanitizeRow));
 	},
 };
 

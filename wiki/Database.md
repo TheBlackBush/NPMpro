@@ -69,7 +69,7 @@ When `DB_MYSQL_*` or `DB_POSTGRES_*` variables are set in `compose.yaml`, they a
 2. Change the variables to the new database (or remove them to use SQLite) and recreate the container.
 3. Sign in on the new database (an empty database starts with the setup page) and restore the backup under Settings, Backup and restore.
 
-The user names and passwords can come from files instead: `DB_MYSQL_USER_FILE`, `DB_MYSQL_PASSWORD_FILE`, `DB_POSTGRES_USER_FILE`, `DB_POSTGRES_PASSWORD_FILE`, see [Secrets from files](Configuration#secrets-from-files). The section shows them as coming from the environment, like the plain variables.
+For a MySQL, MariaDB or PostgreSQL connection the Database page and API show the user as set or not set only (`user_set`), never the name, also for connections from the variables (a SQLite connection has no user and no `user_set`); the password is never shown. The user names and passwords can come from files instead: `DB_MYSQL_USER_FILE`, `DB_MYSQL_PASSWORD_FILE`, `DB_POSTGRES_USER_FILE`, `DB_POSTGRES_PASSWORD_FILE`, see [Secrets from files](Configuration#secrets-from-files). The section shows them as coming from the environment, like the plain variables.
 
 ## MySQL and MariaDB time zone
 

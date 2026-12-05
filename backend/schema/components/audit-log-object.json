@@ -58,10 +58,21 @@
 		"meta": {
 			"type": "object",
 			"example": {},
-			"description": "Details of the change: for a host its domain names, for a user its name and permissions; the content depends on the object type and action"
+			"description": "Details of the change: for a host its domain names, for a user its name and permissions; the content depends on the object type and action. For an API token (and MCP) every personal value (email, name, nickname, client_id, username, from_address, from_name, reply_to, alerts_addresses, account_id, identity) at any depth is null and listed in `token_hidden`"
+		},
+		"token_hidden": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"example": [
+				"meta.email",
+				"user.name"
+			],
+			"description": "Only for an API token: the dotted paths of the personal values set to null in this entry"
 		},
 		"user": {
-			"$ref": "./user-object.json",
+			"$ref": "./audit-log-user-object.json",
 			"description": "The user who acted, only present with `expand=user`"
 		}
 	}

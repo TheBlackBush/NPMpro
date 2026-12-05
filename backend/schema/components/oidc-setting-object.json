@@ -31,8 +31,11 @@
 			"description": "The https address of the OIDC provider (its issuer); empty when not set"
 		},
 		"client_id": {
-			"type": "string",
-			"description": "The client ID registered for NPMpro at the provider"
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "The client ID registered for NPMpro at the provider. null for API tokens"
 		},
 		"client_secret_set": {
 			"type": "boolean",
@@ -224,6 +227,13 @@
 				"password"
 			],
 			"description": "How the session that made this request signed in: oidc or password. A request made with an API token reads password"
+		},
+		"token_hidden": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Fields set to null because the request used an API token"
 		}
 	}
 }

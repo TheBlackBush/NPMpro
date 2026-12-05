@@ -95,6 +95,9 @@ below as its release notes.
 
 ### Changed
 
+- **API tokens:** cannot redirect CrowdSec, GeoIP, the ACME server or resolvers, nor create or export a backup with secrets or set a schedule passphrase (nor restore or merge the CrowdSec and Monitoring parts of a backup), and read no personal values or account ids.
+- **Environment page:** shows the first-start admin email and lists COOKIE_SECRET, the MySQL TLS variables and NPMPRO_SECRET_KEY_FILE.
+- **Database:** the page and API show whether a database user is set, not its name.
 - **Docs:** how NPMpro classifies environment values and settings (secret, personal, plain), and that a backup without secrets holds personal data.
 - **CrowdSec:** the NPMpro CrowdSec items no longer include the stream flood scenario (running `scripts/crowdsec-npmpro.sh` again removes it), and the log parser only reads lines from their start, so a forged Referer cannot be parsed as a log line.
 - **Access lists:** a host with several access lists ends with deny all unless every list on the host ends with allow all.
@@ -121,6 +124,7 @@ below as its release notes.
 
 ### Security
 
+- Secret variable values are hidden in the backend log, and log lines no longer hold email addresses.
 - **Container:** the Compose file and the Unraid template drop every capability NPMpro does not need, nginx workers
   run as their own user, `PUID` binds ports below 1024 without a host setting, and certbot and every DNS plugin are
   pinned and checked against the image's certbot.

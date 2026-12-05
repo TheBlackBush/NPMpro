@@ -5,8 +5,18 @@ import { test as it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { SESSION_ONLY, sessionOnlyEntry } from "../lib/value-registry.js";
 
-const routesDir = join(dirname(fileURLToPath(import.meta.url)), "..", "routes");
-const ID_CALL = /sessionOnlyFor\("(?<id>[^"]+)"\)/gu;
+const backendDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+const routesDir = join(backendDir, "routes");
+// the places that may refuse a token: the routes, their shared middleware and the internal modules (names relative to routes/)
+const SCANNED = [routesDir, join(backendDir, "lib", "express"), join(backendDir, "internal")];
+const callOf = (name) => new RegExp(`\\b${name}\\((?:[^,()]+,\\s*)?"(?<id>[^"]+)"`, "gu");
+const USES = {
+	sessionOnlyFor: callOf("sessionOnlyFor"),
+	refuseTokenChange: callOf("refuseTokenChange"),
+	sessionOnlyEntry: callOf("sessionOnlyEntry"),
+};
+const EXPORT_DEFAULT = /export default/u;
+const EXPORTS = /export \{ refuseTokenChange, sessionOnlyFor \}/u;
 const BARE_CALL = /\bsessionOnly\(\)/u;
 
 const filesOf = (dir, item) => {
@@ -16,14 +26,23 @@ const filesOf = (dir, item) => {
 
 const listFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((item) => filesOf(dir, item));
 
-const sources = listFiles(routesDir).map((path) => ({
+const sources = SCANNED.flatMap(listFiles).map((path) => ({
 	name: relative(routesDir, path),
 	text: readFileSync(path, "utf8"),
 }));
 
-const usedIds = sources.flatMap(({ name, text }) =>
-	[...text.matchAll(ID_CALL)].map((match) => ({ name, id: match.groups.id })),
-);
+const usedIds = (kind) =>
+	sources.flatMap(({ name, text }) => [...text.matchAll(USES[kind])].map((match) => ({ name, id: match.groups.id })));
+
+// how an entry is used: a guard or the backup types are read with sessionOnlyEntry; keys alone (no groups) are
+// enforced by refuseTokenChange; groups or no keys by sessionOnlyFor; the runtime entry has groups and keys, so both
+const kindsOf = (entry) => {
+	if (entry.guard === true || entry.types) return ["sessionOnlyEntry"];
+	const kinds = [];
+	if (entry.groups || !entry.keys) kinds.push("sessionOnlyFor");
+	if (entry.keys) kinds.push("refuseTokenChange");
+	return kinds;
+};
 
 it("no route file calls the bare sessionOnly()", () => {
 	for (const { name, text } of sources) {
@@ -31,17 +50,28 @@ it("no route file calls the bare sessionOnly()", () => {
 	}
 });
 
-it("every sessionOnlyFor id has a registry entry for that file", () => {
-	for (const { name, id } of usedIds) {
-		const entry = sessionOnlyEntry(id);
-		assert.ok(entry, `${id} has no registry entry`);
-		assert.equal(entry.file, name, id);
+it("every sessionOnlyFor and refuseTokenChange id has a registry entry for that file", () => {
+	for (const kind of ["sessionOnlyFor", "refuseTokenChange"]) {
+		for (const { name, id } of usedIds(kind)) {
+			const entry = sessionOnlyEntry(id);
+			assert.ok(entry, `${id} has no registry entry`);
+			assert.equal(entry.file, name, id);
+			assert.ok(kindsOf(entry).includes(kind), `${id} is not enforced through ${kind}`);
+		}
 	}
 });
 
-it("every registry entry is used exactly once in the route files", () => {
+it("every registry entry is used exactly once through each call its shape needs", () => {
 	for (const entry of SESSION_ONLY) {
-		const count = usedIds.filter(({ id }) => id === entry.route).length;
-		assert.equal(count, 1, `${entry.route} used ${count} times`);
+		for (const kind of kindsOf(entry)) {
+			const count = usedIds(kind).filter(({ id, name }) => id === entry.route && name === entry.file).length;
+			assert.equal(count, 1, `${entry.route} used ${count} times through ${kind}`);
+		}
 	}
+});
+
+it("the middleware file exports no bare sessionOnly", () => {
+	const text = readFileSync(join(backendDir, "lib", "express", "session-only.js"), "utf8");
+	assert.doesNotMatch(text, EXPORT_DEFAULT);
+	assert.match(text, EXPORTS);
 });

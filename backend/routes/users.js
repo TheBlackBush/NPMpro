@@ -17,6 +17,7 @@ import { addMonitoringFlag, createMonitoringAvailable } from "../lib/monitoring-
 import { getMonitoringConfig } from "../lib/monitoring-config.js";
 import apiValidator from "../lib/validator/api.js";
 import validator from "../lib/validator/index.js";
+import { sessionOnlyEntry } from "../lib/value-registry.js";
 import { express as logger } from "../logger.js";
 import { getValidationSchema } from "../schema/index.js";
 import { isSetup } from "../setup.js";
@@ -66,6 +67,7 @@ router.use(limiter);
 // no API token manages users, not even with the Administrator switch (user decision 2026-11-17): a token may only
 // read its own user. The setup route is unauthenticated and refuses once a user exists.
 const OWN_USER = /^\/(?:me|\d+)$/u;
+if (!sessionOnlyEntry("ALL /users")) throw new Error("No session-only registry entry for ALL /users");
 const userManagementGuard = (req, res, next) => {
 	const access = res.locals.access;
 	if (!access?.apiToken) return next();

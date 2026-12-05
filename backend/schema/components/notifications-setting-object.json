@@ -42,11 +42,14 @@
 			"description": "Mail alerts go to every enabled administrator with a valid address. Default: true"
 		},
 		"alerts_addresses": {
-			"type": "array",
+			"type": [
+				"array",
+				"null"
+			],
 			"items": {
 				"type": "string"
 			},
-			"description": "Extra addresses that get alert mails (at most 20, one plain address each). Set by ALERT_ADDRESSES (a comma list) when that variable is set"
+			"description": "Extra addresses that get alert mails (at most 20, one plain address each). Set by ALERT_ADDRESSES (a comma list) when that variable is set. null for API tokens"
 		},
 		"alerts_events": {
 			"type": "array",
@@ -81,6 +84,13 @@
 				"type": "string"
 			},
 			"description": "Fields whose effective value is not valid (a restored row or an env value)"
+		},
+		"token_hidden": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Fields set to null because the request used an API token"
 		}
 	}
 }

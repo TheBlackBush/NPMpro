@@ -56,7 +56,9 @@ const ENV_VALUES = freezeAll([
 			page: "database",
 		},
 	),
-	...plain(["DB_MYSQL_SSL", "DB_MYSQL_SSL_REJECT_UNAUTHORIZED", "DB_MYSQL_SSL_VERIFY_IDENTITY"]),
+	...plain(["DB_MYSQL_SSL", "DB_MYSQL_SSL_REJECT_UNAUTHORIZED", "DB_MYSQL_SSL_VERIFY_IDENTITY"], {
+		page: "database",
+	}),
 	...["DB_MYSQL_USER", "DB_POSTGRES_USER"].map((name) => ({
 		name,
 		class: "plain",
@@ -74,8 +76,6 @@ const ENV_VALUES = freezeAll([
 	{
 		name: "INITIAL_ADMIN_EMAIL",
 		class: "personal",
-		display: "set",
-		why: "until PR 2: the Environment page still shows it as set",
 		fileForm: true,
 		seed: "user.email",
 		firstStartOnly: true,
@@ -97,8 +97,8 @@ const ENV_VALUES = freezeAll([
 		page: "database",
 	},
 	{ name: "ENABLE_PRERUN", class: "plain", page: "database" },
-	{ name: "COOKIE_SECRET", class: "secret", fileForm: true },
-	{ name: "NPMPRO_SECRET_KEY_FILE", class: "plain" },
+	{ name: "COOKIE_SECRET", class: "secret", fileForm: true, page: "database" },
+	{ name: "NPMPRO_SECRET_KEY_FILE", class: "plain", page: "database" },
 	{ name: "NODE_TLS_REJECT_UNAUTHORIZED", class: "plain", page: "certificates-account" },
 	// ACME account
 	{ name: "ACME_SERVER", class: "plain", locks: { group: "acme", key: "server" } },
@@ -410,11 +410,69 @@ const SESSION_ONLY = freezeAll([
 	sessionOnlyAt(
 		"settings-runtime.js",
 		"PUT /settings/runtime/:group",
-		"the forward-auth group decides who can sign in",
+		"forward-auth decides who signs in; the IP services and resolvers decide where lookups go",
 		{
-			keys: null,
 			groups: ["forward-auth"],
+			keys: { ddns: ["ipv4_services", "ipv6_services", "resolver"], nginx: ["resolver_addresses"] },
 		},
+	),
+	sessionOnlyAt(
+		"settings-crowdsec.js",
+		"PUT /settings/crowdsec",
+		"sends the stored key to the chosen LAPI and AppSec; the bouncer decides what traffic passes",
+	),
+	sessionOnlyAt("settings-crowdsec.js", "POST /settings/crowdsec/test", "sends the stored key to a URL in the body"),
+	sessionOnlyAt(
+		"settings-monitoring.js",
+		"PUT /settings/geoip",
+		"the account id and the stored license key travel together",
+	),
+	sessionOnlyAt(
+		"settings-acme.js",
+		"PUT /settings/acme",
+		"the instance CA receives the account and every new certificate request",
+		{ keys: ["server"] },
+	),
+	sessionOnlyAt("users.js", "ALL /users", "no token manages users; a token reads only its own user", { guard: true }),
+	sessionOnlyAt(
+		"../internal/backup.js",
+		"POST /backups (types)",
+		"a restore or merge of these types changes who signs in or where a stored secret goes",
+		{
+			types: [
+				"users",
+				"settings_oidc",
+				"settings_notifications",
+				"settings_runtime",
+				"settings_crowdsec",
+				"settings_monitoring",
+				"webhooks",
+			],
+		},
+	),
+	sessionOnlyAt(
+		"backups.js",
+		"POST /backups",
+		"a backup with secrets holds private keys, password hashes and credentials; the file comes back in this request",
+		{ keys: ["secrets"] },
+	),
+	sessionOnlyAt(
+		"backups.js",
+		"POST /backups/export",
+		"an export with secrets holds private keys, access list passwords and DNS credential values; the file comes back in this request",
+		{ keys: ["secrets"] },
+	),
+	sessionOnlyAt(
+		"../lib/express/backup-schedule-router.js",
+		"POST /backups/schedules",
+		"a passphrase the token chooses opens the secrets of every scheduled backup",
+		{ keys: ["passphrase"] },
+	),
+	sessionOnlyAt(
+		"../lib/express/backup-schedule-router.js",
+		"PUT /backups/schedules/:id",
+		"a passphrase the token chooses opens the secrets of every scheduled backup",
+		{ keys: ["passphrase"] },
 	),
 	sessionOnlyAt("tokens.js", "GET /tokens", "refreshes the token of a caller who already has one"),
 	sessionOnlyAt("main.js", "GET /auth", "auth_request for browser pages: a session only"),
@@ -468,6 +526,26 @@ const lockOf = (name) => envEntry(name)?.locks;
 const sealedValues = () => STORED_VALUES.filter((entry) => entry.sealed === true);
 const tokenHiddenKeys = (store) =>
 	STORED_VALUES.filter((entry) => entry.store === store && isTokenHidden(entry)).map((entry) => entry.key);
+// The answers an API token reads with the token hidden values set to null (lib/token-filter.js). Each is the store of
+// the values and the places of the store's keys in the answer; the paths are derived from the stored entries, so a
+// value the registry marks token hidden cannot be left out.
+const ANSWER_SHAPES = Object.freeze({
+	"settings/oidc": { store: "setting:oidc", prefixes: [""] },
+	"settings/email": { store: "setting:email", prefixes: [""] },
+	"settings/notifications": { store: "setting:notifications", prefixes: [""] },
+	"settings/geoip": { store: "setting:geoip", prefixes: [""] },
+	"settings/acme": { store: "npmpro_acme_account", prefixes: ["", "account.", "accounts[]."] },
+	"settings-row:oidc": { store: "setting:oidc", prefixes: ["meta."] },
+	"settings-row:geoip": { store: "setting:geoip", prefixes: ["meta."] },
+});
+const TOKEN_ANSWERS = Object.freeze(
+	Object.fromEntries(
+		Object.entries(ANSWER_SHAPES).map(([id, { store, prefixes }]) => [
+			id,
+			Object.freeze(prefixes.flatMap((prefix) => tokenHiddenKeys(store).map((key) => `${prefix}${key}`))),
+		]),
+	),
+);
 const sessionOnlyEntry = (routeId) => SESSION_ONLY.find((entry) => entry.route === routeId);
 
 export {
@@ -484,5 +562,6 @@ export {
 	sealedValues,
 	secretEnvNames,
 	sessionOnlyEntry,
+	TOKEN_ANSWERS,
 	tokenHiddenKeys,
 };

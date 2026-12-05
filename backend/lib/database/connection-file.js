@@ -239,7 +239,9 @@ const chooseDatabase = ({ env, file = DATABASE_FILE, dataDir = DATA_DIR, exists,
 	};
 };
 
-const publicConnection = ({ password: _password, ...rest }) => rest;
+// the connection as shown: no password and no user name, only whether a user is set (a SQLite connection has none)
+const publicConnection = ({ password: _password, user, ...rest }) =>
+	rest.engine === "sqlite" ? rest : { ...rest, user_set: Boolean(user) };
 const sealWith = (box) => (password) => box.encrypt({ password });
 const unsealWith = (box) => (sealed) => box.decrypt(sealed).password;
 

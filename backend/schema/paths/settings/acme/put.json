@@ -127,7 +127,10 @@
 					}
 				}
 			}
+		},
+		"403": {
+			"description": "Not allowed: the caller is not an administrator, or an API token sent a request where the body changes `server`. The answer is an error with the message `API tokens cannot be used for this request` in the second case."
 		}
 	},
-	"description": "Saves the instance CA and the account values. Fields set by environment variables are ignored. A new CA, a changed email or new EAB values register the account at once: when the CA cannot be reached the account is stored as pending and the answer carries warning unreachable; when the CA or the guard refuses, the answer is 400 and nothing is stored. Changing the email of a registered account needs its CA to answer. EAB values only count while the account is not registered.\n\nNeeds: an administrator (a token needs its Administrator switch)"
+	"description": "Saves the instance CA and the account values. Fields set by environment variables are ignored. A new CA, a changed email or new EAB values register the account at once: when the CA cannot be reached the account is stored as pending and the answer carries warning unreachable; when the CA or the guard refuses, the answer is 400 and nothing is stored. Changing the email of a registered account needs its CA to answer. EAB values only count while the account is not registered. An API token is refused (403) when the body changes `server`; a value equal to the one in use passes. A session may change them.\n\nNeeds: an administrator (a token needs its Administrator switch)"
 }

@@ -52,9 +52,9 @@
 			"type": "string",
 			"description": "Database name (MySQL and PostgreSQL)."
 		},
-		"user": {
-			"type": "string",
-			"description": "Database user (MySQL and PostgreSQL)."
+		"user_set": {
+			"type": "boolean",
+			"description": "Whether a database user is configured (MySQL and PostgreSQL); the name is never returned."
 		},
 		"ssl": {
 			"type": "object",

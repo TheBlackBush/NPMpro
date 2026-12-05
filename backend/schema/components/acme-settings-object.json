@@ -31,8 +31,11 @@
 			"example": "default"
 		},
 		"email": {
-			"type": "string",
-			"description": "The contact email of the instance CA's account (ACME_EMAIL when set), empty when none",
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "The contact email of the instance CA's account (ACME_EMAIL when set), empty when none. null for API tokens",
 			"example": "ops@example.com"
 		},
 		"eab_kid_set": {
@@ -155,6 +158,13 @@
 					"example": "server error"
 				}
 			}
+		},
+		"token_hidden": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Fields set to null because the request used an API token"
 		}
 	}
 }

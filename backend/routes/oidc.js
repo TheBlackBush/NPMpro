@@ -178,11 +178,11 @@ router
 			data = await internalToken.getTokenFromOAuthClaim({ identity: email, claims, config: cfg.values });
 		} catch (err) {
 			const code = oidcErrorCode(err);
-			logger.error(`Login refused (${code}) for email ${logValue(email)}: ${logValue(err.message)}`);
+			logger.error(`Login refused (${code}) for subject ${logValue(claims.sub)}: ${logValue(err.message)}`);
 			return fail(res, code);
 		}
 
-		logger.info(`Successful authentication for email: ${logValue(email)}`);
+		logger.info(`Successful authentication for subject ${logValue(claims.sub)}`);
 		clearFlowCookies(res);
 
 		if (data.requiresTotp) {
