@@ -1,7 +1,7 @@
 {
 	"operationId": "updateBackupSchedule",
 	"summary": "Update a backup schedule",
-	"description": "Changes the fields sent; the next run is worked out again. Sending only enabled pauses or resumes the schedule. Leave the passphrase out or empty to keep the stored one. Errors carry a backup.schedule.error.<code> message id: name, name-taken, frequency, every-hours, time, weekday, month-day, types, protection, keep, passphrase, passphrase-required.\n\nNeeds: an administrator (a token needs its Administrator switch)",
+	"description": "Changes the fields sent; the next run is worked out again. Sending only enabled pauses or resumes the schedule. Leave the passphrase out or empty to keep the stored one. Errors carry a backup.schedule.error.<code> message id: name, name-taken, frequency, every-hours, time, weekday, month-day, types, protection, keep, passphrase, passphrase-required. An API token is refused (403, \"API tokens cannot be used for this request\") when the body carries a passphrase; a token may still edits a schedule without one, and an edit without a passphrase keeps the stored one.\n\nNeeds: an administrator (a token needs its Administrator switch)",
 	"tags": [
 		"backups"
 	],
@@ -193,6 +193,9 @@
 					}
 				}
 			}
+		},
+		"403": {
+			"description": "An API token sent a body with a passphrase. The answer is an error with the message `API tokens cannot be used for this request`."
 		}
 	}
 }

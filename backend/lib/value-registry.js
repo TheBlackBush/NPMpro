@@ -462,6 +462,18 @@ const SESSION_ONLY = freezeAll([
 		"an export with secrets holds private keys, access list passwords and DNS credential values; the file comes back in this request",
 		{ keys: ["secrets"] },
 	),
+	sessionOnlyAt(
+		"../lib/express/backup-schedule-router.js",
+		"POST /backups/schedules",
+		"a passphrase the token chooses opens the secrets of every scheduled backup",
+		{ keys: ["passphrase"] },
+	),
+	sessionOnlyAt(
+		"../lib/express/backup-schedule-router.js",
+		"PUT /backups/schedules/:id",
+		"a passphrase the token chooses opens the secrets of every scheduled backup",
+		{ keys: ["passphrase"] },
+	),
 	sessionOnlyAt("tokens.js", "GET /tokens", "refreshes the token of a caller who already has one"),
 	sessionOnlyAt("main.js", "GET /auth", "auth_request for browser pages: a session only"),
 	sessionOnlyAt("main.js", "GET /auth/admin", "auth_request for browser pages: a session only"),

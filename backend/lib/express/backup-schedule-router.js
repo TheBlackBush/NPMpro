@@ -2,6 +2,7 @@ import express from "express";
 import { getValidationSchema } from "../../schema/index.js";
 import errs from "../error.js";
 import apiValidator from "../validator/api.js";
+import { refuseTokenChange } from "./session-only.js";
 
 const ID = /^[1-9]\d{0,9}$/u;
 const NUMBER_ERRORS = {
@@ -26,6 +27,9 @@ const validated = (path, method, body) => {
 	return apiValidator(getValidationSchema(path, method), body);
 };
 
+// a token may not choose the passphrase of a schedule: it would open every file the schedule writes
+const setsPassphrase = (body) => typeof body?.passphrase === "string" && body.passphrase !== "";
+
 const idOf = (req) => {
 	if (!ID.test(req.params.id)) throw new errs.ValidationError("Invalid schedule id");
 	return Number.parseInt(req.params.id, 10);
@@ -47,6 +51,11 @@ const createScheduleRouter = ({ service, auth }) => {
 		/** POST /api/backups/schedules */
 		.post(async (req, res) => {
 			const payload = validated("/backups/schedules", "post", req.body);
+			refuseTokenChange(
+				res.locals.access,
+				"POST /backups/schedules",
+				setsPassphrase(payload) ? ["passphrase"] : [],
+			);
 			res.status(200).send(await service.create(res.locals.access, payload));
 		});
 
@@ -72,6 +81,11 @@ const createScheduleRouter = ({ service, auth }) => {
 		.put(async (req, res) => {
 			const id = idOf(req);
 			const payload = validated("/backups/schedules/{id}", "put", req.body);
+			refuseTokenChange(
+				res.locals.access,
+				"PUT /backups/schedules/:id",
+				setsPassphrase(payload) ? ["passphrase"] : [],
+			);
 			res.status(200).send(await service.update(res.locals.access, id, payload));
 		})
 

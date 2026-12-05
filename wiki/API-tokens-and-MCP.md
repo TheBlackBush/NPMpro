@@ -28,8 +28,11 @@ works whether password login is off, OIDC is the only sign-in, or the user has M
   in use; a body that repeats the value in use is accepted. Such a refused write answers 403.
   Creating a backup with **Include secrets**, and exporting items from a list page with secrets, are session only too
   (the file would hold private keys and credentials, and it comes back in the same request): a token is refused (403)
-  when the body asks for secrets and may still create and export backups without them. A stored backup made with
-  secrets is encrypted with a passphrase or this instance's key, which a token does not have.
+  when the body asks for secrets and may still create and export backups without them. A token cannot set the
+  passphrase of a backup schedule either (create, or edit with a passphrase), since it could run the schedule and open
+  the file; it may still create schedules without a passphrase and edit other fields of a schedule, which keeps its
+  stored passphrase. Stored backups made with secrets by a session or the schedule stay encrypted with a passphrase
+  or the instance key that the token did not choose.
   Restoring or merging the backup types `settings_crowdsec` and `settings_monitoring` is refused for the same reason
   (they moved the URL or the account while the stored key stayed), next to the users, OIDC, notifications, runtime
   and webhooks parts.
