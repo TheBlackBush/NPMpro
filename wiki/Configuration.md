@@ -6,7 +6,7 @@ Every setting can also be set with an environment variable in your `compose.yaml
 
 - **A variable wins and locks the field.** The field shows the value of the variable and cannot be changed in the UI. Its badge reads "Set by environment", and hovering it, focusing it with the keyboard or tapping it on a touch screen shows the variable in a tooltip: "Set by ACME_KEY_TYPE". A field that another variable forces gets its own badge, and the badge's tooltip gives the reason: "Follows ACME_KEY_SIZE" (`ACME_KEY_SIZE` set alone is an ECDSA curve, so the key type stays ECDSA; an RSA size only works together with `ACME_KEY_TYPE=rsa`), "Off because of ACME_OCSP_STAPLING" (Must-Staple needs OCSP stapling), "Required by ACME_MUST_STAPLE" (OCSP stapling stays on) and "Required by GOA" (GoAccess reads the log files, so Write log files stays on; "Required by the GoAccess report" when the setting turned GoAccess on; "Required by CROWDSEC_ENABLED" or "Required by CrowdSec" when CrowdSec is enabled by the variable or in Settings, CrowdSec).
 - **Remove the variable to manage the field in the UI again.** Changing or removing a variable needs the container to be recreated (`docker compose up -d`), like any change in `compose.yaml`.
-- **The Environment page** (Settings, Environment) lists the startup variables (ports, bindings, PUID/PGID, `NGINX_QUIC_BPF` and PHP, database, first start) with their value or default, among them `TZ`, `GOA` and `GOACLA`, which are also settings, and every setting that a variable locks. Values of passwords and keys are never shown, only whether they are set (also the database user names and `COOKIE_SECRET`). The first administrator's email address (`INITIAL_ADMIN_EMAIL`) is shown to administrators and marked as used on the first start only; an API token sees it only as set. The page also lists `COOKIE_SECRET`, the MySQL TLS variables (`DB_MYSQL_SSL`, `DB_MYSQL_SSL_REJECT_UNAUTHORIZED`, `DB_MYSQL_SSL_VERIFY_IDENTITY`) and `NPMPRO_SECRET_KEY_FILE`.
+- **The Environment page** (Settings, Environment) lists the startup variables (ports, bindings, PUID/PGID, `NGINX_QUIC_BPF` and PHP, database, first start) with their value or default, among them `TZ`, `GOA` and `GOACLA`, which are also settings, and every setting that a variable locks. Values of passwords and keys are never shown, only whether they are set (also the database user names and `COOKIE_SECRET`). The first administrator's email address (`INITIAL_ADMIN_EMAIL`) is shown to administrators and marked as used on the first start only; an API token sees it only as set. The page also lists `COOKIE_SECRET`, `SECRET_KEY`, the MySQL TLS variables (`DB_MYSQL_SSL`, `DB_MYSQL_SSL_REJECT_UNAUTHORIZED`, `DB_MYSQL_SSL_VERIFY_IDENTITY`) and `NPMPRO_SECRET_KEY_FILE`.
 - **"Restart required" settings** (Time zone, GoAccess report and the GoAccess options) are read when the container starts. Saving them stores the value; the section then shows "Restart the container to apply" with the fields until you restart the container (`docker restart npmpro`).
 - Variables that are only read at startup and have no field (ports, bindings, `PUID`/`PGID`, `DISABLE_HTTP`, `NGINX_QUIC_BPF`, PHP, database, `INITIAL_*`) stay in `compose.yaml`; the [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/develop/compose.yaml) lists every supported variable with its default.
 - **Secret variables can come from files** (Docker and Compose secrets), so they stay out of `compose.yaml` and `docker inspect`: see [Secrets from files](#secrets-from-files).
@@ -114,9 +114,35 @@ Some settings can be set in the web UI and by an environment variable in `compos
 
 The `INITIAL_*` variables (the first admin) are used on the first start only. Changing them later changes nothing.
 
+## SECRET_KEY
+
+`SECRET_KEY` is the instance key: the key that seals the stored secrets (DNS credential values, the mail password, the OIDC client secret, webhook URLs and signing secrets, two-factor secrets and others, the full list is in [Security](Security#the-instance-key)) and the password in `database.json`. It is a startup variable without a field in the web UI. Without it the key is a file in the data folder (see `NPMPRO_SECRET_KEY_FILE` below). Set it to keep the key out of `/data`, so that a copy of the data folder does not hold the key that opens its secrets.
+
+- **The value** is standard base64 of exactly 32 bytes. Make one with `openssl rand -base64 32`. Any other value stops the start with "The SECRET_KEY variable (or the file SECRET_KEY_FILE names) must be standard base64 of exactly 32 bytes (openssl rand -base64 32)".
+- **`SECRET_KEY_FILE`** reads the value from a file, as for the other secrets, see [Secrets from files](Configuration#secrets-from-files). Set only one of the two: both set stops the start with "SECRET_KEY and SECRET_KEY_FILE are both set: set only one of them." The file must be outside the data folder, for example a Compose secret.
+- **Which key is used:** `SECRET_KEY` (or the file it names) when it is set. Otherwise the key file. A new install with neither creates the key file at its first start. The Environment page shows only whether `SECRET_KEY` is set.
+- **A key file next to `SECRET_KEY`** is ignored, also when it is not a valid key (the log says so). When it holds the same key, the log warns: "The SECRET_KEY variable is set and <path> holds the same key: delete the file so a copy of /data does not hold the key".
+- **Moving an install from the key file to `SECRET_KEY`:** set `SECRET_KEY` to the key file's content as base64 (`base64 -w0 npmpro/secret.key`, run in the data folder on the host), recreate the container, check with `docker exec npmpro secret-key.js status`, then delete the key file and the folder `npmpro/retired-keys` only if you do not need the old keys (see [Backup and restore](Backup-and-restore#instance-key-backups-and-a-rotation)). A backup that was made with the key keeps opening, because it is the same key.
+- **Changing the key** is `secret-key.js rotate`, see [Security](Security#rotating-the-key). Changing `SECRET_KEY` by hand to another value makes the start refuse it, see below.
+
+### The start check
+
+NPMpro checks at every start that the key opens the saved secrets, and it never creates a new key where one is lost. The check file `/data/npmpro/secret-key.check` holds a small sealed text that only the key opens. At the start:
+
+- **A new install** (no saved secret, no check file) creates the key file, unless `SECRET_KEY` is set, and writes the check file.
+- **An install from before this check** (saved secrets, no check file) must have a key that opens them. It then gets its check file. A key that does not open them stops the start.
+- **A key that cannot open the saved secrets** stops the start. The backend does not come up and logs: "The instance key (<source>) cannot open the saved secrets. Put back the right key, or run secret-key.js forget to clear the secrets this key cannot open". `<source>` is `SECRET_KEY` or the path of the key file. The same check covers the password in `database.json`.
+- **A missing key file** with saved secrets or a check file stops the start: "The instance key file <path> is missing and saved secrets exist. Put back the key file, or run secret-key.js forget to clear the saved secrets".
+- **An old `SECRET_KEY` after a rotation** stops the start with "The instance key (SECRET_KEY) cannot open the saved secrets: a key rotation finished. Set the SECRET_KEY variable to the new key and recreate the container".
+- **A rotation that stopped halfway** is finished or undone, see [Security](Security#rotating-the-key). The log says "Finished an interrupted key rotation" or "Removed the files of an unfinished key rotation".
+
+While the start is refused the container stays up, so `docker exec` works. The way out is in [Troubleshooting](Troubleshooting#the-instance-key-is-refused).
+
 ## NPMPRO_SECRET_KEY_FILE
 
-`NPMPRO_SECRET_KEY_FILE` is the path of the instance key, the file that seals the stored secrets (DNS credential values, the mail password, the OIDC client secret and others) and the database password. It is a startup variable without a field in the web UI, and without it the key is `/data/npmpro/dns-credentials.key`. Set it only to keep the key outside the data folder. Keep the key file with your backups of the data: without it the sealed values cannot be read (see [Database](Database)). It is a path, not the file form of a secret, so it has no `_FILE` variant.
+`NPMPRO_SECRET_KEY_FILE` is the path of the instance key file. It is a startup variable without a field in the web UI, and without it the key file is `/data/npmpro/secret.key`. The file holds the 32 bytes of the key and has mode 600. Set the variable only to keep the key file outside the data folder. Keep the key file with your backups of the data: without it the sealed values cannot be read (see [Database](Database)). It is a path, not the file form of a secret: for the key itself use `SECRET_KEY_FILE` above. `SECRET_KEY` wins over it.
+
+NPMpro named the file `/data/npmpro/dns-credentials.key` in earlier versions. At the first start it renames that file to `secret.key` and logs "Renamed the instance key dns-credentials.key to secret.key". A copy of `/data` with the old name works the same way. When both names exist with the same key, the old one is removed. When both exist with different keys, the start stops: "Both /data/npmpro/secret.key and /data/npmpro/dns-credentials.key exist and hold different keys. Keep the right one and remove the other". With `NPMPRO_SECRET_KEY_FILE` set nothing is renamed.
 
 ## COOKIE_SECRET
 
@@ -157,7 +183,7 @@ If you moved from NPMplus, users only stay signed in through the upgrade when yo
 
 A Docker or Compose secret keeps a password out of `compose.yaml` and `docker inspect`: the secret is a file on the host that Compose mounts read-only at `/run/secrets/<name>`. For these variables NPMpro reads the value from a file when you set `<NAME>_FILE` to its path instead of `<NAME>`:
 
-`DB_MYSQL_USER`, `DB_MYSQL_PASSWORD`, `DB_POSTGRES_USER`, `DB_POSTGRES_PASSWORD`, `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD`, `ACME_EMAIL`, `ACME_EAB_KID`, `ACME_EAB_HMAC_KEY`, `COOKIE_SECRET`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `GEOIP_ACCOUNT_ID`, `GEOIP_LICENSE_KEY`, `CROWDSEC_API_KEY`, `SMTP_USERNAME`, `SMTP_PASSWORD`.
+`DB_MYSQL_USER`, `DB_MYSQL_PASSWORD`, `DB_POSTGRES_USER`, `DB_POSTGRES_PASSWORD`, `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD`, `ACME_EMAIL`, `ACME_EAB_KID`, `ACME_EAB_HMAC_KEY`, `COOKIE_SECRET`, `SECRET_KEY`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `GEOIP_ACCOUNT_ID`, `GEOIP_LICENSE_KEY`, `CROWDSEC_API_KEY`, `SMTP_USERNAME`, `SMTP_PASSWORD`.
 
 Other variables have no `_FILE` form. Example for `COOKIE_SECRET`: create the file once on the host, as root, readable only by root,
 
