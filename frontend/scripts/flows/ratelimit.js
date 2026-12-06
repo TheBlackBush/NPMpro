@@ -29,6 +29,7 @@ const EXCLUDE_MESSAGE = '"300.0.0.1" is not an IPv4/IPv6 address or CIDR range.'
 // the CrowdSec and log file notes, which only an administrator sees
 const NOTES = /CrowdSec can ban clients|Limit lines go only to the container log/u;
 const SAVE_ONLY = { name: "Save", exact: true };
+const NEW_CERTIFICATE = /Request a new Certificate/u;
 
 // the Save of a form that holds an error is blocked (not clickable by actionability): the click is forced
 async function refusedSave(dialog) {
@@ -94,6 +95,45 @@ async function typedTextKept({ admin }) {
 	await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes", exact: true }).click();
 	await windowClosed(page);
 	console.log("rate limit: a click on the blocked Save keeps the typed text's message and focuses its field");
+}
+
+// the hidden text of a tab's error badge ("1 error"), attached while the tab shows an error
+const tabErrors = (dialog, tab) =>
+	dialog.locator(`[role=tab][data-tab=${tab}] span[hidden]`).filter({ hasText: "error" });
+
+// 0b: a click on the blocked Save checks the whole form: an error not shown yet on an earlier tab (the DNS Provider
+// of a new certificate, never touched) opens that tab and takes the focus, and the message shown on a later tab stays
+async function blockedSaveChecksAll({ admin }) {
+	const { page, api } = admin;
+	const dialog = page.getByRole("dialog");
+	await newProxy(page, dialog);
+	await openTab(dialog, "tls");
+	await dialog.locator("#certificateId").click();
+	await page.getByRole("option", { name: NEW_CERTIFICATE }).click();
+	await dialog.locator("#npmproDnsChallenge").click();
+	await openTab(dialog, "advanced");
+	await dialog.locator("#npmproRateLimitEnabled").click();
+	await dialog.locator("#npmproRateLimitBurst").fill("11");
+	await setExpanded(dialog, MORE, true);
+	await choose(page, dialog.locator("#npmproRateLimitExcess"), "Delay after");
+	await dialog.locator("#npmproRateLimitDelay").fill("11");
+	// leaving the tab shows the Delay message, which blocks the Save; the DNS Provider shows none yet
+	await openTab(dialog, "details");
+	await refusedSave(dialog);
+	await dialog.locator("[role=tab][data-tab=tls][aria-selected=true]").waitFor();
+	await dialog.locator("#dnsProvider:focus").waitFor();
+	await dialog.locator("#dnsProvider-error").waitFor();
+	await dialog
+		.locator("#npmproRateLimitDelay-error")
+		.filter({ hasText: DELAY_MESSAGE })
+		.waitFor({ state: "attached" });
+	await tabErrors(dialog, "tls").waitFor({ state: "attached" });
+	await tabErrors(dialog, "advanced").waitFor({ state: "attached" });
+	if (await hostOf(api, "proxy-hosts", PROXY)) throw new Error("the blocked Save created the host");
+	await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+	await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes", exact: true }).click();
+	await windowClosed(page);
+	console.log("rate limit: a click on the blocked Save opens the earliest tab with an error and keeps the others");
 }
 
 // 1: switch on, the presets and Custom, the refused save, the canonical exclusions and the badge
@@ -528,6 +568,7 @@ async function logFilesNote({ admin, browser, base, viewerPassword }) {
 async function rateLimit(env) {
 	try {
 		await typedTextKept(env);
+		await blockedSaveChecksAll(env);
 		await cardAndRefusedSave(env);
 		await reopenAndDryRun(env);
 		await locations(env);

@@ -3,11 +3,13 @@ import { FormProvider, get, useForm, useFormContext, useFormState } from "react-
 import { useModalFrame } from "src/components/AppModal";
 import {
 	commitPendingEntries,
+	errorPaths,
 	fieldPaths,
 	formResolver,
 	resetOptionsOf,
 	rowErrorPaths,
 	setIn,
+	withHandSetErrors,
 } from "src/modules/HookForm";
 import { firstErrorOf } from "src/modules/ModalTabs";
 
@@ -16,9 +18,8 @@ const FieldOrderContext = createContext([]);
 const ReadOnlyContext = createContext(false);
 // the ModalTabs of the form: { current: { tabs, open(id, then) } | null }, so the first error's tab opens
 const FormTabsContext = createContext(null);
-// HookForm's refused-save handler: a caller that checks the form itself (useFocusFirstError) or refuses with the
-// messages on screen (useBlockedSave) hands it the errors, so the first error is focused after the render that shows
-// the messages and opens a collapsed card holding one
+// HookForm's refused-save handler: a caller that checks the form (a submit, useBlockedSave) hands it the errors, so the
+// first error is focused after the render that shows the messages and opens a collapsed part holding one
 const RefusedContext = createContext(null);
 // the last refused save of the form: { count, errors }, count rising with each refusal (a submit or a click on a
 // blocked Save); a collapsed part opens in the render that sees a new count (useOpenOnRefusedSave)
@@ -238,50 +239,48 @@ function focusFirstError(errors, order, setFocus, { tabs = null, targets = null 
 }
 
 /**
- * For a button that is blocked while a message shows: checks the whole form (handleSubmit, which saves nothing here)
- * and focuses the first error in field order. Only the fields left so far show a message, so the messages on screen
- * may not hold the first one in the page (Enter in the ACME profile with the renewal interval already refused):
- * the click handler gets the same answer as a save would. Inside a HookForm the focus moves in HookForm's layout
- * effect, after the render that shows the messages (a collapsed Settings card with the first error opens in that
- * render).
+ * For a form's blocked Save: a click is a refused save after a check of the whole form (handleSubmit, which saves
+ * nothing here). The check's errors show, merged with the errors on screen it does not make (set with setError: refused
+ * typed text, a refused upload, a server error), which stay. Only the fields left so far show a message, so the messages on screen may not hold the first one
+ * in the page (a DNS Provider not touched yet on an earlier tab); the check finds it. Inside a HookForm the refusal
+ * counts (a collapsed part with one of the errors opens, useOpenOnRefusedSave) and the first error in tab and field
+ * order is focused after that render; outside one it is focused at once. A form that only holds errors set by hand
+ * stays refused.
  *
- * @returns {Function} () => void, for onBlockedClick
+ * @returns {Function} (shown) => void, shown: the form's errors on screen (useFormState)
  */
-function useFocusFirstError() {
-	const { handleSubmit, setFocus } = useFormContext();
+function useBlockedSave() {
+	const { handleSubmit, setError, setFocus } = useFormContext();
 	const order = useFieldOrder();
 	const tabs = useFormTabs();
 	const refuse = useContext(RefusedContext);
 	const targets = useFocusTargets();
-	return () => {
+	return (shown) => {
+		const refuseWith = (checked) => {
+			const { errors, kept } = withHandSetErrors(checked, shown);
+			if (errorPaths(errors).length === 0) return;
+			// the check replaced the form's errors: the ones set by hand go back on their fields
+			for (const [path, error] of kept) setError(path, error);
+			if (refuse) refuse({ errors });
+			else focusFirstError(errors, order, setFocus, { tabs: tabs?.current, targets });
+		};
 		void handleSubmit(
-			() => undefined,
-			(errors) => {
-				if (refuse) refuse({ errors });
-				else focusFirstError(errors, order, setFocus, { tabs: tabs?.current, targets });
-			},
+			() => refuseWith({}),
+			(errors) => refuseWith(errors),
 		)();
 	};
 }
 
 /**
- * For a form's blocked Save: a click is a refused save with the messages on screen. Nothing is checked again, so a
- * message the form's check does not make stays (refused typed text, a refused upload, a server error); inside a
- * HookForm the refusal counts (a collapsed part with one of the errors opens, useOpenOnRefusedSave) and the first
- * error is focused after that render, outside one it is focused at once.
+ * For a button that is blocked while a message shows (the Settings save bar): a click is a refused save after a check
+ * of the whole form (useBlockedSave) with the errors on screen now
  *
- * @returns {Function} (errors) => void, errors: the form's errors (useFormState)
+ * @returns {Function} () => void, for onBlockedClick
  */
-function useBlockedSave() {
-	const { setFocus } = useFormContext();
-	const order = useFieldOrder();
-	const tabs = useFormTabs();
-	const refuse = useContext(RefusedContext);
-	const targets = useFocusTargets();
-	return (errors) => {
-		if (refuse) refuse({ errors });
-		else focusFirstError(errors, order, setFocus, { tabs: tabs?.current, targets });
-	};
+function useFocusFirstError() {
+	const { errors } = useFormState();
+	const blockedSave = useBlockedSave();
+	return () => blockedSave(errors);
 }
 
 /**
