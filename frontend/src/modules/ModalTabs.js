@@ -38,7 +38,8 @@ export function tabErrorCounts(tabs, errors) {
 }
 
 /**
- * The first error in the form's field order and the tab that holds it, for "jump to the first error"
+ * The first error and the tab that holds it, for "jump to the first error": the earliest tab with an error, and in
+ * that tab the first error in the form's field order; an error of no tab (a message above the tabs) comes last
  *
  * @param   {Object}   errors  React Hook Form's errors
  * @param   {string[]} order   the form's fields in form order
@@ -46,6 +47,11 @@ export function tabErrorCounts(tabs, errors) {
  * @returns {{ path: string, tabId: string|null }|null}  null without errors
  */
 export function firstErrorOf(errors, order, tabs = []) {
-	const [path] = orderErrorPaths(errorPaths(errors), order);
+	const rank = (errorPath) => {
+		const index = tabs.findIndex((tab) => tab.id === tabOfPath(tabs, errorPath));
+		return index === -1 ? tabs.length : index;
+	};
+	// a stable sort: the field order stays within a tab
+	const [path] = orderErrorPaths(errorPaths(errors), order).sort((a, b) => rank(a) - rank(b));
 	return path ? { path, tabId: tabOfPath(tabs, path) } : null;
 }
