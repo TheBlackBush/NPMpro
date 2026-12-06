@@ -56,9 +56,11 @@ const RE_DINIT_SAID_NO = /dinit said no/u;
 const RE_COMMITTED_FINISHED = /committed and was finished/u;
 const RE_START_IT = /start it with dinitctl start backend/u;
 const RE_HIDDEN = /\[hidden\]/u;
-const RE_CHECK_VALUE_NOT_OPEN = /The current key does not open the check value: run forget first, or put back the right key/u;
+const RE_CHECK_VALUE_NOT_OPEN =
+	/The current key does not open the check value: run forget first, or put back the right key/u;
 const RE_NOTHING_SAVED_NEEDS_IT = /is missing\. No saved secret needs it/u;
-const RE_MADE_NEW_KEY = /Nothing to clear: no saved secret exists\. Made a new key file .*secret\.key and the check file, so the next start passes/u;
+const RE_MADE_NEW_KEY =
+	/Nothing to clear: no saved secret exists\. Made a new key file .*secret\.key and the check file, so the next start passes/u;
 const FINISHED_ENV =
 	"The instance key (SECRET_KEY) cannot open the saved secrets: a key rotation finished. Set the SECRET_KEY variable to the new key and recreate the container";
 const walker = { sampleSealed, openWith };
@@ -900,7 +902,9 @@ describe("secret-key.js", () => {
 				assert.ok(fs.existsSync(file("secret-key.check")));
 				const owner = fs.statSync(dataDir);
 				const check = events.filter(
-					(event) => event.startsWith("chown ") && path.basename(event.split(" ")[1]) === `secret-key.check.${process.pid}.tmp`,
+					(event) =>
+						event.startsWith("chown ") &&
+						path.basename(event.split(" ")[1]) === `secret-key.check.${process.pid}.tmp`,
 				);
 				assert.ok(check.length > 0, events.join("\n"));
 				for (const event of check) assert.equal(event.split(" ")[2], `${owner.uid}:${owner.gid}`);
