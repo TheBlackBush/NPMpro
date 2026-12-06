@@ -2,7 +2,6 @@ import { ChevronDown, ChevronRight, Info } from "lucide-react";
 import { useState } from "react";
 import { useFormContext, useFormState, useWatch } from "react-hook-form";
 import { AppSelect, FormSelect } from "src/components/AppSelect";
-import { TapTooltip } from "src/components/TapTooltip";
 import { Badge } from "src/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "src/components/ui/collapsible";
 import { Input } from "src/components/ui/input";
@@ -21,9 +20,11 @@ import {
 	RATE_LIMIT_FIELDS,
 	rateLimitCardBadges,
 	STATUSES,
+	STREAM_RATE_LIMIT_FIELDS,
+	streamLimitCardBadges,
 	UNITS,
 } from "src/modules/RateLimit";
-import { hasErrorIn, openOnRefusedSave, settingsCardClass } from "src/modules/SettingLayout";
+import { hasErrorIn, openOnRefusedSave } from "src/modules/SettingLayout";
 import { CollapsibleCard, MoreOptions } from "./CollapsibleCard";
 import { SelectField, TextField } from "./FormField";
 import { useFieldError, useReadOnly } from "./HookForm";
@@ -197,35 +198,6 @@ function RateLimitNotes({ isAdmin }) {
 				</SettingLineNote>
 			) : null}
 		</>
-	);
-}
-
-// a titled card is a group named by its title (as SettingsCard)
-const groupOf = (headingId) => ({ role: "group", "aria-labelledby": headingId });
-
-// a titled card of lines with the title's info tooltip, shared by the rate limit and the stream connection limit
-function RateLimitCard({ headingId, titleId, infoId, children }) {
-	const card = settingsCardClass({ lines: true });
-	return (
-		<div {...groupOf(headingId)} className={`${card.card} mt-3 mb-3`}>
-			<div className={card.header}>
-				<div className="flex min-w-0 flex-1 items-center gap-1.5">
-					<h3 id={headingId} className="min-w-0 text-base font-medium">
-						<T id={titleId} />
-					</h3>
-					<TapTooltip content={<T id={infoId} />}>
-						<button
-							type="button"
-							aria-labelledby={headingId}
-							className="inline-flex shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-						>
-							<Info aria-hidden="true" className="size-3.5" />
-						</button>
-					</TapTooltip>
-				</div>
-			</div>
-			<div className={card.body}>{children}</div>
-		</div>
 	);
 }
 
@@ -403,44 +375,53 @@ export function RateLimitFields({ isAdmin, upstreamHint = false }) {
 	);
 }
 
+function StreamCardSummary() {
+	const watched = useWatch({ name: STREAM_RATE_LIMIT_FIELDS });
+	return <CardBadges badges={streamLimitCardBadges(valuesOf(STREAM_RATE_LIMIT_FIELDS, watched))} />;
+}
+
 /**
- * The connection limit card of the Advanced tab of the stream window, in the same design. A stream sees the address
- * of the connecting peer, has no exclusions, no status and no CrowdSec scenario.
+ * The connection limit card of the Advanced tab of the stream window: closed with a summary and the On/Off switch in
+ * its title line, like the host card, and no More options (a stream has only the connection count and the dry run). A
+ * stream sees the address of the connecting peer, has no exclusions, no status and no CrowdSec scenario.
  */
 export function StreamRateLimitFields() {
 	const { register } = useFormContext();
+	const readOnly = useReadOnly();
 	const { errors } = useFormState({ name: [CONNECTIONS] });
 	const [enabled] = useWatch({ name: ["npmproRateLimitEnabled"] });
+	const [open, setOpen] = useOpenOnRefusedSave(STREAM_RATE_LIMIT_FIELDS);
 	return (
-		<RateLimitCard
-			headingId="rate-limit-stream-title"
-			titleId="rate-limit.stream.title"
-			infoId="rate-limit.stream.info"
+		<CollapsibleCard
+			id="rate-limit-stream-card"
+			title={<T id="rate-limit.stream.title" />}
+			info={<T id="rate-limit.stream.info" />}
+			summary={<StreamCardSummary />}
+			actions={<HeaderSwitch labelId="rate-limit.stream.enabled" onTurnOn={() => setOpen(true)} />}
+			open={open}
+			onOpenChange={setOpen}
+			className="mt-3 mb-3"
 		>
-			<SwitchField
-				line
-				id="npmproRateLimitEnabled"
-				label={<T id="rate-limit.stream.enabled" />}
-				{...register("npmproRateLimitEnabled")}
-			/>
 			{enabled || hasErrorIn(errors, [CONNECTIONS]) ? (
-				<TextField
-					line="inline"
-					name={CONNECTIONS}
-					label={<T id="rate-limit.stream.connections" />}
-					hint={<T id="rate-limit.stream.connections.hint" />}
-					type="text"
-					inputMode="numeric"
-					autoComplete="off"
-				/>
-			) : null}
-			{enabled ? (
-				<SwitchField
-					line
-					id="npmproRateLimitDryRun"
-					label={<T id="rate-limit.dry-run" />}
-					{...register("npmproRateLimitDryRun")}
-				/>
+				<fieldset disabled={readOnly} className="min-w-0 divide-y">
+					<TextField
+						line="inline"
+						name={CONNECTIONS}
+						label={<T id="rate-limit.stream.connections" />}
+						hint={<T id="rate-limit.stream.connections.hint" />}
+						type="text"
+						inputMode="numeric"
+						autoComplete="off"
+					/>
+					{enabled ? (
+						<SwitchField
+							line
+							id="npmproRateLimitDryRun"
+							label={<T id="rate-limit.dry-run" />}
+							{...register("npmproRateLimitDryRun")}
+						/>
+					) : null}
+				</fieldset>
 			) : null}
 			<SettingLineNote icon={Info}>
 				<T id="rate-limit.stream.peer-address" />
@@ -450,7 +431,7 @@ export function StreamRateLimitFields() {
 					<T id="rate-limit.stream.no-crowdsec" />
 				</SettingLineNote>
 			) : null}
-		</RateLimitCard>
+		</CollapsibleCard>
 	);
 }
 
