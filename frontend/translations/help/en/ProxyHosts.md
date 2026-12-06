@@ -83,7 +83,7 @@ On the **Advanced** tab. The **Rate limit** card starts closed and shows a summa
 - **Preset**: Strict, Normal, Relaxed or API fill in the rate, burst and excess handling. Changing a value by hand switches the preset to Custom.
 - **Rate**: how many requests per second or per minute one client may send.
 - **Burst**: extra requests above the rate that a client may send at once (0 to 10000). Requests beyond the burst are refused.
-- **Preset**, **Rate** and **Burst** come first. **More options** holds the rest and shows what it holds on its line; it opens by itself when one of them is not at its default (the **API** preset sets **Delay after**) and when a save is refused because of one of them.
+- **Preset**, **Rate** and **Burst** come first. **More options** holds the rest and shows what it holds on its line; it opens by itself when one of its values is not at its default (the **API** preset sets **Delay after**) and when a save is refused because of one of them.
 - **Excess requests**: what happens to requests inside the burst. **Serve at once** serves them immediately. **Delay all** slows every request above the rate down to the rate. **Delay after** serves the first N requests above the rate at once and slows the later ones down; N is the delay number, from 1 to the burst minus 1.
 - **Status**: refused requests get 429 Too Many Requests or 503 Service Unavailable. With 503 visitors see the host's upstream error page when one is set.
 - **Exclusions**: IP addresses or CIDR ranges (one per line, at most 100) that are never limited.
