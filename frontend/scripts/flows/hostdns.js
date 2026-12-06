@@ -445,11 +445,10 @@ async function tickAndSave({ admin }, hostId) {
 		} finally {
 			page.off("request", watch);
 		}
-		// the focus moved once for that save: arrowing from Details onto the DNS tab, or clicking it again, leaves the
-		// focus on the tab (the reach box still waits for its tick)
-		await dialog.locator("[role=tab][data-tab=details]").click();
-		await summaryOf(dialog).waitFor();
-		await dialog.locator("[role=tab][data-tab=details]").focus();
+		// the focus moved once for that save: arrowing from Pages (the tab before DNS) onto the DNS tab, or clicking
+		// it again, leaves the focus on the tab (the reach box still waits for its tick)
+		await dialog.locator("[role=tab][data-tab=pages]").click();
+		await dialog.locator("[role=tab][data-tab=pages]").focus();
 		await page.keyboard.press("ArrowRight");
 		await page.waitForFunction(
 			() =>

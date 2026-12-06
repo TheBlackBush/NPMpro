@@ -100,13 +100,13 @@ function RedirectionHostFields({ isAdmin, hostId }) {
 					</FormSection>
 				</ReadOnlyFields>
 			</TabPane>
-			<TabPane id="dns" selfReadOnly>
-				<HostDnsTab type="redirection" hostId={hostId} />
-			</TabPane>
 			<TabPane id="tls">
 				<SSLCertificateField label="ssl-certificate" allowNew />
 
 				<SSLOptionsFields />
+			</TabPane>
+			<TabPane id="dns" selfReadOnly>
+				<HostDnsTab type="redirection" hostId={hostId} />
 			</TabPane>
 			{/* the config fields are read-only in a View window themselves, so they can still be focused and scrolled */}
 			<TabPane id="advanced" selfReadOnly>
