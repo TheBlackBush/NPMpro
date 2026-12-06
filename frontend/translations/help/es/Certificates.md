@@ -34,7 +34,7 @@ credenciales guardadas, por lo que varios certificados pueden compartirlas.
 
 Los secretos se almacenan cifrados y nunca se vuelven a mostrar. Al editar una credencial, deja
 un secreto vacío para conservar el valor guardado. La clave usada para el cifrado es el archivo
-`/data/npmpro/dns-credentials.key`; haz una copia de seguridad junto con la base de datos, de lo contrario
+`/data/npmpro/secret.key` (o la variable `SECRET_KEY`); haz una copia de seguridad junto con la base de datos, de lo contrario
 las credenciales guardadas no se podrán leer después de una restauración.
 
 Los proveedores sin formulario usan el cuadro de texto INI, donde pegas el contenido del

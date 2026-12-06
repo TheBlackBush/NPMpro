@@ -16,7 +16,7 @@ import { useBackupSchedules, useBackups, useBackupTypes, usePaging, useUploadBac
 import { formatDateTime, intl, T } from "src/locale";
 import { showDeleteConfirmModal, showRestoreBackupModal } from "src/modals";
 import { filterBySchedule, formatInZone, scheduleBadge, scheduleNames } from "src/modules/BackupSchedules";
-import { contentLabels, withErrorDetails } from "src/modules/BackupTypes";
+import { contentLabels, keyBadgeId, withErrorDetails } from "src/modules/BackupTypes";
 import { WRAP_BADGE } from "src/modules/Badges";
 import { formatBytes } from "src/modules/Monitoring";
 import { ADMIN, VIEW } from "src/modules/Permissions";
@@ -85,6 +85,13 @@ function NameCell({ entry, names }) {
 					<span className="text-sm text-muted-foreground">
 						<T id="settings.backup.automatic.hint" />
 					</span>
+				</div>
+			) : null}
+			{keyBadgeId(entry) ? (
+				<div className="mt-1">
+					<Badge variant="secondary" className={WRAP_BADGE}>
+						<T id={keyBadgeId(entry)} />
+					</Badge>
 				</div>
 			) : null}
 			{entry.summary ? null : (
