@@ -139,7 +139,7 @@ NPMpro checks at every start that the instance key opens the saved secrets (see 
 
 For the first two there are two ways out. `docker exec` works while the start is refused, so `docker exec npmpro secret-key.js status` shows where the key comes from and what it opens.
 
-1. **Put back the right key.** Restore `/data/npmpro/secret.key` (or the file `NPMPRO_SECRET_KEY_FILE` names) from your backup of the data folder, or set the right `SECRET_KEY`, and restart the container. After a rotation the old key file is in `/data/npmpro/retired-keys/`. Nothing is lost.
+1. **Put back the right key.** Restore `/data/npmpro/secret.key` (or the file `NPMPRO_SECRET_KEY_FILE` names) from your backup of the data folder, or set the right `SECRET_KEY`, and restart the container. After a rotation the old key file is in `/data/npmpro/retired-keys/` as long as its `secret-key-<stamp>.json` backup or an instance backup made with it is kept. Nothing is lost.
 2. **Forget the secrets the key cannot open**, for a key that is gone for good:
 
    ```bash
@@ -159,7 +159,7 @@ The command refuses to run while such files exist: "The files of an interrupted 
 
 ## Putting the old state back after a rotation
 
-Use this only when a rotation or `forget` must be undone, for example when the new state is wrong. A `rotate` or `forget` that changes values writes `/data/backups/database/secret-key-<stamp>.json` (mode 600) first (one that is refused or has nothing to clear writes none). It is JSON with `key_id` (the id of the key that opened the values), `values` (each with `store`, `id`, `key` and the `ciphertext` as it was stored: `store` is a table name, or `setting:<id>` for a field of the setting with that id) and `database_json_password`. Only a rotation with a key file also keeps the old key as `/data/npmpro/retired-keys/<stamp>.key`; after `forget`, or a rotation with `SECRET_KEY`, the old key is the one you must supply yourself. There is no command for the way back, it is done by hand with the container stopped:
+Use this only when a rotation or `forget` must be undone, for example when the new state is wrong. A `rotate` or `forget` that changes values writes `/data/backups/database/secret-key-<stamp>.json` (mode 600) first (one that is refused or has nothing to clear writes none). It is JSON with `key_id` (the id of the key that opened the values), `values` (each with `store`, `id`, `key` and the `ciphertext` as it was stored: `store` is a table name, or `setting:<id>` for a field of the setting with that id) and `database_json_password`. Only a rotation with a key file also keeps the old key as `/data/npmpro/retired-keys/<stamp>.key`, for as long as that JSON file is there (once it is deleted and no instance backup needs the key, NPMpro removes the key); after `forget`, or a rotation with `SECRET_KEY`, the old key is the one you must supply yourself. There is no command for the way back, it is done by hand with the container stopped:
 
 1. Copy `retired-keys/<stamp>.key` over `secret.key` (mode 600; a key file rotation only) and delete `secret-key.check`, `secret.key.next`, `secret-key.check.next` and `database.json.next`. With `SECRET_KEY`, set it to the old key.
 2. Write each `ciphertext` back into its row with SQL: the column named by `key` of the table `store`, in the row `id`; for `setting:<id>` the field `key` inside the `meta` JSON of the setting `id`. Write `database_json_password` back as the `password` of `database.json`.

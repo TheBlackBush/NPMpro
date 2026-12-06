@@ -830,3 +830,31 @@ it("pruning keeps the oldest retired key while a file without a key id exists", 
 	await store.cleanup();
 	assert.deepEqual(keys.removed, ["s2"]);
 });
+
+it("pruning keeps a retired key a secret-key JSON backup names, and frees it once that file is deleted", async () => {
+	const keys = fakeKeys(Buffer.alloc(32, 3), [retiredEntry(2), retiredEntry(1)]);
+	const { store, dir } = await make({ instanceKey: keys });
+	const database = path.join(dir, "database");
+	await mkdir(database);
+	const json = path.join(database, "secret-key-2026-12-06T01-55-49-052Z.json");
+	await writeFile(json, JSON.stringify({ version: 1, key_id: retiredEntry(2).id, values: [] }));
+	// a JSON backup of forget without a key names no key, and other files in the folder are not looked at
+	await writeFile(path.join(database, "secret-key-2026-12-05T01-00-00-000Z.json"), JSON.stringify({ key_id: null }));
+	await writeFile(path.join(database, "other.json"), JSON.stringify({ key_id: retiredEntry(1).id }));
+	await store.cleanup();
+	assert.deepEqual(keys.removed, ["s1"]);
+	await store.pruneAuto();
+	assert.deepEqual(keys.removed, ["s1"]);
+	await rm(json);
+	await store.pruneAuto();
+	assert.deepEqual(keys.removed, ["s1", "s2"]);
+});
+
+it("pruning keeps every retired key while a secret-key JSON backup cannot be read", async () => {
+	const keys = fakeKeys(Buffer.alloc(32, 3), [retiredEntry(2), retiredEntry(1)]);
+	const { store, dir } = await make({ instanceKey: keys });
+	await mkdir(path.join(dir, "database"));
+	await writeFile(path.join(dir, "database", "secret-key-2026-12-06T01-55-49-052Z.json"), "{ not json");
+	await store.cleanup();
+	assert.deepEqual(keys.removed, []);
+});

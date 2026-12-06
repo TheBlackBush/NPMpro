@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { createBackupStore } from "../lib/backup/store.js";
 import { connectionFileOf, sealWith } from "../lib/database/connection-file.js";
 import { createInstanceKey, keyIdOf } from "../lib/instance-key.js";
 import { checkInstanceKey } from "../lib/instance-key-check.js";
@@ -317,6 +318,24 @@ describe("secret-key.js", () => {
 			assert.ok(await opensAll(db.knex, next.current()));
 			assert.ok(!next.current().equals(key));
 			assert.ok(!log.lines.includes("Finished an interrupted key rotation"));
+		});
+
+		it("keeps the retired key through the next start's cleanup while its JSON backup is there, with no instance backup", async () => {
+			await setup();
+			const { code, err } = await run("rotate");
+			assert.equal(code, 0, err);
+			const next = await restart();
+			const store = createBackupStore({ dir: path.dirname(backupDir), instanceKey: next });
+			await store.cleanup();
+			await store.pruneAuto();
+			assert.deepEqual(
+				next.retiredKeys().map((entry) => entry.id),
+				[keyIdOf(key)],
+			);
+			// deleting the JSON backup frees the key
+			fs.rmSync(path.join(backupDir, "secret-key-2026-12-06T10-11-12-345Z.json"));
+			await store.cleanup();
+			assert.deepEqual(next.retiredKeys(), []);
 		});
 
 		it("refuses a value the key cannot open, starts the backend again and writes nothing", async () => {
