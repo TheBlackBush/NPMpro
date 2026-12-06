@@ -50,9 +50,16 @@ const STREAM_CARD = "#rate-limit-stream-card-trigger";
 const SUMMARY = "#rate-limit-card-summary";
 const STREAM_SUMMARY = "#rate-limit-stream-card-summary";
 
-// waits until a trigger is open (true) or closed (false); attached is enough: a trigger in a closed card is hidden
-const expandedTo = (trigger, open) =>
-	trigger.and(trigger.page().locator(`[aria-expanded="${open}"]`)).waitFor({ state: "attached" });
+// the part a trigger opens and closes (its aria-controls)
+const panelOf = async (trigger) => trigger.page().locator(`[id="${await trigger.getAttribute("aria-controls")}"]`);
+
+// waits until a trigger is open (true) or closed (false), and until its part shows only while it is open; attached is
+// enough for the trigger: a trigger in a closed card is hidden, and so is its part then
+async function expandedTo(trigger, open) {
+	await trigger.and(trigger.page().locator(`[aria-expanded="${open}"]`)).waitFor({ state: "attached" });
+	const shown = open && (await trigger.isVisible());
+	await (await panelOf(trigger)).waitFor({ state: shown ? "visible" : "hidden" });
+}
 
 // opens or closes a part by its trigger when it is not so already
 async function setExpanded(dialog, selector, open) {
@@ -275,10 +282,17 @@ async function openRow(dialog, index) {
 const LOCATION_DELAY = "input[id^=npmproRateLimitDelay-]:not([id$=-label]):not([id$=-hint]):not([id$=-error])";
 const partTrigger = (dialog, index) => dialog.locator("button[aria-controls^=rate-limit-panel-]").nth(index);
 
+// opens a location's rate limit part; while it is closed its part and its Limit select are hidden (still mounted)
 async function openPart(dialog, index) {
 	const trigger = partTrigger(dialog, index);
-	if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
-	await trigger.locator("xpath=..").locator("[id^=rate-limit-panel-]").waitFor();
+	if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+		await expandedTo(trigger, false);
+		const mode = (await panelOf(trigger)).locator("[role=combobox][id^=npmproRateLimitMode-]");
+		await mode.waitFor({ state: "attached" });
+		if (await mode.isVisible()) throw new Error("the closed location rate limit part shows its Limit select");
+		await trigger.click();
+	}
+	await expandedTo(trigger, true);
 }
 
 async function addLocation(dialog, index, path) {
@@ -496,6 +510,11 @@ async function viewOnly({ browser, base, viewerPassword }) {
 		await expandedTo(dialog.locator(CARD), true);
 		await expandedTo(dialog.locator(MORE), true);
 		if (await dialog.locator(CARD).isDisabled()) throw new Error("the View window's card trigger is disabled");
+		// the card and More options close and open there too, their parts hidden while closed
+		await setExpanded(dialog, MORE, false);
+		await setExpanded(dialog, CARD, false);
+		await setExpanded(dialog, CARD, true);
+		await setExpanded(dialog, MORE, true);
 		for (const id of ["Enabled", "Preset", "Rate", "Burst", "Excess", "Exclude", "DryRun"]) {
 			const control = dialog.locator(`#npmproRateLimit${id}`);
 			// biome-ignore lint/performance/noAwaitInLoops: one control after the other
@@ -507,6 +526,13 @@ async function viewOnly({ browser, base, viewerPassword }) {
 		await openTab(dialog, "locations");
 		await openRow(dialog, 0);
 		await openPart(dialog, 0);
+		await expandedTo(partMore(dialog, 0), true);
+		await partMore(dialog, 0).click();
+		await expandedTo(partMore(dialog, 0), false);
+		await partTrigger(dialog, 0).click();
+		await expandedTo(partTrigger(dialog, 0), false);
+		await openPart(dialog, 0);
+		await partMore(dialog, 0).click();
 		await expandedTo(partMore(dialog, 0), true);
 		for (const field of ["Mode", "Preset", "Rate", "Burst", "Excess"]) {
 			const control = dialog
@@ -666,6 +692,9 @@ async function streamRateLimit({ admin, browser, base, viewerPassword }) {
 			await assertViewOnly(viewDialog, "the stream View window");
 			await openTab(viewDialog, "advanced");
 			await expandedTo(viewDialog.locator(STREAM_CARD), true);
+			// the card closes and opens there too, its part hidden while closed
+			await setExpanded(viewDialog, STREAM_CARD, false);
+			await setExpanded(viewDialog, STREAM_CARD, true);
 			for (const id of ["#npmproRateLimitEnabled", CONNECTIONS_FIELD, "#npmproRateLimitDryRun"]) {
 				const control = viewDialog.locator(id);
 				// biome-ignore lint/performance/noAwaitInLoops: one control after the other

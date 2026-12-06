@@ -490,9 +490,10 @@ export function LocationRateLimitPart({ base, idSuffix }) {
 					{intl.formatMessage({ id: summary.id }, summary.values)}
 				</span>
 			</CollapsibleTrigger>
-			{/* mounted while closed (hidden), as CollapsibleCard: a refused save focuses a field it opens, and an unmounted
-			    field would leave React Hook Form only its removed element to focus */}
-			<CollapsibleContent forceMount id={panelId} className="border-t">
+			{/* mounted while closed, as CollapsibleCard: a refused save focuses a field it opens, and an unmounted field
+			    would leave React Hook Form only its removed element to focus. forceMount makes Radix render it open, so
+			    hidden is set here (it wins over Radix's own) */}
+			<CollapsibleContent forceMount hidden={!open} id={panelId} className="border-t">
 				<div className="divide-y">
 					{/* the lines sit in a div of their own: as direct children of the fieldset, Chromium left the Limit line
 					    0 px high once Own limit added the lines under it (a stale layout) */}

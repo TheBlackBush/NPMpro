@@ -243,10 +243,9 @@ function focusFirstError(errors, order, setFocus, { tabs = null, targets = null 
  * nothing here). The check's errors show, merged with the errors on screen it does not make (set with setError: refused
  * typed text, a refused upload, a server error), which stay. Only the fields left so far show a message, so the
  * messages on screen may not hold the first one in the page (a DNS Provider not touched yet on an earlier tab); the
- * check finds it. Inside a HookForm the refusal
- * counts (a collapsed part with one of the errors opens, useOpenOnRefusedSave) and the first error in tab and field
- * order is focused after that render; outside one it is focused at once. A form that only holds errors set by hand
- * stays refused.
+ * check finds it. Inside a HookForm the refusal counts (a collapsed part with one of the errors opens,
+ * useOpenOnRefusedSave) and the first error in tab and field order is focused after that render; outside one it is
+ * focused at once. A form that only holds errors set by hand stays refused.
  *
  * @returns {Function} (shown) => void, shown: the form's errors on screen (useFormState)
  */
