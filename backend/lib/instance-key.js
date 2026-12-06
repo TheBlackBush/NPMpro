@@ -18,6 +18,8 @@ const ENV_KEY = /^[A-Za-z0-9+/]{43}=$/u;
 const BAD_ENV_KEY =
 	"The SECRET_KEY variable (or the file SECRET_KEY_FILE names) must be standard base64 of exactly 32 bytes (openssl rand -base64 32)";
 const NOT_READY = "The instance key is not ready";
+// link() errors of a file system without hard links
+const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "EMLINK", "ENOSYS"]);
 
 // the key of a SECRET_KEY text (standard base64 of exactly 32 bytes), or the refusal that names the variable
 const parseKeyText = (text) => {
@@ -156,6 +158,39 @@ const createInstanceKey = ({ env, dataDir, fs, log }) => {
 		return found;
 	};
 
+	// a new install's key: written to a synced temporary file, then linked into place, which never replaces an existing
+	// key file (EEXIST); a crash leaves no short key file behind, at most the temporary file
+	const createKeyFile = (bytes) => {
+		const folder = path.dirname(keyFile);
+		const temporary = `${keyFile}.${process.pid}.tmp`;
+		fs.mkdirSync(folder, { recursive: true });
+		fs.rmSync(temporary, { force: true });
+		try {
+			const handle = fs.openSync(temporary, "wx", 0o600);
+			try {
+				fs.writeSync(handle, bytes);
+				fs.fsyncSync(handle);
+			} finally {
+				fs.closeSync(handle);
+			}
+			try {
+				fs.linkSync(temporary, keyFile);
+			} catch (error) {
+				if (!NO_HARD_LINKS.has(error.code)) throw error;
+				// a file system without hard links: the file is written in place, still never over an existing one
+				fs.writeFileSync(keyFile, bytes, { mode: 0o600, flag: "wx" });
+			}
+		} finally {
+			fs.rmSync(temporary, { force: true });
+		}
+		const entry = fs.openSync(folder, "r");
+		try {
+			fs.fsyncSync(entry);
+		} finally {
+			fs.closeSync(entry);
+		}
+	};
+
 	return {
 		resolve,
 		current,
@@ -167,9 +202,8 @@ const createInstanceKey = ({ env, dataDir, fs, log }) => {
 			if (!resolved) throw new InstanceKeyError(NOT_READY);
 			if (key) return key;
 			if (checked || fs.existsSync(checkFile)) throw new InstanceKeyError(`Encryption key ${keyFile} is missing`);
-			fs.mkdirSync(path.dirname(keyFile), { recursive: true });
 			const created = randomBytes(32);
-			fs.writeFileSync(keyFile, created, { mode: 0o600, flag: "wx" });
+			createKeyFile(created);
 			key = created;
 			resolved = { ...resolved, source: "file", path: keyFile, key: created };
 			return key;

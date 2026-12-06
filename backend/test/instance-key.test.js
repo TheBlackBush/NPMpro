@@ -235,6 +235,63 @@ describe("instance key", () => {
 			const other = write("secret.key");
 			assert.throws(() => box.forEncrypt(), { code: "EEXIST" });
 			assert.deepEqual(fs.readFileSync(path.join(dir, "secret.key")), other);
+			assert.deepEqual(fs.readdirSync(dir), ["secret.key"]);
+		});
+
+		it("writes a new key to a synced temporary file and links it into place, leaving no temporary file", () => {
+			const events = [];
+			const handles = new Map();
+			const recording = {
+				...fs,
+				openSync: (target, ...rest) => {
+					const handle = fs.openSync(target, ...rest);
+					handles.set(handle, target);
+					return handle;
+				},
+				fsyncSync: (handle) => {
+					events.push(`fsync ${path.basename(handles.get(handle))}`);
+					return fs.fsyncSync(handle);
+				},
+				linkSync: (from, to) => {
+					events.push(`link ${path.basename(from)} ${path.basename(to)}`);
+					return fs.linkSync(from, to);
+				},
+				renameSync: (from, to) => {
+					events.push(`rename ${path.basename(from)} ${path.basename(to)}`);
+					return fs.renameSync(from, to);
+				},
+			};
+			const box = createInstanceKey({ env: {}, dataDir: dir, fs: recording, log });
+			box.resolve();
+			const key = box.forEncrypt();
+			const temporary = `secret.key.${process.pid}.tmp`;
+			assert.deepEqual(events.slice(0, 2), [`fsync ${temporary}`, `link ${temporary} secret.key`]);
+			assert.ok(!events.some((event) => event.startsWith("rename ")));
+			assert.deepEqual(fs.readdirSync(dir), ["secret.key"]);
+			assert.deepEqual(fs.readFileSync(path.join(dir, "secret.key")), key);
+			assert.equal(permissions("secret.key"), 0o600);
+		});
+
+		it("writes the key in place on a file system without hard links, and still never over an existing file", () => {
+			const noLinks = {
+				...fs,
+				linkSync: () => {
+					throw Object.assign(new Error("not supported"), { code: "ENOTSUP" });
+				},
+			};
+			const box = createInstanceKey({ env: {}, dataDir: dir, fs: noLinks, log });
+			box.resolve();
+			const key = box.forEncrypt();
+			assert.deepEqual(fs.readFileSync(path.join(dir, "secret.key")), key);
+			assert.equal(permissions("secret.key"), 0o600);
+			assert.deepEqual(fs.readdirSync(dir), ["secret.key"]);
+			const later = createInstanceKey({ env: {}, dataDir: path.join(dir, "other"), fs: noLinks, log });
+			later.resolve();
+			fs.mkdirSync(path.join(dir, "other"));
+			const other = randomBytes(32);
+			fs.writeFileSync(path.join(dir, "other", "secret.key"), other);
+			assert.throws(() => later.forEncrypt(), { code: "EEXIST" });
+			assert.deepEqual(fs.readFileSync(path.join(dir, "other", "secret.key")), other);
 		});
 
 		it("creates no key after markChecked()", () => {
