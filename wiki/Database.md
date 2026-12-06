@@ -76,7 +76,7 @@ For a MySQL, MariaDB or PostgreSQL connection the Database page and API show the
 PostgreSQL cannot open the data of an older major version (for example 18 to 19). To move to a new major:
 
 1. Stop NPMpro, so nothing writes to the database.
-2. Dump the database with the old server: `pg_dump -U <user> -d <database> -Fc -f npmpro.dump`.
+2. Dump the database from the old server (with its own `pg_dump` or a newer one): `pg_dump -U <user> -d <database> -Fc -f npmpro.dump`.
 3. Start the new server on a new, empty data folder, create the user and an empty database, and restore: `pg_restore -U <user> -d <database> --no-owner npmpro.dump`.
 4. Start NPMpro again. The connection settings stay the same when the new server keeps the host, port, user and database name.
 
