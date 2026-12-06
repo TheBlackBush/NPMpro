@@ -82,6 +82,14 @@ export function contentLabels(categories, typeIds) {
 	return [...labels, ...typeIds.filter((id) => !known.includes(id)).map((id) => ({ kind: "type", id }))];
 }
 
+/**
+ * The translation id of the badge for an instance backup made with a key other than the one in use (`retired` or
+ * `unknown`), else null: `current` and every other file show none.
+ */
+export function keyBadgeId(entry) {
+	return entry?.key === "retired" || entry?.key === "unknown" ? `backups.key.${entry.key}` : null;
+}
+
 // backup errors whose English message carries details the translation leaves out (the nginx output, the reason an
 // archive is refused, the item and field an import refuses, the name of the automatic backup to restore by hand)
 const DETAILED_ERRORS = new Set([

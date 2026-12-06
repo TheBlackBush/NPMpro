@@ -27,7 +27,7 @@ credenziali salvate, quindi più certificati possono condividerle.
 
 I segreti vengono memorizzati cifrati e non vengono mai più mostrati. Quando modifichi una credenziale, lascia
 vuoto un segreto per mantenere il valore salvato. La chiave usata per la cifratura è il file
-`/data/npmpro/dns-credentials.key`: esegui il backup insieme al database, altrimenti
+`/data/npmpro/secret.key` (o la variabile `SECRET_KEY`): esegui il backup insieme al database, altrimenti
 le credenziali salvate non potranno essere lette dopo un ripristino.
 
 I provider senza un modulo usano la casella di testo INI, in cui incolli il contenuto del

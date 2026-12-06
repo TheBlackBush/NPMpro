@@ -25,7 +25,7 @@ zapisanych zestawów danych, dzięki czemu kilka certyfikatów może z nich korz
 
 Sekrety są przechowywane w postaci zaszyfrowanej i nigdy nie są ponownie wyświetlane. Podczas edycji danych uwierzytelniających
 pozostaw sekret pusty, aby zachować zapisaną wartość. Klucz używany do szyfrowania to plik
-`/data/npmpro/dns-credentials.key`. Twórz jego kopię zapasową razem z bazą danych, w przeciwnym razie
+`/data/npmpro/secret.key` (lub zmienna `SECRET_KEY`). Twórz jego kopię zapasową razem z bazą danych, w przeciwnym razie
 po przywróceniu zapisanych danych uwierzytelniających nie będzie można odczytać.
 
 Dostawcy bez formularza używają pola tekstowego INI, do którego wklejasz zawartość
