@@ -1,5 +1,4 @@
 import { ChevronDown, ChevronRight, Info } from "lucide-react";
-import { useState } from "react";
 import { useFormContext, useFormState, useWatch } from "react-hook-form";
 import { AppSelect, FormSelect } from "src/components/AppSelect";
 import { Badge } from "src/components/ui/badge";
@@ -9,6 +8,8 @@ import { useCrowdsecSettings, useRuntimeSettings } from "src/hooks";
 import { intl, T } from "src/locale";
 import {
 	EXCESS_MODES,
+	excessChanged,
+	excessSummary,
 	LOCATION_MODES,
 	locationRateLimitSummary,
 	moreOptionsChanged,
@@ -24,7 +25,7 @@ import {
 	streamLimitCardBadges,
 	UNITS,
 } from "src/modules/RateLimit";
-import { hasErrorIn, openOnRefusedSave } from "src/modules/SettingLayout";
+import { hasErrorIn } from "src/modules/SettingLayout";
 import { CollapsibleCard, MoreOptions } from "./CollapsibleCard";
 import { SelectField, TextField } from "./FormField";
 import { useFieldError, useReadOnly } from "./HookForm";
@@ -441,24 +442,28 @@ const locationNames = (base) => [MODE, ...PRESET_NAMES].map((name) => fieldName(
 /**
  * The rate limit part of one custom location row of the proxy host window: a collapsible part (closed; a refused save
  * with an error in it opens it) whose trigger shows the summary. Inside: the mode select and, for an own limit, the
- * preset, rate with unit, burst, excess and delay lines of the host card. While the host limit is off the select is
- * disabled and a note says why; the own values stay shown and editable (their ranges are still checked). The trigger
- * is the caller's to place outside the row's disabled fieldset, so a View window can open it; the fields inside are
- * disabled there.
+ * preset, rate with unit and burst lines of the host card, with Excess and Delay under More options (it opens at load
+ * or on the API preset with an excess other than Serve at once, and on a refused Excess or Delay). While the host
+ * limit is off the select is disabled and a note says why; the own values stay shown and editable (their ranges are
+ * still checked). The trigger is the caller's to place outside the row's disabled fieldset, so a View window can open
+ * it; the More options trigger sits outside it too, and the fields inside are disabled there.
  *
  * @param {Object} props
  * @param {string} props.base      the row's form path, "locations.0"
  * @param {string} props.idSuffix  the row key the ids of the row's fields end with
  */
 export function LocationRateLimitPart({ base, idSuffix }) {
+	const { getValues } = useFormContext();
 	const readOnly = useReadOnly();
-	const [mode, rate, unit, excess, hostEnabled] = useWatch({
-		name: [MODE, RATE, UNIT, EXCESS].map((name) => fieldName(base, name)).concat("npmproRateLimitEnabled"),
+	const [mode, rate, unit, excess, delay, hostEnabled] = useWatch({
+		name: [MODE, RATE, UNIT, EXCESS, DELAY].map((name) => fieldName(base, name)).concat("npmproRateLimitEnabled"),
 	});
-	const { errors, submitCount } = useFormState({ name: locationNames(base) });
-	const [state, setState] = useState(() => ({ open: false, seenSubmits: submitCount }));
-	const next = openOnRefusedSave(state, { submitCount, errors, names: locationNames(base) });
-	if (next !== state) setState(next);
+	const [open, setOpen] = useOpenOnRefusedSave(locationNames(base));
+	// More options opens when the window opens with an excess other than Serve at once
+	const [moreOpen, setMoreOpen] = useOpenOnRefusedSave(
+		[EXCESS, DELAY].map((name) => fieldName(base, name)),
+		() => excessChanged(getValues(base)),
+	);
 	const summary = locationRateLimitSummary({
 		npmproRateLimitMode: mode,
 		npmproRateLimitRate: rate,
@@ -466,17 +471,13 @@ export function LocationRateLimitPart({ base, idSuffix }) {
 	});
 	const panelId = `rate-limit-panel-${idSuffix}`;
 	return (
-		<Collapsible
-			open={next.open}
-			onOpenChange={(open) => setState({ ...next, open })}
-			className="rounded-lg border bg-card"
-		>
+		<Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border bg-card">
 			<CollapsibleTrigger
 				type="button"
 				aria-controls={panelId}
 				className="flex w-full items-center gap-2 rounded-lg p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 			>
-				{next.open ? (
+				{open ? (
 					<ChevronDown className="size-4 shrink-0" aria-hidden="true" />
 				) : (
 					<ChevronRight className="size-4 shrink-0" aria-hidden="true" />
@@ -489,8 +490,8 @@ export function LocationRateLimitPart({ base, idSuffix }) {
 				</span>
 			</CollapsibleTrigger>
 			<CollapsibleContent id={panelId} className="border-t">
-				<fieldset disabled={readOnly} className="min-w-0">
-					<div className="divide-y">
+				<div className="divide-y">
+					<fieldset disabled={readOnly} className="min-w-0 divide-y">
 						<SelectField
 							line="inline"
 							id={fieldId(idSuffix, MODE)}
@@ -508,7 +509,13 @@ export function LocationRateLimitPart({ base, idSuffix }) {
 						)}
 						{mode === "own" ? (
 							<>
-								<PresetLine base={base} idSuffix={idSuffix} />
+								<PresetLine
+									base={base}
+									idSuffix={idSuffix}
+									onChoose={(preset) => {
+										if (presetOpensMoreOptions(preset)) setMoreOpen(true);
+									}}
+								/>
 								<RateLine base={base} idSuffix={idSuffix} />
 								<TextField
 									line="inline"
@@ -520,11 +527,25 @@ export function LocationRateLimitPart({ base, idSuffix }) {
 									inputMode="numeric"
 									autoComplete="off"
 								/>
-								<ExcessLine excess={excess} base={base} idSuffix={idSuffix} />
 							</>
 						) : null}
-					</div>
-				</fieldset>
+					</fieldset>
+					{mode === "own" ? (
+						<MoreOptions
+							id={`rate-limit-more-${idSuffix}`}
+							label={<T id="rate-limit.more-options" />}
+							summary={summaryText([
+								excessSummary({ npmproRateLimitExcess: excess, npmproRateLimitDelay: delay }),
+							])}
+							open={moreOpen}
+							onOpenChange={setMoreOpen}
+						>
+							<fieldset disabled={readOnly} className="min-w-0">
+								<ExcessLine excess={excess} base={base} idSuffix={idSuffix} />
+							</fieldset>
+						</MoreOptions>
+					) : null}
+				</div>
 			</CollapsibleContent>
 		</Collapsible>
 	);
