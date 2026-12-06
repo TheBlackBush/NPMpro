@@ -81,6 +81,36 @@ describe("instance key start-up check", () => {
 		assert.deepEqual(instanceKey.current(), fs.readFileSync(file("secret.key")));
 	});
 
+	it("the check file is synced: the temporary file before its rename, the folder after", async () => {
+		const events = [];
+		const handles = new Map();
+		const recording = {
+			...fs,
+			openSync: (target, ...rest) => {
+				const handle = fs.openSync(target, ...rest);
+				handles.set(handle, target);
+				return handle;
+			},
+			fsyncSync: (handle) => {
+				events.push(`fsync ${path.basename(handles.get(handle))}`);
+				return fs.fsyncSync(handle);
+			},
+			renameSync: (from, to) => {
+				events.push(`rename ${path.basename(from)} ${path.basename(to)}`);
+				return fs.renameSync(from, to);
+			},
+		};
+		const instanceKey = createInstanceKey({ env: {}, dataDir: dir, fs: recording, log });
+		instanceKey.resolve();
+		await checkInstanceKey({ knex: {}, instanceKey, walker: fakeWalker(), fs: recording, log });
+		const temporary = `secret-key.check.${process.pid}.tmp`;
+		const at = (event) => events.indexOf(event);
+		assert.ok(at(`fsync ${temporary}`) >= 0, events.join(", "));
+		assert.ok(at(`fsync ${temporary}`) < at(`rename ${temporary} secret-key.check`), events.join(", "));
+		assert.ok(events.lastIndexOf(`fsync ${path.basename(dir)}`) > at(`rename ${temporary} secret-key.check`));
+		assert.equal(mode("secret-key.check"), 0o600);
+	});
+
 	it("a new install with a SQLite database.json (no sealed password) creates the key", async () => {
 		write("database.json", JSON.stringify({ version: 1, engine: "sqlite", file: "/x" }));
 		await run(make());

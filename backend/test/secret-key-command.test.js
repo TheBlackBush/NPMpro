@@ -865,6 +865,31 @@ describe("secret-key.js", () => {
 					names.join(", "),
 				);
 			});
+			it("M2: a check file the start check writes while a failed rotation settles is chowned too", async () => {
+				await setup();
+				fs.rmSync(file("secret-key.check"));
+				const failing = Object.assign((...args) => db.knex(...args), {
+					transaction: async (work) => {
+						await db.knex.transaction(async (trx) => {
+							await work(trx);
+							throw new Error("rolled back");
+						});
+					},
+				});
+				const events = [];
+				const { code } = await run("rotate", { knex: failing, fsx: recordingFs(events) });
+				assert.equal(code, 1);
+				assert.ok(fs.existsSync(file("secret-key.check")));
+				const owner = fs.statSync(dataDir);
+				const check = events.filter(
+					(event) => event.startsWith("chown ") && path.basename(event.split(" ")[1]) === `secret-key.check.${process.pid}.tmp`,
+				);
+				assert.ok(check.length > 0, events.join("\n"));
+				for (const event of check) assert.equal(event.split(" ")[2], `${owner.uid}:${owner.gid}`);
+				// the temporary file written last is the one renamed into place
+				const renamed = events.filter((event) => event.startsWith("rename ")).at(-1);
+				assert.equal(renamed, `rename ${check.at(-1).split(" ")[1]}`);
+			});
 		});
 
 		describe("I3: rotation with no saved secret in the database", () => {

@@ -356,7 +356,8 @@ const runSecretKey = async (context) => {
 			warn: () => {},
 		};
 		try {
-			await checkInstanceKey({ knex, instanceKey, walker: { sampleSealed, openWith }, fs, log });
+			// run as root: a check file it writes must belong to the backend's user like the rest
+			await checkInstanceKey({ knex, instanceKey, walker: { sampleSealed, openWith }, fs, log, own });
 		} catch (error) {
 			// an old SECRET_KEY after a commit: the rotation happened
 			if (String(error.message).includes("a key rotation finished")) finished = true;
