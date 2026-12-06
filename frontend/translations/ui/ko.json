@@ -475,7 +475,7 @@
 	"database.error.schema-mismatch": "대상 데이터베이스의 테이블이 사용 중인 데이터베이스와 일치하지 않습니다.",
 	"database.error.timeout": "데이터베이스가 10초 이내에 응답하지 않았습니다.",
 	"database.error.verify": "대상 데이터베이스의 복사본이 사용 중인 데이터베이스와 일치하지 않습니다.",
-	"database.error.version": "데이터베이스 서버가 너무 오래되었습니다. NPMpro에는 MySQL 8.0, MariaDB 10.6 또는 PostgreSQL 13 이상이 필요합니다.",
+	"database.error.version": "데이터베이스 서버가 너무 오래되었습니다. NPMpro에는 MySQL 8.0, MariaDB 10.6 또는 PostgreSQL 15 이상이 필요합니다.",
 	"database.error.writer-running": "데이터베이스에 쓰는 백그라운드 작업이 아직 실행 중입니다. 나중에 다시 이동을 시도하세요.",
 	"database.error.writes-running": "데이터베이스 이동 전에 시작된 변경이 아직 실행 중입니다. 완료된 후 다시 시도하세요.",
 	"ddns-record": "동적 DNS 레코드",

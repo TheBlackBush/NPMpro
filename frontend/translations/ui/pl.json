@@ -475,7 +475,7 @@
 	"database.error.schema-mismatch": "Tabele docelowej bazy danych nie odpowiadają używanej bazie danych.",
 	"database.error.timeout": "Baza danych nie odpowiedziała w ciągu 10 sekund.",
 	"database.error.verify": "Kopia w docelowej bazie danych nie odpowiada używanej bazie danych.",
-	"database.error.version": "Serwer bazy danych jest zbyt stary. NPMpro wymaga MySQL 8.0, MariaDB 10.6 lub PostgreSQL 13 albo nowszych.",
+	"database.error.version": "Serwer bazy danych jest zbyt stary. NPMpro wymaga MySQL 8.0, MariaDB 10.6 lub PostgreSQL 15 albo nowszych.",
 	"database.error.writer-running": "Zadanie w tle, które zapisuje do bazy danych, nadal działa. Spróbuj przenieść bazę później.",
 	"database.error.writes-running": "Zmiany rozpoczęte przed przenoszeniem bazy danych nadal trwają. Spróbuj ponownie po ich zakończeniu.",
 	"ddns-record": "Rekord dynamicznego DNS",

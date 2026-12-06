@@ -475,7 +475,7 @@
 	"database.error.schema-mismatch": "De tabellen van de doeldatabase komen niet overeen met de database in gebruik.",
 	"database.error.timeout": "De database antwoordde niet binnen 10 seconden.",
 	"database.error.verify": "De kopie in de doeldatabase komt niet overeen met de database in gebruik.",
-	"database.error.version": "De databaseserver is te oud. NPMpro heeft MySQL 8.0, MariaDB 10.6 of PostgreSQL 13 of nieuwer nodig.",
+	"database.error.version": "De databaseserver is te oud. NPMpro heeft MySQL 8.0, MariaDB 10.6 of PostgreSQL 15 of nieuwer nodig.",
 	"database.error.writer-running": "Een achtergrondtaak die naar de database schrijft, loopt nog. Probeer het verplaatsen later opnieuw.",
 	"database.error.writes-running": "Wijzigingen die vóór het verplaatsen van de database zijn gestart, lopen nog. Probeer het opnieuw als ze klaar zijn.",
 	"ddns-record": "Dynamic DNS-record",

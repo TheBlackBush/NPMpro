@@ -4,7 +4,7 @@ import { listTables, serverVersion } from "./engine.js";
 import { knexConfigOf } from "./knex-config.js";
 
 const PROBE_TABLE = "npmpro_move_probe";
-const FLOORS = { mysql: [8, 0], mariadb: [10, 6], postgres: [13, 0] };
+const FLOORS = { mysql: [8, 0], mariadb: [10, 6], postgres: [15, 0] };
 const FLAVOR_NAMES = { mysql: "MySQL", mariadb: "MariaDB", postgres: "PostgreSQL" };
 const MYSQL_VERSION = /^(?:5\.5\.5-)?(?<major>\d+)\.(?<minor>\d+)/u;
 const PG_VERSION = /(?<major>\d+)(?:\.(?<minor>\d+))?/u;

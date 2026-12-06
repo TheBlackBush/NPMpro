@@ -12,7 +12,7 @@ Chaque table avec ses lignes et sa taille. La carte peut être repliée.
 
 ### Déplacer vers une autre base de données
 
-Créez d'abord sur votre serveur une base de données vide et un utilisateur qui peut créer des tables ; NPMpro ne crée pas la base. Prérequis : MySQL 8.0, MariaDB 10.6 ou PostgreSQL 13 ou plus récent.
+Créez d'abord sur votre serveur une base de données vide et un utilisateur qui peut créer des tables ; NPMpro ne crée pas la base. Prérequis : MySQL 8.0, MariaDB 10.6 ou PostgreSQL 15 ou plus récent.
 
 1. Choisissez le **Moteur** et saisissez **Hôte**, **Port**, **Nom de la base de données**, **Utilisateur** et **Mot de passe**. Activez **Utiliser TLS** si le serveur l'exige (pour MySQL et MariaDB, vous pouvez aussi **Vérifier le certificat du serveur** et **Vérifier le nom du serveur**). Un déplacement vers SQLite n'a besoin de rien : il crée un nouveau fichier dans `/data/npmpro`.
 2. **Tester la connexion**. Cela vérifie la version, que la base est vide et que l'utilisateur peut créer des tables. Rien n'est modifié.

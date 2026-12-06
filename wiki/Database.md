@@ -20,7 +20,7 @@ You find this under Settings, Database; only administrators see it.
 
 ## Requirements for a move
 
-- A target database server: MySQL 8.0 or newer, MariaDB 10.6 or newer, or PostgreSQL 13 or newer. Older servers are refused.
+- A target database server: MySQL 8.0 or newer, MariaDB 10.6 or newer, or PostgreSQL 15 or newer (tested with PostgreSQL 19, the version in CI). Older servers are refused.
 - An **empty** database on it, and a user that may create and drop tables in it. Create both in your database server first; NPMpro does not create the database itself.
 - The NPMpro container must reach the server. With `network_mode: host` that is the server's address as seen from the host.
 - For SQLite as the target nothing is needed: a move to SQLite always creates a new file `/data/npmpro/database-<date>.sqlite`.
@@ -70,6 +70,17 @@ When `DB_MYSQL_*` or `DB_POSTGRES_*` variables are set in `compose.yaml`, they a
 3. Sign in on the new database (an empty database starts with the setup page) and restore the backup under Settings, Backup and restore.
 
 For a MySQL, MariaDB or PostgreSQL connection the Database page and API show the user as set or not set only (`user_set`), never the name, also for connections from the variables (a SQLite connection has no user and no `user_set`); the password is never shown. The user names and passwords can come from files instead: `DB_MYSQL_USER_FILE`, `DB_MYSQL_PASSWORD_FILE`, `DB_POSTGRES_USER_FILE`, `DB_POSTGRES_PASSWORD_FILE`, see [Secrets from files](Configuration#secrets-from-files). The section shows them as coming from the environment, like the plain variables.
+
+## Moving PostgreSQL to a new major version
+
+PostgreSQL cannot open the data of an older major version (for example 18 to 19). To move to a new major:
+
+1. Stop NPMpro, so nothing writes to the database.
+2. Dump the database with the old server: `pg_dump -U <user> -d <database> -Fc -f npmpro.dump`.
+3. Start the new server on a new, empty data folder, create the user and an empty database, and restore: `pg_restore -U <user> -d <database> --no-owner npmpro.dump`.
+4. Start NPMpro again. The connection settings stay the same when the new server keeps the host, port, user and database name.
+
+The official `postgres` image keeps its data in `/var/lib/postgresql/<major>/docker` from version 18 on (17 and older used `/var/lib/postgresql/data`). Mount the volume at `/var/lib/postgresql`: a volume mounted at the old path `/var/lib/postgresql/data` does not hold the data of 18 and newer.
 
 ## MySQL and MariaDB time zone
 

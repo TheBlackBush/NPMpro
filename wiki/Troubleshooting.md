@@ -173,7 +173,7 @@ Make a copy of the database and of the data folder first.
 The move window names the step that stopped and NPMpro keeps running on the database it was using. Check:
 
 - **"The target database is not empty":** a move only starts on an empty database. A failed earlier move leaves its tables and rows on the target: drop and recreate the target database, then try again.
-- **"The database server is too old":** NPMpro needs MySQL 8.0, MariaDB 10.6 or PostgreSQL 13 or newer.
+- **"The database server is too old":** NPMpro needs MySQL 8.0, MariaDB 10.6 or PostgreSQL 15 or newer.
 - **"The user cannot create and drop tables in the target database":** grant the user these rights on the target database.
 - **"Could not connect to the target database"** or **"The database did not answer within 10 seconds":** check host, port, user, password and TLS, and that the server is reachable from the NPMpro container.
 - **"Changes that started before the database move are still running"** or **"A background task that writes to the database is still running":** try again a moment later.
