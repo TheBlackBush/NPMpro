@@ -361,6 +361,7 @@ const STORED_VALUES = freezeAll([
 		key: "password",
 		backupType: "never",
 		mcpKey: "password",
+		why: "re-sealed by secret-key.js rotate with the new instance key",
 	}),
 	// hashed, not sealed: never rotated
 	{
@@ -391,6 +392,22 @@ const STORED_VALUES = freezeAll([
 		backupType: "never",
 		plainCopy: "crowdsec.conf",
 		why: "the lua bouncer reads it; mode 0600",
+	},
+	// the instance key that encrypts the saved secrets: a backup holds the sealed values, never the key that opens them
+	{
+		store: "file:secret.key",
+		key: "key",
+		class: "secret",
+		backupType: "never",
+		why: "encrypts the saved secrets; a backup holds the sealed values, never this key",
+	},
+	// the sealed text that proves the instance key opens the saved secrets
+	{
+		store: "file:secret-key.check",
+		key: "check",
+		class: "secret",
+		backupType: "never",
+		why: "proves the instance key opens the saved secrets; never in a backup",
 	},
 ]);
 
