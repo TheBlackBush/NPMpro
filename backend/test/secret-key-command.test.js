@@ -56,6 +56,8 @@ const RE_DINIT_SAID_NO = /dinit said no/u;
 const RE_COMMITTED_FINISHED = /committed and was finished/u;
 const RE_START_IT = /start it with dinitctl start backend/u;
 const RE_HIDDEN = /\[hidden\]/u;
+const RE_NOTHING_SAVED_NEEDS_IT = /is missing\. No saved secret needs it/u;
+const RE_MADE_NEW_KEY = /Nothing to clear: no saved secret exists\. Made a new key file .*secret\.key and the check file, so the next start passes/u;
 const FINISHED_ENV =
 	"The instance key (SECRET_KEY) cannot open the saved secrets: a key rotation finished. Set the SECRET_KEY variable to the new key and recreate the container";
 const walker = { sampleSealed, openWith };
@@ -997,6 +999,37 @@ describe("secret-key.js", () => {
 				assert.equal(code, 0);
 				assert.ok(!out.includes("Type forget"));
 				assert.ok(!fs.existsSync(file("secret.key")));
+			});
+
+			it("I2: a lost key with a check file and nothing saved: forget makes the key and the check, the start passes", async () => {
+				await setup({ seed: false });
+				fs.rmSync(file("secret.key"));
+				const none = createInstanceKey({ env: {}, dataDir, fs, log });
+				none.resolve();
+				await assert.rejects(
+					checkInstanceKey({ knex: db.knex, instanceKey: none, walker, fs, log }),
+					RE_NOTHING_SAVED_NEEDS_IT,
+				);
+				const events = [];
+				const { code, out, err } = await run("forget", { args: ["--yes"], ik: none, fsx: recordingFs(events) });
+				assert.equal(code, 0, err);
+				assert.match(out, RE_MADE_NEW_KEY);
+				const made = fs.readFileSync(file("secret.key"));
+				assert.equal(made.length, 32);
+				assert.equal(mode(file("secret.key")), 0o600);
+				assert.ok(!made.equals(key));
+				const chowned = events
+					.filter((event) => event.startsWith("chown "))
+					.map((event) => path.basename(event.split(" ")[1]));
+				assert.ok(chowned.includes("secret.key"), chowned.join(", "));
+				assert.ok(
+					chowned.some((name) => name.startsWith("secret-key.check")),
+					chowned.join(", "),
+				);
+				assert.ok(!fs.existsSync(backupDir));
+				assert.deepEqual(service.calls, ["stop", "start"]);
+				const next = await restart();
+				assert.deepEqual(next.current(), made);
 			});
 
 			it("m7: two rotations in one process both work", async () => {

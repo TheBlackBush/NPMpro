@@ -511,6 +511,16 @@ const runSecretKey = async (context) => {
 		return 0;
 	};
 
+	// a new key file for a lost key, owned like the rest; the key module reads it again
+	const makeKeyFile = () => {
+		fs.mkdirSync(path.dirname(keyFile), { recursive: true });
+		const made = randomBytes(32);
+		remember(made);
+		writeOwned(keyFile, made);
+		instanceKey.resolve();
+		return made;
+	};
+
 	const forget = async () => {
 		const resolved = instanceKey.resolve();
 		let key = resolved.key;
@@ -543,8 +553,15 @@ const runSecretKey = async (context) => {
 			}
 
 			if (preview.length === 0) {
-				// no saved secret at all and no key: the start check makes the key
-				if (key === null) out("Nothing to clear: no saved secret exists");
+				// no saved secret at all and no key: the start check makes the key, unless a check file shows a key was in
+				// use (the start check then refuses to make one), so the key and the check file are made here
+				if (key === null && fs.existsSync(checkFile)) {
+					key = makeKeyFile();
+					writeAtomicOwned(checkFile, fixedBox(key).encrypt(CHECK_PAYLOAD));
+					out(
+						`Nothing to clear: no saved secret exists. Made a new key file ${keyFile} and the check file, so the next start passes`,
+					);
+				} else if (key === null) out("Nothing to clear: no saved secret exists");
 				else {
 					out("Nothing to clear: the key opens every saved secret");
 					writeAtomicOwned(checkFile, fixedBox(key).encrypt(CHECK_PAYLOAD));
@@ -572,13 +589,7 @@ const runSecretKey = async (context) => {
 			}
 
 			const backupFile = writeJsonBackup(key, items);
-			if (key === null) {
-				fs.mkdirSync(path.dirname(keyFile), { recursive: true });
-				key = randomBytes(32);
-				remember(key);
-				writeOwned(keyFile, key);
-				instanceKey.resolve();
-			}
+			key ??= makeKeyFile();
 			let cleared;
 			await knex.transaction(async (trx) => {
 				cleared = await forgetUnopenable(trx, key);
