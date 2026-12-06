@@ -284,7 +284,7 @@ It works while the start is refused. `status` shows where the key comes from, it
 3. changes all values in one database transaction;
 4. replaces `secret.key`, the check file and `database.json` and starts the backend again.
 
-**With the key file** it makes the new key itself and keeps the old one in `/data/npmpro/retired-keys/<stamp>.key`, so automatic and scheduled backups made with the old key still restore, see [Backup and restore](Backup-and-restore#instance-key-backups-and-a-rotation).
+**With the key file** it makes the new key itself and keeps the old one in `/data/npmpro/retired-keys/<stamp>.key`, so automatic and scheduled backups made with the old key still restore and the JSON backup of the rotation can be put back. The key stays there while an instance backup or a `secret-key-*.json` backup needs it, see [Backup and restore](Backup-and-restore#instance-key-backups-and-a-rotation).
 
 **With `SECRET_KEY`** you give the new key on stdin, as one line of base64. Nothing is written into `/data`, so no old key is kept there. The backend stays stopped after the rotation: put the new key in `SECRET_KEY` (or the file `SECRET_KEY_FILE` names) and recreate the container (a changed file needs only a restart). When saved secrets exist, the old key is refused at the next start with the message about a finished rotation (with none saved, the leftovers of the rotation are discarded and the old key just starts).
 

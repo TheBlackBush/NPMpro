@@ -1,12 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
-import { link, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { link, mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { global as defaultLogger } from "../../logger.js";
 import { BackupError, readHeader } from "./format.js";
 
 const NAME = /^npmpro-backup-[a-z0-9-]+-\d{8}-\d{6}(-\d{1,3})?(-s\d{1,10})?(-auto)?\.npmpro$/u;
 const EXPORT_NAME = /^npmpro-export-[a-z0-9-]+-\d{8}-\d{6}\.npmpro$/u;
+// the JSON backup of a key rotation or forget (lib/secret-key/command.js)
+const JSON_BACKUP = /^secret-key-[0-9TZ-]+\.json$/u;
 const PENDING_ID = /^[A-Za-z0-9_-]{16,64}$/u;
 const MAX_SESSIONS = 5;
 const PAGE_MARK = "--import";
@@ -57,6 +59,7 @@ const createBackupStore = ({
 	instanceKey = { currentId: () => null, retiredKeys: () => [], removeRetired: () => {} },
 }) => {
 	const autoDir = path.join(dir, "auto");
+	const databaseDir = path.join(dir, "database");
 	let running = false;
 	const sessions = new Map(); // token -> { entry, timer }, oldest first
 	const pending = new Map();
@@ -164,12 +167,37 @@ const createBackupStore = ({
 		}
 	};
 
-	// a retired key no stored instance file uses is removed: files name theirs by key_id, and files without one use the
-	// oldest retired key. A file whose header cannot be read keeps every key (nothing is known about it).
+	// the key ids the secret-key JSON backups (database/secret-key-<stamp>.json, written by rotate and forget) name, or
+	// null when one cannot be read: its ciphertexts need the key that was current then
+	const jsonBackupKeyIds = async () => {
+		const ids = [];
+		let entries;
+		try {
+			entries = await readdir(databaseDir);
+		} catch (err) {
+			if (err.code === "ENOENT") return ids;
+			return null;
+		}
+		for (const name of entries.filter((entry) => JSON_BACKUP.test(entry))) {
+			try {
+				const { key_id: keyId } = JSON.parse(await readFile(path.join(databaseDir, name), "utf8"));
+				if (typeof keyId === "string") ids.push(keyId);
+			} catch (err) {
+				if (err.code !== "ENOENT") return null;
+			}
+		}
+		return ids;
+	};
+
+	// a retired key no stored instance file and no secret-key JSON backup uses is removed: files name theirs by key_id,
+	// and files without one use the oldest retired key. A file that cannot be read keeps every key (nothing is known
+	// about it). Deleting the JSON backup of a rotation frees its key.
 	const pruneRetiredKeys = async () => {
 		const retired = instanceKey.retiredKeys();
 		if (retired.length === 0) return;
-		const used = new Set();
+		const fromJson = await jsonBackupKeyIds();
+		if (fromJson === null) return;
+		const used = new Set(fromJson);
 		let withoutId = false;
 		for (const folder of [dir, autoDir]) {
 			for (const name of await names(folder)) {
