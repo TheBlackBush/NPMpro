@@ -440,13 +440,14 @@ export function StreamRateLimitFields() {
 const locationNames = (base) => [MODE, ...PRESET_NAMES].map((name) => fieldName(base, name));
 
 /**
- * The rate limit part of one custom location row of the proxy host window: a collapsible part (closed; a refused save
- * with an error in it opens it) whose trigger shows the summary. Inside: the mode select and, for an own limit, the
- * preset, rate with unit and burst lines of the host card, with Excess and Delay under More options (it opens at load
- * or on the API preset with an excess other than Serve at once, and on a refused Excess or Delay). While the host
- * limit is off the select is disabled and a note says why; the own values stay shown and editable (their ranges are
- * still checked). The trigger is the caller's to place outside the row's disabled fieldset, so a View window can open
- * it; the More options trigger sits outside it too, and the fields inside are disabled there.
+ * The rate limit part of one custom location row of the proxy host window: a collapsible part (closed, its lines
+ * mounted and hidden; a refused save with an error in it opens it) whose trigger shows the summary. Inside: the mode
+ * select and, for an own limit, the preset, rate with unit and burst lines of the host card, with Excess and Delay
+ * under More options (it opens at load or on the API preset with an excess other than Serve at once, and on a refused
+ * Excess or Delay). While the host limit is off the select is disabled and a note says why; the own values stay shown
+ * and editable (their ranges are still checked). The trigger is the caller's to place outside the row's disabled
+ * fieldset, so a View window can open it; the More options trigger sits outside it too, and the fields inside are
+ * disabled there.
  *
  * @param {Object} props
  * @param {string} props.base      the row's form path, "locations.0"
@@ -489,46 +490,52 @@ export function LocationRateLimitPart({ base, idSuffix }) {
 					{intl.formatMessage({ id: summary.id }, summary.values)}
 				</span>
 			</CollapsibleTrigger>
-			<CollapsibleContent id={panelId} className="border-t">
+			{/* mounted while closed (hidden), as CollapsibleCard: a refused save focuses a field it opens, and an unmounted
+			    field would leave React Hook Form only its removed element to focus */}
+			<CollapsibleContent forceMount id={panelId} className="border-t">
 				<div className="divide-y">
-					<fieldset disabled={readOnly} className="min-w-0 divide-y">
-						<SelectField
-							line="inline"
-							id={fieldId(idSuffix, MODE)}
-							name={fieldName(base, MODE)}
-							label={<T id="rate-limit.location.mode" />}
-							hint={<T id="rate-limit.location.mode.hint" />}
-							disabled={!hostEnabled}
-						>
-							{options(LOCATION_MODES)}
-						</SelectField>
-						{hostEnabled ? null : (
-							<SettingLineNote icon={Info}>
-								<T id="rate-limit.location.host-off" />
-							</SettingLineNote>
-						)}
-						{mode === "own" ? (
-							<>
-								<PresetLine
-									base={base}
-									idSuffix={idSuffix}
-									onChoose={(preset) => {
-										if (presetOpensMoreOptions(preset)) setMoreOpen(true);
-									}}
-								/>
-								<RateLine base={base} idSuffix={idSuffix} />
-								<TextField
-									line="inline"
-									id={fieldId(idSuffix, BURST)}
-									name={fieldName(base, BURST)}
-									label={<T id="rate-limit.burst" />}
-									hint={<T id="rate-limit.burst.hint" />}
-									type="text"
-									inputMode="numeric"
-									autoComplete="off"
-								/>
-							</>
-						) : null}
+					{/* the lines sit in a div of their own: as direct children of the fieldset, Chromium left the Limit line
+					    0 px high once Own limit added the lines under it (a stale layout) */}
+					<fieldset disabled={readOnly} className="min-w-0">
+						<div className="divide-y">
+							<SelectField
+								line="inline"
+								id={fieldId(idSuffix, MODE)}
+								name={fieldName(base, MODE)}
+								label={<T id="rate-limit.location.mode" />}
+								hint={<T id="rate-limit.location.mode.hint" />}
+								disabled={!hostEnabled}
+							>
+								{options(LOCATION_MODES)}
+							</SelectField>
+							{hostEnabled ? null : (
+								<SettingLineNote icon={Info}>
+									<T id="rate-limit.location.host-off" />
+								</SettingLineNote>
+							)}
+							{mode === "own" ? (
+								<>
+									<PresetLine
+										base={base}
+										idSuffix={idSuffix}
+										onChoose={(preset) => {
+											if (presetOpensMoreOptions(preset)) setMoreOpen(true);
+										}}
+									/>
+									<RateLine base={base} idSuffix={idSuffix} />
+									<TextField
+										line="inline"
+										id={fieldId(idSuffix, BURST)}
+										name={fieldName(base, BURST)}
+										label={<T id="rate-limit.burst" />}
+										hint={<T id="rate-limit.burst.hint" />}
+										type="text"
+										inputMode="numeric"
+										autoComplete="off"
+									/>
+								</>
+							) : null}
+						</div>
 					</fieldset>
 					{mode === "own" ? (
 						<MoreOptions

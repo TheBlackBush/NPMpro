@@ -83,17 +83,23 @@ export function settingsCardClass({ lines = false, open = true, collapsible = fa
 	};
 }
 
+// a path with its list indexes as dots: locations[1].delay -> locations.1.delay (a field's name in a list row)
+const dotted = (path) => path.replaceAll(/\[(?<index>\d+)\]/gu, ".$<index>");
+
 /**
- * Whether one of the errors belongs to one of the fields (the field itself, a nested field or a list item)
+ * Whether one of the errors belongs to one of the fields (the field itself, a nested field or a list item); a name
+ * may give a list index with a dot (locations.1.delay, the name of a field in a list row) or in brackets
  *
  * @param   {*}        errors  React Hook Form's errors
  * @param   {string[]} names
  * @returns {boolean}
  */
 export function hasErrorIn(errors, names) {
-	return errorPaths(errors ?? {}).some((path) =>
-		names.some((name) => path === name || path.startsWith(`${name}.`) || path.startsWith(`${name}[`)),
-	);
+	const wanted = names.map(dotted);
+	return errorPaths(errors ?? {}).some((path) => {
+		const at = dotted(path);
+		return wanted.some((name) => at === name || at.startsWith(`${name}.`));
+	});
 }
 
 /**
