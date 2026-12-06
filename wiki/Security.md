@@ -263,7 +263,7 @@ The reset is off by default. Turning it on lets anyone who controls a user's mai
 
 The instance key seals the secrets NPMpro stores: the values of saved DNS credentials and Dynamic DNS records, the mail password, the OIDC client secret, the MaxMind license key, the CrowdSec API key and captcha secret, webhook URLs and signing secrets, backup schedule passphrases, ACME EAB keys, two-factor secrets, the key behind the unique visitor hashes, and the password in `database.json`. Someone with a copy of the database and the key can read them. Someone with the database alone cannot.
 
-By default the key is the file `/data/npmpro/secret.key`, so a copy of `/data` holds both. To keep them apart, set `SECRET_KEY` (or `SECRET_KEY_FILE`, for a Docker secret) and delete the key file: the key is then only in your compose secrets, and a copy of the data folder does not open the secrets. See [Configuration](Configuration#secret_key).
+By default the key is the file `/data/npmpro/secret.key`, so a copy of `/data` holds both. To keep them apart, set `SECRET_KEY` (or `SECRET_KEY_FILE`, for a Docker secret) and delete the key file: the key is then only in your compose secrets. A copy of the data folder does not open the secrets only when `/data/npmpro/retired-keys/` holds no key either: a rotation with a key file leaves the old keys there, so delete that folder too when you do not need those keys for old backups. See [Configuration](Configuration#secret_key).
 
 At every start NPMpro checks that the key opens the saved secrets and refuses to start otherwise, so a lost key is never replaced by a new one without you knowing, see [The start check](Configuration#the-start-check). The command `secret-key.js` runs inside the container:
 
@@ -286,7 +286,7 @@ It works while the start is refused. `status` shows where the key comes from, it
 
 **With the key file** it makes the new key itself and keeps the old one in `/data/npmpro/retired-keys/<stamp>.key`, so automatic and scheduled backups made with the old key still restore, see [Backup and restore](Backup-and-restore#instance-key-backups-and-a-rotation).
 
-**With `SECRET_KEY`** you give the new key on stdin, as one line of base64. Nothing is written into `/data`, so no old key is kept there. The backend stays stopped after the rotation: put the new key in `SECRET_KEY` (or the file `SECRET_KEY_FILE` names) and recreate the container (a changed file needs only a restart). The old key is refused at the next start with the message about a finished rotation.
+**With `SECRET_KEY`** you give the new key on stdin, as one line of base64. Nothing is written into `/data`, so no old key is kept there. The backend stays stopped after the rotation: put the new key in `SECRET_KEY` (or the file `SECRET_KEY_FILE` names) and recreate the container (a changed file needs only a restart). When saved secrets exist, the old key is refused at the next start with the message about a finished rotation (with none saved, the leftovers of the rotation are discarded and the old key just starts).
 
 ```bash
 openssl rand -base64 32 | tee new-key.txt | docker exec -i npmpro secret-key.js rotate
