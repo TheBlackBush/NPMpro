@@ -81,9 +81,7 @@ function DeadHostFields({ isAdmin, hostId }) {
 			</TabPane>
 			{/* the config fields are read-only in a View window themselves, so they can still be focused and scrolled */}
 			<TabPane id="advanced" selfReadOnly>
-				<ReadOnlyFields>
-					<RateLimitFields isAdmin={isAdmin} />
-				</ReadOnlyFields>
+				<RateLimitFields isAdmin={isAdmin} />
 				<NginxConfigField label="nginx-config.server.label" hint="nginx-config.server.hint" />
 			</TabPane>
 		</ModalTabs>

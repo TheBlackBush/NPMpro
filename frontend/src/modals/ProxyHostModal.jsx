@@ -172,9 +172,7 @@ function ProxyHostFields({ isAdmin, hostId }) {
 			</TabPane>
 			{/* the config fields are read-only in a View window themselves, so they can still be focused and scrolled */}
 			<TabPane id="advanced" selfReadOnly>
-				<ReadOnlyFields>
-					<RateLimitFields isAdmin={isAdmin} upstreamHint />
-				</ReadOnlyFields>
+				<RateLimitFields isAdmin={isAdmin} upstreamHint />
 				<NginxConfigField
 					label="nginx-config.server.label"
 					hint="proxy-host.server-config.hint"
