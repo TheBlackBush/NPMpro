@@ -304,6 +304,10 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     ln -s /usr/local/bin/secret-key.sh /usr/local/bin/secret-key.js && \
     ln -s /app/index.js /usr/local/bin/index.js && \
     \
+    # busybox 1.37.0-r32 adds a klogd user whose group takes gid 101; klogd never runs here (dinit) and files under
+    # /data carry gid 101 for the worker, so the worker keeps 101 and klogd goes
+    if getent passwd klogd >/dev/null; then deluser klogd; fi && \
+    if getent group klogd >/dev/null; then delgroup klogd; fi && \
     addgroup -S -g 101 npmpro-worker && \
     adduser -S -D -H -u 101 -G npmpro-worker -h /nonexistent -s /sbin/nologin npmpro-worker && \
     find / -xdev -perm /6000 -type f -exec chmod a-s {} +
