@@ -78,11 +78,12 @@ Własna konfiguracja nginx dla całego hosta (blok server) i dla głównej lokal
 
 ### Limit żądań
 
-Na karcie **Zaawansowane**. **Ogranicz żądania na adres IP klienta** daje każdemu adresowi IP klienta własny limit, a żądania ponad niego dostają błąd. Limit jest wyłączony, dopóki go nie włączysz.
+Na karcie **Zaawansowane**. Panel **Limit żądań** startuje zwinięty i pokazuje podsumowanie: **Wyłączone** albo **Włączone** z tempem i burstem, statusem oraz **próba**. Przełącznik w jego tytule włącza limit (każdy adres IP klienta dostaje własny limit, a żądania ponad niego dostają błąd) i rozwija panel. Limit jest wyłączony, dopóki go nie włączysz.
 
 - **Ustawienie**: Ścisłe, Normalne, Łagodne lub API wypełniają tempo, burst i obsługę nadmiarowych żądań. Ręczna zmiana wartości przełącza ustawienie na Własne.
 - **Tempo**: ile żądań na sekundę lub na minutę może wysłać klient.
 - **Burst**: dodatkowe żądania ponad tempo, które klient może wysłać naraz (od 0 do 10000). Żądania ponad burst są odrzucane.
+- **Ustawienie**, **Tempo** i **Burst** są na początku. **Więcej opcji** zawiera resztę i pokazuje w swoim wierszu, co zawiera; otwiera się samo, gdy któraś z jego wartości nie ma wartości domyślnej (ustawienie **API** ustawia **Opóźnienie po**) oraz gdy zapis zostaje odrzucony z powodu jednej z nich.
 - **Nadmiarowe żądania**: co dzieje się z żądaniami w obrębie burstu. **Obsłuż od razu** obsługuje je natychmiast. **Opóźnij wszystkie** spowalnia każde żądanie ponad tempo do tempa. **Opóźnienie po** obsługuje od razu pierwsze N żądań ponad tempo i spowalnia kolejne; N to liczba opóźnienia, od 1 do burst minus 1.
 - **Status**: odrzucone żądania dostają 429 Too Many Requests lub 503 Service Unavailable. Przy 503 odwiedzający widzą stronę błędu upstreamu hosta, jeśli jest ustawiona.
 - **Wyjątki**: adresy IP lub zakresy CIDR (jeden w wierszu, najwyżej 100), które nigdy nie są ograniczane.
@@ -91,6 +92,6 @@ Na karcie **Zaawansowane**. **Ogranicz żądania na adres IP klienta** daje każ
 
 Za innym proxy najpierw ustaw **Zaufane adresy IP proxy** (Ustawienia, Sieć). W przeciwnym razie wszyscy odwiedzający dzielą adres proxy i jeden limit dotyka wszystkich.
 
-Każda własna lokalizacja ma wybór **Limit**: **Limit hosta**, **Własny limit** (własne tempo, burst i reszta) lub **Brak limitu**. Najpierw włącz limit hosta, aby ustawić limit lokalizacji.
+Każda własna lokalizacja ma wybór **Limit**: **Limit hosta**, **Własny limit** (własne tempo, burst i reszta) lub **Brak limitu**. Najpierw włącz limit hosta, aby ustawić limit lokalizacji. W **Własny limit** pozycja **Nadmiarowe żądania** jest w **Więcej opcji**.
 
 CrowdSec może blokować klientów, którzy wciąż osiągają limit (scenariusz nginx-req-limit-exceeded): dodaj dziennik błędów nginx do jego acquisition. Więcej w wiki: Host options i CrowdSec.

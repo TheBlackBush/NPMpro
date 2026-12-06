@@ -102,7 +102,7 @@ On a narrow screen the menu button in the header opens the navigation. Edit wind
 
 ## Saving forms
 
-- **Save never stays unavailable without a reason.** While a field has an error, the button looks disabled and a red note next to it names the fields to fix ("Fix before saving: ..."); clicking it jumps to the first marked field. When an edit form has no changes, the button is disabled and a grey note says "No changes to save". Errors show once you leave a field or try to save, so an empty form does not open full of red.
+- **Save never stays unavailable without a reason.** While a field has an error, the button looks disabled and a red note next to it names the fields to fix ("Fix before saving: ..."); clicking it checks the whole form, marks every field to fix (also ones you have not visited yet) and goes to the first of them, on the earliest tab with an error, opening a closed card that holds it. Messages a window set itself (such as refused typed text or a server error) stay. When an edit form has no changes, the button is disabled and a grey note says "No changes to save". Errors show once you leave a field or try to save, so an empty form does not open full of red.
 - **Unsaved changes are not lost by accident.** Closing a host, certificate, access list, DNS credential, user, permissions or backup schedule window with unsaved changes asks "You have unsaved changes. Close and discard them?". Leaving a Settings page with unsaved changes asks "You have unsaved changes. Leave and discard them?" first. Both questions open as a themed dialog in the page, not as a browser prompt.
 
 ## Certificates

@@ -337,8 +337,8 @@ export const REDIRECTION_HOST_TABS = Object.freeze([
 			"preservePath",
 		],
 	},
-	DNS_TAB,
 	{ id: "tls", labelId: "column.ssl", fields: TLS_TAB_FIELDS },
+	DNS_TAB,
 	advancedTab(...RATE_LIMIT_FIELDS, "advancedConfig"),
 ]);
 
@@ -407,8 +407,8 @@ export const DEAD_HOST_TABS = Object.freeze([
 		labelId: "column.details",
 		fields: ["domainNames", "npmproDescription", "npmproDirectory", "npmproTags", "npmproPage", "npmproPageHtml"],
 	},
-	DNS_TAB,
 	{ id: "tls", labelId: "column.ssl", fields: TLS_TAB_FIELDS },
+	DNS_TAB,
 	advancedTab(...RATE_LIMIT_FIELDS, "advancedConfig"),
 ]);
 

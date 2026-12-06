@@ -78,11 +78,12 @@ Custom nginx config for the whole host (server block) and for the main location 
 
 ### Rate limit
 
-On the **Advanced** tab. **Limit requests per client IP** gives every client IP its own limit, and requests over it get an error. The limit is off until you turn it on.
+On the **Advanced** tab. The **Rate limit** card starts closed and shows a summary: **Off**, or **On** with the rate and burst, the status and **dry run**. The switch in its title turns the limit on (every client IP gets its own limit, and requests over it get an error) and opens the card. The limit is off until you turn it on.
 
 - **Preset**: Strict, Normal, Relaxed or API fill in the rate, burst and excess handling. Changing a value by hand switches the preset to Custom.
 - **Rate**: how many requests per second or per minute one client may send.
 - **Burst**: extra requests above the rate that a client may send at once (0 to 10000). Requests beyond the burst are refused.
+- **Preset**, **Rate** and **Burst** come first. **More options** holds the rest and shows what it holds on its line; it opens by itself when one of its values is not at its default (the **API** preset sets **Delay after**) and when a save is refused because of one of them.
 - **Excess requests**: what happens to requests inside the burst. **Serve at once** serves them immediately. **Delay all** slows every request above the rate down to the rate. **Delay after** serves the first N requests above the rate at once and slows the later ones down; N is the delay number, from 1 to the burst minus 1.
 - **Status**: refused requests get 429 Too Many Requests or 503 Service Unavailable. With 503 visitors see the host's upstream error page when one is set.
 - **Exclusions**: IP addresses or CIDR ranges (one per line, at most 100) that are never limited.
@@ -91,6 +92,6 @@ On the **Advanced** tab. **Limit requests per client IP** gives every client IP 
 
 Behind another proxy, set **Trusted proxy IPs** (Settings, Network) first. Otherwise every visitor shares the proxy's address and one limit hits all.
 
-Each custom location has a **Limit** choice: **Host's limit**, **Own limit** (its own rate, burst and the rest) or **No limit**. Turn on the host's limit first to set a location's limit.
+Each custom location has a **Limit** choice: **Host's limit**, **Own limit** (its own rate, burst and the rest) or **No limit**. Turn on the host's limit first to set a location's limit. A location's own **Excess requests** is under its **More options**.
 
 CrowdSec can ban clients that keep hitting a limit (scenario nginx-req-limit-exceeded): add the nginx error log to its acquisition. More in the wiki: Host options and CrowdSec.

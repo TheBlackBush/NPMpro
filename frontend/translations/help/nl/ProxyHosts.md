@@ -78,11 +78,12 @@ Eigen nginx-configuratie voor de hele host (serverblok) en voor de hoofdlocatie 
 
 ### Limiet
 
-Op het tabblad **Geavanceerd**. **Verzoeken per client-IP beperken** geeft elk client-IP een eigen limiet, en verzoeken daarboven krijgen een fout. De limiet staat uit tot u hem aanzet.
+Op het tabblad **Geavanceerd**. De kaart **Limiet** start gesloten en toont een samenvatting: **Uit**, of **Aan** met de snelheid en burst, de status en **proefrun**. De schakelaar in de titel zet de limiet aan (elk client-IP krijgt een eigen limiet, en verzoeken daarboven krijgen een fout) en opent de kaart. De limiet staat uit tot u hem aanzet.
 
 - **Voorinstelling**: Streng, Normaal, Ruim of API vullen snelheid, burst en de behandeling van overtollige verzoeken in. Een waarde met de hand wijzigen zet de voorinstelling op Aangepast.
 - **Snelheid**: hoeveel verzoeken per seconde of per minuut één client mag sturen.
 - **Burst**: extra verzoeken boven de snelheid die een client in één keer mag sturen (0 tot 10000). Verzoeken voorbij de burst worden geweigerd.
+- **Voorinstelling**, **Snelheid** en **Burst** komen eerst. **Meer opties** bevat de rest en toont op zijn regel wat erin zit; het opent vanzelf wanneer een van zijn waarden niet de standaardwaarde heeft (de voorinstelling **API** stelt **Vertraging na** in) en wanneer opslaan wordt geweigerd door een van die waarden.
 - **Overtollige verzoeken**: wat er gebeurt met verzoeken binnen de burst. **Direct afhandelen** handelt ze meteen af. **Alles vertragen** remt elk verzoek boven de snelheid af tot de snelheid. **Vertraging na** handelt de eerste N verzoeken boven de snelheid meteen af en remt de latere af; N is het vertragingsgetal, van 1 tot de burst min 1.
 - **Status**: geweigerde verzoeken krijgen 429 Too Many Requests of 503 Service Unavailable. Bij 503 zien bezoekers de upstream-foutpagina van de host als die is ingesteld.
 - **Uitzonderingen**: IP-adressen of CIDR-bereiken (één per regel, maximaal 100) die nooit worden beperkt.
@@ -91,6 +92,6 @@ Op het tabblad **Geavanceerd**. **Verzoeken per client-IP beperken** geeft elk c
 
 Stel achter een andere proxy eerst **Vertrouwde proxy-IP's** in (Instellingen, Netwerk). Anders delen alle bezoekers het adres van de proxy en raakt één limiet iedereen.
 
-Elke eigen locatie heeft een keuze **Limiet**: **Limiet van de host**, **Eigen limiet** (eigen snelheid, burst en de rest) of **Geen limiet**. Zet eerst de limiet van de host aan om die van een locatie in te stellen.
+Elke eigen locatie heeft een keuze **Limiet**: **Limiet van de host**, **Eigen limiet** (eigen snelheid, burst en de rest) of **Geen limiet**. Zet eerst de limiet van de host aan om die van een locatie in te stellen. Bij **Eigen limiet** staat **Overtollige verzoeken** onder **Meer opties**.
 
 CrowdSec kan clients bannen die een limiet steeds raken (scenario nginx-req-limit-exceeded): voeg het nginx-foutlogboek toe aan de acquisition. Meer in de wiki: Host options en CrowdSec.

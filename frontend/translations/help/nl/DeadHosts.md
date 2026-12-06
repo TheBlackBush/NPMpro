@@ -27,12 +27,14 @@ Er verandert niets bij de provider zolang geen naam is aangevinkt.
 
 ### Limiet
 
-Op het tabblad **Geavanceerd**. **Verzoeken per client-IP beperken** geeft elk client-IP een eigen limiet, en verzoeken daarboven krijgen een fout. Staat uit tot u het aanzet.
+Op het tabblad **Geavanceerd**. De kaart **Limiet** start gesloten en toont een samenvatting: **Uit**, of **Aan** met de snelheid en burst, de status en **proefrun**. De schakelaar in de titel zet de limiet aan (elk client-IP krijgt een eigen limiet, en verzoeken daarboven krijgen een fout) en opent de kaart. Staat uit tot u het aanzet.
 
 - **Snelheid** en **Burst**: hoeveel verzoeken per seconde of per minuut één client mag sturen en hoeveel extra verzoeken in één keer. **Voorinstelling** vult gangbare waarden in.
 - **Overtollige verzoeken**: **Direct afhandelen**, **Alles vertragen** (remt elk verzoek boven de snelheid af tot de snelheid) of **Vertraging na** (de eerste N verzoeken boven de snelheid worden meteen afgehandeld en de latere vertraagd; N is het vertragingsgetal, van 1 tot de burst min 1). Verzoeken voorbij de burst worden geweigerd.
 - **Status**: geweigerde verzoeken krijgen 429 Too Many Requests of 503 Service Unavailable.
 - **Uitzonderingen** worden nooit beperkt; privéadressen alleen als u **Ook privéadressen beperken** aanvinkt.
 - **Alleen tellen en loggen** telt en logt maar weigert niets, en leidt nooit tot een CrowdSec-ban.
+
+**Overtollige verzoeken**, **Status**, **Alleen tellen en loggen**, **Uitzonderingen** en **Ook privéadressen beperken** staan onder **Meer opties**.
 
 Stel achter een andere proxy eerst **Vertrouwde proxy-IP's** in (Instellingen, Netwerk), anders delen alle bezoekers het adres van de proxy. Meer in de wiki: Host options en CrowdSec.

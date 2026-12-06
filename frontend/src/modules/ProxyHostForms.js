@@ -321,14 +321,14 @@ export const PROXY_HOST_TABS = Object.freeze([
 			"npmproAccessListIds",
 		],
 	},
-	DNS_TAB,
-	{ id: "locations", labelId: "column.custom-locations", fields: ["locations"] },
 	{ id: "tls", labelId: "column.ssl", fields: TLS_TAB_FIELDS },
+	{ id: "locations", labelId: "column.custom-locations", fields: ["locations"] },
 	{
 		id: "pages",
 		labelId: "landing-pages.tab",
 		fields: ["npmproMaintenance", ...PLACE_FIELDS.proxyHost.flatMap(({ name }) => [name, htmlName(name)])],
 	},
+	DNS_TAB,
 	advancedTab(...RATE_LIMIT_FIELDS, "advancedConfig", "npmproLocationConfig"),
 ]);
 

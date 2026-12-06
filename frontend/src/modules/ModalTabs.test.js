@@ -50,3 +50,22 @@ it("names the first error in field order and its tab, also when it sits in a lat
 	assert.deepEqual(firstErrorOf({ forwardHost: error() }, order), { path: "forwardHost", tabId: null });
 	assert.equal(firstErrorOf({}, order, tabs), null);
 });
+
+it("takes the first error of the earliest tab, then in field order, whatever the form order", () => {
+	// a form whose field order puts the Advanced field before the TLS ones
+	const order = ["domainNames", "advancedConfig", "certificateId", "npmproDnsProvider", "forwardHost"];
+	assert.deepEqual(firstErrorOf({ advancedConfig: error(), npmproDnsProvider: error() }, order, tabs), {
+		path: "npmproDnsProvider",
+		tabId: "tls",
+	});
+	// within one tab the field order decides
+	assert.deepEqual(firstErrorOf({ forwardHost: error(), domainNames: error() }, order, tabs), {
+		path: "domainNames",
+		tabId: "details",
+	});
+	// a message above the tabs still comes after every tab
+	assert.deepEqual(firstErrorOf({ accessRules: error(), advancedConfig: error() }, order, tabs), {
+		path: "advancedConfig",
+		tabId: "advanced",
+	});
+});

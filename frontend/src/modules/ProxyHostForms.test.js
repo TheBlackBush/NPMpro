@@ -292,10 +292,10 @@ it("puts every field of the proxy host window on exactly one tab, the location r
 		PROXY_HOST_TABS.map((tab) => [tab.id, tab.labelId, Boolean(tab.end)]),
 		[
 			["details", "column.details", false],
-			["dns", "host-dns.tab", false],
-			["locations", "column.custom-locations", false],
 			["tls", "column.ssl", false],
+			["locations", "column.custom-locations", false],
 			["pages", "landing-pages.tab", false],
+			["dns", "host-dns.tab", false],
 			["advanced", "domains.advanced", false],
 		],
 	);
@@ -304,7 +304,7 @@ it("puts every field of the proxy host window on exactly one tab, the location r
 	assert.equal(tabOfPath(PROXY_HOST_TABS, "npmproDnsRecords[0].reachConfirmed"), "dns");
 	assert.deepEqual(
 		PROXY_HOST_TABS.slice(0, 3).map((tab) => tab.id),
-		["details", "dns", "locations"],
+		["details", "tls", "locations"],
 	);
 	assert.equal(tabOfPath(PROXY_HOST_TABS, "npmproMtlsBypassAuthRequest"), "tls");
 	assert.equal(tabOfPath(PROXY_HOST_TABS, "npmproDirectory"), "details");
@@ -312,10 +312,10 @@ it("puts every field of the proxy host window on exactly one tab, the location r
 	assert.equal(tabOfPath(PROXY_HOST_TABS, "npmproLocationConfig"), "advanced");
 });
 
-it("the Pages tab sits between TLS and Advanced and holds the page fields", () => {
+it("the Pages tab sits between Locations and DNS and holds the page fields", () => {
 	assert.deepEqual(
 		PROXY_HOST_TABS.map(({ id }) => id),
-		["details", "dns", "locations", "tls", "pages", "advanced"],
+		["details", "tls", "locations", "pages", "dns", "advanced"],
 	);
 	assert.deepEqual(PROXY_HOST_TABS.find(({ id }) => id === "pages").fields, [
 		"npmproMaintenance",

@@ -30,12 +30,14 @@ Beim Anbieter ändert sich nichts, solange kein Name angehakt ist.
 
 ### Ratenbegrenzung
 
-Auf dem Tab **Erweitert**. **Anfragen pro Client-IP begrenzen** gibt jeder Client-IP ein eigenes Limit, und Anfragen darüber erhalten einen Fehler. Es ist aus, bis Sie es einschalten.
+Auf dem Tab **Erweitert**. Die Karte **Ratenbegrenzung** startet geschlossen und zeigt eine Zusammenfassung: **Aus** oder **Ein** mit Rate und Burst, dem Status und **Testlauf**. Der Schalter in ihrem Titel schaltet das Limit ein (jede Client-IP bekommt ein eigenes Limit, und Anfragen darüber erhalten einen Fehler) und öffnet die Karte. Es ist aus, bis Sie es einschalten.
 
 - **Rate** und **Burst**: wie viele Anfragen pro Sekunde oder pro Minute ein Client senden darf und wie viele zusätzliche Anfragen darüber er auf einmal senden darf. **Voreinstellung** setzt gängige Werte.
 - **Überschüssige Anfragen**: **Sofort bedienen**, **Alle verzögern** (bremst jede Anfrage über der Rate auf die Rate) oder **Verzögerung nach** (die ersten N Anfragen über der Rate werden sofort bedient, die späteren gebremst; N ist die Verzögerungszahl, von 1 bis zum Burst minus 1). Anfragen über den Burst hinaus werden abgewiesen.
 - **Status**: abgewiesene Anfragen erhalten 429 Too Many Requests oder 503 Service Unavailable.
 - **Ausnahmen** werden nie begrenzt; private Adressen werden nur begrenzt, wenn Sie **Auch private Adressen begrenzen** ankreuzen.
 - **Nur zählen und protokollieren** zählt und protokolliert, weist aber nichts ab und führt nie zu einer CrowdSec-Sperre.
+
+**Überschüssige Anfragen**, **Status**, **Nur zählen und protokollieren**, **Ausnahmen** und **Auch private Adressen begrenzen** stehen unter **Weitere Optionen**.
 
 Hinter einem weiteren Proxy zuerst **Vertrauenswürdige Proxy-IPs** setzen (Einstellungen, Netzwerk), sonst teilen alle Besucher die Adresse des Proxys. Mehr im Wiki: Host options und CrowdSec.
