@@ -17,6 +17,8 @@ const REFUSAL_ENV =
 	"The instance key (SECRET_KEY) cannot open the saved secrets. Put back the right key, or run secret-key.js forget to clear the secrets this key cannot open";
 const MISSING =
 	/^The instance key file .*secret\.key is missing and saved secrets exist\. Put back the key file, or run secret-key\.js forget to clear the saved secrets$/u;
+const MISSING_NOTHING_SAVED =
+	/^The instance key file .*secret\.key is missing\. No saved secret needs it, but the check file .*secret-key\.check shows a key was in use: put back the key file, or run secret-key\.js forget to make a new key$/u;
 const FINISHED_ENV =
 	"The instance key (SECRET_KEY) cannot open the saved secrets: a key rotation finished. Set the SECRET_KEY variable to the new key and recreate the container";
 
@@ -128,8 +130,16 @@ describe("instance key start-up check", () => {
 		assert.ok(!exists("secret.key"));
 	});
 
-	it("no key but a check file: the missing-key message, no key is created", async () => {
+	it("no key but a check file, nothing saved: the message says no saved secret needs it and names forget", async () => {
 		write("secret-key.check", seal(randomBytes(32), CHECK));
+		assert.match(await messageOf(run(make())), MISSING_NOTHING_SAVED);
+		assert.ok(!exists("secret.key"));
+	});
+
+	it("no key, a check file and saved secrets (values or a sealed database.json): the missing-key message", async () => {
+		write("secret-key.check", seal(randomBytes(32), CHECK));
+		assert.match(await messageOf(run(make(), fakeWalker([seal(randomBytes(32), { a: 1 })]))), MISSING);
+		write("database.json", sealedDatabaseJson(randomBytes(32)));
 		assert.match(await messageOf(run(make())), MISSING);
 		assert.ok(!exists("secret.key"));
 	});

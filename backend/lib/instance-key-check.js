@@ -74,6 +74,9 @@ const checkInstanceKey = async ({ knex, instanceKey, walker, fs, log }) => {
 		`The instance key (${source === "SECRET_KEY" ? "SECRET_KEY" : keyFile}) cannot open the saved secrets. Put back the right key, or run secret-key.js forget to clear the secrets this key cannot open`;
 	const missing = () =>
 		`The instance key file ${keyFile} is missing and saved secrets exist. Put back the key file, or run secret-key.js forget to clear the saved secrets`;
+	// a check file shows a key was in use, but nothing sealed needs it: forget makes a new key and check file
+	const missingNothingSaved = () =>
+		`The instance key file ${keyFile} is missing. No saved secret needs it, but the check file ${checkFile} shows a key was in use: put back the key file, or run secret-key.js forget to make a new key`;
 
 	const sample = (await walker.sampleSealed(knex)).map((item) => (typeof item === "string" ? item : item.value));
 	const sampleOpens = (candidate) =>
@@ -141,13 +144,13 @@ const checkInstanceKey = async ({ knex, instanceKey, walker, fs, log }) => {
 	}
 
 	let key = currentKey();
+	const sealedDatabase = sealedPasswordOf(fs, databaseFile);
 	if (fs.existsSync(checkFile)) {
-		if (key === null) fail(missing());
+		if (key === null) fail(sample.length > 0 || sealedDatabase !== null ? missing() : missingNothingSaved());
 		if (!opensCheck(fs, checkFile, key)) fail(refusal());
 		return;
 	}
 
-	const sealedDatabase = sealedPasswordOf(fs, databaseFile);
 	if (key === null) {
 		if (sample.length > 0 || sealedDatabase !== null) fail(missing());
 		key = instanceKey.forEncrypt();
