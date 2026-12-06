@@ -6,6 +6,7 @@ Notes for installs that update to a newer NPMpro, and the variables that are not
 
 For installs that update to this version:
 
+- **Instance key:** the instance key `/data/npmpro/dns-credentials.key` is renamed to `secret.key` at the first start; a copy of /data with the old name still works. Start-up now refuses a key that cannot open the saved secrets instead of creating a new one: see [Troubleshooting](Troubleshooting#the-instance-key-is-refused). Optional: move the key to `SECRET_KEY_FILE`.
 - **API tokens:** tokens can no longer save Settings, CrowdSec or Settings, GeoIP, run the CrowdSec connection test, change the ACME server, the Dynamic DNS IP services and resolver or the nginx resolver addresses, create or export a backup with secrets or set a backup schedule passphrase (backups without secrets stay open), or restore or merge the CrowdSec and Monitoring parts of a backup: use a signed-in session. Token reads of settings and of the audit log return null for email addresses, names and account ids (listed in token_hidden). The Database page and API no longer show the database user.
 - **Connection limit for streams:** stream configs are rewritten once at the first start (template version 31). Every stream starts with the limit off.
 - **Rate limiting per host:** host configs are rewritten once at the first start (template version 30). Every host starts with the limit off.

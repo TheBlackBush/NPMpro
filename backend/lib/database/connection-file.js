@@ -30,6 +30,9 @@ class ConnectionFileError extends Error {
 	name = this.constructor.name;
 }
 
+// the password could not be opened: a key problem, not a damaged file
+class ConnectionKeyError extends ConnectionFileError {}
+
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const fail = (reason) => {
 	throw new ConnectionFileError(reason);
@@ -118,7 +121,7 @@ const parseConnectionFile = (raw, { unseal, dataDir = DATA_DIR }) => {
 	try {
 		password = unseal(value.password);
 	} catch (error) {
-		fail(`the password cannot be unsealed (${error.message})`);
+		throw new ConnectionKeyError(`the password cannot be unsealed (${error.message})`, { cause: error });
 	}
 	if (typeof password !== "string") fail("the password cannot be unsealed");
 	const { host, port, user, name } = value;
@@ -216,20 +219,37 @@ const envConnection = (env) => {
 	return null;
 };
 
-/** Which database to use: complete DB_MYSQL_* or DB_POSTGRES_* env vars, then database.json, then the default SQLite */
-const chooseDatabase = ({ env, file = DATABASE_FILE, dataDir = DATA_DIR, exists, read, unseal }) => {
+/**
+ * Which database to use: complete DB_MYSQL_* or DB_POSTGRES_* env vars, then database.json (or, when it does not open
+ * with any key, database.json.next of an interrupted key rotation), then the default SQLite.
+ *
+ * @param   {Object}    options
+ * @param   {Function}  [options.refusal]  () => the text for a password no key opens; without it the file text is used
+ * @returns {Object}
+ */
+const chooseDatabase = ({ env, file = DATABASE_FILE, dataDir = DATA_DIR, exists, read, unseal, refusal }) => {
 	const fromEnv = envConnection(env);
 	if (fromEnv) return { source: "env", connection: fromEnv, moved_at: null, moved_from: null };
 	if (exists(file)) {
-		try {
-			const { moved_at, moved_from, ...connection } = parseConnectionFile(read(file), { unseal, dataDir });
-			return { source: "file", connection, moved_at, moved_from };
-		} catch (error) {
-			throw new ConnectionFileError(
-				`Could not use ${file}: ${error.message}. Delete or rename it and restart NPMpro to start on the default SQLite database ${path.join(dataDir, "database.sqlite")}.`,
-				{ cause: error },
-			);
+		const next = `${file}.next`;
+		const files = exists(next) ? [file, next] : [file];
+		let first = null;
+		for (const candidate of files) {
+			try {
+				const { moved_at, moved_from, ...connection } = parseConnectionFile(read(candidate), {
+					unseal,
+					dataDir,
+				});
+				return { source: "file", connection, moved_at, moved_from };
+			} catch (error) {
+				first ??= error;
+			}
 		}
+		if (first instanceof ConnectionKeyError && refusal) throw new ConnectionFileError(refusal(), { cause: first });
+		throw new ConnectionFileError(
+			`Could not use ${file}: ${first.message}. Delete or rename it and restart NPMpro to start on the default SQLite database ${path.join(dataDir, "database.sqlite")}.`,
+			{ cause: first },
+		);
 	}
 	return {
 		source: "default",
@@ -243,7 +263,20 @@ const chooseDatabase = ({ env, file = DATABASE_FILE, dataDir = DATA_DIR, exists,
 const publicConnection = ({ password: _password, user, ...rest }) =>
 	rest.engine === "sqlite" ? rest : { ...rest, user_set: Boolean(user) };
 const sealWith = (box) => (password) => box.encrypt({ password });
-const unsealWith = (box) => (sealed) => box.decrypt(sealed).password;
+// boxes: the boxes of the candidate keys (current first), or a function that returns them when the first password needs
+// one; the first box that opens the text wins, else the first error is thrown
+const unsealWith = (boxes) => (sealed) => {
+	const list = typeof boxes === "function" ? boxes() : boxes;
+	let first = null;
+	for (const box of Array.isArray(list) ? list : [list]) {
+		try {
+			return box.decrypt(sealed).password;
+		} catch (error) {
+			first ??= error;
+		}
+	}
+	throw first;
+};
 
 export {
 	ConnectionFileError,

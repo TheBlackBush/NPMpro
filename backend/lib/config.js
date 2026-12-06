@@ -3,9 +3,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { global as logger } from "../logger.js";
 import { chooseDatabase, DATABASE_FILE, unsealWith } from "./database/connection-file.js";
 import { failingKnexConfig, knexConfigOf } from "./database/knex-config.js";
+import { defaultInstanceKey } from "./instance-key.js";
 import { rooted } from "./paths.js";
 import { createRetryLog, knexLogOf } from "./retry-log.js";
-import { defaultSecretBox } from "./secret-box.js";
+import { createSecretBox } from "./secret-box.js";
 
 // the startup retry (index.js) and knex's connection warnings share it: one full line per error, then short ones
 const startupRetryLog = createRetryLog({ log: logger });
@@ -24,6 +25,25 @@ const ENGINE_TEXT = { sqlite: "SQLite", mysql: "MySQL/MariaDB", postgres: "Postg
 // configure runs when the first module loads the models (before appStart): an invalid database.json must not throw
 // here. It is logged once and every query fails with the same message, so the startup retry shows it until the file
 // is deleted or renamed and NPMpro restarted. There is no fallback to SQLite.
+// the boxes of the candidate keys of database.json: the current key, then the one of an interrupted rotation; resolved
+// when the first password is opened, so a SQLite file or the env vars never need a key
+const candidateBoxes = () => {
+	defaultInstanceKey.resolve();
+	return defaultInstanceKey.candidates().map((key) => createSecretBox({ forEncrypt: () => key, current: () => key }));
+};
+
+const keyRefusal = () => {
+	const { source } = defaultInstanceKey.resolve();
+	if (source === "none") {
+		return `The instance key file ${defaultInstanceKey.keyFile} is missing and saved secrets exist. Put back the key file, or run secret-key.js forget to clear the saved secrets`;
+	}
+	const name = source === "SECRET_KEY" ? "SECRET_KEY" : defaultInstanceKey.keyFile;
+	return `The instance key (${name}) cannot open the saved secrets. Put back the right key, or run secret-key.js forget to clear the secrets this key cannot open`;
+};
+
+// database.json is read once per process (the first call caches it in instance): a key file put back for a sealed
+// password, or a changed database.json, takes effect only after the backend restarts (the container restart the docs
+// name), not on the startup retry
 const configure = () => {
 	let chosen;
 	try {
@@ -31,7 +51,8 @@ const configure = () => {
 			env: process.env,
 			exists: existsSync,
 			read: (file) => readFileSync(file, "utf8"),
-			unseal: unsealWith(defaultSecretBox),
+			unseal: unsealWith(candidateBoxes),
+			refusal: keyRefusal,
 		});
 	} catch (error) {
 		logger.error(error.message);

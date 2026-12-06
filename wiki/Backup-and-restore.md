@@ -24,7 +24,7 @@ A backup from an older version that holds `crowdsec.conf` restores into the Crow
 
 The page files under `/data/public/pages/` are written again from the database after a restore. A hand-edited `ban.html` or `captcha.html` in an older backup becomes the custom ban or captcha page on a full restore of the CrowdSec files; a merge restore does not import it (nor the page settings of an older backup's `crowdsec.conf`). See [Landing pages](Landing-pages).
 
-A backup never holds traffic statistics (they are not backed up at all), logs, the audit log, sessions, the GeoIP database files (NPMpro downloads them again), the database file `npmpro/database.sqlite` itself, the key files `npmpro/keys-ec.json` and `npmpro/dns-credentials.key`, or other backups (`/data/backups`). Host configs and access list password files are not in it either: NPMpro writes them again after a restore.
+A backup never holds traffic statistics (they are not backed up at all), logs, the audit log, sessions, the GeoIP database files (NPMpro downloads them again), the database file `npmpro/database.sqlite` itself, the key files `npmpro/keys-ec.json` and `npmpro/secret.key` (and the retired keys in `npmpro/retired-keys`), or other backups (`/data/backups`). Host configs and access list password files are not in it either: NPMpro writes them again after a restore.
 
 ## Creating a backup
 
@@ -38,9 +38,17 @@ With **Include secrets** off the file is not encrypted and leaves the secrets ou
 
 The list shows the backups in `/data/backups` with their contents. Use the menu of a row to download, restore or delete a backup, and **Upload backup** to add a file from your computer (up to 2 GiB).
 
-Backups marked **Automatic** are made by NPMpro before every restore, merge, page import and [database move](Database) and are kept in `/data/backups/auto` (the newest 5, and apart from them the newest 5 made before page imports). They are encrypted with this instance's key, need no passphrase and can only be restored on this instance.
+Backups marked **Automatic** are made by NPMpro before every restore, merge, page import and [database move](Database) and are kept in `/data/backups/auto` (the newest 5, and apart from them the newest 5 made before page imports). They are encrypted with this instance's key, need no passphrase and can only be restored on this instance, also after the key was rotated, see [Instance key backups and a rotation](#instance-key-backups-and-a-rotation).
 
 `/data/backups/database` holds the copies of the SQLite database that NPMpro makes before it updates the database. They are not shown in the list; see [Troubleshooting](Troubleshooting#database-backup-and-restore).
+
+## Instance key backups and a rotation
+
+Automatic backups and scheduled backups with the **Instance key** protection are sealed with this instance's key (see [The instance key](Security#the-instance-key)). A new file names its key in the header by an id (a short hash, never the key). When the key is rotated with `secret-key.js rotate`:
+
+- **A key file:** the old key is kept in `/data/npmpro/retired-keys/`. NPMpro opens a backup with the current key or with the retired key its header names, so the files made before the rotation still restore. A file without an id (made by an earlier version) is tried with the current key and then with each retired key, newest first. The list shows **Made with an earlier key** on a file made with a retired key. NPMpro removes a retired key when no stored instance backup and no `secret-key-*.json` backup in `/data/backups/database` needs it any more (it checks when it removes old automatic backups, and at start). Deleting the `secret-key-<stamp>.json` of a rotation frees its key. Keep `retired-keys` with your copies of the data folder.
+- **`SECRET_KEY`:** no old key is kept in `/data`, so the files made with the old key no longer restore on this instance. Before it rotates, `secret-key.js rotate` lists them and asks for `--yes`. The list shows **Made with a key this instance does not have** on them (an old file without a key id, made before ids existed, is still listed as current but no longer restores; `rotate` lists it too), and a restore says "This automatic backup was made with a key this instance no longer has. It can be restored only with that key." They can be restored again by an instance that has that key.
+- Passphrase backups and backups without secrets do not depend on the instance key and are not affected.
 
 ## Scheduled backups
 

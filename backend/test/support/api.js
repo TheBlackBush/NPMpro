@@ -218,6 +218,19 @@ const startApi = async ({ env = {}, files = {} } = {}) => {
 			throw new Error("startApi must run before any backend import, once per test file");
 		const { migrateUp } = await import("../../migrate.js");
 		await migrateUp();
+		// the start-up check of the instance key creates the key like a first start (nothing is sealed yet)
+		const { default: nodeFs } = await import("node:fs");
+		const { checkInstanceKey } = await import("../../lib/instance-key-check.js");
+		const { defaultInstanceKey } = await import("../../lib/instance-key.js");
+		const { default: appDb } = await import("../../db.js");
+		await checkInstanceKey({
+			knex: appDb(),
+			instanceKey: defaultInstanceKey,
+			walker: { sampleSealed: () => Promise.resolve([]), openWith: () => ({}) },
+			fs: nodeFs,
+			log: { info() {}, warn() {} },
+		});
+		defaultInstanceKey.markChecked();
 		// the GeoIP downloads read through the global dispatcher (the undici MockAgent), as the ACME reads do
 		const { setGeoipAgent } = await import("../../lib/geoip/run.js");
 		setGeoipAgent(undefined);

@@ -10,7 +10,8 @@
 		"summary",
 		"encrypted",
 		"schedule_id",
-		"instance_key"
+		"instance_key",
+		"key"
 	],
 	"properties": {
 		"name": {
@@ -91,6 +92,19 @@
 				"null"
 			],
 			"description": "Whether the file is encrypted with this instance's key (only this instance restores it); null when the header cannot be read."
+		},
+		"key": {
+			"type": [
+				"string",
+				"null"
+			],
+			"enum": [
+				"current",
+				"retired",
+				"unknown",
+				null
+			],
+			"description": "For a file encrypted with the instance key: current (made with the key in use), retired (made with a key a rotation retired, which this instance still holds) or unknown (this instance no longer has the key, the file cannot be restored); null for every other file."
 		}
 	},
 	"example": {
@@ -116,6 +130,7 @@
 		},
 		"encrypted": true,
 		"schedule_id": null,
-		"instance_key": false
+		"instance_key": false,
+		"key": null
 	}
 }

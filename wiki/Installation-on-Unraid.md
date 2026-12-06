@@ -66,6 +66,10 @@ mkdir -p /mnt/user/appdata/npmpro-secrets
 
 Then, in the advanced fields, set Secrets folder to `/mnt/user/appdata/npmpro-secrets` and `COOKIE_SECRET_FILE` to `/run/secrets/cookie_secret`, and leave `COOKIE_SECRET` empty (set the value or its `_FILE` form, never both). Keep the folder outside the Appdata folder; the files must be readable by root (created in the Unraid terminal they are owned by root with mode 600). The rules are in [Secrets from files](Configuration#secrets-from-files).
 
+## The instance key
+
+NPMpro keeps the key that seals its stored secrets in `/mnt/user/appdata/npmpro/npmpro/secret.key` (the Appdata folder of the template). The advanced fields `SECRET_KEY` and `SECRET_KEY_FILE` move it out of the Appdata folder, so a copy of the folder does not hold it. Set one of them, never both. For `SECRET_KEY_FILE` put the key in the Secrets folder as above: `(umask 077 && openssl rand -base64 32 > /mnt/user/appdata/npmpro-secrets/secret_key)` and set `SECRET_KEY_FILE` to `/run/secrets/secret_key`. Do this on a new install, or move an old one as described in [Configuration](Configuration#secret_key). To change or check the key, run `docker exec npmpro secret-key.js status` (or `rotate`) in the Unraid terminal, see [Security](Security#the-instance-key).
+
 ## Other variables
 
 The template has only the fields above. Every other variable (`ACME_EMAIL`, `TRUST_IP`, `LOGROTATE`, `GOA`, ...) is in [Configuration](Configuration); most are settings in the web UI too, and a variable you set wins over the UI and locks the field. To add one: edit the container, Add another Path, Port, Variable, Label or Device, Config Type Variable, the name as Key and the value.

@@ -8,6 +8,7 @@ below as its release notes.
 
 ### Added
 
+- **Instance key:** SECRET_KEY / SECRET_KEY_FILE keep the key out of /data; secret-key.js shows, rotates and forgets it; start-up refuses a key that cannot open the saved secrets.
 - **Hosts:** rate limiting per client IP for proxy hosts (with their custom locations), redirection hosts and 404 hosts: rate, burst, excess handling, 429 or 503, dry run, exclusions; refused requests feed the CrowdSec scenario nginx-req-limit-exceeded.
 - **Hosts:** a Rate limit card on the Advanced tab of the proxy, redirection and 404 host windows with presets, a rate limit part per custom location and a list badge.
 - **Streams:** a connection limit per client IP (TCP connections and UDP sessions) with a dry run.
@@ -96,6 +97,7 @@ below as its release notes.
 
 ### Changed
 
+- The instance key file is now /data/npmpro/secret.key (renamed at the first start).
 - **API tokens:** cannot redirect CrowdSec, GeoIP, the ACME server or resolvers, nor create or export a backup with secrets or set a schedule passphrase (nor restore or merge the CrowdSec and Monitoring parts of a backup), and read no personal values or account ids.
 - **Environment page:** shows the first-start admin email and lists COOKIE_SECRET, the MySQL TLS variables and NPMPRO_SECRET_KEY_FILE.
 - **Database:** the page and API show whether a database user is set, not its name.

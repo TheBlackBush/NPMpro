@@ -26,7 +26,7 @@ identifiants enregistrés, ce qui permet à plusieurs certificats de les partage
 
 Les secrets sont stockés chiffrés et ne sont plus jamais affichés. Lorsque vous modifiez un identifiant, laissez
 un secret vide pour conserver la valeur enregistrée. La clé utilisée pour le chiffrement est le fichier
-`/data/npmpro/dns-credentials.key` : sauvegardez-le avec la base de données, sinon
+`/data/npmpro/secret.key` (ou la variable `SECRET_KEY`) : sauvegardez-le avec la base de données, sinon
 les identifiants enregistrés ne pourront pas être lus après une restauration.
 
 Les fournisseurs sans formulaire utilisent la zone de texte INI, dans laquelle vous collez le contenu du

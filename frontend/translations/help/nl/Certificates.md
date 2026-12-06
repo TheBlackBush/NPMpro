@@ -24,7 +24,7 @@ opgeslagen inloggegevens, zodat meerdere certificaten ze kunnen delen.
 
 Geheimen worden versleuteld opgeslagen en nooit meer getoond. Laat bij het bewerken van inloggegevens
 een geheim leeg om de opgeslagen waarde te behouden. De sleutel voor de versleuteling is het bestand
-`/data/npmpro/dns-credentials.key`. Maak hiervan samen met de database een back-up, anders
+`/data/npmpro/secret.key` (of de variabele `SECRET_KEY`). Maak hiervan samen met de database een back-up, anders
 kunnen de opgeslagen inloggegevens na een herstel niet worden gelezen.
 
 Providers zonder formulier gebruiken het INI-tekstvak, waarin u de inhoud van het
