@@ -475,7 +475,7 @@
 	"database.error.schema-mismatch": "目标数据库的表与正在使用的数据库不一致。",
 	"database.error.timeout": "数据库未在 10 秒内响应。",
 	"database.error.verify": "目标数据库中的副本与正在使用的数据库不一致。",
-	"database.error.version": "数据库服务器版本过旧。NPMpro 需要 MySQL 8.0、MariaDB 10.6 或 PostgreSQL 13 及以上版本。",
+	"database.error.version": "数据库服务器版本过旧。NPMpro 需要 MySQL 8.0、MariaDB 10.6 或 PostgreSQL 15 及以上版本。",
 	"database.error.writer-running": "写入数据库的后台任务仍在运行。请稍后再尝试迁移。",
 	"database.error.writes-running": "数据库迁移前开始的更改仍在运行。请在完成后重试。",
 	"ddns-record": "动态 DNS 记录",

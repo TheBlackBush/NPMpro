@@ -475,7 +475,7 @@
 	"database.error.schema-mismatch": "The tables of the target database do not match the database in use.",
 	"database.error.timeout": "The database did not answer within 10 seconds.",
 	"database.error.verify": "The copy in the target database does not match the database in use.",
-	"database.error.version": "The database server is too old. NPMpro needs MySQL 8.0, MariaDB 10.6 or PostgreSQL 13 or newer.",
+	"database.error.version": "The database server is too old. NPMpro needs MySQL 8.0, MariaDB 10.6 or PostgreSQL 15 or newer.",
 	"database.error.writer-running": "A background task that writes to the database is still running. Try the move again later.",
 	"database.error.writes-running": "Changes that started before the database move are still running. Try again when they are done.",
 	"ddns-record": "Dynamic DNS record",

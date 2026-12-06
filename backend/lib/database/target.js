@@ -4,10 +4,12 @@ import { listTables, serverVersion } from "./engine.js";
 import { knexConfigOf } from "./knex-config.js";
 
 const PROBE_TABLE = "npmpro_move_probe";
-const FLOORS = { mysql: [8, 0], mariadb: [10, 6], postgres: [13, 0] };
+const FLOORS = { mysql: [8, 0], mariadb: [10, 6], postgres: [15, 0] };
 const FLAVOR_NAMES = { mysql: "MySQL", mariadb: "MariaDB", postgres: "PostgreSQL" };
 const MYSQL_VERSION = /^(?:5\.5\.5-)?(?<major>\d+)\.(?<minor>\d+)/u;
 const PG_VERSION = /(?<major>\d+)(?:\.(?<minor>\d+))?/u;
+const MARIADB = /mariadb/iu;
+const TIMEOUT = /timeout/iu;
 const KEYS = ["engine", "host", "port", "user", "name", "password", "ssl"];
 const SSL_KEYS = { mysql: ["enabled", "reject_unauthorized", "verify_identity"], postgres: ["enabled"] };
 
@@ -15,8 +17,7 @@ const invalid = (reason) => new errs.DatabaseMoveError("invalid-target", reason)
 
 const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
-const sslOf = (engine, ssl) => {
-	if (ssl === undefined) ssl = {};
+const sslOf = (engine, ssl = {}) => {
 	if (!isPlainObject(ssl)) throw invalid("ssl must be an object");
 	const unknown = Object.keys(ssl).find((key) => !SSL_KEYS[engine].includes(key));
 	if (unknown) throw invalid(`ssl.${unknown} is not a setting of ${engine}`);
@@ -57,7 +58,7 @@ const parseVersion = (engine, text) => {
 	// MariaDB behind a replication proxy reports "5.5.5-10.x"
 	const found = MYSQL_VERSION.exec(value)?.groups;
 	if (!found) return null;
-	const flavor = /mariadb/iu.test(value) ? "mariadb" : "mysql";
+	const flavor = MARIADB.test(value) ? "mariadb" : "mysql";
 	return { flavor, major: Number(found.major), minor: Number(found.minor), text: value };
 };
 
@@ -108,7 +109,7 @@ const timeoutError = (timeoutMs) =>
 	);
 
 const connectError = (error, timeoutMs, password) =>
-	error?.code === "timeout" || /timeout/iu.test(String(error?.message))
+	error?.code === "timeout" || TIMEOUT.test(String(error?.message))
 		? timeoutError(timeoutMs)
 		: new errs.DatabaseMoveError("connect", "Could not connect to the target database", {
 				details: scrub(error, password),

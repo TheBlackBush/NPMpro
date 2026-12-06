@@ -475,7 +475,7 @@
 	"database.error.schema-mismatch": "Le tabelle del database di destinazione non corrispondono a quelle del database in uso.",
 	"database.error.timeout": "Il database non ha risposto entro 10 secondi.",
 	"database.error.verify": "La copia nel database di destinazione non corrisponde al database in uso.",
-	"database.error.version": "Il server del database è troppo vecchio. NPMpro richiede MySQL 8.0, MariaDB 10.6 o PostgreSQL 13 o successivi.",
+	"database.error.version": "Il server del database è troppo vecchio. NPMpro richiede MySQL 8.0, MariaDB 10.6 o PostgreSQL 15 o successivi.",
 	"database.error.writer-running": "Un'attività in background che scrive nel database è ancora in esecuzione. Riprova lo spostamento più tardi.",
 	"database.error.writes-running": "Le modifiche avviate prima dello spostamento del database sono ancora in corso. Riprova quando sono terminate.",
 	"ddns-record": "Record DNS dinamico",

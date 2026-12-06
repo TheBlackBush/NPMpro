@@ -97,6 +97,7 @@ below as its release notes.
 
 ### Changed
 
+- **Database:** a database move needs PostgreSQL 15 or newer (13 and 14 are out of upstream support); CI tests PostgreSQL 19.
 - The instance key file is now /data/npmpro/secret.key (renamed at the first start).
 - **API tokens:** cannot redirect CrowdSec, GeoIP, the ACME server or resolvers, nor create or export a backup with secrets or set a schedule passphrase (nor restore or merge the CrowdSec and Monitoring parts of a backup), and read no personal values or account ids.
 - **Environment page:** shows the first-start admin email and lists COOKIE_SECRET, the MySQL TLS variables and NPMPRO_SECRET_KEY_FILE.

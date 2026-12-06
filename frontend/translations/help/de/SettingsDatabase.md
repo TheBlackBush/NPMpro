@@ -12,7 +12,7 @@ Jede Tabelle mit ihren Zeilen und ihrer Größe. Die Karte lässt sich einklappe
 
 ### In eine andere Datenbank verschieben
 
-Legen Sie zuerst auf Ihrem Server eine leere Datenbank und einen Benutzer an, der Tabellen erstellen darf; NPMpro erstellt die Datenbank nicht. Voraussetzungen: MySQL 8.0, MariaDB 10.6 oder PostgreSQL 13 oder neuer.
+Legen Sie zuerst auf Ihrem Server eine leere Datenbank und einen Benutzer an, der Tabellen erstellen darf; NPMpro erstellt die Datenbank nicht. Voraussetzungen: MySQL 8.0, MariaDB 10.6 oder PostgreSQL 15 oder neuer.
 
 1. Wählen Sie das **Datenbanksystem** und geben Sie **Host**, **Port**, **Datenbankname**, **Benutzer** und **Passwort** ein. Schalten Sie **TLS verwenden** ein, wenn der Server es braucht (bei MySQL und MariaDB können Sie außerdem **Serverzertifikat prüfen** und **Servernamen prüfen**). Ein Umzug nach SQLite braucht nichts: Er erstellt eine neue Datei in `/data/npmpro`.
 2. **Verbindung testen**. Das prüft die Version, dass die Datenbank leer ist und dass der Benutzer Tabellen erstellen kann. Es ändert nichts.

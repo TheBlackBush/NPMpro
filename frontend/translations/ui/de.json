@@ -475,7 +475,7 @@
 	"database.error.schema-mismatch": "Die Tabellen der Zieldatenbank stimmen nicht mit der verwendeten Datenbank überein.",
 	"database.error.timeout": "Die Datenbank hat nicht innerhalb von 10 Sekunden geantwortet.",
 	"database.error.verify": "Die Kopie in der Zieldatenbank stimmt nicht mit der verwendeten Datenbank überein.",
-	"database.error.version": "Der Datenbankserver ist zu alt. NPMpro benötigt MySQL 8.0, MariaDB 10.6 oder PostgreSQL 13 oder neuer.",
+	"database.error.version": "Der Datenbankserver ist zu alt. NPMpro benötigt MySQL 8.0, MariaDB 10.6 oder PostgreSQL 15 oder neuer.",
 	"database.error.writer-running": "Eine Hintergrundaufgabe schreibt noch in die Datenbank. Versuchen Sie den Umzug später erneut.",
 	"database.error.writes-running": "Änderungen, die vor dem Datenbankumzug begonnen haben, laufen noch. Versuchen Sie es erneut, wenn sie abgeschlossen sind.",
 	"ddns-record": "Dynamic-DNS-Eintrag",
