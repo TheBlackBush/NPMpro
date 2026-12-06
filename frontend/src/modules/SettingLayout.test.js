@@ -99,6 +99,18 @@ it("finds an error of one of the names, also nested and in lists", () => {
 	assert.equal(hasErrorIn(undefined, ["requestTimeout"]), false);
 });
 
+it("finds an error of a list row's field named with a dot index, as React Hook Form names it", () => {
+	// React Hook Form keeps a list's errors in an array (errorPaths: locations[1].delay), while a field inside a row
+	// is named locations.1.delay
+	const errors = { locations: [undefined, { delay: { type: "manual", message: "Bad" } }] };
+	assert.equal(hasErrorIn(errors, ["locations.1.delay"]), true);
+	assert.equal(hasErrorIn(errors, ["locations.1"]), true);
+	assert.equal(hasErrorIn(errors, ["locations[1].delay"]), true);
+	assert.equal(hasErrorIn(errors, ["locations.0.delay"]), false);
+	assert.equal(hasErrorIn(errors, ["locations.1.delayAfter"]), false);
+	assert.equal(hasErrorIn(errors, ["locations.10.delay"]), false);
+});
+
 it("opens a card on a refused save with an error inside, once per save", () => {
 	const errors = { requestTimeout: { type: "manual", message: "Too small" } };
 	const closed = { open: false, seenSubmits: 0 };

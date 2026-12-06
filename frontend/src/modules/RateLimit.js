@@ -320,3 +320,104 @@ export const locationRateLimitSummary = (row) => {
 	}
 	return { id: `rate-limit.location.summary.${row.npmproRateLimitMode === "off" ? "off" : "host"}` };
 };
+
+// the defaults of a new host, which the More options line compares with
+const DEFAULTS = rateLimitDefaults({});
+
+const OFF_BADGE = () => ({ key: "state", variant: "outline", parts: [{ id: "rate-limit.card.off" }] });
+const ON_BADGE = () => ({ key: "state", variant: "secondary", parts: [{ id: "rate-limit.card.on" }] });
+const DRY_RUN_BADGE = () => ({ key: "dry-run", variant: "outline", parts: [{ id: "rate-limit.badge.dry-run" }] });
+
+/**
+ * The badges in the title line of a host's Rate limit card: Off; or On, the rate with its burst ("10/s · burst 20"),
+ * the status and the dry run. A badge is its parts joined with " · "; a part is a text or a message id with values.
+ *
+ * @param   {Object}  values  the form values (rateLimitDefaults)
+ * @returns {{ key: string, variant: string, parts: Object[] }[]}
+ */
+export const rateLimitCardBadges = (values) => {
+	const badge = rateLimitBadge(values);
+	if (!badge) return [OFF_BADGE()];
+	return [
+		ON_BADGE(),
+		{
+			key: "rate",
+			variant: "secondary",
+			parts: [
+				{ id: badge.textId, values: badge.values },
+				{ id: "rate-limit.badge.burst", values: { burst: values.npmproRateLimitBurst } },
+			],
+		},
+		{ key: "status", variant: "outline", parts: [{ text: String(values.npmproRateLimitStatus) }] },
+		...(badge.dryRun ? [DRY_RUN_BADGE()] : []),
+	];
+};
+
+/**
+ * The badges in the title line of a stream's Connection limit card: Off; or On, the connections and the dry run
+ *
+ * @param   {Object}  values  the form values (streamRateLimitDefaults)
+ * @returns {{ key: string, variant: string, parts: Object[] }[]}
+ */
+export const streamLimitCardBadges = (values) => {
+	const badge = rateLimitBadge(values);
+	if (!badge) return [OFF_BADGE()];
+	return [
+		ON_BADGE(),
+		{ key: "connections", variant: "secondary", parts: [{ id: badge.textId, values: badge.values }] },
+		...(badge.dryRun ? [DRY_RUN_BADGE()] : []),
+	];
+};
+
+/**
+ * The excess handling in a More options summary: "serve at once", "delay after 5" or "delay all"
+ */
+export const excessSummary = (values) => {
+	if (values.npmproRateLimitExcess === "delay") {
+		return { id: "rate-limit.more.excess.delay", values: { delay: values.npmproRateLimitDelay } };
+	}
+	return {
+		id:
+			values.npmproRateLimitExcess === "delay_all"
+				? "rate-limit.more.excess.delay-all"
+				: "rate-limit.more.excess.nodelay",
+	};
+};
+
+/**
+ * The muted summary of a host card's More options line: status, excess, the number of exclusions (as saved), and
+ * "count and log only" and "private addresses too" when on
+ *
+ * @returns {{ id: string, values?: Object }[]}
+ */
+export const moreOptionsSummary = (values) => [
+	{ id: "rate-limit.more.status", values: { status: values.npmproRateLimitStatus } },
+	excessSummary(values),
+	{ id: "rate-limit.more.exclusions", values: { count: exclusionList(values.npmproRateLimitExclude).length } },
+	...(values.npmproRateLimitDryRun ? [{ id: "rate-limit.more.dry-run" }] : []),
+	...(values.npmproRateLimitPrivate ? [{ id: "rate-limit.more.private" }] : []),
+];
+
+/**
+ * Whether the excess handling is not the default (Serve at once): a location's More options opens for it
+ */
+export const excessChanged = (values) => values.npmproRateLimitExcess !== DEFAULTS.npmproRateLimitExcess;
+
+/**
+ * Whether a value under a host card's More options differs from a new host's: the line opens for it when the window
+ * opens. Exclusions count as saved (blank lines and repeats are none), the delay only through Delay after.
+ */
+export const moreOptionsChanged = (values) =>
+	excessChanged(values) ||
+	String(values.npmproRateLimitStatus) !== DEFAULTS.npmproRateLimitStatus ||
+	Boolean(values.npmproRateLimitDryRun) ||
+	exclusionList(values.npmproRateLimitExclude).length > 0 ||
+	Boolean(values.npmproRateLimitPrivate);
+
+/**
+ * Whether choosing the preset sets a More options value other than the default (the API preset's Delay after)
+ */
+export const presetOpensMoreOptions = (presetId) => {
+	const preset = PRESETS.find((item) => item.id === presetId);
+	return Boolean(preset) && preset.values.excess !== DEFAULTS.npmproRateLimitExcess;
+};

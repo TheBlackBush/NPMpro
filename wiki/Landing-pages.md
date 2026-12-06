@@ -50,7 +50,7 @@ The variables are `remote_addr`, `date_gmt`, `date_local`, `status` and `host`. 
 
 ## Per host
 
-- **Proxy host, Pages tab** (between TLS and Advanced):
+- **Proxy host, Pages tab** (between Locations and DNS):
   - **Maintenance mode** switch: every visitor of this host gets the maintenance page (503) instead of the site. The admin UI and other hosts are not affected. Let's Encrypt's checks still work.
   - **Page not found**: **Global setting**, **Not found page**, **Custom page**, or **The site's own page** (the default: the site's own 404 stays).
   - **Upstream error**: **Global setting** (the default), **Site unavailable page**, **Custom page**, or **The upstream's own error**.

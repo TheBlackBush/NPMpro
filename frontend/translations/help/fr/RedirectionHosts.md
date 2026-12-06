@@ -47,12 +47,14 @@ Configuration nginx personnalisée ajoutée dans le bloc server de l'hôte. Seul
 
 ### Limite de débit
 
-Dans l'onglet **Avancé**. **Limiter les requêtes par IP cliente** donne à chaque IP cliente sa propre limite, et les requêtes au-delà reçoivent une erreur. Elle est désactivée tant que vous ne l'activez pas.
+Dans l'onglet **Avancé**. La carte **Limite de débit** démarre fermée et affiche un résumé : **Désactivé**, ou **Activé** avec le débit et la rafale, le statut et **simulation**. L'interrupteur de son titre active la limite (chaque IP cliente a sa propre limite, et les requêtes au-delà reçoivent une erreur) et ouvre la carte. Elle est désactivée tant que vous ne l'activez pas.
 
 - **Débit** et **Rafale** : combien de requêtes par seconde ou par minute un client peut envoyer, et combien de requêtes en plus il peut envoyer d'un coup. **Préréglage** renseigne des valeurs courantes.
 - **Requêtes en excès** : **Servir tout de suite**, **Tout retarder** (ralentit chaque requête au-dessus du débit jusqu'au débit) ou **Délai après** (les N premières requêtes au-dessus du débit sont servies tout de suite, les suivantes ralenties ; N est le nombre du délai, de 1 à la rafale moins 1). Les requêtes au-delà de la rafale sont refusées.
 - **Statut** : les requêtes refusées reçoivent 429 Too Many Requests ou 503 Service Unavailable.
 - Les **Exclusions** ne sont jamais limitées ; les adresses privées ne le sont que si vous cochez **Limiter aussi les adresses privées**.
 - **Compter et journaliser seulement** compte et journalise mais ne refuse rien, et ne mène jamais à un bannissement CrowdSec.
+
+**Requêtes en excès**, **Statut**, **Compter et journaliser seulement**, **Exclusions** et **Limiter aussi les adresses privées** se trouvent sous **Plus d'options**.
 
 Derrière un autre proxy, définissez d'abord les **IP de proxy de confiance** (Paramètres, Réseau), sinon tous les visiteurs partagent l'adresse du proxy. Plus dans le wiki : Host options et CrowdSec.

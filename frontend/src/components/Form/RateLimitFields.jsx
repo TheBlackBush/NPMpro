@@ -1,27 +1,37 @@
 import { ChevronDown, ChevronRight, Info } from "lucide-react";
-import { useState } from "react";
 import { useFormContext, useFormState, useWatch } from "react-hook-form";
 import { AppSelect, FormSelect } from "src/components/AppSelect";
-import { TapTooltip } from "src/components/TapTooltip";
+import { Badge } from "src/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "src/components/ui/collapsible";
 import { Input } from "src/components/ui/input";
 import { useCrowdsecSettings, useRuntimeSettings } from "src/hooks";
 import { intl, T } from "src/locale";
 import {
 	EXCESS_MODES,
+	excessChanged,
+	excessSummary,
 	LOCATION_MODES,
 	locationRateLimitSummary,
+	moreOptionsChanged,
+	moreOptionsSummary,
 	PRESETS,
 	presetFields,
 	presetOf,
+	presetOpensMoreOptions,
+	RATE_LIMIT_FIELDS,
+	rateLimitCardBadges,
 	STATUSES,
+	STREAM_RATE_LIMIT_FIELDS,
+	streamLimitCardBadges,
 	UNITS,
 } from "src/modules/RateLimit";
-import { hasErrorIn, openOnRefusedSave, settingsCardClass } from "src/modules/SettingLayout";
+import { hasErrorIn } from "src/modules/SettingLayout";
+import { CollapsibleCard, MoreOptions } from "./CollapsibleCard";
 import { SelectField, TextField } from "./FormField";
 import { useFieldError, useReadOnly } from "./HookForm";
 import { SettingLine, SettingLineNote } from "./SettingLine";
-import { SwitchField } from "./SwitchField";
+import { SwitchField, SwitchInput } from "./SwitchField";
+import { useOpenOnRefusedSave } from "./useOpenOnRefusedSave";
 
 const CROWDSEC_LINK = "https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec#rate-limiting";
 const MODE = "npmproRateLimitMode";
@@ -50,7 +60,7 @@ const options = (list) =>
 
 // the preset line: the select shows the preset that matches the values, "Custom" (not chosen by hand) otherwise; a
 // choice fills the five rate fields and stores nothing of its own
-function PresetLine({ base = "", idSuffix = "" }) {
+function PresetLine({ base = "", idSuffix = "", onChoose }) {
 	const { setValue } = useFormContext();
 	const readOnly = useReadOnly();
 	const [rate, unit, burst, excess, delay] = useWatch({ name: PRESET_NAMES.map((name) => fieldName(base, name)) });
@@ -76,6 +86,7 @@ function PresetLine({ base = "", idSuffix = "" }) {
 					onValueChange={(preset) => {
 						for (const [name, value] of Object.entries(presetFields(preset, base ? `${base}.` : "")))
 							setValue(name, value, SETTING_OPTIONS);
+						onChoose?.(preset);
 					}}
 				/>
 			}
@@ -191,74 +202,63 @@ function RateLimitNotes({ isAdmin }) {
 	);
 }
 
-// a titled card is a group named by its title (as SettingsCard)
-const groupOf = (headingId) => ({ role: "group", "aria-labelledby": headingId });
+const MORE_NAMES = [EXCESS, DELAY, "npmproRateLimitStatus", "npmproRateLimitDryRun", EXCLUDE, "npmproRateLimitPrivate"];
 
-// a titled card of lines with the title's info tooltip, shared by the rate limit and the stream connection limit
-function RateLimitCard({ headingId, titleId, infoId, children }) {
-	const card = settingsCardClass({ lines: true });
+// a summary's parts as one text: a fixed text, or a message with its values
+const summaryText = (parts) =>
+	parts.map((part) => part.text ?? intl.formatMessage({ id: part.id }, part.values)).join(" \u00b7 ");
+
+// the watched values of names as one object, for the pure summaries
+const valuesOf = (names, watched) => Object.fromEntries(names.map((name, index) => [name, watched[index]]));
+
+function CardBadges({ badges }) {
+	return badges.map((badge) => (
+		<Badge key={badge.key} variant={badge.variant}>
+			{summaryText(badge.parts)}
+		</Badge>
+	));
+}
+
+// the summaries watch the fields themselves, so typing renders only them
+function HostCardSummary() {
+	const watched = useWatch({ name: RATE_LIMIT_FIELDS });
+	return <CardBadges badges={rateLimitCardBadges(valuesOf(RATE_LIMIT_FIELDS, watched))} />;
+}
+
+function HostMoreSummary() {
+	const watched = useWatch({ name: RATE_LIMIT_FIELDS });
+	return summaryText(moreOptionsSummary(valuesOf(RATE_LIMIT_FIELDS, watched)));
+}
+
+// the On/Off switch in a card's title line, in a fieldset of its own that a View window disables (the trigger beside
+// it stays usable); turning the limit on opens the card, turning it off leaves the card as it is
+function HeaderSwitch({ labelId, onTurnOn }) {
+	const { register } = useFormContext();
+	const readOnly = useReadOnly();
 	return (
-		<div {...groupOf(headingId)} className={`${card.card} mt-3 mb-3`}>
-			<div className={card.header}>
-				<div className="flex min-w-0 flex-1 items-center gap-1.5">
-					<h3 id={headingId} className="min-w-0 text-base font-medium">
-						<T id={titleId} />
-					</h3>
-					<TapTooltip content={<T id={infoId} />}>
-						<button
-							type="button"
-							aria-labelledby={headingId}
-							className="inline-flex shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-						>
-							<Info aria-hidden="true" className="size-3.5" />
-						</button>
-					</TapTooltip>
-				</div>
-			</div>
-			<div className={card.body}>{children}</div>
-		</div>
+		<fieldset disabled={readOnly} className="flex">
+			<SwitchInput
+				id="npmproRateLimitEnabled"
+				aria-label={intl.formatMessage({ id: labelId })}
+				{...register("npmproRateLimitEnabled", {
+					onChange: (event) => {
+						if (event.target.checked) onTurnOn();
+					},
+				})}
+			/>
+		</fieldset>
 	);
 }
 
-/**
- * The rate limit card of the Advanced tab of the proxy, redirection and 404 host windows, in the Settings line design.
- * The lines of the limit show while it is on; a field with an error shows while it is off too (the schema and the
- * exclusions are checked whatever the state), so a refused save always shows the entry to fix.
- *
- * @param {Object}  props
- * @param {boolean} props.isAdmin
- * @param {boolean} [props.upstreamHint]  the proxy host window: 503 shows the host's upstream error page
- */
-export function RateLimitFields({ isAdmin, upstreamHint = false }) {
+// the lines under More options; each shows by the card's rule (shows)
+function HostMoreLines({ upstreamHint, shows }) {
 	const { register } = useFormContext();
-	const { errors } = useFormState({ name: [RATE, UNIT, BURST, EXCESS, DELAY, EXCLUDE] });
+	const readOnly = useReadOnly();
 	const [enabled, excess, status, dryRun] = useWatch({
 		name: ["npmproRateLimitEnabled", EXCESS, "npmproRateLimitStatus", "npmproRateLimitDryRun"],
 	});
-	// a line shows while the limit is on or one of its fields is refused
-	const shows = (...names) => enabled || hasErrorIn(errors, names);
 	return (
-		<RateLimitCard headingId="rate-limit-title" titleId="rate-limit.title" infoId="rate-limit.info">
-			<SwitchField
-				line
-				id="npmproRateLimitEnabled"
-				label={<T id="rate-limit.enabled" />}
-				hint={<T id="rate-limit.enabled.hint" />}
-				{...register("npmproRateLimitEnabled")}
-			/>
-			{enabled ? <PresetLine /> : null}
-			{shows(RATE, UNIT) ? <RateLine /> : null}
-			{shows(BURST) ? (
-				<TextField
-					line="inline"
-					name={BURST}
-					label={<T id="rate-limit.burst" />}
-					hint={<T id="rate-limit.burst.hint" />}
-					type="text"
-					inputMode="numeric"
-					autoComplete="off"
-				/>
-			) : null}
+		<fieldset disabled={readOnly} className="min-w-0 divide-y">
 			{shows(EXCESS, DELAY) ? <ExcessLine excess={excess} /> : null}
 			{enabled ? (
 				<SelectField
@@ -301,49 +301,128 @@ export function RateLimitFields({ isAdmin, upstreamHint = false }) {
 					{...register("npmproRateLimitPrivate")}
 				/>
 			) : null}
-			<RateLimitNotes isAdmin={isAdmin} />
-		</RateLimitCard>
+		</fieldset>
 	);
 }
 
 /**
- * The connection limit card of the Advanced tab of the stream window, in the same design. A stream sees the address
- * of the connecting peer, has no exclusions, no status and no CrowdSec scenario.
+ * The rate limit card of the Advanced tab of the proxy, redirection and 404 host windows, in the Settings line design.
+ * It is closed by default, with a summary and the On/Off switch in its title line; the basics (preset, rate, burst)
+ * come first and the rest sits under More options. The lines of the limit show while it is on; a field with an error
+ * shows while it is off too (the schema and the exclusions are checked whatever the state), and a refused save opens
+ * the card and More options as needed, so it always shows the entry to fix.
+ *
+ * @param {Object}  props
+ * @param {boolean} props.isAdmin
+ * @param {boolean} [props.upstreamHint]  the proxy host window: 503 shows the host's upstream error page
+ */
+export function RateLimitFields({ isAdmin, upstreamHint = false }) {
+	const { getValues } = useFormContext();
+	const readOnly = useReadOnly();
+	const { errors } = useFormState({ name: [RATE, UNIT, BURST, EXCESS, DELAY, EXCLUDE] });
+	const [enabled] = useWatch({ name: ["npmproRateLimitEnabled"] });
+	const [open, setOpen] = useOpenOnRefusedSave(RATE_LIMIT_FIELDS);
+	// More options opens when the window opens with a value other than the default
+	const [moreOpen, setMoreOpen] = useOpenOnRefusedSave(MORE_NAMES, () => moreOptionsChanged(getValues()));
+	// a line shows while the limit is on or one of its fields is refused
+	const shows = (...names) => enabled || hasErrorIn(errors, names);
+	return (
+		<CollapsibleCard
+			id="rate-limit-card"
+			title={<T id="rate-limit.title" />}
+			info={<T id="rate-limit.info" />}
+			summary={<HostCardSummary />}
+			actions={<HeaderSwitch labelId="rate-limit.enabled" onTurnOn={() => setOpen(true)} />}
+			open={open}
+			onOpenChange={setOpen}
+			className="mt-3 mb-3"
+		>
+			{shows(RATE, UNIT, BURST) ? (
+				<fieldset disabled={readOnly} className="min-w-0 divide-y">
+					{enabled ? (
+						<PresetLine
+							onChoose={(preset) => {
+								if (presetOpensMoreOptions(preset)) setMoreOpen(true);
+							}}
+						/>
+					) : null}
+					{shows(RATE, UNIT) ? <RateLine /> : null}
+					{shows(BURST) ? (
+						<TextField
+							line="inline"
+							name={BURST}
+							label={<T id="rate-limit.burst" />}
+							hint={<T id="rate-limit.burst.hint" />}
+							type="text"
+							inputMode="numeric"
+							autoComplete="off"
+						/>
+					) : null}
+				</fieldset>
+			) : null}
+			{shows(...MORE_NAMES) ? (
+				<MoreOptions
+					id="rate-limit-more"
+					label={<T id="rate-limit.more-options" />}
+					summary={<HostMoreSummary />}
+					open={moreOpen}
+					onOpenChange={setMoreOpen}
+				>
+					<HostMoreLines upstreamHint={upstreamHint} shows={shows} />
+				</MoreOptions>
+			) : null}
+			<RateLimitNotes isAdmin={isAdmin} />
+		</CollapsibleCard>
+	);
+}
+
+function StreamCardSummary() {
+	const watched = useWatch({ name: STREAM_RATE_LIMIT_FIELDS });
+	return <CardBadges badges={streamLimitCardBadges(valuesOf(STREAM_RATE_LIMIT_FIELDS, watched))} />;
+}
+
+/**
+ * The connection limit card of the Advanced tab of the stream window: closed with a summary and the On/Off switch in
+ * its title line, like the host card, and no More options (a stream has only the connection count and the dry run). A
+ * stream sees the address of the connecting peer, has no exclusions, no status and no CrowdSec scenario.
  */
 export function StreamRateLimitFields() {
 	const { register } = useFormContext();
+	const readOnly = useReadOnly();
 	const { errors } = useFormState({ name: [CONNECTIONS] });
 	const [enabled] = useWatch({ name: ["npmproRateLimitEnabled"] });
+	const [open, setOpen] = useOpenOnRefusedSave(STREAM_RATE_LIMIT_FIELDS);
 	return (
-		<RateLimitCard
-			headingId="rate-limit-stream-title"
-			titleId="rate-limit.stream.title"
-			infoId="rate-limit.stream.info"
+		<CollapsibleCard
+			id="rate-limit-stream-card"
+			title={<T id="rate-limit.stream.title" />}
+			info={<T id="rate-limit.stream.info" />}
+			summary={<StreamCardSummary />}
+			actions={<HeaderSwitch labelId="rate-limit.stream.enabled" onTurnOn={() => setOpen(true)} />}
+			open={open}
+			onOpenChange={setOpen}
+			className="mt-3 mb-3"
 		>
-			<SwitchField
-				line
-				id="npmproRateLimitEnabled"
-				label={<T id="rate-limit.stream.enabled" />}
-				{...register("npmproRateLimitEnabled")}
-			/>
 			{enabled || hasErrorIn(errors, [CONNECTIONS]) ? (
-				<TextField
-					line="inline"
-					name={CONNECTIONS}
-					label={<T id="rate-limit.stream.connections" />}
-					hint={<T id="rate-limit.stream.connections.hint" />}
-					type="text"
-					inputMode="numeric"
-					autoComplete="off"
-				/>
-			) : null}
-			{enabled ? (
-				<SwitchField
-					line
-					id="npmproRateLimitDryRun"
-					label={<T id="rate-limit.dry-run" />}
-					{...register("npmproRateLimitDryRun")}
-				/>
+				<fieldset disabled={readOnly} className="min-w-0 divide-y">
+					<TextField
+						line="inline"
+						name={CONNECTIONS}
+						label={<T id="rate-limit.stream.connections" />}
+						hint={<T id="rate-limit.stream.connections.hint" />}
+						type="text"
+						inputMode="numeric"
+						autoComplete="off"
+					/>
+					{enabled ? (
+						<SwitchField
+							line
+							id="npmproRateLimitDryRun"
+							label={<T id="rate-limit.dry-run" />}
+							{...register("npmproRateLimitDryRun")}
+						/>
+					) : null}
+				</fieldset>
 			) : null}
 			<SettingLineNote icon={Info}>
 				<T id="rate-limit.stream.peer-address" />
@@ -353,7 +432,7 @@ export function StreamRateLimitFields() {
 					<T id="rate-limit.stream.no-crowdsec" />
 				</SettingLineNote>
 			) : null}
-		</RateLimitCard>
+		</CollapsibleCard>
 	);
 }
 
@@ -361,11 +440,13 @@ export function StreamRateLimitFields() {
 const locationNames = (base) => [MODE, ...PRESET_NAMES].map((name) => fieldName(base, name));
 
 /**
- * The rate limit part of one custom location row of the proxy host window: a collapsible part (closed; a refused save
- * with an error in it opens it) whose trigger shows the summary. Inside: the mode select and, for an own limit, the
- * preset, rate with unit, burst, excess and delay lines of the host card. While the host limit is off the select is
- * disabled and a note says why; the own values stay shown and editable (their ranges are still checked). The trigger
- * is the caller's to place outside the row's disabled fieldset, so a View window can open it; the fields inside are
+ * The rate limit part of one custom location row of the proxy host window: a collapsible part (closed, its lines
+ * mounted and hidden; a refused save with an error in it opens it) whose trigger shows the summary. Inside: the mode
+ * select and, for an own limit, the preset, rate with unit and burst lines of the host card, with Excess and Delay
+ * under More options (it opens at load or on the API preset with an excess other than Serve at once, and on a refused
+ * Excess or Delay). While the host limit is off the select is disabled and a note says why; the own values stay shown
+ * and editable (their ranges are still checked). The trigger is the caller's to place outside the row's disabled
+ * fieldset, so a View window can open it; the More options trigger sits outside it too, and the fields inside are
  * disabled there.
  *
  * @param {Object} props
@@ -373,14 +454,17 @@ const locationNames = (base) => [MODE, ...PRESET_NAMES].map((name) => fieldName(
  * @param {string} props.idSuffix  the row key the ids of the row's fields end with
  */
 export function LocationRateLimitPart({ base, idSuffix }) {
+	const { getValues } = useFormContext();
 	const readOnly = useReadOnly();
-	const [mode, rate, unit, excess, hostEnabled] = useWatch({
-		name: [MODE, RATE, UNIT, EXCESS].map((name) => fieldName(base, name)).concat("npmproRateLimitEnabled"),
+	const [mode, rate, unit, excess, delay, hostEnabled] = useWatch({
+		name: [MODE, RATE, UNIT, EXCESS, DELAY].map((name) => fieldName(base, name)).concat("npmproRateLimitEnabled"),
 	});
-	const { errors, submitCount } = useFormState({ name: locationNames(base) });
-	const [state, setState] = useState(() => ({ open: false, seenSubmits: submitCount }));
-	const next = openOnRefusedSave(state, { submitCount, errors, names: locationNames(base) });
-	if (next !== state) setState(next);
+	const [open, setOpen] = useOpenOnRefusedSave(locationNames(base));
+	// More options opens when the window opens with an excess other than Serve at once
+	const [moreOpen, setMoreOpen] = useOpenOnRefusedSave(
+		[EXCESS, DELAY].map((name) => fieldName(base, name)),
+		() => excessChanged(getValues(base)),
+	);
 	const summary = locationRateLimitSummary({
 		npmproRateLimitMode: mode,
 		npmproRateLimitRate: rate,
@@ -388,17 +472,13 @@ export function LocationRateLimitPart({ base, idSuffix }) {
 	});
 	const panelId = `rate-limit-panel-${idSuffix}`;
 	return (
-		<Collapsible
-			open={next.open}
-			onOpenChange={(open) => setState({ ...next, open })}
-			className="rounded-lg border bg-card"
-		>
+		<Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border bg-card">
 			<CollapsibleTrigger
 				type="button"
 				aria-controls={panelId}
 				className="flex w-full items-center gap-2 rounded-lg p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 			>
-				{next.open ? (
+				{open ? (
 					<ChevronDown className="size-4 shrink-0" aria-hidden="true" />
 				) : (
 					<ChevronRight className="size-4 shrink-0" aria-hidden="true" />
@@ -410,43 +490,70 @@ export function LocationRateLimitPart({ base, idSuffix }) {
 					{intl.formatMessage({ id: summary.id }, summary.values)}
 				</span>
 			</CollapsibleTrigger>
-			<CollapsibleContent id={panelId} className="border-t">
-				<fieldset disabled={readOnly} className="min-w-0">
-					<div className="divide-y">
-						<SelectField
-							line="inline"
-							id={fieldId(idSuffix, MODE)}
-							name={fieldName(base, MODE)}
-							label={<T id="rate-limit.location.mode" />}
-							hint={<T id="rate-limit.location.mode.hint" />}
-							disabled={!hostEnabled}
+			{/* mounted while closed, as CollapsibleCard: a refused save focuses a field it opens, and an unmounted field
+			    would leave React Hook Form only its removed element to focus. forceMount makes Radix render it open, so
+			    hidden is set here (it wins over Radix's own) */}
+			<CollapsibleContent forceMount hidden={!open} id={panelId} className="border-t">
+				<div className="divide-y">
+					{/* the lines sit in a div of their own: as direct children of the fieldset, Chromium left the Limit line
+					    0 px high once Own limit added the lines under it (a stale layout) */}
+					<fieldset disabled={readOnly} className="min-w-0">
+						<div className="divide-y">
+							<SelectField
+								line="inline"
+								id={fieldId(idSuffix, MODE)}
+								name={fieldName(base, MODE)}
+								label={<T id="rate-limit.location.mode" />}
+								hint={<T id="rate-limit.location.mode.hint" />}
+								disabled={!hostEnabled}
+							>
+								{options(LOCATION_MODES)}
+							</SelectField>
+							{hostEnabled ? null : (
+								<SettingLineNote icon={Info}>
+									<T id="rate-limit.location.host-off" />
+								</SettingLineNote>
+							)}
+							{mode === "own" ? (
+								<>
+									<PresetLine
+										base={base}
+										idSuffix={idSuffix}
+										onChoose={(preset) => {
+											if (presetOpensMoreOptions(preset)) setMoreOpen(true);
+										}}
+									/>
+									<RateLine base={base} idSuffix={idSuffix} />
+									<TextField
+										line="inline"
+										id={fieldId(idSuffix, BURST)}
+										name={fieldName(base, BURST)}
+										label={<T id="rate-limit.burst" />}
+										hint={<T id="rate-limit.burst.hint" />}
+										type="text"
+										inputMode="numeric"
+										autoComplete="off"
+									/>
+								</>
+							) : null}
+						</div>
+					</fieldset>
+					{mode === "own" ? (
+						<MoreOptions
+							id={`rate-limit-more-${idSuffix}`}
+							label={<T id="rate-limit.more-options" />}
+							summary={summaryText([
+								excessSummary({ npmproRateLimitExcess: excess, npmproRateLimitDelay: delay }),
+							])}
+							open={moreOpen}
+							onOpenChange={setMoreOpen}
 						>
-							{options(LOCATION_MODES)}
-						</SelectField>
-						{hostEnabled ? null : (
-							<SettingLineNote icon={Info}>
-								<T id="rate-limit.location.host-off" />
-							</SettingLineNote>
-						)}
-						{mode === "own" ? (
-							<>
-								<PresetLine base={base} idSuffix={idSuffix} />
-								<RateLine base={base} idSuffix={idSuffix} />
-								<TextField
-									line="inline"
-									id={fieldId(idSuffix, BURST)}
-									name={fieldName(base, BURST)}
-									label={<T id="rate-limit.burst" />}
-									hint={<T id="rate-limit.burst.hint" />}
-									type="text"
-									inputMode="numeric"
-									autoComplete="off"
-								/>
+							<fieldset disabled={readOnly} className="min-w-0">
 								<ExcessLine excess={excess} base={base} idSuffix={idSuffix} />
-							</>
-						) : null}
-					</div>
-				</fieldset>
+							</fieldset>
+						</MoreOptions>
+					) : null}
+				</div>
 			</CollapsibleContent>
 		</Collapsible>
 	);

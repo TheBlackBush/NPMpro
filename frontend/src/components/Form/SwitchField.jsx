@@ -19,6 +19,21 @@ function textColumnWidth(row) {
 }
 
 /**
+ * The switch alone, without its label row: a card's title line names it with aria-label
+ */
+function SwitchInput(props) {
+	return (
+		<input
+			{...props}
+			className={SWITCH_INPUT}
+			type="checkbox"
+			// biome-ignore lint/a11y/useAriaPropsForRole: a checkbox input exposes its checked state itself
+			role="switch"
+		/>
+	);
+}
+
+/**
  * A settings row: text (and an optional hint) on the left, a switch on the right. The switch is described by its
  * error and its hint; the error shows under the row. Badges sit beside the label when they fit the text column, else
  * at the bottom of the text after the hint. A list of rows is a SwitchList. With line: one SettingLine with the switch
@@ -38,13 +53,9 @@ function SwitchField({ id, label, hint, badges, error, className, line = false, 
 		getRowWidth: textColumnWidth,
 	});
 	const input = (
-		<input
+		<SwitchInput
 			{...inputProps}
 			id={id}
-			className={SWITCH_INPUT}
-			type="checkbox"
-			// biome-ignore lint/a11y/useAriaPropsForRole: a checkbox input exposes its checked state itself
-			role="switch"
 			// named by the label text alone: the hint is not part of the name, it is the description
 			aria-labelledby={aria.labelId}
 			aria-invalid={aria["aria-invalid"]}
@@ -113,4 +124,4 @@ function SwitchField({ id, label, hint, badges, error, className, line = false, 
 	);
 }
 
-export { SwitchField };
+export { SwitchField, SwitchInput };

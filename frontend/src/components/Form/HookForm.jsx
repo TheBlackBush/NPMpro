@@ -3,11 +3,13 @@ import { FormProvider, get, useForm, useFormContext, useFormState } from "react-
 import { useModalFrame } from "src/components/AppModal";
 import {
 	commitPendingEntries,
+	errorPaths,
 	fieldPaths,
 	formResolver,
 	resetOptionsOf,
 	rowErrorPaths,
 	setIn,
+	withHandSetErrors,
 } from "src/modules/HookForm";
 import { firstErrorOf } from "src/modules/ModalTabs";
 
@@ -16,9 +18,13 @@ const FieldOrderContext = createContext([]);
 const ReadOnlyContext = createContext(false);
 // the ModalTabs of the form: { current: { tabs, open(id, then) } | null }, so the first error's tab opens
 const FormTabsContext = createContext(null);
-// HookForm's refused-save handler: a caller that checks the form itself (useFocusFirstError) hands it the errors, so
-// the first error is focused after the render that shows the messages and opens a collapsed card holding one
+// HookForm's refused-save handler: a caller that checks the form (a submit, useBlockedSave) hands it the errors, so the
+// first error is focused after the render that shows the messages and opens a collapsed part holding one
 const RefusedContext = createContext(null);
+// the last refused save of the form: { count, errors }, count rising with each refusal (a submit or a click on a
+// blocked Save); a collapsed part opens in the render that sees a new count (useOpenOnRefusedSave)
+const NO_REFUSAL = Object.freeze({ count: 0, errors: {} });
+const RefusalContext = createContext(NO_REFUSAL);
 // the fields holding typed text that is not a value yet: { entries: Set, setPending(name, on) } | null, and the set
 // of their names
 const PendingRegistryContext = createContext(null);
@@ -233,30 +239,58 @@ function focusFirstError(errors, order, setFocus, { tabs = null, targets = null 
 }
 
 /**
- * For a button that is blocked while a message shows: checks the whole form (handleSubmit, which saves nothing here)
- * and focuses the first error in field order. Only the fields left so far show a message, so the messages on screen
- * may not hold the first one in the page (Enter in the ACME profile with the renewal interval already refused):
- * the click handler gets the same answer as a save would. Inside a HookForm the focus moves in HookForm's layout
- * effect, after the render that shows the messages (a collapsed Settings card with the first error opens in that
- * render).
+ * For a form's blocked Save: a click is a refused save after a check of the whole form (handleSubmit, which saves
+ * nothing here). The check's errors show, merged with the errors on screen it does not make (set with setError: refused
+ * typed text, a refused upload, a server error), which stay. Only the fields left so far show a message, so the
+ * messages on screen may not hold the first one in the page (a DNS Provider not touched yet on an earlier tab); the
+ * check finds it. Inside a HookForm the refusal counts (a collapsed part with one of the errors opens,
+ * useOpenOnRefusedSave) and the first error in tab and field order is focused after that render; outside one it is
+ * focused at once. A form that only holds errors set by hand stays refused.
  *
- * @returns {Function} () => void, for onBlockedClick
+ * @returns {Function} (shown) => void, shown: the form's errors on screen (useFormState)
  */
-function useFocusFirstError() {
-	const { handleSubmit, setFocus } = useFormContext();
+function useBlockedSave() {
+	const { handleSubmit, setError, setFocus } = useFormContext();
 	const order = useFieldOrder();
 	const tabs = useFormTabs();
 	const refuse = useContext(RefusedContext);
 	const targets = useFocusTargets();
-	return () => {
+	return (shown) => {
+		const refuseWith = (checked) => {
+			const { errors, kept } = withHandSetErrors(checked, shown);
+			if (errorPaths(errors).length === 0) return;
+			// the check replaced the form's errors: the ones set by hand go back on their fields
+			for (const [path, error] of kept) setError(path, error);
+			if (refuse) refuse({ errors });
+			else focusFirstError(errors, order, setFocus, { tabs: tabs?.current, targets });
+		};
 		void handleSubmit(
-			() => undefined,
-			(errors) => {
-				if (refuse) refuse({ errors });
-				else focusFirstError(errors, order, setFocus, { tabs: tabs?.current, targets });
-			},
+			() => refuseWith({}),
+			(errors) => refuseWith(errors),
 		)();
 	};
+}
+
+/**
+ * For a button that is blocked while a message shows (the Settings save bar): a click is a refused save after a check
+ * of the whole form (useBlockedSave) with the errors on screen now
+ *
+ * @returns {Function} () => void, for onBlockedClick
+ */
+function useFocusFirstError() {
+	const { errors } = useFormState();
+	const blockedSave = useBlockedSave();
+	return () => blockedSave(errors);
+}
+
+/**
+ * The last refused save of the form around the caller (a submit or a click on its blocked Save): count rises with
+ * each one, errors are the ones it was refused with
+ *
+ * @returns {{ count: number, errors: Object }}  count 0 outside a HookForm or before a refusal
+ */
+function useRefusal() {
+	return useContext(RefusalContext);
 }
 
 /**
@@ -333,10 +367,16 @@ function HookForm({ methods, onSubmit, fieldOrder, className, readOnly = false, 
 	// a refused save focuses the first error once the page shows the messages (a list row with an error opens then).
 	// The errors are the ones handleSubmit hands to onInvalid: methods.formState is a snapshot of the root's state,
 	// which React Hook Form only updates for the keys the root read during render
-	const [refused, setRefused] = useState(null);
+	const [refused, setRefused] = useState(NO_REFUSAL);
+	const [refuse] = useState(
+		() =>
+			({ errors }) =>
+				setRefused((last) => ({ count: last.count + 1, errors })),
+	);
 	const [targets] = useState(() => new Map());
 	useLayoutEffect(() => {
-		if (refused) focusFirstError(refused.errors, order, methods.setFocus, { tabs: tabsRef.current, targets });
+		if (refused.count > 0)
+			focusFirstError(refused.errors, order, methods.setFocus, { tabs: tabsRef.current, targets });
 	}, [refused, methods, order, targets]);
 	const [pendingNames, setPendingNames] = useState(NO_PENDING);
 	const [pending] = useState(() => ({
@@ -352,60 +392,62 @@ function HookForm({ methods, onSubmit, fieldOrder, className, readOnly = false, 
 	}));
 	return (
 		<FormProvider {...methods}>
-			<RefusedContext.Provider value={setRefused}>
-				<FocusTargetsContext.Provider value={targets}>
-					<FieldOrderContext.Provider value={order}>
-						<FormTabsContext.Provider value={tabsRef}>
-							<PendingRegistryContext.Provider value={pending}>
-								<PendingNamesContext.Provider value={pendingNames}>
-									<ReadOnlyContext.Provider value={readOnly}>
-										<form
-											className={
-												frame
-													? ["flex min-h-0 flex-1 flex-col", className]
-															.filter(Boolean)
-															.join(" ")
-													: className
-											}
-											action="#"
-											noValidate
-											onSubmit={(event) => {
-												event.stopPropagation();
-												if (readOnly || submitting.current) {
-													event.preventDefault();
-													return;
+			<RefusedContext.Provider value={refuse}>
+				<RefusalContext.Provider value={refused}>
+					<FocusTargetsContext.Provider value={targets}>
+						<FieldOrderContext.Provider value={order}>
+							<FormTabsContext.Provider value={tabsRef}>
+								<PendingRegistryContext.Provider value={pending}>
+									<PendingNamesContext.Provider value={pendingNames}>
+										<ReadOnlyContext.Provider value={readOnly}>
+											<form
+												className={
+													frame
+														? ["flex min-h-0 flex-1 flex-col", className]
+																.filter(Boolean)
+																.join(" ")
+														: className
 												}
-												// typed text becomes a value first (the Save button keeps the focus in the field, so its
-												// blur never committed it); refused text stops the save with a message on its field
-												const typed = commitPendingEntries(pending.entries);
-												if (typed) {
-													event.preventDefault();
-													const error = { type: "pending", message: typed.message };
-													methods.setError(typed.name, error);
-													focusFirstError(
-														setIn({}, typed.name, error),
-														order,
-														methods.setFocus,
-														{ tabs: tabsRef.current, targets },
-													);
-													return;
-												}
-												submitting.current = true;
-												void methods
-													.handleSubmit(onSubmit, (errors) => setRefused({ errors }))(event)
-													.finally(() => {
-														submitting.current = false;
-													});
-											}}
-										>
-											{children}
-										</form>
-									</ReadOnlyContext.Provider>
-								</PendingNamesContext.Provider>
-							</PendingRegistryContext.Provider>
-						</FormTabsContext.Provider>
-					</FieldOrderContext.Provider>
-				</FocusTargetsContext.Provider>
+												action="#"
+												noValidate
+												onSubmit={(event) => {
+													event.stopPropagation();
+													if (readOnly || submitting.current) {
+														event.preventDefault();
+														return;
+													}
+													// typed text becomes a value first (the Save button keeps the focus in the field, so its
+													// blur never committed it); refused text stops the save with a message on its field
+													const typed = commitPendingEntries(pending.entries);
+													if (typed) {
+														event.preventDefault();
+														const error = { type: "pending", message: typed.message };
+														methods.setError(typed.name, error);
+														focusFirstError(
+															setIn({}, typed.name, error),
+															order,
+															methods.setFocus,
+															{ tabs: tabsRef.current, targets },
+														);
+														return;
+													}
+													submitting.current = true;
+													void methods
+														.handleSubmit(onSubmit, (errors) => refuse({ errors }))(event)
+														.finally(() => {
+															submitting.current = false;
+														});
+												}}
+											>
+												{children}
+											</form>
+										</ReadOnlyContext.Provider>
+									</PendingNamesContext.Provider>
+								</PendingRegistryContext.Provider>
+							</FormTabsContext.Provider>
+						</FieldOrderContext.Provider>
+					</FocusTargetsContext.Provider>
+				</RefusalContext.Provider>
 			</RefusedContext.Provider>
 		</FormProvider>
 	);
@@ -415,6 +457,7 @@ export {
 	focusFirstError,
 	HookForm,
 	useAppForm,
+	useBlockedSave,
 	useFieldError,
 	useFieldOrder,
 	useFocusFirstError,
@@ -426,5 +469,6 @@ export {
 	usePendingEntry,
 	useReadOnly,
 	useRecheckDependent,
+	useRefusal,
 	useResetToSaved,
 };

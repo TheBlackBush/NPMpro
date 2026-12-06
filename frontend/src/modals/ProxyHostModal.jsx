@@ -125,16 +125,13 @@ function ProxyHostFields({ isAdmin, hostId }) {
 					</FormSection>
 				</ReadOnlyFields>
 			</TabPane>
-			<TabPane id="dns" selfReadOnly>
-				<HostDnsTab type="proxy" hostId={hostId} onKeepUpdated={showDdnsRecordModal} />
-			</TabPane>
-			<TabPane id="locations" selfReadOnly>
-				<LocationsFields />
-			</TabPane>
 			<TabPane id="tls">
 				<SSLCertificateField label="ssl-certificate" allowNew />
 
 				<SSLOptionsFields forProxyHost />
+			</TabPane>
+			<TabPane id="locations" selfReadOnly>
+				<LocationsFields />
 			</TabPane>
 			<TabPane id="pages">
 				<SwitchList>
@@ -170,11 +167,12 @@ function ProxyHostFields({ isAdmin, hostId }) {
 					<T id="landing-pages.global.hint" />
 				</p>
 			</TabPane>
+			<TabPane id="dns" selfReadOnly>
+				<HostDnsTab type="proxy" hostId={hostId} onKeepUpdated={showDdnsRecordModal} />
+			</TabPane>
 			{/* the config fields are read-only in a View window themselves, so they can still be focused and scrolled */}
 			<TabPane id="advanced" selfReadOnly>
-				<ReadOnlyFields>
-					<RateLimitFields isAdmin={isAdmin} upstreamHint />
-				</ReadOnlyFields>
+				<RateLimitFields isAdmin={isAdmin} upstreamHint />
 				<NginxConfigField
 					label="nginx-config.server.label"
 					hint="proxy-host.server-config.hint"

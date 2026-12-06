@@ -4,7 +4,6 @@ import {
 	FormSection,
 	ModalTabs,
 	NginxConfigField,
-	ReadOnlyFields,
 	SelectField,
 	SSLCertificateField,
 	SSLOptionsFields,
@@ -144,9 +143,7 @@ function StreamFields() {
 			</TabPane>
 			{/* the config fields are read-only in a View window themselves, so they can still be focused and scrolled */}
 			<TabPane id="advanced" selfReadOnly>
-				<ReadOnlyFields>
-					<StreamRateLimitFields />
-				</ReadOnlyFields>
+				<StreamRateLimitFields />
 				<NginxConfigField
 					name="npmproAdvancedConfig"
 					id="npmproAdvancedConfig"

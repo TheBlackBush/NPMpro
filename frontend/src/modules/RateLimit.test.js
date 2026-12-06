@@ -2,22 +2,29 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	EXCESS_MODES,
+	excessChanged,
+	excessSummary,
 	exclusionList,
 	LOCATION_MODES,
 	locationRateLimitDefaults,
 	locationRateLimitErrors,
 	locationRateLimitPayload,
 	locationRateLimitSummary,
+	moreOptionsChanged,
+	moreOptionsSummary,
 	PRESETS,
 	presetFields,
 	presetOf,
+	presetOpensMoreOptions,
 	RATE_LIMIT_FIELDS,
 	rateLimitBadge,
+	rateLimitCardBadges,
 	rateLimitDefaults,
 	rateLimitErrors,
 	rateLimitPayload,
 	STATUSES,
 	STREAM_RATE_LIMIT_FIELDS,
+	streamLimitCardBadges,
 	streamRateLimitDefaults,
 	streamRateLimitErrors,
 	streamRateLimitPayload,
@@ -504,5 +511,138 @@ describe("stream connection limit", () => {
 			values: { connections: 25 },
 			dryRun: true,
 		});
+	});
+});
+
+const OFF_BADGE = { key: "state", variant: "outline", parts: [{ id: "rate-limit.card.off" }] };
+const ON_BADGE = { key: "state", variant: "secondary", parts: [{ id: "rate-limit.card.on" }] };
+const DRY_RUN_BADGE = { key: "dry-run", variant: "outline", parts: [{ id: "rate-limit.badge.dry-run" }] };
+
+describe("card badges", () => {
+	it("shows only Off while the limit is off", () => {
+		assert.deepEqual(rateLimitCardBadges(rateLimitDefaults({})), [OFF_BADGE]);
+		assert.deepEqual(streamLimitCardBadges(streamRateLimitDefaults({})), [OFF_BADGE]);
+	});
+
+	it("shows On, the rate with its burst, the status and the dry run while on", () => {
+		assert.deepEqual(rateLimitCardBadges(on({ npmproRateLimitDryRun: true })), [
+			ON_BADGE,
+			{
+				key: "rate",
+				variant: "secondary",
+				parts: [
+					{ id: "rate-limit.badge.per-second", values: { rate: "10", burst: "20" } },
+					{ id: "rate-limit.badge.burst", values: { burst: "20" } },
+				],
+			},
+			{ key: "status", variant: "outline", parts: [{ text: "429" }] },
+			DRY_RUN_BADGE,
+		]);
+	});
+
+	it("uses the per minute text and the 503 status, without a dry run badge", () => {
+		const badges = rateLimitCardBadges(
+			on({ npmproRateLimitUnit: "m", npmproRateLimitRate: "30", npmproRateLimitStatus: "503" }),
+		);
+		assert.equal(badges.length, 3);
+		assert.deepEqual(badges[1].parts[0], {
+			id: "rate-limit.badge.per-minute",
+			values: { rate: "30", burst: "20" },
+		});
+		assert.deepEqual(badges[2].parts, [{ text: "503" }]);
+	});
+
+	it("shows On, the connections and the dry run of a stream", () => {
+		const stream = {
+			...streamRateLimitDefaults({}),
+			npmproRateLimitEnabled: true,
+			npmproRateLimitConnections: "20",
+			npmproRateLimitDryRun: true,
+		};
+		assert.deepEqual(streamLimitCardBadges(stream), [
+			ON_BADGE,
+			{
+				key: "connections",
+				variant: "secondary",
+				parts: [{ id: "rate-limit.badge.connections", values: { connections: "20" } }],
+			},
+			DRY_RUN_BADGE,
+		]);
+		assert.deepEqual(streamLimitCardBadges({ ...stream, npmproRateLimitDryRun: false }).length, 2);
+	});
+});
+
+describe("More options", () => {
+	it("sums up the defaults as status, excess and no exclusions", () => {
+		assert.deepEqual(moreOptionsSummary(on()), [
+			{ id: "rate-limit.more.status", values: { status: "429" } },
+			{ id: "rate-limit.more.excess.nodelay" },
+			{ id: "rate-limit.more.exclusions", values: { count: 0 } },
+		]);
+	});
+
+	it("counts the exclusions as saved and adds dry run and private when on", () => {
+		const values = on({
+			npmproRateLimitExcess: "delay",
+			npmproRateLimitDelay: "5",
+			npmproRateLimitStatus: "503",
+			npmproRateLimitDryRun: true,
+			npmproRateLimitExclude: "203.0.113.7\n\n 2001:DB8::1 \n2001:db8::1",
+			npmproRateLimitPrivate: true,
+		});
+		assert.deepEqual(moreOptionsSummary(values), [
+			{ id: "rate-limit.more.status", values: { status: "503" } },
+			{ id: "rate-limit.more.excess.delay", values: { delay: "5" } },
+			{ id: "rate-limit.more.exclusions", values: { count: 2 } },
+			{ id: "rate-limit.more.dry-run" },
+			{ id: "rate-limit.more.private" },
+		]);
+	});
+
+	it("names each excess mode", () => {
+		assert.deepEqual(excessSummary({ npmproRateLimitExcess: "delay_all", npmproRateLimitDelay: "3" }), {
+			id: "rate-limit.more.excess.delay-all",
+		});
+		assert.deepEqual(excessSummary(locationRateLimitDefaults({})), { id: "rate-limit.more.excess.nodelay" });
+	});
+
+	it("is unchanged at the defaults, also with blank exclusion lines or a delay kept with Serve at once", () => {
+		assert.equal(moreOptionsChanged(rateLimitDefaults({})), false);
+		assert.equal(moreOptionsChanged(on()), false);
+		assert.equal(moreOptionsChanged(on({ npmproRateLimitExclude: "\n  \n" })), false);
+		assert.equal(moreOptionsChanged(on({ npmproRateLimitDelay: "5" })), false);
+		// a stored host: the API's numbers become form text
+		assert.equal(
+			moreOptionsChanged(rateLimitDefaults({ npmproRateLimitStatus: 429, npmproRateLimitExclude: [] })),
+			false,
+		);
+	});
+
+	it("is changed by any value other than the default", () => {
+		for (const over of [
+			{ npmproRateLimitExcess: "delay" },
+			{ npmproRateLimitExcess: "delay_all" },
+			{ npmproRateLimitStatus: "503" },
+			{ npmproRateLimitDryRun: true },
+			{ npmproRateLimitExclude: "203.0.113.7" },
+			{ npmproRateLimitPrivate: true },
+		]) {
+			assert.equal(moreOptionsChanged(on(over)), true, JSON.stringify(over));
+		}
+		// a limit that is off counts too: a saved host keeps its values while off
+		assert.equal(moreOptionsChanged(rateLimitDefaults({ npmproRateLimitPrivate: true })), true);
+	});
+
+	it("looks only at the excess of a location", () => {
+		assert.equal(excessChanged(locationRateLimitDefaults({})), false);
+		assert.equal(excessChanged(locationRateLimitDefaults({ npmproRateLimitExcess: "delay" })), true);
+	});
+
+	it("opens for a preset that sets a value other than the default (API)", () => {
+		assert.deepEqual(
+			PRESETS.filter((preset) => presetOpensMoreOptions(preset.id)).map((preset) => preset.id),
+			["api"],
+		);
+		assert.equal(presetOpensMoreOptions("custom"), false);
 	});
 });

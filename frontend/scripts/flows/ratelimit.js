@@ -29,6 +29,7 @@ const EXCLUDE_MESSAGE = '"300.0.0.1" is not an IPv4/IPv6 address or CIDR range.'
 // the CrowdSec and log file notes, which only an administrator sees
 const NOTES = /CrowdSec can ban clients|Limit lines go only to the container log/u;
 const SAVE_ONLY = { name: "Save", exact: true };
+const NEW_CERTIFICATE = /Request a new Certificate/u;
 
 // the Save of a form that holds an error is blocked (not clickable by actionability): the click is forced
 async function refusedSave(dialog) {
@@ -43,6 +44,33 @@ const choose = async (page, trigger, option) => {
 };
 const shows = (locator, text) => locator.filter({ hasText: text }).waitFor();
 
+const CARD = "#rate-limit-card-trigger";
+const MORE = "#rate-limit-more-trigger";
+const STREAM_CARD = "#rate-limit-stream-card-trigger";
+const SUMMARY = "#rate-limit-card-summary";
+const STREAM_SUMMARY = "#rate-limit-stream-card-summary";
+
+// the part a trigger opens and closes (its aria-controls)
+const panelOf = async (trigger) => trigger.page().locator(`[id="${await trigger.getAttribute("aria-controls")}"]`);
+
+// waits until a trigger is open (true) or closed (false), and until its part shows only while it is open; attached is
+// enough for the trigger: a trigger in a closed card is hidden, and so is its part then
+async function expandedTo(trigger, open) {
+	await trigger.and(trigger.page().locator(`[aria-expanded="${open}"]`)).waitFor({ state: "attached" });
+	const shown = open && (await trigger.isVisible());
+	await (await panelOf(trigger)).waitFor({ state: shown ? "visible" : "hidden" });
+}
+
+// opens or closes a part by its trigger when it is not so already
+async function setExpanded(dialog, selector, open) {
+	const trigger = dialog.locator(selector);
+	if ((await trigger.getAttribute("aria-expanded")) !== String(open)) await trigger.click();
+	await expandedTo(trigger, open);
+}
+
+// the More options trigger of a location's rate limit part (partTrigger is defined below)
+const partMore = (dialog, index) => partTrigger(dialog, index).locator("xpath=..").locator("[data-more-options]");
+
 async function newProxy(page, dialog) {
 	await page.goto("/nginx/proxy");
 	await page.getByRole("button", { name: "Add Proxy Host", exact: true }).first().click();
@@ -52,17 +80,91 @@ async function newProxy(page, dialog) {
 	await dialog.locator("input[name=forwardPort]").fill("80");
 }
 
+// 0: a message the form's own check does not make (refused typed text in Domain names) stays through a click on the
+// blocked Save, and that click focuses its field
+async function typedTextKept({ admin }) {
+	const { page } = admin;
+	const dialog = page.getByRole("dialog");
+	await newProxy(page, dialog);
+	const input = dialog.locator("#domainNames");
+	await input.fill("bad{name}.example");
+	await dialog.getByRole("button", SAVE_ONLY).click();
+	const message = dialog.locator("#domainNames-error").filter({ hasText: "Invalid domain: bad{name}.example" });
+	await message.waitFor();
+	// the focus stays in the field (leaving it would take the text): the click must keep the message there
+	await refusedSave(dialog);
+	await dialog.locator("#domainNames:focus").waitFor();
+	// the click's check settles within a frame or two
+	await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+	if (!(await message.isVisible())) throw new Error("a click on the blocked Save removed the typed text's message");
+	// Cancel, not Escape: in the field Escape may close its suggestion list first
+	await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+	await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes", exact: true }).click();
+	await windowClosed(page);
+	console.log("rate limit: a click on the blocked Save keeps the typed text's message and focuses its field");
+}
+
+// the hidden text of a tab's error badge ("1 error"), attached while the tab shows an error
+const tabErrors = (dialog, tab) =>
+	dialog.locator(`[role=tab][data-tab=${tab}] span[hidden]`).filter({ hasText: "error" });
+
+// 0b: a click on the blocked Save checks the whole form: an error not shown yet on an earlier tab (the DNS Provider
+// of a new certificate, never touched) opens that tab and takes the focus, and the message shown on a later tab stays
+async function blockedSaveChecksAll({ admin }) {
+	const { page, api } = admin;
+	const dialog = page.getByRole("dialog");
+	await newProxy(page, dialog);
+	await openTab(dialog, "tls");
+	await dialog.locator("#certificateId").click();
+	await page.getByRole("option", { name: NEW_CERTIFICATE }).click();
+	await dialog.locator("#npmproDnsChallenge").click();
+	await openTab(dialog, "advanced");
+	await dialog.locator("#npmproRateLimitEnabled").click();
+	await dialog.locator("#npmproRateLimitBurst").fill("11");
+	await setExpanded(dialog, MORE, true);
+	await choose(page, dialog.locator("#npmproRateLimitExcess"), "Delay after");
+	await dialog.locator("#npmproRateLimitDelay").fill("11");
+	// leaving the tab shows the Delay message, which blocks the Save; the DNS Provider shows none yet
+	await openTab(dialog, "details");
+	await refusedSave(dialog);
+	await dialog.locator("[role=tab][data-tab=tls][aria-selected=true]").waitFor();
+	await dialog.locator("#dnsProvider:focus").waitFor();
+	await dialog.locator("#dnsProvider-error").waitFor();
+	await dialog
+		.locator("#npmproRateLimitDelay-error")
+		.filter({ hasText: DELAY_MESSAGE })
+		.waitFor({ state: "attached" });
+	await tabErrors(dialog, "tls").waitFor({ state: "attached" });
+	await tabErrors(dialog, "advanced").waitFor({ state: "attached" });
+	if (await hostOf(api, "proxy-hosts", PROXY)) throw new Error("the blocked Save created the host");
+	await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+	await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes", exact: true }).click();
+	await windowClosed(page);
+	console.log("rate limit: a click on the blocked Save opens the earliest tab with an error and keeps the others");
+}
+
 // 1: switch on, the presets and Custom, the refused save, the canonical exclusions and the badge
 async function cardAndRefusedSave({ admin }) {
 	const { page, api } = admin;
 	const dialog = page.getByRole("dialog");
 	await newProxy(page, dialog);
 	await openTab(dialog, "advanced");
+	// a new host: the card is one line that says Off; the switch in its title turns the limit on and opens it
+	await expandedTo(dialog.locator(CARD), false);
+	await shows(dialog.locator(SUMMARY), "Off");
 	await dialog.locator("#npmproRateLimitEnabled").click();
+	await expandedTo(dialog.locator(CARD), true);
 	const preset = dialog.locator("#npmproRateLimitPreset");
 	await shows(preset, "Normal");
+	await expandedTo(dialog.locator(MORE), false);
+	// the API preset sets Delay after, a value other than the default: More options opens by itself
+	await choose(page, preset, "API");
+	await expandedTo(dialog.locator(MORE), true);
+	// the user may close it again, and another preset does not reopen it
+	await setExpanded(dialog, MORE, false);
 	await choose(page, preset, "Strict");
 	await shows(preset, "Strict");
+	await expandedTo(dialog.locator(MORE), false);
 	assertFields(
 		{
 			rate: await dialog.locator("#npmproRateLimitRate").inputValue(),
@@ -73,13 +175,24 @@ async function cardAndRefusedSave({ admin }) {
 	);
 	await dialog.locator("#npmproRateLimitBurst").fill("11");
 	await shows(preset, "Custom");
+	// typing does not open More options
+	await expandedTo(dialog.locator(MORE), false);
+	await shows(dialog.locator(SUMMARY), "2/s · burst 11");
+	await setExpanded(dialog, MORE, true);
 	await dialog.locator("#npmproRateLimitExclude").fill("203.0.113.7\n 2001:DB8::1 \n2001:db8::1");
 	await choose(page, dialog.locator("#npmproRateLimitExcess"), "Delay after");
 	await dialog.locator("#npmproRateLimitDelay").fill("11");
-	// a refused save opens the tab that holds the error: leave it first
+	await shows(dialog.locator(MORE), "delay after 11");
+	await shows(dialog.locator(MORE), "2 exclusions");
+	// a refused save opens the tab, the card and More options, and focuses the field: close both and leave the tab
+	await setExpanded(dialog, MORE, false);
+	await setExpanded(dialog, CARD, false);
 	await openTab(dialog, "details");
 	await refusedSave(dialog);
 	await dialog.locator("[role=tab][data-tab=advanced][aria-selected=true]").waitFor();
+	await expandedTo(dialog.locator(CARD), true);
+	await expandedTo(dialog.locator(MORE), true);
+	await dialog.locator("#npmproRateLimitDelay:focus").waitFor();
 	await dialog.locator("#npmproRateLimitDelay-error").filter({ hasText: DELAY_MESSAGE }).waitFor();
 	if (await hostOf(api, "proxy-hosts", PROXY)) throw new Error("the refused save created the host");
 	await dialog.locator("#npmproRateLimitDelay").fill("5");
@@ -117,6 +230,24 @@ async function reopenAndDryRun({ admin }) {
 	await rowAction(page, PROXY, "Edit");
 	await windowTitled(page, "Edit Proxy Host");
 	await openTab(dialog, "advanced");
+	// a saved host opens with the card closed and its summary; More options is open inside (Delay after, exclusions)
+	await expandedTo(dialog.locator(CARD), false);
+	for (const text of ["On", "2/s · burst 11", "429"]) {
+		// biome-ignore lint/performance/noAwaitInLoops: one badge after the other
+		await shows(dialog.locator(SUMMARY), text);
+	}
+	await expandedTo(dialog.locator(MORE), true);
+	// opening and closing is no change: Escape closes the window without the unsaved changes question
+	await setExpanded(dialog, CARD, true);
+	await setExpanded(dialog, MORE, false);
+	await setExpanded(dialog, MORE, true);
+	await setExpanded(dialog, CARD, false);
+	await page.keyboard.press("Escape");
+	await windowClosed(page);
+	await rowAction(page, PROXY, "Edit");
+	await windowTitled(page, "Edit Proxy Host");
+	await openTab(dialog, "advanced");
+	await setExpanded(dialog, CARD, true);
 	await shows(dialog.locator("#npmproRateLimitPreset"), "Custom");
 	assertFields(
 		{
@@ -148,12 +279,20 @@ async function openRow(dialog, index) {
 	return body;
 }
 
+const LOCATION_DELAY = "input[id^=npmproRateLimitDelay-]:not([id$=-label]):not([id$=-hint]):not([id$=-error])";
 const partTrigger = (dialog, index) => dialog.locator("button[aria-controls^=rate-limit-panel-]").nth(index);
 
+// opens a location's rate limit part; while it is closed its part and its Limit select are hidden (still mounted)
 async function openPart(dialog, index) {
 	const trigger = partTrigger(dialog, index);
-	if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
-	await trigger.locator("xpath=..").locator("[id^=rate-limit-panel-]").waitFor();
+	if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+		await expandedTo(trigger, false);
+		const mode = (await panelOf(trigger)).locator("[role=combobox][id^=npmproRateLimitMode-]");
+		await mode.waitFor({ state: "attached" });
+		if (await mode.isVisible()) throw new Error("the closed location rate limit part shows its Limit select");
+		await trigger.click();
+	}
+	await expandedTo(trigger, true);
 }
 
 async function addLocation(dialog, index, path) {
@@ -172,13 +311,25 @@ async function locations({ admin }) {
 	await openTab(dialog, "locations");
 	await addLocation(dialog, 0, "/api");
 	await openPart(dialog, 0);
-	await choose(page, dialog.locator("[role=combobox][id^=npmproRateLimitMode-]").first(), "Own limit");
+	const modeSelect = dialog.locator("[role=combobox][id^=npmproRateLimitMode-]").first();
+	await choose(page, modeSelect, "Own limit");
+	// the Limit line stays on screen with the own limit lines under it (Chromium once left it 0 px high, with no way
+	// back), and the user can switch back and forth
+	const box = await modeSelect.boundingBox();
+	if (!box || box.height === 0) throw new Error("the location's Limit select is not shown after Own limit");
+	await choose(page, modeSelect, "No limit");
+	await shows(partTrigger(dialog, 0), "No limit");
+	await choose(page, modeSelect, "Own limit");
 	await choose(page, dialog.locator("[role=combobox][id^=npmproRateLimitPreset-]").first(), "API");
+	await expandedTo(partMore(dialog, 0), true);
+	await shows(partMore(dialog, 0), "delay after 5");
 	await shows(partTrigger(dialog, 0), "Own: 5 r/s");
 	await addLocation(dialog, 1, "/static");
 	await openPart(dialog, 1);
 	await choose(page, dialog.locator("[role=combobox][id^=npmproRateLimitMode-]").nth(1), "No limit");
 	await shows(partTrigger(dialog, 1), "No limit");
+	if ((await partMore(dialog, 1).count()) !== 0)
+		throw new Error("a location without its own limit shows More options");
 	await saveWindow(page, "Proxy Host");
 	const stored = (await hostOf(api, "proxy-hosts", PROXY)).locations;
 	assertFields(
@@ -201,8 +352,30 @@ async function locations({ admin }) {
 	await openRow(dialog, 0);
 	await openRow(dialog, 1);
 	await shows(partTrigger(dialog, 0), "Own: 5 r/s");
+	await openPart(dialog, 0);
+	await expandedTo(partMore(dialog, 0), true);
 	await shows(partTrigger(dialog, 1), "No limit");
+	// a refused Delay in the own limit with the part and More options closed opens both and focuses the field
+	await dialog
+		.locator("[id^=npmproRateLimitBurst-]:not([id$=-label]):not([id$=-hint]):not([id$=-error])")
+		.first()
+		.fill("4");
+	// Delay is left, so its message shows and Save is blocked; a click on it opens the part and More options again
+	await dialog.locator(LOCATION_DELAY).first().focus();
+	await page.keyboard.press("Tab");
+	await dialog.locator("[id^=npmproRateLimitDelay-][id$=-error]").first().waitFor();
+	await partMore(dialog, 0).click();
+	await expandedTo(partMore(dialog, 0), false);
+	await partTrigger(dialog, 0).click();
+	await expandedTo(partTrigger(dialog, 0), false);
+	await openTab(dialog, "details");
+	await refusedSave(dialog);
+	await dialog.locator("[role=tab][data-tab=locations][aria-selected=true]").waitFor();
+	await expandedTo(partTrigger(dialog, 0), true);
+	await expandedTo(partMore(dialog, 0), true);
+	await dialog.locator("[id^=npmproRateLimitDelay-]:focus").waitFor();
 	await page.keyboard.press("Escape");
+	await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes", exact: true }).click();
 	await windowClosed(page);
 	console.log("rate limit: the own and the no limit location, saved and reopened with their summaries");
 }
@@ -214,7 +387,14 @@ async function hostLimitOff({ admin }) {
 	await rowAction(page, PROXY, "Edit");
 	await windowTitled(page, "Edit Proxy Host");
 	await openTab(dialog, "advanced");
+	// turning the limit off leaves the open card open, and turning it on again too
+	await setExpanded(dialog, CARD, true);
 	await dialog.locator("#npmproRateLimitEnabled").click();
+	await expandedTo(dialog.locator(CARD), true);
+	await dialog.locator("#npmproRateLimitEnabled").click();
+	await expandedTo(dialog.locator(CARD), true);
+	await dialog.locator("#npmproRateLimitEnabled").click();
+	await expandedTo(dialog.locator(CARD), true);
 	await openTab(dialog, "locations");
 	await openRow(dialog, 0);
 	await openPart(dialog, 0);
@@ -247,6 +427,25 @@ async function otherTypes({ admin }) {
 		{ npmpro_rate_limit_enabled: true },
 		"the redirection host",
 	);
+	// a refused exclusion with the card and More options closed opens both
+	await rowAction(page, REDIRECT, "Edit");
+	await windowTitled(page, "Edit Redirection Host");
+	await openTab(dialog, "advanced");
+	await setExpanded(dialog, CARD, true);
+	await setExpanded(dialog, MORE, true);
+	await dialog.locator("#npmproRateLimitExclude").fill("300.0.0.1");
+	await setExpanded(dialog, MORE, false);
+	await setExpanded(dialog, CARD, false);
+	await openTab(dialog, "details");
+	await refusedSave(dialog);
+	await dialog.locator("[role=tab][data-tab=advanced][aria-selected=true]").waitFor();
+	await expandedTo(dialog.locator(CARD), true);
+	await expandedTo(dialog.locator(MORE), true);
+	await dialog.locator("#npmproRateLimitExclude:focus").waitFor();
+	await dialog.getByText(EXCLUDE_MESSAGE).waitFor();
+	await page.keyboard.press("Escape");
+	await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes", exact: true }).click();
+	await windowClosed(page);
 
 	await page.goto("/nginx/404");
 	await page.getByRole("button", { name: "Add 404 Host", exact: true }).first().click();
@@ -261,11 +460,18 @@ async function otherTypes({ admin }) {
 	await rowAction(page, DEAD, "Edit");
 	await windowTitled(page, "Edit 404 Host");
 	await openTab(dialog, "advanced");
+	await setExpanded(dialog, CARD, true);
+	await setExpanded(dialog, MORE, true);
 	await dialog.locator("#npmproRateLimitExclude").fill("300.0.0.1");
 	await dialog.locator("#npmproRateLimitEnabled").click();
+	await dialog.getByText(EXCLUDE_MESSAGE).waitFor();
+	await setExpanded(dialog, MORE, false);
+	await setExpanded(dialog, CARD, false);
 	await openTab(dialog, "details");
 	await refusedSave(dialog);
 	await dialog.locator("[role=tab][data-tab=advanced][aria-selected=true]").waitFor();
+	await expandedTo(dialog.locator(CARD), true);
+	await expandedTo(dialog.locator(MORE), true);
 	await dialog.locator("#npmproRateLimitExclude").waitFor();
 	await dialog.getByText(EXCLUDE_MESSAGE).waitFor();
 	assertFields(
@@ -301,6 +507,14 @@ async function viewOnly({ browser, base, viewerPassword }) {
 		const dialog = page.getByRole("dialog");
 		await assertViewOnly(dialog, "the proxy host View window");
 		await openTab(dialog, "advanced");
+		await expandedTo(dialog.locator(CARD), true);
+		await expandedTo(dialog.locator(MORE), true);
+		if (await dialog.locator(CARD).isDisabled()) throw new Error("the View window's card trigger is disabled");
+		// the card and More options close and open there too, their parts hidden while closed
+		await setExpanded(dialog, MORE, false);
+		await setExpanded(dialog, CARD, false);
+		await setExpanded(dialog, CARD, true);
+		await setExpanded(dialog, MORE, true);
 		for (const id of ["Enabled", "Preset", "Rate", "Burst", "Excess", "Exclude", "DryRun"]) {
 			const control = dialog.locator(`#npmproRateLimit${id}`);
 			// biome-ignore lint/performance/noAwaitInLoops: one control after the other
@@ -312,6 +526,14 @@ async function viewOnly({ browser, base, viewerPassword }) {
 		await openTab(dialog, "locations");
 		await openRow(dialog, 0);
 		await openPart(dialog, 0);
+		await expandedTo(partMore(dialog, 0), true);
+		await partMore(dialog, 0).click();
+		await expandedTo(partMore(dialog, 0), false);
+		await partTrigger(dialog, 0).click();
+		await expandedTo(partTrigger(dialog, 0), false);
+		await openPart(dialog, 0);
+		await partMore(dialog, 0).click();
+		await expandedTo(partMore(dialog, 0), true);
 		for (const field of ["Mode", "Preset", "Rate", "Burst", "Excess"]) {
 			const control = dialog
 				.locator(`[id^=npmproRateLimit${field}-]:not([id$=-label]):not([id$=-hint]):not([id$=-error])`)
@@ -341,6 +563,7 @@ async function logFilesNote({ admin, browser, base, viewerPassword }) {
 		await rowAction(page, PROXY, "Edit");
 		await windowTitled(page, "Edit Proxy Host");
 		await openTab(dialog, "advanced");
+		await setExpanded(dialog, CARD, true);
 		await dialog.getByText(LOG_NOTE).waitFor();
 		await page.keyboard.press("Escape");
 		await windowClosed(page);
@@ -354,6 +577,7 @@ async function logFilesNote({ admin, browser, base, viewerPassword }) {
 			await windowTitled(viewer.page, "View Proxy Host");
 			const viewDialog = viewer.page.getByRole("dialog");
 			await openTab(viewDialog, "advanced");
+			await setExpanded(viewDialog, CARD, true);
 			await viewDialog.locator("#npmproRateLimitEnabled").waitFor();
 			await viewDialog.getByText("Behind another proxy").waitFor();
 			if ((await viewDialog.getByText(LOG_NOTE).count()) !== 0)
@@ -369,6 +593,8 @@ async function logFilesNote({ admin, browser, base, viewerPassword }) {
 
 async function rateLimit(env) {
 	try {
+		await typedTextKept(env);
+		await blockedSaveChecksAll(env);
 		await cardAndRefusedSave(env);
 		await reopenAndDryRun(env);
 		await locations(env);
@@ -401,7 +627,10 @@ async function streamRateLimit({ admin, browser, base, viewerPassword }) {
 		await dialog.locator("input[name=forwardingPort]").fill("53");
 		await dialog.locator("#udpForwarding").click();
 		await openTab(dialog, "advanced");
+		await expandedTo(dialog.locator(STREAM_CARD), false);
+		await shows(dialog.locator(STREAM_SUMMARY), "Off");
 		await dialog.locator("#npmproRateLimitEnabled").click();
+		await expandedTo(dialog.locator(STREAM_CARD), true);
 		await dialog.locator(CONNECTIONS_FIELD).fill("20");
 		await dialog.locator("#npmproRateLimitDryRun").click();
 		await saveWindow(page, "Stream");
@@ -422,6 +651,12 @@ async function streamRateLimit({ admin, browser, base, viewerPassword }) {
 		await rowAction(page, STREAM_PORT, "Edit");
 		await windowTitled(page, "Edit Stream");
 		await openTab(dialog, "advanced");
+		await expandedTo(dialog.locator(STREAM_CARD), false);
+		for (const text of ["On", "20 conn", "dry run"]) {
+			// biome-ignore lint/performance/noAwaitInLoops: one badge after the other
+			await shows(dialog.locator(STREAM_SUMMARY), text);
+		}
+		await setExpanded(dialog, STREAM_CARD, true);
 		assertFields(
 			{ connections: await dialog.locator(CONNECTIONS_FIELD).inputValue() },
 			{ connections: "20" },
@@ -433,9 +668,12 @@ async function streamRateLimit({ admin, browser, base, viewerPassword }) {
 				throw new Error(`the reopened #npmproRateLimit${id} is not on`);
 		}
 		await dialog.locator(CONNECTIONS_FIELD).fill("0");
+		await setExpanded(dialog, STREAM_CARD, false);
 		await openTab(dialog, "details");
 		await refusedSave(dialog);
 		await dialog.locator("[role=tab][data-tab=advanced][aria-selected=true]").waitFor();
+		await expandedTo(dialog.locator(STREAM_CARD), true);
+		await dialog.locator(`${CONNECTIONS_FIELD}:focus`).waitFor();
 		await dialog.locator(`${CONNECTIONS_FIELD}[aria-invalid=true]`).waitFor();
 		assertFields(await streamOf(api), { npmpro_rate_limit_connections: 20 }, "the stream after the refused 0");
 		await page.keyboard.press("Escape");
@@ -453,6 +691,10 @@ async function streamRateLimit({ admin, browser, base, viewerPassword }) {
 			const viewDialog = viewer.page.getByRole("dialog");
 			await assertViewOnly(viewDialog, "the stream View window");
 			await openTab(viewDialog, "advanced");
+			await expandedTo(viewDialog.locator(STREAM_CARD), true);
+			// the card closes and opens there too, its part hidden while closed
+			await setExpanded(viewDialog, STREAM_CARD, false);
+			await setExpanded(viewDialog, STREAM_CARD, true);
 			for (const id of ["#npmproRateLimitEnabled", CONNECTIONS_FIELD, "#npmproRateLimitDryRun"]) {
 				const control = viewDialog.locator(id);
 				// biome-ignore lint/performance/noAwaitInLoops: one control after the other

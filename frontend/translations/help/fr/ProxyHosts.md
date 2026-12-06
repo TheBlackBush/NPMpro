@@ -78,11 +78,12 @@ Configuration nginx personnalisée pour tout l'hôte (bloc server) et pour l'emp
 
 ### Limite de débit
 
-Dans l'onglet **Avancé**. **Limiter les requêtes par IP cliente** donne à chaque IP cliente sa propre limite, et les requêtes au-delà reçoivent une erreur. La limite est désactivée tant que vous ne l'activez pas.
+Dans l'onglet **Avancé**. La carte **Limite de débit** démarre fermée et affiche un résumé : **Désactivé**, ou **Activé** avec le débit et la rafale, le statut et **simulation**. L'interrupteur de son titre active la limite (chaque IP cliente a sa propre limite, et les requêtes au-delà reçoivent une erreur) et ouvre la carte. La limite est désactivée tant que vous ne l'activez pas.
 
 - **Préréglage** : Strict, Normal, Souple ou API renseignent le débit, la rafale et le traitement des requêtes en excès. Modifier une valeur à la main passe le préréglage sur Personnalisé.
 - **Débit** : combien de requêtes par seconde ou par minute un client peut envoyer.
 - **Rafale** : requêtes supplémentaires au-dessus du débit qu'un client peut envoyer d'un coup (de 0 à 10000). Les requêtes au-delà de la rafale sont refusées.
+- **Préréglage**, **Débit** et **Rafale** viennent en premier. **Plus d'options** contient le reste et affiche sur sa ligne ce qu'il contient ; il s'ouvre tout seul quand l'une de ses valeurs n'est pas la valeur par défaut (le préréglage **API** règle **Délai après**) et quand un enregistrement est refusé à cause de l'une d'elles.
 - **Requêtes en excès** : ce qui arrive aux requêtes dans la rafale. **Servir tout de suite** les sert immédiatement. **Tout retarder** ralentit chaque requête au-dessus du débit jusqu'au débit. **Délai après** sert tout de suite les N premières requêtes au-dessus du débit et ralentit les suivantes ; N est le nombre du délai, de 1 à la rafale moins 1.
 - **Statut** : les requêtes refusées reçoivent 429 Too Many Requests ou 503 Service Unavailable. Avec 503, les visiteurs voient la page d'erreur amont de l'hôte quand il y en a une.
 - **Exclusions** : adresses IP ou plages CIDR (une par ligne, 100 au maximum) qui ne sont jamais limitées.
@@ -91,6 +92,6 @@ Dans l'onglet **Avancé**. **Limiter les requêtes par IP cliente** donne à cha
 
 Derrière un autre proxy, définissez d'abord les **IP de proxy de confiance** (Paramètres, Réseau). Sinon tous les visiteurs partagent l'adresse du proxy et une seule limite les touche tous.
 
-Chaque emplacement personnalisé a un choix **Limite** : **Limite de l'hôte**, **Limite propre** (son propre débit, sa propre rafale et le reste) ou **Aucune limite**. Activez d'abord la limite de l'hôte pour régler celle d'un emplacement.
+Chaque emplacement personnalisé a un choix **Limite** : **Limite de l'hôte**, **Limite propre** (son propre débit, sa propre rafale et le reste) ou **Aucune limite**. Activez d'abord la limite de l'hôte pour régler celle d'un emplacement. Avec **Limite propre**, **Requêtes en excès** se trouve sous **Plus d'options**.
 
 CrowdSec peut bannir les clients qui atteignent sans cesse une limite (scénario nginx-req-limit-exceeded) : ajoutez le journal d'erreurs nginx à son acquisition. Plus dans le wiki : Host options et CrowdSec.
