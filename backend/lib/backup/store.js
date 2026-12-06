@@ -5,7 +5,7 @@ import path from "node:path";
 import { global as defaultLogger } from "../../logger.js";
 import { BackupError, readHeader } from "./format.js";
 
-const NAME = /^npmpro-backup-[a-z0-9-]+-\d{8}-\d{6}(-\d{1,3})?(-s\d{1,10})?(-auto)?\.npmpro$/u;
+const NAME = /^npmpro-backup-[a-z0-9-]+-\d{8}-\d{6}(?:-\d{1,3})?(?:-s\d{1,10})?(?:-auto)?\.npmpro$/u;
 const EXPORT_NAME = /^npmpro-export-[a-z0-9-]+-\d{8}-\d{6}\.npmpro$/u;
 // the JSON backup of a key rotation or forget (lib/secret-key/command.js)
 const JSON_BACKUP = /^secret-key-[0-9TZ-]+\.json$/u;
@@ -15,16 +15,16 @@ const PAGE_MARK = "--import";
 const PENDING_TTL_MS = 30 * 60 * 1000;
 const LEFTOVER = [".tmp-", ".upload-", ".restore-", ".pending-"];
 // the name without its number; a taken name gets a new number in place of the old one
-const NAME_PARTS = /^(.+-\d{8}-\d{6})(?:-\d{1,3})?(-s\d{1,10})?(-auto)?\.npmpro$/u;
+const NAME_PARTS = /^(?<base>.+-\d{8}-\d{6})(?:-\d{1,3})?(?<schedule>-s\d{1,10})?(?<auto>-auto)?\.npmpro$/u;
 // the schedule part and the order of a name: its stamp, then its number (none counts as 1)
-const SCHEDULE_PART = /-s(\d{1,10})(?=(?:-auto)?\.npmpro$)/u;
+const SCHEDULE_PART = /-s(?<id>\d{1,10})(?=(?:-auto)?\.npmpro$)/u;
 // link() errors of a file system without hard links
 const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "EMLINK", "ENOSYS"]);
-const ORDER_PARTS = /-(\d{8}-\d{6})(?:-(\d{1,3}))?(?:-s\d{1,10})?(?:-auto)?\.npmpro$/u;
+const ORDER_PARTS = /-(?<stamp>\d{8}-\d{6})(?:-(?<number>\d{1,3}))?(?:-s\d{1,10})?(?:-auto)?\.npmpro$/u;
 
 const orderKey = (name) => {
 	const parts = ORDER_PARTS.exec(name);
-	return parts ? `${parts[1]}-${String(parts[2] ?? 1).padStart(3, "0")}` : "";
+	return parts ? `${parts.groups.stamp}-${String(parts.groups.number ?? 1).padStart(3, "0")}` : "";
 };
 
 const pad = (value, length = 2) => String(value).padStart(length, "0");
@@ -80,12 +80,12 @@ const createBackupStore = ({
 	};
 
 	const uniqueName = (name) => {
-		const parts = NAME_PARTS.exec(name);
+		const parts = NAME_PARTS.exec(name)?.groups;
 		if (!parts) throw notABackup();
 		let candidate = name;
 		for (let n = 2; existsSync(pathOf(candidate)); n++) {
 			if (n > 999) throw new BackupError("name-taken", "Too many backups with the same name");
-			candidate = `${parts[1]}-${n}${parts[2] ?? ""}${parts[3] ?? ""}.npmpro`;
+			candidate = `${parts.base}-${n}${parts.schedule ?? ""}${parts.auto ?? ""}.npmpro`;
 		}
 		return candidate;
 	};
@@ -132,7 +132,7 @@ const createBackupStore = ({
 			encrypted,
 			instance_key: instance,
 			key,
-			schedule_id: folder === autoDir ? null : Number(SCHEDULE_PART.exec(name)?.[1] ?? Number.NaN) || null,
+			schedule_id: folder === autoDir ? null : Number(SCHEDULE_PART.exec(name)?.groups.id ?? Number.NaN) || null,
 		};
 	};
 
@@ -236,7 +236,7 @@ const createBackupStore = ({
 		for (const name of await names(dir)) {
 			const id = name.endsWith("-auto.npmpro")
 				? null
-				: Number(SCHEDULE_PART.exec(name)?.[1] ?? Number.NaN) || null;
+				: Number(SCHEDULE_PART.exec(name)?.groups.id ?? Number.NaN) || null;
 			if (id !== null) counts.set(id, (counts.get(id) ?? 0) + 1);
 		}
 		return counts;
