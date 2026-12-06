@@ -20,6 +20,7 @@ import {
 
 const ENVS_SH = new URL("../../rootfs/usr/local/bin/envs.sh", import.meta.url);
 const SECRET_LINE = /^NPMPRO_SECRET_ENVS="(?<names>[^"]*)"$/mu;
+const ROTATE = /secret-key\.js rotate/u;
 
 describe("value registry", () => {
 	it("gives every entry a known class", () => {
@@ -142,6 +143,25 @@ describe("value registry", () => {
 		assert.equal(sessionOnlyEntry("GET /nothing"), undefined);
 		assert.deepEqual(sessionOnlyEntry("PUT /settings/runtime/:group").groups, ["forward-auth"]);
 		assert.equal(SESSION_ONLY.length, 40);
+	});
+
+	it("names the key rotation in the database.json entry", () => {
+		const entry = STORED_VALUES.find((one) => one.store === "file:database.json" && one.key === "password");
+		assert.equal(entry.sealed, true);
+		assert.match(entry.why, ROTATE);
+	});
+
+	it("lists the instance key and its check file as secret values that no backup holds", () => {
+		for (const store of ["file:secret.key", "file:secret-key.check"]) {
+			const entries = STORED_VALUES.filter((one) => one.store === store);
+			assert.equal(entries.length, 1, store);
+			const [entry] = entries;
+			assert.equal(entry.class, "secret", store);
+			assert.equal(entry.backupType, "never", store);
+			assert.equal(entry.sealed, undefined, store);
+			assert.equal(typeof entry.why, "string", store);
+			assert.ok(entry.why.length > 0, store);
+		}
 	});
 
 	it("freezes the lists and their entries", () => {
