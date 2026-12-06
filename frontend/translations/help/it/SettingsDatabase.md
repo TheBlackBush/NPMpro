@@ -12,7 +12,7 @@ Ogni tabella con le sue righe e dimensione. La scheda può essere compressa.
 
 ### Sposta su un altro database
 
-Prima crea sul tuo server un database vuoto e un utente che possa creare tabelle; NPMpro non crea il database. Requisiti: MySQL 8.0, MariaDB 10.6 o PostgreSQL 13 o più recenti.
+Prima crea sul tuo server un database vuoto e un utente che possa creare tabelle; NPMpro non crea il database. Requisiti: MySQL 8.0, MariaDB 10.6 o PostgreSQL 15 o più recenti.
 
 1. Scegli il **Motore** e inserisci **Host**, **Porta**, **Nome del database**, **Utente** e **Password**. Attiva **Usa TLS** se il server lo richiede (per MySQL e MariaDB puoi anche **Verifica il certificato del server** e **Verifica il nome del server**). Uno spostamento su SQLite non richiede nulla: crea un nuovo file in `/data/npmpro`.
 2. **Verifica connessione**. Controlla la versione, che il database sia vuoto e che l'utente possa creare tabelle. Non modifica nulla.

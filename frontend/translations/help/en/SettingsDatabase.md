@@ -12,7 +12,7 @@ Every table with its rows and size. The card can be collapsed.
 
 ### Move to another database
 
-Create an empty database and a user that can create tables on your server first; NPMpro does not create the database. Requirements: MySQL 8.0, MariaDB 10.6 or PostgreSQL 13 or newer.
+Create an empty database and a user that can create tables on your server first; NPMpro does not create the database. Requirements: MySQL 8.0, MariaDB 10.6 or PostgreSQL 15 or newer.
 
 1. Choose the **Engine** and enter **Host**, **Port**, **Database name**, **User** and **Password**. Turn on **Use TLS** if the server needs it (for MySQL and MariaDB you can also **Check the server certificate** and **Check the server name**). A move to SQLite needs nothing: it creates a new file in `/data/npmpro`.
 2. **Test connection**. It checks the version, that the database is empty and that the user can create tables. It changes nothing.

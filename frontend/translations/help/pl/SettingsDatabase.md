@@ -12,7 +12,7 @@ Każda tabela z liczbą wierszy i rozmiarem. Kartę można zwinąć.
 
 ### Przenieś do innej bazy danych
 
-Najpierw utwórz na swoim serwerze pustą bazę danych i użytkownika, który może tworzyć tabele; NPMpro nie tworzy bazy danych. Wymagania: MySQL 8.0, MariaDB 10.6 lub PostgreSQL 13 albo nowsze.
+Najpierw utwórz na swoim serwerze pustą bazę danych i użytkownika, który może tworzyć tabele; NPMpro nie tworzy bazy danych. Wymagania: MySQL 8.0, MariaDB 10.6 lub PostgreSQL 15 albo nowsze.
 
 1. Wybierz **Silnik** i wpisz **Host**, **Port**, **Nazwa bazy danych**, **Użytkownik** i **Hasło**. Włącz **Użyj TLS**, jeśli serwer tego wymaga (dla MySQL i MariaDB możesz też **Sprawdzaj certyfikat serwera** i **Sprawdzaj nazwę serwera**). Przeniesienie do SQLite niczego nie wymaga: tworzy nowy plik w `/data/npmpro`.
 2. **Testuj połączenie**. Sprawdza wersję, czy baza danych jest pusta i czy użytkownik może tworzyć tabele. Niczego nie zmienia.

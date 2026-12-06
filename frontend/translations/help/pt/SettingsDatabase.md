@@ -12,7 +12,7 @@ Todas as tabelas com as suas linhas e tamanho. O cartão pode ser recolhido.
 
 ### Mover para outra base de dados
 
-Crie primeiro no seu servidor uma base de dados vazia e um utilizador que possa criar tabelas; o NPMpro não cria a base de dados. Requisitos: MySQL 8.0, MariaDB 10.6 ou PostgreSQL 13 ou mais recentes.
+Crie primeiro no seu servidor uma base de dados vazia e um utilizador que possa criar tabelas; o NPMpro não cria a base de dados. Requisitos: MySQL 8.0, MariaDB 10.6 ou PostgreSQL 15 ou mais recentes.
 
 1. Escolha o **Motor** e introduza **Host**, **Porta**, **Nome da base de dados**, **Utilizador** e **Palavra-passe**. Ative **Usar TLS** se o servidor o exigir (para MySQL e MariaDB também pode **Verificar o certificado do servidor** e **Verificar o nome do servidor**). Uma mudança para SQLite não precisa de nada: cria um novo ficheiro em `/data/npmpro`.
 2. **Testar ligação**. Verifica a versão, se a base de dados está vazia e se o utilizador pode criar tabelas. Não altera nada.

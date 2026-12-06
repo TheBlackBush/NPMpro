@@ -9,6 +9,8 @@ import { pgConnection, pgSkip, resetPg, tempSqlite } from "./support/database.js
 
 const isMoveError = (code) => (error) => error instanceof errs.DatabaseMoveError && error.code === code;
 const current = { engine: "sqlite", file: "/data/npmpro/database.sqlite" };
+const PG_14_TOO_OLD = /PostgreSQL 14\.25 is too old, NPMpro needs PostgreSQL 15\.0 or newer/u;
+const PG_13_TOO_OLD = /PostgreSQL 13\.23 is too old/u;
 
 it("reads versions and applies the floors", () => {
 	assert.deepEqual(parseVersion("mysql", "10.11.6-MariaDB-1:10.11.6+maria~ubu2204"), {
@@ -22,13 +24,16 @@ it("reads versions and applies the floors", () => {
 	assert.equal(parseVersion("postgres", "garbage"), null);
 	assert.equal(versionProblem(parseVersion("mysql", "8.0.0")), null);
 	assert.equal(versionProblem(parseVersion("mysql", "10.6.0-MariaDB")), null);
-	assert.equal(versionProblem(parseVersion("postgres", "13.0")), null);
+	assert.equal(versionProblem(parseVersion("postgres", "15.0")), null);
+	assert.equal(versionProblem(parseVersion("postgres", "19.0")), null);
 	assert.match(
 		versionProblem(parseVersion("mysql", "5.7.44")),
 		/MySQL 5\.7 is too old, NPMpro needs MySQL 8\.0 or newer/u,
 	);
 	assert.match(versionProblem(parseVersion("mysql", "10.5.9-MariaDB")), /MariaDB 10\.5 is too old/u);
 	assert.match(versionProblem(parseVersion("postgres", "12.18")), /PostgreSQL 12\.18 is too old/u);
+	assert.match(versionProblem(parseVersion("postgres", "14.25")), PG_14_TOO_OLD);
+	assert.match(versionProblem(parseVersion("postgres", "13.23")), PG_13_TOO_OLD);
 	assert.match(versionProblem(null), /version could not be read/u);
 });
 
