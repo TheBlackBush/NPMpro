@@ -41,6 +41,9 @@ const keyRefusal = () => {
 	return `The instance key (${name}) cannot open the saved secrets. Put back the right key, or run secret-key.js forget to clear the secrets this key cannot open`;
 };
 
+// database.json is read once per process (the first call caches it in instance): a key file put back for a sealed
+// password, or a changed database.json, takes effect only after the backend restarts (the container restart the docs
+// name), not on the startup retry
 const configure = () => {
 	let chosen;
 	try {
