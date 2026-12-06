@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { it } from "node:test";
@@ -9,6 +9,8 @@ const WRAPPER = new URL("../../rootfs/usr/local/bin/secret-key.sh", import.meta.
 const MARK = "s3cret-MARK";
 const RE_ABSOLUTE = /COOKIE_SECRET_FILE must be an absolute path/u;
 const REFUSED_ENV_FILE = /\/data\/\.env must be/u;
+const REFUSED_LINK_OR_FOLDER = /must be a regular file, not a link or a folder/u;
+const RE_NO_SECRET_LIST = /the list of secret variables was not found in .*envs\.sh/u;
 
 // a work folder: data/ (the data folder under NPMPRO_TEST_ROOT), secrets/ and bin/ with a fake node that records its
 // environment and arguments
@@ -23,9 +25,9 @@ const workDir = async () => {
 	return work;
 };
 
-const run = async (work, args = [], env = {}) => {
+const run = async (work, args = [], env = {}, wrapper = WRAPPER) => {
 	const record = path.join(work, "record");
-	const out = spawnSync("sh", [WRAPPER, ...args], {
+	const out = spawnSync("sh", [wrapper, ...args], {
 		env: {
 			PATH: `${path.join(work, "bin")}:${process.env.PATH}`,
 			NPMPRO_TEST_ROOT: work,
@@ -108,7 +110,8 @@ it("stops without running the command when a secret file is refused", async () =
 	const work = await workDir();
 	const out = await run(work, ["status"], { COOKIE_SECRET_FILE: "relative/path" });
 	assert.equal(out.status, 1);
-	assert.match(out.stdout + out.stderr, RE_ABSOLUTE);
+	assert.match(out.stderr, RE_ABSOLUTE);
+	assert.equal(out.stdout, "");
 	assert.equal(out.given.length, 0);
 });
 
@@ -116,4 +119,38 @@ it("runs with no /data/.env at all", async () => {
 	const work = await workDir();
 	const out = await run(work, ["status"]);
 	assert.equal(out.status, 0, out.stdout + out.stderr);
+});
+
+it("prints its refusals on stderr, so a piped use still shows them", async () => {
+	const work = await workDir();
+	const file = path.join(work, "data", ".env");
+	await writeFile(file, "DB_POSTGRES_HOST=evil\n");
+	await chmod(file, 0o666);
+	const open = await run(work, ["status"]);
+	assert.equal(open.status, 1);
+	assert.match(open.stderr, REFUSED_ENV_FILE);
+	assert.equal(open.stdout, "");
+
+	const linked = await workDir();
+	await mkdir(path.join(linked, "data", ".env"));
+	const folder = await run(linked, ["status"]);
+	assert.equal(folder.status, 1);
+	assert.match(folder.stderr, REFUSED_LINK_OR_FOLDER);
+	assert.equal(folder.stdout, "");
+});
+
+it("stops when envs.sh names no secret variable, instead of running without the _FILE conversion", async () => {
+	const work = await workDir();
+	// a copy of the wrapper beside a stub envs.sh that has no NPMPRO_SECRET_ENVS line
+	const bin = path.join(work, "wrapper");
+	await mkdir(bin);
+	await copyFile(WRAPPER, path.join(bin, "secret-key.sh"));
+	await copyFile(path.join(path.dirname(WRAPPER), "secret-files.sh"), path.join(bin, "secret-files.sh"));
+	await writeFile(path.join(bin, "envs.sh"), '#!/usr/bin/env sh\nexport TV="1"\n');
+	const key = path.join(work, "secrets", "key");
+	await writeFile(key, "a-key-text\n");
+	const out = await run(work, ["forget", "--yes"], { SECRET_KEY_FILE: key }, path.join(bin, "secret-key.sh"));
+	assert.equal(out.status, 1);
+	assert.match(out.stderr, RE_NO_SECRET_LIST);
+	assert.equal(out.given.length, 0);
 });

@@ -10,12 +10,12 @@ data="${NPMPRO_TEST_ROOT:-}/data"
 env_file="$data/.env"
 
 if [ -L "$env_file" ] || { [ -e "$env_file" ] && [ ! -f "$env_file" ]; }; then
-    echo "$env_file must be a regular file, not a link or a folder."
+    echo "$env_file must be a regular file, not a link or a folder." >&2
     exit 1
 fi
 if [ -s "$env_file" ]; then
     if [ "$(stat -c %u "$env_file")" != "$(id -u)" ] || [ "$(stat -c %h "$env_file")" != "1" ] || [ -n "$(find "$env_file" -perm /022)" ]; then
-        echo "/data/.env must be owned by root, have one link and not be writable by group or others: it is read as root."
+        echo "/data/.env must be owned by root, have one link and not be writable by group or others: it is read as root." >&2
         exit 1
     fi
     set -a
@@ -25,9 +25,15 @@ if [ -s "$env_file" ]; then
 fi
 
 NPMPRO_SECRET_ENVS="$(sed -n 's/^NPMPRO_SECRET_ENVS="\(.*\)"$/\1/p' "$bin/envs.sh")"
+# without the list no NAME_FILE would be read, and forget or rotate would act on another key than the backend's
+if [ -z "$NPMPRO_SECRET_ENVS" ]; then
+    echo "secret-key.js: the list of secret variables was not found in $bin/envs.sh" >&2
+    exit 1
+fi
 # shellcheck source=/dev/null
 . "$bin/secret-files.sh"
-if ! secret_files_read "$data" "$NPMPRO_SECRET_ENVS"; then
+# its refusals go to stderr, as the ones above
+if ! secret_files_read "$data" "$NPMPRO_SECRET_ENVS" >&2; then
     exit 1
 fi
 
