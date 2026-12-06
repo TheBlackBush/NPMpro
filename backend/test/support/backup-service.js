@@ -4,6 +4,7 @@ import path from "node:path";
 import knexFactory from "knex";
 import { createBackupService } from "../../internal/backup.js";
 import { createBackupStore } from "../../lib/backup/store.js";
+import { keyIdOf } from "../../lib/key-id.js";
 import { createSchema } from "./backup-schema.js";
 
 // the backup service on a fresh database and folders, with fakes for everything outside it
@@ -30,6 +31,7 @@ const silent = { info: () => {}, warn: () => {}, error: () => {} };
  * @param {number}   [options.maxUpload]
  * @param {number}   [options.maxImport]    bytes, the page import limit
  * @param {Buffer}   [options.instanceKey]
+ * @param {Buffer[]} [options.retired]      retired keys, newest first (the list the instance key object would read)
  * @param {string}   [options.hostname]
  * @param {Function} [options.notifyPause]    runs in the recording notify pause
  * @param {Function} [options.notifyCleanup]  runs in the recording notify cleanup
@@ -41,6 +43,7 @@ const setup = async ({
 	migrations = MIGRATIONS,
 	root,
 	instanceKey = Buffer.alloc(32, 7),
+	retired = [],
 	hostname = "npmpro",
 	exclusive,
 	regenerated = async () => {},
@@ -80,7 +83,17 @@ const setup = async ({
 	};
 	let paused = false;
 	let ddnsPaused = false;
-	const store = createBackupStore({ dir: backupsDir, clock, tokenTtlMs: 60_000 });
+	const retiredEntries = retired.map((key, index) => ({ id: keyIdOf(key), key, stamp: `stamp-${index}` }));
+	const keys = {
+		currentId: () => keyIdOf(instanceKey),
+		retiredKeys: () => retiredEntries,
+		removeRetired: (stamp) =>
+			retiredEntries.splice(
+				retiredEntries.findIndex((entry) => entry.stamp === stamp),
+				1,
+			),
+	};
+	const store = createBackupStore({ dir: backupsDir, clock, tokenTtlMs: 60_000, instanceKey: keys });
 	const service = createBackupService({
 		knex,
 		box,
@@ -90,6 +103,7 @@ const setup = async ({
 		dbMigrations: () => Promise.resolve(migrations),
 		npmproVersion: "1.0.0",
 		instanceKey: async () => instanceKey,
+		retiredKeys: keys.retiredKeys,
 		audit: (_access, entry) => {
 			calls.audit.push(entry);
 			return audited(entry);
@@ -200,6 +214,7 @@ const setup = async ({
 		clock,
 		calls,
 		store,
+		retiredEntries,
 		service,
 		isPaused: () => paused,
 		isDdnsPaused: () => ddnsPaused,

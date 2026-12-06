@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
+import { createCipheriv, hkdfSync } from "node:crypto";
 import { existsSync, readlinkSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 import { it } from "node:test";
 import { unknownMigrations } from "../internal/backup-shared.js";
-import { writeBackupFile } from "../lib/backup/format.js";
+import { openBackupFile, readHeader, writeBackupFile } from "../lib/backup/format.js";
 import { createSerializer } from "../lib/serializer.js";
 import { MIGRATIONS, setup } from "./support/backup-service.js";
 
@@ -842,21 +844,101 @@ it("a failed scheduled run leaves no file", async () => {
 	}
 });
 
-it("restoring an instance-key file on another instance fails with other-instance", async () => {
+const instanceBackup = (ctx) =>
+	ctx.service.scheduledBackup({
+		scheduleId: 1,
+		types: ["proxy_hosts"],
+		protection: "instance_key",
+		userId: 1,
+	});
+
+it("restoring an instance-key file on another instance fails with unknown-key", async () => {
 	const first = await setup({ instanceKey: Buffer.alloc(32, 1) });
 	const second = await setup({ root: first.base, instanceKey: Buffer.alloc(32, 2) });
 	try {
-		const { name } = await first.service.scheduledBackup({
-			scheduleId: 1,
-			types: ["proxy_hosts"],
-			protection: "instance_key",
-			userId: 1,
-		});
-		await assert.rejects(second.service.inspect(access, name), (err) => err.code === "other-instance");
+		const { name } = await instanceBackup(first);
+		await assert.rejects(
+			second.service.inspect(access, name),
+			(err) => err.code === "unknown-key" && err.message_i18n === "backup.error.unknown-key",
+		);
+		assert.equal((await second.store.list())[0].key, "unknown");
 		// the instance that made it still restores it
 		assert.ok((await first.service.inspect(access, name)).token);
+		assert.equal((await first.store.list())[0].key, "current");
 	} finally {
 		await second.cleanup();
+		await first.cleanup();
+	}
+});
+
+it("an instance file made with a key that is now retired still restores", async () => {
+	const oldKey = Buffer.alloc(32, 1);
+	const first = await setup({ instanceKey: oldKey });
+	const second = await setup({ root: first.base, instanceKey: Buffer.alloc(32, 2), retired: [oldKey] });
+	try {
+		const { name } = await instanceBackup(first);
+		assert.ok((await second.service.inspect(access, name)).token);
+		assert.equal((await second.store.list())[0].key, "retired");
+	} finally {
+		await second.cleanup();
+		await first.cleanup();
+	}
+});
+
+it("an instance file whose key id matches but whose body is damaged is a damaged file, not unknown-key", async () => {
+	const ctx = await setup({ instanceKey: Buffer.alloc(32, 1), retired: [Buffer.alloc(32, 5)] });
+	try {
+		const { name } = await instanceBackup(ctx);
+		const file = ctx.store.pathOf(name);
+		const bytes = await readFile(file);
+		const at = bytes.length - 40;
+		bytes[at] = 255 - bytes[at];
+		await writeFile(file, bytes);
+		await assert.rejects(ctx.service.inspect(access, name), (err) => err.code === "wrong-passphrase");
+	} finally {
+		await ctx.cleanup();
+	}
+});
+
+// an instance file as the writer made it before key ids: the same bytes under a header without key_id
+const withoutKeyId = async (ctx, name, key) => {
+	const file = ctx.store.pathOf(name);
+	const { header } = await readHeader(file);
+	const plain = await buffer(await openBackupFile({ file, instanceKey: key }));
+	const { key_id: _keyId, ...old } = header;
+	const head = Buffer.concat([Buffer.from("NPMPROBK"), Buffer.alloc(4), Buffer.from(JSON.stringify(old))]);
+	head.writeUInt32BE(head.length - 12, 8);
+	const cipher = createCipheriv(
+		"aes-256-gcm",
+		Buffer.from(hkdfSync("sha256", key, Buffer.from(old.salt, "base64"), "npmpro-backup-auto", 32)),
+		Buffer.from(old.iv, "base64"),
+	);
+	cipher.setAAD(head);
+	await writeFile(file, Buffer.concat([head, cipher.update(plain), cipher.final(), cipher.getAuthTag()]));
+};
+
+it("an instance file without a key id tries the current key, then the retired ones", async () => {
+	const oldKey = Buffer.alloc(32, 1);
+	const first = await setup({ instanceKey: oldKey });
+	const rotated = await setup({
+		root: first.base,
+		instanceKey: Buffer.alloc(32, 2),
+		retired: [Buffer.alloc(32, 5), oldKey],
+	});
+	const alone = await setup({ root: first.base, instanceKey: Buffer.alloc(32, 2) });
+	try {
+		const { name } = await instanceBackup(first);
+		await withoutKeyId(first, name, oldKey);
+		assert.equal((await readHeader(first.store.pathOf(name))).header.key_id, undefined);
+		assert.ok((await rotated.service.inspect(access, name)).token);
+		assert.equal((await rotated.store.list())[0].key, "retired");
+		// no retired key: unknown-key, and the file counts as made with the current key
+		await assert.rejects(alone.service.inspect(access, name), (err) => err.code === "unknown-key");
+		assert.equal((await alone.store.list())[0].key, "current");
+		assert.ok((await first.service.inspect(access, name)).token);
+	} finally {
+		await alone.cleanup();
+		await rotated.cleanup();
 		await first.cleanup();
 	}
 });

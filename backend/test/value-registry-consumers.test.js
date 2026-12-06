@@ -192,8 +192,6 @@ describe("value registry and the seal call sites", () => {
 	const WRITES = {
 		"internal/acme-account.js": ["npmpro_acme_account eab_kid", "npmpro_acme_account eab_hmac_key"],
 		"internal/backup-schedules.js": ["npmpro_backup_schedule passphrase"],
-		// creates the instance key file; no stored value
-		"internal/backup-service.js": [],
 		"internal/crowdsec-setting.js": ["setting:crowdsec api_key", "setting:crowdsec captcha_secret_key"],
 		"internal/ddns-record.js": ["npmpro_ddns_record secret"],
 		"internal/dns-credential.js": ["npmpro_dns_credential values"],
@@ -210,7 +208,14 @@ describe("value registry and the seal call sites", () => {
 		"lib/totp-secret.js": ["auth secret"],
 		"lib/traffic/visitor-hash.js": ["setting:traffic-state visitor_key"],
 	};
-	const SKIPPED = ["lib/backup/types.js", "lib/secret-box.js"];
+	// the key check seals a fixed text, not a saved value; the walker re-seals every sealed entry with a new key
+	const SKIPPED = [
+		"lib/backup/types.js",
+		"lib/instance-key-check.js",
+		"lib/secret-box.js",
+		"lib/secret-key/command.js",
+		"lib/secret-key/sealed-values.js",
+	];
 	const sealedIds = sealedValues().map((entry) => `${entry.store} ${entry.key}`);
 
 	it("maps every file that seals a value to sealed registry entries", () => {

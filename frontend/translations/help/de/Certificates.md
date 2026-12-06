@@ -34,7 +34,7 @@ gespeicherten Zugangsdaten aus, sodass mehrere Zertifikate sie gemeinsam nutzen 
 
 Geheimnisse werden verschlüsselt gespeichert und nie wieder angezeigt. Wenn Sie Zugangsdaten bearbeiten,
 lassen Sie ein Geheimnis leer, um den gespeicherten Wert zu behalten. Der Schlüssel für die Verschlüsselung ist die Datei
-`/data/npmpro/dns-credentials.key`. Sichern Sie sie zusammen mit der Datenbank, sonst
+`/data/npmpro/secret.key` (oder die Variable `SECRET_KEY`). Sichern Sie sie zusammen mit der Datenbank, sonst
 können die gespeicherten Zugangsdaten nach einer Wiederherstellung nicht gelesen werden.
 
 Provider ohne Formular verwenden das INI-Textfeld, in das Sie den Inhalt der

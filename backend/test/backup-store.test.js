@@ -5,8 +5,9 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { writeBackupFile } from "../lib/backup/format.js";
+import { readHeader, writeBackupFile } from "../lib/backup/format.js";
 import { createBackupStore } from "../lib/backup/store.js";
+import { keyIdOf } from "../lib/key-id.js";
 
 const summary = { format: 1, types: [], counts: {}, created_at: "2026-10-26T10:00:00Z", npmpro_version: "1.0.0" };
 const make = async (extra = {}) => {
@@ -764,4 +765,96 @@ it("acquire holds the lock until released, once", async () => {
 	assert.throws(() => store.acquire(), code("busy", 409));
 	again();
 	assert.equal(await store.withLock(async () => 2), 2);
+});
+
+const fakeKeys = (current, retired) => {
+	const removed = [];
+	return {
+		removed,
+		currentId: () => keyIdOf(current),
+		retiredKeys: () => retired.filter((entry) => !removed.includes(entry.stamp)),
+		removeRetired: (stamp) => removed.push(stamp),
+	};
+};
+const retiredEntry = (byte) => ({ id: keyIdOf(Buffer.alloc(32, byte)), stamp: `s${byte}` });
+const writeInstance = (file, byte) =>
+	writeBackupFile({
+		source: Readable.from([Buffer.from("x")]),
+		file,
+		mode: "instance",
+		instanceKey: Buffer.alloc(32, byte),
+		summary,
+	});
+
+it("lists the key state of an instance file and null for the others", async () => {
+	const keys = fakeKeys(Buffer.alloc(32, 3), [retiredEntry(2)]);
+	const { store, dir } = await make({ instanceKey: keys });
+	await writeNamed(dir, "npmpro-backup-npm-20261028-120000.npmpro");
+	await writeInstance(path.join(dir, "npmpro-backup-npm-20261028-120100.npmpro"), 3);
+	await writeInstance(path.join(dir, "npmpro-backup-npm-20261028-120200.npmpro"), 2);
+	await writeInstance(path.join(dir, "npmpro-backup-npm-20261028-120300.npmpro"), 9);
+	const byName = Object.fromEntries((await store.list()).map((item) => [item.name, item.key]));
+	assert.deepEqual(byName, {
+		"npmpro-backup-npm-20261028-120000.npmpro": null,
+		"npmpro-backup-npm-20261028-120100.npmpro": "current",
+		"npmpro-backup-npm-20261028-120200.npmpro": "retired",
+		"npmpro-backup-npm-20261028-120300.npmpro": "unknown",
+	});
+});
+
+it("pruning keeps a retired key a stored instance file uses and removes an unused one", async () => {
+	const keys = fakeKeys(Buffer.alloc(32, 3), [retiredEntry(2), retiredEntry(1)]);
+	const { store, dir } = await make({ instanceKey: keys });
+	await writeInstance(path.join(dir, "auto", "npmpro-backup-npm-20261028-120000-auto.npmpro"), 2);
+	await store.cleanup();
+	assert.deepEqual(keys.removed, ["s1"]);
+	await store.pruneAuto();
+	assert.deepEqual(keys.removed, ["s1"]);
+	await store.remove("npmpro-backup-npm-20261028-120000-auto.npmpro");
+	await store.pruneAuto();
+	assert.deepEqual(keys.removed, ["s1", "s2"]);
+});
+
+it("pruning keeps the oldest retired key while a file without a key id exists", async () => {
+	const keys = fakeKeys(Buffer.alloc(32, 3), [retiredEntry(2), retiredEntry(1)]);
+	const { store, dir } = await make({ instanceKey: keys });
+	const file = path.join(dir, "npmpro-backup-npm-20261028-120000.npmpro");
+	await writeInstance(file, 2);
+	// a header from before key ids: rewrite it without key_id (the file is no longer decryptable, only listed)
+	const { header } = await readHeader(file);
+	const { key_id: _keyId, ...old } = header;
+	const json = Buffer.from(JSON.stringify(old));
+	const length = Buffer.alloc(4);
+	length.writeUInt32BE(json.length);
+	await writeFile(file, Buffer.concat([Buffer.from("NPMPROBK"), length, json, Buffer.alloc(40)]));
+	await store.cleanup();
+	assert.deepEqual(keys.removed, ["s2"]);
+});
+
+it("pruning keeps a retired key a secret-key JSON backup names, and frees it once that file is deleted", async () => {
+	const keys = fakeKeys(Buffer.alloc(32, 3), [retiredEntry(2), retiredEntry(1)]);
+	const { store, dir } = await make({ instanceKey: keys });
+	const database = path.join(dir, "database");
+	await mkdir(database);
+	const json = path.join(database, "secret-key-2026-12-06T01-55-49-052Z.json");
+	await writeFile(json, JSON.stringify({ version: 1, key_id: retiredEntry(2).id, values: [] }));
+	// a JSON backup of forget without a key names no key, and other files in the folder are not looked at
+	await writeFile(path.join(database, "secret-key-2026-12-05T01-00-00-000Z.json"), JSON.stringify({ key_id: null }));
+	await writeFile(path.join(database, "other.json"), JSON.stringify({ key_id: retiredEntry(1).id }));
+	await store.cleanup();
+	assert.deepEqual(keys.removed, ["s1"]);
+	await store.pruneAuto();
+	assert.deepEqual(keys.removed, ["s1"]);
+	await rm(json);
+	await store.pruneAuto();
+	assert.deepEqual(keys.removed, ["s1", "s2"]);
+});
+
+it("pruning keeps every retired key while a secret-key JSON backup cannot be read", async () => {
+	const keys = fakeKeys(Buffer.alloc(32, 3), [retiredEntry(2), retiredEntry(1)]);
+	const { store, dir } = await make({ instanceKey: keys });
+	await mkdir(path.join(dir, "database"));
+	await writeFile(path.join(dir, "database", "secret-key-2026-12-06T01-55-49-052Z.json"), "{ not json");
+	await store.cleanup();
+	assert.deepEqual(keys.removed, []);
 });

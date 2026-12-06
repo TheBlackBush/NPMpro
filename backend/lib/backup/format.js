@@ -3,6 +3,7 @@ import { createReadStream, createWriteStream } from "node:fs";
 import { open, rename, rm } from "node:fs/promises";
 import { PassThrough } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { keyIdOf } from "../key-id.js";
 
 const MAGIC = Buffer.from("NPMPROBK");
 const FORMAT_VERSION = 1;
@@ -67,6 +68,7 @@ const writeBackupFile = async ({ source, file, mode, passphrase, instanceKey, su
 	};
 	if (!header.kdf) throw new Error(`Unknown backup mode ${mode}`);
 	if (mode === "passphrase") Object.assign(header, SCRYPT);
+	if (mode === "instance") header.key_id = keyIdOf(instanceKey);
 	if (mode !== "none") {
 		header.salt = randomBytes(16).toString("base64");
 		header.iv = randomBytes(12).toString("base64");

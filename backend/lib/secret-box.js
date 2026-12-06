@@ -1,25 +1,23 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { rooted } from "./paths.js";
+import { defaultInstanceKey, InstanceKeyError } from "./instance-key.js";
 
 const algorithm = "aes-256-gcm";
 const ivLength = 12;
 const tagLength = 16;
 
-class SecretBoxError extends Error {
-	name = this.constructor.name;
-	public = true;
-	status = 400;
-}
+// one error class for the box and the instance key module (it sets the name SecretBoxError)
+const SecretBoxError = InstanceKeyError;
 
 /**
- * Encrypts JSON values with AES-256-GCM. The key file is created on first use.
+ * A key source over one key file, for tests and tools that name their own file: the key is read on first use and the
+ * file is created on the first encrypt.
  *
  * @param   {String}  keyFile
- * @returns {{encrypt: (obj: Object) => String, decrypt: (text: String) => Object}}
+ * @returns {{forEncrypt: () => Buffer, current: () => Buffer}}
  */
-const createSecretBox = (keyFile) => {
+const fileKeySource = (keyFile) => {
 	let key = null;
 
 	const loadKey = (create) => {
@@ -38,10 +36,23 @@ const createSecretBox = (keyFile) => {
 		return key;
 	};
 
+	return { forEncrypt: () => loadKey(true), current: () => loadKey(false) };
+};
+
+/**
+ * Encrypts JSON values with AES-256-GCM. The box asks its key source on every call, so a switched key (use) takes
+ * effect at once.
+ *
+ * @param   {String|{forEncrypt: () => Buffer, current: () => Buffer}}  keySource  a key file path or an instance key
+ * @returns {{encrypt: (obj: Object) => String, decrypt: (text: String) => Object}}
+ */
+const createSecretBox = (keySource) => {
+	const source = typeof keySource === "string" ? fileKeySource(keySource) : keySource;
+
 	return {
 		encrypt: (obj) => {
 			const iv = randomBytes(ivLength);
-			const cipher = createCipheriv(algorithm, loadKey(true), iv, { authTagLength: tagLength });
+			const cipher = createCipheriv(algorithm, source.forEncrypt(), iv, { authTagLength: tagLength });
 			const data = Buffer.concat([cipher.update(JSON.stringify(obj), "utf8"), cipher.final()]);
 			return ["v1", ...[iv, cipher.getAuthTag(), data].map((part) => part.toString("base64"))].join(":");
 		},
@@ -52,7 +63,7 @@ const createSecretBox = (keyFile) => {
 			if (iv.length !== ivLength || tag.length !== tagLength) {
 				throw new SecretBoxError("Unknown encrypted value format");
 			}
-			const currentKey = loadKey(false);
+			const currentKey = source.current();
 			let plain;
 			try {
 				const decipher = createDecipheriv(algorithm, currentKey, iv, { authTagLength: tagLength });
@@ -72,8 +83,19 @@ const createSecretBox = (keyFile) => {
 	};
 };
 
-const defaultSecretBox = createSecretBox(
-	process.env.NPMPRO_SECRET_KEY_FILE ?? rooted("/data/npmpro/dns-credentials.key"),
-);
+// The default box resolves the instance key on first use, so a caller that runs before the start-up phase (a model that
+// loads early, a test) still gets the key; resolve is idempotent.
+const lazyDefaultKey = {
+	forEncrypt: () => {
+		defaultInstanceKey.resolve();
+		return defaultInstanceKey.forEncrypt();
+	},
+	current: () => {
+		defaultInstanceKey.resolve();
+		return defaultInstanceKey.current();
+	},
+};
+
+const defaultSecretBox = createSecretBox(lazyDefaultKey);
 
 export { createSecretBox, defaultSecretBox, SecretBoxError };

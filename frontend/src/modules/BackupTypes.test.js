@@ -6,6 +6,7 @@ import {
 	categoryState,
 	contentLabels,
 	DEFAULT_SELECTED,
+	keyBadgeId,
 	passphraseErrors,
 	restoreBlockReason,
 	toggleCategory,
@@ -173,4 +174,12 @@ it("arrangeRows pairs boxes of a similar size and leaves missing categories out"
 			["webhooks"],
 		],
 	);
+});
+
+it("keyBadgeId names a badge only for a backup made with an earlier or unknown key", () => {
+	assert.equal(keyBadgeId({ key: "retired" }), "backups.key.retired");
+	assert.equal(keyBadgeId({ key: "unknown" }), "backups.key.unknown");
+	assert.equal(keyBadgeId({ key: "current" }), null);
+	assert.equal(keyBadgeId({ key: null }), null);
+	assert.equal(keyBadgeId({}), null);
 });

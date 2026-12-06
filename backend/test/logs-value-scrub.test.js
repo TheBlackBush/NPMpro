@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { format } from "node:util";
@@ -12,7 +14,7 @@ const OIDC_EMAIL = /logger\.\w+\(`[^`]*user\.email/u;
 const ROUTE_EMAIL = /logger\.\w+\(`[^`]*\$\{logValue\(email\)\}/u;
 const LITERAL_LINE = /\[Global {8}\] › info {6}a %s b c\n/u;
 const USERNAME = /logger\.\w+\(`[^`]*item\.username/u;
-const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
+const read = (file) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8");
 
 describe("createValueScrub", () => {
 	it("returns the identity for an empty list or only short values", () => {
@@ -89,6 +91,45 @@ console.log("RING " + JSON.stringify(backendRing.ring().last(50).map((entry) => 
 			assert.ok(!text.includes("12345"), text);
 			assert.ok(text.includes("[hidden]"), text);
 		}
+	});
+
+	it("hides the base64 of the resolved instance key, from the file or the variable, in the printed line and the ring", () => {
+		const keyBytes = Buffer.alloc(32, 7);
+		const base64 = keyBytes.toString("base64");
+		const root = mkdtempSync(path.join(tmpdir(), "scrub-key-"));
+		mkdirSync(path.join(root, "data/npmpro"), { recursive: true });
+		writeFileSync(path.join(root, "data/npmpro/secret.key"), keyBytes);
+		const keyScript = `import { defaultInstanceKey } from ${JSON.stringify(fileURLToPath(new URL("../lib/instance-key.js", import.meta.url)))};
+import { global } from ${JSON.stringify(LOGGER)};
+import { backendRing } from ${JSON.stringify(fileURLToPath(new URL("../lib/logs/backend-ring.js", import.meta.url)))};
+global.info("before", process.env.KEY_TEXT);
+defaultInstanceKey.resolve();
+global.info("after", process.env.KEY_TEXT);
+console.log("RING " + JSON.stringify(backendRing.ring().last(50).map((entry) => entry.raw)));`;
+		const { printed, ring } = split(run({ NPMPRO_TEST_ROOT: root, KEY_TEXT: base64 }, keyScript).stdout);
+		for (const text of [printed, ring]) {
+			assert.ok(text.includes(`before ${base64}`), text);
+			assert.ok(text.includes("after [hidden]"), text);
+		}
+		const fromEnv = split(run({ NPMPRO_TEST_ROOT: root, SECRET_KEY: base64, KEY_TEXT: base64 }, keyScript).stdout);
+		for (const text of [fromEnv.printed, fromEnv.ring]) {
+			assert.ok(!text.includes(base64), text);
+			assert.ok(text.includes("after [hidden]"), text);
+		}
+	});
+
+	it("does not create a key or throw when no instance key exists yet", () => {
+		const root = mkdtempSync(path.join(tmpdir(), "scrub-nokey-"));
+		const out = run(
+			{ NPMPRO_TEST_ROOT: root },
+			`import { defaultInstanceKey } from ${JSON.stringify(fileURLToPath(new URL("../lib/instance-key.js", import.meta.url)))};
+import { global } from ${JSON.stringify(LOGGER)};
+defaultInstanceKey.resolve();
+global.info("fine");`,
+		);
+		assert.equal(out.status, 0, out.stderr);
+		assert.ok(out.stdout.includes("fine"));
+		assert.equal(readdirSync(root).length, 0);
 	});
 
 	it("keeps the plain path when no secret value is set", () => {

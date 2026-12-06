@@ -87,7 +87,8 @@ const ENVIRONMENT_ITEMS = [
 	item("database", "INITIAL_ADMIN_PASSWORD"),
 	item("database", "INITIAL_DEFAULT_PAGE"),
 	item("database", "COOKIE_SECRET"),
-	item("database", "NPMPRO_SECRET_KEY_FILE", "/data/npmpro/dns-credentials.key"),
+	item("database", "SECRET_KEY"),
+	item("database", "NPMPRO_SECRET_KEY_FILE", "/data/npmpro/secret.key"),
 	// read by entrypoint.sh, before envs.sh
 	flag("database", "ENABLE_PRERUN"),
 

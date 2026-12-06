@@ -1,28 +1,30 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
-import { link, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { link, mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { global as defaultLogger } from "../../logger.js";
 import { BackupError, readHeader } from "./format.js";
 
-const NAME = /^npmpro-backup-[a-z0-9-]+-\d{8}-\d{6}(-\d{1,3})?(-s\d{1,10})?(-auto)?\.npmpro$/u;
+const NAME = /^npmpro-backup-[a-z0-9-]+-\d{8}-\d{6}(?:-\d{1,3})?(?:-s\d{1,10})?(?:-auto)?\.npmpro$/u;
 const EXPORT_NAME = /^npmpro-export-[a-z0-9-]+-\d{8}-\d{6}\.npmpro$/u;
+// the JSON backup of a key rotation or forget (lib/secret-key/command.js)
+const JSON_BACKUP = /^secret-key-[0-9TZ-]+\.json$/u;
 const PENDING_ID = /^[A-Za-z0-9_-]{16,64}$/u;
 const MAX_SESSIONS = 5;
 const PAGE_MARK = "--import";
 const PENDING_TTL_MS = 30 * 60 * 1000;
 const LEFTOVER = [".tmp-", ".upload-", ".restore-", ".pending-"];
 // the name without its number; a taken name gets a new number in place of the old one
-const NAME_PARTS = /^(.+-\d{8}-\d{6})(?:-\d{1,3})?(-s\d{1,10})?(-auto)?\.npmpro$/u;
+const NAME_PARTS = /^(?<base>.+-\d{8}-\d{6})(?:-\d{1,3})?(?<schedule>-s\d{1,10})?(?<auto>-auto)?\.npmpro$/u;
 // the schedule part and the order of a name: its stamp, then its number (none counts as 1)
-const SCHEDULE_PART = /-s(\d{1,10})(?=(?:-auto)?\.npmpro$)/u;
+const SCHEDULE_PART = /-s(?<id>\d{1,10})(?=(?:-auto)?\.npmpro$)/u;
 // link() errors of a file system without hard links
 const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "EMLINK", "ENOSYS"]);
-const ORDER_PARTS = /-(\d{8}-\d{6})(?:-(\d{1,3}))?(?:-s\d{1,10})?(?:-auto)?\.npmpro$/u;
+const ORDER_PARTS = /-(?<stamp>\d{8}-\d{6})(?:-(?<number>\d{1,3}))?(?:-s\d{1,10})?(?:-auto)?\.npmpro$/u;
 
 const orderKey = (name) => {
 	const parts = ORDER_PARTS.exec(name);
-	return parts ? `${parts[1]}-${String(parts[2] ?? 1).padStart(3, "0")}` : "";
+	return parts ? `${parts.groups.stamp}-${String(parts.groups.number ?? 1).padStart(3, "0")}` : "";
 };
 
 const pad = (value, length = 2) => String(value).padStart(length, "0");
@@ -53,8 +55,11 @@ const createBackupStore = ({
 	logger = defaultLogger,
 	removeFile = rm,
 	linkFile = link,
+	// the instance key: currentId(), retiredKeys() ([{ id, stamp }], newest first) and removeRetired(stamp)
+	instanceKey = { currentId: () => null, retiredKeys: () => [], removeRetired: () => {} },
 }) => {
 	const autoDir = path.join(dir, "auto");
+	const databaseDir = path.join(dir, "database");
 	let running = false;
 	const sessions = new Map(); // token -> { entry, timer }, oldest first
 	const pending = new Map();
@@ -75,14 +80,23 @@ const createBackupStore = ({
 	};
 
 	const uniqueName = (name) => {
-		const parts = NAME_PARTS.exec(name);
+		const parts = NAME_PARTS.exec(name)?.groups;
 		if (!parts) throw notABackup();
 		let candidate = name;
 		for (let n = 2; existsSync(pathOf(candidate)); n++) {
 			if (n > 999) throw new BackupError("name-taken", "Too many backups with the same name");
-			candidate = `${parts[1]}-${n}${parts[2] ?? ""}${parts[3] ?? ""}.npmpro`;
+			candidate = `${parts.base}-${n}${parts.schedule ?? ""}${parts.auto ?? ""}.npmpro`;
 		}
 		return candidate;
+	};
+
+	// which key opens an instance file: by its key_id; a file from before key ids was made with the key that was current
+	// before the first rotation, so it counts as retired once a retired key exists
+	const keyState = (keyId) => {
+		const retired = instanceKey.retiredKeys();
+		if (!keyId) return retired.length > 0 ? "retired" : "current";
+		if (keyId === instanceKey.currentId()) return "current";
+		return retired.some((entry) => entry.id === keyId) ? "retired" : "unknown";
 	};
 
 	const describeFile = async (folder, name) => {
@@ -98,12 +112,14 @@ const createBackupStore = ({
 		if (!info.isFile()) return null;
 		let summary = null;
 		let encrypted = null;
-		let instanceKey = null;
+		let instance = null;
+		let key = null;
 		try {
 			const { header } = await readHeader(file);
 			summary = header.summary ?? null;
 			encrypted = header.kdf !== "none";
-			instanceKey = header.kdf === "instance";
+			instance = header.kdf === "instance";
+			if (instance) key = keyState(header.key_id);
 		} catch {
 			// Unreadable headers stay listed so the file can still be deleted.
 		}
@@ -114,8 +130,9 @@ const createBackupStore = ({
 			auto: folder === autoDir,
 			summary,
 			encrypted,
-			instance_key: instanceKey,
-			schedule_id: folder === autoDir ? null : Number(SCHEDULE_PART.exec(name)?.[1] ?? Number.NaN) || null,
+			instance_key: instance,
+			key,
+			schedule_id: folder === autoDir ? null : Number(SCHEDULE_PART.exec(name)?.groups.id ?? Number.NaN) || null,
 		};
 	};
 
@@ -150,12 +167,61 @@ const createBackupStore = ({
 		}
 	};
 
+	// the key ids the secret-key JSON backups (database/secret-key-<stamp>.json, written by rotate and forget) name, or
+	// null when one cannot be read: its ciphertexts need the key that was current then
+	const jsonBackupKeyIds = async () => {
+		const ids = [];
+		let entries;
+		try {
+			entries = await readdir(databaseDir);
+		} catch (err) {
+			if (err.code === "ENOENT") return ids;
+			return null;
+		}
+		for (const name of entries.filter((entry) => JSON_BACKUP.test(entry))) {
+			try {
+				const { key_id: keyId } = JSON.parse(await readFile(path.join(databaseDir, name), "utf8"));
+				if (typeof keyId === "string") ids.push(keyId);
+			} catch (err) {
+				if (err.code !== "ENOENT") return null;
+			}
+		}
+		return ids;
+	};
+
+	// a retired key no stored instance file and no secret-key JSON backup uses is removed: files name theirs by key_id,
+	// and files without one use the oldest retired key. A file that cannot be read keeps every key (nothing is known
+	// about it). Deleting the JSON backup of a rotation frees its key.
+	const pruneRetiredKeys = async () => {
+		const retired = instanceKey.retiredKeys();
+		if (retired.length === 0) return;
+		const fromJson = await jsonBackupKeyIds();
+		if (fromJson === null) return;
+		const used = new Set(fromJson);
+		let withoutId = false;
+		for (const folder of [dir, autoDir]) {
+			for (const name of await names(folder)) {
+				try {
+					const { header } = await readHeader(path.join(folder, name));
+					if (header.kdf !== "instance") continue;
+					if (header.key_id) used.add(header.key_id);
+					else withoutId = true;
+				} catch (err) {
+					if (err.code !== "ENOENT") return;
+				}
+			}
+		}
+		if (withoutId) used.add(retired.at(-1).id);
+		for (const entry of retired) if (!used.has(entry.id)) instanceKey.removeRetired(entry.stamp);
+	};
+
 	const pruneAuto = async () => {
 		const items = (await list()).filter((item) => item.auto);
 		for (const page of [false, true]) {
 			const group = items.filter((item) => item.name.includes(`${PAGE_MARK}-`) === page);
 			for (const item of group.slice(keepAuto)) await remove(item.name);
 		}
+		await pruneRetiredKeys();
 	};
 
 	// newest first by the file time: the stamp in a name is local time, so a time zone change or the repeated hour at
@@ -170,7 +236,7 @@ const createBackupStore = ({
 		for (const name of await names(dir)) {
 			const id = name.endsWith("-auto.npmpro")
 				? null
-				: Number(SCHEDULE_PART.exec(name)?.[1] ?? Number.NaN) || null;
+				: Number(SCHEDULE_PART.exec(name)?.groups.id ?? Number.NaN) || null;
 			if (id !== null) counts.set(id, (counts.get(id) ?? 0) + 1);
 		}
 		return counts;
@@ -272,6 +338,7 @@ const createBackupStore = ({
 					await rm(path.join(folder, entry), { recursive: true, force: true });
 			}
 		}
+		await pruneRetiredKeys();
 		for (const entry of pending.values()) clearTimeout(entry.timer);
 		pending.clear();
 	};
@@ -406,6 +473,7 @@ const createBackupStore = ({
 		list,
 		remove,
 		pruneAuto,
+		pruneRetiredKeys,
 		scheduleFiles,
 		scheduleCounts,
 		pruneSchedule,
