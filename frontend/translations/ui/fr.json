@@ -475,7 +475,7 @@
 	"database.error.schema-mismatch": "Les tables de la base de données cible ne correspondent pas à celles de la base de données en cours d'utilisation.",
 	"database.error.timeout": "La base de données n'a pas répondu dans les 10 secondes.",
 	"database.error.verify": "La copie dans la base de données cible ne correspond pas à la base de données en cours d'utilisation.",
-	"database.error.version": "Le serveur de base de données est trop ancien. NPMpro nécessite MySQL 8.0, MariaDB 10.6 ou PostgreSQL 13 ou plus récent.",
+	"database.error.version": "Le serveur de base de données est trop ancien. NPMpro nécessite MySQL 8.0, MariaDB 10.6 ou PostgreSQL 15 ou plus récent.",
 	"database.error.writer-running": "Une tâche d'arrière-plan qui écrit dans la base de données est toujours en cours. Réessayez le déplacement plus tard.",
 	"database.error.writes-running": "Des modifications commencées avant le déplacement de la base de données sont toujours en cours. Réessayez une fois qu'elles sont terminées.",
 	"ddns-record": "Enregistrement DNS dynamique",

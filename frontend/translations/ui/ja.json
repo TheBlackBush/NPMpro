@@ -475,7 +475,7 @@
 	"database.error.schema-mismatch": "ターゲットデータベースのテーブルが使用中のデータベースと一致しません。",
 	"database.error.timeout": "データベースが 10 秒以内に応答しませんでした。",
 	"database.error.verify": "ターゲットデータベースのコピーが使用中のデータベースと一致しません。",
-	"database.error.version": "データベースサーバーが古すぎます。NPMpro には MySQL 8.0、MariaDB 10.6、PostgreSQL 13 以降が必要です。",
+	"database.error.version": "データベースサーバーが古すぎます。NPMpro には MySQL 8.0、MariaDB 10.6、PostgreSQL 15 以降が必要です。",
 	"database.error.writer-running": "データベースに書き込むバックグラウンドタスクがまだ実行中です。後で移行を再試行してください。",
 	"database.error.writes-running": "データベース移行前に開始された変更がまだ実行中です。完了してから再試行してください。",
 	"ddns-record": "ダイナミック DNS レコード",

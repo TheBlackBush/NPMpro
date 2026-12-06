@@ -475,7 +475,7 @@
 	"database.error.schema-mismatch": "Таблиці цільової бази даних не відповідають поточній базі даних.",
 	"database.error.timeout": "База даних не відповіла протягом 10 секунд.",
 	"database.error.verify": "Копія в цільовій базі даних не збігається з поточною базою даних.",
-	"database.error.version": "Сервер бази даних застарий. NPMpro потребує MySQL 8.0, MariaDB 10.6 або PostgreSQL 13 чи новіших.",
+	"database.error.version": "Сервер бази даних застарий. NPMpro потребує MySQL 8.0, MariaDB 10.6 або PostgreSQL 15 чи новіших.",
 	"database.error.writer-running": "Фонове завдання, що записує до бази даних, ще виконується. Повторіть перенесення пізніше.",
 	"database.error.writes-running": "Зміни, розпочаті до перенесення бази даних, ще виконуються. Спробуйте знову після їх завершення.",
 	"ddns-record": "Запис динамічного DNS",

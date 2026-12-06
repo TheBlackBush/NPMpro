@@ -12,7 +12,7 @@ Elke tabel met zijn rijen en grootte. De kaart kan worden ingeklapt.
 
 ### Naar een andere database verplaatsen
 
-Maak eerst op uw server een lege database en een gebruiker die tabellen mag aanmaken; NPMpro maakt de database niet aan. Vereisten: MySQL 8.0, MariaDB 10.6 of PostgreSQL 13 of nieuwer.
+Maak eerst op uw server een lege database en een gebruiker die tabellen mag aanmaken; NPMpro maakt de database niet aan. Vereisten: MySQL 8.0, MariaDB 10.6 of PostgreSQL 15 of nieuwer.
 
 1. Kies het **Databasesysteem** en voer **Host**, **Poort**, **Databasenaam**, **Gebruiker** en **Wachtwoord** in. Zet **TLS gebruiken** aan als de server het nodig heeft (bij MySQL en MariaDB kunt u ook **Servercertificaat controleren** en **Servernaam controleren**). Een verplaatsing naar SQLite heeft niets nodig: ze maakt een nieuw bestand in `/data/npmpro`.
 2. **Verbinding testen**. Dit controleert de versie, of de database leeg is en of de gebruiker tabellen kan aanmaken. Het verandert niets.

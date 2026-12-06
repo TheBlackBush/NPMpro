@@ -22,13 +22,19 @@ it("reads versions and applies the floors", () => {
 	assert.equal(parseVersion("postgres", "garbage"), null);
 	assert.equal(versionProblem(parseVersion("mysql", "8.0.0")), null);
 	assert.equal(versionProblem(parseVersion("mysql", "10.6.0-MariaDB")), null);
-	assert.equal(versionProblem(parseVersion("postgres", "13.0")), null);
+	assert.equal(versionProblem(parseVersion("postgres", "15.0")), null);
+	assert.equal(versionProblem(parseVersion("postgres", "19.0")), null);
 	assert.match(
 		versionProblem(parseVersion("mysql", "5.7.44")),
 		/MySQL 5\.7 is too old, NPMpro needs MySQL 8\.0 or newer/u,
 	);
 	assert.match(versionProblem(parseVersion("mysql", "10.5.9-MariaDB")), /MariaDB 10\.5 is too old/u);
 	assert.match(versionProblem(parseVersion("postgres", "12.18")), /PostgreSQL 12\.18 is too old/u);
+	assert.match(
+		versionProblem(parseVersion("postgres", "14.25")),
+		/PostgreSQL 14\.25 is too old, NPMpro needs PostgreSQL 15\.0 or newer/u,
+	);
+	assert.match(versionProblem(parseVersion("postgres", "13.23")), /PostgreSQL 13\.23 is too old/u);
 	assert.match(versionProblem(null), /version could not be read/u);
 });
 
