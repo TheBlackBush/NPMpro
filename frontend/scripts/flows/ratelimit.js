@@ -232,7 +232,15 @@ async function locations({ admin }) {
 	await openTab(dialog, "locations");
 	await addLocation(dialog, 0, "/api");
 	await openPart(dialog, 0);
-	await choose(page, dialog.locator("[role=combobox][id^=npmproRateLimitMode-]").first(), "Own limit");
+	const modeSelect = dialog.locator("[role=combobox][id^=npmproRateLimitMode-]").first();
+	await choose(page, modeSelect, "Own limit");
+	// the Limit line stays on screen with the own limit lines under it (Chromium once left it 0 px high, with no way
+	// back), and the user can switch back and forth
+	const box = await modeSelect.boundingBox();
+	if (!box || box.height === 0) throw new Error("the location's Limit select is not shown after Own limit");
+	await choose(page, modeSelect, "No limit");
+	await shows(partTrigger(dialog, 0), "No limit");
+	await choose(page, modeSelect, "Own limit");
 	await choose(page, dialog.locator("[role=combobox][id^=npmproRateLimitPreset-]").first(), "API");
 	await expandedTo(partMore(dialog, 0), true);
 	await shows(partMore(dialog, 0), "delay after 5");
@@ -278,7 +286,8 @@ async function locations({ admin }) {
 	await partTrigger(dialog, 0).click();
 	await expandedTo(partTrigger(dialog, 0), false);
 	await openTab(dialog, "details");
-	await refusedSave(dialog);
+	// Delay was not left in this window, so its message is not shown yet and Save is not blocked: the save refuses
+	await dialog.getByRole("button", SAVE_ONLY).click();
 	await dialog.locator("[role=tab][data-tab=locations][aria-selected=true]").waitFor();
 	await expandedTo(partTrigger(dialog, 0), true);
 	await expandedTo(partMore(dialog, 0), true);
