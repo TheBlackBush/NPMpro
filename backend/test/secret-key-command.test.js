@@ -56,6 +56,7 @@ const RE_DINIT_SAID_NO = /dinit said no/u;
 const RE_COMMITTED_FINISHED = /committed and was finished/u;
 const RE_START_IT = /start it with dinitctl start backend/u;
 const RE_HIDDEN = /\[hidden\]/u;
+const RE_CHECK_VALUE_NOT_OPEN = /The current key does not open the check value: run forget first, or put back the right key/u;
 const RE_NOTHING_SAVED_NEEDS_IT = /is missing\. No saved secret needs it/u;
 const RE_MADE_NEW_KEY = /Nothing to clear: no saved secret exists\. Made a new key file .*secret\.key and the check file, so the next start passes/u;
 const FINISHED_ENV =
@@ -350,6 +351,23 @@ describe("secret-key.js", () => {
 			assert.ok(!fs.existsSync(backupDir));
 			assert.ok(!fs.existsSync(file("retired-keys")));
 			assert.deepEqual(fs.readFileSync(file("secret.key")), key);
+		});
+
+		it("refuses when the current key does not open the check value, starts the backend again and writes nothing", async () => {
+			await setup();
+			const otherCheck = boxOf(randomBytes(32)).encrypt(CHECK);
+			fs.writeFileSync(file("secret-key.check"), otherCheck);
+			const before = await listSealed(db.knex);
+			const { code, err } = await run("rotate");
+			assert.equal(code, 1);
+			assert.match(err, RE_CHECK_VALUE_NOT_OPEN);
+			assert.deepEqual(service.calls, ["stop", "start"]);
+			assert.ok(!fs.existsSync(backupDir));
+			assert.ok(!fs.existsSync(file("retired-keys")));
+			assert.deepEqual(fs.readFileSync(file("secret.key")), key);
+			assert.equal(fs.readFileSync(file("secret-key.check"), "utf8"), otherCheck);
+			assert.deepEqual(await listSealed(db.knex), before);
+			assert.ok(!fs.existsSync(file("secret.key.next")) && !fs.existsSync(file("secret-key.check.next")));
 		});
 
 		it("refuses and writes nothing while the files of an interrupted rotation exist", async () => {
