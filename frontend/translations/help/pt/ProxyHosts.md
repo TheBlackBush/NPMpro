@@ -78,11 +78,12 @@ Configuração nginx personalizada para o host inteiro (bloco server) e para a l
 
 ### Limite de taxa
 
-No separador **Avançado**. **Limitar os pedidos por IP do cliente** dá a cada IP de cliente o seu próprio limite, e os pedidos acima recebem um erro. O limite está desativado até o ativar.
+No separador **Avançado**. O cartão **Limite de taxa** começa fechado e mostra um resumo: **Desativado**, ou **Ativado** com a taxa e a rajada, o estado e **simulação**. O interruptor no seu título ativa o limite (cada IP de cliente tem o seu próprio limite, e os pedidos acima recebem um erro) e abre o cartão. O limite está desativado até o ativar.
 
 - **Predefinição**: Estrito, Normal, Flexível ou API preenchem a taxa, a rajada e o tratamento dos pedidos em excesso. Alterar um valor à mão passa a predefinição para Personalizado.
 - **Taxa**: quantos pedidos por segundo ou por minuto um cliente pode enviar.
 - **Rajada**: pedidos extra acima da taxa que um cliente pode enviar de uma vez (de 0 a 10000). Os pedidos além da rajada são recusados.
+- **Predefinição**, **Taxa** e **Rajada** vêm primeiro. **Mais opções** contém o resto e mostra na sua linha o que contém; abre-se sozinho quando um dos seus valores não é o predefinido (a predefinição **API** define **Atraso após**) e quando um guardar é recusado por causa de um deles.
 - **Pedidos em excesso**: o que acontece aos pedidos dentro da rajada. **Servir de imediato** serve-os logo. **Atrasar todos** abranda cada pedido acima da taxa até à taxa. **Atraso após** serve de imediato os primeiros N pedidos acima da taxa e abranda os seguintes; N é o número do atraso, de 1 até à rajada menos 1.
 - **Estado**: os pedidos recusados recebem 429 Too Many Requests ou 503 Service Unavailable. Com 503 os visitantes veem a página de erro do upstream do anfitrião quando existe uma.
 - **Exclusões**: endereços IP ou intervalos CIDR (um por linha, no máximo 100) que nunca são limitados.
@@ -91,6 +92,6 @@ No separador **Avançado**. **Limitar os pedidos por IP do cliente** dá a cada 
 
 Atrás de outro proxy, defina primeiro os **IPs de proxy de confiança** (Definições, Rede). Caso contrário todos os visitantes partilham o endereço do proxy e um só limite atinge todos.
 
-Cada localização personalizada tem uma escolha **Limite**: **Limite do anfitrião**, **Limite próprio** (a sua própria taxa, rajada e o resto) ou **Sem limite**. Ative primeiro o limite do anfitrião para definir o de uma localização.
+Cada localização personalizada tem uma escolha **Limite**: **Limite do anfitrião**, **Limite próprio** (a sua própria taxa, rajada e o resto) ou **Sem limite**. Ative primeiro o limite do anfitrião para definir o de uma localização. Em **Limite próprio**, **Pedidos em excesso** está em **Mais opções**.
 
 O CrowdSec pode banir clientes que atingem um limite repetidamente (cenário nginx-req-limit-exceeded): adicione o registo de erros do nginx à sua acquisition. Mais na wiki: Host options e CrowdSec.

@@ -29,12 +29,14 @@ Presso il provider non cambia nulla se nessun nome è selezionato.
 
 ### Limite di frequenza
 
-Nella scheda **Avanzate**. **Limita le richieste per IP del client** dà a ogni IP client il proprio limite, e le richieste oltre ricevono un errore. Resta disattivato finché non lo attivi.
+Nella scheda **Avanzate**. Il riquadro **Limite di frequenza** parte chiuso e mostra un riepilogo: **Disattivato**, oppure **Attivo** con frequenza e burst, lo stato e **simulazione**. L'interruttore nel suo titolo attiva il limite (ogni IP client ha il proprio limite e le richieste oltre ricevono un errore) e apre il riquadro. Resta disattivato finché non lo attivi.
 
 - **Frequenza** e **Burst**: quante richieste al secondo o al minuto può inviare un client e quante extra può inviarne in una volta. **Preimpostazione** inserisce valori comuni.
 - **Richieste in eccesso**: **Servi subito**, **Ritarda tutte** (rallenta ogni richiesta oltre la frequenza fino alla frequenza) o **Ritardo dopo** (le prime N richieste oltre la frequenza sono servite subito e le successive rallentate; N è il numero del ritardo, da 1 al burst meno 1). Le richieste oltre il burst vengono rifiutate.
 - **Stato**: le richieste rifiutate ricevono 429 Too Many Requests o 503 Service Unavailable.
 - Le **Esclusioni** non vengono mai limitate; gli indirizzi privati solo se spunti **Limita anche gli indirizzi privati**.
 - **Solo conta e registra** conta e registra ma non rifiuta nulla, e non porta mai a un ban di CrowdSec.
+
+**Richieste in eccesso**, **Stato**, **Solo conta e registra**, **Esclusioni** e **Limita anche gli indirizzi privati** sono sotto **Altre opzioni**.
 
 Dietro un altro proxy, imposta prima gli **IP dei proxy affidabili** (Impostazioni, Rete), o tutti i visitatori condividono l'indirizzo del proxy. Altro nel wiki: Host options e CrowdSec.
