@@ -1,11 +1,11 @@
 import { useId } from "react";
-import { useFormContext, useFormState } from "react-hook-form";
+import { useFormState } from "react-hook-form";
 import { Button } from "src/components/Button";
 import { cn } from "src/lib/utils";
 import { T } from "src/locale";
 import { errorPaths } from "src/modules/HookForm";
 import { FormErrorNote } from "./FormErrorNote";
-import { focusFirstError, useFieldOrder, useFocusTargets, useFormTabs, usePendingEntries } from "./HookForm";
+import { useFocusFirstError, usePendingEntries } from "./HookForm";
 
 /**
  * A form's submit button with the reason next to it whenever it cannot be used: while a field shows an error it
@@ -35,11 +35,10 @@ function FormSubmit({
 	color = "primary",
 	...buttonProps
 }) {
-	const { setFocus } = useFormContext();
 	const { isSubmitting, isDirty, errors } = useFormState();
-	const order = useFieldOrder();
-	const tabs = useFormTabs();
-	const targets = useFocusTargets();
+	// a click while blocked is a refused save: the form is checked (submitCount rises, so a collapsed card holding an
+	// error opens) and the first error is focused
+	const focusFirstError = useFocusFirstError();
 	const pending = usePendingEntries();
 	const blocked = errorPaths(errors).length > 0;
 	const unchanged = edit && !isDirty && pending.size === 0;
@@ -54,7 +53,7 @@ function FormSubmit({
 			fullWidth={stacked || buttonProps.fullWidth}
 			disabled={disabled || (unchanged && !blocked)}
 			blocked={blocked}
-			onBlockedClick={() => focusFirstError(errors, order, setFocus, { tabs: tabs?.current, targets })}
+			onBlockedClick={focusFirstError}
 			// keeps the focus in the field until the click is done: a blur error appearing first would move the
 			// button away from under the pointer and the click would be lost
 			onMouseDown={(e) => e.preventDefault()}
