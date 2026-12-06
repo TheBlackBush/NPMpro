@@ -36,8 +36,8 @@ function FormSubmit({
 	...buttonProps
 }) {
 	const { isSubmitting, isDirty, errors } = useFormState();
-	// a click while blocked is a refused save with the messages on screen: a collapsed part holding one opens and the
-	// first is focused; nothing is checked again, so a message the form's check does not make stays
+	// a click while blocked is a refused save after a check of the whole form, which keeps the messages it does not
+	// make: a collapsed part holding an error opens and the first error is focused
 	const blockedSave = useBlockedSave();
 	const pending = usePendingEntries();
 	const blocked = errorPaths(errors).length > 0;

@@ -11,6 +11,8 @@ const INDEX = /^\d+$/u;
 
 const isObject = (value) => value !== null && typeof value === "object";
 const isPlainObject = (value) => isObject(value) && Object.getPrototypeOf(value) === Object.prototype;
+// the type of every error formResolver makes; an error of another type was set by hand (setError)
+const CHECK_TYPE = "validate";
 
 /**
  * A copy of object with value at path; arrays are made for numeric parts
@@ -104,7 +106,7 @@ export function translateErrors(errors, intl) {
  * @returns {Object|Array|undefined}  undefined when there is no message
  */
 export function toHookFormErrors(errors) {
-	if (typeof errors === "string") return errors === "" ? undefined : { type: "validate", message: errors };
+	if (typeof errors === "string") return errors === "" ? undefined : { type: CHECK_TYPE, message: errors };
 	if (Array.isArray(errors)) {
 		const list = errors.map(toHookFormErrors);
 		return list.some((item) => item !== undefined) ? list : undefined;
@@ -149,6 +151,23 @@ export function errorPaths(errors, prefix = "") {
 			.flatMap(([key, value]) => errorPaths(value, prefix ? `${prefix}.${key}` : key));
 	}
 	return [];
+}
+
+/**
+ * The errors of a form check (formResolver's, as a save hands them to onInvalid) with the errors on screen that the
+ * check does not make put back at their fields: those set by hand (refused typed text, a refused upload, a server
+ * error), which win their field. kept lists them as [path, { type, message }] for setError.
+ *
+ * @param   {Object}  checked  the check's errors ({} for a form the check passes)
+ * @param   {Object}  shown    React Hook Form's errors before the check
+ * @returns {{ errors: Object, kept: Array }}
+ */
+export function withHandSetErrors(checked, shown) {
+	const kept = errorPaths(shown)
+		.map((path) => [path, valueAt(shown, path)])
+		.filter(([, error]) => error.type !== CHECK_TYPE)
+		.map(([path, { type, message }]) => [path, { type, message }]);
+	return { errors: kept.reduce((errors, [path, error]) => setIn(errors, path, error), checked ?? {}), kept };
 }
 
 /**

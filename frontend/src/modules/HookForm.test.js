@@ -15,6 +15,7 @@ import {
 	setIn,
 	toHookFormErrors,
 	translateErrors,
+	withHandSetErrors,
 } from "./HookForm.js";
 
 it("sets a value at a path, with lists for numeric parts", () => {
@@ -206,4 +207,40 @@ it("keeps the key of a row with its value", () => {
 	assert.deepEqual(rowKeysOf(picked, [8, 7], newKey), picked);
 	// the same rows again: the same objects
 	assert.equal(rowKeysOf(start, [5, 7], newKey)[0], start[0]);
+});
+
+it("puts the errors set by hand back into a form check's errors", () => {
+	const shown = {
+		domainNames: { type: "pending", message: "Invalid domain", ref: {} },
+		forwardPort: { type: "validate", message: "Required" },
+		locations: [undefined, { path: { type: "server", message: "Taken" } }],
+	};
+	const checked = {
+		domainNames: { type: "validate", message: "At least one" },
+		npmproDnsProvider: { type: "validate", message: "Required" },
+	};
+	const { errors, kept } = withHandSetErrors(checked, shown);
+	// a hand-set error wins its field, the check's own errors stay, a check error the check no longer makes goes
+	assert.deepEqual(errors.domainNames, { type: "pending", message: "Invalid domain" });
+	assert.deepEqual(errors.npmproDnsProvider, { type: "validate", message: "Required" });
+	assert.equal(errors.forwardPort, undefined);
+	assert.deepEqual(errors.locations[1].path, { type: "server", message: "Taken" });
+	assert.deepEqual(kept, [
+		["domainNames", { type: "pending", message: "Invalid domain" }],
+		["locations[1].path", { type: "server", message: "Taken" }],
+	]);
+	assert.deepEqual(checked.domainNames, { type: "validate", message: "At least one" });
+});
+
+it("keeps the errors set by hand when the form check passes", () => {
+	const shown = { file: { type: "manual", message: "Not HTML" } };
+	assert.deepEqual(withHandSetErrors({}, shown).errors, { file: { type: "manual", message: "Not HTML" } });
+	assert.deepEqual(withHandSetErrors(undefined, {}), { errors: {}, kept: [] });
+	assert.deepEqual(
+		withHandSetErrors({ a: { type: "validate", message: "x" } }, { a: { type: "validate", message: "y" } }),
+		{
+			errors: { a: { type: "validate", message: "x" } },
+			kept: [],
+		},
+	);
 });
