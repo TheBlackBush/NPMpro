@@ -97,6 +97,7 @@ below as its release notes.
 
 ### Changed
 
+- **Hosts:** the host window tabs follow the setup order (Details, TLS, Locations, Pages, DNS, Advanced); the Rate limit and Connection limit cards start closed with a summary and their switch in the title, with the rarely changed options under More options.
 - **Database:** a database move needs PostgreSQL 15 or newer (13 and 14 are out of upstream support); CI tests PostgreSQL 19.
 - The instance key file is now /data/npmpro/secret.key (renamed at the first start).
 - **API tokens:** cannot redirect CrowdSec, GeoIP, the ACME server or resolvers, nor create or export a backup with secrets or set a schedule passphrase (nor restore or merge the CrowdSec and Monitoring parts of a backup), and read no personal values or account ids.

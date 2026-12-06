@@ -78,11 +78,12 @@ Configuración de nginx propia para todo el host (bloque server) y para la ubica
 
 ### Límite de tasa
 
-En la pestaña **Avanzado**. **Limitar las solicitudes por IP de cliente** da a cada IP de cliente su propio límite, y las solicitudes por encima reciben un error. El límite está desactivado hasta que lo active.
+En la pestaña **Avanzado**. La tarjeta **Límite de tasa** empieza cerrada y muestra un resumen: **Desactivado**, o **Activado** con la tasa y la ráfaga, el estado y **simulación**. El interruptor de su título activa el límite (cada IP de cliente tiene su propio límite y las solicitudes por encima reciben un error) y abre la tarjeta. El límite está desactivado hasta que lo active.
 
 - **Preajuste**: Estricto, Normal, Flexible o API rellenan la tasa, la ráfaga y el tratamiento de las solicitudes en exceso. Cambiar un valor a mano pasa el preajuste a Personalizado.
 - **Tasa**: cuántas solicitudes por segundo o por minuto puede enviar un cliente.
 - **Ráfaga**: solicitudes adicionales por encima de la tasa que un cliente puede enviar de golpe (de 0 a 10000). Las solicitudes más allá de la ráfaga se rechazan.
+- **Preajuste**, **Tasa** y **Ráfaga** van primero. **Más opciones** contiene el resto y muestra en su línea lo que contiene; se abre solo cuando uno de sus valores no es el predeterminado (el preajuste **API** fija **Retardo después de**) y cuando se rechaza un guardado por culpa de uno de ellos.
 - **Solicitudes en exceso**: qué ocurre con las solicitudes dentro de la ráfaga. **Atender de inmediato** las atiende al instante. **Retrasar todas** frena cada solicitud por encima de la tasa hasta la tasa. **Retardo después de** atiende de inmediato las primeras N solicitudes por encima de la tasa y frena las siguientes; N es el número del retardo, de 1 a la ráfaga menos 1.
 - **Estado**: las solicitudes rechazadas reciben 429 Too Many Requests o 503 Service Unavailable. Con 503 los visitantes ven la página de error del upstream del host cuando hay una.
 - **Exclusiones**: direcciones IP o rangos CIDR (uno por línea, como máximo 100) que nunca se limitan.
@@ -91,6 +92,6 @@ En la pestaña **Avanzado**. **Limitar las solicitudes por IP de cliente** da a 
 
 Detrás de otro proxy, configure primero las **IP de proxy de confianza** (Ajustes, Red). De lo contrario todos los visitantes comparten la dirección del proxy y un solo límite los afecta a todos.
 
-Cada ubicación personalizada tiene una opción **Límite**: **Límite del host**, **Límite propio** (su propia tasa, ráfaga y el resto) o **Sin límite**. Active primero el límite del host para fijar el de una ubicación.
+Cada ubicación personalizada tiene una opción **Límite**: **Límite del host**, **Límite propio** (su propia tasa, ráfaga y el resto) o **Sin límite**. Active primero el límite del host para fijar el de una ubicación. En **Límite propio**, **Solicitudes en exceso** está en **Más opciones**.
 
 CrowdSec puede bloquear a los clientes que alcanzan un límite una y otra vez (escenario nginx-req-limit-exceeded): añada el registro de errores de nginx a su acquisition. Más en la wiki: Host options y CrowdSec.

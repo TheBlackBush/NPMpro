@@ -29,12 +29,14 @@ Nada muda no fornecedor se nenhum nome estiver assinalado.
 
 ### Limite de taxa
 
-No separador **Avançado**. **Limitar os pedidos por IP do cliente** dá a cada IP de cliente o seu próprio limite, e os pedidos acima recebem um erro. Está desativado até o ativar.
+No separador **Avançado**. O cartão **Limite de taxa** começa fechado e mostra um resumo: **Desativado**, ou **Ativado** com a taxa e a rajada, o estado e **simulação**. O interruptor no seu título ativa o limite (cada IP de cliente tem o seu próprio limite, e os pedidos acima recebem um erro) e abre o cartão. Está desativado até o ativar.
 
 - **Taxa** e **Rajada**: quantos pedidos por segundo ou por minuto um cliente pode enviar e quantos extra pode enviar de uma vez. **Predefinição** preenche valores comuns.
 - **Pedidos em excesso**: **Servir de imediato**, **Atrasar todos** (abranda cada pedido acima da taxa até à taxa) ou **Atraso após** (os primeiros N pedidos acima da taxa são servidos de imediato e os seguintes abrandados; N é o número do atraso, de 1 até à rajada menos 1). Os pedidos além da rajada são recusados.
 - **Estado**: os pedidos recusados recebem 429 Too Many Requests ou 503 Service Unavailable.
 - As **Exclusões** nunca são limitadas; os endereços privados só se marcar **Limitar também os endereços privados**.
 - **Apenas contar e registar** conta e regista mas não recusa nada, e nunca provoca um banimento do CrowdSec.
+
+**Pedidos em excesso**, **Estado**, **Apenas contar e registar**, **Exclusões** e **Limitar também os endereços privados** estão em **Mais opções**.
 
 Atrás de outro proxy, defina primeiro os **IPs de proxy de confiança** (Definições, Rede), ou todos os visitantes partilham o endereço do proxy. Mais na wiki: Host options e CrowdSec.

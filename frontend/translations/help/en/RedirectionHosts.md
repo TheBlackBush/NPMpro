@@ -47,12 +47,14 @@ Custom nginx config added inside the host's server block. Only administrators ca
 
 ### Rate limit
 
-On the **Advanced** tab. **Limit requests per client IP** gives every client IP its own limit, and requests over it get an error. It is off until you turn it on.
+On the **Advanced** tab. The **Rate limit** card starts closed and shows a summary: **Off**, or **On** with the rate and burst, the status and **dry run**. The switch in its title turns the limit on (every client IP gets its own limit, and requests over it get an error) and opens the card. It is off until you turn it on.
 
 - **Rate** and **Burst**: how many requests per second or per minute one client may send, and how many extra requests above that it may send at once. **Preset** fills in common values.
 - **Excess requests**: **Serve at once**, **Delay all** (slows every request above the rate down to the rate) or **Delay after** (the first N requests above the rate are served at once and the later ones are slowed down; N is the delay number, from 1 to the burst minus 1). Requests beyond the burst are refused.
 - **Status**: refused requests get 429 Too Many Requests or 503 Service Unavailable.
 - **Exclusions** are never limited; private addresses are not limited unless you tick **Also limit private addresses**.
 - **Count and log only** counts and logs but refuses nothing, and never leads to a CrowdSec ban.
+
+**Excess requests**, **Status**, **Count and log only**, **Exclusions** and **Also limit private addresses** are under **More options**.
 
 Behind another proxy, set **Trusted proxy IPs** (Settings, Network) first, or every visitor shares the proxy's address. More in the wiki: Host options and CrowdSec.

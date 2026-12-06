@@ -135,11 +135,12 @@ Refused requests are written to the error log (`limiting requests, excess: ... b
 
 ### In the host window
 
-On the **Advanced** tab of a proxy host, a redirection host or a 404 host, the **Rate limit** card holds the settings above. Its labels are the ones the window shows:
+On the **Advanced** tab of a proxy host, a redirection host or a 404 host, the **Rate limit** card holds the settings above. It starts closed: its title line shows a summary (Off; or On, the rate and burst such as `10/s · burst 20`, the status and dry run) and the On/Off switch. Turning the switch on opens the card; turning it off leaves it as it is. Its labels are the ones the window shows:
 
-- **Limit requests per client IP**: the switch that turns the limit on. Every client IP gets its own limit.
+- **The switch in the card's title** (named Limit requests per client IP for screen readers): turns the limit on. Every client IP gets its own limit.
 - **Preset**: **Relaxed**, **Normal**, **Strict** or **API** fill in the rate, unit, burst and excess handling from the presets table. When the values are changed by hand and match no preset, the select shows **Custom**.
 - **Rate**, **Unit** (**per second** or **per minute**) and **Burst**.
+- **More options**: a line with a summary of what it holds (`Status 429 · serve at once · no exclusions`, plus `count and log only` and `private addresses too` when on). It opens by itself when the window opens with one of these values other than the default, when the API preset sets Delay after, and when a save is refused because of one of them; it never closes by itself. Its lines are the next five items.
 - **Excess requests**: **Serve at once**, **Delay after** (its number, the delay, is used only with this choice) or **Delay all**.
 - **Status**: **429 Too Many Requests** or **503 Service Unavailable**. On a proxy host, with **503** chosen, a hint says that visitors see the host's upstream error page when one is set; redirection and 404 hosts show nginx's own page.
 - **Count and log only**: the dry run.
@@ -150,10 +151,10 @@ The card also shows notes. Behind another proxy, set Trusted proxy IPs (Settings
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/rate-limit-card-dark.png">
-  <img alt="The Rate limit card on the Advanced tab of a proxy host, with the preset, rate, burst and excess settings" src="images/rate-limit-card-light.png" width="720">
+  <img alt="The Rate limit card on the Advanced tab of a proxy host, open, with the preset, rate and burst, and More options open" src="images/rate-limit-card-light.png" width="720">
 </picture>
 
-Each custom location of a proxy host has a **Rate limit** part, with a **Limit** select: **Host's limit**, **Own limit** or **No limit**. These are the modes described in [Custom locations](#custom-locations). **Own limit** shows the location's own rate, unit, burst, excess and delay. While the host's limit is off, the part says "Turn on the rate limit on the Advanced tab to limit this location".
+Each custom location of a proxy host has a **Rate limit** part, with a **Limit** select: **Host's limit**, **Own limit** or **No limit**. These are the modes described in [Custom locations](#custom-locations). **Own limit** shows the preset, rate, unit and burst, with excess and delay under **More options**. While the host's limit is off, the part says "Turn on the rate limit on the Advanced tab to limit this location".
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/rate-limit-location-dark.png">
@@ -162,9 +163,9 @@ Each custom location of a proxy host has a **Rate limit** part, with a **Limit**
 
 ### Streams
 
-A stream has its own connection limit, not the request limit above. Set it in the **Connection limit** card on the Advanced tab of the stream. A limit counts the connections one client IP holds open at once, and a connection over the limit is closed (for UDP, the datagrams of a new session are dropped). It is off until you turn it on. Through the API, set `npmpro_rate_limit_enabled`, `npmpro_rate_limit_connections` (1 to 100000, default 10) and `npmpro_rate_limit_dry_run` on the stream.
+A stream has its own connection limit, not the request limit above. Set it in the **Connection limit** card on the Advanced tab of the stream. The card starts closed with a summary (Off; or On, the connections and dry run) and the switch in its title. A limit counts the connections one client IP holds open at once, and a connection over the limit is closed (for UDP, the datagrams of a new session are dropped). It is off until you turn it on. Through the API, set `npmpro_rate_limit_enabled`, `npmpro_rate_limit_connections` (1 to 100000, default 10) and `npmpro_rate_limit_dry_run` on the stream.
 
-- **Limit connections per client IP:** the switch that turns the limit on.
+- **The switch in the card's title** (named Limit connections per client IP for screen readers): turns the limit on.
 - **Max connections per client IP:** the number of connections one client IP may hold at once. TCP connections and UDP sessions are counted apart, so a client has one count for TCP and another for UDP.
 - **Count and log only:** the dry run. Nothing is closed; connections over the limit are logged as a dry run.
 

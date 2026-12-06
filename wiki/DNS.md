@@ -46,7 +46,7 @@ How a refusal reads depends on the provider. OVH always shows the general **The 
 
 ## Host check
 
-The host check shows where each name of a proxy, redirection or 404 host points and whether it reaches this instance. It only reads. **Check DNS** at the top of a host list checks the hosts on the page shown (in requests of at most 50 hosts and 200 names), and **Check again** on the **DNS** tab of the proxy, redirection and 404 host windows (after Details) checks that host. A new host is not checked by itself: save it, then press **Check again** on its **DNS** tab or **Check DNS** in the list. The result shows as a **DNS** badge after the names in the list, with one line per name in its tooltip, and as one line per name on the **DNS** tab with the time of the check. Streams have no names and no check. A wildcard name is **Not checked**.
+The host check shows where each name of a proxy, redirection or 404 host points and whether it reaches this instance. It only reads. **Check DNS** at the top of a host list checks the hosts on the page shown (in requests of at most 50 hosts and 200 names), and **Check again** on the **DNS** tab of the proxy, redirection and 404 host windows (before Advanced) checks that host. A new host is not checked by itself: save it, then press **Check again** on its **DNS** tab or **Check DNS** in the list. The result shows as a **DNS** badge after the names in the list, with one line per name in its tooltip, and as one line per name on the **DNS** tab with the time of the check. Streams have no names and no check. A wildcard name is **Not checked**.
 
 A host window also checks the host's names by itself, in the background, after a save when the host is new, its names changed, or its DNS records changed (a name ticked, unticked or converted). The save never waits for it (when the save creates or deletes a record, the check waits for that first); the list and the DNS tab show the result when it is ready. Any other save keeps the last result and does not check again.
 
@@ -186,7 +186,7 @@ NPMpro can create the DNS record of a host's name for you and keep it current. T
 
 The DNS tab lists one row per name: its state, and for a user who may change DNS records a **Create record** box. The addresses and how the name was found are on a line under the state. Tick a name to create its record when you save; NPMpro does not touch your DNS unless you tick a name. **Check again** reads every name again and shows when it was checked. Each row's menu holds the actions its record allows: Adopt and update, Leave alone, Delete at the provider again, and in the proxy host window Keep updated. Names the host no longer has are listed under the table, each with a **Delete at the provider again** button. A window with no names yet says to add one on Details. Details shows one line with the counts per state and a link to the tab.
 
-Open the host window, go to the **DNS** tab (after Details). Tick a name's **Create record** box and **Save**. The record is made as an A record with the public IPv4 address of this instance. A record created this way is a record of [Dynamic DNS](#dynamic-dns): the updater keeps it current when your address changes.
+Open the host window, go to the **DNS** tab (before Advanced). Tick a name's **Create record** box and **Save**. The record is made as an A record with the public IPv4 address of this instance. A record created this way is a record of [Dynamic DNS](#dynamic-dns): the updater keeps it current when your address changes.
 
 ### Wildcards and existing records
 

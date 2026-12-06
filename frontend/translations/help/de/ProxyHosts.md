@@ -78,11 +78,12 @@ Eigene nginx-Konfiguration für den ganzen Host (Server-Block) und für die Haup
 
 ### Ratenbegrenzung
 
-Auf dem Tab **Erweitert**. **Anfragen pro Client-IP begrenzen** gibt jeder Client-IP ein eigenes Limit, und Anfragen darüber erhalten einen Fehler. Das Limit ist aus, bis Sie es einschalten.
+Auf dem Tab **Erweitert**. Die Karte **Ratenbegrenzung** startet geschlossen und zeigt eine Zusammenfassung: **Aus** oder **Ein** mit Rate und Burst, dem Status und **Testlauf**. Der Schalter in ihrem Titel schaltet das Limit ein (jede Client-IP bekommt ein eigenes Limit, und Anfragen darüber erhalten einen Fehler) und öffnet die Karte. Das Limit ist aus, bis Sie es einschalten.
 
 - **Voreinstellung**: Streng, Normal, Großzügig oder API setzen Rate, Burst und Behandlung überschüssiger Anfragen. Ändern Sie einen Wert von Hand, wechselt die Voreinstellung zu Benutzerdefiniert.
 - **Rate**: wie viele Anfragen pro Sekunde oder pro Minute ein Client senden darf.
 - **Burst**: zusätzliche Anfragen über der Rate, die ein Client auf einmal senden darf (0 bis 10000). Anfragen über den Burst hinaus werden abgewiesen.
+- **Voreinstellung**, **Rate** und **Burst** stehen zuerst. **Weitere Optionen** enthält den Rest und zeigt auf seiner Zeile, was darin steht; es öffnet sich von selbst, wenn einer seiner Werte nicht dem Standard entspricht (die Voreinstellung **API** setzt **Verzögerung nach**) und wenn ein Speichern wegen eines dieser Werte abgelehnt wird.
 - **Überschüssige Anfragen**: was mit Anfragen im Burst geschieht. **Sofort bedienen** bedient sie sofort. **Alle verzögern** bremst jede Anfrage über der Rate auf die Rate. **Verzögerung nach** bedient die ersten N Anfragen über der Rate sofort und bremst die späteren; N ist die Verzögerungszahl, von 1 bis zum Burst minus 1.
 - **Status**: abgewiesene Anfragen erhalten 429 Too Many Requests oder 503 Service Unavailable. Bei 503 sehen Besucher die Upstream-Fehlerseite des Hosts, wenn eine gesetzt ist.
 - **Ausnahmen**: IP-Adressen oder CIDR-Bereiche (eine pro Zeile, höchstens 100), die nie begrenzt werden.
@@ -91,6 +92,6 @@ Auf dem Tab **Erweitert**. **Anfragen pro Client-IP begrenzen** gibt jeder Clien
 
 Hinter einem weiteren Proxy zuerst **Vertrauenswürdige Proxy-IPs** setzen (Einstellungen, Netzwerk). Sonst teilen alle Besucher die Adresse des Proxys und ein Limit trifft alle.
 
-Jeder eigene Pfad hat eine Auswahl **Limit**: **Limit des Hosts**, **Eigenes Limit** (eigene Rate, eigener Burst und der Rest) oder **Kein Limit**. Schalten Sie zuerst das Limit des Hosts ein, um das Limit eines Pfads zu setzen.
+Jeder eigene Pfad hat eine Auswahl **Limit**: **Limit des Hosts**, **Eigenes Limit** (eigene Rate, eigener Burst und der Rest) oder **Kein Limit**. Schalten Sie zuerst das Limit des Hosts ein, um das Limit eines Pfads zu setzen. Bei **Eigenes Limit** steht **Überschüssige Anfragen** unter **Weitere Optionen**.
 
 CrowdSec kann Clients sperren, die ein Limit immer wieder erreichen (Szenario nginx-req-limit-exceeded): Fügen Sie das nginx-Fehlerprotokoll zur Acquisition hinzu. Mehr im Wiki: Host options und CrowdSec.
