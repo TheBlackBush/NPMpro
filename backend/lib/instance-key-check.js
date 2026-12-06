@@ -38,15 +38,29 @@ const sealedPasswordOf = (fs, file) => {
 	}
 };
 
-// a crash never leaves half a file: the content goes to a temporary file (mode 0600), which is renamed into place
-const writeAtomic = (fs, file, content) => {
+// a crash never leaves half a file: the content goes to a temporary file (mode 0600), synced, given its owner (own, when
+// root writes it for the backend), renamed into place, then the folder entry is synced
+const writeAtomic = (fs, file, content, own) => {
 	const temporary = `${file}.${process.pid}.tmp`;
 	try {
-		fs.writeFileSync(temporary, content, { mode: 0o600, flag: "wx" });
+		const handle = fs.openSync(temporary, "wx", 0o600);
+		try {
+			fs.writeSync(handle, content);
+			fs.fsyncSync(handle);
+		} finally {
+			fs.closeSync(handle);
+		}
+		own?.(temporary);
 		fs.renameSync(temporary, file);
 	} catch (error) {
 		fs.rmSync(temporary, { force: true });
 		throw error;
+	}
+	const folder = fs.openSync(path.dirname(file), "r");
+	try {
+		fs.fsyncSync(folder);
+	} finally {
+		fs.closeSync(folder);
 	}
 };
 
@@ -61,9 +75,10 @@ const writeAtomic = (fs, file, content) => {
  * @param   {Object}  options.walker       { sampleSealed(knex), openWith(key, text) }: at most one sealed text per entry
  * @param   {Object}  options.fs           the node:fs sync subset
  * @param   {Object}  options.log
+ * @param   {Function} [options.own]   (file) => gives a file it writes its owner (the command runs this as root)
  * @returns {Promise<void>}
  */
-const checkInstanceKey = async ({ knex, instanceKey, walker, fs, log }) => {
+const checkInstanceKey = async ({ knex, instanceKey, walker, fs, log, own }) => {
 	const { source } = instanceKey.resolve();
 	const { keyFile, checkFile, nextFiles } = instanceKey;
 	const databaseFile = path.join(path.dirname(checkFile), "database.json");
@@ -159,7 +174,7 @@ const checkInstanceKey = async ({ knex, instanceKey, walker, fs, log }) => {
 	} else if (sealedDatabase !== null && openText(key, sealedDatabase) === undefined) {
 		fail(refusal());
 	}
-	writeAtomic(fs, checkFile, fixedBox(key).encrypt(CHECK_PAYLOAD));
+	writeAtomic(fs, checkFile, fixedBox(key).encrypt(CHECK_PAYLOAD), own);
 };
 
 export { checkInstanceKey };
