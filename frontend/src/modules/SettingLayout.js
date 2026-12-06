@@ -109,7 +109,8 @@ export function hasErrorIn(errors, names) {
  *
  * @param   {{ open: boolean, seenSubmits: number }} state
  * @param   {Object}   form
- * @param   {number}   form.submitCount
+ * @param   {number}   form.submitCount  the saves so far (React Hook Form's submitCount, or the refused saves of
+ *                                       HookForm's useRefusal)
  * @param   {*}        form.errors
  * @param   {string[]} form.names
  * @returns {{ open: boolean, seenSubmits: number }}

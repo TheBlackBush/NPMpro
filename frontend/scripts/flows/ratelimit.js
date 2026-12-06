@@ -72,6 +72,30 @@ async function newProxy(page, dialog) {
 	await dialog.locator("input[name=forwardPort]").fill("80");
 }
 
+// 0: a message the form's own check does not make (refused typed text in Domain names) stays through a click on the
+// blocked Save, and that click focuses its field
+async function typedTextKept({ admin }) {
+	const { page } = admin;
+	const dialog = page.getByRole("dialog");
+	await newProxy(page, dialog);
+	const input = dialog.locator("#domainNames");
+	await input.fill("bad{name}.example");
+	await dialog.getByRole("button", SAVE_ONLY).click();
+	const message = dialog.locator("#domainNames-error").filter({ hasText: "Invalid domain: bad{name}.example" });
+	await message.waitFor();
+	// the focus stays in the field (leaving it would take the text): the click must keep the message there
+	await refusedSave(dialog);
+	await dialog.locator("#domainNames:focus").waitFor();
+	// the click's check settles within a frame or two
+	await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+	if (!(await message.isVisible())) throw new Error("a click on the blocked Save removed the typed text's message");
+	// Cancel, not Escape: in the field Escape may close its suggestion list first
+	await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+	await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes", exact: true }).click();
+	await windowClosed(page);
+	console.log("rate limit: a click on the blocked Save keeps the typed text's message and focuses its field");
+}
+
 // 1: switch on, the presets and Custom, the refused save, the canonical exclusions and the badge
 async function cardAndRefusedSave({ admin }) {
 	const { page, api } = admin;
@@ -208,6 +232,7 @@ async function openRow(dialog, index) {
 	return body;
 }
 
+const LOCATION_DELAY = "input[id^=npmproRateLimitDelay-]:not([id$=-label]):not([id$=-hint]):not([id$=-error])";
 const partTrigger = (dialog, index) => dialog.locator("button[aria-controls^=rate-limit-panel-]").nth(index);
 
 async function openPart(dialog, index) {
@@ -281,13 +306,16 @@ async function locations({ admin }) {
 		.locator("[id^=npmproRateLimitBurst-]:not([id$=-label]):not([id$=-hint]):not([id$=-error])")
 		.first()
 		.fill("4");
+	// Delay is left, so its message shows and Save is blocked; a click on it opens the part and More options again
+	await dialog.locator(LOCATION_DELAY).first().focus();
+	await page.keyboard.press("Tab");
+	await dialog.locator("[id^=npmproRateLimitDelay-][id$=-error]").first().waitFor();
 	await partMore(dialog, 0).click();
 	await expandedTo(partMore(dialog, 0), false);
 	await partTrigger(dialog, 0).click();
 	await expandedTo(partTrigger(dialog, 0), false);
 	await openTab(dialog, "details");
-	// Delay was not left in this window, so its message is not shown yet and Save is not blocked: the save refuses
-	await dialog.getByRole("button", SAVE_ONLY).click();
+	await refusedSave(dialog);
 	await dialog.locator("[role=tab][data-tab=locations][aria-selected=true]").waitFor();
 	await expandedTo(partTrigger(dialog, 0), true);
 	await expandedTo(partMore(dialog, 0), true);
@@ -499,6 +527,7 @@ async function logFilesNote({ admin, browser, base, viewerPassword }) {
 
 async function rateLimit(env) {
 	try {
+		await typedTextKept(env);
 		await cardAndRefusedSave(env);
 		await reopenAndDryRun(env);
 		await locations(env);

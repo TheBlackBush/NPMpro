@@ -5,7 +5,7 @@ import { cn } from "src/lib/utils";
 import { T } from "src/locale";
 import { errorPaths } from "src/modules/HookForm";
 import { FormErrorNote } from "./FormErrorNote";
-import { useFocusFirstError, usePendingEntries } from "./HookForm";
+import { useBlockedSave, usePendingEntries } from "./HookForm";
 
 /**
  * A form's submit button with the reason next to it whenever it cannot be used: while a field shows an error it
@@ -36,9 +36,9 @@ function FormSubmit({
 	...buttonProps
 }) {
 	const { isSubmitting, isDirty, errors } = useFormState();
-	// a click while blocked is a refused save: the form is checked (submitCount rises, so a collapsed card holding an
-	// error opens) and the first error is focused
-	const focusFirstError = useFocusFirstError();
+	// a click while blocked is a refused save with the messages on screen: a collapsed part holding one opens and the
+	// first is focused; nothing is checked again, so a message the form's check does not make stays
+	const blockedSave = useBlockedSave();
 	const pending = usePendingEntries();
 	const blocked = errorPaths(errors).length > 0;
 	const unchanged = edit && !isDirty && pending.size === 0;
@@ -53,7 +53,7 @@ function FormSubmit({
 			fullWidth={stacked || buttonProps.fullWidth}
 			disabled={disabled || (unchanged && !blocked)}
 			blocked={blocked}
-			onBlockedClick={focusFirstError}
+			onBlockedClick={() => blockedSave(errors)}
 			// keeps the focus in the field until the click is done: a blur error appearing first would move the
 			// button away from under the pointer and the click would be lost
 			onMouseDown={(e) => e.preventDefault()}
