@@ -104,6 +104,8 @@ async function cardAndRefusedSave({ admin }) {
 	);
 	await dialog.locator("#npmproRateLimitBurst").fill("11");
 	await shows(preset, "Custom");
+	// typing does not open More options
+	await expandedTo(dialog.locator(MORE), false);
 	await shows(dialog.locator(SUMMARY), "2/s · burst 11");
 	await setExpanded(dialog, MORE, true);
 	await dialog.locator("#npmproRateLimitExclude").fill("203.0.113.7\n 2001:DB8::1 \n2001:db8::1");
@@ -266,7 +268,23 @@ async function locations({ admin }) {
 	await openPart(dialog, 0);
 	await expandedTo(partMore(dialog, 0), true);
 	await shows(partTrigger(dialog, 1), "No limit");
+	// a refused Delay in the own limit with the part and More options closed opens both and focuses the field
+	await dialog
+		.locator("[id^=npmproRateLimitBurst-]:not([id$=-label]):not([id$=-hint]):not([id$=-error])")
+		.first()
+		.fill("4");
+	await partMore(dialog, 0).click();
+	await expandedTo(partMore(dialog, 0), false);
+	await partTrigger(dialog, 0).click();
+	await expandedTo(partTrigger(dialog, 0), false);
+	await openTab(dialog, "details");
+	await refusedSave(dialog);
+	await dialog.locator("[role=tab][data-tab=locations][aria-selected=true]").waitFor();
+	await expandedTo(partTrigger(dialog, 0), true);
+	await expandedTo(partMore(dialog, 0), true);
+	await dialog.locator("[id^=npmproRateLimitDelay-]:focus").waitFor();
 	await page.keyboard.press("Escape");
+	await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes", exact: true }).click();
 	await windowClosed(page);
 	console.log("rate limit: the own and the no limit location, saved and reopened with their summaries");
 }
@@ -278,9 +296,14 @@ async function hostLimitOff({ admin }) {
 	await rowAction(page, PROXY, "Edit");
 	await windowTitled(page, "Edit Proxy Host");
 	await openTab(dialog, "advanced");
+	// turning the limit off leaves the open card open, and turning it on again too
+	await setExpanded(dialog, CARD, true);
 	await dialog.locator("#npmproRateLimitEnabled").click();
-	// turning the limit off leaves the closed card closed
-	await expandedTo(dialog.locator(CARD), false);
+	await expandedTo(dialog.locator(CARD), true);
+	await dialog.locator("#npmproRateLimitEnabled").click();
+	await expandedTo(dialog.locator(CARD), true);
+	await dialog.locator("#npmproRateLimitEnabled").click();
+	await expandedTo(dialog.locator(CARD), true);
 	await openTab(dialog, "locations");
 	await openRow(dialog, 0);
 	await openPart(dialog, 0);
@@ -350,6 +373,7 @@ async function otherTypes({ admin }) {
 	await setExpanded(dialog, MORE, true);
 	await dialog.locator("#npmproRateLimitExclude").fill("300.0.0.1");
 	await dialog.locator("#npmproRateLimitEnabled").click();
+	await dialog.getByText(EXCLUDE_MESSAGE).waitFor();
 	await setExpanded(dialog, MORE, false);
 	await setExpanded(dialog, CARD, false);
 	await openTab(dialog, "details");
