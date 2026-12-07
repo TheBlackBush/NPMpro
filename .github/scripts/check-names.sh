@@ -4,6 +4,8 @@
 # its failed checks (Home, sidebar, Troubleshooting). CrowdSec hub names keep the old spelling: the collection
 # ZoeyVid/npmplus, the bouncer crowdsec-npmplus-bouncer and the log type (`type: npmplus` in acquisition files, which
 # scripts/crowdsec-npmpro.sh switches to npmpro).
+# The converter of older develop image databases (backend/lib/database/legacy-develop.js, its tests and fixtures) reads
+# the old column names, like the migrations.
 set -u
 
 RENAME_MIGRATION="20261023180000_rename_to_npmpro.js"
@@ -15,6 +17,10 @@ hits="$(git grep -n -i npmplus -- . \
     ':!frontend/src/shell/Credits.jsx' \
     ':!backend/migrations' \
     ':!backend/test/*migration*.test.js' \
+    ':!backend/lib/database/legacy-develop.js' \
+    ':!backend/test/legacy-develop*.test.js' \
+    ':!backend/test/support/legacy-develop.js' \
+    ':!backend/test/fixtures/develop-structure.json' \
     ':!backend/test/migrate-data-folder.test.sh' \
     ':!rootfs/usr/local/bin/migrate-data-folder.sh' \
     ':!.github/scripts/check-names.sh' ':!scripts/crowdsec-npmpro.sh' \

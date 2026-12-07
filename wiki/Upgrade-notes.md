@@ -6,6 +6,8 @@ Notes for installs that update to a newer NPMpro, and the variables that are not
 
 For installs that update to this version:
 
+- **Older develop image databases:** converted at the first start; everyone signs in again, and proxy buffering modes without a counterpart become on or off. See [Upgrading from NPMplus](Upgrading-from-NPMplus#data-of-an-older-develop-image-database).
+- **Unknown migrations:** a database that lists migrations this version does not have (from a newer version) now stops the start with a message that names them, before anything changes.
 - **caddy redirect container:** the optional caddy container (`npmpro-caddy`, built from the `caddy` folder, for
   `DISABLE_HTTP=true` setups) is no longer in the repository, so its build URL stops working. A running one keeps
   working; to drop it, set `DISABLE_HTTP=false` and turn on Force HTTPS on each host.
@@ -77,7 +79,7 @@ For installs that update to this version:
 
 ## Database copy before upgrades
 
-On SQLite, before database migrations run, the database is copied to `/data/backups/database` (the newest 5 are kept; a copy holds the secrets the database held at that time, so treat the folder like the database). To go back to the previous image, stop the container, replace `/data/npmpro/database.sqlite` with the backup (remove `database.sqlite-wal` and `database.sqlite-shm` next to it) and start the previous image.
+On SQLite, before database migrations run, the database is copied to `/data/backups/database` (the newest 5 are kept, plus the one copy taken before the conversion of an older develop image database, named `develop-conversion-...`, which is never removed automatically; a copy holds the secrets the database held at that time, so treat the folder like the database). To go back to the previous image, stop the container, replace `/data/npmpro/database.sqlite` with the backup (remove `database.sqlite-wal` and `database.sqlite-shm` next to it) and start the previous image.
 
 ## Removed variables
 

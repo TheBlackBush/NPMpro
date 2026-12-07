@@ -1,0 +1,407 @@
+import { readdir } from "node:fs/promises";
+import errs from "../error.js";
+import { engineOf } from "./engine.js";
+import { MIGRATIONS } from "./schema.js";
+
+// Older develop image databases list 13 migrations NPMpro has no file for. They change the schema and data in
+// ways NPMpro's code does not read (admin flag, buffering modes, renamed columns, UTC dates, ...). Before knex runs,
+// such a database is turned back into the shape NPMpro's own chain has just before 20261023120000_dns_credentials, and
+// its migrations table into the one of a release-image database; knex then runs NPMpro's own migrations on it.
+
+const BACKUP_REASON = "the conversion of an older develop image database";
+
+const DEVELOP_ONLY = [
+	"20261025170922_utc_dates.js",
+	"20261106000930_location_auth_request_global.js",
+	"20261106144700_user_is_admin.js",
+	"20261108114500_location_type_without_space.js",
+	"20261108232614_not_null_user_permission_meta.js",
+	"20261115200436_proxy_buffering.js",
+	"20261115200829_disable_columns.js",
+	"20261119002126_drop_dns_challenge.js",
+	"20261130122500_setting_meta_to_columns.js",
+	"20261130124500_location_column_names.js",
+	"20261130215000_consistent_defaults.js",
+	"20261130222038_nullable_placeholders.js",
+	"20261204114207_revoked_sessions.js",
+];
+// NPMpro has the first as a file since nginx-proxy-manager 2.17.0 wrote it too
+const DEVELOP_KNOWN = ["20260906220000_user_permission_meta.js", ...DEVELOP_ONLY];
+// the image deletes these rows at every start; NPMpro has the files, and 20260161994605_reset_button_values would
+// switch caching, block exploits and websockets off on every host if it ran again
+const RESTORED_OLD = [
+	"14022026145603_http3_support.js",
+	"20260161994605_reset_button_values.js",
+	"202602081406011_new_proxy_buttons.js",
+	"202602142050081_new_and_split_proxy_buttons.js",
+	"20261402145603_http3_support.js",
+];
+
+/**
+ * What the migrations table says about the database: rows of the develop image, and rows of no known migration
+ *
+ * @param   {Object}  knex
+ * @param   {Object}  [options]
+ * @param   {string}  [options.directory]  the migrations folder
+ * @returns {Promise<{ develop: boolean, unknown: string[] }>}
+ */
+const inspectMigrations = async (knex, { directory = MIGRATIONS.directory } = {}) => {
+	if (!(await knex.schema.hasTable(MIGRATIONS.tableName))) return { develop: false, unknown: [] };
+	const names = await knex(MIGRATIONS.tableName).pluck("name");
+	const files = new Set((await readdir(directory)).filter((name) => name.endsWith(".js")));
+	const known = new Set(DEVELOP_KNOWN);
+	return {
+		develop: names.some((name) => DEVELOP_ONLY.includes(name)),
+		unknown: names.filter((name) => !(files.has(name) || known.has(name))).sort(),
+	};
+};
+
+const hasColumn = (knex, table, column) => knex.schema.hasColumn(table, column);
+const json = (value) => (typeof value === "string" ? JSON.parse(value || "null") : value);
+const renameColumn = async (knex, table, from, to) => {
+	if ((await hasColumn(knex, table, from)) && !(await hasColumn(knex, table, to))) {
+		await knex.schema.alterTable(table, (t) => t.renameColumn(from, to));
+	}
+};
+
+const locationColumnNames = async (knex) => {
+	await renameColumn(knex, "npmplus_location", "enabled", "npmplus_enabled");
+	await renameColumn(knex, "npmplus_location", "npmplus_location_config", "advanced_config");
+};
+
+// the develop names mean the same (a set switch turns the feature off): a plain rename, no inversion
+const disableColumns = async (knex) => {
+	for (const table of ["proxy_host", "npmplus_location"]) {
+		await renameColumn(knex, table, "npmplus_disable_crowdsec_appsec", "npmplus_crowdsec_appsec");
+		await renameColumn(knex, table, "npmplus_disable_proxy_request_buffering", "npmplus_proxy_request_buffering");
+	}
+};
+
+const admins = async (knex, { log }) => {
+	if (!(await hasColumn(knex, "user", "npmplus_is_admin"))) return;
+	const ids = await knex("user").where("npmplus_is_admin", 1).pluck("id");
+	if (ids.length > 0)
+		await knex("user")
+			.whereIn("id", ids)
+			.update({ roles: JSON.stringify(["admin"]) });
+	await knex.schema.alterTable("user", (t) => t.dropColumn("npmplus_is_admin"));
+	log.info(`Database conversion: ${ids.length} administrator(s) keep the admin role`);
+};
+
+// NPMpro revokes sessions by id in session_revocation; the develop list has no equivalent, so every token issued so far
+// stops working once (its signing key is not taken over either)
+const sessions = async (knex, { log, now }) => {
+	if (!(await hasColumn(knex, "user", "npmplus_revoked_sessions"))) return;
+	await knex("user").update({ npmplus_token_valid_after: Math.floor(now() / 1000) });
+	await knex.schema.alterTable("user", (t) => t.dropColumn("npmplus_revoked_sessions"));
+	log.info("Database conversion: every user has to sign in again");
+};
+
+const defaultSiteSettings = async (knex) => {
+	if (!(await hasColumn(knex, "setting", "npmplus_redirect"))) return;
+	// every row, as the develop migration moved every row's meta into the columns; only default-site has values
+	const rows = await knex("setting").select("id", "meta", "npmplus_redirect", "npmplus_html", "npmplus_status");
+	for (const row of rows) {
+		const meta = { ...(json(row.meta) ?? {}) };
+		if (row.npmplus_redirect) meta.redirect = row.npmplus_redirect;
+		if (row.npmplus_html) meta.html = row.npmplus_html;
+		if (Number(row.npmplus_status) > 0) meta.status = Number(row.npmplus_status);
+		await knex("setting")
+			.where("id", row.id)
+			.update({ meta: JSON.stringify(meta) });
+	}
+	await knex.schema.alterTable("setting", (t) => t.dropColumns("npmplus_redirect", "npmplus_html", "npmplus_status"));
+};
+
+// the definitions NPMpro's own migrations gave these columns (shape T); every attribute is written out, since a MySQL
+// alter drops what it does not name
+const userAndSettingDefaults = async (knex) => {
+	await knex.schema.alterTable("user", (t) => {
+		t.string("avatar").notNull().alter();
+		t.json("roles").notNull().alter();
+	});
+	await knex.schema.alterTable("setting", (t) => {
+		t.string("name", 100).notNull().alter();
+		t.string("description", 255).notNull().alter();
+		t.json("meta").notNull().alter();
+	});
+	await knex.schema.alterTable("user_permission", (t) => t.json("meta").nullable().alter());
+	for (const table of ["access_list", "access_list_auth", "access_list_client", "auth"]) {
+		await knex.schema.alterTable(table, (t) => t.json("meta").notNull().alter());
+	}
+	await knex.schema.alterTable("audit_log", (t) => t.string("object_type").notNull().defaultTo("").alter());
+};
+
+const PATH_LIMIT = 255;
+// the develop image's "$" type is no nginx modifier: it rendered `location $/api`, a prefix location whose path begins
+// with "$". A plain prefix with the path "$/api" renders as `location "$/api"`, the same match, and saves again.
+const dollarLocations = async (knex, { log }) => {
+	const rows = await knex("npmplus_location").where("location_type", "$").select("id", "proxy_host_id", "path");
+	const mapped = [];
+	const kept = [];
+	for (const row of rows) {
+		const path = `$${row.path}`;
+		if (path.length > PATH_LIMIT) {
+			kept.push(`location ${row.id} of proxy host ${row.proxy_host_id}`);
+			continue;
+		}
+		await knex("npmplus_location").where({ id: row.id, location_type: "$" }).update({ location_type: "", path });
+		mapped.push(`proxy host ${row.proxy_host_id}: ${path}`);
+	}
+	if (mapped.length > 0) {
+		log.warn(
+			`Database conversion: locations of the older develop image's $ type became prefix locations whose path begins with $ (nginx matches the same): ${mapped.join("; ")}`,
+		);
+	}
+	if (kept.length > 0) {
+		log.warn(
+			`Database conversion: $ type locations kept as they are, as their path with $ would pass ${PATH_LIMIT} characters; change them before the host is saved: ${kept.join("; ")}`,
+		);
+	}
+};
+
+const SPACED_TYPES = ["=", "^~", "~", "~*"];
+const locationTypes = async (knex, { log }) => {
+	await dollarLocations(knex, { log });
+	let changed = 0;
+	for (const type of SPACED_TYPES) {
+		// the length test keeps a rerun from adding a second space (MySQL compares "~" and "~ " as equal)
+		changed += await knex("npmplus_location")
+			.where("location_type", type)
+			.whereRaw("LENGTH(location_type) = ?", [type.length])
+			.update({ location_type: `${type} ` });
+	}
+	await knex.schema.alterTable("npmplus_location", (t) =>
+		t.string("npmplus_auth_request").notNull().defaultTo("none").alter(),
+	);
+	if (changed > 0) log.info(`Database conversion: ${changed} location type(s) written as NPMpro reads them`);
+};
+
+const BUFFERING = "npmplus_proxy_response_buffering";
+const OFF_MODES = ["off_auto", "off_forced"];
+// modes NPMpro has no equivalent for (it only knows on and off)
+const LOSSY_MODES = ["on_forced", "ram_only_auto", "ram_only_forced", "off_forced"];
+const TEXT_TYPE = /char|text/iu;
+const responseBuffering = async (knex, { log }) => {
+	for (const table of ["proxy_host", "npmplus_location"]) {
+		const info = (await knex(table).columnInfo())[BUFFERING];
+		if (!info || !TEXT_TYPE.test(info.type)) continue;
+		const lost = [];
+		if (table === "proxy_host") {
+			for (const row of await knex(table)
+				.whereIn(BUFFERING, LOSSY_MODES)
+				.select("id", "domain_names", BUFFERING)) {
+				lost.push(`proxy host ${row.id} (${(json(row.domain_names) ?? [])[0] ?? ""}): ${row[BUFFERING]}`);
+			}
+		} else {
+			for (const row of await knex(table)
+				.whereIn(BUFFERING, LOSSY_MODES)
+				.select("id", "proxy_host_id", "path", BUFFERING)) {
+				lost.push(`location ${row.path} of proxy host ${row.proxy_host_id}: ${row[BUFFERING]}`);
+			}
+		}
+		// logged before the change, so a crash after it cannot lose the names
+		if (lost.length > 0) {
+			log.warn(
+				`Database conversion: response buffering modes of the older develop image that NPMpro does not have became on or off (off_* is off, the rest on): ${lost.join("; ")}`,
+			);
+		}
+		// in this order, so a rerun after a crash keeps the values it already mapped
+		await knex(table)
+			.whereIn(BUFFERING, OFF_MODES)
+			.update({ [BUFFERING]: "1" });
+		await knex(table)
+			.whereNotIn(BUFFERING, ["0", "1"])
+			.update({ [BUFFERING]: "0" });
+		await knex.schema.alterTable(table, (t) => t.integer(BUFFERING).notNull().unsigned().defaultTo(0).alter());
+	}
+};
+
+const HOST_TABLES = ["proxy_host", "redirection_host", "dead_host", "stream"];
+const placeholders = async (knex) => {
+	for (const table of HOST_TABLES) {
+		await knex(table).whereNull("certificate_id").update({ certificate_id: 0 });
+		await knex(table).whereNull("npmplus_mtls_certificate_id").update({ npmplus_mtls_certificate_id: 0 });
+	}
+	await knex("proxy_host").whereNull("forward_port").update({ forward_port: 0 });
+	await knex("npmplus_location").whereNull("forward_port").update({ forward_port: 0 });
+	await knex("certificate").whereNull("npmplus_propagation_seconds").update({ npmplus_propagation_seconds: 0 });
+};
+
+const hostAndLocationDefaults = async (knex) => {
+	for (const table of HOST_TABLES) {
+		await knex.schema.alterTable(table, (t) => {
+			t.integer("certificate_id").notNull().unsigned().defaultTo(0).alter();
+			t.integer("npmplus_mtls_certificate_id").notNull().unsigned().defaultTo(0).alter();
+			t.text("npmplus_nginx_err").notNull().defaultTo("").alter();
+			t.json("meta").notNull().alter();
+			if (table === "stream") t.text("npmplus_advanced_config").notNull().defaultTo("").alter();
+			else t.text("advanced_config").notNull().defaultTo("").alter();
+			if (table === "proxy_host") {
+				t.integer("forward_port").notNull().unsigned().defaultTo(0).alter();
+				t.text("npmplus_location_config").notNull().defaultTo("").alter();
+			}
+		});
+	}
+	await knex.schema.alterTable("npmplus_location", (t) => {
+		t.integer("forward_port").notNull().unsigned().defaultTo(0).alter();
+		t.text("advanced_config").notNull().defaultTo("").alter();
+	});
+	await knex.schema.alterTable("npmplus_proxy_host_access_list", (t) => {
+		t.integer("location_id").notNull().unsigned().defaultTo(0).alter({ alterNullable: false });
+		t.integer("position").notNull().unsigned().defaultTo(0).alter();
+	});
+};
+
+const DROP_DNS_CHALLENGE = "20261119002126_drop_dns_challenge.js";
+const certificates = async (knex) => {
+	if (!(await hasColumn(knex, "certificate", "npmplus_dns_challenge"))) {
+		await knex.schema.alterTable("certificate", (t) =>
+			t.integer("npmplus_dns_challenge").notNull().unsigned().defaultTo(0),
+		);
+	}
+	// only where the image dropped the flag: it blanked the provider of every certificate without a DNS challenge then,
+	// so a provider means one. A database from before that keeps its own flag (an HTTP certificate can still hold the
+	// provider of an earlier DNS challenge). The row stays listed until the final transaction, so a rerun decides the same.
+	const dropped = await knex(MIGRATIONS.tableName).where("name", DROP_DNS_CHALLENGE).first();
+	if (dropped) await knex("certificate").whereNot("npmplus_dns_provider", "").update({ npmplus_dns_challenge: 1 });
+	await knex.schema.alterTable("certificate", (t) => {
+		t.string("nice_name").notNull().defaultTo("").alter();
+		t.json("domain_names").notNull().alter();
+		t.json("meta").notNull().alter();
+		t.text("npmplus_dns_provider_credentials").notNull().defaultTo("").alter();
+		t.integer("npmplus_propagation_seconds").notNull().unsigned().defaultTo(0).alter();
+	});
+};
+
+// an empty knex_migrations table (and its lock table) left from an old knex default; a database move compares tables,
+// so an empty one goes. One with rows stays, and the log says so.
+const leftoverTables = async (knex, { log }) => {
+	if (!(await knex.schema.hasTable("knex_migrations"))) return;
+	const [{ n }] = await knex("knex_migrations").count({ n: "*" });
+	if (Number(n) > 0) {
+		log.warn("Database conversion: the table knex_migrations has rows and is kept; NPMpro does not use it");
+		return;
+	}
+	await knex.schema.dropTable("knex_migrations");
+	await knex.schema.dropTableIfExists("knex_migrations_lock");
+};
+
+// the tables whose dates the develop image moved to UTC (its 20261025170922_utc_dates)
+const DATE_COLUMNS = [
+	["auth", ["created_on", "modified_on"]],
+	["user", ["created_on", "modified_on"]],
+	["user_permission", ["created_on", "modified_on"]],
+	["proxy_host", ["created_on", "modified_on"]],
+	["redirection_host", ["created_on", "modified_on"]],
+	["dead_host", ["created_on", "modified_on"]],
+	["stream", ["created_on", "modified_on"]],
+	["access_list", ["created_on", "modified_on"]],
+	["certificate", ["created_on", "modified_on", "expires_on"]],
+	["access_list_auth", ["created_on", "modified_on"]],
+	["access_list_client", ["created_on", "modified_on"]],
+	["audit_log", ["created_on", "modified_on"]],
+];
+
+// UTC back to the zone NPMpro writes in: the process zone on SQLite (datetime('now','localtime')), the session zone on
+// MySQL (lib/database/knex-config.js sets it from TZ). Postgres was never shifted. Not idempotent, so it runs in the
+// final transaction with the bookkeeping rows.
+const shiftDates = async (trx, engine) => {
+	if (engine === "postgres") return;
+	for (const [table, columns] of DATE_COLUMNS) {
+		for (const column of columns) {
+			const local =
+				engine === "mysql"
+					? trx.raw("coalesce(convert_tz(??, '+00:00', @@session.time_zone), ??)", [column, column])
+					: trx.raw("coalesce(datetime(??, 'localtime'), ??)", [column, column]);
+			await trx(table).update(column, local);
+		}
+	}
+};
+
+// filled by the conversion tasks; each step is idempotent: a start that died after any step converts again from there
+const CONVERSION_STEPS = [
+	{ name: "location column names", run: locationColumnNames },
+	{ name: "disable columns", run: disableColumns },
+	{ name: "admins", run: admins },
+	{ name: "sessions", run: sessions },
+	{ name: "default site settings", run: defaultSiteSettings },
+	{ name: "user and setting defaults", run: userAndSettingDefaults },
+	{ name: "location types", run: locationTypes },
+	{ name: "response buffering", run: responseBuffering },
+	{ name: "placeholders", run: placeholders },
+	{ name: "host and location defaults", run: hostAndLocationDefaults },
+	{ name: "certificates", run: certificates },
+	{ name: "leftover tables", run: leftoverTables },
+];
+
+/**
+ * The last part, in one transaction (DML only, so also atomic on MySQL): the migrations table of a release-image database
+ *
+ * @param   {Object}  knex
+ * @param   {Object}  ctx  { engine, log, now }
+ * @returns {Promise}
+ */
+const finishConversion = async (knex, ctx) => {
+	await knex.transaction(async (trx) => {
+		await shiftDates(trx, ctx.engine);
+		await trx(MIGRATIONS.tableName).whereIn("name", DEVELOP_ONLY).del();
+		const present = new Set(await trx(MIGRATIONS.tableName).whereIn("name", RESTORED_OLD).pluck("name"));
+		const [{ batch }] = await trx(MIGRATIONS.tableName).max({ batch: "batch" });
+		const rows = RESTORED_OLD.filter((name) => !present.has(name)).map((name) => ({
+			name,
+			batch: Number(batch ?? 1),
+			migration_time: new Date(ctx.now()),
+		}));
+		if (rows.length > 0) await trx(MIGRATIONS.tableName).insert(rows);
+	});
+};
+
+/**
+ * Converts a database of an older develop image to NPMpro's shape
+ *
+ * @param   {Object}    knex
+ * @param   {Object}    options
+ * @param   {Object}    options.log    { info, warn }
+ * @param   {Function}  [options.now]  () => epoch ms
+ * @returns {Promise}
+ */
+const convertDevelopDatabase = async (knex, { log, now = Date.now } = {}) => {
+	const ctx = { engine: engineOf(knex), log, now };
+	log.info("Converting an older develop image database to NPMpro");
+	for (const step of CONVERSION_STEPS) await step.run(knex, ctx);
+	await finishConversion(knex, ctx);
+	log.info("The older develop image database is converted; NPMpro's migrations run next");
+};
+
+/**
+ * Runs before knex: refuses unknown migrations, converts an older develop image database (after one backup), else nothing
+ *
+ * @param   {Object}    knex
+ * @param   {Object}    options
+ * @param   {string}    [options.directory]
+ * @param   {Object}    options.log
+ * @param   {Function}  options.backup     async () => void, before the first change
+ * @returns {Promise<{ converted: boolean }>}
+ */
+const prepareMigrations = async (knex, { directory, log, backup }) => {
+	const { develop, unknown } = await inspectMigrations(knex, { directory });
+	if (unknown.length > 0) throw new errs.UnknownMigrationsError(unknown);
+	if (!develop) return { converted: false };
+	await backup();
+	await convertDevelopDatabase(knex, { log });
+	return { converted: true };
+};
+
+export {
+	BACKUP_REASON,
+	CONVERSION_STEPS,
+	convertDevelopDatabase,
+	DATE_COLUMNS,
+	DEVELOP_KNOWN,
+	DEVELOP_ONLY,
+	finishConversion,
+	inspectMigrations,
+	prepareMigrations,
+	RESTORED_OLD,
+};

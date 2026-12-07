@@ -24,6 +24,19 @@ const errs = {
 		}
 	},
 
+	// the migrations table names migrations this version has no file for (a newer NPMpro, or another image)
+	UnknownMigrationsError: class extends Error {
+		name = this.constructor.name;
+		public = true;
+
+		constructor(names) {
+			super(
+				`The database lists migrations this NPMpro version does not have: ${names.join(", ")}. They were written by a newer NPMpro or by another image. No data was changed. Start the image that wrote them, or restore a backup of the database.`,
+			);
+			this.names = names;
+		}
+	},
+
 	ItemNotFoundError: class extends Error {
 		name = this.constructor.name;
 		public = true;

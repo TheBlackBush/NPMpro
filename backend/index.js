@@ -12,6 +12,7 @@ import { stopMonitoringServices } from "./internal/monitoring-services.js";
 import { pauseNotify, resumeNotify } from "./internal/notify.js";
 import { createBackupScheduler } from "./lib/backup/scheduler.js";
 import { startupRetryLog } from "./lib/config.js";
+import errs from "./lib/error.js";
 import { defaultInstanceKey } from "./lib/instance-key.js";
 import { checkInstanceKey } from "./lib/instance-key-check.js";
 import { workerGid } from "./lib/secret-file.js";
@@ -90,7 +91,11 @@ async function appStart() {
 		server.requestTimeout = 3 * 60 * 60 * 1000;
 	} catch (err) {
 		// the first failure in full, then a short line every 30 s while it repeats (lib/retry-log.js)
-		startupRetryLog.failed(err.message, () => logger.error(`Startup Error: ${err.message}`, err), { reached });
+		// a refused database answered, so the retry log must not say it is still waiting for the database
+		const answered = reached || err instanceof errs.UnknownMigrationsError;
+		startupRetryLog.failed(err.message, () => logger.error(`Startup Error: ${err.message}`, err), {
+			reached: answered,
+		});
 		setTimeout(appStart, 1000);
 	}
 }
