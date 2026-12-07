@@ -132,6 +132,98 @@ const userAndSettingDefaults = async (knex) => {
 	await knex.schema.alterTable("audit_log", (t) => t.string("object_type").notNull().defaultTo("").alter());
 };
 
+const SPACED_TYPES = ["=", "^~", "~", "~*"];
+const locationTypes = async (knex, { log }) => {
+	let changed = 0;
+	for (const type of SPACED_TYPES) {
+		// the length test keeps a rerun from adding a second space (MySQL compares "~" and "~ " as equal)
+		changed += await knex("npmplus_location")
+			.where("location_type", type)
+			.whereRaw("LENGTH(location_type) = ?", [type.length])
+			.update({ location_type: `${type} ` });
+	}
+	await knex.schema.alterTable("npmplus_location", (t) =>
+		t.string("npmplus_auth_request").notNull().defaultTo("none").alter(),
+	);
+	if (changed > 0) log.info(`Database conversion: ${changed} location type(s) written as NPMpro reads them`);
+};
+
+const BUFFERING = "npmplus_proxy_response_buffering";
+const OFF_MODES = ["off_auto", "off_forced"];
+// modes NPMpro has no equivalent for (it only knows on and off)
+const LOSSY_MODES = ["on_forced", "ram_only_auto", "ram_only_forced", "off_forced"];
+const TEXT_TYPE = /char|text/iu;
+const responseBuffering = async (knex, { log }) => {
+	for (const table of ["proxy_host", "npmplus_location"]) {
+		const info = (await knex(table).columnInfo())[BUFFERING];
+		if (!info || !TEXT_TYPE.test(info.type)) continue;
+		const lost = [];
+		if (table === "proxy_host") {
+			for (const row of await knex(table)
+				.whereIn(BUFFERING, LOSSY_MODES)
+				.select("id", "domain_names", BUFFERING)) {
+				lost.push(`proxy host ${row.id} (${(json(row.domain_names) ?? [])[0] ?? ""}): ${row[BUFFERING]}`);
+			}
+		} else {
+			for (const row of await knex(table)
+				.whereIn(BUFFERING, LOSSY_MODES)
+				.select("id", "proxy_host_id", "path", BUFFERING)) {
+				lost.push(`location ${row.path} of proxy host ${row.proxy_host_id}: ${row[BUFFERING]}`);
+			}
+		}
+		// logged before the change, so a crash after it cannot lose the names
+		if (lost.length > 0) {
+			log.warn(
+				`Database conversion: response buffering modes of the older develop image that NPMpro does not have became on or off (off_* is off, the rest on): ${lost.join("; ")}`,
+			);
+		}
+		// in this order, so a rerun after a crash keeps the values it already mapped
+		await knex(table)
+			.whereIn(BUFFERING, OFF_MODES)
+			.update({ [BUFFERING]: "1" });
+		await knex(table)
+			.whereNotIn(BUFFERING, ["0", "1"])
+			.update({ [BUFFERING]: "0" });
+		await knex.schema.alterTable(table, (t) => t.integer(BUFFERING).notNull().unsigned().defaultTo(0).alter());
+	}
+};
+
+const HOST_TABLES = ["proxy_host", "redirection_host", "dead_host", "stream"];
+const placeholders = async (knex) => {
+	for (const table of HOST_TABLES) {
+		await knex(table).whereNull("certificate_id").update({ certificate_id: 0 });
+		await knex(table).whereNull("npmplus_mtls_certificate_id").update({ npmplus_mtls_certificate_id: 0 });
+	}
+	await knex("proxy_host").whereNull("forward_port").update({ forward_port: 0 });
+	await knex("npmplus_location").whereNull("forward_port").update({ forward_port: 0 });
+	await knex("certificate").whereNull("npmplus_propagation_seconds").update({ npmplus_propagation_seconds: 0 });
+};
+
+const hostAndLocationDefaults = async (knex) => {
+	for (const table of HOST_TABLES) {
+		await knex.schema.alterTable(table, (t) => {
+			t.integer("certificate_id").notNull().unsigned().defaultTo(0).alter();
+			t.integer("npmplus_mtls_certificate_id").notNull().unsigned().defaultTo(0).alter();
+			t.text("npmplus_nginx_err").notNull().defaultTo("").alter();
+			t.json("meta").notNull().alter();
+			if (table === "stream") t.text("npmplus_advanced_config").notNull().defaultTo("").alter();
+			else t.text("advanced_config").notNull().defaultTo("").alter();
+			if (table === "proxy_host") {
+				t.integer("forward_port").notNull().unsigned().defaultTo(0).alter();
+				t.text("npmplus_location_config").notNull().defaultTo("").alter();
+			}
+		});
+	}
+	await knex.schema.alterTable("npmplus_location", (t) => {
+		t.integer("forward_port").notNull().unsigned().defaultTo(0).alter();
+		t.text("advanced_config").notNull().defaultTo("").alter();
+	});
+	await knex.schema.alterTable("npmplus_proxy_host_access_list", (t) => {
+		t.integer("location_id").notNull().unsigned().defaultTo(0).alter();
+		t.integer("position").notNull().unsigned().defaultTo(0).alter();
+	});
+};
+
 // filled by the conversion tasks; each step is idempotent: a start that died after any step converts again from there
 const CONVERSION_STEPS = [
 	{ name: "location column names", run: locationColumnNames },
@@ -140,6 +232,10 @@ const CONVERSION_STEPS = [
 	{ name: "sessions", run: sessions },
 	{ name: "default site settings", run: defaultSiteSettings },
 	{ name: "user and setting defaults", run: userAndSettingDefaults },
+	{ name: "location types", run: locationTypes },
+	{ name: "response buffering", run: responseBuffering },
+	{ name: "placeholders", run: placeholders },
+	{ name: "host and location defaults", run: hostAndLocationDefaults },
 ];
 
 /**

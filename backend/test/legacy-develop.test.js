@@ -17,6 +17,9 @@ import { DEVELOP_MIGRATION_NAMES, developSqlite, FIXTURE } from "./support/legac
 import { schemaSnapshot } from "./support/migrations.js";
 
 const EMPTY_STRING_DEFAULT = /''/u;
+const NONE = /none/u;
+const INT = /int/iu;
+const ZERO = /0/u;
 const quiet = { info() {}, warn() {} };
 const recorder = () => {
 	const lines = [];
@@ -212,6 +215,76 @@ it("gives user, setting and permission columns their shape-T nullability and def
 		for (const table of ["access_list", "access_list_auth", "access_list_client", "auth"]) {
 			assert.equal((await db.knex(table).columnInfo()).meta.defaultValue, null, table);
 		}
+	} finally {
+		await db.cleanup();
+	}
+});
+
+it("gives the location types their trailing space back", async () => {
+	const db = await converted();
+	try {
+		const types = Object.fromEntries(
+			(await db.knex("npmplus_location").select("id", "location_type")).map((row) => [row.id, row.location_type]),
+		);
+		assert.deepEqual(types, {
+			[FIXTURE.locations.prefix]: "^~ ",
+			[FIXTURE.locations.exact]: "= ",
+			[FIXTURE.locations.regex]: "~* ",
+			[FIXTURE.locations.off]: "",
+			[FIXTURE.locations.tilde]: "~ ",
+		});
+		const info = await db.knex("npmplus_location").columnInfo();
+		assert.match(String(info.npmplus_auth_request.defaultValue), NONE);
+	} finally {
+		await db.cleanup();
+	}
+});
+
+it("maps the six buffering modes to on and off and names the hosts that lose their mode", async () => {
+	const db = await converted();
+	try {
+		const hosts = await db.knex("proxy_host").orderBy("id").pluck("npmplus_proxy_response_buffering");
+		assert.deepEqual(hosts.map(Number), [1, 0, 0, 0, 0, 1]);
+		const location = await db.knex("npmplus_location").where("id", FIXTURE.locations.off).first();
+		assert.equal(Number(location.npmplus_proxy_response_buffering), 1);
+		const info = await db.knex("proxy_host").columnInfo();
+		assert.match(info.npmplus_proxy_response_buffering.type, INT);
+		// one line per table, each written before its values change
+		const warning = db.lines.filter((line) => line.includes("buffering")).join("\n");
+		for (const name of ["b3.develop.test", "b4.develop.test", "b5.develop.test", "b6.develop.test", "/plain"]) {
+			assert.ok(warning?.includes(name), name);
+		}
+		assert.equal(warning.includes("one.develop.test"), false);
+		assert.equal(warning.includes("develop image"), true);
+	} finally {
+		await db.cleanup();
+	}
+});
+
+it("turns NULL placeholders back into 0 and the columns back into NOT NULL default 0", async () => {
+	const db = await converted();
+	try {
+		for (const table of ["proxy_host", "redirection_host", "dead_host", "stream"]) {
+			assert.equal(
+				await db
+					.knex(table)
+					.whereNull("certificate_id")
+					.count({ n: "*" })
+					.first()
+					.then((r) => Number(r.n)),
+				0,
+			);
+			const info = await db.knex(table).columnInfo();
+			assert.equal(info.certificate_id.nullable, false, table);
+			assert.equal(info.npmplus_mtls_certificate_id.nullable, false, table);
+		}
+		const plain = await db.knex("proxy_host").where("id", FIXTURE.hosts.plain).first();
+		assert.deepEqual([Number(plain.certificate_id), Number(plain.forward_port)], [0, 0]);
+		const off = await db.knex("npmplus_location").where("id", FIXTURE.locations.off).first();
+		assert.equal(Number(off.forward_port), 0);
+		const relation = await db.knex("npmplus_proxy_host_access_list").columnInfo();
+		assert.match(String(relation.location_id.defaultValue), ZERO);
+		assert.match(String(relation.position.defaultValue), ZERO);
 	} finally {
 		await db.cleanup();
 	}
