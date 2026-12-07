@@ -289,3 +289,56 @@ it("turns NULL placeholders back into 0 and the columns back into NOT NULL defau
 		await db.cleanup();
 	}
 });
+
+it("gives certificates their DNS challenge flag back where a provider is set", async () => {
+	const db = await converted();
+	try {
+		const flags = Object.fromEntries(
+			(await db.knex("certificate").select("id", "npmplus_dns_challenge")).map((r) => [
+				r.id,
+				Number(r.npmplus_dns_challenge),
+			]),
+		);
+		assert.deepEqual(flags, { [FIXTURE.certificates.dns]: 1, [FIXTURE.certificates.http]: 0 });
+		const dns = await db.knex("certificate").where("id", FIXTURE.certificates.dns).first();
+		assert.equal(dns.npmplus_dns_provider_credentials, "dns_cloudflare_api_token = fixture-token");
+		assert.equal(Number(dns.npmplus_propagation_seconds), 0);
+		const info = await db.knex("certificate").columnInfo();
+		assert.equal(info.npmplus_propagation_seconds.nullable, false);
+		assert.equal(info.domain_names.defaultValue, null);
+	} finally {
+		await db.cleanup();
+	}
+});
+
+it("drops the empty leftover knex_migrations tables and keeps a filled one", async () => {
+	const db = await converted({ leftoverKnexTables: true });
+	try {
+		assert.equal(await db.knex.schema.hasTable("knex_migrations"), false);
+		assert.equal(await db.knex.schema.hasTable("knex_migrations_lock"), false);
+	} finally {
+		await db.cleanup();
+	}
+	const filled = await developSqlite({ leftoverKnexTables: true });
+	try {
+		await filled.knex("knex_migrations").insert({ name: "x.js", batch: 1 });
+		await convertDevelopDatabase(filled.knex, { log: quiet });
+		assert.equal(await filled.knex.schema.hasTable("knex_migrations"), true);
+	} finally {
+		await filled.cleanup();
+	}
+});
+
+// a round trip: in a UTC process (CI) the shift is a no-op and this proves little; legacy-develop-tz.test.js sets a
+// zone with an offset and is the real proof
+it("shifts the dates back to the local time the rows had (a round trip in this process zone)", async () => {
+	const db = await converted();
+	try {
+		const host = await db.knex("proxy_host").where("id", FIXTURE.hosts.buttons).first();
+		assert.equal(host.created_on, FIXTURE.localTimes.summer);
+		const dns = await db.knex("certificate").where("id", FIXTURE.certificates.dns).first();
+		assert.equal(dns.expires_on, FIXTURE.localTimes.winter);
+	} finally {
+		await db.cleanup();
+	}
+});
