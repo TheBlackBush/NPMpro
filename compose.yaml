@@ -275,18 +275,6 @@ services:
 #    volumes:
 #      - "/opt/npmpro/goaccess/geoip:/usr/share/GeoIP"
 
-# This can be used with DISABLE_HTTP=true, to force HTTPS redirects for every host
-#  npmpro-caddy:
-#    container_name: npmpro-caddy
-#    restart: unless-stopped
-#    build: https://github.com/TheBlackBush/NPMpro.git#develop:caddy # not published as an image, built from the caddy folder
-#    pull_policy: build
-#    network_mode: bridge
-#    ports:
-#      - "80:80"
-#    environment:
-#      - "TZ=your-timezone"
-
 # The secrets the npmpro service uses (its secrets: list above): file: is the path on the host, outside /opt/npmpro
 #secrets:
 #  cookie_secret:
