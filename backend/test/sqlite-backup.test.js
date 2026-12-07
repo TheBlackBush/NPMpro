@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { it } from "node:test";
@@ -53,6 +53,24 @@ it("keeps the copy before the conversion through starts that fail again and agai
 			lines.filter((line) => line.includes("backed up to") && line.includes("the conversion")).length,
 			1,
 		);
+	} finally {
+		await cleanup();
+	}
+});
+
+it("takes the copy before the conversion again when a copy failed half way", async () => {
+	const { dir, options, cleanup } = await folder();
+	try {
+		const broken = async (file) => {
+			await writeFile(file, "half");
+			throw new Error("disk full");
+		};
+		await assert.rejects(backupBeforeConversion({ ...options, copy: broken, reason: "the conversion" }));
+		assert.deepEqual(await readdir(dir), []);
+		await backupBeforeConversion({ ...options, reason: "the conversion" });
+		const names = await readdir(dir);
+		assert.equal(names.length, 1, names.join());
+		assert.equal(await readFile(path.join(dir, names[0]), "utf8"), "copy");
 	} finally {
 		await cleanup();
 	}

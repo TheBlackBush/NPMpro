@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm } from "node:fs/promises";
+import { mkdir, readdir, rename, rm } from "node:fs/promises";
 
 const KEEP_BACKUPS = 5;
 const BACKUP_PATTERN = /^database-.+\.sqlite$/u;
@@ -21,8 +21,17 @@ const CONVERSION_PREFIX = "develop-conversion-";
 const backupSqlite = async ({ dir, copy, log, version, reason, now = Date.now, prefix = "database-" }) => {
 	await mkdir(dir, { recursive: true, mode: 0o700 });
 	const stamp = new Date(now()).toISOString().replaceAll(/[:.]/gu, "-");
-	const file = `${dir}/${prefix}${stamp}-v${version}.sqlite`;
-	await copy(file);
+	const fileName = `${prefix}${stamp}-v${version}.sqlite`;
+	const file = `${dir}/${fileName}`;
+	// written under a name no check or pruning matches, so a copy that fails half way never counts as a backup
+	const partial = `${dir}/.partial-${fileName}`;
+	try {
+		await copy(partial);
+		await rename(partial, file);
+	} catch (error) {
+		await rm(partial, { force: true });
+		throw error;
+	}
 	log.info(`Database backed up to ${file} before ${reason}`);
 
 	const backups = (await readdir(dir)).filter((name) => BACKUP_PATTERN.test(name)).sort();
