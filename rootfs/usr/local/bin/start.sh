@@ -211,7 +211,10 @@ else
         # /data/public (ACME http challenges, avatars) and the htpasswd files; nothing in /data/tls or /data/npmpro
         for dir in /data/public/acme-challenge /data/access /data/public/avatar /data/public/gravatar /data/public/pages; do
             [ -d "$dir" ] || continue
-            find "$dir" \( -type d -o -type f \) -links 1 -exec chgrp -h 101 {} +
+            # -links 1 is for files only (a hard link could point outside); a folder has a link count above 1 on most
+            # file systems, so with it the folders kept their group and the 750 locked the workers out
+            find "$dir" -type d -exec chgrp -h 101 {} +
+            find "$dir" -type f -links 1 -exec chgrp -h 101 {} +
             find "$dir" -type d -exec chmod 750 {} +
             find "$dir" -type f -links 1 -exec chmod 640 {} +
         done
