@@ -219,7 +219,7 @@ const hostAndLocationDefaults = async (knex) => {
 		t.text("advanced_config").notNull().defaultTo("").alter();
 	});
 	await knex.schema.alterTable("npmplus_proxy_host_access_list", (t) => {
-		t.integer("location_id").notNull().unsigned().defaultTo(0).alter();
+		t.integer("location_id").notNull().unsigned().defaultTo(0).alter({ alterNullable: false });
 		t.integer("position").notNull().unsigned().defaultTo(0).alter();
 	});
 };

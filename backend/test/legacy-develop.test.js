@@ -4,9 +4,11 @@ import { it } from "node:test";
 import knexFactory from "knex";
 import { knexConfigOf } from "../lib/database/knex-config.js";
 import {
+	CONVERSION_STEPS,
 	convertDevelopDatabase,
 	DEVELOP_KNOWN,
 	DEVELOP_ONLY,
+	finishConversion,
 	inspectMigrations,
 	prepareMigrations,
 	RESTORED_OLD,
@@ -14,7 +16,7 @@ import {
 import errs from "../lib/error.js";
 import { migratedSqlite, tempSqlite } from "./support/database.js";
 import { DEVELOP_MIGRATION_NAMES, developSqlite, FIXTURE } from "./support/legacy-develop.js";
-import { schemaSnapshot } from "./support/migrations.js";
+import { migrateRest, schemaSnapshot, structureOf } from "./support/migrations.js";
 
 const EMPTY_STRING_DEFAULT = /''/u;
 const NONE = /none/u;
@@ -338,6 +340,122 @@ it("shifts the dates back to the local time the rows had (a round trip in this p
 		assert.equal(host.created_on, FIXTURE.localTimes.summer);
 		const dns = await db.knex("certificate").where("id", FIXTURE.certificates.dns).first();
 		assert.equal(dns.expires_on, FIXTURE.localTimes.winter);
+	} finally {
+		await db.cleanup();
+	}
+});
+
+const fullStart = async (db) => {
+	await prepareMigrations(db.knex, { log: quiet, backup: async () => {} });
+	await migrateRest(db.knex, db);
+};
+
+it("a develop database runs NPMpro's whole chain and ends with the schema of a fresh database", async () => {
+	const db = await developSqlite({ leftoverKnexTables: true });
+	const fresh = await migratedSqlite();
+	try {
+		await fullStart(db);
+		assert.deepEqual(await structureOf(db.knex), await structureOf(fresh.knex));
+		// what NPMpro reads after its own migrations
+		const host = await db.knex("proxy_host").where("id", FIXTURE.hosts.buttons).first();
+		assert.deepEqual(
+			[host.caching_enabled, host.block_exploits, host.allow_websocket_upgrade].map(Number),
+			[1, 1, 1],
+			"reset_button_values did not run",
+		);
+		assert.equal(Number(host.npmpro_crowdsec_appsec), 1);
+		const location = await db.knex("npmpro_location").where("id", FIXTURE.locations.prefix).first();
+		assert.equal(location.location_type, "^~ ");
+		assert.equal(Number(location.npmpro_enabled), 1);
+		const admin = await db.knex("user").where("id", FIXTURE.admin).first();
+		assert.deepEqual(JSON.parse(admin.roles), ["admin"]);
+		const certificate = await db.knex("certificate").where("id", FIXTURE.certificates.dns).first();
+		assert.ok(certificate.npmpro_dns_credential_id > 0, "dns_credentials moved the provider credentials");
+		const site = await db.knex("setting").where("id", "default-site").first();
+		assert.equal(JSON.parse(site.meta).redirect, FIXTURE.defaultSite.redirect);
+	} finally {
+		await db.cleanup();
+		await fresh.cleanup();
+	}
+});
+
+// what a converted database holds, independent of how often or where it stopped on the way
+const convertedState = async (knex) => ({ structure: await structureOf(knex), rows: (await dump(knex)).rows });
+
+it("a start that dies after any conversion step converts to the same database on the next start", async () => {
+	const once = await developSqlite();
+	let expected;
+	try {
+		await convertDevelopDatabase(once.knex, { log: quiet, now: () => NOW });
+		expected = await convertedState(once.knex);
+	} finally {
+		await once.cleanup();
+	}
+	for (let done = 1; done <= CONVERSION_STEPS.length; done++) {
+		const db = await developSqlite();
+		try {
+			const ctx = { engine: "sqlite", log: quiet, now: () => NOW };
+			for (const step of CONVERSION_STEPS.slice(0, done)) await step.run(db.knex, ctx);
+			await convertDevelopDatabase(db.knex, { log: quiet, now: () => NOW });
+			assert.deepEqual(
+				await convertedState(db.knex),
+				expected,
+				`stopped after ${CONVERSION_STEPS[done - 1].name}`,
+			);
+		} finally {
+			await db.cleanup();
+		}
+	}
+});
+
+it("a failed final transaction leaves the develop rows and the UTC dates, so the next start converts again", async () => {
+	const db = await developSqlite();
+	try {
+		const ctx = { engine: "sqlite", log: quiet, now: () => NOW };
+		// the steps never touch dates: this is the develop (UTC) value
+		const utc = (await db.knex("proxy_host").where("id", FIXTURE.hosts.buttons).first()).created_on;
+		for (const step of CONVERSION_STEPS) await step.run(db.knex, ctx);
+		// the last statement of the transaction (the bookkeeping insert) fails: everything before it rolls back
+		await db.knex.schema.renameTable("migrations", "migrations_away");
+		await db.knex.schema.createTable("migrations", (t) => {
+			t.increments();
+			t.string("name");
+		});
+		await assert.rejects(finishConversion(db.knex, ctx));
+		await db.knex.schema.dropTable("migrations");
+		await db.knex.schema.renameTable("migrations_away", "migrations");
+		assert.equal((await inspectMigrations(db.knex)).develop, true);
+		assert.equal((await db.knex("proxy_host").where("id", FIXTURE.hosts.buttons).first()).created_on, utc);
+		await convertDevelopDatabase(db.knex, { log: quiet, now: () => NOW });
+		assert.equal((await inspectMigrations(db.knex)).develop, false);
+	} finally {
+		await db.cleanup();
+	}
+});
+
+it("a second full conversion keeps one trailing space on the location types and the auth_request values", async () => {
+	const db = await developSqlite();
+	try {
+		const ctx = { engine: "sqlite", log: quiet, now: () => NOW };
+		const before = await db.knex("npmplus_location").select("id", "npmplus_auth_request").orderBy("id");
+		for (const step of CONVERSION_STEPS) await step.run(db.knex, ctx);
+		for (const step of CONVERSION_STEPS) await step.run(db.knex, ctx);
+		const rows = await db
+			.knex("npmplus_location")
+			.select("id", "location_type", "npmplus_auth_request")
+			.orderBy("id");
+		const types = Object.fromEntries(rows.map((row) => [row.id, row.location_type]));
+		assert.deepEqual(types, {
+			[FIXTURE.locations.prefix]: "^~ ",
+			[FIXTURE.locations.exact]: "= ",
+			[FIXTURE.locations.regex]: "~* ",
+			[FIXTURE.locations.off]: "",
+			[FIXTURE.locations.tilde]: "~ ",
+		});
+		assert.deepEqual(
+			rows.map((row) => [row.id, row.npmplus_auth_request]),
+			before.map((row) => [row.id, row.npmplus_auth_request]),
+		);
 	} finally {
 		await db.cleanup();
 	}
