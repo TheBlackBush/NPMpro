@@ -14,6 +14,7 @@ import {
 	RESTORED_OLD,
 } from "../lib/database/legacy-develop.js";
 import errs from "../lib/error.js";
+import { quoteLocation } from "../lib/nginx-quote.js";
 import { migratedSqlite, tempSqlite } from "./support/database.js";
 import { DEVELOP_MIGRATION_NAMES, developSqlite, FIXTURE } from "./support/legacy-develop.js";
 import { migrateRest, schemaSnapshot, structureOf } from "./support/migrations.js";
@@ -234,9 +235,51 @@ it("gives the location types their trailing space back", async () => {
 			[FIXTURE.locations.regex]: "~* ",
 			[FIXTURE.locations.off]: "",
 			[FIXTURE.locations.tilde]: "~ ",
+			[FIXTURE.locations.dollar]: "",
 		});
 		const info = await db.knex("npmplus_location").columnInfo();
 		assert.match(String(info.npmplus_auth_request.defaultValue), NONE);
+	} finally {
+		await db.cleanup();
+	}
+});
+
+it("maps the develop image's $ locations to prefix locations whose path begins with $ and names them", async () => {
+	const db = await developSqlite();
+	try {
+		// a second $ location whose mapped path would pass 255 characters stays as it is
+		const long = `/${"x".repeat(254)}`;
+		await db.knex("npmplus_location").insert({
+			...(await db.knex("npmplus_location").where("id", FIXTURE.locations.dollar).first()),
+			id: 7,
+			path: long,
+		});
+		const { log, lines } = recorder();
+		await convertDevelopDatabase(db.knex, { log, now: () => NOW });
+		const rows = Object.fromEntries(
+			(await db.knex("npmplus_location").select("id", "location_type", "path")).map((r) => [r.id, r]),
+		);
+		assert.deepEqual(
+			[rows[FIXTURE.locations.dollar].location_type, rows[FIXTURE.locations.dollar].path],
+			["", "$/dollar"],
+		);
+		assert.deepEqual([rows[7].location_type, rows[7].path], ["$", long]);
+		// nginx matches the same: the develop image rendered `location $/dollar`, NPMpro renders `location "$/dollar"`
+		assert.deepEqual(quoteLocation(rows[FIXTURE.locations.dollar]), { location_type: "", path: '"$/dollar"' });
+		const mapped = lines.filter((line) => line.includes("$/dollar"));
+		assert.equal(mapped.length, 1);
+		assert.ok(mapped[0].includes("proxy host 2"), mapped[0]);
+		const kept = lines.filter((line) => line.includes("location 7 "));
+		assert.equal(kept.length, 1);
+		assert.ok(kept[0].includes("255"), kept[0]);
+		// a rerun finds nothing to map
+		const again = recorder();
+		for (const step of CONVERSION_STEPS)
+			await step.run(db.knex, { engine: "sqlite", log: again.log, now: () => NOW });
+		assert.equal(
+			again.lines.some((line) => line.includes("$/dollar")),
+			false,
+		);
 	} finally {
 		await db.cleanup();
 	}
@@ -402,6 +445,8 @@ it("a develop database runs NPMpro's whole chain and ends with the schema of a f
 		const location = await db.knex("npmpro_location").where("id", FIXTURE.locations.prefix).first();
 		assert.equal(location.location_type, "^~ ");
 		assert.equal(Number(location.npmpro_enabled), 1);
+		const dollar = await db.knex("npmpro_location").where("id", FIXTURE.locations.dollar).first();
+		assert.deepEqual([dollar.location_type, dollar.path], ["", "$/dollar"]);
 		const admin = await db.knex("user").where("id", FIXTURE.admin).first();
 		assert.deepEqual(JSON.parse(admin.roles), ["admin"]);
 		const certificate = await db.knex("certificate").where("id", FIXTURE.certificates.dns).first();
@@ -486,6 +531,7 @@ it("a second full conversion keeps one trailing space on the location types and 
 			[FIXTURE.locations.regex]: "~* ",
 			[FIXTURE.locations.off]: "",
 			[FIXTURE.locations.tilde]: "~ ",
+			[FIXTURE.locations.dollar]: "",
 		});
 		assert.deepEqual(
 			rows.map((row) => [row.id, row.npmplus_auth_request]),

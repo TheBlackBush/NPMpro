@@ -87,7 +87,7 @@ for (const [name, label] of [
 			// the whole conversion on a database every step already ran on
 			await convertDevelopDatabase(ctx.knex, { log: quiet });
 			const types = await ctx.knex("npmplus_location").orderBy("id").pluck("location_type");
-			assert.deepEqual(types, ["^~ ", "= ", "~* ", "", "~ "]);
+			assert.deepEqual(types, ["^~ ", "= ", "~* ", "", "~ ", ""]);
 		});
 	});
 }
