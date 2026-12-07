@@ -79,7 +79,7 @@ For installs that update to this version:
 
 ## Database copy before upgrades
 
-On SQLite, before database migrations run, the database is copied to `/data/backups/database` (the newest 5 are kept; a copy holds the secrets the database held at that time, so treat the folder like the database). To go back to the previous image, stop the container, replace `/data/npmpro/database.sqlite` with the backup (remove `database.sqlite-wal` and `database.sqlite-shm` next to it) and start the previous image.
+On SQLite, before database migrations run, the database is copied to `/data/backups/database` (the newest 5 are kept, plus the one copy taken before the conversion of an older develop image database, named `develop-conversion-...`, which is never removed automatically; a copy holds the secrets the database held at that time, so treat the folder like the database). To go back to the previous image, stop the container, replace `/data/npmpro/database.sqlite` with the backup (remove `database.sqlite-wal` and `database.sqlite-shm` next to it) and start the previous image.
 
 ## Removed variables
 
