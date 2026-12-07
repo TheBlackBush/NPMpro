@@ -182,7 +182,7 @@ const consistentDefaults = async (knex) => {
 		table.string("object_type").notNull().alter();
 	});
 	await knex.schema.alterTable("npmplus_proxy_host_access_list", (table) => {
-		table.integer("location_id").notNull().unsigned().alter();
+		table.integer("location_id").notNull().unsigned().alter({ alterNullable: false });
 		table.integer("position").notNull().unsigned().alter();
 	});
 };
