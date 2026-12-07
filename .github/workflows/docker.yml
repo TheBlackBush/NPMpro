@@ -151,6 +151,11 @@ jobs:
         run: node .github/scripts/live-log-check.js https://127.0.0.1:81
       - name: nginx Config Test
         run: docker exec npmpro nginx -t
+      - name: Workers Read What They Serve
+        # the nginx workers run as 101:101: the landing pages, the ACME challenges and the avatars must be readable
+        run: |
+          docker exec --user 101:101 npmpro cat /data/public/pages/global/404.html > /dev/null
+          docker exec --user 101:101 npmpro ls /data/public/acme-challenge /data/public/avatar /data/public/gravatar /data/access > /dev/null
       - name: Changed Certbot Files
         id: certbot
         # the PR's merge commit against its first parent, the base it was merged onto (a rerun compares the same pair)
