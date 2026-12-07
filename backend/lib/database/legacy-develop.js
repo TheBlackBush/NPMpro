@@ -56,8 +56,91 @@ const inspectMigrations = async (knex, { directory = MIGRATIONS.directory } = {}
 	};
 };
 
+const hasColumn = (knex, table, column) => knex.schema.hasColumn(table, column);
+const json = (value) => (typeof value === "string" ? JSON.parse(value || "null") : value);
+const renameColumn = async (knex, table, from, to) => {
+	if ((await hasColumn(knex, table, from)) && !(await hasColumn(knex, table, to))) {
+		await knex.schema.alterTable(table, (t) => t.renameColumn(from, to));
+	}
+};
+
+const locationColumnNames = async (knex) => {
+	await renameColumn(knex, "npmplus_location", "enabled", "npmplus_enabled");
+	await renameColumn(knex, "npmplus_location", "npmplus_location_config", "advanced_config");
+};
+
+// the develop names mean the same (a set switch turns the feature off): a plain rename, no inversion
+const disableColumns = async (knex) => {
+	for (const table of ["proxy_host", "npmplus_location"]) {
+		await renameColumn(knex, table, "npmplus_disable_crowdsec_appsec", "npmplus_crowdsec_appsec");
+		await renameColumn(knex, table, "npmplus_disable_proxy_request_buffering", "npmplus_proxy_request_buffering");
+	}
+};
+
+const admins = async (knex, { log }) => {
+	if (!(await hasColumn(knex, "user", "npmplus_is_admin"))) return;
+	const ids = await knex("user").where("npmplus_is_admin", 1).pluck("id");
+	if (ids.length > 0)
+		await knex("user")
+			.whereIn("id", ids)
+			.update({ roles: JSON.stringify(["admin"]) });
+	await knex.schema.alterTable("user", (t) => t.dropColumn("npmplus_is_admin"));
+	log.info(`Database conversion: ${ids.length} administrator(s) keep the admin role`);
+};
+
+// NPMpro revokes sessions by id in session_revocation; the develop list has no equivalent, so every token issued so far
+// stops working once (its signing key is not taken over either)
+const sessions = async (knex, { log, now }) => {
+	if (!(await hasColumn(knex, "user", "npmplus_revoked_sessions"))) return;
+	await knex("user").update({ npmplus_token_valid_after: Math.floor(now() / 1000) });
+	await knex.schema.alterTable("user", (t) => t.dropColumn("npmplus_revoked_sessions"));
+	log.info("Database conversion: every user has to sign in again");
+};
+
+const defaultSiteSettings = async (knex) => {
+	if (!(await hasColumn(knex, "setting", "npmplus_redirect"))) return;
+	// every row, as the develop migration moved every row's meta into the columns; only default-site has values
+	const rows = await knex("setting").select("id", "meta", "npmplus_redirect", "npmplus_html", "npmplus_status");
+	for (const row of rows) {
+		const meta = { ...(json(row.meta) ?? {}) };
+		if (row.npmplus_redirect) meta.redirect = row.npmplus_redirect;
+		if (row.npmplus_html) meta.html = row.npmplus_html;
+		if (Number(row.npmplus_status) > 0) meta.status = Number(row.npmplus_status);
+		await knex("setting")
+			.where("id", row.id)
+			.update({ meta: JSON.stringify(meta) });
+	}
+	await knex.schema.alterTable("setting", (t) => t.dropColumns("npmplus_redirect", "npmplus_html", "npmplus_status"));
+};
+
+// the definitions NPMpro's own migrations gave these columns (shape T); every attribute is written out, since a MySQL
+// alter drops what it does not name
+const userAndSettingDefaults = async (knex) => {
+	await knex.schema.alterTable("user", (t) => {
+		t.string("avatar").notNull().alter();
+		t.json("roles").notNull().alter();
+	});
+	await knex.schema.alterTable("setting", (t) => {
+		t.string("name", 100).notNull().alter();
+		t.string("description", 255).notNull().alter();
+		t.json("meta").notNull().alter();
+	});
+	await knex.schema.alterTable("user_permission", (t) => t.json("meta").nullable().alter());
+	for (const table of ["access_list", "access_list_auth", "access_list_client", "auth"]) {
+		await knex.schema.alterTable(table, (t) => t.json("meta").notNull().alter());
+	}
+	await knex.schema.alterTable("audit_log", (t) => t.string("object_type").notNull().defaultTo("").alter());
+};
+
 // filled by the conversion tasks; each step is idempotent: a start that died after any step converts again from there
-const CONVERSION_STEPS = [];
+const CONVERSION_STEPS = [
+	{ name: "location column names", run: locationColumnNames },
+	{ name: "disable columns", run: disableColumns },
+	{ name: "admins", run: admins },
+	{ name: "sessions", run: sessions },
+	{ name: "default site settings", run: defaultSiteSettings },
+	{ name: "user and setting defaults", run: userAndSettingDefaults },
+];
 
 /**
  * The last part, in one transaction (DML only, so also atomic on MySQL): the migrations table of a release-image database
