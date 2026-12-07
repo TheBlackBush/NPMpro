@@ -135,6 +135,9 @@ below as its release notes.
 
 ### Fixed
 
+- **Landing pages:** on an install running as root (no `PUID`), every start closed the landing page, ACME challenge,
+  avatar and access list folders to nginx's workers (mode 750 without the workers' group), so a 404 host showed
+  nginx's own error page instead of the landing page. The folders are repaired at the next start.
 - **Database:** data of nginx-proxy-manager 2.17.0 and newer starts NPMpro; it stopped at start with "migration directory is corrupt".
 
 ### Security
