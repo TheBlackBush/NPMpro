@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { after, before, it } from "node:test";
 import { startApi } from "./support/api.js";
@@ -867,6 +867,86 @@ for (const provider of FORWARD_AUTH) {
 		}
 	});
 }
+
+const NO_GRPC_AUTHORIZATION = /grpc_set_header Authorization \$authentik_auth;/u;
+const NO_GRPC_IDENTITY = /grpc_set_header (?:X-User|X-Email|Remote-)/u;
+const TV_LINE = /^TV="32"$/mu;
+const GRPC_HEADERS = {
+	tinyauth: [
+		"grpc_set_header Remote-User $tinyauth_remote_user;",
+		"grpc_set_header Remote-Email $tinyauth_remote_email;",
+		"grpc_set_header Remote-Name $tinyauth_remote_name;",
+		"grpc_set_header Remote-Groups $tinyauth_remote_groups;",
+		"grpc_set_header Remote-Sub $tinyauth_remote_sub;",
+		"grpc_set_header Authorization $tinyauth_authorization;",
+	],
+	authentik: [
+		"grpc_set_header X-authentik-username $authentik_username;",
+		"grpc_set_header X-authentik-groups $authentik_groups;",
+		"grpc_set_header X-authentik-entitlements $authentik_entitlements;",
+		"grpc_set_header X-authentik-email $authentik_email;",
+		"grpc_set_header X-authentik-name $authentik_name;",
+		"grpc_set_header X-authentik-uid $authentik_uid;",
+	],
+};
+GRPC_HEADERS["authentik-send-basic-auth"] = [
+	...GRPC_HEADERS.authentik,
+	"grpc_set_header Authorization $authentik_auth;",
+];
+
+for (const [value, lines] of Object.entries(GRPC_HEADERS)) {
+	for (const scheme of ["grpc", "grpcs"]) {
+		it(`forward auth ${value} on a ${scheme} host and location sends the identity and Authorization headers`, async () => {
+			const upstream = "http://auth.internal:9091";
+			const host = await make({
+				forward_scheme: scheme,
+				forward_port: 50051,
+				npmpro_auth_request: value,
+				npmpro_auth_request_upstream: upstream,
+				locations: [
+					{
+						path: "/rpc",
+						forward_scheme: scheme,
+						forward_host: "10.9.7.1",
+						forward_port: 50052,
+						npmpro_auth_request: value,
+						npmpro_auth_request_upstream: upstream,
+					},
+				],
+			});
+			const config = await configOf(host);
+			const main = block(config, "location / {");
+			const custom = block(config, 'location "/rpc" {');
+			for (const line of lines) {
+				assert.ok(main.includes(line), `host: ${line}`);
+				assert.ok(custom.includes(line), `location: ${line}`);
+			}
+		});
+	}
+}
+
+it("forward auth authentik without basic auth sends no Authorization header to gRPC", async () => {
+	const host = await make({
+		forward_scheme: "grpc",
+		npmpro_auth_request: "authentik",
+		npmpro_auth_request_upstream: "http://auth.internal:9091",
+	});
+	assert.doesNotMatch(block(await configOf(host), "location / {"), NO_GRPC_AUTHORIZATION);
+});
+
+it("the other forward-auth providers keep their headers as they are", async () => {
+	const host = await make({
+		forward_scheme: "grpc",
+		npmpro_auth_request: "oauth2proxy",
+		npmpro_auth_request_upstream: "http://auth.internal:9091",
+	});
+	assert.doesNotMatch(block(await configOf(host), "location / {"), NO_GRPC_IDENTITY);
+});
+
+it("the template version is 32", async () => {
+	const envs = await readFile(path.join(import.meta.dirname, "../../rootfs/usr/local/bin/envs.sh"), "utf8");
+	assert.match(envs, TV_LINE);
+});
 
 it("forward auth: a host without a provider has no auth_request and no helper location", async () => {
 	const config = await configOf(await make());
