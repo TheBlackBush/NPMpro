@@ -6,6 +6,9 @@ Notes for installs that update to a newer NPMpro, and the variables that are not
 
 For installs that update to this version:
 
+- **caddy redirect container:** the optional caddy container (`npmpro-caddy`, built from the `caddy` folder, for
+  `DISABLE_HTTP=true` setups) is no longer in the repository, so its build URL stops working. A running one keeps
+  working; to drop it, set `DISABLE_HTTP=false` and turn on Force HTTPS on each host.
 - **Host windows:** the tabs follow the order a host is set up in: proxy host Details, TLS, Locations, Pages, DNS, Advanced; redirection and 404 host Details, TLS, DNS, Advanced (streams unchanged). The Rate limit and Connection limit cards start closed with a summary and the switch in their title, the rarely changed rate limit options under More options. Only the interface changes: no host config is rewritten.
 - **Saving forms:** in every window a click on a blocked Save, or a refused save, now checks the whole form, marks every field to fix (also ones not visited yet) and goes to the first error on the earliest tab with one, where it went to the first marked field before. Only the interface changes.
 - **PostgreSQL:** a database move needs PostgreSQL 15 or newer and refuses 13 and 14 (both out of upstream support); NPMpro is tested with 19. An instance already running on 13 or 14 through `DB_POSTGRES_*` still starts; move it to a newer server, see [Database](Database#moving-postgresql-to-a-new-major-version).
