@@ -301,7 +301,12 @@ it("gives certificates their DNS challenge flag back where a provider is set", a
 				Number(r.npmplus_dns_challenge),
 			]),
 		);
-		assert.deepEqual(flags, { [FIXTURE.certificates.dns]: 1, [FIXTURE.certificates.http]: 0 });
+		// the develop image blanked the stale provider when it dropped the flag
+		assert.deepEqual(flags, {
+			[FIXTURE.certificates.dns]: 1,
+			[FIXTURE.certificates.http]: 0,
+			[FIXTURE.certificates.stale]: 0,
+		});
 		const dns = await db.knex("certificate").where("id", FIXTURE.certificates.dns).first();
 		assert.equal(dns.npmplus_dns_provider_credentials, "dns_cloudflare_api_token = fixture-token");
 		assert.equal(Number(dns.npmplus_propagation_seconds), 0);
@@ -310,6 +315,36 @@ it("gives certificates their DNS challenge flag back where a provider is set", a
 		assert.equal(info.domain_names.defaultValue, null);
 	} finally {
 		await db.cleanup();
+	}
+});
+
+it("keeps the DNS challenge flag of a database from before the develop image dropped it", async () => {
+	const through = "20261115200829_disable_columns.js";
+	const db = await converted({ through });
+	const fresh = await migratedSqlite();
+	try {
+		const names = await db.knex("migrations").pluck("name");
+		assert.equal(names.includes("20261119002126_drop_dns_challenge.js"), false);
+		const flags = Object.fromEntries(
+			(await db.knex("certificate").select("id", "npmplus_dns_challenge")).map((r) => [
+				r.id,
+				Number(r.npmplus_dns_challenge),
+			]),
+		);
+		// the HTTP certificate with a stale provider stays on the HTTP challenge
+		assert.deepEqual(flags, {
+			[FIXTURE.certificates.dns]: 1,
+			[FIXTURE.certificates.http]: 0,
+			[FIXTURE.certificates.stale]: 0,
+		});
+		await migrateRest(db.knex, db);
+		assert.deepEqual(await structureOf(db.knex), await structureOf(fresh.knex));
+		const stale = await db.knex("certificate").where("id", FIXTURE.certificates.stale).first();
+		assert.equal(Number(stale.npmpro_dns_challenge), 0);
+		assert.equal(stale.npmpro_dns_credential_id, null, "no DNS credential for an HTTP certificate");
+	} finally {
+		await db.cleanup();
+		await fresh.cleanup();
 	}
 });
 

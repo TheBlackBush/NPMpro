@@ -224,14 +224,18 @@ const hostAndLocationDefaults = async (knex) => {
 	});
 };
 
+const DROP_DNS_CHALLENGE = "20261119002126_drop_dns_challenge.js";
 const certificates = async (knex) => {
 	if (!(await hasColumn(knex, "certificate", "npmplus_dns_challenge"))) {
 		await knex.schema.alterTable("certificate", (t) =>
 			t.integer("npmplus_dns_challenge").notNull().unsigned().defaultTo(0),
 		);
 	}
-	// the develop image blanked the provider of every certificate without a DNS challenge, so a provider means one
-	await knex("certificate").whereNot("npmplus_dns_provider", "").update({ npmplus_dns_challenge: 1 });
+	// only where the image dropped the flag: it blanked the provider of every certificate without a DNS challenge then,
+	// so a provider means one. A database from before that keeps its own flag (an HTTP certificate can still hold the
+	// provider of an earlier DNS challenge). The row stays listed until the final transaction, so a rerun decides the same.
+	const dropped = await knex(MIGRATIONS.tableName).where("name", DROP_DNS_CHALLENGE).first();
+	if (dropped) await knex("certificate").whereNot("npmplus_dns_provider", "").update({ npmplus_dns_challenge: 1 });
 	await knex.schema.alterTable("certificate", (t) => {
 		t.string("nice_name").notNull().defaultTo("").alter();
 		t.json("domain_names").notNull().alter();
