@@ -948,7 +948,7 @@ it("forward auth authentik without basic auth sends no Authorization header to g
 });
 
 for (const value of ["anubis", "oauth2proxy", "voidauth", "authelia"]) {
-	it(`forward auth ${value} on a gRPC host and location sends no identity or Authorization header`, async () => {
+	it(`forward auth ${value} on a gRPC host and location writes no grpc_set_header identity or Authorization line`, async () => {
 		const upstream = "http://auth.internal:9091";
 		const host = await make({
 			forward_scheme: "grpc",

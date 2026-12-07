@@ -141,7 +141,7 @@ below as its release notes.
   avatar and access list folders to nginx's workers (mode 750 without the workers' group), so a 404 host showed
   nginx's own error page instead of the landing page. The folders are repaired at the next start.
 - **Database:** data of nginx-proxy-manager 2.17.0 and newer starts NPMpro; it stopped at start with "migration directory is corrupt".
-- **Forward authentication:** tinyauth and authentik pass their user and Authorization headers to gRPC upstreams.
+- **Forward authentication:** tinyauth and authentik pass their user and Authorization headers to gRPC upstreams, and a client can no longer send those headers itself to a gRPC upstream behind them.
 
 ### Security
 
