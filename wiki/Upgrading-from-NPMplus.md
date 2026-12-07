@@ -18,7 +18,7 @@ NPMpro can take over an existing NPMplus data volume. Paths like `/data/...` are
 
 ## Data of an older develop image database
 
-Data of the develop image (`zoeyvid/npmplus:develop`) is converted at the first start too. NPMpro first saves a copy of the database in `/data/backups/database` (SQLite), then turns it into the form of a release image and migrates it like one. The log lists what changed.
+Data of the develop image (`zoeyvid/npmplus:develop`) is converted at the first start too. NPMpro first saves a copy of the database in `/data/backups/database` (SQLite, `develop-conversion-<date>-v<version>.sqlite`: taken once, also when a start fails and retries, and not pruned with the newest-5 copies; delete it yourself), then turns it into the form of a release image and migrates it like one. The log lists what changed.
 
 - **Everyone signs in again** once: sessions revoked in NPMplus have no counterpart in NPMpro, so every session ends.
 - **Proxy buffering:** NPMpro knows on and off. `off_auto` and `off_forced` become off, `on_auto`, `on_forced`, `ram_only_auto` and `ram_only_forced` become on. The log names every proxy host and location whose mode had no exact counterpart.
