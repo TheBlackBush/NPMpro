@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
+import { fetchRetry } from "./fetch-retry.js";
 
 const [base = "https://127.0.0.1:81"] = process.argv.slice(2);
 const password = process.env.CHECK_PASSWORD;
@@ -20,7 +21,7 @@ async function call(method, path, body) {
 	const isForm = body instanceof FormData;
 	if (body !== undefined && !isForm) headers["content-type"] = "application/json";
 	const payload = body === undefined || isForm ? body : JSON.stringify(body);
-	const answer = await fetch(`${base}/api${path}`, { method, headers, body: payload });
+	const answer = await fetchRetry(`${base}/api${path}`, { method, headers, body: payload });
 	const text = await answer.text();
 	return {
 		status: answer.status,
