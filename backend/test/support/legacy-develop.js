@@ -357,6 +357,14 @@ const insertShapeTRows = async (knex) => {
 	await insertRows(knex, "stream", [
 		{ ...host, incoming_port: 5000, forwarding_host: "10.0.0.1", forwarding_port: 5001 },
 	]);
+	// setup.js writes this row at the first start; the fixture has no start behind it
+	await insertRows(knex, "setting", [
+		{
+			id: "default-site",
+			name: "Default Site",
+			description: "What to show when Nginx is hit with an unknown Host",
+		},
+	]);
 	await knex("setting")
 		.where("id", "default-site")
 		.update({

@@ -4,6 +4,7 @@ import { it } from "node:test";
 import knexFactory from "knex";
 import { knexConfigOf } from "../lib/database/knex-config.js";
 import {
+	convertDevelopDatabase,
 	DEVELOP_KNOWN,
 	DEVELOP_ONLY,
 	inspectMigrations,
@@ -12,9 +13,10 @@ import {
 } from "../lib/database/legacy-develop.js";
 import errs from "../lib/error.js";
 import { migratedSqlite, tempSqlite } from "./support/database.js";
-import { DEVELOP_MIGRATION_NAMES, developSqlite } from "./support/legacy-develop.js";
+import { DEVELOP_MIGRATION_NAMES, developSqlite, FIXTURE } from "./support/legacy-develop.js";
 import { schemaSnapshot } from "./support/migrations.js";
 
+const EMPTY_STRING_DEFAULT = /''/u;
 const quiet = { info() {}, warn() {} };
 const recorder = () => {
 	const lines = [];
@@ -115,6 +117,102 @@ it("does nothing on an empty database (a fresh install)", async () => {
 		assert.deepEqual(await prepareMigrations(knex, { log: quiet, backup: async () => {} }), { converted: false });
 	} finally {
 		await knex.destroy();
+		await db.cleanup();
+	}
+});
+
+const NOW = Date.UTC(2026, 11, 7, 12, 0, 0);
+const converted = async (options) => {
+	const db = await developSqlite(options);
+	const { log, lines } = recorder();
+	await convertDevelopDatabase(db.knex, { log, now: () => NOW });
+	return { ...db, lines };
+};
+const parsed = (value) => (typeof value === "string" ? JSON.parse(value) : value);
+
+it("gives the admin role back to the develop admins and drops the admin column", async () => {
+	const db = await converted();
+	try {
+		const users = await db.knex("user").orderBy("id").select("id", "roles");
+		assert.deepEqual(
+			users.map((u) => [u.id, parsed(u.roles)]),
+			[
+				[FIXTURE.admin, ["admin"]],
+				[FIXTURE.user, []],
+			],
+		);
+		assert.equal(await db.knex.schema.hasColumn("user", "npmplus_is_admin"), false);
+		assert.ok(db.lines.some((line) => line.includes("1 administrator")));
+	} finally {
+		await db.cleanup();
+	}
+});
+
+it("ends every session once and drops the revoked sessions list", async () => {
+	const db = await converted();
+	try {
+		assert.equal(await db.knex.schema.hasColumn("user", "npmplus_revoked_sessions"), false);
+		const after = await db.knex("user").pluck("npmplus_token_valid_after");
+		assert.deepEqual([...new Set(after.map(Number))], [Math.floor(NOW / 1000)]);
+		assert.ok(db.lines.some((line) => line.includes("sign in again")));
+	} finally {
+		await db.cleanup();
+	}
+});
+
+it("moves the default site columns back into setting.meta", async () => {
+	const db = await converted();
+	try {
+		const row = await db.knex("setting").where("id", "default-site").first();
+		assert.deepEqual(parsed(row.meta), FIXTURE.defaultSite);
+		assert.equal(row.value, "html");
+		for (const column of ["npmplus_redirect", "npmplus_html", "npmplus_status"]) {
+			assert.equal(await db.knex.schema.hasColumn("setting", column), false, column);
+		}
+	} finally {
+		await db.cleanup();
+	}
+});
+
+it("renames the location and switch columns back without inverting them", async () => {
+	const db = await converted();
+	try {
+		const has = (table, column) => db.knex.schema.hasColumn(table, column);
+		assert.equal(await has("npmplus_location", "npmplus_enabled"), true);
+		assert.equal(await has("npmplus_location", "enabled"), false);
+		assert.equal(await has("npmplus_location", "advanced_config"), true);
+		assert.equal(await has("npmplus_location", "npmplus_location_config"), false);
+		const location = await db.knex("npmplus_location").where("id", FIXTURE.locations.prefix).first();
+		assert.equal(location.advanced_config, "add_header X-Fixture 1;");
+		assert.equal(location.npmplus_crowdsec_appsec, 1);
+		const off = await db.knex("npmplus_location").where("id", FIXTURE.locations.off).first();
+		assert.equal(off.npmplus_enabled, 0);
+		const host = await db.knex("proxy_host").where("id", FIXTURE.hosts.buttons).first();
+		assert.equal(host.npmplus_crowdsec_appsec, 1);
+		assert.equal(host.npmplus_proxy_request_buffering, 1);
+		assert.equal(await has("proxy_host", "npmplus_disable_crowdsec_appsec"), false);
+	} finally {
+		await db.cleanup();
+	}
+});
+
+it("gives user, setting and permission columns their shape-T nullability and defaults", async () => {
+	const db = await converted();
+	try {
+		const user = await db.knex("user").columnInfo();
+		assert.equal(user.roles.defaultValue, null);
+		assert.equal(user.avatar.defaultValue, null);
+		const setting = await db.knex("setting").columnInfo();
+		assert.equal(setting.name.defaultValue, null);
+		assert.equal(setting.description.defaultValue, null);
+		const permission = await db.knex("user_permission").columnInfo();
+		assert.equal(permission.meta.nullable, true);
+		assert.equal(permission.meta.defaultValue, null);
+		assert.match(String((await db.knex("audit_log").columnInfo()).object_type.defaultValue), EMPTY_STRING_DEFAULT);
+		for (const table of ["access_list", "access_list_auth", "access_list_client", "auth"]) {
+			assert.equal((await db.knex(table).columnInfo()).meta.defaultValue, null, table);
+		}
+	} finally {
 		await db.cleanup();
 	}
 });
