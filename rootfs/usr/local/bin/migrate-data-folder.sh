@@ -46,6 +46,46 @@ EOT
     echo "The old data folder is kept as $backup"
 }
 
+IMAGE_NAME='^[0-9]+\.(png|jpg|gif|webp)$'
+
+# Uploaded avatars and cached gravatars of the develop image lie in the app folder; NPMpro serves them from
+# /data/public. Each image moves once (an existing file there wins), the backup folder keeps the originals.
+move_images() {
+    for kind in avatar gravatar; do
+        src="$NEW/$kind"
+        dst="$DATA/public/$kind"
+        # root runs this: never follow a link planted in the data folder
+        if [ ! -d "$src" ] || [ -L "$src" ]; then
+            continue
+        fi
+        if [ -L "$DATA/public" ] || [ -L "$dst" ]; then
+            echo "$dst is a symbolic link, the images in $src were not moved."
+            continue
+        fi
+        mkdir -p "$dst"
+        moved=0
+        for file in "$src"/*; do
+            name="${file##*/}"
+            if [ ! -f "$file" ] || [ -L "$file" ] || ! printf '%s\n' "$name" | grep -Eq "$IMAGE_NAME"; then
+                continue
+            fi
+            if [ ! -e "$dst/$name" ]; then
+                if ! cp -p "$file" "$dst/$name" || ! cmp -s "$file" "$dst/$name"; then
+                    echo "Could not copy $file to $dst, it stays where it is."
+                    rm -f "$dst/$name"
+                    continue
+                fi
+                moved=$((moved + 1))
+            fi
+            rm -f "$file"
+        done
+        rmdir "$src" 2> /dev/null || true
+        if [ "$moved" -gt 0 ]; then
+            echo "Moved $moved $kind image(s) from $src to $dst"
+        fi
+    done
+}
+
 rm -rf "$TMP"
 
 # the kept old folder still holds what it held then: plaintext DNS credentials and the old signing key
@@ -54,6 +94,7 @@ for kept in "$OLD".backup-*; do
 done
 
 if [ ! -d "$OLD" ] && [ ! -L "$OLD" ]; then
+    move_images
     exit 0
 fi
 # root runs this: never follow a link planted in the data folder
@@ -70,6 +111,7 @@ if [ -d "$NEW" ]; then
     fi
     echo "Both $OLD and $NEW exist, using $NEW."
     keep_old
+    move_images
     exit 0
 fi
 
@@ -91,3 +133,4 @@ fi
 mv "$TMP" "$NEW" || fail "could not rename $TMP to $NEW"
 echo "Moved $OLD to $NEW"
 keep_old
+move_images

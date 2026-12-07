@@ -45,7 +45,7 @@ backup_count() {
 d="$(new_data)"; make_old "$d"
 code="$(run "$d")"
 check "move exits 0" "$([ "$code" = 0 ]; echo $?)"
-check "move creates npmpro with all files" "$([ -f "$d/npmpro/keys-ec.json" ] && [ -f "$d/npmpro/avatar/1.png" ] && [ -f "$d/npmpro/database.sqlite" ]; echo $?)"
+check "move creates npmpro with its files and moves the avatar" "$([ -f "$d/npmpro/keys-ec.json" ] && [ -f "$d/public/avatar/1.png" ] && [ -f "$d/npmpro/database.sqlite" ]; echo $?)"
 check "move removes npmplus" "$([ ! -e "$d/npmplus" ]; echo $?)"
 check "move leaves one backup" "$([ "$(backup_count "$d")" = 1 ]; echo $?)"
 check "backup has the note" "$([ -f "$(find "$d" -maxdepth 1 -name 'npmplus.backup-*' | head -n1)/MOVED-TO-NPMPRO.txt" ]; echo $?)"
@@ -105,6 +105,34 @@ if [ "$(id -u)" != 0 ]; then
 else
     echo "skip: unreadable file (running as root)"
 fi
+
+# images of the develop image: moved to /data/public once, existing files kept, nothing else touched
+d="$(new_data)"; make_old "$d"
+mkdir -p "$d/npmplus/gravatar" "$d/public/avatar"
+echo up > "$d/npmplus/avatar/2.webp"
+echo gr > "$d/npmplus/gravatar/1.jpg"
+echo keep > "$d/public/avatar/2.webp"
+echo note > "$d/npmplus/avatar/readme.txt"
+code="$(run "$d")"
+check "images: exits 0" "$([ "$code" = 0 ]; echo $?)"
+check "images: avatar moved" "$([ "$(cat "$d/public/avatar/1.png")" = img ]; echo $?)"
+check "images: gravatar moved" "$([ "$(cat "$d/public/gravatar/1.jpg")" = gr ]; echo $?)"
+check "images: an existing file is not overwritten" "$([ "$(cat "$d/public/avatar/2.webp")" = keep ]; echo $?)"
+check "images: a moved file leaves the old folder" "$([ ! -e "$d/npmpro/avatar/1.png" ]; echo $?)"
+check "images: a file that is not an image stays" "$([ -f "$d/npmpro/avatar/readme.txt" ]; echo $?)"
+check "images: the backup keeps the originals" "$(b="$(find "$d" -maxdepth 1 -name 'npmplus.backup-*' | head -n 1)"; [ -f "$b/avatar/1.png" ]; echo $?)"
+code="$(run "$d")"
+check "images: a second start changes nothing" "$([ "$code" = 0 ] && [ "$(cat "$d/public/avatar/2.webp")" = keep ]; echo $?)"
+
+# an NPMpro data folder (no old folder, no images below npmpro): nothing happens
+d="$(new_data)"; mkdir -p "$d/npmpro" "$d/public/avatar"; echo own > "$d/public/avatar/1.png"
+code="$(run "$d")"
+check "images: NPMpro data untouched" "$([ "$code" = 0 ] && [ "$(cat "$d/public/avatar/1.png")" = own ] && [ ! -e "$d/npmpro/avatar" ]; echo $?)"
+
+# a link instead of a folder or file is never followed
+d="$(new_data)"; mkdir -p "$d/npmpro" "$d/elsewhere"; echo secret > "$d/elsewhere/1.png"; ln -s "$d/elsewhere" "$d/npmpro/avatar"
+code="$(run "$d")"
+check "images: a linked folder is skipped" "$([ ! -e "$d/public/avatar/1.png" ] && [ -f "$d/elsewhere/1.png" ]; echo $?)"
 
 if [ "$failures" != 0 ]; then
     echo "$failures check(s) failed"
