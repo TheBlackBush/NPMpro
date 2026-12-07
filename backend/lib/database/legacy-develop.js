@@ -224,6 +224,68 @@ const hostAndLocationDefaults = async (knex) => {
 	});
 };
 
+const certificates = async (knex) => {
+	if (!(await hasColumn(knex, "certificate", "npmplus_dns_challenge"))) {
+		await knex.schema.alterTable("certificate", (t) =>
+			t.integer("npmplus_dns_challenge").notNull().unsigned().defaultTo(0),
+		);
+	}
+	// the develop image blanked the provider of every certificate without a DNS challenge, so a provider means one
+	await knex("certificate").whereNot("npmplus_dns_provider", "").update({ npmplus_dns_challenge: 1 });
+	await knex.schema.alterTable("certificate", (t) => {
+		t.string("nice_name").notNull().defaultTo("").alter();
+		t.json("domain_names").notNull().alter();
+		t.json("meta").notNull().alter();
+		t.text("npmplus_dns_provider_credentials").notNull().defaultTo("").alter();
+		t.integer("npmplus_propagation_seconds").notNull().unsigned().defaultTo(0).alter();
+	});
+};
+
+// an empty knex_migrations table (and its lock table) left from an old knex default; a database move compares tables,
+// so an empty one goes. One with rows stays, and the log says so.
+const leftoverTables = async (knex, { log }) => {
+	if (!(await knex.schema.hasTable("knex_migrations"))) return;
+	const [{ n }] = await knex("knex_migrations").count({ n: "*" });
+	if (Number(n) > 0) {
+		log.warn("Database conversion: the table knex_migrations has rows and is kept; NPMpro does not use it");
+		return;
+	}
+	await knex.schema.dropTable("knex_migrations");
+	await knex.schema.dropTableIfExists("knex_migrations_lock");
+};
+
+// the tables whose dates the develop image moved to UTC (its 20261025170922_utc_dates)
+const DATE_COLUMNS = [
+	["auth", ["created_on", "modified_on"]],
+	["user", ["created_on", "modified_on"]],
+	["user_permission", ["created_on", "modified_on"]],
+	["proxy_host", ["created_on", "modified_on"]],
+	["redirection_host", ["created_on", "modified_on"]],
+	["dead_host", ["created_on", "modified_on"]],
+	["stream", ["created_on", "modified_on"]],
+	["access_list", ["created_on", "modified_on"]],
+	["certificate", ["created_on", "modified_on", "expires_on"]],
+	["access_list_auth", ["created_on", "modified_on"]],
+	["access_list_client", ["created_on", "modified_on"]],
+	["audit_log", ["created_on", "modified_on"]],
+];
+
+// UTC back to the zone NPMpro writes in: the process zone on SQLite (datetime('now','localtime')), the session zone on
+// MySQL (lib/database/knex-config.js sets it from TZ). Postgres was never shifted. Not idempotent, so it runs in the
+// final transaction with the bookkeeping rows.
+const shiftDates = async (trx, engine) => {
+	if (engine === "postgres") return;
+	for (const [table, columns] of DATE_COLUMNS) {
+		for (const column of columns) {
+			const local =
+				engine === "mysql"
+					? trx.raw("coalesce(convert_tz(??, '+00:00', @@session.time_zone), ??)", [column, column])
+					: trx.raw("coalesce(datetime(??, 'localtime'), ??)", [column, column]);
+			await trx(table).update(column, local);
+		}
+	}
+};
+
 // filled by the conversion tasks; each step is idempotent: a start that died after any step converts again from there
 const CONVERSION_STEPS = [
 	{ name: "location column names", run: locationColumnNames },
@@ -236,6 +298,8 @@ const CONVERSION_STEPS = [
 	{ name: "response buffering", run: responseBuffering },
 	{ name: "placeholders", run: placeholders },
 	{ name: "host and location defaults", run: hostAndLocationDefaults },
+	{ name: "certificates", run: certificates },
+	{ name: "leftover tables", run: leftoverTables },
 ];
 
 /**
@@ -247,6 +311,7 @@ const CONVERSION_STEPS = [
  */
 const finishConversion = async (knex, ctx) => {
 	await knex.transaction(async (trx) => {
+		await shiftDates(trx, ctx.engine);
 		await trx(MIGRATIONS.tableName).whereIn("name", DEVELOP_ONLY).del();
 		const present = new Set(await trx(MIGRATIONS.tableName).whereIn("name", RESTORED_OLD).pluck("name"));
 		const [{ batch }] = await trx(MIGRATIONS.tableName).max({ batch: "batch" });
@@ -299,6 +364,7 @@ export {
 	BACKUP_REASON,
 	CONVERSION_STEPS,
 	convertDevelopDatabase,
+	DATE_COLUMNS,
 	DEVELOP_KNOWN,
 	DEVELOP_ONLY,
 	finishConversion,
