@@ -968,9 +968,8 @@ it("20260906220000_user_permission_meta adds a nullable meta column to an NPMpro
 		const { knex } = db;
 		// an NPMpro database from before this migration: no row, no column
 		await knex("migrations").where("name", PERMISSION_META).del();
-		if (await knex.schema.hasColumn("user_permission", "meta")) {
-			await knex.schema.alterTable("user_permission", (table) => table.dropColumn("meta"));
-		}
+		assert.equal(await knex.schema.hasColumn("user_permission", "meta"), true);
+		await knex.schema.alterTable("user_permission", (table) => table.dropColumn("meta"));
 		const user = await put(knex, "user", { email: "pro@example.com" });
 		await put(knex, "user_permission", { user_id: user, visibility: "user" });
 		await runMigrations(knex);
@@ -989,9 +988,8 @@ it("20260906220000_user_permission_meta keeps a meta column that exists without 
 	try {
 		const { knex } = db;
 		await knex("migrations").where("name", PERMISSION_META).del();
-		if (!(await knex.schema.hasColumn("user_permission", "meta"))) {
-			await knex.schema.alterTable("user_permission", (table) => table.json("meta").nullable());
-		}
+		// the migrated template already has the column: only the bookkeeping row is gone
+		assert.equal(await knex.schema.hasColumn("user_permission", "meta"), true);
 		const user = await put(knex, "user", { email: "both@example.com" });
 		await put(knex, "user_permission", { user_id: user, meta: json({ proxy_host_ids: [7] }) });
 		await runMigrations(knex);
