@@ -1,5 +1,6 @@
 import { readdir } from "node:fs/promises";
-import { MIGRATIONS } from "../../lib/database/schema.js";
+import { engineOf } from "../../lib/database/engine.js";
+import { dataTables, MIGRATIONS } from "../../lib/database/schema.js";
 
 // recache_gravatars fetches avatars from the network and hard_delete removes avatar files below /data. Knex cannot pass
 // them options, so the test source gives them a stand-in fetch and a throwaway root (db.dir).
@@ -37,7 +38,7 @@ const configFor = (db) => ({
 const migrateThrough = async (knex, db, last) => {
 	if (!(await migrationNames()).includes(last)) throw new Error(`no migration ${last}`);
 	const config = configFor(db);
-	for (;;) {
+	while (true) {
 		const [done] = await knex.migrate.list(config);
 		if (done.some((item) => (item.name ?? item) === last)) return;
 		await knex.migrate.up(config);
@@ -62,4 +63,62 @@ const schemaSnapshot = async (knex) => {
 	return rows.map(({ type, name, tbl_name: table, sql }) => ({ type, name, table, sql: sql ? steady(sql) : null }));
 };
 
-export { migrateRest, migrateThrough, migrationNames, schemaSnapshot };
+const TOKEN_DEFAULT = /token_valid_after$/u;
+
+/**
+ * Tables, columns (type, nullable, default, length), SQLite index names and migration names of any engine. Column order
+ * and the CREATE TABLE text are left out: SQLite adds a column back at the end of its table, and knex's table rebuild
+ * rewrites the text.
+ */
+const structureOf = async (knex) => {
+	const tables = (await dataTables(knex)).sort();
+	const columns = {};
+	for (const table of tables) {
+		const info = await knex(table).columnInfo();
+		columns[table] = Object.fromEntries(
+			Object.keys(info)
+				.sort((a, b) => a.localeCompare(b))
+				.map((name) => {
+					const { type, nullable, defaultValue, maxLength } = info[name];
+					const stable = TOKEN_DEFAULT.test(name) ? "<migration time>" : defaultValue;
+					return [name, { type, nullable, defaultValue: stable, maxLength }];
+				}),
+		);
+	}
+	const indexes =
+		engineOf(knex) === "sqlite"
+			? (
+					await knex("sqlite_master")
+						.where({ type: "index" })
+						.whereNotNull("sql")
+						.whereNot("tbl_name", "like", "migrations%")
+						.pluck("name")
+				).sort()
+			: [];
+	const migrations = (await knex("migrations").pluck("name")).sort();
+	return { tables, columns, indexes, migrations };
+};
+
+/** SQLite: the format of test/fixtures/develop-structure.json */
+const pragmaStructure = async (knex) => {
+	const out = {};
+	const tables = await knex("sqlite_master")
+		.where({ type: "table" })
+		.whereNot("name", "like", "sqlite_%")
+		.pluck("name");
+	for (const table of tables.sort()) {
+		const rows = await knex.raw("select * from pragma_table_info(?)", [table]);
+		out[table] = rows
+			.map(({ name, type, notnull, dflt_value: dflt, pk }) => {
+				const value = TOKEN_DEFAULT.test(name) && dflt !== null ? "<migration time>" : dflt;
+				return `${name} ${type}${notnull ? " NN" : ""}${value === null ? "" : ` =${value}`}${pk ? " PK" : ""}`;
+			})
+			.sort();
+		out[`${table}#idx`] = (
+			await knex("sqlite_master").where({ type: "index", tbl_name: table }).whereNotNull("sql").pluck("name")
+		).sort();
+	}
+	return out;
+};
+
+export { migrateRest, migrateThrough, migrationNames, pragmaStructure, schemaSnapshot, structureOf };
