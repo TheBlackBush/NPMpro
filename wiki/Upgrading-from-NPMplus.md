@@ -24,7 +24,7 @@ Data of the develop image (`zoeyvid/npmplus:develop`) is converted at the first 
 - **Proxy buffering:** NPMpro knows on and off. `off_auto` and `off_forced` become off, `on_auto`, `on_forced`, `ram_only_auto` and `ram_only_forced` become on. The log names every proxy host and location whose mode had no exact counterpart.
 - **Dates** (created, modified, certificate expiry) are stored in the container's time zone again (`TZ`). With the default UTC nothing changes.
 - **Administrators** keep the admin role; the default site, custom locations, CrowdSec AppSec and request buffering switches, and the DNS challenge of certificates are carried over.
-- A custom location whose path contains `$` (allowed by the develop image) works, but NPMpro asks for a different path before it saves that location again.
+- **`$` locations:** a custom location of the develop image's `$` type becomes a prefix location whose path begins with `$` (`$` with `/api` becomes the path `$/api`). nginx matches it as before, and the host saves again. The log names each one. A location whose path would then pass 255 characters is kept as it is and named in the log; change its path before you save that host.
 - **A newer develop image:** if the database lists migrations NPMpro does not know, the container does not start and the log names them. No data is changed. Start the image that wrote them, or restore a backup.
 
 ## After the upgrade

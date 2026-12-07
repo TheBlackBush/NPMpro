@@ -132,8 +132,37 @@ const userAndSettingDefaults = async (knex) => {
 	await knex.schema.alterTable("audit_log", (t) => t.string("object_type").notNull().defaultTo("").alter());
 };
 
+const PATH_LIMIT = 255;
+// the develop image's "$" type is no nginx modifier: it rendered `location $/api`, a prefix location whose path begins
+// with "$". A plain prefix with the path "$/api" renders as `location "$/api"`, the same match, and saves again.
+const dollarLocations = async (knex, { log }) => {
+	const rows = await knex("npmplus_location").where("location_type", "$").select("id", "proxy_host_id", "path");
+	const mapped = [];
+	const kept = [];
+	for (const row of rows) {
+		const path = `$${row.path}`;
+		if (path.length > PATH_LIMIT) {
+			kept.push(`location ${row.id} of proxy host ${row.proxy_host_id}`);
+			continue;
+		}
+		await knex("npmplus_location").where({ id: row.id, location_type: "$" }).update({ location_type: "", path });
+		mapped.push(`proxy host ${row.proxy_host_id}: ${path}`);
+	}
+	if (mapped.length > 0) {
+		log.warn(
+			`Database conversion: locations of the older develop image's $ type became prefix locations whose path begins with $ (nginx matches the same): ${mapped.join("; ")}`,
+		);
+	}
+	if (kept.length > 0) {
+		log.warn(
+			`Database conversion: $ type locations kept as they are, as their path with $ would pass ${PATH_LIMIT} characters; change them before the host is saved: ${kept.join("; ")}`,
+		);
+	}
+};
+
 const SPACED_TYPES = ["=", "^~", "~", "~*"];
 const locationTypes = async (knex, { log }) => {
+	await dollarLocations(knex, { log });
 	let changed = 0;
 	for (const type of SPACED_TYPES) {
 		// the length test keeps a rerun from adding a second space (MySQL compares "~" and "~ " as equal)

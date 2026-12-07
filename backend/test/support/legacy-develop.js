@@ -239,7 +239,7 @@ const FIXTURE = {
 	admin: 1,
 	user: 2,
 	hosts: { buttons: 1, plain: 2, lossy: [3, 4, 5, 6] },
-	locations: { prefix: 1, exact: 2, regex: 3, off: 4, tilde: 5 },
+	locations: { prefix: 1, exact: 2, regex: 3, off: 4, tilde: 5, dollar: 6 },
 	// stale: an HTTP challenge certificate that kept the provider of an earlier DNS challenge
 	certificates: { dns: 1, http: 2, stale: 3 },
 	localTimes: { summer: "2026-07-01 10:00:00", winter: "2026-01-15 10:00:00" },
@@ -362,6 +362,8 @@ const insertShapeTRows = async (knex) => {
 			npmplus_proxy_response_buffering: 0,
 		}),
 		location(5, 2, { path: "/tilde", location_type: "~ " }),
+		// the develop image's "$" type (set after its migrations, below)
+		location(6, 2, { path: "/dollar", location_type: "" }),
 	]);
 	await insertRows(knex, "npmplus_proxy_host_access_list", [
 		{ proxy_host_id: 1, location_id: 0, access_list_id: 1, position: 0 },
@@ -425,6 +427,7 @@ const buildDevelopDatabase = async (
 			}
 			await knex("npmplus_location").where("id", 4).update({ npmplus_proxy_response_buffering: "off_forced" });
 		}
+		await knex("npmplus_location").where("id", FIXTURE.locations.dollar).update({ location_type: "$" });
 	}
 	await knex("migrations").whereIn("name", DELETED_BY_IMAGE).delete();
 	const last = Number((await knex("migrations").max({ batch: "batch" }))[0].batch ?? 0);
