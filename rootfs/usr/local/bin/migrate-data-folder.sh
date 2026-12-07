@@ -55,7 +55,7 @@ move_images() {
         src="$NEW/$kind"
         dst="$DATA/public/$kind"
         # root runs this: never follow a link planted in the data folder
-        if [ ! -d "$src" ] || [ -L "$src" ]; then
+        if [ -L "$NEW" ] || [ ! -d "$src" ] || [ -L "$src" ]; then
             continue
         fi
         if [ -L "$DATA/public" ] || [ -L "$dst" ]; then
@@ -69,7 +69,7 @@ move_images() {
             if [ ! -f "$file" ] || [ -L "$file" ] || ! printf '%s\n' "$name" | grep -Eq "$IMAGE_NAME"; then
                 continue
             fi
-            if [ ! -e "$dst/$name" ]; then
+            if [ ! -e "$dst/$name" ] && [ ! -L "$dst/$name" ]; then
                 if ! cp -p "$file" "$dst/$name" || ! cmp -s "$file" "$dst/$name"; then
                     echo "Could not copy $file to $dst, it stays where it is."
                     rm -f "$dst/$name"
@@ -77,7 +77,12 @@ move_images() {
                 fi
                 moved=$((moved + 1))
             fi
-            rm -f "$file"
+            # the source goes only when the destination holds a regular file (an existing one wins)
+            if [ -f "$dst/$name" ] && [ ! -L "$dst/$name" ]; then
+                rm -f "$file"
+            else
+                echo "$dst/$name is not a regular file, $file stays where it is."
+            fi
         done
         rmdir "$src" 2> /dev/null || true
         if [ "$moved" -gt 0 ]; then

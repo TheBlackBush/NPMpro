@@ -122,7 +122,7 @@ check "images: a moved file leaves the old folder" "$([ ! -e "$d/npmpro/avatar/1
 check "images: a file that is not an image stays" "$([ -f "$d/npmpro/avatar/readme.txt" ]; echo $?)"
 check "images: the backup keeps the originals" "$(b="$(find "$d" -maxdepth 1 -name 'npmplus.backup-*' | head -n 1)"; [ -f "$b/avatar/1.png" ]; echo $?)"
 code="$(run "$d")"
-check "images: a second start changes nothing" "$([ "$code" = 0 ] && [ "$(cat "$d/public/avatar/2.webp")" = keep ]; echo $?)"
+check "images: a second start changes nothing" "$([ "$code" = 0 ] && [ "$(cat "$d/public/avatar/1.png")" = img ] && [ "$(cat "$d/public/avatar/2.webp")" = keep ] && [ "$(cat "$d/public/gravatar/1.jpg")" = gr ] && [ "$(cat "$d/npmpro/avatar/readme.txt")" = note ]; echo $?)"
 
 # an NPMpro data folder (no old folder, no images below npmpro): nothing happens
 d="$(new_data)"; mkdir -p "$d/npmpro" "$d/public/avatar"; echo own > "$d/public/avatar/1.png"
@@ -133,6 +133,50 @@ check "images: NPMpro data untouched" "$([ "$code" = 0 ] && [ "$(cat "$d/public/
 d="$(new_data)"; mkdir -p "$d/npmpro" "$d/elsewhere"; echo secret > "$d/elsewhere/1.png"; ln -s "$d/elsewhere" "$d/npmpro/avatar"
 code="$(run "$d")"
 check "images: a linked folder is skipped" "$([ ! -e "$d/public/avatar/1.png" ] && [ -f "$d/elsewhere/1.png" ]; echo $?)"
+
+# the both-folders path moves the images too
+d="$(new_data)"; make_old "$d"; mkdir -p "$d/npmpro/avatar"; echo two > "$d/npmpro/avatar/3.png"
+code="$(run "$d")"
+check "images: both folders, the images of npmpro move" "$([ "$code" = 0 ] && [ "$(cat "$d/public/avatar/3.png")" = two ] && [ ! -e "$d/npmpro/avatar/3.png" ]; echo $?)"
+
+# a dangling link at the destination file is never written through, the source stays
+d="$(new_data)"; mkdir -p "$d/npmpro/avatar" "$d/public/avatar" "$d/outside"; echo x > "$d/npmpro/avatar/5.png"
+ln -s "$d/outside/target" "$d/public/avatar/5.png"
+code="$(run "$d")"
+check "images: a dangling link at the destination is not written through" "$([ "$code" = 0 ] && [ ! -e "$d/outside/target" ] && [ -L "$d/public/avatar/5.png" ] && [ -f "$d/npmpro/avatar/5.png" ]; echo $?)"
+
+# a destination that is not a regular file keeps the source
+d="$(new_data)"; mkdir -p "$d/npmpro/avatar" "$d/public/avatar/6.png"; echo x > "$d/npmpro/avatar/6.png"
+code="$(run "$d")"
+check "images: a folder at the destination keeps the source" "$([ "$code" = 0 ] && [ -f "$d/npmpro/avatar/6.png" ] && [ -d "$d/public/avatar/6.png" ]; echo $?)"
+
+# a linked app folder is skipped
+d="$(new_data)"; mkdir -p "$d/elsewhere/avatar"; echo secret > "$d/elsewhere/avatar/1.png"; ln -s "$d/elsewhere" "$d/npmpro"
+code="$(run "$d")"
+check "images: a linked npmpro folder is skipped" "$([ ! -e "$d/public/avatar/1.png" ] && [ -f "$d/elsewhere/avatar/1.png" ]; echo $?)"
+
+# a linked file in the source is not copied
+d="$(new_data)"; mkdir -p "$d/npmpro/avatar" "$d/elsewhere"; echo secret > "$d/elsewhere/file"; ln -s "$d/elsewhere/file" "$d/npmpro/avatar/7.png"
+code="$(run "$d")"
+check "images: a linked file is skipped" "$([ "$code" = 0 ] && [ ! -e "$d/public/avatar/7.png" ] && [ -L "$d/npmpro/avatar/7.png" ]; echo $?)"
+
+# a link at /data/public or at the destination folder is not followed
+d="$(new_data)"; mkdir -p "$d/npmpro/avatar" "$d/elsewhere"; echo x > "$d/npmpro/avatar/1.png"; ln -s "$d/elsewhere" "$d/public"
+code="$(run "$d")"
+check "images: a linked public folder is skipped" "$([ "$code" = 0 ] && [ -z "$(ls -A "$d/elsewhere")" ] && [ -f "$d/npmpro/avatar/1.png" ]; echo $?)"
+d="$(new_data)"; mkdir -p "$d/npmpro/avatar" "$d/public" "$d/elsewhere"; echo x > "$d/npmpro/avatar/1.png"; ln -s "$d/elsewhere" "$d/public/avatar"
+code="$(run "$d")"
+check "images: a linked destination folder is skipped" "$([ "$code" = 0 ] && [ -z "$(ls -A "$d/elsewhere")" ] && [ -f "$d/npmpro/avatar/1.png" ]; echo $?)"
+
+# a failed copy keeps the source (root can write everywhere, so skipped as root)
+if [ "$(id -u)" != 0 ]; then
+    d="$(new_data)"; mkdir -p "$d/npmpro/avatar" "$d/public/avatar"; echo x > "$d/npmpro/avatar/1.png"; chmod 555 "$d/public/avatar"
+    code="$(run "$d")"
+    check "images: a failed copy keeps the source" "$([ "$code" = 0 ] && [ -f "$d/npmpro/avatar/1.png" ] && [ ! -e "$d/public/avatar/1.png" ]; echo $?)"
+    chmod 755 "$d/public/avatar"
+else
+    echo "skip: failed copy (running as root)"
+fi
 
 if [ "$failures" != 0 ]; then
     echo "$failures check(s) failed"
