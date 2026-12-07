@@ -16,6 +16,17 @@ NPMpro can take over an existing NPMplus data volume. Paths like `/data/...` are
 - The database is then migrated: tables and columns named `npmplus_*` become `npmpro_*`. NPMplus images cannot use the migrated database.
 - All host configs are regenerated once.
 
+## Data of an older develop image database
+
+Data of the develop image (`zoeyvid/npmplus:develop`) is converted at the first start too. NPMpro first saves a copy of the database in `/data/backups/database` (SQLite), then turns it into the form of a release image and migrates it like one. The log lists what changed.
+
+- **Everyone signs in again** once: sessions revoked in NPMplus have no counterpart in NPMpro, so every session ends.
+- **Proxy buffering:** NPMpro knows on and off. `off_auto` and `off_forced` become off, `on_auto`, `on_forced`, `ram_only_auto` and `ram_only_forced` become on. The log names every proxy host and location whose mode had no exact counterpart.
+- **Dates** (created, modified, certificate expiry) are stored in the container's time zone again (`TZ`). With the default UTC nothing changes.
+- **Administrators** keep the admin role; the default site, custom locations, CrowdSec AppSec and request buffering switches, and the DNS challenge of certificates are carried over.
+- A custom location whose path contains `$` (allowed by the develop image) works, but NPMpro asks for a different path before it saves that location again.
+- **A newer develop image:** if the database lists migrations NPMpro does not know, the container does not start and the log names them. No data is changed. Start the image that wrote them, or restore a backup.
+
 ## After the upgrade
 
 - The host path of the volume does not matter to NPMpro. You can keep `/opt/npmplus`, or rename it to `/opt/npmpro` while the container is stopped and change the volume line in `compose.yaml` to match (`/opt/npmpro:/data`).
