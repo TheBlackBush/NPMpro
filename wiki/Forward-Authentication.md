@@ -224,7 +224,7 @@ Steps in NPMpro:
 
 **What NPMpro does:** it forwards `/outpost.goauthentik.io` of the protected host to the outpost and checks every request with `/outpost.goauthentik.io/auth/nginx`, with `X-Original-URL` set to the original request. On 401 it redirects to `/outpost.goauthentik.io/start?rd=<the original address>`, which starts the authentik login. After the login, it passes `X-authentik-username`, `X-authentik-groups`, `X-authentik-entitlements`, `X-authentik-email`, `X-authentik-name` and `X-authentik-uid` to your service and forwards the session cookie of the outpost. The same headers reach gRPC upstreams.
 
-`authentik-send-basic-auth` does the same and also passes the `Authorization` header from authentik to your service. Use it with the **Send HTTP-Basic Authentication** option of the proxy provider, for services that expect HTTP basic auth.
+`authentik-send-basic-auth` does the same and also passes the `Authorization` header from authentik to your service (gRPC upstreams included). Use it with the **Send HTTP-Basic Authentication** option of the proxy provider, for services that expect HTTP basic auth.
 
 **What the visitor sees:** the authentik login flow, then the service.
 
