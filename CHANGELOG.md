@@ -128,6 +128,11 @@ below as its release notes.
 - **Hosts:** the DNS state and the Create record choice of each name are on their own DNS tab, with a one-line summary on Details.
 - **Hosts:** a host's DNS check result is kept when a save keeps its names and DNS records; the DNS tab shows addresses under the state.
 
+### Removed
+
+- The optional caddy container that redirected port 80 to HTTPS (the `caddy` folder and its commented service in
+  `compose.yaml`). A built-in redirect is planned.
+
 ### Fixed
 
 - **Database:** data of nginx-proxy-manager 2.17.0 and newer starts NPMpro; it stopped at start with "migration directory is corrupt".
