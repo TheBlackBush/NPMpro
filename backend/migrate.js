@@ -1,6 +1,7 @@
 import { chmod, mkdir, readdir, rm } from "node:fs/promises";
 import db from "./db.js";
 import { isSqlite, sqliteFile } from "./lib/config.js";
+import { BACKUP_REASON, prepareMigrations } from "./lib/database/legacy-develop.js";
 import { rooted } from "./lib/paths.js";
 import { migrate as logger } from "./logger.js";
 
@@ -14,16 +15,16 @@ const backupPattern = /^database-.+\.sqlite$/u;
  * restoring the copy and starting the previous image. Keeps the newest few backups.
  *
  * @param   {String}  version  current database version
- * @param   {Number}  pending  number of pending migrations
+ * @param   {String}  reason   what the copy is for, in the log line
  * @returns {Promise}
  */
-const backupSqlite = async (version, pending) => {
+const backupSqlite = async (version, reason) => {
 	await mkdir(backupDir, { recursive: true, mode: 0o700 });
 	const stamp = new Date().toISOString().replaceAll(/[:.]/gu, "-");
 	const file = `${backupDir}/database-${stamp}-v${version}.sqlite`;
 	// VACUUM INTO writes a consistent copy, also while the database is in WAL mode
 	await db().raw("VACUUM INTO ?", [file]);
-	logger.info(`Database backed up to ${file} before ${pending} migration(s)`);
+	logger.info(`Database backed up to ${file} before ${reason}`);
 
 	const backups = (await readdir(backupDir)).filter((name) => backupPattern.test(name)).sort();
 	for (const name of backups.slice(0, -keepBackups)) {
@@ -32,6 +33,20 @@ const backupSqlite = async (version, pending) => {
 };
 
 const migrateUp = async () => {
+	// unknown migrations stop the start before any change; a database of an older develop image is converted first
+	await prepareMigrations(db(), {
+		log: logger,
+		backup: async () => {
+			if (isSqlite()) {
+				const version = await db().migrate.currentVersion(migrationConfig);
+				await backupSqlite(version, BACKUP_REASON);
+			} else {
+				logger.warn(
+					`No copy of a MySQL or Postgres database is taken before ${BACKUP_REASON}; keep your own backup of it`,
+				);
+			}
+		},
+	});
 	const version = await db().migrate.currentVersion(migrationConfig);
 	logger.info("Current database version:", version);
 
@@ -39,7 +54,7 @@ const migrateUp = async () => {
 	if (isSqlite() && version !== "none") {
 		const [, pending] = await db().migrate.list(migrationConfig);
 		if (pending.length > 0) {
-			await backupSqlite(version, pending.length);
+			await backupSqlite(version, `${pending.length} migration(s)`);
 		}
 	}
 
