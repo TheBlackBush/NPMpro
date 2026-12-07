@@ -240,7 +240,8 @@ const FIXTURE = {
 	user: 2,
 	hosts: { buttons: 1, plain: 2, lossy: [3, 4, 5, 6] },
 	locations: { prefix: 1, exact: 2, regex: 3, off: 4, tilde: 5 },
-	certificates: { dns: 1, http: 2 },
+	// stale: an HTTP challenge certificate that kept the provider of an earlier DNS challenge
+	certificates: { dns: 1, http: 2, stale: 3 },
 	localTimes: { summer: "2026-07-01 10:00:00", winter: "2026-01-15 10:00:00" },
 	defaultSite: { redirect: "https://r.develop.test", html: "<p>fixture</p>", status: 404 },
 };
@@ -298,6 +299,20 @@ const insertShapeTRows = async (knex) => {
 			npmplus_propagation_seconds: 0,
 			expires_on: WHEN,
 			domain_names: '["http.develop.test"]',
+			created_on: WHEN,
+			modified_on: WHEN,
+		},
+		{
+			id: 3,
+			owner_user_id: 1,
+			provider: "letsencrypt",
+			nice_name: "stale",
+			npmplus_dns_challenge: 0,
+			npmplus_dns_provider: "cloudflare",
+			npmplus_dns_provider_credentials: "dns_cloudflare_api_token = stale-token",
+			npmplus_propagation_seconds: 0,
+			expires_on: WHEN,
+			domain_names: '["stale.develop.test"]',
 			created_on: WHEN,
 			modified_on: WHEN,
 		},
@@ -385,26 +400,35 @@ const insertShapeTRows = async (knex) => {
  *
  * @param   {Object}  knex
  * @param   {Object}  db       the tempSqlite the knex belongs to
- * @param   {Object}  [options]  { rows: synthetic rows, leftoverKnexTables: the empty knex_migrations tables of the field }
+ * @param   {Object}  [options]  { rows: synthetic rows, leftoverKnexTables: the empty knex_migrations tables of the field,
+ *                               through: the last develop migration the image ran (an older build ran fewer) }
  * @returns {Promise}
  */
-const buildDevelopDatabase = async (knex, db, { rows = true, leftoverKnexTables = false } = {}) => {
+const buildDevelopDatabase = async (
+	knex,
+	db,
+	{ rows = true, leftoverKnexTables = false, through = DEVELOP_MIGRATION_NAMES.at(-1) } = {},
+) => {
+	const steps = DEVELOP_STEPS.slice(0, DEVELOP_MIGRATION_NAMES.indexOf(through) + 1);
+	const ran = new Set(steps.map(([name]) => name));
 	await migrateThrough(knex, db, LAST_BEFORE_T);
 	if (rows) await insertShapeTRows(knex);
-	for (const [, step] of DEVELOP_STEPS) await step(knex);
+	for (const [, step] of steps) await step(knex);
 	if (rows) {
-		await knex("user").where("id", 1).update({ npmplus_revoked_sessions: '["fixture-sid"]' });
-		const modes = { 3: "on_forced", 4: "ram_only_auto", 5: "ram_only_forced", 6: "off_forced" };
-		for (const [id, mode] of Object.entries(modes)) {
-			await knex("proxy_host").where("id", id).update({ npmplus_proxy_response_buffering: mode });
+		if (ran.has("20261204114207_revoked_sessions.js")) {
+			await knex("user").where("id", 1).update({ npmplus_revoked_sessions: '["fixture-sid"]' });
 		}
-		await knex("npmplus_location").where("id", 4).update({ npmplus_proxy_response_buffering: "off_forced" });
+		if (ran.has("20261115200436_proxy_buffering.js")) {
+			const modes = { 3: "on_forced", 4: "ram_only_auto", 5: "ram_only_forced", 6: "off_forced" };
+			for (const [id, mode] of Object.entries(modes)) {
+				await knex("proxy_host").where("id", id).update({ npmplus_proxy_response_buffering: mode });
+			}
+			await knex("npmplus_location").where("id", 4).update({ npmplus_proxy_response_buffering: "off_forced" });
+		}
 	}
 	await knex("migrations").whereIn("name", DELETED_BY_IMAGE).delete();
 	const last = Number((await knex("migrations").max({ batch: "batch" }))[0].batch ?? 0);
-	await knex("migrations").insert(
-		DEVELOP_MIGRATION_NAMES.map((name) => ({ name, batch: last + 1, migration_time: new Date() })),
-	);
+	await knex("migrations").insert(steps.map(([name]) => ({ name, batch: last + 1, migration_time: new Date() })));
 	if (leftoverKnexTables) {
 		await knex.schema.createTable("knex_migrations", (table) => {
 			table.increments();
