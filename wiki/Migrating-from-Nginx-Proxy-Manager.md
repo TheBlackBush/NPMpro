@@ -2,6 +2,8 @@
 
 **Migrating back to the original nginx-proxy-manager is not possible.** Make a backup before migrating, so you can revert if needed.
 
+Data of nginx-proxy-manager 2.17.0 and newer is taken over like older versions. One setting is not carried over: the list of proxy hosts a user with the Item Visibility "Created Items Only" may also see (Allowed Proxy Hosts). NPMpro ignores that list, so such a user sees only their own items until you change their permissions.
+
 1. Read [Compatibility (to Upstream)](Compatibility) first: some DNS plugins were replaced (certificates using them must be recreated), route53 is not supported, and the web UI uses https.
 2. Make a backup of your data and letsencrypt folders (a copy with `cp -a` is enough).
 3. Download the latest [compose.yaml](https://raw.githubusercontent.com/TheBlackBush/NPMpro/refs/heads/develop/compose.yaml) of NPMpro.

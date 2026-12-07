@@ -63,6 +63,40 @@ it("sets the permissions of a user: the row is stored, the answer is true, the u
 	assert.equal(JSON.parse(audit.meta).permissions.proxy_hosts, "manage");
 });
 
+it("never answers or logs the meta column of a permission row (an nginx-proxy-manager 2.17 list NPMpro ignores)", async () => {
+	const user = await api.limited({
+		visibility: "user",
+		proxy_hosts: "view",
+		access_lists: "view",
+		certificates: "view",
+	});
+	const { id } = user.user;
+	await api
+		.db("user_permission")
+		.where({ user_id: id })
+		.update({ meta: JSON.stringify({ proxy_host_ids: [3] }) });
+	const one = await admin.get(`/users/${id}?expand=permissions`);
+	assert.equal(one.status, 200);
+	assert.equal(one.body.permissions.proxy_hosts, "view");
+	assert.equal("meta" in one.body.permissions, false);
+	// the user list carries no permissions at all
+	const list = await admin.get("/users");
+	assert.equal(list.status, 200);
+	assert.equal(JSON.stringify(list.body).includes("proxy_host_ids"), false);
+	const me = await user.get("/users/me?expand=permissions");
+	assert.equal(me.body.permissions.visibility, "user");
+	assert.equal("meta" in me.body.permissions, false);
+	assert.equal((await admin.put(`/users/${id}/permissions`, { proxy_hosts: "manage" })).status, 200);
+	const audit = await api.db("audit_log").where({ object_type: "user", object_id: id }).orderBy("id", "desc").first();
+	const logged = JSON.parse(audit.meta).permissions;
+	assert.equal(logged.proxy_hosts, "manage");
+	assert.equal("meta" in logged, false);
+	const read = await admin.get("/audit-log");
+	assert.equal(read.status, 200);
+	assert.equal(JSON.stringify(read.body).includes("proxy_host_ids"), false);
+	assert.deepEqual(JSON.parse((await stored(id)).meta), { proxy_host_ids: [3] });
+});
+
 it("changes only the fields that are sent", async () => {
 	const user = await api.limited({
 		visibility: "user",
