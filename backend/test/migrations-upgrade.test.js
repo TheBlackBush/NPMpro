@@ -5,7 +5,8 @@ import path from "node:path";
 import { after, it } from "node:test";
 import knexFactory from "knex";
 import { knexConfigOf } from "../lib/database/knex-config.js";
-import { fillRow, tempSqlite } from "./support/database.js";
+import { runMigrations } from "../lib/database/schema.js";
+import { fillRow, migratedSqlite, tempSqlite } from "./support/database.js";
 import { migrateRest, migrateThrough, migrationNames, schemaSnapshot } from "./support/migrations.js";
 
 // Templates: a SQLite file per migration index i with the migrations before names[i] applied, made once with VACUUM
@@ -941,4 +942,64 @@ it("20261106180000_distinct_user_emails leaves a database without duplicates as 
 		await step();
 		assert.deepEqual(await knex("user").orderBy("id").pluck("email"), emails);
 	});
+});
+
+const PERMISSION_META = "20260906220000_user_permission_meta.js";
+
+it("a database from nginx-proxy-manager 2.17.0 (user_permission_meta applied) runs the rest of the chain", async () => {
+	// the state of an NPM 2.17 database is the chain before this migration plus the column and the row that NPM's
+	// migration wrote; the test starts before this migration, so it adds both and runs the rest
+	await atMigration("20260906220000_user_permission_meta", async (knex, { rest }) => {
+		await knex.schema.alterTable("user_permission", (table) => table.json("meta").nullable());
+		const user = await put(knex, "user", { email: "npm@example.com", roles: json(["admin"]) });
+		await put(knex, "user_permission", { user_id: user, meta: json({ proxy_host_ids: [3] }) });
+		const [{ batch }] = await knex("migrations").max({ batch: "batch" });
+		await knex("migrations").insert({ name: PERMISSION_META, batch, migration_time: new Date() });
+		await rest();
+		assert.deepEqual(await knex("migrations").where("name", PERMISSION_META).pluck("name"), [PERMISSION_META]);
+		const row = await knex("user_permission").where("user_id", user).first();
+		assert.deepEqual(parse(row.meta), { proxy_host_ids: [3] });
+	});
+});
+
+it("20260906220000_user_permission_meta adds a nullable meta column to an NPMpro database and keeps its rows", async () => {
+	const db = await migratedSqlite();
+	try {
+		const { knex } = db;
+		// an NPMpro database from before this migration: no row, no column
+		await knex("migrations").where("name", PERMISSION_META).del();
+		if (await knex.schema.hasColumn("user_permission", "meta")) {
+			await knex.schema.alterTable("user_permission", (table) => table.dropColumn("meta"));
+		}
+		const user = await put(knex, "user", { email: "pro@example.com" });
+		await put(knex, "user_permission", { user_id: user, visibility: "user" });
+		await runMigrations(knex);
+		const info = await knex("user_permission").columnInfo();
+		assert.equal(info.meta?.nullable, true);
+		const row = await knex("user_permission").where("user_id", user).first();
+		assert.equal(row.visibility, "user");
+		assert.equal(row.meta, null);
+	} finally {
+		await db.cleanup();
+	}
+});
+
+it("20260906220000_user_permission_meta keeps a meta column that exists without its row", async () => {
+	const db = await migratedSqlite();
+	try {
+		const { knex } = db;
+		await knex("migrations").where("name", PERMISSION_META).del();
+		if (!(await knex.schema.hasColumn("user_permission", "meta"))) {
+			await knex.schema.alterTable("user_permission", (table) => table.json("meta").nullable());
+		}
+		const user = await put(knex, "user", { email: "both@example.com" });
+		await put(knex, "user_permission", { user_id: user, meta: json({ proxy_host_ids: [7] }) });
+		await runMigrations(knex);
+		assert.deepEqual(await knex("migrations").where("name", PERMISSION_META).pluck("name"), [PERMISSION_META]);
+		assert.deepEqual(parse((await knex("user_permission").where("user_id", user).first()).meta), {
+			proxy_host_ids: [7],
+		});
+	} finally {
+		await db.cleanup();
+	}
 });
