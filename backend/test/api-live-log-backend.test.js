@@ -24,9 +24,8 @@ const LATER_LINE = /\[Global\] warn backend-source-marker later$/u;
 const RESUMED_LINE = /resume-marker two$/u;
 const EVENT_ID = /^[^-]+-\d+$/u;
 const HTTP_401 = /HTTP 401/u;
-// the delete failure is logged with certbot's output: the token is hidden, the rest of the line stays
-const CERTBOT_DELETE_FAILED = /\[TLS\] error .*Failed to delete: dns_cloudflare_api_token/u;
-const HIDDEN = /dns_cloudflare_api_token = \[hidden\]/u;
+// the delete failure is logged without certbot's output, so the token never reaches the line
+const CERTBOT_DELETE_FAILED = /\[TLS\] warn Certbot could not delete lineage npm-\d+/u;
 const GEOIP_FAILED = /notify: geoip\.failed/u;
 const secret = (kind) => `S3cr3t-${kind}-4711`;
 
@@ -225,7 +224,6 @@ exit 0
 		// the DNS delete and GeoIP failures wrote lines (the other two paths write none that holds their text)
 		const shown = lines.map((item) => item.data.raw).join("\n");
 		assert.match(shown, CERTBOT_DELETE_FAILED);
-		assert.match(shown, HIDDEN);
 		assert.match(shown, GEOIP_FAILED);
 		const everything = JSON.stringify(stream.events);
 		for (const value of [...Object.values(kinds), PASSWORD]) {

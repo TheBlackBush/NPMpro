@@ -28,7 +28,13 @@ import streamModel from "../models/stream.js";
 import { getValidationSchema } from "../schema/index.js";
 import { allowedAcmeServers, instanceServer, withAccountLock, withRenewalLocks } from "./acme-account.js";
 import internalAuditLog from "./audit-log.js";
-import certificateAcme, { keyFileOf, renewalParamsOf, revokeBestEffort, runCertonly } from "./certificate-acme.js";
+import certificateAcme, {
+	keyFileOf,
+	removeLineage,
+	renewalParamsOf,
+	revokeBestEffort,
+	runCertonly,
+} from "./certificate-acme.js";
 import certificateCaa from "./certificate-caa.js";
 import certificateCustom, { ALLOWED_SSL_FILES } from "./certificate-custom.js";
 import certificateInfo from "./certificate-info.js";
@@ -301,6 +307,13 @@ const internalCertificate = {
 			}
 		} catch (err) {
 			// the certificate never existed properly: hard delete
+			if (certificate.provider === "letsencrypt") {
+				try {
+					await removeLineage(certificate.id);
+				} catch {
+					logger.warn(`Could not remove the files of lineage npm-${certificate.id} after a failed request`);
+				}
+			}
 			await certificateModel.query().deleteById(certificate.id);
 			throw err;
 		}

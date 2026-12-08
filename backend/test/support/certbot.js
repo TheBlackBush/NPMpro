@@ -191,6 +191,7 @@ if [ "$action" = renew ]; then while [ -f "$root/fake/hold-renew" ]; do sleep 0.
 live="$root/data/tls/certbot/live/$name"
 conf="$root/data/tls/certbot/renewal/$name.conf"
 if [ "$action" = delete ]; then
+	fail delete
 	rm -rf "$live" "$conf"
 	exit 0
 fi
