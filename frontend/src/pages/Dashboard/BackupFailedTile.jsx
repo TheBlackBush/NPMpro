@@ -30,7 +30,7 @@ function BackupFailedTile({ schedules }) {
 								<T id="dashboard.schedules-failed" data={{ count: schedules.length }} />
 							)}
 						</span>
-						<span className="line-clamp-2 text-muted-foreground text-sm wrap-anywhere">
+						<span className="text-muted-foreground text-sm wrap-anywhere">
 							{schedules.length === 1 ? (
 								<T id="dashboard.schedule-failed.hint" />
 							) : (
