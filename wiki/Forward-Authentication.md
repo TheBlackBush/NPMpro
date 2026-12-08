@@ -55,6 +55,7 @@ One host has one upstream per provider: a save that sets two different upstreams
 - **Overrides:** a proxy host can override the default upstream of a provider on its own. A main location's override takes precedence over any custom location's override.
 - **Access lists and Satisfy Any:** an access list on the same host still applies: the visitor needs to pass both. If the first access list uses Satisfy Any, a matching rule or a valid user skips the Auth Request too. The host dialog warns about this.
 - **mTLS:** on the **TLS** tab, with an mTLS certificate and **Make mTLS Optional**, the switch **mTLS bypass Auth Request** lets clients with a valid client certificate skip the forward authentication. Clients without one get the normal login.
+- **Headers from clients:** a client's own copies of the identity headers (`Remote-*`, `X-User`, `X-Email`, `X-Access-Token`, `X-Auth-Request-*`, authentik's user headers and the others in [Headers from clients](Security#headers-from-clients)) are removed on every host, with or without forward authentication; the upstream and the provider only see the values NPMpro sets.
 - **Helper paths:** NPMpro adds the paths that the provider needs to the protected host (listed in each section below). They take precedence over your service for these paths, so your service cannot use them.
 - **No upstream at all:** if a host uses a provider and neither the host nor the default has an upstream, the nginx test fails and the host shows a red "Config error". Set the default or the host's upstream.
 - **Apps and APIs:** a mobile app, a sync client or another server that calls the protected host cannot log in through a browser page. Leave the paths they use unprotected with a custom location (Auth Request `none`), or protect the host differently.
@@ -148,7 +149,7 @@ Steps:
 1. Set **OAuth2 Proxy upstream** in Settings, Forward authentication to `http://127.0.0.1:4180` (or `AUTH_REQUEST_OAUTH2PROXY_UPSTREAM`).
 2. In the proxy host of the service choose **Auth Request** `oauth2proxy` and save.
 
-**What NPMpro does:** it forwards `/oauth2/` of the protected host to oauth2-proxy (the sign-in page and the callback), and checks every request with `/oauth2/auth`. On 401 it redirects to `/oauth2/sign_in?rd=<the original address>`. It passes `X-User` and `X-Email` (from `X-Auth-Request-User` and `X-Auth-Request-Email`) and `X-Access-Token` to your service and forwards the session cookie that oauth2-proxy sets, also when it is split into several cookies.
+**What NPMpro does:** it forwards `/oauth2/` of the protected host to oauth2-proxy (the sign-in page and the callback), and checks every request with `/oauth2/auth`. On 401 it redirects to `/oauth2/sign_in?rd=<the original address>`. It passes `X-User` and `X-Email` (from `X-Auth-Request-User` and `X-Auth-Request-Email`) and `X-Access-Token` to your service and forwards the session cookie that oauth2-proxy sets, also when it is split into several cookies. The same headers reach gRPC upstreams.
 
 **What the visitor sees:** the oauth2-proxy sign-in page (or directly your identity provider), then the service.
 
@@ -171,7 +172,7 @@ Steps:
 2. Set **VoidAuth upstream** in Settings, Forward authentication to `http://127.0.0.1:3000` (or your port; `AUTH_REQUEST_VOIDAUTH_UPSTREAM`).
 3. In the proxy host of the service choose **Auth Request** `voidauth` and save.
 
-**What NPMpro does:** it checks every request with `<upstream>/api/authz/auth-request` (the internal path `/api/authz/auth-request` of the protected host), with `X-Original-URL` and `X-Forwarded-URI` set to the original request. On 401 it redirects the visitor to the address that VoidAuth returns in its `Location` header. A 403 is shown as 403, any other answer that is not 2xx ends in an error (500). After the login, it passes `Remote-User`, `Remote-Groups`, `Remote-Name` and `Remote-Email` to your service.
+**What NPMpro does:** it checks every request with `<upstream>/api/authz/auth-request` (the internal path `/api/authz/auth-request` of the protected host), with `X-Original-URL` and `X-Forwarded-URI` set to the original request. On 401 it redirects the visitor to the address that VoidAuth returns in its `Location` header. A 403 is shown as 403, any other answer that is not 2xx ends in an error (500). After the login, it passes `Remote-User`, `Remote-Groups`, `Remote-Name` and `Remote-Email` to your service. The same headers reach gRPC upstreams.
 
 **What the visitor sees:** the VoidAuth login page, then the service.
 
@@ -195,7 +196,7 @@ Steps:
 2. Set **Authelia upstream** in Settings, Forward authentication to `http://127.0.0.1:9091` (or `AUTH_REQUEST_AUTHELIA_UPSTREAM`).
 3. In the proxy host of the service choose **Auth Request** `authelia (modern)` and save.
 
-**What NPMpro does:** it checks every request with `<upstream>/api/authz/auth-request` (the internal path `/internal/authelia/authz` of the protected host), with `X-Original-Method` and `X-Original-URL` set to the original request. On 401 it redirects the visitor to the address that Authelia returns in its `Location` header (the portal, with the way back). After the login, it passes `Remote-User`, `Remote-Groups`, `Remote-Email` and `Remote-Name` to your service.
+**What NPMpro does:** it checks every request with `<upstream>/api/authz/auth-request` (the internal path `/internal/authelia/authz` of the protected host), with `X-Original-Method` and `X-Original-URL` set to the original request. On 401 it redirects the visitor to the address that Authelia returns in its `Location` header (the portal, with the way back). After the login, it passes `Remote-User`, `Remote-Groups`, `Remote-Email` and `Remote-Name` to your service. The same headers reach gRPC upstreams.
 
 **What the visitor sees:** the Authelia portal (login and, if required, the second factor), then the service.
 

@@ -809,6 +809,7 @@
 	"environment.modules.PHP85": "PHP 8.5 (PHP-FPM) をインストールして起動します。",
 	"environment.modules.PHP85_APKS": "インストールする追加の PHP 8.5 パッケージ(スペース区切り)。各名前は php85- で始まる必要があります。PHP 8.5 が有効になります。",
 	"environment.modules.PHP_APKS": "すべての PHP バージョン向けに一度だけインストールされる追加パッケージ(スペース区切り)。各名前は php- で始まる必要があります。PHP83、PHP84、PHP85 のいずれかを有効にする必要があります。",
+	"environment.network.CLEAR_CLIENT_HEADERS": "クライアントが送る転送、クライアントアドレス、ID のヘッダー (X-Forwarded-Port、CF-Connecting-IP、Remote-User など) を、アップストリームと PHP に届く前に削除します。false にすると通過させます。X-Forwarded-For、X-Real-IP、X-Forwarded-Proto、X-Forwarded-Host には常に NPMpro の値が入ります。",
 	"environment.network.DISABLE_H3_QUIC": "HTTP/3 (QUIC) を無効にします。HTTPS で PROXY protocol が有効な間は強制的に有効です。",
 	"environment.network.DISABLE_HTTP": "HTTP リスナーを無効にします。",
 	"environment.network.DISABLE_IPV6": "nginx と Web UI の IPv6 を無効にします。",

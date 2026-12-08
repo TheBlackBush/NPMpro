@@ -198,7 +198,10 @@ it("announces HTTP/3 only when the host asks for it", async () => {
 	assert.equal(bare.npmpro_http3_support, false);
 });
 
-const FORWARDED_PROTO_REDIRECT = /if \(\$npmpro_forwarded_proto = "http"\) \{\s+return 301 https:/u;
+const FORCE_HTTPS_REDIRECT = /if \(\$npmpro_https_redirect\) \{\s+return 301 https:/u;
+const FORCE_HTTPS_REDIRECT_FULL =
+	/if \(\$npmpro_https_redirect\) \{\s+return 301 https:\/\/\$host\$is_request_port\$request_port\$request_uri;/u;
+const PROTO_ONLY_REDIRECT = /\$npmpro_forwarded_proto = "http"/u;
 const OLD_PROTO_CHECKS = /\$http_x_forwarded_proto|if \(\$scheme = "http"\)/u;
 
 it("forces HTTPS and HSTS by the forwarded proto of a trusted proxy", async () => {
@@ -210,17 +213,15 @@ it("forces HTTPS and HSTS by the forwarded proto of a trusted proxy", async () =
 		hsts_enabled: true,
 	});
 	const config = await configOf(host);
-	assert.match(config, FORWARDED_PROTO_REDIRECT);
+	assert.match(config, FORCE_HTTPS_REDIRECT);
+	assert.doesNotMatch(config, PROTO_ONLY_REDIRECT);
 	assert.doesNotMatch(config, OLD_PROTO_CHECKS);
 });
 it("redirects HTTP to HTTPS when SSL is forced, and writes HSTS with or without subdomains", async () => {
 	const certificate = await addCertificate(ctx.api, { domain: "hsts.example.com" });
 	const forced = await make({ domain_names: ["hsts.example.com"], certificate_id: certificate, ssl_forced: true });
 	const forcedConfig = await configOf(forced);
-	assert.match(
-		forcedConfig,
-		/if \(\$npmpro_forwarded_proto = "http"\) \{\s+return 301 https:\/\/\$host\$is_request_port\$request_port\$request_uri;/u,
-	);
+	assert.match(forcedConfig, FORCE_HTTPS_REDIRECT_FULL);
 	assert.match(forcedConfig, /more_clear_headers "Strict-Transport-Security";/u);
 	assert.doesNotMatch(forcedConfig, /more_set_headers "Strict-Transport-Security/u);
 	const hsts = await ctx.admin.put(`${URL}/${forced.id}`, { hsts_enabled: true });
@@ -239,6 +240,70 @@ it("redirects HTTP to HTTPS when SSL is forced, and writes HSTS with or without 
 	assert.equal(off.body.hsts_enabled, false);
 	assert.equal(off.body.hsts_subdomains, false);
 	assert.doesNotMatch(await configOf(forced), /return 301 https:|more_set_headers "Strict-Transport/u);
+});
+
+it("answers the ACME challenge on plain http on a host with required mTLS and Force HTTPS", async () => {
+	const certificate = await addCertificate(ctx.api, { domain: "acme-mtls.example.com" });
+	const ca = await addCertificate(ctx.api, { provider: "mtls", domain: "acme-mtls-ca.example.com" });
+	const host = await make({
+		domain_names: ["acme-mtls.example.com"],
+		certificate_id: certificate,
+		npmpro_mtls_certificate_id: ca,
+	});
+	assert.equal(host.ssl_forced, true);
+	const config = await configOf(host);
+	assert.match(config, /ssl_verify_client on;/u);
+	assert.match(config, FORCE_HTTPS_REDIRECT_FULL);
+	assert.doesNotMatch(config, PROTO_ONLY_REDIRECT);
+	assert.equal(count(config, BUILT_IN_ACME), 1);
+});
+
+it("gives a Force HTTPS redirection host and 404 host the same challenge exemption", async () => {
+	const certificate = await addCertificate(ctx.api, { domain: "acme-forced.example.com" });
+	const redirect = await created(
+		await ctx.admin.post("/nginx/redirection-hosts", {
+			domain_names: ["acme-forced.example.com"],
+			forward_domain_name: "t.example.org",
+			certificate_id: certificate,
+			ssl_forced: true,
+		}),
+		"redirect",
+	);
+	const dead = await created(
+		await ctx.admin.post("/nginx/dead-hosts", {
+			domain_names: ["acme-forced2.example.com"],
+			certificate_id: certificate,
+			ssl_forced: true,
+		}),
+		"dead",
+	);
+	for (const file of [`data/nginx/redirection_host/${redirect.id}.conf`, `data/nginx/dead_host/${dead.id}.conf`]) {
+		const config = await read(file);
+		assert.match(config, FORCE_HTTPS_REDIRECT_FULL, file);
+		assert.doesNotMatch(config, PROTO_ONLY_REDIRECT, file);
+		assert.equal(count(config, BUILT_IN_ACME), 1, file);
+	}
+});
+
+it("sends the plain http challenge to a custom location that takes the challenge path on a Force HTTPS host", async () => {
+	const certificate = await addCertificate(ctx.api, { domain: "acme-own.example.com" });
+	const host = await make({
+		domain_names: ["acme-own.example.com"],
+		certificate_id: certificate,
+		ssl_forced: true,
+		locations: [
+			{
+				path: "/.well-known/acme-challenge/",
+				forward_scheme: "http",
+				forward_host: "10.9.8.7",
+				forward_port: 8081,
+			},
+		],
+	});
+	const config = await configOf(host);
+	assert.match(config, FORCE_HTTPS_REDIRECT_FULL);
+	assert.equal(count(config, BUILT_IN_ACME), 0);
+	assert.match(config, CUSTOM_ACME_PROXY_PASS);
 });
 
 it("drops SSL, HSTS and HTTP/3 when a host has no certificate", async () => {
@@ -870,7 +935,7 @@ for (const provider of FORWARD_AUTH) {
 
 const NO_GRPC_AUTHORIZATION = /grpc_set_header Authorization \$authentik_auth;/u;
 const NO_GRPC_IDENTITY = /grpc_set_header (?:X-|Remote-|Authorization)/u;
-const TV_LINE = /^TV="32"$/mu;
+const TV_LINE = /^TV="33"$/mu;
 const GRPC_HEADERS = {
 	tinyauth: [
 		"grpc_set_header Remote-User $tinyauth_remote_user;",
@@ -887,6 +952,23 @@ const GRPC_HEADERS = {
 		"grpc_set_header X-authentik-email $authentik_email;",
 		"grpc_set_header X-authentik-name $authentik_name;",
 		"grpc_set_header X-authentik-uid $authentik_uid;",
+	],
+	oauth2proxy: [
+		"grpc_set_header X-User $user;",
+		"grpc_set_header X-Email $email;",
+		"grpc_set_header X-Access-Token $token;",
+	],
+	voidauth: [
+		"grpc_set_header Remote-User $user;",
+		"grpc_set_header Remote-Groups $groups;",
+		"grpc_set_header Remote-Name $name;",
+		"grpc_set_header Remote-Email $email;",
+	],
+	authelia: [
+		"grpc_set_header Remote-User $user;",
+		"grpc_set_header Remote-Groups $groups;",
+		"grpc_set_header Remote-Email $email;",
+		"grpc_set_header Remote-Name $name;",
 	],
 };
 GRPC_HEADERS["authentik-send-basic-auth"] = [
@@ -947,31 +1029,29 @@ it("forward auth authentik without basic auth sends no Authorization header to g
 	assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_AUTHORIZATION);
 });
 
-for (const value of ["anubis", "oauth2proxy", "voidauth", "authelia"]) {
-	it(`forward auth ${value} on a gRPC host and location writes no grpc_set_header identity or Authorization line`, async () => {
-		const upstream = "http://auth.internal:9091";
-		const host = await make({
-			forward_scheme: "grpc",
-			npmpro_auth_request: value,
-			npmpro_auth_request_upstream: upstream,
-			locations: [
-				{
-					path: "/rpc",
-					forward_scheme: "grpc",
-					forward_host: "10.9.7.1",
-					forward_port: 50052,
-					npmpro_auth_request: value,
-					npmpro_auth_request_upstream: upstream,
-				},
-			],
-		});
-		const config = await configOf(host);
-		assert.doesNotMatch(block(config, "location / {"), NO_GRPC_IDENTITY);
-		assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_IDENTITY);
+it("forward auth anubis on a gRPC host and location writes no grpc_set_header identity or Authorization line", async () => {
+	const upstream = "http://auth.internal:9091";
+	const host = await make({
+		forward_scheme: "grpc",
+		npmpro_auth_request: "anubis",
+		npmpro_auth_request_upstream: upstream,
+		locations: [
+			{
+				path: "/rpc",
+				forward_scheme: "grpc",
+				forward_host: "10.9.7.1",
+				forward_port: 50052,
+				npmpro_auth_request: "anubis",
+				npmpro_auth_request_upstream: upstream,
+			},
+		],
 	});
-}
+	const config = await configOf(host);
+	assert.doesNotMatch(block(config, "location / {"), NO_GRPC_IDENTITY);
+	assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_IDENTITY);
+});
 
-it("the template version is 32", async () => {
+it("the template version is 33", async () => {
 	const envs = await readFile(path.join(import.meta.dirname, "../../rootfs/usr/local/bin/envs.sh"), "utf8");
 	assert.match(envs, TV_LINE);
 });

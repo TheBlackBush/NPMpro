@@ -809,6 +809,7 @@
 	"environment.modules.PHP85": "Installeert en start PHP 8.5 (PHP-FPM).",
 	"environment.modules.PHP85_APKS": "Extra PHP 8.5-pakketten om te installeren, gescheiden door spaties. Elke naam moet beginnen met php85-. Schakelt PHP 8.5 in.",
 	"environment.modules.PHP_APKS": "Extra pakketten die eenmalig voor alle PHP-versies worden geïnstalleerd, gescheiden door spaties. Elke naam moet beginnen met php-. Vereist dat PHP83, PHP84 of PHP85 is ingeschakeld.",
+	"environment.network.CLEAR_CLIENT_HEADERS": "Verwijdert de doorstuur-, clientadres- en identiteitsheaders die clients sturen (X-Forwarded-Port, CF-Connecting-IP, Remote-User en andere) voordat ze upstreams en PHP bereiken; false laat ze door. X-Forwarded-For, X-Real-IP, X-Forwarded-Proto en X-Forwarded-Host bevatten altijd de waarden van NPMpro.",
 	"environment.network.DISABLE_H3_QUIC": "Schakelt HTTP/3 (QUIC) uit. Afgedwongen zolang het PROXY protocol voor HTTPS aan staat.",
 	"environment.network.DISABLE_HTTP": "Schakelt de HTTP-listener uit.",
 	"environment.network.DISABLE_IPV6": "Schakelt IPv6 uit voor nginx en de webinterface.",
