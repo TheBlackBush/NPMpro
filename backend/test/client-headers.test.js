@@ -4,6 +4,10 @@ import { it } from "node:test";
 
 // nginx.conf rewrites the forwarding headers to NPMpro's values and includes client-headers.conf, which removes the
 // client's copies of the other forwarding, client address and identity headers (spec item 49, sections A and B).
+const HTTP_BLOCK_START = /^http \{/mu;
+const QUOTED = /"(?<text>[^"]+)"/gu;
+const REWRITE_PARTS = /"(?<name>[^:]+): (?<value>[^"]+)"/u;
+const byText = (a, b) => a.localeCompare(b);
 const CONF = new URL("../../rootfs/usr/local/nginx/conf/", import.meta.url);
 const NGINX_CONF = readFileSync(new URL("nginx.conf", CONF), "utf8");
 const CLIENT_HEADERS = readFileSync(new URL("client-headers.conf", CONF), "utf8");
@@ -105,7 +109,7 @@ const NEVER_CLEARED = [
 
 // the text of the http block (braces counted)
 const httpBlock = () => {
-	const start = NGINX_CONF.search(/^http \{/mu);
+	const start = NGINX_CONF.search(HTTP_BLOCK_START);
 	let depth = 0;
 	for (let i = NGINX_CONF.indexOf("{", start); i < NGINX_CONF.length; i++) {
 		if (NGINX_CONF[i] === "{") depth++;
@@ -120,7 +124,7 @@ const directiveLines = (text) =>
 		.map((line) => line.trim())
 		.filter((line) => line !== "" && !line.startsWith("#"));
 const clearedNames = () =>
-	directiveLines(CLIENT_HEADERS).flatMap((line) => [...line.matchAll(/"([^"]+)"/gu)].map((match) => match[1]));
+	directiveLines(CLIENT_HEADERS).flatMap((line) => [...line.matchAll(QUOTED)].map((match) => match.groups.text));
 // headers-more: names match case-insensitively, a trailing * matches every name with that start
 const covers = (pattern, header) =>
 	pattern.endsWith("*")
@@ -143,7 +147,7 @@ it("rewrites the four forwarding headers in the http block, after headers-remove
 
 it("rewrites them to the values proxy-headers.conf sends", () => {
 	for (const line of REWRITES) {
-		const [, name, value] = /"(?<name>[^:]+): (?<value>[^"]+)"/u.exec(line);
+		const [, name, value] = REWRITE_PARTS.exec(line);
 		assert.ok(PROXY_HEADERS.includes(`proxy_set_header ${name} ${value};`), `${name} ${value}`);
 	}
 });
@@ -151,7 +155,7 @@ it("rewrites them to the values proxy-headers.conf sends", () => {
 it("clears exactly the spec's names, each line with a comment above it, nothing else in the file", () => {
 	const names = clearedNames();
 	assert.equal(new Set(names).size, names.length, "a name is listed twice");
-	assert.deepEqual([...names].sort(), [...EXPECTED].sort());
+	assert.deepEqual([...names].sort(byText), [...EXPECTED].sort(byText));
 	const raw = CLIENT_HEADERS.split("\n");
 	for (const [i, line] of raw.entries()) {
 		const text = line.trim();
@@ -165,8 +169,8 @@ it("uses a wildcard only for the five decided names", () => {
 	assert.deepEqual(
 		clearedNames()
 			.filter((name) => name.includes("*"))
-			.sort(),
-		[...WILDCARDS].sort(),
+			.sort(byText),
+		[...WILDCARDS].sort(byText),
 	);
 });
 
