@@ -2564,6 +2564,7 @@
 	"settings.logs.files.description": "Файлы журналов nginx в /data/nginx/logs и число хранимых ротаций.",
 	"settings.logs.format": "Формат журналов",
 	"settings.logs.format.classic": "Классический",
+	"settings.logs.format.crowdsec-json": "С CrowdSec используйте JSON, когда CrowdSec читает журнал через коллекцию NPMpro (type: npmpro); старый парсер ZoeyVid/npmplus читает только Classic.",
 	"settings.logs.format.goaccess-restart": "GoAccess читает формат, с которым он запущен: после изменения перезапустите контейнер.",
 	"settings.logs.format.hint": "Формат журналов доступа и потоков. Применяется при сохранении, с перезагрузкой nginx.",
 	"settings.logs.format.info": "Классический: одна строка полей, разделённых пробелами, её читают все парсеры CrowdSec для NPMpro. JSON: один JSON-объект на строку, устойчив к кавычкам и пробелам; требуется парсер TheBlackBush/npmpro-logs.",
