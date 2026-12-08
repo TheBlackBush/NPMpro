@@ -10,7 +10,7 @@ import {
 	useSaveEmailSettings,
 	useSaveOidcSettings,
 } from "src/hooks";
-import { T } from "src/locale";
+import { intl, T } from "src/locale";
 import {
 	authenticationPayload,
 	authenticationValidate,
@@ -19,6 +19,7 @@ import {
 	passwordResetState,
 } from "src/modules/AuthenticationForms";
 import { camel, parseDomains } from "src/modules/Oidc";
+import { oidcMissingFields } from "src/modules/OidcStatus";
 import { ruleShadowedNames } from "src/modules/ShadowedNote";
 import { validations } from "src/modules/Validations";
 import { showObjectSuccess } from "src/notifications";
@@ -146,6 +147,22 @@ const FIELD_LABELS = {
 	autoCreateDomains: "settings.authentication.allowed-domains",
 };
 
+// "OIDC is not configured", with the connection values that are still missing
+function InactiveStatus({ data }) {
+	const names = oidcMissingFields(data).map((field) => intl.formatMessage({ id: FIELD_LABELS[field] }));
+	if (names.length === 0) {
+		return <StatusAlert variant="secondary" icon={CircleDashed} id="settings.authentication.status.inactive" />;
+	}
+	return (
+		<StatusAlert
+			variant="secondary"
+			icon={CircleDashed}
+			id="settings.authentication.status.missing"
+			data={{ names: intl.formatList(names, { type: "conjunction" }) }}
+		/>
+	);
+}
+
 /**
  * The form of the loaded settings: the saved settings are its values, also after a save or a refetch (new settings
  * replace every field); the secret field is emptied after a save, a saved secret is never shown
@@ -196,7 +213,7 @@ function AuthenticationForm({ data, email, notifications }) {
 			{data.active ? (
 				<StatusAlert variant="success" icon={CircleCheck} id="settings.authentication.status.active" />
 			) : (
-				<StatusAlert variant="secondary" icon={CircleDashed} id="settings.authentication.status.inactive" />
+				<InactiveStatus data={data} />
 			)}
 			{data.secretError ? (
 				<StatusAlert variant="danger" icon={CircleAlert} id="settings.authentication.status.secret-error" />
