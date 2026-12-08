@@ -58,12 +58,10 @@ const Dashboard = () => {
 		<div>
 			<PageHeader title={<T id="dashboard" />} />
 			<div className="@container flex flex-col gap-4">
-				{/* only while monitoring has anything to show, so the summary is not fetched otherwise */}
-				{user?.monitoring ? (
-					<HasPermission section={ADMIN} permission={VIEW} hideError>
-						<MonitoringRow />
-					</HasPermission>
-				) : null}
+				{/* always for administrators: a feature that is off shows a placeholder card with the way to turn it on */}
+				<HasPermission section={ADMIN} permission={VIEW} hideError>
+					<MonitoringRow />
+				</HasPermission>
 				<div className="grid gap-4 @lg:grid-cols-2 @4xl:grid-cols-4">
 					<HasPermission section={PROXY_HOSTS} permission={VIEW} hideError>
 						<DashboardTile to="/nginx/proxy" icon={ZapIcon} section="proxyHosts">
