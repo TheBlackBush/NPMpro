@@ -542,3 +542,26 @@ it("refuses rate limit values outside the API rules, and a bad exclusion also wi
 	await assert.rejects(run("proxy_hosts", on, own), refuses("locations[0].npmpro_rate_limit_delay"));
 	await run("proxy_hosts", { npmpro_rate_limit_enabled: 0 }, own);
 });
+
+it("keeps a stored certificate propagation time up to the old maximum of 7200 seconds in a merge", async () => {
+	const run = (seconds) =>
+		checkItemValues({
+			plan: { items: [item("certificates", 1)] },
+			data: {
+				certificates: {
+					certificate: [
+						{
+							id: 1,
+							provider: "letsencrypt",
+							domain_names: '["a.example.com"]',
+							npmpro_propagation_seconds: seconds,
+						},
+					],
+				},
+			},
+		});
+	for (const seconds of [0, 3600, 3601, 7200, "7200"]) await run(seconds);
+	for (const seconds of [7201, -1, "x"]) {
+		await assert.rejects(run(seconds), refuses("npmpro_propagation_seconds"), String(seconds));
+	}
+});
