@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
+import { fetchRetry } from "./fetch-retry.js";
 
 const [base = "https://127.0.0.1:81"] = process.argv.slice(2);
 const password = process.env.CHECK_PASSWORD;
@@ -20,7 +21,7 @@ async function call(method, path, body) {
 	const isForm = body instanceof FormData;
 	if (body !== undefined && !isForm) headers["content-type"] = "application/json";
 	const payload = body === undefined || isForm ? body : JSON.stringify(body);
-	const answer = await fetch(`${base}/api${path}`, { method, headers, body: payload });
+	const answer = await fetchRetry(`${base}/api${path}`, { method, headers, body: payload });
 	const text = await answer.text();
 	return {
 		status: answer.status,
@@ -208,6 +209,26 @@ const hosts = [
 		"proxy-hosts",
 		`proxy with auth request ${value}`,
 		{ ...plainProxy(`auth-${value}`), npmpro_auth_request: value, npmpro_auth_request_upstream: authUpstream },
+	]),
+	...["tinyauth", "authentik", "authentik-send-basic-auth"].map((value) => [
+		"proxy-hosts",
+		`gRPC proxy with auth request ${value} on the host and a location`,
+		{
+			...plainProxy(`grpc-auth-${value}`),
+			forward_scheme: "grpc",
+			npmpro_auth_request: value,
+			npmpro_auth_request_upstream: authUpstream,
+			locations: [
+				{
+					path: "/rpc",
+					forward_scheme: "grpc",
+					forward_host: "127.0.0.1",
+					forward_port: 8083,
+					npmpro_auth_request: value,
+					npmpro_auth_request_upstream: authUpstream,
+				},
+			],
+		},
 	]),
 	[
 		"proxy-hosts",

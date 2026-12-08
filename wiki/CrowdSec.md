@@ -199,7 +199,7 @@ jq -r 'select(.host_id == "proxy-12") | [.time_local, .remote_addr, .status] | @
 jq -r 'select((.request_time|tonumber) > 1) | .request' /opt/npmpro/nginx/logs/access.log
 ```
 
-The JSON format needs the parser `TheBlackBush/npmpro-logs` (in the collection `TheBlackBush/npmpro`). It is waiting for review in the CrowdSec hub ([hub#2029](https://github.com/crowdsecurity/hub/pull/2029)) and cannot be installed from the hub yet. The parser `ZoeyVid/npmplus-logs` of the default setup cannot read JSON lines. Until the NPMpro parser is on the hub, keep Log format on **Classic**, or install the NPMpro items with the script of [Install the NPMpro items before they are on the hub](#install-the-npmpro-items-before-they-are-on-the-hub).
+The JSON format needs the parser `TheBlackBush/npmpro-logs` (in the collection `TheBlackBush/npmpro`). It is on the CrowdSec hub since 2026-12-07 ([hub#2029](https://github.com/crowdsecurity/hub/pull/2029)): install it with `docker exec crowdsec cscli collections install TheBlackBush/npmpro`, put `TheBlackBush/npmpro` in `COLLECTIONS` and restart CrowdSec. The parser `ZoeyVid/npmplus-logs` of the default setup cannot read JSON lines, so without the NPMpro parser keep Log format on **Classic**. If you installed the NPMpro items with the script of [Install the NPMpro items before they are on the hub](#install-the-npmpro-items-before-they-are-on-the-hub), switch to the hub collection as its last point says.
 
 With the NPMpro parser (from the hub or from the script), the acquisition of step 4 becomes this (the AppSec part stays as it is):
 
@@ -230,7 +230,7 @@ There is no scenario for a flood of connections to a stream: limit those with co
 
 ### Install the NPMpro items before they are on the hub
 
-Until the collection `TheBlackBush/npmpro` is on the CrowdSec hub, the script `scripts/crowdsec-npmpro.sh` of this repository installs its parser, its four scenarios and its alert context into your CrowdSec container as local items. It runs inside the CrowdSec container, so it finds CrowdSec's config folder and `cscli` by itself and needs nothing else on the host. Run it from the Docker host:
+The collection `TheBlackBush/npmpro` is on the CrowdSec hub since 2026-12-07: install it from there (see [JSON log format and the NPMpro parser](#json-log-format-and-the-npmpro-parser)). This section is for setups that installed the items with the script before, or that cannot reach the hub. The script `scripts/crowdsec-npmpro.sh` of this repository installs its parser, its four scenarios and its alert context into your CrowdSec container as local items. It runs inside the CrowdSec container, so it finds CrowdSec's config folder and `cscli` by itself and needs nothing else on the host. Run it from the Docker host:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/TheBlackBush/NPMpro/develop/scripts/crowdsec-npmpro.sh | docker exec -i crowdsec sh
