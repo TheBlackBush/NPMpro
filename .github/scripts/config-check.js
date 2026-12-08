@@ -210,7 +210,7 @@ const hosts = [
 		`proxy with auth request ${value}`,
 		{ ...plainProxy(`auth-${value}`), npmpro_auth_request: value, npmpro_auth_request_upstream: authUpstream },
 	]),
-	...["tinyauth", "authentik", "authentik-send-basic-auth"].map((value) => [
+	...["tinyauth", "oauth2proxy", "voidauth", "authelia", "authentik", "authentik-send-basic-auth"].map((value) => [
 		"proxy-hosts",
 		`gRPC proxy with auth request ${value} on the host and a location`,
 		{
