@@ -119,6 +119,8 @@ docker logs crowdsec
 
 The log should show that the files of the first part (for example `/opt/npmpro/nginx/logs/access.log`) are read and that the AppSec component listens on `0.0.0.0:7422`. Errors in the acquisition file are shown here too.
 
+Once CrowdSec reads the log with the NPMpro collection and `type: npmpro`, you can switch **Settings, Logs & monitoring, Log format** to **JSON** (see [JSON log format and the NPMpro parser](#json-log-format-and-the-npmpro-parser)). Restart the NPMpro container once afterwards, so GoAccess reads the new format. The live log and the traffic statistics read both formats. Keep **Classic** while CrowdSec still uses `ZoeyVid/npmplus`.
+
 ### 6. Create the bouncer key
 
 ```bash

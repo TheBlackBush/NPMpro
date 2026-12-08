@@ -69,6 +69,7 @@ function LogFields() {
 	const { reasonOf } = useRuntimeSection();
 	// written next to the other log files: off and not switchable while Write log files is off
 	const writeLogFiles = useWatch({ name: "writeLogFiles" });
+	const logFormat = useWatch({ name: "logFormat" });
 	return (
 		<Part
 			titleId="settings.logs.files"
@@ -90,6 +91,11 @@ function LogFields() {
 					label: intl.formatMessage({ id: `settings.logs.format.${value}` }),
 				}))}
 			/>
+			{logFormat === "classic" ? (
+				<SettingLineNote className="text-sm text-muted-foreground">
+					<T id="settings.logs.format.crowdsec-json" />
+				</SettingLineNote>
+			) : null}
 			{goaccessOn ? (
 				<SettingLineNote className="text-sm text-muted-foreground">
 					<T id="settings.logs.format.goaccess-restart" />

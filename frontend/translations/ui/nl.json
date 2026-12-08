@@ -2564,6 +2564,7 @@
 	"settings.logs.files.description": "De nginx-logbestanden in /data/nginx/logs en hoeveel rotaties worden bewaard.",
 	"settings.logs.format": "Logformaat",
 	"settings.logs.format.classic": "Klassiek",
+	"settings.logs.format.crowdsec-json": "Gebruik met CrowdSec JSON zodra CrowdSec het log leest met de NPMpro-collectie (type: npmpro); de oude parser ZoeyVid/npmplus leest alleen Classic.",
 	"settings.logs.format.goaccess-restart": "GoAccess leest het formaat waarmee het is gestart: herstart de container na een wijziging.",
 	"settings.logs.format.hint": "Het formaat van de toegangs- en streamlogs. Geldt na opslaan, met een nginx-reload.",
 	"settings.logs.format.info": "Klassiek: één regel met door spaties gescheiden velden, gelezen door elke CrowdSec-parser voor NPMpro. JSON: één JSON-object per regel, bestand tegen aanhalingstekens en spaties; het vereist de parser TheBlackBush/npmpro-logs.",
