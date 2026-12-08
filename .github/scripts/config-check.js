@@ -647,8 +647,13 @@ function plainGet(host, path, headers = {}) {
 		req.end();
 	});
 }
+// a host saved a moment ago may still meet a worker of the old configuration: retry until it answers 200 (10 s)
 async function echoed(host, headers) {
-	const done = await plainGet(host, "/", headers);
+	let done = await plainGet(host, "/", headers);
+	for (let attempt = 1; attempt < 20 && done.status !== 200; attempt += 1) {
+		await sleep(500);
+		done = await plainGet(host, "/", headers);
+	}
 	if (done.status !== 200) {
 		throw new Error(`GET http://${host}/ through the echo upstream: ${done.status} ${done.text.slice(0, 200)}`);
 	}
