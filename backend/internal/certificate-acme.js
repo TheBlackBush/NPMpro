@@ -1,4 +1,4 @@
-import { readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { domainToASCII } from "node:url";
@@ -230,6 +230,28 @@ const runCertonly = async (certificate, access, { extra = [] } = {}) => {
 	return await withAcmeTarget(certificate, access, (target) => certonlyDns(certificate, dnsPlugin, target, extra));
 };
 
+/**
+ * Removes the live, archive and renewal files of the lineage npm-<id> directly (when certbot cannot delete it)
+ *
+ * @param   {number}  id  a certificate id
+ * @returns {Promise<boolean>}  whether any of the three existed
+ */
+const removeLineage = async (id) => {
+	if (!Number.isInteger(id) || id <= 0) return false;
+	const base = rooted("/data/tls/certbot");
+	const paths = [`renewal/npm-${id}.conf`, `live/npm-${id}`, `archive/npm-${id}`].map((rel) => path.join(base, rel));
+	let existed = false;
+	for (const target of paths) {
+		existed =
+			(await stat(target).then(
+				() => true,
+				() => false,
+			)) || existed;
+		await rm(target, { recursive: true, force: true });
+	}
+	return existed;
+};
+
 const certificateAcme = {
 	/** Requests a certificate through the HTTP challenge */
 	requestCertbot: async (certificate, access) => {
@@ -307,8 +329,12 @@ const certificateAcme = {
 				`npm-${certificate.id}`,
 			]);
 			logger.info(result);
-		} catch (err) {
-			logger.error(err.message);
+		} catch {
+			// certbot's own output stays out of the log (it can hold request details)
+			const removed = await removeLineage(certificate.id);
+			logger.warn(
+				`Certbot could not delete lineage npm-${certificate.id}${removed ? ", its files were removed directly" : ""}`,
+			);
 		}
 
 		await rm(rooted(`/data/tls/certbot/live/npm-${certificate.id}.der`), { force: true });
@@ -406,5 +432,5 @@ const certificateAcme = {
 	},
 };
 
-export { keyFileOf, renewalParamsOf, revokeBestEffort, runCertonly, withAcmeTarget };
+export { keyFileOf, removeLineage, renewalParamsOf, revokeBestEffort, runCertonly, withAcmeTarget };
 export default certificateAcme;
