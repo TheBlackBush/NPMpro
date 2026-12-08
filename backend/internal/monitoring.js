@@ -286,6 +286,10 @@ const createMonitoring = ({ traffic, crowdsec, geoip, store, getConfig, now = Da
 			// the CrowdSec numbers are null while the bouncer is not configured or its last poll failed
 			const bansKnown = Boolean(bans.configured && bans.reachable);
 			const out = {
+				// whether the feature is on, apart from whether its numbers are known (the dashboard tells "off" from
+				// "no data yet" with them)
+				traffic_enabled: Boolean(values.traffic_enabled),
+				crowdsec_enabled: Boolean(bans.configured),
 				requests_today: null,
 				series_24h: null,
 				error_rate_today: null,

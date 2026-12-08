@@ -1,12 +1,16 @@
 import { FlagIcon, GaugeIcon, ShieldBanIcon, TriangleAlertIcon } from "lucide-react";
+import { Link } from "react-router";
 import { Flag } from "src/components";
 import { countryLabel } from "src/components/Monitoring/CountryName";
 import { StatCard } from "src/components/Monitoring/StatCard";
+import { useUser } from "src/hooks";
 import { useMonitoringSummary } from "src/hooks/useMonitoring";
 import { cn } from "src/lib/utils";
 import { currentLocale, intl, T } from "src/locale";
 import { banSegments, errorSegments, seriesStart, topCountryRows } from "src/modules/DashboardCards";
 import { errorRateTone, formatCount, sparklinePoints } from "src/modules/Monitoring";
+import { cardStates, hasVisibleCard, SETTINGS_PATH } from "src/modules/MonitoringCards";
+import { ADMIN, hasPermission, MANAGE, VIEW } from "src/modules/Permissions";
 import { BanReasons, SplitBar } from "./BanReasons";
 import { TopCountries } from "./TopCountries";
 
@@ -101,24 +105,53 @@ function CardPicture({ children }) {
 	return <div className="mt-2 h-18 min-w-0">{children}</div>;
 }
 
-// Grid columns by the number of cards shown, so two to four cards fill their row; a lone card (traffic statistics off
-// leave only the bans card) keeps the width it has in the four-card row instead of stretching across the dashboard.
-// By the width of the dashboard column (container queries), so the sidebar layout gets the narrower grid (whole class
-// strings for Tailwind)
-const GRID_BY_COUNT = {
-	1: "@lg:grid-cols-2 @4xl:grid-cols-4",
-	2: "@lg:grid-cols-2",
-	3: "@3xl:grid-cols-3",
-	4: "@lg:grid-cols-2 @4xl:grid-cols-4",
-};
+/**
+ * The body of a card whose feature is off or has no number yet, as high as the numbers and picture of a full card. An
+ * off card says so and, for a user who may change settings, links to the section that turns the feature on.
+ *
+ * @param {object} props
+ * @param {"off"|"empty"} props.state
+ * @param {string} props.offId       translation key of the "is off" line
+ * @param {string} props.to          the settings section of the feature
+ * @param {boolean} props.canChange  the user may change settings
+ */
+function CardPlaceholder({ state, offId, to, canChange }) {
+	return (
+		<div className="flex min-h-35 flex-col justify-center gap-1 text-sm text-muted-foreground">
+			{state === "off" ? (
+				<>
+					<span>
+						<T id={offId} />
+					</span>
+					{canChange ? (
+						<Link
+							to={to}
+							className="w-fit rounded-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+						>
+							<T id="dashboard.monitoring.turn-on" />
+						</Link>
+					) : null}
+				</>
+			) : (
+				<T id="dashboard.monitoring.no-data" />
+			)}
+		</div>
+	);
+}
 
 /**
- * Row of up to four monitoring cards above the dashboard tiles. Each card is hidden when its value is unknown.
- * Only rendered for administrators (the summary endpoint is admin only).
+ * Row of four monitoring cards above the dashboard tiles. A card whose feature is off or has no number yet shows a
+ * placeholder in its place (modules/MonitoringCards.js decides). Only rendered for administrators (the summary
+ * endpoint is admin only).
  */
 function MonitoringRow() {
 	const { data } = useMonitoringSummary();
+	const { data: user } = useUser("me");
 	if (!data) return null;
+	const canView = hasPermission(ADMIN, VIEW, user?.permissions, user?.roles);
+	const canChange = hasPermission(ADMIN, MANAGE, user?.permissions, user?.roles);
+	const states = cardStates(data, { canView });
+	if (!hasVisibleCard(states)) return null;
 
 	const {
 		requestsToday,
@@ -134,8 +167,16 @@ function MonitoringRow() {
 	} = data;
 	const countries = topCountryRows(topCountriesToday);
 	const reasons = banSegments(activeBans, topBanReasons);
+	const placeholder = (key, icon, labelId, offId) =>
+		states[key] === "hidden" ? null : (
+			<StatCard key={key} icon={icon} label={<T id={labelId} />}>
+				<CardPlaceholder state={states[key]} offId={offId} to={SETTINGS_PATH[key]} canChange={canChange} />
+			</StatCard>
+		);
 	const cards = [
-		requestsToday !== null && requestsToday !== undefined ? (
+		states.requests !== "data" ? (
+			placeholder("requests", GaugeIcon, "dashboard.monitoring.requests", "dashboard.monitoring.traffic-off")
+		) : (
 			<StatCard
 				key="requests"
 				to="/monitoring/traffic"
@@ -155,8 +196,15 @@ function MonitoringRow() {
 			>
 				<CardPicture>{series24h?.length > 1 ? <RequestsGraph series={series24h} /> : null}</CardPicture>
 			</StatCard>
-		) : null,
-		errorRateToday !== null && errorRateToday !== undefined ? (
+		),
+		states.errors !== "data" ? (
+			placeholder(
+				"errors",
+				TriangleAlertIcon,
+				"dashboard.monitoring.error-rate",
+				"dashboard.monitoring.traffic-off",
+			)
+		) : (
 			<StatCard
 				key="errors"
 				to="/monitoring/traffic"
@@ -170,8 +218,10 @@ function MonitoringRow() {
 					<ErrorSplit segments={errorSegments(clientErrorsToday, serverErrorsToday)} />
 				</CardPicture>
 			</StatCard>
-		) : null,
-		activeBans !== null && activeBans !== undefined ? (
+		),
+		states.bans !== "data" ? (
+			placeholder("bans", ShieldBanIcon, "monitoring.crowdsec.active-bans", "dashboard.monitoring.crowdsec-off")
+		) : (
 			<StatCard
 				key="bans"
 				to="/monitoring/crowdsec"
@@ -187,8 +237,10 @@ function MonitoringRow() {
 			>
 				<CardPicture>{reasons.length > 0 ? <BanReasons segments={reasons} /> : null}</CardPicture>
 			</StatCard>
-		) : null,
-		countries.length > 0 ? (
+		),
+		states.countries !== "data" ? (
+			placeholder("countries", FlagIcon, "dashboard.monitoring.top-countries", "dashboard.monitoring.traffic-off")
+		) : (
 			<StatCard
 				key="country"
 				to="/monitoring/traffic"
@@ -205,11 +257,10 @@ function MonitoringRow() {
 			>
 				<CardPicture>{countries.length > 1 ? <TopCountries rows={countries.slice(1)} /> : null}</CardPicture>
 			</StatCard>
-		) : null,
-	].filter(Boolean);
+		),
+	];
 
-	if (cards.length === 0) return null;
-	return <div className={cn("grid gap-4", GRID_BY_COUNT[cards.length])}>{cards}</div>;
+	return <div className="grid gap-4 @lg:grid-cols-2 @4xl:grid-cols-4">{cards}</div>;
 }
 
 export { MonitoringRow };
