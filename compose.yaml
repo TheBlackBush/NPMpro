@@ -238,7 +238,7 @@ services:
 #    environment:
 #      - "TZ=your-timezone" # needs to be changed
 #      - "USE_WAL=true"
-#      - "COLLECTIONS=ZoeyVid/npmplus"
+#      - "COLLECTIONS=TheBlackBush/npmpro"
 #    volumes:
 #      - "/opt/crowdsec/conf:/etc/crowdsec"
 #      - "/opt/crowdsec/data:/var/lib/crowdsec/data"

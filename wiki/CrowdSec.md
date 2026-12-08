@@ -36,18 +36,18 @@ The paths below assume the default volumes: NPMpro data in `/opt/npmpro` and Cro
     environment:
       - "TZ=Europe/Berlin" # your time zone
       - "USE_WAL=true"
-      - "COLLECTIONS=ZoeyVid/npmplus"
+      - "COLLECTIONS=TheBlackBush/npmpro"
     volumes:
       - "/opt/crowdsec/conf:/etc/crowdsec"
       - "/opt/crowdsec/data:/var/lib/crowdsec/data"
       - "/opt/npmpro/nginx/logs:/opt/npmpro/nginx/logs:ro"
 ```
 
-- `COLLECTIONS=ZoeyVid/npmplus` installs the CrowdSec hub collection for this proxy: the parser for the NPMpro access log, the generic HTTP scenarios, the AppSec rules (virtual patching and generic rules) and `crowdsecurity/nginx-req-limit-exceeded`. The collection, its log type and the bouncer name keep their original NPMplus spelling, because they are names on the CrowdSec hub.
+- `COLLECTIONS=TheBlackBush/npmpro` installs the NPMpro collection from the CrowdSec hub. It brings everything the default setup needs, so nothing else goes into the variable: the parser for the NPMpro logs (`TheBlackBush/npmpro-logs`, which reads the classic and the JSON format), the NPMpro scenarios (see [JSON log format and the NPMpro parser](#json-log-format-and-the-npmpro-parser)), the alert context with the request id, the generic HTTP scenarios, `crowdsecurity/nginx-req-limit-exceeded` and the AppSec collections (virtual patching, generic rules, WordPress). The log type of the acquisition (step 4) is `npmpro`; the bouncer name keeps its original spelling, because it is a name on the CrowdSec hub.
 - The last volume gives CrowdSec read-only access to the NPMpro logs, at the same path as on the host.
 - The ports are only published on `127.0.0.1`, so the LAPI and AppSec are not reachable from your network.
 
-Optional collections, added to the same variable separated by spaces (for example `COLLECTIONS=ZoeyVid/npmplus crowdsecurity/http-dos`):
+Optional collections, added to the same variable separated by spaces (for example `COLLECTIONS=TheBlackBush/npmpro crowdsecurity/http-dos`):
 
 | Collection | What it adds |
 |---|---|
@@ -64,7 +64,7 @@ docker logs crowdsec
 
 ### 2. Update the hub
 
-The CrowdSec image can ship an outdated hub index, and with it an old version of the parser for the NPMpro access log that parses none of the log lines (`ZoeyVid/npmplus-logs` before 0.4). Update the hub index and all installed collections, parsers and scenarios, then restart CrowdSec:
+The CrowdSec image can ship an outdated hub index, and with it an old or missing version of the parser for the NPMpro logs. Update the hub index and all installed collections, parsers and scenarios, then restart CrowdSec:
 
 ```bash
 docker exec crowdsec cscli hub update
@@ -87,8 +87,11 @@ The acquisition file tells CrowdSec which logs to read and starts the AppSec lis
 ```yaml
 filenames:
   - /opt/npmpro/nginx/logs/access.log
+  - /opt/npmpro/nginx/logs/error.log
+  - /opt/npmpro/nginx/logs/stream.log
+  - /opt/npmpro/nginx/logs/tls.log
 labels:
-  type: npmplus
+  type: npmpro
 ---
 listen_addr: 0.0.0.0:7422
 appsec_configs:
@@ -101,9 +104,11 @@ labels:
   type: appsec
 ```
 
-- The first part reads the access log. `type: npmplus` selects the parser of the collection; keep it exactly like this (the script of [Install the NPMpro items before they are on the hub](#install-the-npmpro-items-before-they-are-on-the-hub) changes it to `type: npmpro`, which its parser reads).
+- The first part reads the NPMpro logs. `type: npmpro` selects the parser of the collection, which reads the classic and the JSON log format. From the error log it reads only the rate-limit lines, and from `tls.log` only the handshake lines.
+- `tls.log` is created the first time the [TLS handshake log](#tls-handshake-log) is turned on. CrowdSec does not wait for a listed file that is missing when it starts: it logs `No matching files for pattern` and does not read the file when it appears later. Restart CrowdSec once after turning the setting on for the first time. Without the TLS handshake log, leave the line out or ignore the message.
 - The second part (after `---`) starts the AppSec listener on port 7422 inside the CrowdSec container. `0.0.0.0` is correct here: it is the address inside the container, and step 1 publishes the port on `127.0.0.1` of the host only.
 - If you do not want AppSec, leave out everything from `---` on, and leave the AppSec URL empty in step 7.
+- **An existing setup with `ZoeyVid/npmplus` and `type: npmplus`** keeps working for the classic log format: it reads `access.log` only, and cannot read the JSON format. To switch to the NPMpro collection: put `TheBlackBush/npmpro` in `COLLECTIONS` in place of `ZoeyVid/npmplus` (or run `docker exec crowdsec cscli collections install TheBlackBush/npmpro`), change `type: npmplus` to `type: npmpro` in the acquisition file (and add the other log files if you want them), then restart CrowdSec (`docker restart crowdsec`). A leftover `ZoeyVid/npmplus` does no harm: its parser reads only `type: npmplus`.
 
 ### 5. Restart CrowdSec
 
@@ -112,7 +117,7 @@ docker restart crowdsec
 docker logs crowdsec
 ```
 
-The log should show that the file `/opt/npmpro/nginx/logs/access.log` is read and that the AppSec component listens on `0.0.0.0:7422`. Errors in the acquisition file are shown here too.
+The log should show that the files of the first part (for example `/opt/npmpro/nginx/logs/access.log`) are read and that the AppSec component listens on `0.0.0.0:7422`. Errors in the acquisition file are shown here too.
 
 ### 6. Create the bouncer key
 
@@ -139,7 +144,7 @@ Saving checks the connection first: a wrong key or an unreachable LAPI or AppSec
 
 ## Log format
 
-NPMpro writes the access log (`access.log`) and the stream log (`stream.log`) in one line per request, or per stream session. The fields are separated by spaces. Text fields are in quotes. A value nginx does not have (for example the upstream status of a request without an upstream) is written as `-`, an empty one as nothing: the server port of a request over the internal unix socket is empty, and so is the quoted server name `""` of a request without a host name. The acquisition file of step 4 reads the access log. The parser of the collection, `ZoeyVid/npmplus-logs`, reads the fields up to the remote user (the time, host, client IP, request, status, referer, user agent and remote user); it does not read the fields after it, so it gives no port, TLS or cache values. The parser `TheBlackBush/npmpro-logs` reads all fields.
+NPMpro writes the access log (`access.log`) and the stream log (`stream.log`) in one line per request, or per stream session. The fields are separated by spaces. Text fields are in quotes. A value nginx does not have (for example the upstream status of a request without an upstream) is written as `-`, an empty one as nothing: the server port of a request over the internal unix socket is empty, and so is the quoted server name `""` of a request without a host name. The acquisition file of step 4 reads the access log. The parser of the collection, `TheBlackBush/npmpro-logs`, reads all fields. The older hub parser `ZoeyVid/npmplus-logs` reads only the fields up to the remote user (the time, host, client IP, request, status, referer, user agent and remote user), so it gives no port, TLS or cache values.
 
 The new fields come at the end of each line, so a parser that reads the start of a line keeps working. The hub item `ZoeyVid/npmplus-logs` is such a parser.
 
@@ -199,9 +204,7 @@ jq -r 'select(.host_id == "proxy-12") | [.time_local, .remote_addr, .status] | @
 jq -r 'select((.request_time|tonumber) > 1) | .request' /opt/npmpro/nginx/logs/access.log
 ```
 
-The JSON format needs the parser `TheBlackBush/npmpro-logs` (in the collection `TheBlackBush/npmpro`). It is on the CrowdSec hub since 2026-12-07 ([hub#2029](https://github.com/crowdsecurity/hub/pull/2029)): install it with `docker exec crowdsec cscli collections install TheBlackBush/npmpro`, put `TheBlackBush/npmpro` in `COLLECTIONS` and restart CrowdSec. The parser `ZoeyVid/npmplus-logs` of the default setup cannot read JSON lines, so without the NPMpro parser keep Log format on **Classic**. If you installed the NPMpro items with the script of [Install the NPMpro items before they are on the hub](#install-the-npmpro-items-before-they-are-on-the-hub), switch to the hub collection as its last point says.
-
-With the NPMpro parser (from the hub or from the script), the acquisition of step 4 becomes this (the AppSec part stays as it is):
+The JSON format needs the NPMpro parser `TheBlackBush/npmpro-logs`. It is part of the default setup: the collection `TheBlackBush/npmpro` (step 1) installs it, and the acquisition of step 4 uses it with `type: npmpro`. It has been on the CrowdSec hub since 2026-12-07 ([hub#2029](https://github.com/crowdsecurity/hub/pull/2029)). With the old setup (`ZoeyVid/npmplus` and `type: npmplus`), keep Log format on **Classic** or switch as described in step 4. The acquisition of step 4 is the one to use for both formats (the AppSec part stays as it is):
 
 ```yaml
 filenames:
@@ -228,36 +231,25 @@ The NPMpro collection also brings four scenarios:
 
 There is no scenario for a flood of connections to a stream: limit those with connection limits (nginx `limit_conn` for streams) or a firewall (see [Firewall bouncer](#firewall-bouncer)). A stream has its own connection limit on its Advanced tab (see [Streams](Host-options#streams)); its error log lines (`limiting connections by zone "npmpro_rl_stream_<id>"`) feed no scenario either.
 
-### Install the NPMpro items before they are on the hub
+### Local NPMpro items (without the hub)
 
-The collection `TheBlackBush/npmpro` is on the CrowdSec hub since 2026-12-07: install it from there (see [JSON log format and the NPMpro parser](#json-log-format-and-the-npmpro-parser)). This section is for setups that installed the items with the script before, or that cannot reach the hub. The script `scripts/crowdsec-npmpro.sh` of this repository installs its parser, its four scenarios and its alert context into your CrowdSec container as local items. It runs inside the CrowdSec container, so it finds CrowdSec's config folder and `cscli` by itself and needs nothing else on the host. Run it from the Docker host:
+Normally the collection `TheBlackBush/npmpro` comes from the CrowdSec hub (step 1). This section is for setups that cannot reach the hub, or that installed the NPMpro items with the script `scripts/crowdsec-npmpro.sh` of this repository earlier. The script installs the parser, the four scenarios and the alert context as local items into your CrowdSec container, plus the hub items they need (`crowdsecurity/base-http-scenarios`, the AppSec collections, `crowdsecurity/wordpress` and `crowdsecurity/nginx-req-limit-exceeded`; those still come from the hub). It changes `type: npmplus` to `type: npmpro` in the acquisition files and checks the configuration with `crowdsec -t`. Run it from the Docker host, with the name of your CrowdSec container in place of `crowdsec`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/TheBlackBush/NPMpro/develop/scripts/crowdsec-npmpro.sh | docker exec -i crowdsec sh
 ```
 
-Replace `crowdsec` with the name of your CrowdSec container. From the first NPMpro release on, put its tag in place of `develop` in the URL (for example `.../NPMpro/v1.0.0/scripts/...`), so you run a fixed version of the script. Without `curl` on the host, use `wget -qO- <the same URL>`. To read the script before you run it, download it first (`curl -fsSL -o crowdsec-npmpro.sh <URL>`), then run `docker exec -i crowdsec sh < crowdsec-npmpro.sh`. The items are written into the script itself, so it downloads nothing else.
+Then restart CrowdSec (`docker restart crowdsec`) and check with `docker exec crowdsec cscli parsers list` that `TheBlackBush/npmpro-logs` is there as a local item. Keep CrowdSec's config folder mounted from the host (`/opt/crowdsec/conf:/etc/crowdsec` in step 1), or the local items are gone after an update of the container. A new version of the items comes with a new version of the script: run it again.
 
-The script:
+**Switch to the hub collection.** Remove the local items, install the collection and restart CrowdSec:
 
-1. Installs the hub items that the collection needs with `cscli`: `crowdsecurity/base-http-scenarios`, the AppSec collections `crowdsecurity/appsec-virtual-patching`, `crowdsecurity/appsec-generic-rules` and `crowdsecurity/appsec-wordpress`, `crowdsecurity/wordpress` and the scenario `crowdsecurity/nginx-req-limit-exceeded`.
-2. Writes the NPMpro parser, the four scenarios and the alert context into CrowdSec's config folder (`/etc/crowdsec` in the container). A file that is already there and different is first copied to `npmpro-backup/<date>/` in the config folder. The alert context needs CrowdSec 1.6.4 or newer; with an older CrowdSec the script leaves it out and says so.
-3. Changes `type: npmplus` to `type: npmpro` in the acquisition files (`acquis.yaml` and `acquis.d/`), copying each file it changes to `npmpro-backup/<date>/` first. The JSON log format, `error.log`, `stream.log` and `tls.log` need the NPMpro parser, see the acquisition of [JSON log format and the NPMpro parser](#json-log-format-and-the-npmpro-parser).
-4. Checks the configuration with `crowdsec -t`.
+```sh
+curl -fsSL https://raw.githubusercontent.com/TheBlackBush/NPMpro/develop/scripts/crowdsec-npmpro.sh | docker exec -i crowdsec sh -s -- --remove
+docker exec crowdsec cscli collections install TheBlackBush/npmpro
+docker restart crowdsec
+```
 
-Then restart CrowdSec (`docker restart crowdsec`, or `docker compose restart crowdsec`) and check that the parser reads the log with `docker exec crowdsec cscli metrics`. `docker exec crowdsec cscli parsers list` shows `TheBlackBush/npmpro-logs` as a local item.
-
-- **Keep the config folder mounted.** The items live in CrowdSec's config folder. They survive an update of the container only when that folder is mounted from the host (`/opt/crowdsec/conf:/etc/crowdsec` in step 1). The script warns when it is not.
-- **The `COLLECTIONS` variable.** The container installs the collections of `COLLECTIONS` at every start. Replace `ZoeyVid/npmplus` there with the hub items of point 1: `COLLECTIONS=crowdsecurity/base-http-scenarios crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/appsec-wordpress crowdsecurity/wordpress` and `SCENARIOS=crowdsecurity/nginx-req-limit-exceeded`. Leaving `ZoeyVid/npmplus` in does no harm: its parser reads only `type: npmplus`, so it reads nothing anymore.
-- **Updates.** A new version of the NPMpro items comes with a new version of the script: run it again. The hub's own update (`cscli hub upgrade`) does not change local items.
-- **When the collection is on the hub**, remove the local items and install it from the hub, then restart CrowdSec:
-
-  ```sh
-  curl -fsSL https://raw.githubusercontent.com/TheBlackBush/NPMpro/develop/scripts/crowdsec-npmpro.sh | docker exec -i crowdsec sh -s -- --remove
-  docker exec crowdsec cscli collections install TheBlackBush/npmpro
-  ```
-
-  The acquisition keeps `type: npmpro`, which the hub collection reads too. Put `TheBlackBush/npmpro` in `COLLECTIONS`.
+The acquisition keeps `type: npmpro`, which the hub collection reads too. Put `TheBlackBush/npmpro` in `COLLECTIONS` (in place of `ZoeyVid/npmplus` or of the list of hub items the script showed), so the container keeps the collection when it is recreated.
 
 ### Host id
 
@@ -295,7 +287,7 @@ Not in the file: a failed handshake that names one of your hosts (for example TL
 
 The default site and the admin UI keep writing their errors to `error.log` and to the Docker logs. While the setting is on, `tls.log` also holds those errors and the other `info` lines of these two (for example closed keep-alive connections or client header errors). The NPMpro parser reads only the handshake lines from `tls.log`, and counts a rate-limit line from `error.log` only. If you added an `error_log` of your own at the main level or at the http level in a custom nginx file (for example `/data/custom_nginx/http_top.conf` or `http.conf`), these two servers do not repeat it while the setting is on: their errors go to the standard places (Docker logs and `error.log`) and to `tls.log`.
 
-`tls.log` needs the parser `TheBlackBush/npmpro-logs`; `ZoeyVid/npmplus-logs` cannot read it. Add the file to the `type: npmpro` acquisition of [JSON log format and the NPMpro parser](#json-log-format-and-the-npmpro-parser):
+`tls.log` needs the parser `TheBlackBush/npmpro-logs` (the default setup); `ZoeyVid/npmplus-logs` cannot read it. The acquisition of step 4 already lists the file:
 
 ```yaml
 filenames:
@@ -452,7 +444,7 @@ The AppSec checks each request with the headers the client sent. NPMpro rewrites
 
 ### Find the request of an AppSec event
 
-An alert raised by the AppSec carries the request id of the blocked request as `request_id` in its context, the `request_id` field of the access log line. It needs CrowdSec 1.6.4 or newer and the alert context `TheBlackBush/npmpro`. Check your version first (`docker exec crowdsec cscli version`): CrowdSec 1.6.3 and older refuse to start with this context (`unknown name req`), and with **When AppSec cannot be reached** on **Deny the request** a stopped CrowdSec blocks every checked request. Update CrowdSec before you add the context or install the collection. That context is part of the collection `TheBlackBush/npmpro`, which waits for review in the CrowdSec hub ([hub#2029](https://github.com/crowdsecurity/hub/pull/2029)); until then the script of [Install the NPMpro items before they are on the hub](#install-the-npmpro-items-before-they-are-on-the-hub) installs it, or, with any other collection (for example with `ZoeyVid/npmplus`), add it by hand: create `contexts/npmpro.yaml` in CrowdSec's config folder (`/etc/crowdsec/contexts/npmpro.yaml` in the container, `/opt/crowdsec/conf/contexts/npmpro.yaml` on the host) with
+An alert raised by the AppSec carries the request id of the blocked request as `request_id` in its context, the `request_id` field of the access log line. It needs CrowdSec 1.6.4 or newer and the alert context `TheBlackBush/npmpro`. Check your version first (`docker exec crowdsec cscli version`): CrowdSec 1.6.3 and older refuse to start with this context (`unknown name req`), and with **When AppSec cannot be reached** on **Deny the request** a stopped CrowdSec blocks every checked request. Update CrowdSec before you add the context or install the collection. That context is part of the collection `TheBlackBush/npmpro`, which is on the CrowdSec hub ([hub#2029](https://github.com/crowdsecurity/hub/pull/2029)); with the default setup you already have it. With any other collection (for example `ZoeyVid/npmplus`), add it by hand, or install the collection: create `contexts/npmpro.yaml` in CrowdSec's config folder (`/etc/crowdsec/contexts/npmpro.yaml` in the container, `/opt/crowdsec/conf/contexts/npmpro.yaml` on the host) with
 
 ```yaml
 context:
@@ -502,15 +494,17 @@ For hosts used by apps, turn on Disable Crowdsec Appsec (this also turns off bot
 
 ## Rate limiting
 
-Set a rate limit on the host (proxy host, redirection host or 404 host, see [Rate limiting per host](Host-options#rate-limiting)). nginx writes a `limiting requests, excess` line to the error log for every refused request, and the scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection bans a client after 6 refused requests in quick succession (a leaky bucket of capacity 5 that drains one request per minute). Those lines go only to the error log, so add it to the first part of the acquisition file:
+Set a rate limit on the host (proxy host, redirection host or 404 host, see [Rate limiting per host](Host-options#rate-limiting)). nginx writes a `limiting requests, excess` line to the error log for every refused request, and the scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection bans a client after 6 refused requests in quick succession (a leaky bucket of capacity 5 that drains one request per minute). Those lines go only to the error log, which the acquisition of step 4 already lists. If your acquisition still lists only the access log (an older setup), add the error log to its first part:
 
 ```yaml
 filenames:
   - /opt/npmpro/nginx/logs/access.log
   - /opt/npmpro/nginx/logs/error.log
 labels:
-  type: npmplus
+  type: npmpro
 ```
+
+The error log needs the NPMpro parser (`type: npmpro`, see step 4); the old `ZoeyVid/npmplus` parser with `type: npmplus` also reads it, but counts failed basic auth twice (see below).
 
 Then restart CrowdSec. nginx writes the client IP itself, so bans cannot be forged. The request line however is written as the client sent it: a crafted one can put any value into `target_fqdn`, so do not build whitelists on the domain of an error log alert. With the error log added, failed basic auth attempts show up in both logs, so `crowdsecurity/http-generic-bf` counts each of them twice and bans after roughly half as many failed attempts (3 instead of 6 in quick succession). With the NPMpro parser ([JSON log format and the NPMpro parser](#json-log-format-and-the-npmpro-parser)) the double counting is gone.
 
