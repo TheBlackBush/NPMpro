@@ -13,6 +13,7 @@ import { pauseNotify, resumeNotify } from "./internal/notify.js";
 import { createBackupScheduler } from "./lib/backup/scheduler.js";
 import { startupRetryLog } from "./lib/config.js";
 import errs from "./lib/error.js";
+import { keepGlobalFetchOnHttp1 } from "./lib/global-fetch.js";
 import { defaultInstanceKey } from "./lib/instance-key.js";
 import { checkInstanceKey } from "./lib/instance-key-check.js";
 import { workerGid } from "./lib/secret-file.js";
@@ -20,6 +21,8 @@ import { openWith, sampleSealed } from "./lib/secret-key/sealed-values.js";
 import { global as logger } from "./logger.js";
 import { migrateUp } from "./migrate.js";
 import { prepareApp } from "./startup.js";
+
+keepGlobalFetchOnHttp1();
 
 // the backup scheduler is created once, a startup retry calls appStart again
 let backupScheduler = null;
