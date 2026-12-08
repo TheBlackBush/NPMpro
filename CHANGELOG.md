@@ -143,6 +143,8 @@ below as its release notes.
   nginx's own error page instead of the landing page. The folders are repaired at the next start.
 - **Database:** data of nginx-proxy-manager 2.17.0 and newer starts NPMpro; it stopped at start with "migration directory is corrupt".
 - **Forward authentication:** tinyauth and authentik pass their user and Authorization headers to gRPC upstreams, and a client can no longer send those headers itself to a gRPC upstream behind them.
+- **Certificates:** a host with Force HTTPS answers the HTTP challenge on plain http, so a host with required mTLS renews its Let's Encrypt certificate again.
+- **Forward authentication:** oauth2-proxy, VoidAuth and Authelia pass their user headers to gRPC upstreams.
 
 ### Security
 
@@ -155,3 +157,4 @@ below as its release notes.
 - **Requests:** a client cannot pass its own `X-Npmpro-Request-Id` to an upstream, and `X-Forwarded-Proto` is taken
   only from trusted proxies.
 - **Access lists:** the API no longer returns the basic-auth users' password hashes.
+- **Requests:** forwarding, client address and forward authentication identity headers sent by a client no longer reach upstreams, PHP or providers; `X-Forwarded-For`, `X-Real-IP`, `X-Forwarded-Proto` and `X-Forwarded-Host` always carry NPMpro's values (`CLEAR_CLIENT_HEADERS=false` lets the removed ones through); the CrowdSec AppSec still inspects the headers as the client sent them.
