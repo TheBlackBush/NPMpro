@@ -181,12 +181,27 @@ if [ "$NGINX_QUIC_BPF" = "true" ]; then
   sed -i "s|quic_bpf.*|quic_bpf on;|g" /usr/local/nginx/conf/nginx.conf
 fi
 # CLEAR_CLIENT_HEADERS=false lets the client headers of client-headers.conf through (the forwarding headers nginx.conf
-# rewrites stay rewritten); true puts the include back, also in a container that was started with false before
+# rewrites stay rewritten); true puts the include back, also in a container that was started with false before.
+# Only a line that has to change is written, and in place (cat to the same inode), so a bind-mounted nginx.conf works.
 if [ "$CLEAR_CLIENT_HEADERS" = "false" ]; then
-  sed -i "s|#\?include client-headers.conf;|#include client-headers.conf;|g" /usr/local/nginx/conf/nginx.conf
+  cch_have="^[[:space:]]*include client-headers.conf;"
+  cch_edit="s|^\([[:space:]]*\)include client-headers.conf;|\1#include client-headers.conf;|"
 else
-  sed -i "s|#\?include client-headers.conf;|include client-headers.conf;|g" /usr/local/nginx/conf/nginx.conf
+  cch_have="^[[:space:]]*#include client-headers.conf;"
+  cch_edit="s|^\([[:space:]]*\)#include client-headers.conf;|\1include client-headers.conf;|"
 fi
+if grep -q "$cch_have" /usr/local/nginx/conf/nginx.conf; then
+  cch_tmp="$(mktemp)"
+  if ! { sed "$cch_edit" /usr/local/nginx/conf/nginx.conf > "$cch_tmp" && cat "$cch_tmp" > /usr/local/nginx/conf/nginx.conf; }; then
+    echo "CLEAR_CLIENT_HEADERS could not be applied: /usr/local/nginx/conf/nginx.conf is not writable."
+    sleep inf
+  fi
+  rm -f "$cch_tmp"
+elif ! grep -q "^[[:space:]]*#\?include client-headers.conf;" /usr/local/nginx/conf/nginx.conf; then
+  echo "CLEAR_CLIENT_HEADERS could not be applied: nginx.conf has no include client-headers.conf; line."
+  sleep inf
+fi
+# end CLEAR_CLIENT_HEADERS
 
 if [ "$PUID" != "0" ]; then
     chown "$PUID:$PGID" /usr/local/nginx/conf/conf.d

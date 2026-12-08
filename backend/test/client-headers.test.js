@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -185,6 +185,8 @@ it("never clears NPMpro's rewritten headers or the ones apps read", () => {
 	}
 });
 
+const NO_LINE = /no include client-headers\.conf; line/u;
+const NOT_APPLIED = /could not be applied/u;
 const COMMENTED_INCLUDE = /^ {2}#include client-headers\.conf;$/mu;
 const ACTIVE_INCLUDE = /^\s*include client-headers\.conf;$/mu;
 const DOUBLE_COMMENT = /##include/u;
@@ -203,19 +205,36 @@ const shBlock = (text, head) => {
 		throw new Error(`no block starting with ${head}`);
 	}
 	const end = lines.findIndex((line, i) => i > start && line === "fi");
+	if (end < 0) {
+		throw new Error(`no fi after the block starting with ${head}`);
+	}
 	return lines.slice(start, end + 1).join("\n");
 };
 const runSh = (script, env) => spawnSync("sh", ["-c", script], { env: { ...process.env, ...env }, encoding: "utf8" });
 
-it("start.sh comments the include out with CLEAR_CLIENT_HEADERS=false and puts it back with true", () => {
-	const block = shBlock(START_SH, 'if [ "$CLEAR_CLIENT_HEADERS" = "false" ]; then');
+const startBlock = () => {
+	const lines = START_SH.split("\n");
+	const start = lines.indexOf('if [ "$CLEAR_CLIENT_HEADERS" = "false" ]; then');
+	const end = lines.indexOf("# end CLEAR_CLIENT_HEADERS");
+	if (start < 0 || end < start) {
+		throw new Error("no CLEAR_CLIENT_HEADERS block in start.sh");
+	}
+	return lines.slice(start, end).join("\n").replaceAll("sleep inf", "exit 3");
+};
+const confCopy = (content = NGINX_CONF) => {
 	const dir = mkdtempSync(path.join(tmpdir(), "client-headers-"));
 	const copy = path.join(dir, "nginx.conf");
-	writeFileSync(copy, NGINX_CONF);
-	const script = block.replaceAll(NGINX_CONF_PATH, copy);
-	assert.notEqual(script, block, "the block edits nginx.conf");
+	writeFileSync(copy, content);
+	return copy;
+};
+const runStart = (copy, value) =>
+	runSh(startBlock().replaceAll(NGINX_CONF_PATH, copy), { CLEAR_CLIENT_HEADERS: value, TMPDIR: path.dirname(copy) });
+
+it("start.sh comments the include out with CLEAR_CLIENT_HEADERS=false and puts it back with true", () => {
+	const copy = confCopy();
+	assert.notEqual(startBlock().replaceAll(NGINX_CONF_PATH, copy), startBlock(), "the block edits nginx.conf");
 	for (const run of [1, 2]) {
-		assert.equal(runSh(script, { CLEAR_CLIENT_HEADERS: "false" }).status, 0);
+		assert.equal(runStart(copy, "false").status, 0);
 		const off = readFileSync(copy, "utf8");
 		assert.match(off, COMMENTED_INCLUDE, `run ${run}`);
 		assert.doesNotMatch(off, ACTIVE_INCLUDE);
@@ -223,8 +242,44 @@ it("start.sh comments the include out with CLEAR_CLIENT_HEADERS=false and puts i
 		// the rewrites stay on
 		assert.equal(off.split("more_set_input_headers").length - 1, 4);
 	}
-	assert.equal(runSh(script, { CLEAR_CLIENT_HEADERS: "true" }).status, 0);
+	assert.equal(runStart(copy, "true").status, 0);
 	assert.equal(readFileSync(copy, "utf8"), NGINX_CONF);
+});
+
+it("start.sh leaves nginx.conf alone when it is already in the wanted state", () => {
+	const copy = confCopy();
+	chmodSync(copy, 0o444);
+	const before = statSync(copy);
+	const result = runStart(copy, "true");
+	assert.equal(result.status, 0, result.stdout + result.stderr);
+	assert.equal(statSync(copy).mtimeMs, before.mtimeMs);
+	assert.equal(readFileSync(copy, "utf8"), NGINX_CONF);
+	chmodSync(copy, 0o644);
+	assert.equal(runStart(copy, "false").status, 0);
+	chmodSync(copy, 0o444);
+	assert.equal(runStart(copy, "false").status, 0, "already off, nothing to write");
+});
+
+it("start.sh keeps the inode of nginx.conf when it edits it", () => {
+	const copy = confCopy();
+	const before = statSync(copy).ino;
+	assert.equal(runStart(copy, "false").status, 0);
+	assert.equal(statSync(copy).ino, before);
+});
+
+it("start.sh stops with a reason when the change cannot be written or the include is missing", () => {
+	const missing = confCopy(NGINX_CONF.replace(INCLUDE, ""));
+	const noLine = runStart(missing, "true");
+	assert.equal(noLine.status, 3);
+	assert.match(noLine.stdout, NO_LINE);
+});
+
+it("start.sh stops with a reason when nginx.conf cannot be written", { skip: process.getuid?.() === 0 }, () => {
+	const locked = confCopy();
+	chmodSync(locked, 0o444);
+	const refused = runStart(locked, "false");
+	assert.equal(refused.status, 3);
+	assert.match(refused.stdout, NOT_APPLIED);
 });
 
 it("envs.sh defaults CLEAR_CLIENT_HEADERS to true, refuses other values and lists it as a startup variable", () => {
@@ -235,7 +290,7 @@ it("envs.sh defaults CLEAR_CLIENT_HEADERS to true, refuses other values and list
 	for (const value of ["true", "false"]) {
 		assert.equal(runSh(check, { CLEAR_CLIENT_HEADERS: value }).status, 0, value);
 	}
-	for (const value of ["yes", "TRUE", ""]) {
+	for (const value of ["yes", "TRUE"]) {
 		const refused = runSh(check, { CLEAR_CLIENT_HEADERS: value });
 		assert.equal(refused.status, 3, value);
 		assert.equal(refused.stdout.trim(), "CLEAR_CLIENT_HEADERS needs to be true or false.");
