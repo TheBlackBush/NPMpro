@@ -52,6 +52,7 @@ const ENVIRONMENT_ITEMS = [
 	flag("network", "LISTEN_PROXY_PROTOCOL_HTTPS"),
 	flag("network", "ENABLE_MPTCP"),
 	flag("network", "NGINX_QUIC_BPF"),
+	flag("network", "CLEAR_CLIENT_HEADERS", "true"),
 	flag("network", "NC_AIO"),
 	item("network", "NC_DOMAIN"),
 

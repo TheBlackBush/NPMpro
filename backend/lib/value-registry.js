@@ -38,6 +38,7 @@ const ENV_VALUES = freezeAll([
 			"LISTEN_PROXY_PROTOCOL_HTTPS",
 			"ENABLE_MPTCP",
 			"NGINX_QUIC_BPF",
+			"CLEAR_CLIENT_HEADERS",
 			"NC_AIO",
 			"NC_DOMAIN",
 		],
