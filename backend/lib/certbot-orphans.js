@@ -10,6 +10,7 @@ import { rooted } from "./paths.js";
 const ORPHAN_DIR = rooted("/data/tls/certbot/renewal-orphans");
 const SHOWN_ORPHAN_DIR = "/data/tls/certbot/renewal-orphans/";
 const NOT_CHECKED = "Orphan certbot lineages not checked:";
+let zeroRowsWarned = false;
 
 const stamp = (date) => date.toISOString().replace(/\D/gu, "").slice(0, 14);
 
@@ -32,6 +33,7 @@ const targetOf = async (name, now) => {
 /**
  * Moves the renewal conf of every lineage without a certificate row to renewal-orphans/. Nothing is moved when the
  * rows could not be read or look empty, or while a restore or database move runs (the rows are not the truth then).
+ * Each abort logs one warning; the one for empty rows only the first time in the process.
  *
  * @param   {{knownIds: () => Promise<number[]>, paused: () => boolean, log: {warn: Function, info: Function}, now: () => Date}} options
  * @returns {Promise<{moved: number[], aborted: ?string}>}
@@ -50,7 +52,13 @@ const moveOrphanLineages = async ({ knownIds, paused, log, now }) => {
 	} catch (err) {
 		return abort(`the certificate rows could not be read (${err.message})`);
 	}
-	if (ids.length === 0) return abort("no certificate rows were read while renewal files exist");
+	if (ids.length === 0) {
+		// an instance without certificates would log this every run: once per process is enough
+		const reason = "no certificate rows were read while renewal files exist";
+		if (zeroRowsWarned) return { moved: [], aborted: reason };
+		zeroRowsWarned = true;
+		return abort(reason);
+	}
 	const known = new Set(ids);
 	const orphans = confs.filter((conf) => !known.has(conf.id));
 	if (orphans.length === 0) return { moved: [], aborted: null };

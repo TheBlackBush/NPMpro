@@ -53,7 +53,8 @@ it("moves a conf without a row to renewal-orphans, logs once, and a second run i
 	assert.deepEqual(lines, []);
 });
 
-it("moves nothing and warns once when no certificate rows were read while confs exist", async () => {
+// the only test of this file with zero rows: that warning is given once per process
+it("moves nothing and warns once per process when no certificate rows were read while confs exist", async () => {
 	await writeConf(2);
 	const { lines, log } = recorder();
 	const result = await run({ log, knownIds: () => Promise.resolve([]) });
@@ -63,6 +64,20 @@ it("moves nothing and warns once when no certificate rows were read while confs 
 	assert.deepEqual(lines, [
 		"Orphan certbot lineages not checked: no certificate rows were read while renewal files exist",
 	]);
+	// later runs abort the same way without a line, also with another logger
+	const again = recorder();
+	for (const log2 of [log, again.log]) {
+		const next = await run({ log: log2, knownIds: () => Promise.resolve([]) });
+		assert.deepEqual(next.moved, []);
+		assert.ok(next.aborted);
+	}
+	assert.equal(lines.length, 1);
+	assert.deepEqual(again.lines, []);
+	assert.equal(await exists(path.join(RENEWAL, "npm-2.conf")), true);
+	// the other abort lines still come every run
+	await run({ log, paused: () => true });
+	await run({ log, paused: () => true });
+	assert.equal(lines.filter((line) => line.endsWith("a restore or database move is running")).length, 2);
 });
 
 it("moves nothing and warns once when the certificate rows cannot be read", async () => {
