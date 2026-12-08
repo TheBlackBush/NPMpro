@@ -809,6 +809,7 @@
 	"environment.modules.PHP85": "PHP 8.5 (PHP-FPM)를 설치하고 시작합니다.",
 	"environment.modules.PHP85_APKS": "설치할 추가 PHP 8.5 패키지로, 공백으로 구분합니다. 각 이름은 php85-로 시작해야 합니다. PHP 8.5가 켜집니다.",
 	"environment.modules.PHP_APKS": "모든 PHP 버전에 대해 한 번만 설치되는 추가 패키지로, 공백으로 구분합니다. 각 이름은 php-로 시작해야 합니다. PHP83, PHP84 또는 PHP85가 켜져 있어야 합니다.",
+	"environment.network.CLEAR_CLIENT_HEADERS": "클라이언트가 보내는 전달, 클라이언트 주소, 신원 헤더(X-Forwarded-Port, CF-Connecting-IP, Remote-User 등)를 업스트림과 PHP에 닿기 전에 제거합니다. false이면 그대로 통과시킵니다. X-Forwarded-For, X-Real-IP, X-Forwarded-Proto, X-Forwarded-Host에는 항상 NPMpro의 값이 들어갑니다.",
 	"environment.network.DISABLE_H3_QUIC": "HTTP/3 (QUIC)를 끕니다. HTTPS에 PROXY protocol이 켜져 있는 동안에는 강제로 적용됩니다.",
 	"environment.network.DISABLE_HTTP": "HTTP 리스너를 끕니다.",
 	"environment.network.DISABLE_IPV6": "nginx와 웹 UI의 IPv6를 끕니다.",

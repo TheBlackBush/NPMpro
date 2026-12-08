@@ -650,3 +650,23 @@ it("lists exactly the registry page names as items", () => {
 	const names = ENVIRONMENT_ITEMS.map((entry) => entry.name);
 	assert.deepEqual(sorted(pageNames()), sorted(names));
 });
+
+it("lists CLEAR_CLIENT_HEADERS on the network page as a plain flag, default true", () => {
+	const item = ENVIRONMENT_ITEMS.find((entry) => entry.name === "CLEAR_CLIENT_HEADERS");
+	assert.equal(item?.group, "network");
+	assert.equal(item.default, "true");
+	assert.equal(item.secret, false);
+	assert.equal(envEntry("CLEAR_CLIENT_HEADERS").class, "plain");
+	assert.equal(envEntry("CLEAR_CLIENT_HEADERS").page, "network");
+	const unset = itemOf(environmentInfo({}, []), "CLEAR_CLIENT_HEADERS");
+	assert.equal(unset.value, "true");
+	assert.equal(unset.is_default, true);
+	assert.equal(unset.set, false);
+	const off = itemOf(
+		environmentInfo({ NPMPRO_USER_ENV: "CLEAR_CLIENT_HEADERS", CLEAR_CLIENT_HEADERS: "false" }, []),
+		"CLEAR_CLIENT_HEADERS",
+	);
+	assert.equal(off.value, "false");
+	assert.equal(off.is_default, false);
+	assert.equal(off.set, true);
+});

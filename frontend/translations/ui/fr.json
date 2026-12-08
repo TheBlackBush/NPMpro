@@ -809,6 +809,7 @@
 	"environment.modules.PHP85": "Installe et démarre PHP 8.5 (PHP-FPM).",
 	"environment.modules.PHP85_APKS": "Paquets PHP 8.5 supplémentaires à installer, séparés par des espaces. Chaque nom doit commencer par php85-. Active PHP 8.5.",
 	"environment.modules.PHP_APKS": "Paquets supplémentaires installés une seule fois pour toutes les versions de PHP, séparés par des espaces. Chaque nom doit commencer par php-. Nécessite PHP83, PHP84 ou PHP85 activé.",
+	"environment.network.CLEAR_CLIENT_HEADERS": "Supprime les en-têtes de transfert, d'adresse client et d'identité envoyés par les clients (X-Forwarded-Port, CF-Connecting-IP, Remote-User et d'autres) avant qu'ils n'atteignent les amonts et PHP ; false les laisse passer. X-Forwarded-For, X-Real-IP, X-Forwarded-Proto et X-Forwarded-Host portent toujours les valeurs de NPMpro.",
 	"environment.network.DISABLE_H3_QUIC": "Désactive HTTP/3 (QUIC). Forcé tant que le PROXY protocol est actif pour HTTPS.",
 	"environment.network.DISABLE_HTTP": "Désactive l'écoute HTTP.",
 	"environment.network.DISABLE_IPV6": "Désactive IPv6 pour nginx et l'interface web.",

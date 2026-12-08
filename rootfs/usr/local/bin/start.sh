@@ -180,6 +180,13 @@ fi
 if [ "$NGINX_QUIC_BPF" = "true" ]; then
   sed -i "s|quic_bpf.*|quic_bpf on;|g" /usr/local/nginx/conf/nginx.conf
 fi
+# CLEAR_CLIENT_HEADERS=false lets the client headers of client-headers.conf through (the forwarding headers nginx.conf
+# rewrites stay rewritten); true puts the include back, also in a container that was started with false before
+if [ "$CLEAR_CLIENT_HEADERS" = "false" ]; then
+  sed -i "s|#\?include client-headers.conf;|#include client-headers.conf;|g" /usr/local/nginx/conf/nginx.conf
+else
+  sed -i "s|#\?include client-headers.conf;|include client-headers.conf;|g" /usr/local/nginx/conf/nginx.conf
+fi
 
 if [ "$PUID" != "0" ]; then
     chown "$PUID:$PGID" /usr/local/nginx/conf/conf.d

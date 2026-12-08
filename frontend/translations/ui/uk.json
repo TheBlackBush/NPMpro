@@ -809,6 +809,7 @@
 	"environment.modules.PHP85": "Встановлює та запускає PHP 8.5 (PHP-FPM).",
 	"environment.modules.PHP85_APKS": "Додаткові пакети PHP 8.5 через пробіл. Кожна назва має починатися з php85-. Вмикає PHP 8.5.",
 	"environment.modules.PHP_APKS": "Додаткові пакети, що встановлюються один раз для всіх версій PHP, через пробіл. Кожна назва має починатися з php-. Потрібен увімкнений PHP83, PHP84 або PHP85.",
+	"environment.network.CLEAR_CLIENT_HEADERS": "Видаляє заголовки пересилання, адреси клієнта та ідентифікації, які надсилають клієнти (X-Forwarded-Port, CF-Connecting-IP, Remote-User та інші), перш ніж вони потраплять до апстримів і PHP; false пропускає їх. X-Forwarded-For, X-Real-IP, X-Forwarded-Proto і X-Forwarded-Host завжди містять значення NPMpro.",
 	"environment.network.DISABLE_H3_QUIC": "Вимикає HTTP/3 (QUIC). Примусово ввімкнена, поки для HTTPS увімкнено PROXY protocol.",
 	"environment.network.DISABLE_HTTP": "Вимикає HTTP-слухач.",
 	"environment.network.DISABLE_IPV6": "Вимикає IPv6 для nginx і вебінтерфейсу.",

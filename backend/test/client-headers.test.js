@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import process from "node:process";
 import { it } from "node:test";
 
 // nginx.conf rewrites the forwarding headers to NPMpro's values and includes client-headers.conf, which removes the
@@ -178,5 +182,62 @@ it("never clears NPMpro's rewritten headers or the ones apps read", () => {
 	for (const header of NEVER_CLEARED) {
 		const hit = clearedNames().find((pattern) => covers(pattern, header));
 		assert.equal(hit, undefined, `${header} is cleared by ${hit}`);
+	}
+});
+
+const COMMENTED_INCLUDE = /^ {2}#include client-headers\.conf;$/mu;
+const ACTIVE_INCLUDE = /^\s*include client-headers\.conf;$/mu;
+const DOUBLE_COMMENT = /##include/u;
+const CLEAR_DEFAULT = /^export CLEAR_CLIENT_HEADERS="\$\{CLEAR_CLIENT_HEADERS:-true\}"$/mu;
+const STARTUP_ENVS = /^NPMPRO_STARTUP_ENVS="(?<names>[^"]*)"$/mu;
+const BIN = new URL("../../rootfs/usr/local/bin/", import.meta.url);
+const START_SH = readFileSync(new URL("start.sh", BIN), "utf8");
+const ENVS_SH = readFileSync(new URL("envs.sh", BIN), "utf8");
+const NGINX_CONF_PATH = "/usr/local/nginx/conf/nginx.conf";
+
+// the lines from the one starting with `head` up to the next line that is `fi`
+const shBlock = (text, head) => {
+	const lines = text.split("\n");
+	const start = lines.findIndex((line) => line.startsWith(head));
+	if (start < 0) {
+		throw new Error(`no block starting with ${head}`);
+	}
+	const end = lines.findIndex((line, i) => i > start && line === "fi");
+	return lines.slice(start, end + 1).join("\n");
+};
+const runSh = (script, env) => spawnSync("sh", ["-c", script], { env: { ...process.env, ...env }, encoding: "utf8" });
+
+it("start.sh comments the include out with CLEAR_CLIENT_HEADERS=false and puts it back with true", () => {
+	const block = shBlock(START_SH, 'if [ "$CLEAR_CLIENT_HEADERS" = "false" ]; then');
+	const dir = mkdtempSync(path.join(tmpdir(), "client-headers-"));
+	const copy = path.join(dir, "nginx.conf");
+	writeFileSync(copy, NGINX_CONF);
+	const script = block.replaceAll(NGINX_CONF_PATH, copy);
+	assert.notEqual(script, block, "the block edits nginx.conf");
+	for (const run of [1, 2]) {
+		assert.equal(runSh(script, { CLEAR_CLIENT_HEADERS: "false" }).status, 0);
+		const off = readFileSync(copy, "utf8");
+		assert.match(off, COMMENTED_INCLUDE, `run ${run}`);
+		assert.doesNotMatch(off, ACTIVE_INCLUDE);
+		assert.doesNotMatch(off, DOUBLE_COMMENT);
+		// the rewrites stay on
+		assert.equal(off.split("more_set_input_headers").length - 1, 4);
+	}
+	assert.equal(runSh(script, { CLEAR_CLIENT_HEADERS: "true" }).status, 0);
+	assert.equal(readFileSync(copy, "utf8"), NGINX_CONF);
+});
+
+it("envs.sh defaults CLEAR_CLIENT_HEADERS to true, refuses other values and lists it as a startup variable", () => {
+	assert.match(ENVS_SH, CLEAR_DEFAULT);
+	const startup = STARTUP_ENVS.exec(ENVS_SH).groups.names.split(" ");
+	assert.ok(startup.includes("CLEAR_CLIENT_HEADERS"));
+	const check = shBlock(ENVS_SH, 'if ! echo "$CLEAR_CLIENT_HEADERS"').replace("sleep inf", "exit 3");
+	for (const value of ["true", "false"]) {
+		assert.equal(runSh(check, { CLEAR_CLIENT_HEADERS: value }).status, 0, value);
+	}
+	for (const value of ["yes", "TRUE", ""]) {
+		const refused = runSh(check, { CLEAR_CLIENT_HEADERS: value });
+		assert.equal(refused.status, 3, value);
+		assert.equal(refused.stdout.trim(), "CLEAR_CLIENT_HEADERS needs to be true or false.");
 	}
 });
