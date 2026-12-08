@@ -11,7 +11,7 @@ const ENTRY = /^(?<key>"[^"]*"|\S+)\s+(?<value>\S+);$/u;
 
 const entries = () => {
 	const start = NGINX_CONF.indexOf(MAP_HEAD);
-	assert.ok(start >= 0, "no $npmpro_https_redirect map in nginx.conf");
+	if (start < 0) throw new Error("no $npmpro_https_redirect map in nginx.conf");
 	const body = NGINX_CONF.slice(start + MAP_HEAD.length, NGINX_CONF.indexOf("}", start));
 	return body
 		.split("\n")
@@ -19,7 +19,7 @@ const entries = () => {
 		.filter((line) => line !== "" && !line.startsWith("#"))
 		.map((line) => {
 			const match = ENTRY.exec(line);
-			assert.ok(match, `map line: ${line}`);
+			if (!match) throw new Error(`map line: ${line}`);
 			return [match.groups.key.replace(/^"|"$/gu, ""), match.groups.value];
 		});
 };
