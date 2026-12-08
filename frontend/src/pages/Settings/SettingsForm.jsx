@@ -13,9 +13,9 @@ import { SettingsHeading } from "./SettingsHeading";
 export function SettingsForm({ titleId, error, isPending, children }) {
 	if (error || isPending) {
 		return (
-			<div className="space-y-4">
+			<div className="min-h-[50vh] space-y-4">
 				<SettingsHeading titleId={titleId} />
-				{error ? <ErrorAlert error={error} /> : <Loading noLogo />}
+				{error ? <ErrorAlert error={error} /> : <Loading noLogo delay={150} />}
 			</div>
 		);
 	}
