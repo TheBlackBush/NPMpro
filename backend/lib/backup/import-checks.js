@@ -9,6 +9,7 @@ import proxyHostSchema from "../../schema/components/proxy-host-object.json" wit
 import redirectionHostSchema from "../../schema/components/redirection-host-object.json" with { type: "json" };
 import streamSchema from "../../schema/components/stream-object.json" with { type: "json" };
 import serverSchema from "../../schema/components/upstream-server-object.json" with { type: "json" };
+import { STORED_PROPAGATION_SECONDS_MAX } from "../certificate-timeouts.js";
 import { normalizeDomainName } from "../dns-domain-name.js";
 import {
 	assertConfigFields,
@@ -44,8 +45,19 @@ const HOSTS = {
 	dead_hosts: { guard: "dead_host", schema: deadHostSchema, target: "forward_host" },
 	streams: { guard: "stream", schema: streamSchema, target: "forwarding_host" },
 };
+// a merged certificate row is a stored value: it keeps a propagation time up to the maximum older versions accepted
+const STORED_CERTIFICATE_SCHEMA = {
+	...certificateSchema,
+	properties: {
+		...certificateSchema.properties,
+		npmpro_propagation_seconds: {
+			...certificateSchema.properties.npmpro_propagation_seconds,
+			maximum: STORED_PROPAGATION_SECONDS_MAX,
+		},
+	},
+};
 const LINKED = {
-	certificates: certificateSchema,
+	certificates: STORED_CERTIFICATE_SCHEMA,
 	access_lists: accessListSchema,
 	dns_credentials: dnsCredentialSchema,
 	ddns: ddnsRecordSchema,
