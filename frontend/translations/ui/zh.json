@@ -809,6 +809,7 @@
 	"environment.modules.PHP85": "安装并启动 PHP 8.5 (PHP-FPM)。",
 	"environment.modules.PHP85_APKS": "要安装的额外 PHP 8.5 软件包，以空格分隔。每个名称必须以 php85- 开头。会开启 PHP 8.5。",
 	"environment.modules.PHP_APKS": "为所有 PHP 版本安装一次的额外软件包，以空格分隔。每个名称必须以 php- 开头。需要开启 PHP83、PHP84 或 PHP85。",
+	"environment.network.CLEAR_CLIENT_HEADERS": "在客户端发送的转发、客户端地址和身份标头（X-Forwarded-Port、CF-Connecting-IP、Remote-User 等）到达上游和 PHP 之前将其移除；false 则放行。X-Forwarded-For、X-Real-IP、X-Forwarded-Proto 和 X-Forwarded-Host 始终带有 NPMpro 的值。",
 	"environment.network.DISABLE_H3_QUIC": "关闭 HTTP/3 (QUIC)。当 HTTPS 开启 PROXY protocol 时强制关闭。",
 	"environment.network.DISABLE_HTTP": "关闭 HTTP 监听。",
 	"environment.network.DISABLE_IPV6": "为 nginx 和 Web 界面关闭 IPv6。",

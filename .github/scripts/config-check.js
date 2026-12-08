@@ -1,13 +1,18 @@
 // Part of the image smoke test (.github/workflows/docker.yml): creates one host of each type through the API of a
 // running NPMpro, and fails unless nginx accepted each of them. A host with a broken directive must come back offline,
 // which proves the check can see a failure.
+// It also checks the request headers an upstream gets (an echo server started here, on 127.0.0.1: the container runs
+// with the host's network), what a CrowdSec AppSec stand-in gets, and that the ACME HTTP-01 challenge is not
+// redirected on Force HTTPS hosts.
 // Usage: CHECK_PASSWORD=... node .github/scripts/config-check.js <base URL>
 // The instance must already be set up (the CSP check does that). Needs openssl.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
+import { createServer, request as plainRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fetchRetry } from "./fetch-retry.js";
 
 const [base = "https://127.0.0.1:81"] = process.argv.slice(2);
@@ -210,7 +215,7 @@ const hosts = [
 		`proxy with auth request ${value}`,
 		{ ...plainProxy(`auth-${value}`), npmpro_auth_request: value, npmpro_auth_request_upstream: authUpstream },
 	]),
-	...["tinyauth", "authentik", "authentik-send-basic-auth"].map((value) => [
+	...["tinyauth", "oauth2proxy", "voidauth", "authelia", "authentik", "authentik-send-basic-auth"].map((value) => [
 		"proxy-hosts",
 		`gRPC proxy with auth request ${value} on the host and a location`,
 		{
@@ -586,6 +591,248 @@ try {
 } finally {
 	await must("PUT", "/settings/runtime/network", { trusted_ips: savedTrustedIps });
 }
+
+// Headers from clients (nginx.conf, client-headers.conf): proxy hosts to an echo server on this machine show what an
+// upstream gets. The client's headers of each group are removed, X-authentik-CSRF and CF-IPCountry pass, and the
+// forwarding headers carry NPMpro's values. X-Forwarded-For is never sent: loopback is a real IP source
+// (set_real_ip_from 127.0.0.0/8), so nginx would take it as the client address.
+const authChecks = [];
+const appsecRequests = [];
+const echo = createServer((req, res) => {
+	// a LAPI stand-in for the bouncer during the AppSec check below: no decision for anyone
+	if (req.url.startsWith("/v1/")) {
+		res.writeHead(200, { "content-type": "application/json" });
+		res.end(req.url.startsWith("/v1/decisions") ? "null" : "{}");
+		return;
+	}
+	// an AppSec stand-in: keeps what the bouncer sends and allows it
+	if (req.url.startsWith("/appsec")) {
+		appsecRequests.push(req.headers);
+		res.writeHead(200);
+		res.end();
+		return;
+	}
+	// the Authelia check of an Authelia host (location /internal/authelia/authz): allows and names the user
+	if (req.url.startsWith("/api/authz/auth-request")) {
+		authChecks.push(req.headers);
+		res.writeHead(200, { "remote-user": "provider-user", "remote-groups": "provider-group" });
+		res.end();
+		return;
+	}
+	res.writeHead(200, { "content-type": "application/json" });
+	res.end(JSON.stringify(req.headers));
+});
+await new Promise((resolve, reject) => {
+	echo.once("error", reject);
+	echo.listen(0, "127.0.0.1", resolve);
+});
+const echoPort = echo.address().port;
+
+// a plain http request to nginx's HTTP port on this machine, with the Host header of a host
+function plainGet(host, path, headers = {}) {
+	return new Promise((resolve, reject) => {
+		const req = plainRequest(
+			{ host: "127.0.0.1", port: 80, path, method: "GET", headers: { ...headers, host }, timeout: 10_000 },
+			(res) => {
+				let text = "";
+				res.setEncoding("utf8");
+				res.on("data", (chunk) => {
+					text += chunk;
+				});
+				res.on("end", () => resolve({ status: res.statusCode, location: res.headers.location, text }));
+			},
+		);
+		req.on("timeout", () => req.destroy(new Error(`GET http://${host}${path} timed out`)));
+		req.on("error", reject);
+		req.end();
+	});
+}
+// a host saved a moment ago may still meet a worker of the old configuration: retry until it answers 200 (10 s)
+async function echoed(host, headers) {
+	let done = await plainGet(host, "/", headers);
+	for (let attempt = 1; attempt < 20 && done.status !== 200; attempt += 1) {
+		await sleep(500);
+		done = await plainGet(host, "/", headers);
+	}
+	if (done.status !== 200) {
+		throw new Error(`GET http://${host}/ through the echo upstream: ${done.status} ${done.text.slice(0, 200)}`);
+	}
+	return JSON.parse(done.text);
+}
+
+// one or more headers of each group of client-headers.conf
+const SPOOFED = {
+	forwarded: "for=198.51.100.7;proto=https",
+	"x-forwarded-port": "8443",
+	"x-forwarded-prefix": "/spoofed",
+	"x-forwarded-server": "spoofed.example.org",
+	proxy: "http://198.51.100.7:3128",
+	"x-original-url": "https://spoofed.example.org/admin",
+	"cf-connecting-ip": "198.51.100.7",
+	"x-client-ip": "198.51.100.7",
+	"true-client-ip": "198.51.100.7",
+	"remote-user": "spoofed-user",
+	"x-auth-request-user": "spoofed-user",
+	"x-user": "spoofed-user",
+	"x-access-token": "spoofed-token",
+	"x-anubis-status": "PASS",
+	"gap-auth": "spoofed-user",
+	"x-authentik-username": "spoofed-user",
+	"x-authentik-meta-app": "spoofed",
+};
+const PASSING = { "x-authentik-csrf": "csrf-from-client", "cf-ipcountry": "GB" };
+const ECHO_HOST = "headers.check.example.com";
+const AUTH_HOST = "authz.check.example.com";
+
+const echoHosts = [];
+const { trusted_ips: savedEchoTrustedIps } = await must("GET", "/settings/runtime/network");
+try {
+	for (const body of [
+		{ domain_names: [ECHO_HOST], forward_scheme: "http", forward_host: "127.0.0.1", forward_port: echoPort },
+		{
+			domain_names: [AUTH_HOST],
+			forward_scheme: "http",
+			forward_host: "127.0.0.1",
+			forward_port: echoPort,
+			npmpro_auth_request: "authelia",
+			npmpro_auth_request_upstream: `http://127.0.0.1:${echoPort}`,
+		},
+	]) {
+		const made = await must("POST", "/nginx/proxy-hosts", body);
+		echoHosts.push(made.id);
+		const state = await stateOf("proxy-hosts", made.id);
+		if (state.npmpro_nginx_online !== true) {
+			failures.push(`echo host ${body.domain_names[0]}: ${state.npmpro_nginx_err}`);
+		}
+	}
+
+	const seen = await echoed(ECHO_HOST, {
+		...SPOOFED,
+		...PASSING,
+		"x-forwarded-proto": "https",
+		"x-forwarded-host": "spoofed.example.org",
+		"x-real-ip": "198.51.100.7",
+	});
+	for (const name of Object.keys(SPOOFED)) {
+		if (Object.hasOwn(seen, name)) failures.push(`client header ${name} reached the upstream: ${seen[name]}`);
+	}
+	for (const [name, value] of Object.entries(PASSING)) {
+		if (seen[name] !== value) failures.push(`client header ${name} did not reach the upstream: ${seen[name]}`);
+	}
+	const own = {
+		"x-forwarded-proto": "http",
+		"x-forwarded-host": ECHO_HOST,
+		"x-real-ip": "127.0.0.1",
+		"x-forwarded-for": "127.0.0.1",
+	};
+	for (const [name, value] of Object.entries(own)) {
+		if (seen[name] !== value) failures.push(`${name} at the upstream is ${seen[name]}, not NPMpro's ${value}`);
+	}
+	console.log("checked: client headers at the upstream");
+
+	// forward authentication: the provider's user replaces the client's, and the check gets NPMpro's X-Original-URL
+	// and no client Remote-User
+	authChecks.length = 0;
+	const behind = await echoed(AUTH_HOST, {
+		"remote-user": "spoofed-user",
+		"x-original-url": "https://spoofed.example.org/",
+	});
+	if (behind["remote-user"] !== "provider-user") {
+		failures.push(`Remote-User behind Authelia is ${behind["remote-user"]}, not the provider's`);
+	}
+	const check = authChecks[0];
+	if (!check) failures.push("the Authelia check never reached the echo server");
+	else {
+		if (check["x-original-url"] !== `http://${AUTH_HOST}/`) {
+			failures.push(`X-Original-URL of the Authelia check is ${check["x-original-url"]}, not NPMpro's`);
+		}
+		if (Object.hasOwn(check, "remote-user")) failures.push("the client's Remote-User reached the Authelia check");
+	}
+	console.log("checked: forward authentication headers");
+
+	// a trusted proxy keeps its X-Forwarded-Proto (http or https only); the saved list is put back afterwards
+	await must("PUT", "/settings/runtime/network", { trusted_ips: ["127.0.0.1"] });
+	let proto = "";
+	for (let attempt = 0; attempt < 20 && proto !== "https"; attempt += 1) {
+		if (attempt > 0) await sleep(500);
+		proto = (await echoed(ECHO_HOST, { "x-forwarded-proto": "https" }))["x-forwarded-proto"];
+	}
+	if (proto !== "https") failures.push(`X-Forwarded-Proto https from a trusted proxy reached the upstream as ${proto}`);
+	const odd = (await echoed(ECHO_HOST, { "x-forwarded-proto": "ftp" }))["x-forwarded-proto"];
+	if (odd !== "http") {
+		failures.push(`X-Forwarded-Proto ftp from a trusted proxy reached the upstream as ${odd}, not http`);
+	}
+	console.log("checked: X-Forwarded-Proto from a trusted proxy");
+
+	// CrowdSec AppSec sees the client's own headers (patches/lua-cs-bouncer-appsec-client-headers.patch): the bouncer
+	// on with this echo server as LAPI (no decisions) and AppSec (allows); the admin UI is left out of the bouncer so
+	// this script's own API calls never meet it, and the settings are put back afterwards
+	const savedCrowdsec = await must("GET", "/settings/crowdsec");
+	try {
+		await must("PUT", "/settings/crowdsec", {
+			enabled: true,
+			api_url: `http://127.0.0.1:${echoPort}`,
+			api_key: "config-check-bouncer-key",
+			appsec_url: `http://127.0.0.1:${echoPort}/appsec`,
+			appsec_failure_action: "passthrough",
+			admin_ui: "out",
+		});
+		const payload = "' OR 1=1 --";
+		const sent = { "x-client-ip": payload, "remote-user": payload, "x-forwarded-host": "spoofed.example.org" };
+		appsecRequests.length = 0;
+		let upstream = {};
+		let atAppsec;
+		for (let attempt = 0; attempt < 20 && !atAppsec; attempt += 1) {
+			if (attempt > 0) await sleep(500);
+			upstream = await echoed(ECHO_HOST, sent);
+			atAppsec = appsecRequests.find((headers) => headers["x-crowdsec-appsec-host"] === ECHO_HOST);
+		}
+		if (atAppsec) {
+			for (const [name, value] of Object.entries(sent)) {
+				if (atAppsec[name] !== value) failures.push(`the AppSec got ${name} as ${atAppsec[name]}, not the client's`);
+			}
+			if (!atAppsec["x-crowdsec-appsec-ip"]) failures.push("the AppSec request has no x-crowdsec-appsec-ip");
+		} else failures.push("with the bouncer on, the AppSec stand-in never got a request for the echo host");
+		for (const name of ["x-client-ip", "remote-user"]) {
+			if (Object.hasOwn(upstream, name)) failures.push(`with the bouncer on, ${name} reached the upstream`);
+		}
+		if (upstream["x-forwarded-host"] !== ECHO_HOST) {
+			failures.push(`with the bouncer on, X-Forwarded-Host at the upstream is ${upstream["x-forwarded-host"]}`);
+		}
+		console.log("checked: the AppSec sees the client's headers, the upstream does not");
+	} finally {
+		await must("PUT", "/settings/crowdsec", {
+			enabled: savedCrowdsec.enabled,
+			api_url: savedCrowdsec.api_url,
+			appsec_url: savedCrowdsec.appsec_url,
+			appsec_failure_action: savedCrowdsec.appsec_failure_action,
+			admin_ui: savedCrowdsec.admin_ui,
+			force: true,
+		});
+	}
+} finally {
+	await must("PUT", "/settings/runtime/network", { trusted_ips: savedEchoTrustedIps });
+	for (const id of echoHosts) await must("DELETE", `/nginx/proxy-hosts/${id}`);
+	echo.closeAllConnections();
+	echo.close();
+}
+
+// HTTP-01 ($npmpro_https_redirect): on a Force HTTPS host the challenge path is answered on plain http, also with
+// required mTLS; every other path, a normalised /../ included, is still redirected. No token is placed (the runner
+// user cannot write the container's /data/public/acme-challenge), so a missing token answers 404.
+for (const host of ["mtls.check.example.com", "redirect.check.example.com", "dead.check.example.com"]) {
+	const challenge = await plainGet(host, "/.well-known/acme-challenge/config-check-missing");
+	if (challenge.status !== 404) {
+		failures.push(`HTTP-01 on ${host}: ${challenge.status} ${challenge.location ?? ""}, not 404 on plain http`);
+	}
+	for (const path of ["/", "/.well-known/acme-challenge/../config-check"]) {
+		const other = await plainGet(host, path);
+		if (other.status !== 301 || !other.location?.startsWith(`https://${host}/`)) {
+			failures.push(`GET http://${host}${path}: ${other.status} ${other.location ?? ""}, not a 301 to https`);
+		}
+	}
+}
+console.log("checked: HTTP-01 on Force HTTPS hosts");
 
 const broken = await must("POST", "/nginx/proxy-hosts", {
 	domain_names: ["broken.check.example.com"],

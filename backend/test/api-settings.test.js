@@ -18,6 +18,10 @@ const stored = async () => {
 	const row = await api.db("setting").where({ id: "default-site" }).first();
 	return { value: row.value, meta: typeof row.meta === "string" ? JSON.parse(row.meta) : row.meta };
 };
+const FORCE_HTTPS_REDIRECT =
+	/if \(\$npmpro_https_redirect\) \{\s+return 301 https:\/\/\$host\$is_request_port\$request_port\$request_uri;/u;
+const PROTO_ONLY_REDIRECT = /\$npmpro_forwarded_proto = "http"/u;
+const BUILT_IN_ACME = /location \/\.well-known\/acme-challenge\/ \{\s+root \/data\/public\/acme-challenge;/u;
 const location = (config) => config.match(/server_name _;[\s\S]*$/u)[0];
 const save = (body) => admin.put(SITE, body);
 
@@ -145,6 +149,13 @@ it("writes the default config and reloads nginx for each fixed answer, and audit
 		["updated", "updated", "updated"],
 	);
 	assert.equal(JSON.parse(audit[0].meta).value, "404");
+});
+
+it("redirects plain http of the default site to https except the ACME challenge", async () => {
+	const config = location(await api.read(DEFAULT_CONF));
+	assert.match(config, FORCE_HTTPS_REDIRECT);
+	assert.doesNotMatch(config, PROTO_ONLY_REDIRECT);
+	assert.match(config, BUILT_IN_ACME);
 });
 
 it("redirects to the URL in the redirect mode, and writes the page and status in the html mode", async () => {
