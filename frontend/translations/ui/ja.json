@@ -2564,6 +2564,7 @@
 	"settings.logs.files.description": "/data/nginx/logs にある nginx のログファイルと、保持するローテーション数。",
 	"settings.logs.format": "ログ形式",
 	"settings.logs.format.classic": "クラシック",
+	"settings.logs.format.crowdsec-json": "CrowdSec を使う場合、CrowdSec が NPMpro コレクション（type: npmpro）でログを読むようになったら JSON を使用してください。古い ZoeyVid/npmplus パーサーは Classic しか読めません。",
 	"settings.logs.format.goaccess-restart": "GoAccess は起動時の形式を読み取ります。変更後はコンテナーを再起動してください。",
 	"settings.logs.format.hint": "アクセスログとストリームログの形式です。保存時に nginx のリロードとともに適用されます。",
 	"settings.logs.format.info": "クラシック：スペース区切りのフィールドを 1 行にした形式で、NPMpro 向けのすべての CrowdSec パーサーが読み取れます。JSON：1 行に 1 つの JSON オブジェクトで、引用符やスペースに強い形式です。TheBlackBush/npmpro-logs パーサーが必要です。",
