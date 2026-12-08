@@ -102,45 +102,47 @@ const withAcmeTarget = (certificate, access, fn) => {
 	});
 };
 
-/** Revokes by the account first, then with the certificate's own key (fact 12); both best effort */
+/**
+ * Revokes by the account first, then with the certificate's own key (fact 12); both best effort. Only fixed lines are
+ * logged: certbot's own output stays out of the log (it can hold request details).
+ */
 const revokeBestEffort = async ({ server, account, certName, certPath, keyPath, reason }) => {
 	const at = server ? ["--server", server] : [];
 	const tail = ["--reason", reason, "--no-delete-after-revoke"];
+	const shown = certName ?? certPath;
 	try {
 		const target = certName ? ["--cert-name", certName] : ["--cert-path", certPath];
-		logger.info(
-			await runCertbot([
-				"--config",
-				CERTBOT_INI,
-				"revoke",
-				...at,
-				...(account ? ["--account", account] : []),
-				...target,
-				...tail,
-			]),
-		);
+		await runCertbot([
+			"--config",
+			CERTBOT_INI,
+			"revoke",
+			...at,
+			...(account ? ["--account", account] : []),
+			...target,
+			...tail,
+		]);
+		logger.info(`Certificate ${shown} was revoked`);
 		return;
-	} catch (err) {
-		logger.warn(`Revoking through the ACME account failed, trying the certificate's key: ${err.message}`);
+	} catch {
+		logger.warn(`Revoking certificate ${shown} through the ACME account failed, trying the certificate's key`);
 	}
 	// without a known CA the fallback would go to certbot's default one
 	if (!server) return;
 	try {
-		logger.info(
-			await runCertbot([
-				"--config",
-				CERTBOT_INI,
-				"revoke",
-				...at,
-				"--cert-path",
-				certPath,
-				"--key-path",
-				keyPath,
-				...tail,
-			]),
-		);
-	} catch (err) {
-		logger.warn(`Could not revoke the certificate: ${err.message}`);
+		await runCertbot([
+			"--config",
+			CERTBOT_INI,
+			"revoke",
+			...at,
+			"--cert-path",
+			certPath,
+			"--key-path",
+			keyPath,
+			...tail,
+		]);
+		logger.info(`Certificate ${shown} was revoked`);
+	} catch {
+		logger.warn(`Could not revoke certificate ${shown}`);
 	}
 };
 
@@ -320,17 +322,11 @@ const certificateAcme = {
 			reason: "unspecified",
 		});
 
+		// certbot's own output stays out of the log (it can hold request details)
 		try {
-			const result = await runCertbot([
-				"--config",
-				CERTBOT_INI,
-				"delete",
-				"--cert-name",
-				`npm-${certificate.id}`,
-			]);
-			logger.info(result);
+			await runCertbot(["--config", CERTBOT_INI, "delete", "--cert-name", `npm-${certificate.id}`]);
+			logger.info(`Certbot deleted lineage npm-${certificate.id}`);
 		} catch {
-			// certbot's own output stays out of the log (it can hold request details)
 			try {
 				const removed = await removeLineage(certificate.id);
 				logger.warn(
