@@ -23,14 +23,14 @@ function BackupFailedTile({ schedules }) {
 						<CalendarXIcon className="size-5" aria-hidden="true" />
 					</span>
 					<div className="flex min-w-0 flex-1 flex-col">
-						<span className="font-medium text-destructive">
+						<span className="font-medium wrap-anywhere text-destructive">
 							{schedules.length === 1 ? (
 								<T id="dashboard.schedule-failed" data={{ name: schedules[0].name }} />
 							) : (
 								<T id="dashboard.schedules-failed" data={{ count: schedules.length }} />
 							)}
 						</span>
-						<span className="text-muted-foreground text-sm">
+						<span className="line-clamp-2 text-muted-foreground text-sm wrap-anywhere">
 							{schedules.length === 1 ? (
 								<T id="dashboard.schedule-failed.hint" />
 							) : (
