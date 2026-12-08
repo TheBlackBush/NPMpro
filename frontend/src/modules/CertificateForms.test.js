@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { it } from "node:test";
 import { createIntl } from "react-intl";
 import en from "../../translations/ui/en.json" with { type: "json" };
@@ -10,6 +11,7 @@ import {
 	dnsCertificateValidate,
 	dnsCredentialValidate,
 	httpCertificateValidate,
+	MAX_PROPAGATION_SECONDS,
 	reachabilityMessage,
 } from "./CertificateForms.js";
 import { createValidations } from "./ValidationRules.js";
@@ -215,4 +217,11 @@ it("edited ACME certificate: wildcards only with the DNS challenge", () => {
 	assert.deepEqual(acmeDomainsValidate(rules, { dnsChallenge: true })({ domainNames: [] }), {
 		domainNames: "This is required",
 	});
+});
+
+it("the propagation time maximum is the backend schema maximum", () => {
+	const schema = JSON.parse(
+		readFileSync(new URL("../../../backend/schema/components/certificate-object.json", import.meta.url), "utf8"),
+	);
+	assert.equal(schema.properties.npmpro_propagation_seconds.maximum, MAX_PROPAGATION_SECONDS);
 });
