@@ -1,6 +1,5 @@
 import {
 	ArrowLeftRightIcon,
-	CalendarXIcon,
 	Disc3Icon,
 	HistoryIcon,
 	LockIcon,
@@ -27,6 +26,7 @@ import {
 	STREAMS,
 	VIEW,
 } from "src/modules/Permissions";
+import { BackupFailedTile } from "./BackupFailedTile";
 import { DashboardTile } from "./DashboardTile";
 import { MonitoringRow } from "./MonitoringRow";
 
@@ -58,12 +58,10 @@ const Dashboard = () => {
 		<div>
 			<PageHeader title={<T id="dashboard" />} />
 			<div className="@container flex flex-col gap-4">
-				{/* only while monitoring has anything to show, so the summary is not fetched otherwise */}
-				{user?.monitoring ? (
-					<HasPermission section={ADMIN} permission={VIEW} hideError>
-						<MonitoringRow />
-					</HasPermission>
-				) : null}
+				{/* always for administrators: a feature that is off shows a placeholder card with the way to turn it on */}
+				<HasPermission section={ADMIN} permission={VIEW} hideError>
+					<MonitoringRow />
+				</HasPermission>
 				<div className="grid gap-4 @lg:grid-cols-2 @4xl:grid-cols-4">
 					<HasPermission section={PROXY_HOSTS} permission={VIEW} hideError>
 						<DashboardTile to="/nginx/proxy" icon={ZapIcon} section="proxyHosts">
@@ -138,15 +136,7 @@ const Dashboard = () => {
 					</HasPermission>
 					{failedSchedules.length > 0 ? (
 						<HasPermission section={ADMIN} permission={VIEW} hideError>
-							<DashboardTile to="/settings/backup" icon={CalendarXIcon}>
-								<StatusBadge tone="destructive" dot={false} className={wrap}>
-									{failedSchedules.length === 1 ? (
-										<T id="dashboard.schedule-failed" data={{ name: failedSchedules[0].name }} />
-									) : (
-										<T id="dashboard.schedules-failed" data={{ count: failedSchedules.length }} />
-									)}
-								</StatusBadge>
-							</DashboardTile>
+							<BackupFailedTile schedules={failedSchedules} />
 						</HasPermission>
 					) : null}
 				</div>
