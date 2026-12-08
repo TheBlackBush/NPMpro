@@ -94,6 +94,7 @@ below as its release notes.
 - **Monitoring:** a live log stream of the nginx access, error, stream and TLS logs for administrators (Server-Sent Events), filtered and redacted on the server, with a Live log history setting (`LIVE_LOG_HISTORY`).
 - **Monitoring:** a Live log tab on the Monitoring page: follow the access, error, stream and TLS logs with filters for host, status and text, a detail row per line, Pause and a 2000 line view, and the backend log.
 - **Settings:** a card says when an environment variable hides a saved value, and the start-up log names them.
+- **Database:** an older develop image database is converted at the first start (sessions end once, buffering modes map to on or off, dates back to the container time zone).
 
 ### Changed
 
@@ -127,6 +128,7 @@ below as its release notes.
 - **DNS credentials:** Test and Load domains in the credential window, also for a new credential (nothing is stored before Save); Add domains on the Domains tab opens the chosen credential's window.
 - **Hosts:** the DNS state and the Create record choice of each name are on their own DNS tab, with a one-line summary on Details.
 - **Hosts:** a host's DNS check result is kept when a save keeps its names and DNS records; the DNS tab shows addresses under the state.
+- **Database:** a database with migrations this version does not know stops the start with a message naming them, before any change.
 
 ### Removed
 
@@ -135,7 +137,11 @@ below as its release notes.
 
 ### Fixed
 
+- **Landing pages:** on an install running as root (no `PUID`), every start closed the landing page, ACME challenge,
+  avatar and access list folders to nginx's workers (mode 750 without the workers' group), so a 404 host showed
+  nginx's own error page instead of the landing page. The folders are repaired at the next start.
 - **Database:** data of nginx-proxy-manager 2.17.0 and newer starts NPMpro; it stopped at start with "migration directory is corrupt".
+- **Forward authentication:** tinyauth and authentik pass their user and Authorization headers to gRPC upstreams, and a client can no longer send those headers itself to a gRPC upstream behind them.
 
 ### Security
 

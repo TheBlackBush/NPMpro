@@ -6,6 +6,8 @@ Notes for installs that update to a newer NPMpro, and the variables that are not
 
 For installs that update to this version:
 
+- **Older develop image databases:** converted at the first start; everyone signs in again, and proxy buffering modes without a counterpart become on or off. See [Upgrading from NPMplus](Upgrading-from-NPMplus#data-of-an-older-develop-image-database).
+- **Unknown migrations:** a database that lists migrations this version does not have (from a newer version) now stops the start with a message that names them, before anything changes.
 - **caddy redirect container:** the optional caddy container (`npmpro-caddy`, built from the `caddy` folder, for
   `DISABLE_HTTP=true` setups) is no longer in the repository, so its build URL stops working. A running one keeps
   working; to drop it, set `DISABLE_HTTP=false` and turn on Force HTTPS on each host.
@@ -14,6 +16,7 @@ For installs that update to this version:
 - **PostgreSQL:** a database move needs PostgreSQL 15 or newer and refuses 13 and 14 (both out of upstream support); NPMpro is tested with 19. An instance already running on 13 or 14 through `DB_POSTGRES_*` still starts; move it to a newer server, see [Database](Database#moving-postgresql-to-a-new-major-version).
 - **Instance key:** the instance key `/data/npmpro/dns-credentials.key` is renamed to `secret.key` at the first start; a copy of /data with the old name still works. Start-up now refuses a key that cannot open the saved secrets instead of creating a new one: see [Troubleshooting](Troubleshooting#the-instance-key-is-refused). Optional: move the key to `SECRET_KEY_FILE`.
 - **API tokens:** tokens can no longer save Settings, CrowdSec or Settings, GeoIP, run the CrowdSec connection test, change the ACME server, the Dynamic DNS IP services and resolver or the nginx resolver addresses, create or export a backup with secrets or set a backup schedule passphrase (backups without secrets stay open), or restore or merge the CrowdSec and Monitoring parts of a backup: use a signed-in session. Token reads of settings and of the audit log return null for email addresses, names and account ids (listed in token_hidden). The Database page and API no longer show the database user.
+- **Forward authentication and gRPC:** host configs are rewritten once at the first start (template version 32). A gRPC host or location with tinyauth or authentik now passes the user headers (Remote-* or X-authentik-*) and, where the provider sends one, the Authorization header to the upstream, as HTTP hosts always did. A client can no longer send those headers itself to such a gRPC upstream.
 - **Connection limit for streams:** stream configs are rewritten once at the first start (template version 31). Every stream starts with the limit off.
 - **Rate limiting per host:** host configs are rewritten once at the first start (template version 30). Every host starts with the limit off.
 - **Country rules (access lists):** host configs are rewritten once at the first start (template version 29).
@@ -77,7 +80,7 @@ For installs that update to this version:
 
 ## Database copy before upgrades
 
-On SQLite, before database migrations run, the database is copied to `/data/backups/database` (the newest 5 are kept; a copy holds the secrets the database held at that time, so treat the folder like the database). To go back to the previous image, stop the container, replace `/data/npmpro/database.sqlite` with the backup (remove `database.sqlite-wal` and `database.sqlite-shm` next to it) and start the previous image.
+On SQLite, before database migrations run, the database is copied to `/data/backups/database` (the newest 5 are kept, plus the one copy taken before the conversion of an older develop image database, named `develop-conversion-...`, which is never removed automatically; a copy holds the secrets the database held at that time, so treat the folder like the database). To go back to the previous image, stop the container, replace `/data/npmpro/database.sqlite` with the backup (remove `database.sqlite-wal` and `database.sqlite-shm` next to it) and start the previous image.
 
 ## Removed variables
 
