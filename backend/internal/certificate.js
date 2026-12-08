@@ -8,6 +8,7 @@ import { LETSENCRYPT_STAGING_SERVER, sameServer } from "../lib/acme-server.js";
 import { assertProviderForNew, runCertbot } from "../lib/certbot.js";
 import { CERTBOT_INI } from "../lib/certbot-ini.js";
 import { cleanCertbotMessage } from "../lib/certbot-message.js";
+import { moveOrphanLineages } from "../lib/certbot-orphans.js";
 import { assertCertificateUse, customCertPath, liveCertPath, mtlsCertFile } from "../lib/certificate-files.js";
 import { maintenance } from "../lib/database/maintenance.js";
 import errs from "../lib/error.js";
@@ -111,6 +112,16 @@ const followRenewalConf = async (id, target) => {
  */
 const renewDue = () =>
 	withRenewalLocks(async () => {
+		try {
+			await moveOrphanLineages({
+				knownIds: async () => (await certificateModel.query().select("id")).map((row) => row.id),
+				paused: () => renewalTimer.paused(),
+				log: logger,
+				now: () => new Date(),
+			});
+		} catch (err) {
+			logger.warn(`Orphan certbot lineages not checked: ${err.message}`);
+		}
 		try {
 			const result = await runCertbot(["--config", CERTBOT_INI, "renew", "--quiet"]);
 			if (result) logger.info(`Renew Result: ${result}`);
