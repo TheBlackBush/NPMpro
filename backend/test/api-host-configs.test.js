@@ -953,6 +953,23 @@ const GRPC_HEADERS = {
 		"grpc_set_header X-authentik-name $authentik_name;",
 		"grpc_set_header X-authentik-uid $authentik_uid;",
 	],
+	oauth2proxy: [
+		"grpc_set_header X-User $user;",
+		"grpc_set_header X-Email $email;",
+		"grpc_set_header X-Access-Token $token;",
+	],
+	voidauth: [
+		"grpc_set_header Remote-User $user;",
+		"grpc_set_header Remote-Groups $groups;",
+		"grpc_set_header Remote-Name $name;",
+		"grpc_set_header Remote-Email $email;",
+	],
+	authelia: [
+		"grpc_set_header Remote-User $user;",
+		"grpc_set_header Remote-Groups $groups;",
+		"grpc_set_header Remote-Email $email;",
+		"grpc_set_header Remote-Name $name;",
+	],
 };
 GRPC_HEADERS["authentik-send-basic-auth"] = [
 	...GRPC_HEADERS.authentik,
@@ -1012,29 +1029,27 @@ it("forward auth authentik without basic auth sends no Authorization header to g
 	assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_AUTHORIZATION);
 });
 
-for (const value of ["anubis", "oauth2proxy", "voidauth", "authelia"]) {
-	it(`forward auth ${value} on a gRPC host and location writes no grpc_set_header identity or Authorization line`, async () => {
-		const upstream = "http://auth.internal:9091";
-		const host = await make({
-			forward_scheme: "grpc",
-			npmpro_auth_request: value,
-			npmpro_auth_request_upstream: upstream,
-			locations: [
-				{
-					path: "/rpc",
-					forward_scheme: "grpc",
-					forward_host: "10.9.7.1",
-					forward_port: 50052,
-					npmpro_auth_request: value,
-					npmpro_auth_request_upstream: upstream,
-				},
-			],
-		});
-		const config = await configOf(host);
-		assert.doesNotMatch(block(config, "location / {"), NO_GRPC_IDENTITY);
-		assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_IDENTITY);
+it("forward auth anubis on a gRPC host and location writes no grpc_set_header identity or Authorization line", async () => {
+	const upstream = "http://auth.internal:9091";
+	const host = await make({
+		forward_scheme: "grpc",
+		npmpro_auth_request: "anubis",
+		npmpro_auth_request_upstream: upstream,
+		locations: [
+			{
+				path: "/rpc",
+				forward_scheme: "grpc",
+				forward_host: "10.9.7.1",
+				forward_port: 50052,
+				npmpro_auth_request: "anubis",
+				npmpro_auth_request_upstream: upstream,
+			},
+		],
 	});
-}
+	const config = await configOf(host);
+	assert.doesNotMatch(block(config, "location / {"), NO_GRPC_IDENTITY);
+	assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_IDENTITY);
+});
 
 it("the template version is 33", async () => {
 	const envs = await readFile(path.join(import.meta.dirname, "../../rootfs/usr/local/bin/envs.sh"), "utf8");
