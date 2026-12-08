@@ -58,7 +58,7 @@ function Layout({ children }) {
 			>
 				<AppSidebar />
 				{/* Not SidebarInset: it renders a main element, and the page already has one */}
-				<div className="relative flex min-h-dvh w-full min-w-0 flex-1 flex-col bg-background text-foreground">
+				<div className="relative flex min-h-dvh w-full min-w-0 flex-1 flex-col bg-canvas text-foreground">
 					<header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 sm:px-5">
 						<TapTooltip content={intl.formatMessage({ id: "aria.toggle-navigation" })} tap={false}>
 							<SidebarTrigger aria-label={intl.formatMessage({ id: "aria.toggle-navigation" })} />
@@ -74,7 +74,7 @@ function Layout({ children }) {
 		);
 	}
 	return (
-		<div className="flex min-h-dvh flex-col bg-background text-foreground">
+		<div className="flex min-h-dvh flex-col bg-canvas text-foreground">
 			<TopBar />
 			{page}
 		</div>
