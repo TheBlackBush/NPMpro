@@ -25,7 +25,8 @@ const recorder = () => {
 	const lines = [];
 	return { lines, log: { warn: (line) => lines.push(line), info: (line) => lines.push(line) } };
 };
-const run = (options) => moveOrphanLineages({ knownIds: async () => [1], paused: () => false, now, ...options });
+const run = (options) =>
+	moveOrphanLineages({ knownIds: () => Promise.resolve([1]), paused: () => false, now, ...options });
 
 beforeEach(async () => {
 	const { rm } = await import("node:fs/promises");
@@ -43,7 +44,7 @@ it("moves a conf without a row to renewal-orphans, logs once, and a second run i
 	assert.equal(await exists(path.join(RENEWAL, "npm-2.conf")), false);
 	assert.equal(await exists(path.join(RENEWAL, "npm-1.conf")), true);
 	assert.equal(await exists(path.join(ORPHANS, "npm-2.conf")), true);
-	assert.equal((await stat(ORPHANS)).mode & 0o777, 0o700);
+	assert.equal(((await stat(ORPHANS)).mode % 0o1000).toString(8), "700");
 	assert.deepEqual(lines, [MOVED_LINE]);
 	lines.length = 0;
 	const second = await run({ log });
@@ -54,7 +55,7 @@ it("moves a conf without a row to renewal-orphans, logs once, and a second run i
 it("moves nothing and warns once when no certificate rows were read while confs exist", async () => {
 	await writeConf(2);
 	const { lines, log } = recorder();
-	const result = await run({ log, knownIds: async () => [] });
+	const result = await run({ log, knownIds: () => Promise.resolve([]) });
 	assert.deepEqual(result.moved, []);
 	assert.ok(result.aborted);
 	assert.equal(await exists(path.join(RENEWAL, "npm-2.conf")), true);
@@ -68,9 +69,7 @@ it("moves nothing and warns once when the certificate rows cannot be read", asyn
 	const { lines, log } = recorder();
 	const result = await run({
 		log,
-		knownIds: async () => {
-			throw new Error("db down");
-		},
+		knownIds: () => Promise.reject(new Error("db down")),
 	});
 	assert.deepEqual(result.moved, []);
 	assert.ok(result.aborted);
