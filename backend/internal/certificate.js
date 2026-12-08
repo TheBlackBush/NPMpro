@@ -109,35 +109,42 @@ const followRenewalConf = async (id, target) => {
 	}
 };
 
+const moveOrphans = async () => {
+	try {
+		await moveOrphanLineages({
+			knownIds: async () => (await certificateModel.query().select("id")).map((row) => row.id),
+			paused: () => renewalTimer.paused(),
+			log: logger,
+			now: () => new Date(),
+		});
+	} catch (err) {
+		logger.warn(`Orphan certbot lineages not checked: ${err.message}`);
+	}
+};
+
 /**
  * The timer's renewal: one `certbot renew` for every due certificate, run while the lock of every CA is held
  * (withRenewalLocks), so a Replace account never runs while certbot may write a renewal conf back. The confs are made
- * to name usable accounts first (prepareRenewals); a failure is logged.
+ * to name usable accounts first (prepareRenewals); a failure is logged. The renewal confs of lineages without a certificate
+ * row are moved away first (`before`), so they are neither prepared nor renewed.
  *
  * @returns {Promise<{error: ?string}>}  the certbot error text of the run, null when certbot exited 0
  */
 const renewDue = () =>
-	withRenewalLocks(async () => {
-		try {
-			await moveOrphanLineages({
-				knownIds: async () => (await certificateModel.query().select("id")).map((row) => row.id),
-				paused: () => renewalTimer.paused(),
-				log: logger,
-				now: () => new Date(),
-			});
-		} catch (err) {
-			logger.warn(`Orphan certbot lineages not checked: ${err.message}`);
-		}
-		try {
-			const result = await runCertbot(["--config", CERTBOT_INI, "renew", "--quiet"]);
-			if (result) logger.info(`Renew Result: ${result}`);
-			return { error: null };
-		} catch (err) {
-			// the text is logged by the renewal report, once credential values are scrubbed from it
-			logger.warn("Certbot completed with errors");
-			return { error: cleanCertbotMessage(err?.message ?? String(err)) };
-		}
-	});
+	withRenewalLocks(
+		async () => {
+			try {
+				const result = await runCertbot(["--config", CERTBOT_INI, "renew", "--quiet"]);
+				if (result) logger.info(`Renew Result: ${result}`);
+				return { error: null };
+			} catch (err) {
+				// the text is logged by the renewal report, once credential values are scrubbed from it
+				logger.warn("Certbot completed with errors");
+				return { error: cleanCertbotMessage(err?.message ?? String(err)) };
+			}
+		},
+		{ before: moveOrphans },
+	);
 
 // the startup apply sets the runtime setting (restartTimer) before initTimer runs; env (envs.sh default 3) until then
 const renewalTimer = createRenewalTimer({

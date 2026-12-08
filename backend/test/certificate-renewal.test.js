@@ -130,3 +130,25 @@ it("a renewal run moves the renewal conf of a certificate without a row before c
 	);
 	assert.match(await readFile(kept, "utf8"), RENEWAL_SECTION);
 });
+
+it("an orphan conf naming a CA without an account is moved away without any account registration", async () => {
+	const other = "https://other-ca.example.test/directory";
+	api.outside.dns.set("other-ca.example.test", "192.0.2.51");
+	acmeDirectory(api, other);
+	await requested("prep.example.com");
+	const renewal = path.join(api.root, "data/tls/certbot/renewal");
+	await writeFile(path.join(renewal, "npm-950.conf"), `[renewalparams]\nserver = ${other}\n`);
+	await api.outside.clearCalls();
+	await internalCertificate.processExpiringHosts();
+	const calls = await normalizedCalls(api);
+	assert.deepEqual(
+		calls.filter((line) => line.startsWith("certbot ") && (line.includes(" register ") || line.includes(other))),
+		[],
+	);
+	assert.equal(calls.filter((line) => line.includes(" renew ")).length, 1);
+	await assert.rejects(readFile(path.join(renewal, "npm-950.conf"), "utf8"), { code: "ENOENT" });
+	assert.equal(
+		await readFile(path.join(api.root, "data/tls/certbot/renewal-orphans/npm-950.conf"), "utf8"),
+		`[renewalparams]\nserver = ${other}\n`,
+	);
+});
