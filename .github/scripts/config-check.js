@@ -210,6 +210,26 @@ const hosts = [
 		`proxy with auth request ${value}`,
 		{ ...plainProxy(`auth-${value}`), npmpro_auth_request: value, npmpro_auth_request_upstream: authUpstream },
 	]),
+	...["tinyauth", "authentik", "authentik-send-basic-auth"].map((value) => [
+		"proxy-hosts",
+		`gRPC proxy with auth request ${value} on the host and a location`,
+		{
+			...plainProxy(`grpc-auth-${value}`),
+			forward_scheme: "grpc",
+			npmpro_auth_request: value,
+			npmpro_auth_request_upstream: authUpstream,
+			locations: [
+				{
+					path: "/rpc",
+					forward_scheme: "grpc",
+					forward_host: "127.0.0.1",
+					forward_port: 8083,
+					npmpro_auth_request: value,
+					npmpro_auth_request_upstream: authUpstream,
+				},
+			],
+		},
+	]),
 	[
 		"proxy-hosts",
 		"plain proxy",

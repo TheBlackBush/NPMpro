@@ -15,6 +15,18 @@ NPMpro can take over an existing NPMplus data volume. Paths like `/data/...` are
 - If both `/data/npmplus` and `/data/npmpro` exist, NPMpro keeps `/data/npmpro`, unless `/data/npmplus/database.sqlite` is newer: then it changes nothing, waits, and asks you to move the folder you do not want out of `/data`.
 - The database is then migrated: tables and columns named `npmplus_*` become `npmpro_*`. NPMplus images cannot use the migrated database.
 - All host configs are regenerated once.
+- **Avatars:** uploaded avatars and cached Gravatar images move to `/data/public` at the first start; the backup folder keeps the originals.
+
+## Data of an older develop image database
+
+Data of the develop image (`zoeyvid/npmplus:develop`) is converted at the first start too. NPMpro first saves a copy of the database in `/data/backups/database` (SQLite, `develop-conversion-<date>-v<version>.sqlite`: taken once, also when a start fails and retries, and not pruned with the newest-5 copies; delete it yourself), then turns it into the form of a release image and migrates it like one. The log lists what changed.
+
+- **Everyone signs in again** once: sessions revoked in NPMplus have no counterpart in NPMpro, so every session ends.
+- **Proxy buffering:** NPMpro knows on and off. `off_auto` and `off_forced` become off, `on_auto`, `on_forced`, `ram_only_auto` and `ram_only_forced` become on. The log names every proxy host and location whose mode had no exact counterpart.
+- **Dates** (created, modified, certificate expiry) are stored in the container's time zone again (`TZ`). With the default UTC nothing changes. On MySQL whose server has no time zone tables loaded, NPMpro uses the zone's current offset, so dates from the other daylight saving season can come back one hour off; load the tables before the first start (`mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root mysql`) to avoid it. SQLite and PostgreSQL are not affected.
+- **Administrators** keep the admin role; the default site, custom locations, CrowdSec AppSec and request buffering switches, and the DNS challenge of certificates are carried over.
+- **`$` locations:** a custom location of the develop image's `$` type becomes a prefix location whose path begins with `$` (`$` with `/api` becomes the path `$/api`). nginx matches it as before, and the host saves again. The log names each one. A location whose path would then pass 255 characters is kept as it is and named in the log; change its path before you save that host.
+- **A newer develop image:** if the database lists migrations NPMpro does not know, the container does not start and the log names them. No data is changed. Start the image that wrote them, or restore a backup.
 
 ## After the upgrade
 
