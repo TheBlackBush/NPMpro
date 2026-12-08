@@ -3,6 +3,8 @@
 	"description": "Dashboard numbers. Today is the UTC day so far. A field is null when its source is off or unavailable",
 	"additionalProperties": false,
 	"required": [
+		"traffic_enabled",
+		"crowdsec_enabled",
 		"requests_today",
 		"series_24h",
 		"error_rate_today",
@@ -16,6 +18,14 @@
 		"visitors_today"
 	],
 	"properties": {
+		"traffic_enabled": {
+			"type": "boolean",
+			"description": "Whether traffic statistics are on (the effective setting, environment included). The traffic numbers below are null when it is false"
+		},
+		"crowdsec_enabled": {
+			"type": "boolean",
+			"description": "Whether the CrowdSec bouncer is configured. The ban numbers below are null when it is false, and also while its last poll failed"
+		},
 		"requests_today": {
 			"type": [
 				"integer",
