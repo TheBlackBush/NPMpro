@@ -11,6 +11,7 @@ import process from "node:process";
 import tls from "node:tls";
 import { ACCESS_FIELDS, LOG_FORMATS, STREAM_FIELDS, tokenizeClassic } from "../../backend/lib/log-format.js";
 import { parseLogLine } from "../../backend/lib/traffic/parse.js";
+import { fetchRetry } from "./fetch-retry.js";
 
 const [base = "https://127.0.0.1:81"] = process.argv.slice(2);
 const password = process.env.CHECK_PASSWORD;
@@ -35,10 +36,9 @@ const JSON_TEXT = /^[[{]/;
 let cookie = "";
 
 async function call(method, path, body) {
-	// no kept-alive connection: after a reload it would stay with an old worker, which still writes the old format
-	const headers = { cookie, connection: "close" };
+	const headers = { cookie };
 	if (body !== undefined) headers["content-type"] = "application/json";
-	const answer = await fetch(`${base}/api${path}`, {
+	const answer = await fetchRetry(`${base}/api${path}`, {
 		method,
 		headers,
 		body: body === undefined ? undefined : JSON.stringify(body),
@@ -89,7 +89,7 @@ function rawRequest(port, text, secure) {
 }
 
 async function sendRequests() {
-	await fetch(`${base}/api`, { headers: { connection: "close" } });
+	await fetchRetry(`${base}/api`);
 	await rawRequest(httpsPort, `GET / HTTP/1.1\r\nHost: ${proxyHost}\r\nConnection: close\r\n\r\n`, true);
 	await rawRequest(httpPort, "GARBAGE\r\n\r\n", false);
 	await rawRequest(httpPort, "GET / HTTP/1.0\r\n\r\n", false);
