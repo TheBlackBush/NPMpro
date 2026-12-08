@@ -268,6 +268,8 @@ it("shows the dashboard numbers of today, and nulls while a source is off", asyn
 	const done = await admin.get("/monitoring/summary");
 	assert.equal(done.status, 200, done.text);
 	assert.equal(done.body.requests_today, 15);
+	assert.equal(done.body.traffic_enabled, true);
+	assert.equal(done.body.crowdsec_enabled, false);
 	assert.equal(done.body.series_24h.length > 0, true);
 	assert.equal(done.body.active_bans, null);
 	assert.equal(done.body.top_country_today, null);

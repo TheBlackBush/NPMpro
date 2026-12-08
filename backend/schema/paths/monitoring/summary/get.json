@@ -20,6 +20,8 @@
 					"examples": {
 						"default": {
 							"value": {
+								"traffic_enabled": true,
+								"crowdsec_enabled": true,
 								"requests_today": 1520,
 								"series_24h": [
 									{

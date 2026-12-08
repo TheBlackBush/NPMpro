@@ -2060,6 +2060,8 @@ describe("monitoring API", () => {
 	it("summary nulls the fields whose source is off or unavailable", async () => {
 		const full = await make().api.getSummary(admin);
 		assert.deepEqual(full, {
+			traffic_enabled: true,
+			crowdsec_enabled: true,
 			requests_today: 3,
 			series_24h: [{ bucket: 1, requests: 3 }],
 			error_rate_today: 0,
@@ -2078,7 +2080,10 @@ describe("monitoring API", () => {
 			values: { traffic_enabled: false },
 			crowdsec: { reachable: false },
 		}).api.getSummary(admin);
+		// off for traffic, on but unreachable for CrowdSec: the flags tell the two apart from "no data"
 		assert.deepEqual(off, {
+			traffic_enabled: false,
+			crowdsec_enabled: true,
 			requests_today: null,
 			series_24h: null,
 			error_rate_today: null,
@@ -2155,6 +2160,7 @@ describe("monitoring API", () => {
 
 		const unconfigured = await make({ crowdsec: { configured: false, reachable: false } }).api.getSummary(admin);
 		assert.equal(unconfigured.active_bans, null);
+		assert.equal(unconfigured.crowdsec_enabled, false);
 		assert.equal(unconfigured.bans_added_24h, null);
 		assert.equal(unconfigured.top_ban_reasons, null);
 		assert.ok(validSummary(unconfigured), JSON.stringify(validSummary.errors));
