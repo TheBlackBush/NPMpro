@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef } from "react";
 import { NavLink, useNavigate, useParams } from "react-router";
 import { ErrorNotFound } from "src/components";
 import { AppSelect } from "src/components/AppSelect";
@@ -16,9 +16,14 @@ const LINK =
 	"flex items-center gap-2 rounded-md px-3 py-2 text-sm outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50";
 const LINK_ACTIVE = "bg-muted font-medium text-foreground";
 
+// the sticky app header is h-14 (shell/TopBar.jsx); the section nav and the scroll margin keep 1rem below it
+const HEADER_PX = 56;
+
 export default function Layout() {
 	const { section } = useParams();
 	const navigate = useNavigate();
+	const content = useRef(null);
+	const seen = useRef(section);
 	const current = SECTIONS.find((s) => s.id === section);
 	// the phone picker's groups, one per category (the labels follow the language)
 	const groups = useMemo(
@@ -33,6 +38,17 @@ export default function Layout() {
 			})),
 		[],
 	);
+
+	// A section change swaps content of another height: when the user had scrolled down, the new section's heading is
+	// above the viewport (the browser clamps the scroll position). Bring it back below the sticky header before paint.
+	useLayoutEffect(() => {
+		if (seen.current === section) return;
+		seen.current = section;
+		const top = content.current?.getBoundingClientRect().top;
+		if (top !== undefined && top < HEADER_PX) {
+			content.current.scrollIntoView({ block: "start", behavior: "instant" });
+		}
+	}, [section]);
 
 	if (!current) {
 		return <ErrorNotFound level={2} />;
@@ -56,7 +72,10 @@ export default function Layout() {
 					}}
 				/>
 			</div>
-			<nav aria-label={intl.formatMessage({ id: "settings" })} className="hidden lg:block">
+			<nav
+				aria-label={intl.formatMessage({ id: "settings" })}
+				className="hidden lg:sticky lg:top-18 lg:block lg:max-h-[calc(100dvh-5.5rem)] lg:self-start lg:overflow-y-auto"
+			>
 				{CATEGORIES.map((category, index) => (
 					<Fragment key={category.id}>
 						<h2
@@ -83,7 +102,7 @@ export default function Layout() {
 					</Fragment>
 				))}
 			</nav>
-			<div className="flex min-w-0 flex-col">
+			<div ref={content} data-settings-content className="flex min-h-[70vh] min-w-0 scroll-mt-18 flex-col">
 				<SettingsSectionContext.Provider value={current.id}>
 					<Section />
 				</SettingsSectionContext.Provider>

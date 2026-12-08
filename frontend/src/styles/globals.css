@@ -228,6 +228,8 @@
 		/* NPMpro: native controls (the option list of a select, scrollbars) follow the theme; without it a dark page
 		   gets a light option list with the page's light text */
 		color-scheme: light;
+		/* NPMpro: a page that grows past the viewport (or shrinks below it) does not shift sideways by a classic scrollbar */
+		scrollbar-gutter: stable;
 	}
 	html.dark {
 		color-scheme: dark;
