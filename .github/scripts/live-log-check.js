@@ -6,6 +6,7 @@
 // Environment: CHECK_PASSWORD (admin password), NODE_TLS_REJECT_UNAUTHORIZED=0.
 // The instance must already be set up (the CSP check does that).
 import process from "node:process";
+import { fetchRetry } from "./fetch-retry.js";
 
 const [base = "https://127.0.0.1:81"] = process.argv.slice(2);
 const password = process.env.CHECK_PASSWORD;
@@ -23,9 +24,9 @@ const JSON_TEXT = /^[[{]/u;
 let cookie = "";
 
 async function call(method, path, body) {
-	const headers = { cookie, connection: "close" };
+	const headers = { cookie };
 	if (body !== undefined) headers["content-type"] = "application/json";
-	const answer = await fetch(`${base}/api${path}`, {
+	const answer = await fetchRetry(`${base}/api${path}`, {
 		method,
 		headers,
 		body: body === undefined ? undefined : JSON.stringify(body),
@@ -61,7 +62,7 @@ async function openStream(url = STREAM_URL) {
 	let deadline;
 	let text = "";
 	try {
-		const answer = await fetch(url, { headers: { cookie }, signal: controller.signal });
+		const answer = await fetchRetry(url, { headers: { cookie }, signal: controller.signal });
 		if (answer.status !== 200) throw new Error(`stream: ${answer.status} ${await answer.text()}`);
 		const started = performance.now();
 		deadline = setTimeout(() => controller.abort(), DEADLINE_MS);
@@ -111,8 +112,7 @@ try {
 	if (backend.open === null || backend.live === null) {
 		failures.push(`the backend stream did not send its open comment and live event within ${DEADLINE_MS} ms`);
 	}
-	const anonymous = await fetch(STREAM_URL, {
-		headers: { connection: "close" },
+	const anonymous = await fetchRetry(STREAM_URL, {
 		signal: AbortSignal.timeout(REQUEST_MS),
 	});
 	await anonymous.body?.cancel();
