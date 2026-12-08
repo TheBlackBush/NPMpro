@@ -101,10 +101,12 @@ function CardPicture({ children }) {
 	return <div className="mt-2 h-18 min-w-0">{children}</div>;
 }
 
-// Grid columns by the number of cards shown, so the cards always fill their row; by the width of the dashboard
-// column (container queries), so the sidebar layout gets the narrower grid (whole class strings for Tailwind)
+// Grid columns by the number of cards shown, so two to four cards fill their row; a lone card (traffic statistics off
+// leave only the bans card) keeps the width it has in the four-card row instead of stretching across the dashboard.
+// By the width of the dashboard column (container queries), so the sidebar layout gets the narrower grid (whole class
+// strings for Tailwind)
 const GRID_BY_COUNT = {
-	1: "",
+	1: "@lg:grid-cols-2 @4xl:grid-cols-4",
 	2: "@lg:grid-cols-2",
 	3: "@3xl:grid-cols-3",
 	4: "@lg:grid-cols-2 @4xl:grid-cols-4",
