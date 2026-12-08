@@ -42,9 +42,9 @@ it("DNS certificate: domains with wildcards, then the provider, and with one the
 			domainNames: ["*.example.com"],
 			npmproDnsProvider: "hetzner",
 			npmproDnsCredentialId: 3,
-			npmproPropagationSeconds: 7201,
+			npmproPropagationSeconds: 3601,
 		}),
-		{ npmproPropagationSeconds: "Enter a whole number from 0 to 7200" },
+		{ npmproPropagationSeconds: "Enter a whole number from 0 to 3600" },
 	);
 	assert.deepEqual(
 		validate({
@@ -52,6 +52,19 @@ it("DNS certificate: domains with wildcards, then the provider, and with one the
 			npmproDnsProvider: "hetzner",
 			npmproDnsCredentialId: 3,
 			npmproPropagationSeconds: 0,
+		}),
+		{},
+	);
+});
+
+it("DNS certificate: a propagation time of 3600 seconds is the maximum", () => {
+	const validate = dnsCertificateValidate(rules);
+	assert.deepEqual(
+		validate({
+			domainNames: ["*.example.com"],
+			npmproDnsProvider: "hetzner",
+			npmproDnsCredentialId: 3,
+			npmproPropagationSeconds: 3600,
 		}),
 		{},
 	);

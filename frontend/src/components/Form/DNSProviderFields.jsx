@@ -5,6 +5,7 @@ import { FieldDescription } from "src/components/ui/field";
 import { Input } from "src/components/ui/input";
 import { useDnsCredentials, useDnsProviders, useDomainSuggestions, useUser } from "src/hooks";
 import { intl, T } from "src/locale";
+import { MAX_PROPAGATION_SECONDS } from "src/modules/CertificateForms";
 import { challengeSuggestion, suggestionStep } from "src/modules/DnsChallengeSuggestion";
 import { NoticeAlert } from "../NoticeAlert";
 import { DnsChallengeNote } from "./DnsChallengeNote";
@@ -81,7 +82,7 @@ function PropagationInput() {
 					ref={field.ref}
 					type="number"
 					min={0}
-					max={7200}
+					max={MAX_PROPAGATION_SECONDS}
 					placeholder={intl.formatMessage({
 						id: "certificates.dns.propagation-seconds-default",
 					})}
