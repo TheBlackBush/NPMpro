@@ -98,6 +98,7 @@ below as its release notes.
 
 ### Changed
 
+- **Certificates:** the DNS propagation time is 0 to 3600 seconds, and certificate requests wait up to two hours for certbot.
 - **Hosts:** the host window tabs follow the setup order (Details, TLS, Locations, Pages, DNS, Advanced); the Rate limit and Connection limit cards start closed with a summary and their switch in the title, with the rarely changed options under More options.
 - **Forms:** a click on a blocked Save, or a refused save, checks the whole form in every window, marks every field to fix (also ones not visited yet) and goes to the first error on the earliest tab with one; messages the window set itself stay.
 - **Database:** a database move needs PostgreSQL 15 or newer (13 and 14 are out of upstream support); CI tests PostgreSQL 19.
