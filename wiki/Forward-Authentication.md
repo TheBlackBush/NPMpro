@@ -119,7 +119,7 @@ Steps:
 2. Set **Tinyauth upstream** in Settings, Forward authentication to `http://127.0.0.1:3000` (or `AUTH_REQUEST_TINYAUTH_UPSTREAM`).
 3. In the proxy host of the service choose **Auth Request** `tinyauth` and save.
 
-**What NPMpro does:** for each request it calls `<upstream>/api/auth/nginx` (inside the internal path `/tinyauth` of the protected host), with the `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Forwarded-URI` headers of the original request. On 401 or 403 it redirects the visitor to the address that Tinyauth returns in its `x-tinyauth-location` header. After the login, it passes `Remote-User`, `Remote-Email`, `Remote-Name`, `Remote-Groups`, `Remote-Sub` and `Authorization` from Tinyauth to your service.
+**What NPMpro does:** for each request it calls `<upstream>/api/auth/nginx` (inside the internal path `/tinyauth` of the protected host), with the `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Forwarded-URI` headers of the original request. On 401 or 403 it redirects the visitor to the address that Tinyauth returns in its `x-tinyauth-location` header. After the login, it passes `Remote-User`, `Remote-Email`, `Remote-Name`, `Remote-Groups`, `Remote-Sub` and `Authorization` from Tinyauth to your service. The same headers reach gRPC upstreams.
 
 **What the visitor sees:** a redirect to the Tinyauth login page, then back to the service.
 
@@ -222,9 +222,9 @@ Steps in NPMpro:
 1. Set **Authentik upstream** in Settings, Forward authentication to `https://127.0.0.1:9443` (or `AUTH_REQUEST_AUTHENTIK_UPSTREAM`). NPMpro does not check the certificate of this upstream, so the self-signed certificate of authentik works.
 2. In the proxy host of the service choose **Auth Request** `authentik`, or `authentik-send-basic-auth` (see below), and save.
 
-**What NPMpro does:** it forwards `/outpost.goauthentik.io` of the protected host to the outpost and checks every request with `/outpost.goauthentik.io/auth/nginx`, with `X-Original-URL` set to the original request. On 401 it redirects to `/outpost.goauthentik.io/start?rd=<the original address>`, which starts the authentik login. After the login, it passes `X-authentik-username`, `X-authentik-groups`, `X-authentik-entitlements`, `X-authentik-email`, `X-authentik-name` and `X-authentik-uid` to your service and forwards the session cookie of the outpost.
+**What NPMpro does:** it forwards `/outpost.goauthentik.io` of the protected host to the outpost and checks every request with `/outpost.goauthentik.io/auth/nginx`, with `X-Original-URL` set to the original request. On 401 it redirects to `/outpost.goauthentik.io/start?rd=<the original address>`, which starts the authentik login. After the login, it passes `X-authentik-username`, `X-authentik-groups`, `X-authentik-entitlements`, `X-authentik-email`, `X-authentik-name` and `X-authentik-uid` to your service and forwards the session cookie of the outpost. The same headers reach gRPC upstreams.
 
-`authentik-send-basic-auth` does the same and also passes the `Authorization` header from authentik to your service. Use it with the **Send HTTP-Basic Authentication** option of the proxy provider, for services that expect HTTP basic auth.
+`authentik-send-basic-auth` does the same and also passes the `Authorization` header from authentik to your service (gRPC upstreams included). Use it with the **Send HTTP-Basic Authentication** option of the proxy provider, for services that expect HTTP basic auth.
 
 **What the visitor sees:** the authentik login flow, then the service.
 
