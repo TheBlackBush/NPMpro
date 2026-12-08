@@ -12,6 +12,9 @@ const DOCKERFILE = readFileSync(path.join(ROOT, "Dockerfile"), "utf8");
 const BOUNCER_CONF = readFileSync(path.join(ROOT, "rootfs/usr/local/nginx/conf/crowdsec-bouncer.conf"), "utf8");
 const PATCH_FILE = /^\+\+\+ b\/(?<file>\S+)$/gmu;
 const SERVER_REWRITE = /server_rewrite_by_lua/u;
+const LUA_COMMENT = /^\+\s*--/u;
+const SERVER_OR_LOCATION = /^\s*(?:server|location)\b[^;]*\{/mu;
+const WRAPPED_CALL = /pcall\(function\(\)\s*require\("crowdsec"\)\.KeepClientHeaders\(\)\s*end\)/u;
 
 const lines = PATCH.split("\n");
 const added = lines.filter((line) => line.startsWith("+") && !line.startsWith("+++"));
@@ -26,7 +29,7 @@ it("patches only lib/crowdsec.lua and replaces only the headers line of AppSecCh
 });
 
 it("adds KeepClientHeaders and the copy in AppSecCheck, nothing else", () => {
-	const code = added.filter((line) => !/^\+\s*--/u.test(line) && line.trim() !== "+");
+	const code = added.filter((line) => !LUA_COMMENT.test(line) && line.trim() !== "+");
 	assert.deepEqual(code, [
 		"+function csmod.KeepClientHeaders()",
 		'+  if not runtime.conf["APPSEC_ENABLED"] or ngx.is_subrequest or ngx.req.is_internal() then',
@@ -54,9 +57,9 @@ it("applies the patch in the image build after the other two bouncer patches and
 
 it("keeps the client's headers in a server rewrite block at http level that cannot fail a request", () => {
 	assert.equal(BOUNCER_CONF.split("server_rewrite_by_lua_block {").length - 1, 1);
-	assert.doesNotMatch(BOUNCER_CONF, /^\s*(?:server|location)\b[^;]*\{/mu, "the file has no server or location");
+	assert.doesNotMatch(BOUNCER_CONF, SERVER_OR_LOCATION, "the file has no server or location");
 	const block = BOUNCER_CONF.slice(BOUNCER_CONF.indexOf("server_rewrite_by_lua_block {"));
-	assert.match(block, /pcall\(require\("crowdsec"\)\.KeepClientHeaders\)/u);
+	assert.match(block, WRAPPED_CALL);
 });
 
 it("has no other server_rewrite_by_lua in the base confs or the templates (a second one would replace or clash)", () => {
