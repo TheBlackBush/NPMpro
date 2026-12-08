@@ -331,10 +331,14 @@ const certificateAcme = {
 			logger.info(result);
 		} catch {
 			// certbot's own output stays out of the log (it can hold request details)
-			const removed = await removeLineage(certificate.id);
-			logger.warn(
-				`Certbot could not delete lineage npm-${certificate.id}${removed ? ", its files were removed directly" : ""}`,
-			);
+			try {
+				const removed = await removeLineage(certificate.id);
+				logger.warn(
+					`Certbot could not delete lineage npm-${certificate.id}${removed ? ", its files were removed directly" : ""}`,
+				);
+			} catch (removeErr) {
+				logger.warn(`Certbot lineage npm-${certificate.id} could not be removed (${removeErr.message})`);
+			}
 		}
 
 		await rm(rooted(`/data/tls/certbot/live/npm-${certificate.id}.der`), { force: true });

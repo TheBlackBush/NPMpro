@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, beforeEach, it } from "node:test";
 import { startApi } from "./support/api.js";
@@ -41,6 +41,7 @@ before(async () => {
 	({ removeLineage } = await import("../internal/certificate-acme.js"));
 });
 beforeEach(async () => {
+	await rm(path.join(api.root, "fake/delete.fail"), { force: true });
 	await certbotSucceeds(api, pair);
 	logged = [];
 	console.log = (...args) => logged.push(args.map(String).join(" "));
@@ -95,13 +96,49 @@ exit 0
 	assert.deepEqual(await readdir(certbotPath("archive")), []);
 });
 
-it("a failed custom certificate create touches no certbot folder", async () => {
-	const next = ((await api.db("certificate").max({ id: "id" }).first()).id ?? 0) + 1;
-	await mkdir(certbotPath("live", `npm-${next}`), { recursive: true });
-	const made = await admin.post(CERTS, { provider: "other" });
-	assert.notEqual(made.status, 201);
-	assert.equal(await exists(certbotPath("live", `npm-${next}`)), true);
-	assert.ok((await readdir(certbotPath("live"))).includes(`npm-${next}`));
+it("a custom certificate create removes no certbot folder", async () => {
+	// sentinel folders for every id the new row can get
+	for (let id = 1; id <= 50; id += 1) await mkdir(certbotPath("live", `npm-${id}`), { recursive: true });
+	const made = await admin.post(CERTS, { provider: "other", nice_name: "custom" });
+	assert.equal(made.status, 201, made.text);
+	assert.equal(await exists(certbotPath("live", `npm-${made.body.id}`)), true);
+	for (let id = 1; id <= 50; id += 1) await rm(certbotPath("live", `npm-${id}`), { recursive: true, force: true });
+});
+
+it("answers 200 and still cleans up when the lineage cannot be removed directly", async () => {
+	const made = await admin.post(CERTS, { provider: "letsencrypt", domain_names: ["lineage.example.com"] });
+	assert.equal(made.status, 201, made.text);
+	const id = made.body.id;
+	// archive is a file, so removing archive/npm-<id> fails with ENOTDIR
+	await rm(certbotPath("archive"), { recursive: true, force: true });
+	await writeFile(certbotPath("archive"), "not a folder");
+	await writeFile(certbotPath("live", `npm-${id}.der`), "der");
+	await writeFile(path.join(api.root, "fake/delete.fail"), "Error: delete failed\n");
+	logged.length = 0;
+	const gone = await admin.delete(`${CERTS}/${id}`);
+	await rm(certbotPath("archive"), { force: true });
+	assert.equal(gone.status, 200, gone.text);
+	assert.equal(await api.db("certificate").where({ id }).first(), undefined);
+	assert.equal(await exists(certbotPath("live", `npm-${id}.der`)), false);
+	const own = logged.filter((line) => line.includes(`lineage npm-${id} could not be removed`));
+	assert.equal(own.length, 1);
+	assert.equal(
+		logged.some((line) => line.includes("Error: delete failed")),
+		false,
+	);
+});
+
+it("logs the plain warning when certbot fails and there was nothing to remove directly", async () => {
+	const made = await admin.post(CERTS, { provider: "letsencrypt", domain_names: ["lineage.example.com"] });
+	const id = made.body.id;
+	await rm(certbotPath("live", `npm-${id}`), { recursive: true, force: true });
+	await rm(certbotPath("renewal", `npm-${id}.conf`), { force: true });
+	await writeFile(path.join(api.root, "fake/delete.fail"), "Error: delete failed\n");
+	logged.length = 0;
+	assert.equal((await admin.delete(`${CERTS}/${id}`)).status, 200);
+	const own = logged.filter((line) => line.includes(`Certbot could not delete lineage npm-${id}`));
+	assert.equal(own.length, 1);
+	assert.equal(own[0].endsWith(`npm-${id}`), true);
 });
 
 it("removeLineage refuses anything but a positive integer and removes nothing", async () => {
