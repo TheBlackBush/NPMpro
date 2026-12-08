@@ -2,8 +2,8 @@
 // one: after scrolling down and clicking the Users link, the section heading is on screen below the sticky header.
 // The Authentication section names what OIDC still needs and shows the callback URL of a typed Redirect domain before
 // anything is saved. Nothing is saved: the typed domain is cleared again.
-const HEADER_PX = 56;
 const CALLBACK = "https://flow-oidc.example.com:8443/api/oidc/callback";
+const USERS_HEADING = /^Users$/u;
 
 async function sectionJump({ admin }) {
 	const { page } = admin;
@@ -17,17 +17,24 @@ async function sectionJump({ admin }) {
 	// the desktop nav is sticky: its Users link is reachable without scrolling back
 	const link = page.locator("nav a[href='/settings/users']");
 	const linkTop = (await link.boundingBox()).y;
-	if (linkTop < 0) throw new Error(`the Users link is off screen after scrolling (top ${linkTop})`);
+	const headerEdge = await page.evaluate(() => document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+	if (linkTop < headerEdge) {
+		throw new Error(`the Users link is under the header or off screen after scrolling (top ${linkTop})`);
+	}
 	await link.click();
-	const heading = page.locator("[data-settings-content] h2").filter({ hasText: /^Users$/u });
+	const heading = page.locator("[data-settings-content] h2").filter({ hasText: USERS_HEADING });
 	await heading.first().waitFor();
 	await page.locator("tbody tr").first().waitFor();
-	const { top, bottom, height } = await heading.first().evaluate((el) => {
+	// measured: the sticky header is taller in the top bar layout (the menu row) than in the sidebar layout
+	const { top, bottom, height, header } = await heading.first().evaluate((el) => {
 		const rect = el.getBoundingClientRect();
-		return { top: rect.top, bottom: rect.bottom, height: window.innerHeight };
+		const bar = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+		return { top: rect.top, bottom: rect.bottom, height: window.innerHeight, header: bar };
 	});
-	if (top < HEADER_PX || bottom > height) {
-		throw new Error(`the Users heading is not on screen below the header (top ${top}, bottom ${bottom})`);
+	if (top < header || bottom > height) {
+		throw new Error(
+			`the Users heading is not on screen below the header (top ${top}, bottom ${bottom}, header ${header})`,
+		);
 	}
 	console.log(`settings jump: the Users heading is on screen at ${Math.round(top)}px after scrolling ${before}px`);
 }
@@ -40,8 +47,8 @@ async function oidcHints({ admin }) {
 	if ((await domain.inputValue()) !== "") throw new Error("the instance has a saved Redirect domain");
 	const status = page.getByRole("status").filter({ hasText: "OIDC is not configured" });
 	await status.first().waitFor();
-	if (!(await status.first().innerText()).includes("Redirect domain")) {
-		throw new Error(`the status line does not name the Redirect domain: ${await status.first().innerText()}`);
+	if (!(await status.first().textContent()).includes("Redirect domain")) {
+		throw new Error(`the status line does not name the Redirect domain: ${await status.first().textContent()}`);
 	}
 	if ((await domain.getAttribute("placeholder")) !== "npm.example.com")
 		throw new Error("no placeholder on the domain");
