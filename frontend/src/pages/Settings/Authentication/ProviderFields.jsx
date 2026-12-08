@@ -16,6 +16,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { useTestOidcSettings } from "src/hooks";
 import { intl, T } from "src/locale";
 import { AUTHENTICATION_RECHECKS } from "src/modules/AuthenticationForms";
+import { oidcCallbackUrl } from "src/modules/OidcStatus";
 import { SettingsCard } from "../SettingsCard";
 import { ShadowedNote } from "../ShadowedNote";
 import { StatusAlert } from "../StatusAlert";
@@ -67,6 +68,7 @@ function ProviderFields({ data, isLocked }) {
 	const { field: enabledField } = useController({ name: "enabled" });
 	const watched = useWatch({ name: WATCHED });
 	const values = Object.fromEntries(WATCHED.map((name, index) => [name, watched[index]]));
+	const redirectDomain = useWatch({ name: "redirectDomain" });
 	const recheckAfter = useRecheckAfter();
 	const { mutate: testConnection, isPending: isTesting, reset } = useTestOidcSettings();
 	const [result, setResult] = useState(null);
@@ -81,7 +83,9 @@ function ProviderFields({ data, isLocked }) {
 		setResult(null);
 	}, [values.issuerUrl, values.clientId, values.clientSecret]);
 
-	const callbackUrl = data.callbackUrl ?? "";
+	// follows the Redirect domain while typing, before it is saved
+	const callbackUrl = oidcCallbackUrl(redirectDomain, data.callbackUrl ?? "");
+	const callbackEmpty = intl.formatMessage({ id: "settings.authentication.callback-url.empty" });
 	const onCopy = async () => {
 		try {
 			await navigator.clipboard.writeText(callbackUrl);
@@ -209,6 +213,7 @@ function ProviderFields({ data, isLocked }) {
 				hint={<T id="settings.authentication.redirect-domain.hint" />}
 				locked={isLocked("redirectDomain")}
 				env={envOf("redirectDomain")}
+				placeholder="npm.example.com"
 				onChange={recheckAfter("redirectDomain")}
 			/>
 			<FormField
@@ -219,10 +224,20 @@ function ProviderFields({ data, isLocked }) {
 			>
 				{(control) => (
 					<InputGroup>
-						<InputGroupInput {...control} type="text" readOnly value={callbackUrl} />
+						<InputGroupInput
+							{...control}
+							type="text"
+							readOnly
+							value={callbackUrl}
+							placeholder={callbackEmpty}
+						/>
 						<InputGroupAddon align="inline-end">
 							<TapTooltip
-								content={intl.formatMessage({ id: "settings.authentication.callback-url.copy" })}
+								content={
+									callbackUrl
+										? intl.formatMessage({ id: "settings.authentication.callback-url.copy" })
+										: callbackEmpty
+								}
 								tap={false}
 							>
 								<InputGroupButton
