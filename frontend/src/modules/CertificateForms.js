@@ -10,10 +10,12 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/u;
 const NUMBER = /^-?\d+(?:\.\d+)?$/u;
 const HTTP_PROTOCOL = /^https?:$/u;
 const MAX_VALUE = 4096;
+// the backend schema maximum of npmpro_propagation_seconds
+export const MAX_PROPAGATION_SECONDS = 3600;
 
 /**
  * The rules of DNSProviderFields and its DnsCredentialSelect: a provider, and once one is chosen a saved credential
- * and an optional propagation time of 0 to 7200 seconds (those two fields only exist with a provider)
+ * and an optional propagation time of 0 to 3600 seconds (those two fields only exist with a provider)
  *
  * @param   {Object} rules   createValidations(intl)
  * @param   {Object} values
@@ -24,7 +26,7 @@ export const dnsChallengeRules = (rules, values) => ({
 	...(values.npmproDnsProvider
 		? {
 				npmproDnsCredentialId: rules.validateRequired(),
-				npmproPropagationSeconds: rules.validateInteger({ min: 0, max: 7200 }),
+				npmproPropagationSeconds: rules.validateInteger({ min: 0, max: MAX_PROPAGATION_SECONDS }),
 			}
 		: {}),
 });
