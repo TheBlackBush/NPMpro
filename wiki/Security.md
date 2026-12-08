@@ -6,6 +6,7 @@ How NPMpro is hardened and the security options you can add. CrowdSec (with AppS
 
 - hardened TLS by default: patched nginx built with aws-lc compiled from source, enforced cipher and curve order, certificate compression (zlib-ng and brotli), optional encrypted client hello (see [Encrypted Client Hello (ECH)](Security#encrypted-client-hello-ech))
 - security headers always sent, fingerprinting headers stripped, based on the OWASP secure headers project
+- forwarding and identity headers from clients are rewritten or removed before they reach an upstream, see [Headers from clients](Security#headers-from-clients)
 - several access lists per host and per location, see [Usage](Usage#access-lists)
 - a hardened web UI: https, strict CSP, an httpOnly cookie instead of local storage, rate limits and more
 - opt-in logging: no log files on disk unless you turn them on
@@ -20,6 +21,23 @@ How NPMpro is hardened and the security options you can add. CrowdSec (with AppS
 - HSTS: add your domain to the [HSTS preload list](https://hstspreload.org) if you enabled HSTS for it
 - users who are not administrators cannot set raw nginx config, a request variable ($) or a unix socket (unix:) as a forward target, serve files from outside /var/www, or use a regular expression (a name starting with ~) as a domain name; values an administrator stored stay and can be kept
 - a sign-in for an unknown or passwordless account takes as long as a wrong password, so the answer time does not tell which email addresses exist
+
+## Headers from clients
+
+NPMpro decides which forwarding and identity headers an upstream (proxy, gRPC, PHP) and a forward authentication provider get: a client cannot hand them its own.
+
+- **Rewritten on every request:** `X-Forwarded-For` and `X-Real-IP` (the client address, after Trusted proxy IPs and PROXY protocol), `X-Forwarded-Proto` (`http` or `https`; from a trusted proxy its own value, see [Configuration](Configuration)) and `X-Forwarded-Host` (the host name, with the port when it is not the default). PHP and custom nginx configs that read these headers see the same values. Always on.
+- **Removed:** the client's copies of
+  - the other forwarding headers: `Forwarded`, `X-Forwarded`, `Forwarded-For`, `X-Forwarded-Port`, `X-Forwarded-Prefix`, `X-Forwarded-Server`, `X-Forwarded-Ssl`, `X-Forwarded-Scheme`, `X-Forwarded-Protocol`, `X-Forwarded-Uri`, `X-Forwarded-Path`, `X-Forwarded-Method`;
+  - headers with the same meaning: `Proxy`, `X-Original-*`, `X-Rewrite-URL`, `CloudFront-Forwarded-Proto`, `Scheme`, `Https-From-Lb`, `Front-End-Https`;
+  - Cloudflare's address headers `CF-Connecting-IP`, `CF-Connecting-IPv6` and `CF-Pseudo-IPv4`;
+  - client address headers that common libraries read: `X-Client-IP`, `Client-IP`, `X-Cluster-Client-IP`, `True-Client-IP`, `Fastly-Client-IP`, `Fly-Client-IP`, `X-Appengine-User-IP`, `X-Azure-ClientIP`, `DO-Connecting-IP`, `X-Envoy-External-Address`, `X-ProxyUser-IP`, `X-Appengine-Remote-Addr`, `CloudFront-Viewer-Address`, `X-Vercel-Forwarded-For`, `X-Fah-Client-IP`, `X-Nf-Client-Connection-Ip`, `X-Sucuri-ClientIP`, `Incap-Client-IP`;
+  - forward authentication identity headers: `Remote-*`, `X-Auth-Request-*`, `X-Anubis-*`, `GAP-Auth`, `X-User`, `X-Email`, `X-Groups`, `X-Username`, `X-Preferred-Username`, `X-Access-Token`, `X-User-Email`, `X-Department`, `X-Organization`, and authentik's `X-authentik-username`, `X-authentik-groups`, `X-authentik-entitlements`, `X-authentik-email`, `X-authentik-name`, `X-authentik-uid`, `X-authentik-jwt`, `X-authentik-meta-*` and `X-App-User`.
+
+  A name with `*` covers every header that starts with it.
+- **Passed:** every other header, among them `X-authentik-CSRF` (the authentik interface needs it), `CF-IPCountry`, `CF-Ray`, `CF-Visitor`, `Authorization` and cookies.
+- With forward authentication, the provider's own headers still reach the upstream: NPMpro sets them after it removed the client's.
+- `CLEAR_CLIENT_HEADERS=false` (read at start, recreate the container after a change) lets the removed headers through again, for a setup that sends them through NPMpro on purpose, for example an auth proxy in front of NPMpro that passes `Remote-User`. The four rewritten headers stay rewritten.
 
 ## Bot detection and rate limiting
 

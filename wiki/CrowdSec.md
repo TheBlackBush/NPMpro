@@ -437,6 +437,8 @@ The bouncer supports the captcha remediation. In Settings, CrowdSec choose the c
 
 ## AppSec and your hosts
 
+The AppSec checks each request with the headers the client sent. NPMpro rewrites the forwarding headers and removes the client's identity headers before the request reaches your host (see [Headers from clients](Security#headers-from-clients)), but the AppSec still gets the originals, so an attack hidden in one of them is inspected. A `server_rewrite_by_lua_block` (or `_file`) of your own in a server (the Advanced tab or a server-level file in `/data/custom_nginx`) replaces the one NPMpro uses for this, so the AppSec of that server sees the rewritten headers; one at http level (`http_top.conf`, `http.conf`) makes nginx refuse the config while the bouncer is on, because nginx allows only one there.
+
 - **Request bodies are always buffered** on hosts and locations where AppSec is active, because AppSec needs the whole body. Turning on Disable Request Buffering therefore also turns on Disable Crowdsec Appsec for that host or location, and turning Disable Crowdsec Appsec off turns Disable Request Buffering off again. Response buffering is not affected.
 - **AppSec blocks request bodies bigger than 10 MiB** by default. For hosts that receive bigger uploads (Nextcloud, photo libraries, backup targets) turn on **Disable Crowdsec Appsec**.
 - **Where the option is:** in the proxy host dialog on the **Details** tab, under **Options**, the switch **Disable Crowdsec Appsec**. Each custom location has its own switch: open the location on the **Custom Locations** tab, its **Options** have the same switch. A custom location does not take over the switch of the host.
