@@ -2564,6 +2564,7 @@
 	"settings.logs.files.description": "Os ficheiros de registo do nginx em /data/nginx/logs e quantas rotações são mantidas.",
 	"settings.logs.format": "Formato do registo",
 	"settings.logs.format.classic": "Clássico",
+	"settings.logs.format.crowdsec-json": "Com o CrowdSec, use JSON quando o CrowdSec ler o registo com a coleção NPMpro (type: npmpro); o antigo analisador ZoeyVid/npmplus só lê Classic.",
 	"settings.logs.format.goaccess-restart": "O GoAccess lê o formato com que arrancou: depois de o alterar, reinicie o contentor.",
 	"settings.logs.format.hint": "O formato dos registos de acesso e de stream. Aplica-se ao guardar, com um recarregamento do nginx.",
 	"settings.logs.format.info": "Clássico: uma linha de campos separados por espaços, lida por todos os analisadores do CrowdSec para o NPMpro. JSON: um objeto JSON por linha, robusto contra aspas e espaços; precisa do analisador TheBlackBush/npmpro-logs.",
