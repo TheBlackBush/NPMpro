@@ -147,10 +147,10 @@
 			"example": 1
 		},
 		"npmpro_propagation_seconds": {
-			"description": "DNS propagation seconds, 0 uses the default of the DNS plugin",
+			"description": "DNS propagation seconds (0 to 3600), 0 uses the default of the DNS plugin",
 			"type": "integer",
 			"minimum": 0,
-			"maximum": 7200,
+			"maximum": 3600,
 			"default": 0,
 			"example": 0
 		}

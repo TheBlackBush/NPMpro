@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { it } from "node:test";
 import $RefParser from "@apidevtools/json-schema-ref-parser";
 import Ajv from "ajv/dist/2020.js";
@@ -150,7 +150,20 @@ it("keeps the request schemas: only descriptions and examples change", async () 
 					.digest("hex"),
 			]),
 	);
-	const pinned = JSON.parse(readFileSync(new URL("fixtures/request-schema-hashes.json", import.meta.url), "utf8"));
+	const fixture = new URL("fixtures/request-schema-hashes.json", import.meta.url);
+	let pinned = JSON.parse(readFileSync(fixture, "utf8"));
+	if (process.env.UPDATE_REQUEST_SCHEMA_HASHES) {
+		// keeps the pinned order and adds new operations at the end, so the diff shows only the changed hashes
+		const keys = [
+			...Object.keys(pinned).filter((key) => key in hashes),
+			...Object.keys(hashes).filter((key) => !(key in pinned)),
+		];
+		writeFileSync(
+			fixture,
+			`${JSON.stringify(Object.fromEntries(keys.map((key) => [key, hashes[key]])), null, "\t")}\n`,
+		);
+		pinned = JSON.parse(readFileSync(fixture, "utf8"));
+	}
 	assert.deepEqual(hashes, pinned);
 });
 

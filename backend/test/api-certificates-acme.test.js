@@ -52,6 +52,8 @@ const SECRETS = {
 	CROWDSEC_API_KEY: "crowdsec-secret-value",
 };
 
+const PROPAGATION_FIELD = /npmpro_propagation_seconds/u;
+
 let api;
 let admin;
 let pair;
@@ -109,6 +111,24 @@ beforeEach(async () => {
 	await api.outside.clearCalls();
 	api.outside.passCommand("pip");
 	await certbotSucceeds(api, pair);
+});
+
+it("accepts a propagation time of 3600 seconds and refuses 3601", async () => {
+	const { certificate } = await dnsRequested("cf-token-3600", { npmpro_propagation_seconds: 3600 });
+	assert.ok((await certbotCalls()).at(-1).endsWith("-propagation-seconds 3600"));
+	assert.equal(certificate.npmpro_propagation_seconds, 3600);
+	const rows = await countRows(api, "certificate");
+	const refused = await admin.post(CERTS, {
+		provider: "letsencrypt",
+		domain_names: ["*.limit.example.com"],
+		npmpro_dns_challenge: true,
+		npmpro_dns_provider: "cloudflare",
+		npmpro_dns_credential_id: certificate.npmpro_dns_credential_id,
+		npmpro_propagation_seconds: 3601,
+	});
+	assert.equal(refused.status, 400, refused.text);
+	assert.match(refused.text, PROPAGATION_FIELD);
+	assert.equal(await countRows(api, "certificate"), rows);
 });
 
 it("requests a certificate over HTTP: certbot gets the config file, server, name, domains and the webroot authenticator", async () => {

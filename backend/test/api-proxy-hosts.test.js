@@ -28,6 +28,7 @@ const body = (overrides = {}) => {
 };
 const confOf = (id) => `data/nginx/proxy_host/${id}.conf`;
 const URL = "/nginx/proxy-hosts";
+const PROPAGATION_FIELD = /npmpro_propagation_seconds/u;
 const taken = (answer, name) => {
 	assert.equal(answer.status, 400, answer.text);
 	assert.equal(answer.body.error.message, `${name} is already in use`);
@@ -80,6 +81,12 @@ it("answers the post without domain names or forward host with the missing prope
 	assert.match(answer.body.error.message, /forward_host/u);
 	const { domain_names, ...noDomains } = body();
 	assert.match((await ctx.admin.post(URL, noDomains)).body.error.message, /domain_names/u);
+});
+
+it("refuses a propagation time above 3600 seconds in a host body", async () => {
+	const answer = await ctx.admin.post(URL, body({ npmpro_propagation_seconds: 3601 }));
+	assert.equal(answer.status, 400, answer.text);
+	assert.match(answer.text, PROPAGATION_FIELD);
 });
 
 it("does not let a value break out of its nginx directive", async () => {
