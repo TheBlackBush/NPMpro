@@ -26,7 +26,7 @@ How NPMpro is hardened and the security options you can add. CrowdSec (with AppS
 
 NPMpro decides which forwarding and identity headers an upstream (proxy, gRPC, PHP) and a forward authentication provider get: a client cannot hand them its own.
 
-- **Rewritten on every request:** `X-Forwarded-For` and `X-Real-IP` (the client address, after Trusted proxy IPs and PROXY protocol), `X-Forwarded-Proto` (`http` or `https`; from a trusted proxy its own value, see [Configuration](Configuration)) and `X-Forwarded-Host` (the host name, with the port when it is not the default). PHP and custom nginx configs that read these headers see the same values. Always on.
+- **Rewritten on every request:** `X-Forwarded-For` and `X-Real-IP` (the client address, after Trusted proxy IPs and PROXY protocol), `X-Forwarded-Proto` (`http` or `https`; from a trusted proxy its own value, see [Configuration](Configuration)) and `X-Forwarded-Host` (the host name, with the port when it is not the default). PHP and custom nginx configs that read these headers see the same values. Always on. A `set_real_ip_from` of your own inside a location of a custom config then reads NPMpro's `X-Forwarded-For`, not the proxy's: put trusted proxies in Trusted proxy IPs (Settings, Network) instead.
 - **Removed:** the client's copies of
   - the other forwarding headers: `Forwarded`, `X-Forwarded`, `Forwarded-For`, `X-Forwarded-Port`, `X-Forwarded-Prefix`, `X-Forwarded-Server`, `X-Forwarded-Ssl`, `X-Forwarded-Scheme`, `X-Forwarded-Protocol`, `X-Forwarded-Uri`, `X-Forwarded-Path`, `X-Forwarded-Method`;
   - headers with the same meaning: `Proxy`, `X-Original-*`, `X-Rewrite-URL`, `CloudFront-Forwarded-Proto`, `Scheme`, `Https-From-Lb`, `Front-End-Https`;
