@@ -626,16 +626,22 @@ const prepareRenewals = async (confs, { access = null } = {}) => {
  * CAs cannot be listed, fn runs without the locks and without the preparation, unless requireLocks is set: then the
  * call is refused (409 error.dns-cleanup-no-locks) and fn never runs. allowedCas also locks every CA a certificate may
  * be requested from (allowedAcmeServers: the instance CA even before it has an account row or a conf); prepare false
- * skips the preparation (no account registration, no conf write: the challenge cleanup needs only the locks).
+ * skips the preparation (no account registration, no conf write: the challenge cleanup needs only the locks). before
+ * runs under the locks ahead of the preparation (ahead of fn when there is none or the confs cannot be listed), so it
+ * can remove confs that must not be prepared; the caller handles its failure (a throw ends the call).
  *
  * @param   {Function}  fn
  * @param   {Object}    [options]
  * @param   {boolean}   [options.requireLocks]
  * @param   {boolean}   [options.allowedCas]
  * @param   {boolean}   [options.prepare]  true by default
+ * @param   {?Function} [options.before]  async, run once before the preparation
  * @returns {Promise<*>}  fn's result
  */
-const withRenewalLocks = async (fn, { requireLocks = false, allowedCas = false, prepare = true } = {}) => {
+const withRenewalLocks = async (
+	fn,
+	{ requireLocks = false, allowedCas = false, prepare = true, before = null } = {},
+) => {
 	let servers;
 	try {
 		const confs = await listRenewalConfs();
@@ -650,10 +656,12 @@ const withRenewalLocks = async (fn, { requireLocks = false, allowedCas = false, 
 			});
 		}
 		logger.warn(`The ACME accounts and renewal confs could not be listed, renewing without their checks: ${err}`);
+		await before?.();
 		return await fn();
 	}
 	const held = new Set(servers.map(serverKey));
 	return await withAccountLocks(servers, async () => {
+		await before?.();
 		if (!prepare) return await fn();
 		try {
 			// read again under the locks: a Replace account may have rewritten a conf meanwhile; a conf of a CA that
