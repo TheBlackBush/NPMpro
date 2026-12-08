@@ -123,9 +123,9 @@ it("redirection host: the same errors as the Formik fields", () => {
 			...requested,
 			npmproDnsChallenge: true,
 			npmproDnsProvider: "hetzner",
-			npmproPropagationSeconds: 7201,
+			npmproPropagationSeconds: 3601,
 		}),
-		{ npmproDnsCredentialId: "This is required", npmproPropagationSeconds: "Enter a whole number from 0 to 7200" },
+		{ npmproDnsCredentialId: "This is required", npmproPropagationSeconds: "Enter a whole number from 0 to 3600" },
 	);
 	assert.deepEqual(
 		validate({ ...requested, npmproDnsChallenge: true, npmproDnsProvider: "hetzner", npmproDnsCredentialId: 3 }),

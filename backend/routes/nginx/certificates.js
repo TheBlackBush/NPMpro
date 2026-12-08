@@ -8,6 +8,7 @@ import dnsPlugins from "../../certbot/dns-plugins.json" with { type: "json" };
 import internalAcmeAccount from "../../internal/acme-account.js";
 import internalCertificate from "../../internal/certificate.js";
 import internalCertificateCaa from "../../internal/certificate-caa.js";
+import { CERTIFICATE_REQUEST_TIMEOUT_MS } from "../../lib/certificate-timeouts.js";
 import { cleansChallenges, listsDomains, updaterFor } from "../../lib/ddns/providers/index.js";
 import { getFieldDefinition } from "../../lib/dns-credential-values.js";
 import errs from "../../lib/error.js";
@@ -97,7 +98,7 @@ router
 	/** POST /api/nginx/certificates */
 	.post(async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/nginx/certificates", "post"), req.body);
-		req.setTimeout(900000); // 15 minutes timeout
+		req.setTimeout(CERTIFICATE_REQUEST_TIMEOUT_MS);
 		const result = await internalCertificate.create(res.locals.access, payload);
 		res.status(201).send(result);
 	});
@@ -273,7 +274,7 @@ router
 
 	/** POST /api/nginx/certificates/123/renew */
 	.post(async (req, res) => {
-		req.setTimeout(900000); // 15 minutes timeout
+		req.setTimeout(CERTIFICATE_REQUEST_TIMEOUT_MS);
 		const result = await internalCertificate.renew(res.locals.access, {
 			id: Number.parseInt(req.params.certificate_id, 10),
 		});
@@ -290,7 +291,7 @@ router
 	/** POST /api/nginx/certificates/123/reissue */
 	.post(async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/nginx/certificates/{certID}/reissue", "post"), req.body);
-		req.setTimeout(900000); // 15 minutes timeout
+		req.setTimeout(CERTIFICATE_REQUEST_TIMEOUT_MS);
 		const result = await internalCertificate.reissue(res.locals.access, {
 			id: Number.parseInt(req.params.certificate_id, 10),
 			npmpro_acme_server: payload.npmpro_acme_server,
@@ -308,7 +309,7 @@ router
 	/** PUT /api/nginx/certificates/123/domains */
 	.put(async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/nginx/certificates/{certID}/domains", "put"), req.body);
-		req.setTimeout(900000); // 15 minutes timeout
+		req.setTimeout(CERTIFICATE_REQUEST_TIMEOUT_MS);
 		const result = await internalCertificate.setDomains(res.locals.access, {
 			id: Number.parseInt(req.params.certificate_id, 10),
 			domain_names: payload.domain_names,
