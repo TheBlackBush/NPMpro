@@ -1,6 +1,6 @@
 import { chmod, mkdir, readdir, rename } from "node:fs/promises";
 import path from "node:path";
-import { RENEWAL_DIR } from "./certbot-account.js";
+import { CONF_NAME, RENEWAL_DIR } from "./certbot-account.js";
 import { rooted } from "./paths.js";
 
 // The renewal confs of lineages whose certificate row is gone. certbot renews every conf in renewal/, so such a
@@ -9,7 +9,6 @@ import { rooted } from "./paths.js";
 
 const ORPHAN_DIR = rooted("/data/tls/certbot/renewal-orphans");
 const SHOWN_ORPHAN_DIR = "/data/tls/certbot/renewal-orphans/";
-const CONF_NAME = /^npm-(?<id>\d+)\.conf$/u;
 const NOT_CHECKED = "Orphan certbot lineages not checked:";
 
 const stamp = (date) => date.toISOString().replace(/\D/gu, "").slice(0, 14);
@@ -59,7 +58,12 @@ const moveOrphanLineages = async ({ knownIds, paused, log, now }) => {
 	await chmod(ORPHAN_DIR, 0o700);
 	const moved = [];
 	for (const conf of orphans) {
-		await rename(path.join(RENEWAL_DIR, conf.name), await targetOf(conf.name, now));
+		try {
+			await rename(path.join(RENEWAL_DIR, conf.name), await targetOf(conf.name, now));
+		} catch (err) {
+			log.warn(`Certbot lineage npm-${conf.id} could not be moved to ${SHOWN_ORPHAN_DIR} (${err.message})`);
+			continue;
+		}
 		log.warn(
 			`Certbot lineage npm-${conf.id} has no certificate and is no longer renewed: its renewal file was moved to ${SHOWN_ORPHAN_DIR}`,
 		);

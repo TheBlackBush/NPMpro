@@ -14,6 +14,7 @@ const RENEWAL = path.join(root, "data/tls/certbot/renewal");
 const ORPHANS = ORPHAN_DIR;
 const MOVED_LINE =
 	"Certbot lineage npm-2 has no certificate and is no longer renewed: its renewal file was moved to /data/tls/certbot/renewal-orphans/";
+const FAILED_LINE = /\)$/u;
 const now = () => new Date("2026-12-09T10:20:30Z");
 const exists = (file) =>
 	stat(file).then(
@@ -119,4 +120,21 @@ it("keeps an existing orphan file and stores the new one under a time stamped na
 	assert.deepEqual(result.moved, [2]);
 	assert.equal(await readFile(path.join(ORPHANS, "npm-2.conf"), "utf8"), "old\n");
 	assert.equal(await readFile(path.join(ORPHANS, "npm-2.conf.20261209102030"), "utf8"), "# 2\n");
+});
+
+it("carries on with the other orphans when one cannot be moved, and lists only the ones that moved", async () => {
+	await mkdir(path.join(ORPHANS, "npm-2.conf.20261209102030"), { recursive: true });
+	await writeFile(path.join(ORPHANS, "npm-2.conf"), "old\n");
+	await writeConf(1);
+	await writeConf(2);
+	await writeConf(3);
+	const { lines, log } = recorder();
+	const result = await run({ log });
+	assert.deepEqual(result, { moved: [3], aborted: null });
+	assert.equal(await exists(path.join(RENEWAL, "npm-2.conf")), true);
+	assert.equal(await exists(path.join(ORPHANS, "npm-3.conf")), true);
+	assert.equal(lines.length, 2);
+	assert.match(lines[0], FAILED_LINE);
+	assert.ok(lines[0].startsWith("Certbot lineage npm-2 could not be moved to /data/tls/certbot/renewal-orphans/ ("));
+	assert.equal(lines[1], MOVED_LINE.replace("npm-2", "npm-3"));
 });
