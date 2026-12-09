@@ -1,7 +1,7 @@
 {
 	"delete /api-tokens/{tokenID}": "6458e11bd2e5960ee3a91903e176a311b3b656fd3c5cd23683c1e0ef5452e85b",
 	"post /mcp": "f465461313e812e0b212656e8772f3a63c4585228a6722215917281635945538",
-	"get /audit-log": "9d3180942b580af7ce7bd3a19f252a2f71fb49cd5350cb5ba004842d7776b28f",
+	"get /audit-log": "800208f70a5e63ebf8681759f72889fcda4de9bfef798a19495add4648e906ed",
 	"get /audit-log/{id}": "13c662cf0e8f363493c0007755089e846bbe2317d05b34e983859b62ba829ece",
 	"get /nginx/access-lists": "c8eca81bde91ef1cf4f54cb6d8ffd98e8f76beb6115d085ca23ef51785912c36",
 	"post /nginx/access-lists": "a5a130bae4e9405469d286516a1f1ec30bead14fc0246777522e34a6b6442976",
@@ -169,5 +169,10 @@
 	"post /backups/schedules/{id}/run": "31f5505dde328daf941ef7623be13acebdbc44dd87c2560ec3aa30e8ecf179bb",
 	"post /backups/{name}/inspect": "0bcba503c6be9cc7874fa5a4aac9201c158f37ffefafc730e717024c36626de8",
 	"get /backups/{name}": "2b213a0b2c42eea2b821fbad1cad6bf6c3ef75dcd314216acee4f4134d8e1ee7",
-	"delete /backups/{name}": "2b213a0b2c42eea2b821fbad1cad6bf6c3ef75dcd314216acee4f4134d8e1ee7"
+	"delete /backups/{name}": "2b213a0b2c42eea2b821fbad1cad6bf6c3ef75dcd314216acee4f4134d8e1ee7",
+	"post /nginx/retry-failed": "72d27f23b4c35cad7c0f7890bdbeab0a6ab7c3caa3816d516807ffefadaedf23",
+	"post /nginx/proxy-hosts/{hostID}/retry": "d2b864c8e8ecff61ee0ba5b802d6af2704bda2a011063833899a3b0f20e4524d",
+	"post /nginx/redirection-hosts/{hostID}/retry": "d2b864c8e8ecff61ee0ba5b802d6af2704bda2a011063833899a3b0f20e4524d",
+	"post /nginx/dead-hosts/{hostID}/retry": "d2b864c8e8ecff61ee0ba5b802d6af2704bda2a011063833899a3b0f20e4524d",
+	"post /nginx/streams/{streamID}/retry": "a924fea5057f8c65bb201474a0099e204e7154da74e43f6f3de16499b2cb7763"
 }
