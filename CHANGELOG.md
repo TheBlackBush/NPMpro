@@ -138,6 +138,8 @@ below as its release notes.
 
 ### Fixed
 
+- **Start log:** an ACME email saved in Settings, Certificates is shown as set (with its source) instead of "not set".
+- **Version check:** no error in the log while no release is published (GitHub answers 404).
 - **Certificates:** Certbot no longer renews certificates that were deleted in NPMpro (on an install with at least one
   certificate left).
 - **Landing pages:** on an install running as root (no `PUID`), every start closed the landing page, ACME challenge,
