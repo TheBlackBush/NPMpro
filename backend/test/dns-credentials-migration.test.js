@@ -189,3 +189,36 @@ it("groups quoted values with a space and # the way the value parser reads them"
 	assert.deepEqual(links, [credentials[0].id, credentials[0].id, credentials[1].id]);
 	await knex.destroy();
 });
+
+it("groups a triple-quoted value with the same value unquoted", async () => {
+	const knex = await setup();
+	await insertCertificates(knex, [
+		[1, 'token = """abc"""'],
+		[1, "token = abc"],
+	]);
+	await up(knex, { encrypt });
+	assert.equal((await knex("npmplus_dns_credential")).length, 1);
+	await knex.destroy();
+});
+
+it("cuts an unquoted value at a # with no space before it", async () => {
+	const knex = await setup();
+	await insertCertificates(knex, [
+		[1, "token = abc#def"],
+		[1, "token = abc"],
+	]);
+	await up(knex, { encrypt });
+	assert.equal((await knex("npmplus_dns_credential")).length, 1);
+	await knex.destroy();
+});
+
+it("keeps the last value of a duplicate key", async () => {
+	const knex = await setup();
+	await insertCertificates(knex, [
+		[1, "a=1\na=2"],
+		[1, "a=2"],
+	]);
+	await up(knex, { encrypt });
+	assert.equal((await knex("npmplus_dns_credential")).length, 1);
+	await knex.destroy();
+});
