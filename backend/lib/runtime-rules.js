@@ -247,7 +247,7 @@ const restartPendingOf = (group, values, locked, env) =>
 		.map((rule) => rule.key);
 
 // the line envs.sh reads (startup-settings.sh startup_setting_name)
-const EMAIL_STORED_NAME = ["ACME_EMAIL", "STORED"].join("_");
+const EMAIL_STORED_NAME = "ACME_EMAIL_STORED";
 
 const STARTUP_SETTINGS_HEADER =
 	"# Written by NPMpro when a startup setting is saved in Settings. envs.sh reads it (never sources it) for the variables the env does not set.\n";
