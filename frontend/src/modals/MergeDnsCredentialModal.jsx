@@ -75,18 +75,21 @@ const MergeDnsCredentialModal = EasyModal.create(({ credential, targets, visible
 	const onSubmit = async (values) => {
 		setErrorMsg(null);
 		try {
-			await mergeDnsCredential(credential.id, values.into);
+			const answer = await mergeDnsCredential(credential.id, values.into);
 			await Promise.all(
-				[
-					["dns-credentials"],
-					["dns-credential"],
-					["certificates"],
-					["certificate"],
-					...DOMAIN_KEYS,
-					...DDNS_KEYS,
-				].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+				[["certificates"], ["certificate"], ...DOMAIN_KEYS, ...DDNS_KEYS].map((queryKey) =>
+					queryClient.invalidateQueries({ queryKey }),
+				),
 			);
-			showSuccess(intl.formatMessage({ id: "dns-credentials.merged" }));
+			const dropped = answer?.merged?.domainsDropped ?? 0;
+			showSuccess(
+				dropped > 0
+					? intl.formatMessage(
+							{ id: "dns-credentials.merged-dropped" },
+							{ target: name(target ?? answer), count: dropped },
+						)
+					: intl.formatMessage({ id: "dns-credentials.merged" }),
+			);
 			remove();
 		} catch (err) {
 			setErrorMsg(<ApiErrorContent error={err} />);
