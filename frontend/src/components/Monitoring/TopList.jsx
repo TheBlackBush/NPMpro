@@ -43,8 +43,20 @@ function FullText({ text, linked, children }) {
  * @param {import("react").ReactNode} [props.empty]   text when there are no rows
  * @param {import("react").ReactNode} [props.footer]  a note under the rows (such as a data credit)
  * @param {string} [props.className]    classes for the card, which sizes it in the caller's grid
+ * @param {boolean} [props.detailLine]  every row keeps room for the `detail` line, also a row without one, so the rows
+ *        of top lists side by side line up when one of them has details (Top hosts with visitors)
  */
-function TopList({ title, items, total, formatValue = formatCount, tone = "primary", empty, footer, className }) {
+function TopList({
+	title,
+	items,
+	total,
+	formatValue = formatCount,
+	tone = "primary",
+	empty,
+	footer,
+	className,
+	detailLine = false,
+}) {
 	const sum = total ?? items.reduce((acc, item) => acc + (Number(item.value) || 0), 0);
 	return (
 		<Card className={className}>
@@ -71,7 +83,8 @@ function TopList({ title, items, total, formatValue = formatCount, tone = "prima
 										: "block px-3 py-2"
 								}
 							>
-								<div className="flex items-center gap-2">
+								{/* min-h-6: a row with a badge after the name is as tall as one without */}
+								<div className="flex min-h-6 items-center gap-2">
 									<Badge variant="secondary" className="min-w-[2em] justify-center">
 										{idx + 1}
 									</Badge>
@@ -93,6 +106,11 @@ function TopList({ title, items, total, formatValue = formatCount, tone = "prima
 								</div>
 								{item.detail ? (
 									<div className="truncate text-sm text-muted-foreground">{item.detail}</div>
+								) : detailLine ? (
+									// the room of a detail line, so this row is as tall as its neighbours' rows
+									<div className="text-sm" aria-hidden="true">
+										&nbsp;
+									</div>
 								) : null}
 								<Progress
 									value={width}
