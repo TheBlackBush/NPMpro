@@ -12,29 +12,50 @@ import internalDnsCredential from "./dns-credential.js";
 
 const ascending = (a, b) => a - b;
 
-// the key of a credential's values; null when they cannot be read, which counts as different
-const keyOf = (row) => {
+// the values of a credential; null when they cannot be read
+const valuesOf = (row) => {
 	try {
-		return credentialKey(internalDnsCredential.openValues(row));
+		return internalDnsCredential.openValues(row);
 	} catch (err) {
 		if (err instanceof errs.ValidationError) return null;
 		throw err;
 	}
 };
 
-const canOpen = (row) => {
-	try {
-		internalDnsCredential.openValues(row);
-		return true;
-	} catch (err) {
-		if (err instanceof errs.ValidationError) return false;
-		throw err;
-	}
+// the key of a credential's values; null when they cannot be read, which counts as different
+const keyOf = (row) => {
+	const values = valuesOf(row);
+	return values === null ? null : credentialKey(values);
 };
 
 const valuesDiffered = (source, target) => {
 	const sourceKey = keyOf(source);
 	return sourceKey === null || sourceKey !== keyOf(target);
+};
+
+const changedError = () =>
+	new errs.ValidationError(
+		"The DNS credential changed while it was merged, try again",
+		"error.dns-credential-merge-changed",
+	);
+
+const assertMergeable = (source, target) => {
+	if (source.provider !== target.provider) {
+		throw new errs.ValidationError(
+			"Both DNS credentials need the same DNS provider",
+			"error.dns-credential-merge-provider",
+		);
+	}
+	if (source.owner_user_id !== target.owner_user_id) {
+		throw new errs.ValidationError("Both DNS credentials need the same owner", "error.dns-credential-merge-owner");
+	}
+	// the target's values go to every moved certificate: refuse before anything moves when they cannot be read
+	if (valuesOf(target) === null) {
+		throw new errs.ValidationError(
+			"The DNS credential to merge into cannot be read",
+			"error.dns-credential-merge-unreadable",
+		);
+	}
 };
 
 // runs fn inside the certificate locks of ids, taken one after another in ascending order
@@ -54,20 +75,24 @@ const idsOf = async (model, column, credentialId, trx) =>
 	(await model.query(trx).where(column, credentialId).select("id")).map((row) => row.id).sort(ascending);
 
 const assertSame = (locked, now) => {
-	if (now.length !== locked.length || now.some((id, index) => id !== locked[index])) {
-		throw new errs.ValidationError(
-			"The DNS credential changed while it was merged, try again",
-			"error.dns-credential-merge-changed",
-		);
-	}
+	if (now.length !== locked.length || now.some((id, index) => id !== locked[index])) throw changedError();
 };
 
-// moves the rows of source to target inside trx; returns the counts
-const moveRows = async ({ source, target, lockedCertificates, lockedRecords }, trx) => {
+// the row as it is now inside trx; refused when it is gone or its provider or owner changed since the checks
+const freshRow = async (checked, trx) => {
+	const row = await dnsCredentialModel.query(trx).findById(checked.id);
+	if (!row) throw new errs.ItemNotFoundError(checked.id);
+	if (row.provider !== checked.provider || row.owner_user_id !== checked.owner_user_id) throw changedError();
+	return row;
+};
+
+// moves the rows of source to target inside trx; returns the counts, with values_differed of the rows merged
+const moveRows = async ({ source: checkedSource, target: checkedTarget, lockedCertificates, lockedRecords }, trx) => {
+	const source = await freshRow(checkedSource, trx);
+	const target = await freshRow(checkedTarget, trx);
+	assertMergeable(source, target);
 	assertSame(lockedCertificates, await idsOf(certificateModel, "npmpro_dns_credential_id", source.id, trx));
 	assertSame(lockedRecords, await idsOf(ddnsRecordModel, "dns_credential_id", source.id, trx));
-	if (!(await dnsCredentialModel.query(trx).findById(source.id))) throw new errs.ItemNotFoundError(source.id);
-	if (!(await dnsCredentialModel.query(trx).findById(target.id))) throw new errs.ItemNotFoundError(target.id);
 
 	await certificateModel
 		.query(trx)
@@ -91,6 +116,7 @@ const moveRows = async ({ source, target, lockedCertificates, lockedRecords }, t
 		ddns_records: lockedRecords.length,
 		domains: moving.length,
 		domains_dropped: clashing.length,
+		values_differed: valuesDiffered(source, target),
 	};
 };
 
@@ -113,26 +139,11 @@ const mergeCredential = async (access, { id, into }) => {
 	}
 	const source = await internalDnsCredential.get(access, { id });
 	const target = await internalDnsCredential.get(access, { id: into });
-	if (source.provider !== target.provider) {
-		throw new errs.ValidationError(
-			"Both DNS credentials need the same DNS provider",
-			"error.dns-credential-merge-provider",
-		);
-	}
-	if (source.owner_user_id !== target.owner_user_id) {
-		throw new errs.ValidationError("Both DNS credentials need the same owner", "error.dns-credential-merge-owner");
-	}
-	// the target's values go to every moved certificate: refuse before anything moves when they cannot be read
-	if (!canOpen(target)) {
-		throw new errs.ValidationError(
-			"The DNS credential to merge into cannot be read",
-			"error.dns-credential-merge-unreadable",
-		);
-	}
-	const differed = valuesDiffered(source, target);
+	assertMergeable(source, target);
 
+	// the rows are read again inside the transaction: a change while the merge waited for its locks is refused there
 	const certificateIds = await idsOf(certificateModel, "npmpro_dns_credential_id", id);
-	const moved = await underCertificateLocks(certificateIds, () =>
+	const merged = await underCertificateLocks(certificateIds, () =>
 		ownerLock(source.owner_user_id, async () => {
 			const recordIds = await idsOf(ddnsRecordModel, "dns_credential_id", id);
 			return await underRecordLocks(recordIds, () =>
@@ -142,7 +153,6 @@ const mergeCredential = async (access, { id, into }) => {
 			);
 		}),
 	);
-	const merged = { ...moved, values_differed: differed };
 
 	await internalAuditLog.add(access, {
 		action: "updated",

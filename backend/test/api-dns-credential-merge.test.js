@@ -255,6 +255,64 @@ it("waits for the lock of a moved DDNS record", async () => {
 	assert.deepEqual(order, ["released", "merged"]);
 });
 
+// holds the certificate lock of a source certificate, starts the merge, runs change while the merge waits, releases
+const mergeWhileHeld = async (source, target, certificate, change) => {
+	let release;
+	const held = withCertificateLock(
+		certificate,
+		() =>
+			new Promise((resolve) => {
+				release = resolve;
+			}),
+	);
+	const merging = merge(source.id, target.id);
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	await change();
+	release();
+	await held;
+	return await merging;
+};
+
+it("refuses when the target's provider changed while the merge waited, nothing moved", async () => {
+	const source = await create(TOKEN_A);
+	const target = await create(TOKEN_B);
+	const certificate = await addCertificate(source.id);
+	const res = await mergeWhileHeld(source, target, certificate, async () => {
+		const changed = await admin.put(`${BASE}/${target.id}`, {
+			provider: "acmedns",
+			ini: "dns_acmedns_token = changed-provider",
+		});
+		assert.equal(changed.status, 200, changed.text);
+	});
+	assert.equal(res.status, 400, res.text);
+	assert.equal(res.body.error.message_i18n, "error.dns-credential-merge-changed");
+	assert.ok(await api.db("npmpro_dns_credential").where({ id: source.id }).first());
+	assert.equal((await api.db("certificate").where({ id: certificate }).first()).npmpro_dns_credential_id, source.id);
+	assert.equal(
+		await api
+			.db("audit_log")
+			.where({ object_type: "dns-credential", object_id: source.id, action: "deleted" })
+			.first(),
+		undefined,
+	);
+});
+
+it("refuses when a certificate was added to the source while the merge waited, nothing moved", async () => {
+	const source = await create(TOKEN_A);
+	const target = await create(TOKEN_B);
+	const certificate = await addCertificate(source.id);
+	let added;
+	const res = await mergeWhileHeld(source, target, certificate, async () => {
+		added = await addCertificate(source.id);
+	});
+	assert.equal(res.status, 400, res.text);
+	assert.equal(res.body.error.message_i18n, "error.dns-credential-merge-changed");
+	assert.ok(await api.db("npmpro_dns_credential").where({ id: source.id }).first());
+	for (const id of [certificate, added]) {
+		assert.equal((await api.db("certificate").where({ id }).first()).npmpro_dns_credential_id, source.id);
+	}
+});
+
 it("refuses a target whose values cannot be read, before anything moves", async () => {
 	const source = await create(TOKEN_A);
 	const target = await create(TOKEN_B);
