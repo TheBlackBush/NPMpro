@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { after, before, it } from "node:test";
+import { after, before, it, mock } from "node:test";
 import { startApi } from "./support/api.js";
 import { fileExists, reloads } from "./support/hosts.js";
 
@@ -25,6 +25,7 @@ const NGINX_BAD = "nginx: [emerg] bad";
 const MARKER = "retry_marker_broken";
 const STILL_BAD = /still bad/u;
 const MARKER_ERROR = /marker/u;
+const WARN_LINE = /warn.*forward authentication upstream failed/u;
 
 const TYPES = [
 	{
@@ -264,13 +265,21 @@ it("retryForwardAuthHosts retries the failed hosts that follow a default upstrea
 	assert.equal(await online(withAuth.id), true);
 	assert.equal(await online(plain.id), false);
 	assert.equal(await online(own.id), false);
-	// a broken access object makes the call fail inside: it answers instead of throwing
+	// a failure inside (the access has no token, so the audit row cannot be written) is answered, not thrown, and
+	// the matching failed host counts as failed
+	const waiting = await createBroken(type, admin, { npmpro_auth_request: "tinyauth" });
 	process.env.AUTH_REQUEST_TINYAUTH_UPSTREAM = "http://tinyauth.lan:3000";
+	const logged = mock.method(console, "log", () => {});
+	let result;
 	try {
-		const result = await retryForwardAuthHosts({ visibility: "all" });
-		assert.equal(result.fixed, 0);
+		result = await retryForwardAuthHosts({ level: () => "manage", visibility: "all" });
 	} finally {
+		logged.mock.restore();
 		delete process.env.AUTH_REQUEST_TINYAUTH_UPSTREAM;
 	}
+	assert.deepEqual(result, { fixed: 0, failed: 1 });
+	const warned = logged.mock.calls.map((call) => call.arguments.join(" ")).filter((line) => WARN_LINE.test(line));
+	assert.equal(warned.length, 1);
+	assert.ok(waiting.id);
 	await admin.post("/nginx/retry-failed", {});
 });

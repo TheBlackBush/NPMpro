@@ -2,7 +2,7 @@
 	"operationId": "retryFailedHosts",
 	"summary": "Try the config of every failed host again",
 	"tags": [
-		"proxy-hosts"
+		"reports"
 	],
 	"security": [
 		{
