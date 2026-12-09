@@ -570,7 +570,8 @@ async function dynamicDns({ admin, browser, base }) {
 		});
 		await page.goto("/certificates/dynamic-dns");
 		await page.locator("[data-ddns-suggestions]").waitFor();
-		await page.getByRole("button", { name: "Add", exact: true }).filter({ visible: true }).click();
+		await page.locator("[data-ddns-suggestions]").getByRole("button", { name: "Review", exact: true }).click();
+		await page.getByRole("button", { name: `Keep updated ${KEEP_HOST}`, exact: true }).click();
 		await recordWindow(page).waitFor();
 		await windowTitled(page, "Add Dynamic DNS record");
 		await win.locator("#ddnsName").getByText(KEEP_HOST, { exact: true }).waitFor();

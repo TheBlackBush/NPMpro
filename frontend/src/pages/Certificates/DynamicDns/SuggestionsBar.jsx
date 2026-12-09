@@ -1,98 +1,120 @@
-import { ChevronDown, Plus } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { ChevronDown, Lightbulb } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useIntl } from "react-intl";
 import { Button, HasPermission } from "src/components";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuTrigger,
-} from "src/components/ui/dropdown-menu";
+import { Input } from "src/components/ui/input";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "src/components/ui/popover";
 import { useDdnsSuggestions } from "src/hooks";
 import { T } from "src/locale";
 import { showDdnsRecordModal } from "src/modals";
-import { recordPrefill, suggestionChoice } from "src/modules/DdnsSuggestions";
+import { filterSuggestions, recordPrefill, SEARCH_FROM } from "src/modules/DdnsSuggestions";
 import { FOCUS_TARGET_ATTR, restoreRowFocus } from "src/modules/FocusReturn";
 import { CERTIFICATES, MANAGE } from "src/modules/Permissions";
 
-// the key of the tab's Add record button (data-focus-target), where focus goes once the bar is gone
+// the key of the tab's Add record button (data-focus-target), where focus goes once the banner is gone
 export const ADD_RECORD_FOCUS = "ddns-add-record";
 
-// the record window opens once the menu has closed and returned focus, as the row action menus do
+// the record window opens once the popover has closed and returned focus, as the row action menus do
 const openLater = (suggestion) => setTimeout(() => showDdnsRecordModal(undefined, recordPrefill(suggestion)), 0);
 
-/** Host names that could be kept updated: "{count} host names could be kept updated" and Add (a list when several) */
+/** Host names that could be kept updated: a grey banner with a Review button that lists them in a popover */
 export function SuggestionsBar() {
 	const { data } = useDdnsSuggestions();
+	const intl = useIntl();
 	const pending = useRef(null);
 	const shown = useRef(false);
-	const choice = suggestionChoice(data);
-	// the last suggestion saved: the bar and its button go, so focus moves to the tab's Add record button
+	const [open, setOpen] = useState(false);
+	const [query, setQuery] = useState("");
+	const count = data?.length ?? 0;
+	// the last suggestion saved: the banner and its button go, so focus moves to the tab's Add record button
 	useEffect(() => {
-		if (choice.kind !== "none") shown.current = true;
+		if (count > 0) shown.current = true;
 		else if (shown.current) {
 			shown.current = false;
 			restoreRowFocus(ADD_RECORD_FOCUS, FOCUS_TARGET_ATTR);
 		}
-	}, [choice.kind]);
-	if (choice.kind === "none") return null;
+	}, [count]);
+	if (count === 0) return null;
+	const rows = filterSuggestions(data, query);
 	return (
 		<HasPermission section={CERTIFICATES} permission={MANAGE} hideError>
 			<div
-				className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3 text-sm"
-				data-ddns-suggestions={data.length}
+				className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/50 px-2.5 py-2 text-sm"
+				data-ddns-suggestions={count}
 			>
-				<span>
-					<T id="ddns.suggestions.count" data={{ count: data.length }} />
-				</span>
-				{choice.kind === "one" ? (
-					<Button
-						type="button"
-						color="primary"
-						size="sm"
-						data-focus-return={ADD_RECORD_FOCUS}
-						onClick={() => showDdnsRecordModal(undefined, recordPrefill(choice.first))}
+				<div className="flex min-w-0 items-start gap-2">
+					<Lightbulb className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+					<span className="wrap-break-word">
+						<T id="ddns.suggestions.count" data={{ count }} />
+					</span>
+				</div>
+				<Popover
+					open={open}
+					onOpenChange={(next) => {
+						setOpen(next);
+						if (!next) setQuery("");
+					}}
+				>
+					<PopoverTrigger asChild>
+						<Button type="button" size="sm" data-focus-return={ADD_RECORD_FOCUS}>
+							<T id="ddns.suggestions.review" />
+							<ChevronDown data-icon="inline-end" aria-hidden="true" />
+						</Button>
+					</PopoverTrigger>
+					<PopoverContent
+						align="end"
+						collisionPadding={8}
+						className="max-h-96 w-[calc(100vw-2rem)] overflow-y-auto sm:w-96"
+						onCloseAutoFocus={() => {
+							const chosen = pending.current;
+							pending.current = null;
+							if (chosen) openLater(chosen);
+						}}
 					>
-						<Plus data-icon="inline-start" aria-hidden="true" />
-						<T id="ddns.suggestions.add" />
-					</Button>
-				) : (
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild>
-							<Button type="button" color="primary" size="sm" data-focus-return={ADD_RECORD_FOCUS}>
-								<Plus data-icon="inline-start" aria-hidden="true" />
-								<T id="ddns.suggestions.add" />
-								<ChevronDown data-icon="inline-end" aria-hidden="true" />
-							</Button>
-						</DropdownMenuTrigger>
-						<DropdownMenuContent
-							align="end"
-							className="max-h-80 w-72"
-							onCloseAutoFocus={() => {
-								const chosen = pending.current;
-								pending.current = null;
-								if (chosen) openLater(chosen);
-							}}
-						>
-							<DropdownMenuLabel>
-								<T id="ddns.suggestions.choose" />
-							</DropdownMenuLabel>
-							{data.map((entry) => (
-								<DropdownMenuItem
-									key={entry.name}
-									onSelect={() => {
-										pending.current = entry;
-									}}
-								>
-									<span className="flex min-w-0 flex-col">
-										<span className="wrap-anywhere">{entry.name}</span>
-										<span className="text-xs text-muted-foreground">{entry.credentialName}</span>
-									</span>
-								</DropdownMenuItem>
-							))}
-						</DropdownMenuContent>
-					</DropdownMenu>
-				)}
+						<PopoverTitle>
+							<T id="ddns.suggestions.title" />
+						</PopoverTitle>
+						{count >= SEARCH_FROM ? (
+							<Input
+								type="search"
+								value={query}
+								onChange={(event) => setQuery(event.target.value)}
+								placeholder={intl.formatMessage({ id: "ddns.suggestions.search" })}
+								aria-label={intl.formatMessage({ id: "ddns.suggestions.search" })}
+							/>
+						) : null}
+						{rows.length === 0 ? (
+							<p className="text-muted-foreground">
+								<T id="ddns.suggestions.none" />
+							</p>
+						) : (
+							<ul className="flex flex-col gap-2">
+								{rows.map((entry) => (
+									<li key={entry.name} className="flex items-center justify-between gap-3">
+										<span className="flex min-w-0 flex-col">
+											<span className="wrap-anywhere">{entry.name}</span>
+											<span className="text-xs text-muted-foreground">
+												{entry.credentialName}
+											</span>
+										</span>
+										<Button
+											type="button"
+											size="sm"
+											onClick={() => {
+												pending.current = entry;
+												setOpen(false);
+												setQuery("");
+											}}
+										>
+											<T id="ddns.suggestions.keep-updated" />
+											<span className="sr-only"> {entry.name}</span>
+										</Button>
+									</li>
+								))}
+							</ul>
+						)}
+					</PopoverContent>
+				</Popover>
 			</div>
 		</HasPermission>
 	);
