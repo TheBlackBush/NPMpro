@@ -21,6 +21,9 @@ const ZONE = "flow-ddns.example";
 const ZONE_GANDI = "flow-gandi.example";
 const RECORD = `home.${ZONE}`;
 const KEEP_HOST = `keep.${ZONE}`;
+const KEEP_ALL_BUTTON = /^Keep all updated \(\d+\)$/u;
+const KEEP_ALL_TOAST = /records? added/u;
+const KEEP_ALL_HOST = `keep-all.${ZONE}`;
 const CUSTOM = `custom.${ZONE}`;
 const PRESET = `nc.${ZONE}`;
 const PRESET_RENAMED = `nc2.${ZONE}`;
@@ -577,6 +580,49 @@ async function dynamicDns({ admin, browser, base }) {
 		await win.locator("#ddnsName").getByText(KEEP_HOST, { exact: true }).waitFor();
 		await win.locator("#dnsCredential").getByText(NAME, { exact: false }).waitFor();
 		await closeAsking(page, false);
+
+		// 8b. Keep all updated: two suggestions (the host of step 8 and a second one), the window names the credential
+		// and its count, IPv4 is chosen, one request adds both records and the banner goes
+		await api("POST", "/nginx/proxy-hosts", {
+			domain_names: [KEEP_ALL_HOST],
+			forward_scheme: "http",
+			forward_host: "127.0.0.1",
+			forward_port: 8080,
+		});
+		await page.goto("/certificates/dynamic-dns");
+		await page.locator("[data-ddns-suggestions]").waitFor();
+		await page.locator("[data-ddns-suggestions]").getByRole("button", { name: "Review", exact: true }).click();
+		await page.getByRole("button", { name: KEEP_ALL_BUTTON }).click();
+		const keepAll = page.locator("[data-ddns-keep-all]");
+		await keepAll.waitFor();
+		await keepAll.getByText(new RegExp(`^${NAME}: [2-9]\\d*$`, "u")).waitFor();
+		await keepAll.getByRole("radio", { name: "IPv4", exact: true }).waitFor();
+		const applied = page.waitForRequest(
+			(request) => request.url().includes("/api/nginx/ddns/suggestions/apply") && request.method() === "POST",
+		);
+		await withToast(page, KEEP_ALL_TOAST, () =>
+			keepAll.getByRole("button", { name: "Keep all updated", exact: true }).click(),
+		);
+		const applyBody = (await applied).postDataJSON();
+		if (
+			applyBody.ip_version !== "ipv4" ||
+			!applyBody.names.includes(KEEP_HOST) ||
+			!applyBody.names.includes(KEEP_ALL_HOST)
+		)
+			throw new Error(`Keep all updated sent ${JSON.stringify(applyBody)}`);
+		await keepAll.waitFor({ state: "detached" });
+		await page.locator("[data-ddns-suggestions]").waitFor({ state: "detached" });
+		await rowShows(page, KEEP_HOST, KEEP_HOST);
+		await rowShows(page, KEEP_ALL_HOST, KEEP_ALL_HOST);
+		// the records of this step go, so later steps start from the same list
+		const made = (await api("GET", "/nginx/ddns-records")).filter((row) =>
+			[KEEP_HOST, KEEP_ALL_HOST].includes(row.name),
+		);
+		if (made.length !== 2) throw new Error(`Keep all updated made ${made.length} records`);
+		for (const row of made) {
+			// biome-ignore lint/performance/noAwaitInLoops: one delete after another
+			await api("DELETE", `/nginx/ddns-records/${row.id}`);
+		}
 
 		// 9. a custom HTTP record (administrators only, made through the API): a user who manages certificates but
 		// is no administrator has no Custom HTTP in the provider list, sees the row with the view action only and a

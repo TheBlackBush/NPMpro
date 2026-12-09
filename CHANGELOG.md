@@ -25,6 +25,7 @@ below as its release notes.
 - **Users:** invite users by mail, and notice mails when a password, address or two-factor setting changes.
 - **DNS:** test a saved DNS credential, see where each host name points, clean up leftover ACME challenge records, and a CAA warning in the certificate windows and list.
 - **DNS:** dynamic DNS: records under Certificates & DNS, Dynamic DNS keep names pointed at the instance's public IP (address records, or aliases such as a wildcard CNAME to one address record) with the saved Cloudflare, DigitalOcean, Hetzner Cloud and Gandi credentials, with Update now, Check now, history, backups and Settings, Dynamic DNS.
+- **Dynamic DNS:** Keep all updated in the suggestions list adds a record for every suggested host name in one step, with a choice of IPv4, IPv6 or both.
 - **Dynamic DNS:** a saved record is updated at once in the background; Delete can also delete the record at the provider (ticked for records NPMpro created).
 - **DNS:** an opt-in option in the host windows to create a host's DNS record at the provider, kept current by dynamic DNS.
 - **DNS:** dynamic DNS for OVH, deSEC, Porkbun and DuckDNS, presets for Namecheap, No-IP and Dynu, a custom HTTP updater for administrators, and suggestions of host names to keep updated.
