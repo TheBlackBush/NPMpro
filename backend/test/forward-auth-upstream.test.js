@@ -26,11 +26,14 @@ after(() => api?.stop());
 
 const REFUSAL_AUTHELIA =
 	"Forward authentication with Authelia has no upstream. Set one on this host or as the default in Settings, Forward authentication.";
+const FORWARD_AUTH = "/settings/runtime/forward-auth";
 const MARK = "Forward authentication: no upstream for Authelia (Settings, Forward authentication)";
 
 const TINYAUTH_REFUSAL = /^Forward authentication with Tinyauth has no upstream\./u;
 const ANUBIS_REFUSAL = /^Forward authentication with Anubis has no upstream\./u;
 const TEMPLATE_VERSION = /^TV="34"$/mu;
+const AUTH_LAN_SERVER = /server auth\.lan:9091 resolve;/u;
+const CU_AUTH_PASS = /proxy_pass http:\/\/cu_auth\//u;
 const EMPTY_SERVER = /server\s+resolve;/u;
 const EMPTY_UPSTREAM = /upstream auth_request_authelia_/u;
 
@@ -183,4 +186,83 @@ it("the template renders no upstream block for an empty authelia upstream", asyn
 it("the template version is pinned by the envs file", async () => {
 	const envs = await readFile(path.join(import.meta.dirname, "../../rootfs/usr/local/bin/envs.sh"), "utf8");
 	assert.match(envs, TEMPLATE_VERSION);
+});
+
+const loadHost = (id) => proxyHostModel.query().findById(id).withGraphFetched("[locations]");
+
+it("marks a host that already has a rendered config: the config becomes .err, no nginx -t, the state is reported", async () => {
+	const made = await admin.post("/nginx/proxy-hosts", body());
+	if (made.status !== 201) throw new Error(made.text);
+	const configFile = `data/nginx/proxy_host/${made.body.id}.conf`;
+	assert.ok(await fileExists(api, configFile));
+	await api.db("proxy_host").where({ id: made.body.id }).update({ npmpro_auth_request: "authelia" });
+	await api.outside.clearCalls();
+	const status = await internalNginx.configureNow(proxyHostModel, "proxy_host", await loadHost(made.body.id));
+	assert.deepEqual(status, { npmpro_nginx_online: false, npmpro_nginx_err: MARK });
+	assert.equal(await fileExists(api, configFile), false);
+	assert.ok(await fileExists(api, `${configFile}.err`));
+	assert.deepEqual(
+		(await api.outside.calls()).filter((line) => line.startsWith("nginx")),
+		[],
+	);
+	await (await import("../internal/host-notify.js")).settledHostReports();
+	const state = await api
+		.db("npmpro_notification_state")
+		.where({ event: "host.config_error" })
+		.whereLike("object_id", `%:${made.body.id}`);
+	assert.equal(state.length, 1);
+});
+
+const location = (extra) => ({
+	path: "/loc",
+	forward_scheme: "http",
+	forward_host: "10.0.9.5",
+	forward_port: 83,
+	...extra,
+});
+
+it("ignores a disabled location that uses a provider with no upstream", async () => {
+	const answer = await admin.post(
+		"/nginx/proxy-hosts",
+		body({ locations: [location({ npmpro_auth_request: "tinyauth", npmpro_enabled: false })] }),
+	);
+	assert.equal(answer.status, 201, answer.text);
+	assert.equal(answer.body.npmpro_nginx_online, true);
+	assert.ok(await fileExists(api, `data/nginx/proxy_host/${answer.body.id}.conf`));
+});
+
+it("counts a cu_ custom upstream on a location as its own", async () => {
+	const answer = await admin.post(
+		"/nginx/proxy-hosts",
+		body({
+			locations: [location({ npmpro_auth_request: "tinyauth", npmpro_auth_request_upstream: "http://cu_tiny" })],
+		}),
+	);
+	assert.equal(answer.status, 201, answer.text);
+});
+
+it("counts a default set in Settings, and refuses again once it is cleared", async () => {
+	const set = await admin.put(FORWARD_AUTH, { authelia_upstream: "http://auth.lan:9091" });
+	assert.equal(set.status, 200, set.text);
+	const accepted = await admin.post("/nginx/proxy-hosts", body({ npmpro_auth_request: "authelia" }));
+	assert.equal(accepted.status, 201, accepted.text);
+	assert.equal(accepted.body.npmpro_nginx_online, true);
+	assert.match(await api.read(`data/nginx/proxy_host/${accepted.body.id}.conf`), AUTH_LAN_SERVER);
+	// the clear is refused while a host uses the default, so the hosts that use authelia go first
+	await api.db("proxy_host").where({ npmpro_auth_request: "authelia" }).delete();
+	const cleared = await admin.put(FORWARD_AUTH, { authelia_upstream: "" });
+	assert.equal(cleared.status, 200, cleared.text);
+	const refused = await admin.post("/nginx/proxy-hosts", body({ npmpro_auth_request: "authelia" }));
+	assert.equal(refused.status, 400, refused.text);
+});
+
+it("renders the generated config of a host with a cu_ upstream and none for an empty default", async () => {
+	const custom = await storeWithout("authelia", { npmpro_auth_request_upstream: "http://cu_auth" });
+	await internalNginx.configureNow(proxyHostModel, "proxy_host", await loadHost(custom.id));
+	const config = await api.read(`data/nginx/proxy_host/${custom.id}.conf`);
+	assert.doesNotMatch(config, EMPTY_UPSTREAM);
+	assert.match(config, CU_AUTH_PASS);
+	const empty = await storeWithout();
+	await internalNginx.configureNow(proxyHostModel, "proxy_host", await loadHost(empty.id));
+	assert.equal(await fileExists(api, `data/nginx/proxy_host/${empty.id}.conf`), false);
 });
