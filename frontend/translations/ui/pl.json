@@ -602,7 +602,6 @@
 	"ddns.suffix.hint": "Zastępuje ostatnie 64 bity wykrytego adresu, aby uzyskać stały adres tego hosta. Zostaw puste, aby użyć wykrytego adresu.",
 	"ddns.suggestions.count": "{count, plural, one {# z Twoich nazw hostów można utrzymywać aktualną przez dynamiczny DNS} few {# z Twoich nazw hostów można utrzymywać aktualne przez dynamiczny DNS} many {# z Twoich nazw hostów można utrzymywać aktualne przez dynamiczny DNS} other {# z Twoich nazw hostów można utrzymywać aktualne przez dynamiczny DNS}}",
 	"ddns.suggestions.keep-updated": "Utrzymuj aktualność",
-	"ddns.suggestions.keep-updated-name": "Utrzymuj {name} aktualną",
 	"ddns.suggestions.none": "Żadna nazwa hosta nie pasuje",
 	"ddns.suggestions.review": "Przejrzyj",
 	"ddns.suggestions.search": "Szukaj nazw hostów",

@@ -63,6 +63,7 @@ export function SuggestionsBar() {
 					</PopoverTrigger>
 					<PopoverContent
 						align="end"
+						collisionPadding={8}
 						className="max-h-96 w-[calc(100vw-2rem)] overflow-y-auto sm:w-96"
 						onCloseAutoFocus={() => {
 							const chosen = pending.current;
@@ -99,10 +100,6 @@ export function SuggestionsBar() {
 										<Button
 											type="button"
 											size="sm"
-											aria-label={intl.formatMessage(
-												{ id: "ddns.suggestions.keep-updated-name" },
-												{ name: entry.name },
-											)}
 											onClick={() => {
 												pending.current = entry;
 												setOpen(false);
@@ -110,6 +107,7 @@ export function SuggestionsBar() {
 											}}
 										>
 											<T id="ddns.suggestions.keep-updated" />
+											<span className="sr-only"> {entry.name}</span>
 										</Button>
 									</li>
 								))}

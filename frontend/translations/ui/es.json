@@ -602,7 +602,6 @@
 	"ddns.suffix.hint": "Sustituye los últimos 64 bits de la dirección detectada, para tener una dirección estable de este host. Déjalo vacío para usar la dirección detectada.",
 	"ddns.suggestions.count": "{count, plural, one {# de sus nombres de host podría mantenerse actualizado con DNS dinámico} other {# de sus nombres de host podrían mantenerse actualizados con DNS dinámico}}",
 	"ddns.suggestions.keep-updated": "Mantener actualizado",
-	"ddns.suggestions.keep-updated-name": "Mantener {name} actualizado",
 	"ddns.suggestions.none": "Ningún nombre de host coincide",
 	"ddns.suggestions.review": "Revisar",
 	"ddns.suggestions.search": "Buscar nombres de host",

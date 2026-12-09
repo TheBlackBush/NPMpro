@@ -602,7 +602,6 @@
 	"ddns.suffix.hint": "替换检测到的地址的最后 64 位，以获得此主机的稳定地址。留空则使用检测到的地址。",
 	"ddns.suggestions.count": "{count, plural, other {您的 # 个主机名可以通过动态 DNS 保持更新}}",
 	"ddns.suggestions.keep-updated": "保持更新",
-	"ddns.suggestions.keep-updated-name": "保持 {name} 更新",
 	"ddns.suggestions.none": "没有匹配的主机名",
 	"ddns.suggestions.review": "查看",
 	"ddns.suggestions.search": "搜索主机名",

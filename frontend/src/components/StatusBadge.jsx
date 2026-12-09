@@ -6,44 +6,43 @@ import { cn } from "src/lib/utils";
 // light theme, which is darkened (6.6:1). The dot is the token colour itself (at least 4.7:1 against the page).
 const tones = {
 	success: {
-		badge: "border-success/30 bg-success/15 text-success",
+		badge: "border-success/30 bg-success/15",
+		text: "text-success",
 		dot: "bg-success",
 	},
 	info: {
-		badge: "border-info/30 bg-info/15 text-info",
+		badge: "border-info/30 bg-info/15",
+		text: "text-info",
 		dot: "bg-info",
 	},
 	warning: {
-		badge: "border-warning/30 bg-warning/15 text-warning",
+		badge: "border-warning/30 bg-warning/15",
+		text: "text-warning",
 		dot: "bg-warning",
 	},
 	destructive: {
-		badge: "border-destructive/30 bg-destructive/15 text-[color-mix(in_oklab,var(--destructive)_75%,black)] dark:text-destructive",
+		badge: "border-destructive/30 bg-destructive/15",
+		text: "text-[color-mix(in_oklab,var(--destructive)_75%,black)] dark:text-destructive",
 		dot: "bg-destructive",
 	},
 	muted: {
-		badge: "border-border bg-muted text-foreground",
+		badge: "border-border bg-muted",
+		text: "text-foreground",
 		dot: "bg-muted-foreground",
 	},
 };
 
 // the text colour of a tone alone, for an icon that carries the state without a badge
-const toneText = (tone) =>
-	(tones[tone] || tones.muted).badge
-		.split(" ")
-		.filter((c) => c.includes("text-"))
-		.join(" ");
+const toneText = (tone) => (tones[tone] || tones.muted).text;
 
 /**
  * A state label with a coloured dot: tone is success, info, warning, destructive or muted. pulse animates the dot (for a
  * live state, not under prefers-reduced-motion); dot={false} leaves the dot out (a pure label).
  */
-export { toneText };
-
 export function StatusBadge({ tone = "muted", children, pulse, dot = true, className, ...rest }) {
 	const t = tones[tone] || tones.muted;
 	return (
-		<Badge {...rest} variant="outline" className={cn("h-auto gap-1.5 py-0.5", t.badge, className)}>
+		<Badge {...rest} variant="outline" className={cn("h-auto gap-1.5 py-0.5", t.badge, t.text, className)}>
 			{dot ? (
 				<span
 					aria-hidden="true"
@@ -54,3 +53,5 @@ export function StatusBadge({ tone = "muted", children, pulse, dot = true, class
 		</Badge>
 	);
 }
+
+export { toneText };
