@@ -1,5 +1,6 @@
 import { updaterFor } from "../lib/ddns/providers/index.js";
 import { bareName } from "../lib/dns-domain-match.js";
+import { global as logger } from "../logger.js";
 import dnsDomainModel from "../models/dns_domain.js";
 import internalDdnsRecord from "./ddns-record.js";
 import internalDnsDomain, { mayView, namesOfRow, ownOnly, suggestedName } from "./dns-domain.js";
@@ -78,4 +79,45 @@ const suggestions = async (access) => {
 	return found;
 };
 
-export { suggestions };
+/**
+ * Adds a record for each of the given names that is still a suggestion of the user, through the same create as the
+ * record window: a name that is not one is skipped, one that fails does not stop the others.
+ *
+ * @param   {Access}  access
+ * @param   {{ names: string[], ip_version?: string }}  data
+ * @returns {Promise<{ created: Array<{ id: number, name: string }>, failed: Array<{ name: string, message: string }>, skipped: string[] }>}
+ */
+const applySuggestions = async (access, data) => {
+	access.can("certificates:manage");
+	const ipVersion = data.ip_version ?? "ipv4";
+	const wanted = [...new Set(data.names.map((name) => name.trim().toLowerCase()))];
+	const found = new Map((await suggestions(access)).map((entry) => [entry.name, entry]));
+	const result = { created: [], failed: [], skipped: [] };
+	for (const name of wanted) {
+		const entry = found.get(name);
+		if (entry === undefined) {
+			result.skipped.push(name);
+			continue;
+		}
+		try {
+			const row = await internalDdnsRecord.create(access, {
+				name,
+				dns_credential_id: entry.dns_credential_id,
+				kind: "address",
+				ip_version: ipVersion,
+				enabled: true,
+			});
+			result.created.push({ id: row.id, name });
+		} catch (err) {
+			// only a message the API would show; any other error stays in the log
+			if (err.public === true) result.failed.push({ name, message: err.message });
+			else {
+				logger.error(`Keep all updated: ${name}: ${err.message}`);
+				result.failed.push({ name, message: "The record could not be added" });
+			}
+		}
+	}
+	return result;
+};
+
+export { applySuggestions, suggestions };
