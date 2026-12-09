@@ -17,7 +17,8 @@ import { NGINX_CORE_FILES, renderNginxCore } from "../lib/nginx-core.js";
 import { createRuntimeApplier, PATHS, testAndReload, withFiles } from "../lib/runtime-apply.js";
 import { beautifierOn, createRuntimeConfig, gravatarOn } from "../lib/runtime-config.js";
 import { createHostRenderer, describeHosts } from "../lib/runtime-hosts.js";
-import { mergeRuntimeConfig, rulesOf, UPSTREAM } from "../lib/runtime-rules.js";
+import { UPSTREAM } from "../lib/runtime-rule-table.js";
+import { mergeRuntimeConfig, rulesOf } from "../lib/runtime-rules.js";
 import { accessLogDirective, createAccessLogSwitch } from "../lib/traffic/access-log.js";
 import utils from "../lib/utils.js";
 
