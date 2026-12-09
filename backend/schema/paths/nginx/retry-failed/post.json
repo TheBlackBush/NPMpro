@@ -41,6 +41,12 @@
 							]
 						}
 					}
+				},
+				"example": {
+					"types": [
+						"proxy_hosts",
+						"streams"
+					]
 				}
 			}
 		}
@@ -78,6 +84,7 @@
 						"properties": {
 							"fixed": {
 								"type": "array",
+								"description": "The hosts whose config nginx accepts now",
 								"items": {
 									"type": "object",
 									"properties": {
@@ -88,16 +95,21 @@
 												"redirection_hosts",
 												"dead_hosts",
 												"streams"
-											]
+											],
+											"description": "The host type, as the permission section is named",
+											"example": "proxy_hosts"
 										},
 										"id": {
-											"type": "integer"
+											"type": "integer",
+											"description": "The ID of the host, as the list shows it",
+											"example": 12
 										}
 									}
 								}
 							},
 							"failed": {
 								"type": "array",
+								"description": "The hosts whose config nginx still refuses, with its message",
 								"items": {
 									"type": "object",
 									"properties": {
@@ -108,13 +120,19 @@
 												"redirection_hosts",
 												"dead_hosts",
 												"streams"
-											]
+											],
+											"description": "The host type, as the permission section is named",
+											"example": "proxy_hosts"
 										},
 										"id": {
-											"type": "integer"
+											"type": "integer",
+											"description": "The ID of the host, as the list shows it",
+											"example": 12
 										},
 										"error": {
-											"type": "string"
+											"type": "string",
+											"description": "The nginx message that came with the refusal",
+											"example": "nginx: [emerg] bind() to 0.0.0.0:25 failed (98: Address in use)"
 										}
 									}
 								}
