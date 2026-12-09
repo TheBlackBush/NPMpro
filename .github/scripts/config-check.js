@@ -856,6 +856,17 @@ if (refusedGroup.status !== 400 || refusedGroup.json?.error?.message_i18n !== "e
 	failures.push(`negative control: a group nginx refuses was accepted (${refusedGroup.status} ${refusedGroup.text})`);
 } else console.log("negative control: a group nginx refuses was refused as it should be");
 
+// Forward authentication without an upstream (none on the host, none as the Settings default) is refused by the API
+const noUpstream = await call("POST", "/nginx/proxy-hosts", {
+	...plainProxy("auth-no-upstream"),
+	npmpro_auth_request: "authelia",
+});
+if (noUpstream.status !== 400 || noUpstream.json?.error?.message_i18n !== "error.auth-request-no-upstream") {
+	failures.push(
+		`negative control: forward authentication without an upstream was accepted (${noUpstream.status} ${noUpstream.text})`,
+	);
+} else console.log("negative control: forward authentication without an upstream was refused as it should be");
+
 // the variant on disk is the database one: NPMpro's own geoip_country line loaded the fixture
 await geoipState();
 
