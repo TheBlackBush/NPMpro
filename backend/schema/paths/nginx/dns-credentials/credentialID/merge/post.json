@@ -1,6 +1,7 @@
 {
 	"operationId": "mergeDnsCredential",
 	"summary": "Merge a DNS credential into another",
+	"description": "Moves the certificates, Dynamic DNS records and domains of the source to the target, which keeps its values, and deletes the source. The target's values must be readable. The rows are checked again under the merge's locks: a change in between refuses the merge and nothing moves.",
 	"tags": [
 		"certificates"
 	],
@@ -123,7 +124,7 @@
 			}
 		},
 		"400": {
-			"description": "The same credential twice, another DNS provider or another owner",
+			"description": "The same credential twice (error.dns-credential-merge-self), another DNS provider (error.dns-credential-merge-provider), another owner (error.dns-credential-merge-owner), a target whose values cannot be read (error.dns-credential-merge-unreadable), or a credential that changed while the merge waited for its locks (error.dns-credential-merge-changed: its provider or owner, or the certificates or Dynamic DNS records it holds)",
 			"content": {
 				"application/json": {
 					"schema": {
