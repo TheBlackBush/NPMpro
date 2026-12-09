@@ -5,6 +5,7 @@ import {
 	HEALTHY_REFETCH_MS,
 	healthRefetchInterval,
 	healthStateAt,
+	nextShownState,
 	nextStartingSince,
 	RECOVERY_REFETCH_MS,
 	rawHealthState,
@@ -70,5 +71,22 @@ describe("healthRefetchInterval", () => {
 		assert.equal(healthRefetchInterval({ status: "pending" }), RECOVERY_REFETCH_MS);
 		assert.equal(healthRefetchInterval({ status: "success", data: { status: "FAIL" } }), RECOVERY_REFETCH_MS);
 		assert.equal(healthRefetchInterval({ status: "success", data: { status: "OK" } }), HEALTHY_REFETCH_MS);
+	});
+});
+
+describe("nextShownState", () => {
+	it("keeps the starting or unhealthy page while a later check is running", () => {
+		// a refetch before any answer resets the query to pending: that is no new first load
+		assert.equal(nextShownState("starting", "loading"), "starting");
+		assert.equal(nextShownState("unhealthy", "loading"), "unhealthy");
+	});
+	it("shows loading only on the first load", () => {
+		assert.equal(nextShownState(null, "loading"), "loading");
+		assert.equal(nextShownState("loading", "loading"), "loading");
+	});
+	it("follows every answer", () => {
+		assert.equal(nextShownState("starting", "ok"), "ok");
+		assert.equal(nextShownState("loading", "starting"), "starting");
+		assert.equal(nextShownState("ok", "unhealthy"), "unhealthy");
 	});
 });

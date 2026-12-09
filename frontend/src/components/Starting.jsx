@@ -1,4 +1,3 @@
-import { LoaderCircle } from "lucide-react";
 import { Card, CardContent } from "src/components/ui/card";
 import { T } from "src/locale";
 import { AuthLayout } from "src/shell/AuthLayout";
@@ -9,8 +8,11 @@ export function Starting() {
 		<AuthLayout>
 			<Card>
 				<CardContent role="status" aria-live="polite" className="flex flex-col items-center gap-3 text-center">
-					<div className="flex size-20 items-center justify-center rounded-full bg-muted">
-						<LoaderCircle aria-hidden="true" className="size-10 animate-spin text-muted-foreground" />
+					{/* three dots that rise one after another (npmpro-dots in styles/globals.css); still with reduced motion */}
+					<div aria-hidden="true" className="npmpro-dots flex h-20 items-center justify-center gap-2">
+						<span className="size-3 rounded-full bg-primary" />
+						<span className="size-3 rounded-full bg-primary" />
+						<span className="size-3 rounded-full bg-primary" />
 					</div>
 					<h1 className="m-0 font-semibold text-xl">
 						<T id="starting.title" />

@@ -2,7 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { getHealth } from "src/api/backend";
 import { EXPIRY_WARNING_DAYS } from "src/modules/Expiry";
-import { healthRefetchInterval, healthStateAt, nextStartingSince, rawHealthState } from "src/modules/HealthState";
+import {
+	healthRefetchInterval,
+	healthStateAt,
+	nextShownState,
+	nextStartingSince,
+	rawHealthState,
+} from "src/modules/HealthState";
 
 const fetchHealth = () => getHealth();
 
@@ -24,10 +30,13 @@ const useHealth = () => {
 const useHealthState = () => {
 	const health = useHealth();
 	const since = useRef(null);
+	const shown = useRef(null);
 	const raw = rawHealthState(health);
 	const now = Date.now();
-	since.current = nextStartingSince(since.current, raw, now);
-	return { health, state: healthStateAt(raw, since.current, now) };
+	// a check that is running keeps the starting time and the page shown (nextShownState)
+	if (raw !== "loading") since.current = nextStartingSince(since.current, raw, now);
+	shown.current = nextShownState(shown.current, healthStateAt(raw, since.current, now));
+	return { health, state: shown.current };
 };
 
 // the days before expiry a certificate shows as expiring soon (the runtime setting), 14 while the health is unknown
