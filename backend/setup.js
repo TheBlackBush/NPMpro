@@ -9,7 +9,9 @@ import { HOST_TYPES, loadEnabledHosts, regenerateAllHosts, regenerateDefaultSite
 import internalUser from "./internal/user.js";
 import Access from "./lib/access.js";
 import { installPlugins } from "./lib/certbot.js";
+import { missingUpstreams } from "./lib/forward-auth.js";
 import { rooted } from "./lib/paths.js";
+import { effectiveEnv } from "./lib/runtime-config.js";
 import { setup as logger } from "./logger.js";
 import certificateModel from "./models/certificate.js";
 import settingModel from "./models/setting.js";
@@ -134,6 +136,11 @@ const regenerateHosts = async () => {
 			const configFile = internalNginx.getConfigName(hostType, host.id);
 			// a config nginx rejected is kept as .err, regenerating it on every start would only fail again
 			if (existsSync(configFile) || existsSync(`${configFile}.err`)) continue;
+			// a proxy host that waits for a forward authentication upstream has no config on purpose: it is only marked
+			if (hostType === "proxy_host" && missingUpstreams(host, effectiveEnv()).length > 0) {
+				if (host.npmpro_nginx_online) await internalNginx.markMissingUpstream(hostType, host);
+				continue;
+			}
 			// launch.sh and the startup apply fetched the OCSP responses, the reload below fetches the rest once
 			await internalNginx.configure(model, hostType, host, { skipReload: true, fetchMissingOcsp: false });
 			regenerated++;
