@@ -1,0 +1,18 @@
+diff --git a/lib/crowdsec.lua b/lib/crowdsec.lua
+index 9779c83..df264db 100644
+--- a/lib/crowdsec.lua
++++ b/lib/crowdsec.lua
+@@ -789,7 +789,12 @@ function csmod.AppSecCheck(ip)
+       return ok, remediation, status_code, appsec_response, nil
+     end
+   elseif res.status == 401 then
+-    ngx.log(ngx.ERR, "Unauthenticated request to APPSEC")
++    ok = true
++    remediation = "allow"
++    status_code = 200
++    if runtime.cache:add("appsec_key_refused_logged", true, 60) then
++      ngx.log(ngx.ERR, "[Crowdsec] AppSec refused the API key (HTTP 401): requests pass without the AppSec check; fix the key in Settings, CrowdSec")
++    end
+   else
+     ngx.log(ngx.ERR, "Bad request to APPSEC (" .. res.status .. "): " .. res.body)
+   end
