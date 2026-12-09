@@ -51,7 +51,14 @@ const DdnsKeepAllModal = EasyModal.create(({ rows, visible, remove }) => {
 			<AppModal.Header closeButton={!isPending}>
 				<AppModal.Title className="flex items-center gap-2">
 					{Icon ? <Icon className={cn("size-5 shrink-0", accent.text)} aria-hidden="true" /> : null}
-					<T id="ddns.keep-all.title" data={{ count: rows.length }} />
+					{outcome ? (
+						<T
+							id="ddns.keep-all.result-title"
+							data={{ added: outcome.added, notAdded: outcome.failed.length + outcome.skipped }}
+						/>
+					) : (
+						<T id="ddns.keep-all.title" data={{ count: rows.length }} />
+					)}
 				</AppModal.Title>
 			</AppModal.Header>
 			<AppModal.Body>

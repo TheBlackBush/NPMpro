@@ -557,6 +557,7 @@
 	"ddns.keep-all.done": "{count, plural, one {Dodano # rekord} few {Dodano # rekordy} many {Dodano # rekordów} other {Dodano # rekordu}}",
 	"ddns.keep-all.failed": "{count, plural, one {Nie udało się dodać # nazwy hosta:} few {Nie udało się dodać # nazw hostów:} many {Nie udało się dodać # nazw hostów:} other {Nie udało się dodać # nazw hostów:}}",
 	"ddns.keep-all.ipv4-only": "Te dane dostępowe DNS obsługują tylko IPv4, więc rekordy podążają za Twoim adresem IPv4.",
+	"ddns.keep-all.result-title": "Dodano: {added}, nie dodano: {notAdded}",
 	"ddns.keep-all.skipped": "{count, plural, one {# nazwa hosta nie jest już podpowiedzią i została pominięta.} few {# nazwy hostów nie są już podpowiedziami i zostały pominięte.} many {# nazw hostów nie jest już podpowiedziami i zostało pominiętych.} other {# nazwy hosta nie jest już podpowiedziami i zostało pominiętych.}}",
 	"ddns.keep-all.title": "{count, plural, one {Utrzymuj aktualną # nazwę hosta} few {Utrzymuj aktualne # nazwy hostów} many {Utrzymuj aktualnych # nazw hostów} other {Utrzymuj aktualnych # nazw hostów}}",
 	"ddns.kind.address": "Adres (A, AAAA)",

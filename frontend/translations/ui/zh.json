@@ -557,6 +557,7 @@
 	"ddns.keep-all.done": "{count, plural, other {已添加 # 条记录}}",
 	"ddns.keep-all.failed": "{count, plural, other {无法添加 # 个主机名：}}",
 	"ddns.keep-all.ipv4-only": "这些 DNS 凭据只支持 IPv4，因此记录会跟随您的 IPv4 地址。",
+	"ddns.keep-all.result-title": "已添加 {added} 个，未添加 {notAdded} 个",
 	"ddns.keep-all.skipped": "{count, plural, other {# 个主机名已不再是建议，已被跳过。}}",
 	"ddns.keep-all.title": "{count, plural, other {保持 # 个主机名更新}}",
 	"ddns.kind.address": "地址 (A, AAAA)",

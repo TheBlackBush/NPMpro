@@ -557,6 +557,7 @@
 	"ddns.keep-all.done": "{count, plural, one {# Eintrag hinzugefügt} other {# Einträge hinzugefügt}}",
 	"ddns.keep-all.failed": "{count, plural, one {# Hostname konnte nicht hinzugefügt werden:} other {# Hostnamen konnten nicht hinzugefügt werden:}}",
 	"ddns.keep-all.ipv4-only": "Diese DNS-Zugangsdaten unterstützen nur IPv4, daher folgen die Einträge Ihrer IPv4-Adresse.",
+	"ddns.keep-all.result-title": "{added} hinzugefügt, {notAdded} nicht hinzugefügt",
 	"ddns.keep-all.skipped": "{count, plural, one {# Hostname ist kein Vorschlag mehr und wurde ausgelassen.} other {# Hostnamen sind keine Vorschläge mehr und wurden ausgelassen.}}",
 	"ddns.keep-all.title": "{count, plural, one {# Hostnamen aktuell halten} other {# Hostnamen aktuell halten}}",
 	"ddns.kind.address": "Adresse (A, AAAA)",

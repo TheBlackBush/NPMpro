@@ -149,6 +149,12 @@
 					}
 				}
 			}
+		},
+		"400": {
+			"description": "The body is not valid: no names, more than 100, a name that is not text, or an unknown `ip_version`"
+		},
+		"403": {
+			"description": "Not allowed: the user lacks the Certificates manage permission"
 		}
 	},
 	"description": "Adds a Dynamic DNS record for each given host name, as the record window does with its defaults (an address record, the chosen IP version, the provider's TTL, enabled, the credential and zone of the suggestion). The suggestions are read again for the user: a name that is not one is skipped, so a stale list cannot add a record for a name the user may not manage. One name failing does not stop the others. Each record is audited and its first update starts, as for a single record.\n\nNeeds: Certificates manage"

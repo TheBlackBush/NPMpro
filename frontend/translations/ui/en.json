@@ -557,6 +557,7 @@
 	"ddns.keep-all.done": "{count, plural, one {# record added} other {# records added}}",
 	"ddns.keep-all.failed": "{count, plural, one {# host name could not be added:} other {# host names could not be added:}}",
 	"ddns.keep-all.ipv4-only": "These DNS credentials take IPv4 only, so the records follow your IPv4 address.",
+	"ddns.keep-all.result-title": "{added} added, {notAdded} not added",
 	"ddns.keep-all.skipped": "{count, plural, one {# host name is no longer a suggestion and was left out.} other {# host names are no longer suggestions and were left out.}}",
 	"ddns.keep-all.title": "{count, plural, one {Keep # host name updated} other {Keep # host names updated}}",
 	"ddns.kind.address": "Address (A, AAAA)",

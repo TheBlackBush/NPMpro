@@ -557,6 +557,7 @@
 	"ddns.keep-all.done": "{count, plural, other {レコードを # 件追加しました}}",
 	"ddns.keep-all.failed": "{count, plural, other {ホスト名 # 件を追加できませんでした:}}",
 	"ddns.keep-all.ipv4-only": "これらの DNS 認証情報は IPv4 のみ対応のため、レコードは IPv4 アドレスに追従します。",
+	"ddns.keep-all.result-title": "{added} 件追加、{notAdded} 件は未追加",
 	"ddns.keep-all.skipped": "{count, plural, other {ホスト名 # 件は候補ではなくなったため、除外しました。}}",
 	"ddns.keep-all.title": "{count, plural, other {ホスト名 # 件を最新に保つ}}",
 	"ddns.kind.address": "アドレス (A, AAAA)",

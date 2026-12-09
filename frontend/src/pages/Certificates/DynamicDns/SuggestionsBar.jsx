@@ -69,61 +69,63 @@ export function SuggestionsBar() {
 					<PopoverContent
 						align="end"
 						collisionPadding={8}
-						className="max-h-96 w-[calc(100vw-2rem)] overflow-y-auto sm:w-96"
+						className="max-h-[min(24rem,var(--radix-popover-content-available-height))] w-[calc(100vw-2rem)] overflow-hidden sm:w-96"
 						onCloseAutoFocus={() => {
 							const chosen = pending.current;
 							pending.current = null;
 							if (chosen) openLater(chosen);
 						}}
 					>
-						<PopoverTitle>
-							<T id="ddns.suggestions.title" />
-						</PopoverTitle>
-						{count >= SEARCH_FROM ? (
-							<Input
-								type="search"
-								value={query}
-								onChange={(event) => setQuery(event.target.value)}
-								placeholder={intl.formatMessage({ id: "ddns.suggestions.search" })}
-								aria-label={intl.formatMessage({ id: "ddns.suggestions.search" })}
-							/>
-						) : null}
-						{rows.length === 0 ? (
-							<p className="text-muted-foreground">
-								<T id="ddns.suggestions.none" />
-							</p>
-						) : (
-							<ul className="flex flex-col gap-2">
-								{rows.map((entry) => (
-									<li key={entry.name} className="flex items-center justify-between gap-3">
-										<span className="flex min-w-0 flex-col">
-											<span className="wrap-anywhere">{entry.name}</span>
-											<span className="text-xs text-muted-foreground">
-												{entry.credentialName}
+						<div className="flex min-h-0 flex-col gap-2.5 overflow-y-auto">
+							<PopoverTitle>
+								<T id="ddns.suggestions.title" />
+							</PopoverTitle>
+							{count >= SEARCH_FROM ? (
+								<Input
+									type="search"
+									value={query}
+									onChange={(event) => setQuery(event.target.value)}
+									placeholder={intl.formatMessage({ id: "ddns.suggestions.search" })}
+									aria-label={intl.formatMessage({ id: "ddns.suggestions.search" })}
+								/>
+							) : null}
+							{rows.length === 0 ? (
+								<p className="text-muted-foreground">
+									<T id="ddns.suggestions.none" />
+								</p>
+							) : (
+								<ul className="flex flex-col gap-2">
+									{rows.map((entry) => (
+										<li key={entry.name} className="flex items-center justify-between gap-3">
+											<span className="flex min-w-0 flex-col">
+												<span className="wrap-anywhere">{entry.name}</span>
+												<span className="text-xs text-muted-foreground">
+													{entry.credentialName}
+												</span>
 											</span>
-										</span>
-										<Button
-											type="button"
-											size="sm"
-											onClick={() => {
-												pending.current = entry;
-												setOpen(false);
-												setQuery("");
-											}}
-										>
-											<T id="ddns.suggestions.keep-updated" />
-											<span className="sr-only"> {entry.name}</span>
-										</Button>
-									</li>
-								))}
-							</ul>
-						)}
+											<Button
+												type="button"
+												size="sm"
+												onClick={() => {
+													pending.current = entry;
+													setOpen(false);
+													setQuery("");
+												}}
+											>
+												<T id="ddns.suggestions.keep-updated" />
+												<span className="sr-only"> {entry.name}</span>
+											</Button>
+										</li>
+									))}
+								</ul>
+							)}
+						</div>
 						{rows.length > 0 ? (
 							<Button
 								type="button"
 								outline
 								size="sm"
-								className="w-full"
+								className="w-full shrink-0"
 								data-ddns-keep-all-open=""
 								onClick={() => {
 									pending.current = rows;
