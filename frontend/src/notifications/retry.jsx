@@ -16,7 +16,10 @@ const showRetryResult = (row, object) => {
 		showSuccess(intl.formatMessage({ id: "host-retry.online" }));
 		return;
 	}
-	showNginxConfigError(object, nginxErr, intl.formatMessage({ id: "host-retry.still-failing" }));
+	showNginxConfigError(object, nginxErr, {
+		title: intl.formatMessage({ id: "host-retry.still-failing" }),
+		saved: false,
+	});
 };
 
 /**

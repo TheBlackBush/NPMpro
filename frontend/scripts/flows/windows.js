@@ -240,7 +240,23 @@ async function retryConfig({ admin }) {
 		await rowShows(page, RETRY_HOSTS[1], "Online");
 		await rowShows(page, RETRY_HOSTS[2], "Online");
 	} finally {
+		// B and C first: they name A's rate limit zone, so deleting A before them fails the reload of the delete
+		await removeRetryUsers(api);
 		await cleanUp(api);
+	}
+}
+
+async function removeRetryUsers(api) {
+	try {
+		const rows = await api("GET", "/nginx/proxy-hosts");
+		for (const row of rows.filter((host) =>
+			RETRY_HOSTS.slice(1).some((name) => host.domain_names.includes(name)),
+		)) {
+			// biome-ignore lint/performance/noAwaitInLoops: one delete after another, each reloads nginx
+			await api("DELETE", `/nginx/proxy-hosts/${row.id}`);
+		}
+	} catch (error) {
+		console.error(`retry config cleanup failed: ${String(error.message).split("\n")[0]}`);
 	}
 }
 
