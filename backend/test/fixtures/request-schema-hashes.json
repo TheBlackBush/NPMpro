@@ -175,5 +175,6 @@
 	"post /nginx/redirection-hosts/{hostID}/retry": "d2b864c8e8ecff61ee0ba5b802d6af2704bda2a011063833899a3b0f20e4524d",
 	"post /nginx/dead-hosts/{hostID}/retry": "d2b864c8e8ecff61ee0ba5b802d6af2704bda2a011063833899a3b0f20e4524d",
 	"post /nginx/streams/{streamID}/retry": "a924fea5057f8c65bb201474a0099e204e7154da74e43f6f3de16499b2cb7763",
-	"post /nginx/dns-credentials/{credentialID}/merge": "4d59c06c531fb1d62b7568093af803566af8476f15c0be0e94ba2e1bf35ed3ad"
+	"post /nginx/dns-credentials/{credentialID}/merge": "4d59c06c531fb1d62b7568093af803566af8476f15c0be0e94ba2e1bf35ed3ad",
+	"post /nginx/ddns/suggestions/apply": "ebeef03a30449cebb812ed7652904676d98c965dfbaa3f8caad5d83589e5c9d1"
 }

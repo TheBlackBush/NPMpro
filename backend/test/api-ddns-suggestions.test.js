@@ -178,3 +178,126 @@ it("takes the first credential (lowest zone row) when two credentials hold the s
 		{ name: "a.tie.example", zone: "tie.example", dns_credential_id: first.id, credential_name: first.name },
 	]);
 });
+
+const SECRET_TEXT = /cf-token-suggestions/u;
+const EXISTS_TEXT = /already exists/u;
+const APPLY = "/nginx/ddns/suggestions/apply";
+const auditCreated = () => api.db("audit_log").where({ object_type: "ddns-record", action: "created" });
+
+it("applies the suggested names in one request with the chosen IP version, audited per record", async () => {
+	await clear();
+	const made = await credential(admin, ["example.com"]);
+	await host("proxy_host", 1, ["a.example.com", "b.example.com"]);
+	const audited = (await auditCreated()).length;
+	const done = await admin.post(APPLY, { names: ["a.example.com", "b.example.com"], ip_version: "both" });
+	assert.equal(done.status, 200, done.text);
+	assert.deepEqual(done.body.failed, []);
+	assert.deepEqual(done.body.skipped, []);
+	assert.deepEqual(done.body.created.map((entry) => entry.name).sort(), ["a.example.com", "b.example.com"]);
+	const listed = (await admin.get(RECORDS)).body;
+	assert.deepEqual(listed.map((record) => record.name).sort(), ["a.example.com", "b.example.com"]);
+	for (const record of listed) {
+		assert.equal(record.ip_version, "both");
+		assert.equal(record.kind, "address");
+		assert.equal(record.enabled, true);
+		assert.equal(record.ttl, null);
+		assert.equal(record.dns_credential_id, made.id);
+		assert.equal(record.zone, "example.com");
+	}
+	assert.equal((await auditCreated()).length - audited, 2);
+	// the answer holds no secret
+	assert.doesNotMatch(done.text, SECRET_TEXT);
+	assert.deepEqual((await admin.get(URL)).body, []);
+});
+
+it("defaults the IP version to IPv4 and refuses an unknown one", async () => {
+	await clear();
+	await credential(admin, ["example.com"]);
+	await host("proxy_host", 1, ["a.example.com"]);
+	const bad = await admin.post(APPLY, { names: ["a.example.com"], ip_version: "ipv5" });
+	assert.equal(bad.status, 400, bad.text);
+	const done = await admin.post(APPLY, { names: ["a.example.com"] });
+	assert.equal(done.status, 200, done.text);
+	assert.equal((await admin.get(RECORDS)).body[0].ip_version, "ipv4");
+});
+
+it("skips a name that is no longer suggested and creates the rest", async () => {
+	await clear();
+	const made = await credential(admin, ["example.com"]);
+	await host("proxy_host", 1, ["a.example.com", "b.example.com"]);
+	const taken = await admin.post(RECORDS, { name: "b.example.com", dns_credential_id: made.id });
+	assert.equal(taken.status, 201, taken.text);
+	const done = await admin.post(APPLY, {
+		names: ["A.example.com ", "b.example.com", "nohost.example.com", "a.example.com"],
+	});
+	assert.equal(done.status, 200, done.text);
+	assert.deepEqual(
+		done.body.created.map((entry) => entry.name),
+		["a.example.com"],
+	);
+	assert.deepEqual(done.body.skipped, ["b.example.com", "nohost.example.com"]);
+	assert.deepEqual(done.body.failed, []);
+});
+
+it("skips a name the user may not see and refuses a view-only user", async () => {
+	await clear();
+	const own = await api.limited({
+		visibility: "user",
+		certificates: "manage",
+		proxy_hosts: "view",
+		access_lists: "view",
+	});
+	const viewer = await api.limited({
+		visibility: "all",
+		certificates: "view",
+		proxy_hosts: "view",
+		access_lists: "view",
+	});
+	await credential(admin, ["admin.example"]);
+	await credential(own, ["mine.example"]);
+	await host("proxy_host", 1, ["a.admin.example"]);
+	await host("proxy_host", own.user.id, ["b.mine.example"]);
+	const done = await own.post(APPLY, { names: ["a.admin.example", "b.mine.example"] });
+	assert.equal(done.status, 200, done.text);
+	assert.deepEqual(
+		done.body.created.map((entry) => entry.name),
+		["b.mine.example"],
+	);
+	assert.deepEqual(done.body.skipped, ["a.admin.example"]);
+	const refused = await viewer.post(APPLY, { names: ["a.admin.example"] });
+	assert.equal(refused.status, 403, refused.text);
+	assert.equal((await admin.get(RECORDS)).body.length, 1);
+});
+
+it("reports a name whose create fails and still creates the others", async () => {
+	await clear();
+	const own = await api.limited({
+		visibility: "user",
+		certificates: "manage",
+		proxy_hosts: "view",
+		access_lists: "view",
+	});
+	const theirs = await credential(admin, ["mine.example"]);
+	await credential(own, ["mine.example"]);
+	await host("proxy_host", own.user.id, ["x.mine.example", "y.mine.example"]);
+	// a record the user cannot see holds the name: the suggestion stays, the create is refused
+	const hidden = await admin.post(RECORDS, { name: "x.mine.example", dns_credential_id: theirs.id });
+	assert.equal(hidden.status, 201, hidden.text);
+	const done = await own.post(APPLY, { names: ["x.mine.example", "y.mine.example"] });
+	assert.equal(done.status, 200, done.text);
+	assert.deepEqual(
+		done.body.created.map((entry) => entry.name),
+		["y.mine.example"],
+	);
+	assert.equal(done.body.failed.length, 1);
+	assert.equal(done.body.failed[0].name, "x.mine.example");
+	assert.match(done.body.failed[0].message, EXISTS_TEXT);
+	assert.deepEqual(done.body.skipped, []);
+});
+
+it("refuses a request without names or with too many", async () => {
+	const none = await admin.post(APPLY, { names: [] });
+	assert.equal(none.status, 400, none.text);
+	const many = await admin.post(APPLY, { names: Array.from({ length: 101 }, (_, i) => `n${i}.example.com`) });
+	assert.equal(many.status, 400, many.text);
+});

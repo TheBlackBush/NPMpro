@@ -399,6 +399,11 @@
 				"$ref": "./paths/nginx/ddns/suggestions/get.json"
 			}
 		},
+		"/nginx/ddns/suggestions/apply": {
+			"post": {
+				"$ref": "./paths/nginx/ddns/suggestions/apply/post.json"
+			}
+		},
 		"/nginx/ddns/providers": {
 			"get": {
 				"$ref": "./paths/nginx/ddns/providers/get.json"

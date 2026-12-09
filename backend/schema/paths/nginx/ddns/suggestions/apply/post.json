@@ -1,0 +1,161 @@
+{
+	"operationId": "applyDdnsSuggestions",
+	"summary": "Keep several suggested host names updated",
+	"tags": [
+		"certificates"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"requestBody": {
+		"description": "The host names to keep updated and the IP version of their records",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"names"
+					],
+					"properties": {
+						"names": {
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 100,
+							"description": "The host names to add a record for. Only names the suggestions list still holds for the user are used, the others are answered as skipped",
+							"items": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 253,
+								"description": "A host name such as `home.example.com`"
+							}
+						},
+						"ip_version": {
+							"type": "string",
+							"enum": [
+								"ipv4",
+								"ipv6",
+								"both"
+							],
+							"default": "ipv4",
+							"description": "The IP version of every record: `ipv4` (the default), `ipv6` or `both` (an A and an AAAA record per name). A provider that does not take it fails its names"
+						}
+					}
+				},
+				"example": {
+					"names": [
+						"home.example.com",
+						"app.example.com"
+					],
+					"ip_version": "ipv4"
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "What was added, what failed and what was skipped",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"created": [
+									{
+										"id": 7,
+										"name": "home.example.com"
+									}
+								],
+								"failed": [
+									{
+										"name": "app.example.com",
+										"message": "A dynamic DNS record for app.example.com already exists"
+									}
+								],
+								"skipped": [
+									"old.example.com"
+								]
+							}
+						}
+					},
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"created",
+							"failed",
+							"skipped"
+						],
+						"properties": {
+							"created": {
+								"type": "array",
+								"description": "The records that were added",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"id",
+										"name"
+									],
+									"properties": {
+										"id": {
+											"type": "integer",
+											"description": "The ID of the new record"
+										},
+										"name": {
+											"type": "string",
+											"description": "The record name"
+										}
+									}
+								}
+							},
+							"failed": {
+								"type": "array",
+								"description": "The names whose record could not be added; the others are not affected",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"name",
+										"message"
+									],
+									"properties": {
+										"name": {
+											"type": "string",
+											"description": "The host name"
+										},
+										"message": {
+											"type": "string",
+											"description": "Why the record was refused"
+										}
+									}
+								}
+							},
+							"skipped": {
+								"type": "array",
+								"description": "The names that are not suggestions of the user (any more): no record was tried for them",
+								"items": {
+									"type": "string",
+									"description": "The host name as sent, trimmed and in lower case"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "The body is not valid: no names, more than 100, a name that is not text, or an unknown `ip_version`"
+		},
+		"403": {
+			"description": "Not allowed: the user lacks the Certificates manage permission"
+		}
+	},
+	"description": "Adds a Dynamic DNS record for each given host name, as the record window does with its defaults (an address record, the chosen IP version, the provider's TTL, enabled, the credential and zone of the suggestion). The suggestions are read again for the user: a name that is not one is skipped, so a stale list cannot add a record for a name the user may not manage. One name failing does not stop the others. Each record is audited and its first update starts, as for a single record.\n\nNeeds: Certificates manage"
+}

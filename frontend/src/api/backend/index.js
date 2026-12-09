@@ -1,6 +1,7 @@
 export * from "./addAcmeAccount";
 export * from "./adoptHostDnsRecord";
 export * from "./apiTokens";
+export * from "./applyDdnsSuggestions";
 export * from "./avatar";
 export * from "./cancelRestore";
 export * from "./checkCaa";

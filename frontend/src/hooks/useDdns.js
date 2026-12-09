@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+	applyDdnsSuggestions,
 	checkDdnsNow,
 	createDdnsRecord,
 	deleteDdnsRecord,
@@ -113,11 +114,13 @@ const useDeleteDdnsRecord = () => {
 
 const useSetDdnsRecord = () =>
 	useDdnsMutation((values) => (values.id ? updateDdnsRecord(values) : createDdnsRecord(values)));
+const useApplyDdnsSuggestions = () => useDdnsMutation(applyDdnsSuggestions);
 const useUpdateDdnsRecordNow = () => useDdnsMutation(updateDdnsRecordNow);
 const useCheckDdnsNow = () => useDdnsMutation(checkDdnsNow);
 
 export {
 	DDNS_KEYS,
+	useApplyDdnsSuggestions,
 	useCheckDdnsNow,
 	useDdnsHistory,
 	useDdnsProviders,
