@@ -223,6 +223,38 @@ it("records for envs.sh whether the instance account has an email, never the add
 	assert.ok(hasEmailLine(await startup()));
 });
 
+it("rewrites the email line after a registration, a CA change and a retry after a failed write", async () => {
+	const acmeAccount = await import("../internal/acme-account.js");
+	await registeredCa();
+	await acmeAccount.syncAcmeEmailFlag();
+	await acmeAccount.storeRegistered(CA, await acmeAccount.accountRow(CA), {
+		email: null,
+		accountId: ID,
+		access: null,
+	});
+	assert.ok(!hasEmailLine(await startup()), "a registration without an email");
+	await acmeAccount.storeRegistered(CA, await acmeAccount.accountRow(CA), {
+		email: "x@example.com",
+		accountId: ID,
+		access: null,
+	});
+	assert.ok(hasEmailLine(await startup()), "a registration with an email");
+	// the CA changes to one whose account has no email: the line goes
+	await seedRegistered(ZEROSSL, `${"0".repeat(31)}8`);
+	acmeDirectory(api, ZEROSSL, { persist: false });
+	assert.equal((await admin.put(SETTINGS, { server: ZEROSSL })).status, 200);
+	assert.ok(!hasEmailLine(await startup()), "a CA without an email");
+	// a failed write is retried by the next sync
+	const file = path.join(api.root, "data/npmpro/startup-settings.env");
+	await model.query().where("server", ZEROSSL).patch({ email: "z@example.com" });
+	await rm(file);
+	await mkdir(file);
+	await acmeAccount.syncAcmeEmailFlag();
+	await rm(file, { recursive: true });
+	await acmeAccount.syncAcmeEmailFlag();
+	assert.ok(hasEmailLine(await startup()), "the write after a failure");
+});
+
 it("ignores EAB values for a registered account", async () => {
 	await registeredCa();
 	const res = await admin.put(SETTINGS, { eab_kid: "k", eab_hmac_key: "h" });
