@@ -2904,6 +2904,8 @@
 	"setup.title": "Bienvenue !",
 	"sign-in": "Se connecter",
 	"ssl-certificate": "Certificat TLS",
+	"starting.content": "Cela prend un instant après une mise à jour ou un redémarrage. La page continue d'elle-même.",
+	"starting.title": "NPMpro démarre",
 	"status.config-error": "Erreur de configuration",
 	"status.config-error.unknown": "nginx n'a fourni aucun détail, consultez le journal d'erreurs de nginx.",
 	"stream": "Stream",

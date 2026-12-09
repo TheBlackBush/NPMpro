@@ -2904,6 +2904,8 @@
 	"setup.title": "Добро пожаловать!",
 	"sign-in": "Войти",
 	"ssl-certificate": "TLS-сертификат",
+	"starting.content": "После обновления или перезапуска это занимает некоторое время. Страница продолжит работу сама.",
+	"starting.title": "NPMpro запускается",
 	"status.config-error": "Ошибка конфигурации",
 	"status.config-error.unknown": "Nginx не сообщил подробностей, проверьте журнал ошибок nginx.",
 	"stream": "Поток",

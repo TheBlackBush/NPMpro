@@ -2904,6 +2904,8 @@
 	"setup.title": "Welkom!",
 	"sign-in": "Inloggen",
 	"ssl-certificate": "TLS-certificaat",
+	"starting.content": "Dit duurt even na een update of herstart. De pagina gaat vanzelf verder.",
+	"starting.title": "NPMpro wordt gestart",
 	"status.config-error": "Configuratiefout",
 	"status.config-error.unknown": "Nginx heeft geen details gemeld, controleer het nginx-foutlog.",
 	"stream": "Stream",
