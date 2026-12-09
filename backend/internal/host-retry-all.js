@@ -32,33 +32,40 @@ const failedRows = (access, { model, graph }) => {
 
 /**
  * Retries the rows with one batch, then splits them by the state their rows have afterwards and writes one audit row
- * per host
+ * per host. The rows are loaded in the runtime queue (see retryConfigs). The split and the audit rows are also made
+ * when the reload fails (configureManyNow stored the states before it), into result, then the error is raised.
  *
- * @param   {Object}  access
- * @param   {Array<{section: String, rows: Object[]}>}  groups
+ * @param   {Object}    access
+ * @param   {() => Promise<Array<{section: String, rows: Object[]}>>}  loadGroups
+ * @param   {{fixed: Array, failed: Array}}  [result]  filled in place, so a caller that catches still has it
  * @returns {Promise<{fixed: Array, failed: Array}>}
  */
-const retryGroups = async (access, groups) => {
-	const entries = groups.flatMap(({ section, rows }) =>
-		rows.map((host) => ({ model: TYPES[section].model, hostType: TYPES[section].hostType, host, section })),
-	);
-	const result = { fixed: [], failed: [] };
-	if (entries.length === 0) return result;
-
-	await retryConfigs(entries);
-
-	for (const { section, host } of entries) {
-		const { model, auditType } = TYPES[section];
-		const saved = await model.query().findById(host.id);
-		if (!saved) continue;
-		if (saved.npmpro_nginx_online) result.fixed.push({ type: section, id: host.id });
-		else result.failed.push({ type: section, id: host.id, error: saved.npmpro_nginx_err });
-		await internalAuditLog.add(access, {
-			action: "retried",
-			object_type: auditType,
-			object_id: host.id,
-			meta: auditPageHtml(saved),
+const retryGroups = async (access, loadGroups, result = { fixed: [], failed: [] }) => {
+	let entries = [];
+	try {
+		await retryConfigs(async () => {
+			entries = (await loadGroups()).flatMap(({ section, rows }) =>
+				rows.map((host) => ({ model: TYPES[section].model, hostType: TYPES[section].hostType, host, section })),
+			);
+			return entries;
 		});
+	} finally {
+		const saved = [];
+		for (const { section, host } of entries) {
+			const row = await TYPES[section].model.query().findById(host.id);
+			if (!row) continue;
+			saved.push({ section, row });
+			if (row.npmpro_nginx_online) result.fixed.push({ type: section, id: host.id });
+			else result.failed.push({ type: section, id: host.id, error: row.npmpro_nginx_err });
+		}
+		for (const { section, row } of saved) {
+			await internalAuditLog.add(access, {
+				action: "retried",
+				object_type: TYPES[section].auditType,
+				object_id: row.id,
+				meta: auditPageHtml(row),
+			});
+		}
 	}
 	return result;
 };
@@ -72,39 +79,50 @@ const retryGroups = async (access, groups) => {
  * @param   {String[]}  [options.types]  permission sections, default all four
  * @returns {Promise<{fixed: Array<{type: String, id: number}>, failed: Array<{type: String, id: number, error: String}>}>}
  */
-const retryFailed = async (access, { types } = {}) => {
+const retryFailed = (access, { types } = {}) => {
 	const allowed = (types ?? Object.keys(TYPES)).filter((section) => access.level(section) === "manage");
 	if (allowed.length === 0) throw new errs.PermissionError("Permission Denied");
-	const groups = [];
-	for (const section of allowed) groups.push({ section, rows: await failedRows(access, TYPES[section]) });
-	return retryGroups(access, groups);
+	return retryGroups(access, async () => {
+		const groups = [];
+		for (const section of allowed) groups.push({ section, rows: await failedRows(access, TYPES[section]) });
+		return groups;
+	});
 };
 
 /**
  * After a forward authentication default upstream was saved: retries the failed enabled proxy hosts that follow the
- * default of a provider that now has one. Never throws (the settings save is done), a failure is one warn line.
+ * default of a provider that now has one. Never throws (the settings save is done), a failure is one warn line and
+ * the answer says what the rows say (a failure before any host was written counts the matching hosts as failed).
  *
  * @param   {Object}  access
  * @returns {Promise<{fixed: number, failed: number}>}
  */
 const retryForwardAuthHosts = async (access) => {
 	let count = 0;
+	const result = { fixed: [], failed: [] };
+	const counts = () => ({ fixed: result.fixed.length, failed: result.failed.length });
 	try {
-		const env = effectiveEnv();
-		const rows = await failedRows(access, TYPES.proxy_hosts);
-		const wanted = new Set();
-		for (const provider of AUTH_REQUEST_PROVIDERS) {
-			if (!env[`AUTH_REQUEST_${provider.toUpperCase()}_UPSTREAM`]) continue;
-			for (const host of proxyHostsForProvider(rows, provider)) wanted.add(host);
-		}
-		count = wanted.size;
-		const { fixed, failed } = await retryGroups(access, [{ section: "proxy_hosts", rows: [...wanted] }]);
-		return { fixed: fixed.length, failed: failed.length };
+		await retryGroups(
+			access,
+			async () => {
+				const env = effectiveEnv();
+				const rows = await failedRows(access, TYPES.proxy_hosts);
+				const wanted = new Set();
+				for (const provider of AUTH_REQUEST_PROVIDERS) {
+					if (!env[`AUTH_REQUEST_${provider.toUpperCase()}_UPSTREAM`]) continue;
+					for (const host of proxyHostsForProvider(rows, provider)) wanted.add(host);
+				}
+				count = wanted.size;
+				return [{ section: "proxy_hosts", rows: [...wanted] }];
+			},
+			result,
+		);
+		return counts();
 	} catch (error) {
 		logger.warn(
 			`Retrying the proxy hosts that wait for a forward authentication upstream failed: ${error?.message}`,
 		);
-		return { fixed: 0, failed: count };
+		return result.fixed.length + result.failed.length > 0 ? counts() : { fixed: 0, failed: count };
 	}
 };
 
