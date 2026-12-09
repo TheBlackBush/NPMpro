@@ -1,24 +1,22 @@
 import { toast } from "sonner";
 import { intl } from "src/locale";
 import { retrySummary } from "src/modules/HostRetry";
-import { showSuccess } from "./helpers";
+import { getNginxConfigError, showNginxConfigError, showSuccess } from "./helpers";
 
 /**
- * The toast of Retry on one host: success when its config is applied, an error with the nginx text when it still fails
+ * The toast of Retry on one host: success when its config is applied, the nginx error toast (headed "Still failing")
+ * when it still fails
  *
- * @param {{ npmproNginxOnline?: boolean, npmproNginxErr?: string }} row  the host the retry answered
+ * @param {{ enabled?: boolean, npmproNginxOnline?: boolean, npmproNginxErr?: string }} row  the host the retry answered
+ * @param {string} object  the host type's object key (proxy-host, ...)
  */
-const showRetryResult = (row) => {
-	if (row?.npmproNginxOnline !== false) {
+const showRetryResult = (row, object) => {
+	const nginxErr = getNginxConfigError(row);
+	if (nginxErr === null) {
 		showSuccess(intl.formatMessage({ id: "host-retry.online" }));
 		return;
 	}
-	toast.error(intl.formatMessage({ id: "host-retry.still-failing" }), {
-		description: row.npmproNginxErr ? (
-			<pre className="mt-2 whitespace-pre-wrap font-mono text-xs">{row.npmproNginxErr}</pre>
-		) : undefined,
-		duration: Number.POSITIVE_INFINITY,
-	});
+	showNginxConfigError(object, nginxErr, intl.formatMessage({ id: "host-retry.still-failing" }));
 };
 
 /**

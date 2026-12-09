@@ -43,8 +43,9 @@ const NginxConfigErrorMsg = ({ obj, nginxErr }) => (
 	</>
 );
 
-const showNginxConfigError = (obj, nginxErr) => {
-	toast.error(intl.formatMessage({ id: "notification.nginx-config-error" }), {
+// title: the toast's heading when it is not the default (a retry says "Still failing")
+const showNginxConfigError = (obj, nginxErr, title = intl.formatMessage({ id: "notification.nginx-config-error" })) => {
+	toast.error(title, {
 		description: <NginxConfigErrorMsg obj={obj} nginxErr={nginxErr} />,
 		duration: Number.POSITIVE_INFINITY,
 	});

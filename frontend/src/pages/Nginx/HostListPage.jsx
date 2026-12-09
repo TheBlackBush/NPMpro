@@ -62,8 +62,9 @@ export function HostListPage({ list }) {
 	);
 	const { mutateAsync: checkDns, isPending: isChecking } = useCheckHostDns();
 	const canManage = useCanManage(list.section);
-	const { mutateAsync: retryHost } = useRetryHost(list.type);
-	const { mutateAsync: retryFailed } = useRetryFailed();
+	const { mutateAsync: retryHost, isPending: isRetryingHost } = useRetryHost(list.type);
+	const { mutateAsync: retryFailed, isPending: isRetryingAll } = useRetryFailed();
+	const retryBusy = isRetryingHost || isRetryingAll;
 	// the hosts of the page the table shows now (set while it renders)
 	const pageRowsRef = useRef([]);
 	const groups = useDirectorySuggestions(data);
@@ -131,7 +132,7 @@ export function HostListPage({ list }) {
 	// writes one host's config again and says how it went
 	const handleRetry = async (id) => {
 		try {
-			showRetryResult(await retryHost(id));
+			showRetryResult(await retryHost(id), list.object);
 		} catch (err) {
 			showApiError(err);
 		}
@@ -197,7 +198,7 @@ export function HostListPage({ list }) {
 						hasItems={Boolean(data?.length)}
 					/>
 					{showRetryAll ? (
-						<HostRetryButton onRetry={handleRetryAll} data-retry-all>
+						<HostRetryButton onRetry={handleRetryAll} disabled={retryBusy} data-retry-all>
 							<T id="action.retry-all" />
 						</HostRetryButton>
 					) : null}
@@ -248,6 +249,7 @@ export function HostListPage({ list }) {
 				onDelete={handleDelete}
 				onDisableToggle={handleDisableToggle}
 				onRetry={canManage ? handleRetry : undefined}
+				retryBusy={retryBusy}
 				onTagClick={(tag) => setFilter("tag", addTag(filters.tags, tag))}
 				onNew={() => showModal("new")}
 			/>
