@@ -42,14 +42,16 @@ const internalRemoteVersion = {
 					signal: AbortSignal.timeout(10000),
 				});
 
-				if (!response.ok) {
+				// GitHub answers 404 while no release is published: no news, not a failure
+				if (response.status === 404) {
+					internalRemoteVersion.last_result = null;
+					internalRemoteVersion.next_fetch_time = Date.now() + internalRemoteVersion.cache_timeout;
+				} else if (response.ok) {
+					internalRemoteVersion.last_result = await response.json();
+					internalRemoteVersion.next_fetch_time = Date.now() + internalRemoteVersion.cache_timeout;
+				} else {
 					throw new Error(`Status code: ${response.status}`);
 				}
-
-				const data = await response.json();
-
-				internalRemoteVersion.last_result = data;
-				internalRemoteVersion.next_fetch_time = Date.now() + internalRemoteVersion.cache_timeout;
 			}
 		} catch (error) {
 			logger.error("Failed to fetch remote version:", error.message);
