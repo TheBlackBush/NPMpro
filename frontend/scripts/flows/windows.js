@@ -191,7 +191,8 @@ const RETRY_HOSTS = ["flow-retry-a.example.com", "flow-retry-b.example.com", "fl
 
 // Retry on failed hosts: B and C use the rate limit zone of host A in their advanced config, so nginx refuses both
 // while A is disabled (its zone is not written then). Retry config in the row menu and Retry in the status popover
-// answer "Still failing", Retry all on the dashboard counts the failures, and once A is enabled it brings both online.
+// answer "Still failing", Retry all in the list filtered by Config error and on the dashboard counts the failures, and
+// once A is enabled it brings both online.
 async function retryConfig({ admin }) {
 	const { page, api } = admin;
 	const proxy = (name, extra) =>
@@ -225,6 +226,12 @@ async function retryConfig({ admin }) {
 		await withToast(page, "Still failing", () => page.getByRole("button", { name: "Retry", exact: true }).click());
 		await page.keyboard.press("Escape");
 		await rowShows(page, RETRY_HOSTS[2], "Config error");
+		// the list filtered by Config error: Retry all in its header
+		await page.goto("/nginx/proxy?status=error");
+		await rowShows(page, RETRY_HOSTS[1], "Config error");
+		await withToast(page, "2 hosts still fail", () =>
+			page.getByRole("button", { name: "Retry all", exact: true }).click(),
+		);
 		// the dashboard: both still fail
 		await page.goto("/");
 		await withToast(page, "2 hosts still fail", () =>
