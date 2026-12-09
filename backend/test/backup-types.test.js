@@ -42,6 +42,8 @@ it("lists the account table after the certificate table, and never exports the E
 it("allows only the chosen types' files", () => {
 	assert.equal(allowFile(["custom_nginx"], "files/custom_nginx/http.conf"), true);
 	assert.equal(allowFile(["custom_nginx"], "files/npmpro/keys-ec.json"), false);
+	// the session cookie secret stays with the instance, like the key files: no type takes it
+	assert.equal(allowFile(Object.keys(TYPES), "files/npmpro/cookie-secret"), false);
 	assert.equal(allowFile(["users"], "files/custom_nginx/http.conf"), false);
 	assert.equal(allowFile(["custom_nginx"], "custom_nginx/http.conf"), false);
 	assert.equal(allowFile(["unknown"], "files/custom_nginx/http.conf"), false);
