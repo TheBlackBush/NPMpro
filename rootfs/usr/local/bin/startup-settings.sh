@@ -6,6 +6,7 @@
 #   goaccess_keep_days=1 to 366, goaccess_anonymize=off|1|2|3, goaccess_drop_query_strings, goaccess_real_os and
 #   goaccess_resolve_hosts =true|false (GoAccess options: envs.sh turns them into fixed GOACLA flags)
 #   ACME_SERVER=<https URL>: the instance CA saved in Settings, Certificates
+#   ACME_EMAIL_STORED=true: the instance CA's account has an email saved in Settings (the address is never written)
 #   TZ=<zone name>: like backend/lib/time-zones.js isTimeZone: letters, digits, _ + - and / between the parts, at most
 #   64 characters, not posix/, right/, posixrules, localtime or Factory, and a TZif file in the zoneinfo folder
 # The callers pass the file (and the tests their own zoneinfo folder); a file that is not a regular file (a link, a
@@ -45,6 +46,10 @@ startup_setting_name() {
             if [ "${1#goaccess_keep_days=}" -le 366 ]; then
                 echo goaccess_keep_days
             fi
+            ;;
+        ACME_EMAIL_STORED=true)
+            # the backend records that the instance account has an email (never the address)
+            echo ACME_EMAIL_STORED
             ;;
         ACME_SERVER=https://*)
             # like backend/lib/acme-server.js isDirectoryUrl: https, a host, the URL characters only, at most 255
@@ -97,7 +102,7 @@ startup_settings_warn() {
             "" | "#"*) continue ;;
         esac
         if [ -z "$(startup_setting_name "$startup_setting_line" "${2:-/usr/share/zoneinfo}")" ]; then
-            echo "Ignoring line $startup_setting_number of $1: only GOA, TZ, ACME_SERVER and the goaccess_ options with valid values are read from it."
+            echo "Ignoring line $startup_setting_number of $1: only GOA, TZ, ACME_SERVER, ACME_EMAIL_STORED and the goaccess_ options with valid values are read from it."
         fi
     done < "$1"
 }
