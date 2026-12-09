@@ -508,6 +508,8 @@ it("a runtime re-render of a host with a country list writes the list's map when
 		clients: [{ address: "10.5.0.0/16", directive: "allow" }],
 	});
 	assert.equal(list.status, 201, list.text);
+	// a host needs a default upstream to be saved with a provider
+	await saved("forward-auth", { anubis_upstream: "http://anubis-pre.lan:8923" });
 	const host = await addProxyHost({
 		npmpro_auth_request: "anubis",
 		npmpro_access_list_type: "custom",
@@ -526,6 +528,7 @@ it("a runtime re-render of a host with a country list writes the list's map when
 });
 
 it("re-renders the proxy hosts that use a forward authentication provider when its default upstream changes", async () => {
+	await saved("forward-auth", { anubis_upstream: "http://anubis-pre.lan:8923" });
 	const host = await addProxyHost({ npmpro_auth_request: "anubis" });
 	const confFile = `data/nginx/proxy_host/${host.id}.conf`;
 	assert.equal(await fileExists(api, confFile), true);

@@ -1,9 +1,10 @@
 import errs from "../lib/error.js";
-import { upstreamConflicts } from "../lib/forward-auth.js";
+import { missingUpstreams, PROVIDER_NAMES, upstreamConflicts } from "../lib/forward-auth.js";
 import { locationKey } from "../lib/host-config-guard.js";
 import { PROXY_HOST_EXPAND, PROXY_HOST_GRAPH } from "../lib/host-expand.js";
 import { assertPageFields, keepSavedPages } from "../lib/landing-pages/html.js";
 import { cleanRateLimit, LOCATION_RATE_LIMIT_DEFAULTS } from "../lib/rate-limit.js";
+import { effectiveEnv } from "../lib/runtime-config.js";
 import { assertServerRules, cleanLbFields, LB_DEFAULTS } from "../lib/upstream-servers.js";
 import locationModel from "../models/location.js";
 import proxyHostModel from "../models/proxy_host.js";
@@ -78,6 +79,26 @@ const keepLocationFields = (locations, storedLocations) => {
 	}
 };
 
+/**
+ * Refuses a host that uses a forward authentication provider with no upstream. A stored host keeps saving while its
+ * stored row misses the same provider.
+ *
+ * @param {Object}  host         the payload or row with its locations
+ * @param {Object}  [existingRow]
+ */
+const assertUpstreams = (host, existingRow) => {
+	const env = effectiveEnv();
+	const stored = existingRow ? missingUpstreams(existingRow, env) : [];
+	const provider = missingUpstreams(host, env).find((name) => !stored.includes(name));
+	if (provider) {
+		throw new errs.ValidationError(
+			`Forward authentication with ${PROVIDER_NAMES[provider]} has no upstream. Set one on this host or as the default in Settings, Forward authentication.`,
+			"error.auth-request-no-upstream",
+			{ values: { provider: PROVIDER_NAMES[provider] } },
+		);
+	}
+};
+
 const internalProxyHost = createHostService({
 	type: {
 		hostType: "proxy_host",
@@ -120,9 +141,11 @@ const internalProxyHost = createHostService({
 					{ values: { provider: conflict.provider } },
 				);
 			}
+			assertUpstreams(cleaned, existingRow);
 			await internalProxyHostAccessList.validateAccessLists(access, cleaned);
 			return cleaned;
 		},
+		assertOnEnable: (row) => assertUpstreams(row),
 		insertRow: (data) =>
 			proxyHostModel.transaction(async (trx) => {
 				const insertedRow = await proxyHostModel.query(trx).insertAndFetch(data);
