@@ -112,6 +112,14 @@ const hostRouter = ({ internal, path, expandEnum, idParam }) => {
 			res.status(200).send(withoutRelatedPageHtml(result));
 		});
 
+	router
+		.route(`/:${idParam}/retry`)
+		.all(jwtdecode())
+		.post(async (req, res) => {
+			const result = await internal.retry(res.locals.access, { id: idOf(req) });
+			res.status(200).send(withoutRelatedPageHtml(result));
+		});
+
 	return router;
 };
 

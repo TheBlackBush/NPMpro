@@ -91,6 +91,7 @@
 					"deleted",
 					"enabled",
 					"disabled",
+					"retried",
 					"backup-succeeded",
 					"backup-failed",
 					"moved",

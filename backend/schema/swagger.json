@@ -163,6 +163,11 @@
 				"$ref": "./paths/audit-log/id/get.json"
 			}
 		},
+		"/nginx/retry-failed": {
+			"post": {
+				"$ref": "./paths/nginx/retry-failed/post.json"
+			}
+		},
 		"/nginx/access-lists": {
 			"get": {
 				"$ref": "./paths/nginx/access-lists/get.json"
@@ -442,6 +447,11 @@
 				"$ref": "./paths/nginx/proxy-hosts/hostID/enable/post.json"
 			}
 		},
+		"/nginx/proxy-hosts/{hostID}/retry": {
+			"post": {
+				"$ref": "./paths/nginx/proxy-hosts/hostID/retry/post.json"
+			}
+		},
 		"/nginx/proxy-hosts/{hostID}/disable": {
 			"post": {
 				"$ref": "./paths/nginx/proxy-hosts/hostID/disable/post.json"
@@ -469,6 +479,11 @@
 		"/nginx/redirection-hosts/{hostID}/enable": {
 			"post": {
 				"$ref": "./paths/nginx/redirection-hosts/hostID/enable/post.json"
+			}
+		},
+		"/nginx/redirection-hosts/{hostID}/retry": {
+			"post": {
+				"$ref": "./paths/nginx/redirection-hosts/hostID/retry/post.json"
 			}
 		},
 		"/nginx/redirection-hosts/{hostID}/disable": {
@@ -500,6 +515,11 @@
 				"$ref": "./paths/nginx/dead-hosts/hostID/enable/post.json"
 			}
 		},
+		"/nginx/dead-hosts/{hostID}/retry": {
+			"post": {
+				"$ref": "./paths/nginx/dead-hosts/hostID/retry/post.json"
+			}
+		},
 		"/nginx/dead-hosts/{hostID}/disable": {
 			"post": {
 				"$ref": "./paths/nginx/dead-hosts/hostID/disable/post.json"
@@ -527,6 +547,11 @@
 		"/nginx/streams/{streamID}/enable": {
 			"post": {
 				"$ref": "./paths/nginx/streams/streamID/enable/post.json"
+			}
+		},
+		"/nginx/streams/{streamID}/retry": {
+			"post": {
+				"$ref": "./paths/nginx/streams/streamID/retry/post.json"
 			}
 		},
 		"/nginx/streams/{streamID}/disable": {
