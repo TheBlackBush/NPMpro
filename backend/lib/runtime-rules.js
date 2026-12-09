@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { acmeEnvSet, storedAcmeServer } from "./acme-server.js";
+import { acmeEnvSet, storedAcmeEmail, storedAcmeServer } from "./acme-server.js";
 import { crowdsecEnabledNow } from "./crowdsec/config.js";
 import { parseCrowdsecEnabledEnv } from "./crowdsec/settings.js";
 import { isSet, KEY_SIZES, RUNTIME_RULES, serverOf, WHITESPACE } from "./runtime-rule-table.js";
@@ -246,6 +246,9 @@ const restartPendingOf = (group, values, locked, env) =>
 		)
 		.map((rule) => rule.key);
 
+// the line envs.sh reads (startup-settings.sh startup_setting_name)
+const EMAIL_STORED_NAME = ["ACME_EMAIL", "STORED"].join("_");
+
 const STARTUP_SETTINGS_HEADER =
 	"# Written by NPMpro when a startup setting is saved in Settings. envs.sh reads it (never sources it) for the variables the env does not set.\n";
 
@@ -255,9 +258,12 @@ const STARTUP_SETTINGS_HEADER =
  *
  * @param   {Object}  valuesByGroup  { [group]: merged values }
  * @param   {Object}  env
+ * @param   {undefined|null|string}  [acmeServer]  the stored instance CA
+ * @param   {undefined|boolean}      [acmeEmail]   the instance account has an email: ACME_EMAIL_STORED=true (the
+ *          address is never written), unless the env sets ACME_EMAIL
  * @returns {string}
  */
-const renderStartupSettings = (valuesByGroup, env, acmeServer = storedAcmeServer()) => {
+const renderStartupSettings = (valuesByGroup, env, acmeServer = storedAcmeServer(), acmeEmail = storedAcmeEmail()) => {
 	const userSet = userSetEnvNames(env);
 	const lines = RUNTIME_RULES.filter(isRestartRule)
 		.filter((rule) => !userSet.has(rule.env) && valuesByGroup?.[rule.group]?.[rule.key] !== undefined)
@@ -265,6 +271,8 @@ const renderStartupSettings = (valuesByGroup, env, acmeServer = storedAcmeServer
 	// the instance CA saved in Settings, Certificates: envs.sh reads it when the env does not set ACME_SERVER
 	if (typeof acmeServer === "string" && !acmeEnvSet(env).has("ACME_SERVER"))
 		lines.push(`ACME_SERVER=${acmeServer}\n`);
+	// the start log's email line: an email saved in Settings lives in the database, which the shell cannot read
+	if (acmeEmail === true && !acmeEnvSet(env).has("ACME_EMAIL")) lines.push(`${EMAIL_STORED_NAME}=true\n`);
 	return STARTUP_SETTINGS_HEADER + lines.join("");
 };
 

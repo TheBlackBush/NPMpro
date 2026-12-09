@@ -92,6 +92,20 @@ const setStoredAcmeServer = (value) => {
 	else stored = isDirectoryUrl(value) && value !== LETSENCRYPT_SERVER ? value : null;
 };
 
+// undefined: not loaded yet, else whether the instance CA's account has a stored email (envs.sh reads it back as
+// ACME_EMAIL_STORED; the address itself is never written)
+let storedEmail;
+
+/** @returns {undefined|boolean} */
+const storedAcmeEmail = () => storedEmail;
+
+/**
+ * @param {undefined|boolean}  value  whether the instance account has an email; undefined forgets it (tests)
+ */
+const setStoredAcmeEmail = (value) => {
+	storedEmail = value === undefined ? undefined : value === true;
+};
+
 /**
  * The instance CA: a user-set ACME_SERVER, else the stored value, else (not loaded yet) the value envs.sh exported
  * from the startup settings, else Let's Encrypt
@@ -183,7 +197,9 @@ export {
 	STAPLING_SERVERS,
 	sameServer,
 	serverKey,
+	setStoredAcmeEmail,
 	setStoredAcmeServer,
+	storedAcmeEmail,
 	storedAcmeServer,
 	ZEROSSL_SERVER,
 };

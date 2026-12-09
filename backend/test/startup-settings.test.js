@@ -218,6 +218,8 @@ it("writes the startup settings file on save of a restart setting, with the othe
 
 const STORED_ACME_LINE = /^ACME_SERVER=https:\/\/ca\.lan\/dir$/mu;
 const ANY_ACME_SERVER = /ACME_SERVER/u;
+const EMAIL_STORED = ["ACME_EMAIL", "STORED"].join("_");
+const ANY_EMAIL_STORED = /ACME_EMAIL_STORED/u;
 
 it("writes the stored instance CA for envs.sh, unless the env sets ACME_SERVER", () => {
 	const groups = { advanced: { time_zone: "UTC" } };
@@ -227,6 +229,36 @@ it("writes the stored instance CA for envs.sh, unless the env sets ACME_SERVER",
 		renderStartupSettings(groups, userEnv({ ACME_SERVER: "https://x/dir" }), "https://ca.lan/dir"),
 		ANY_ACME_SERVER,
 	);
+});
+
+const EMAIL_STORED_LINE = /^ACME_EMAIL_STORED=true$/mu;
+
+it("writes ACME_EMAIL_STORED=true for a stored email, unless the env sets ACME_EMAIL", () => {
+	const groups = { advanced: { time_zone: "UTC" } };
+	assert.match(renderStartupSettings(groups, BOOT_ENV, null, true), EMAIL_STORED_LINE);
+	assert.doesNotMatch(renderStartupSettings(groups, BOOT_ENV, null, false), ANY_EMAIL_STORED);
+	assert.doesNotMatch(renderStartupSettings(groups, BOOT_ENV, null, undefined), ANY_EMAIL_STORED);
+	assert.doesNotMatch(
+		renderStartupSettings(groups, userEnv({ ACME_EMAIL: "env@example.test" }), null, true),
+		ANY_EMAIL_STORED,
+	);
+});
+
+it("reads ACME_EMAIL_STORED with the shell helper only as true, and warns about any other value", async () => {
+	assert.equal(await readSetting(`${EMAIL_STORED}=true\n`, EMAIL_STORED), "true");
+	for (const bad of [`${EMAIL_STORED}=yes`, `${EMAIL_STORED}=false`, `${EMAIL_STORED}=`, `${EMAIL_STORED}=a@b.c`]) {
+		assert.equal(await readSetting(`${bad}\n`, EMAIL_STORED), "", bad);
+	}
+	const work = await mkdtemp(path.join(tmpdir(), "startup-settings-warn-"));
+	const file = path.join(work, "startup-settings.env");
+	await writeFile(file, `${EMAIL_STORED}=true\n${EMAIL_STORED}=yes\n`);
+	const out = spawnSync("sh", ["-c", '. "$HELPER"; startup_settings_warn "$F"'], {
+		env: { PATH: process.env.PATH, HELPER, F: file },
+		encoding: "utf8",
+	}).stdout;
+	assert.ok(!out.includes("line 1 "), out);
+	assert.ok(out.includes("line 2 "), out);
+	assert.ok(out.includes(EMAIL_STORED), out);
 });
 
 const readSetting = async (text, name) => {
