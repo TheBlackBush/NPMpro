@@ -25,6 +25,7 @@ export * from "./PageHeader";
 export * from "./RequestProgress";
 export * from "./RowActions";
 export * from "./SecretsFields";
+export * from "./Starting";
 export * from "./StatusBadge";
 export * from "./Table";
 export * from "./Unhealthy";

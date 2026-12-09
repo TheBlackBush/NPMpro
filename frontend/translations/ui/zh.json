@@ -2904,6 +2904,8 @@
 	"setup.title": "欢迎！",
 	"sign-in": "登录",
 	"ssl-certificate": "TLS 证书",
+	"starting.content": "更新或重启后需要片刻时间。页面会自动继续。",
+	"starting.title": "NPMpro 正在启动",
 	"status.config-error": "配置错误",
 	"status.config-error.unknown": "nginx 未报告详细信息，请检查 nginx 错误日志。",
 	"stream": "流",

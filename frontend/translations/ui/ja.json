@@ -2904,6 +2904,8 @@
 	"setup.title": "ようこそ!",
 	"sign-in": "サインイン",
 	"ssl-certificate": "TLS証明書",
+	"starting.content": "更新や再起動の後は少し時間がかかります。ページは自動的に続行します。",
+	"starting.title": "NPMpro を起動しています",
 	"status.config-error": "設定エラー",
 	"status.config-error.unknown": "nginx から詳細が報告されませんでした。nginx のエラーログを確認してください。",
 	"stream": "ストリーム",

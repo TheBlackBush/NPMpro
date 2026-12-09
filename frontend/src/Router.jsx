@@ -1,8 +1,8 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
-import { ErrorNotFound, LoadingPage, Unhealthy } from "src/components";
+import { ErrorNotFound, LoadingPage, Starting, Unhealthy } from "src/components";
 import { useAuthState } from "src/context";
-import { useHealth } from "src/hooks";
+import { useHealthState } from "src/hooks";
 import { adminRedirect } from "src/modules/AdminRoutes";
 import { publicPageOf } from "src/modules/ResetPassword";
 import { AppShell } from "src/shell";
@@ -32,15 +32,19 @@ function MovedToSettings() {
 }
 
 function Router() {
-	const health = useHealth();
+	const { health, state } = useHealthState();
 	const { authenticated } = useAuthState();
 
-	// after two failed tries the health check counts as down (Unhealthy below); retries go on in the background
-	if (health.isPending && health.failureCount < 2) {
+	// the first answer is awaited; a backend that is still starting has its own page, other faults show Unhealthy
+	if (state === "loading") {
 		return <LoadingPage fullScreen />;
 	}
 
-	if (health.isError || health.data?.status !== "OK") {
+	if (state === "starting") {
+		return <Starting />;
+	}
+
+	if (state === "unhealthy") {
 		return <Unhealthy />;
 	}
 
