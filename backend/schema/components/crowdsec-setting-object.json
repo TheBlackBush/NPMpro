@@ -257,7 +257,8 @@
 				"loaded",
 				"reachable",
 				"last_contact",
-				"error"
+				"error",
+				"key_refused"
 			],
 			"properties": {
 				"loaded": {
@@ -281,6 +282,41 @@
 						"null"
 					],
 					"description": "The error of that poll, null when it succeeded"
+				},
+				"key_refused": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"lapi",
+						"appsec",
+						"since",
+						"status"
+					],
+					"properties": {
+						"lapi": {
+							"type": "boolean",
+							"description": "The LAPI refused the API key at the last decisions poll (HTTP 401 or 403)"
+						},
+						"appsec": {
+							"type": "boolean",
+							"description": "AppSec refused the API key at the last AppSec check (HTTP 401)"
+						},
+						"since": {
+							"type": [
+								"string",
+								"null"
+							],
+							"description": "When the key was first refused (ISO 8601 in UTC), null while it is accepted"
+						},
+						"status": {
+							"type": [
+								"integer",
+								"null"
+							],
+							"description": "The HTTP status of the refusal, null while the key is accepted"
+						}
+					},
+					"description": "Whether CrowdSec refuses the API key: then requests pass without bans and without the AppSec check"
 				}
 			},
 			"description": "The state of the bouncer and of its last contact with the LAPI"

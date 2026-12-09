@@ -2062,6 +2062,7 @@ describe("monitoring API", () => {
 		assert.deepEqual(full, {
 			traffic_enabled: true,
 			crowdsec_enabled: true,
+			crowdsec_key_refused: false,
 			requests_today: 3,
 			series_24h: [{ bucket: 1, requests: 3 }],
 			error_rate_today: 0,
@@ -2084,6 +2085,7 @@ describe("monitoring API", () => {
 		assert.deepEqual(off, {
 			traffic_enabled: false,
 			crowdsec_enabled: true,
+			crowdsec_key_refused: false,
 			requests_today: null,
 			series_24h: null,
 			error_rate_today: null,

@@ -53,6 +53,11 @@ const ALLOWED = [
 		reason: "fixed text that says a key is missing, no key value",
 	},
 	{
+		file: "lib/crowdsec/key-state.js",
+		snippet: "CrowdSec refused the API key",
+		reason: "fixed text with the HTTP status, no key value",
+	},
+	{
 		file: "internal/mail-setting.js",
 		snippet: "The mail password cannot be decrypted",
 		reason: "fixed text that says the password cannot be read, no password value",
