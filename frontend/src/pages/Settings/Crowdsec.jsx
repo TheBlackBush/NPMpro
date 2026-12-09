@@ -90,7 +90,8 @@ function StatusCard({ data, request }) {
 	const { trigger } = useFormContext();
 	const { mutate: runTest, isPending } = useTestCrowdsecSettings();
 	const [result, setResult] = useState(null);
-	const { status } = data;
+	const { status, keyRefused } = data;
+	const refused = Boolean(keyRefused?.lapi || keyRefused?.appsec);
 	// the form is validated first (an empty required number would be sent as 0), its errors show in the fields
 	const onTest = async () => {
 		setResult(null);
@@ -114,6 +115,16 @@ function StatusCard({ data, request }) {
 				{result?.error ? <ErrorAlert error={result.error} /> : null}
 				{result?.checks ? <CheckList checks={result.checks} /> : null}
 			</SettingLineNote>
+			{refused ? (
+				<SettingLineNote id="crowdsec-key-refused">
+					<StatusAlert
+						variant="danger"
+						icon={CircleAlert}
+						id="crowdsec.status.key-refused"
+						data={{ status: keyRefused.status ?? "?" }}
+					/>
+				</SettingLineNote>
+			) : null}
 			<SettingLine
 				id="crowdsec-status-bouncer"
 				layout="value"
