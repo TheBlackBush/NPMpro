@@ -4,13 +4,13 @@ import { performance } from "node:perf_hooks";
 import { it } from "node:test";
 import { crowdsecEnabledNow } from "../lib/crowdsec/config.js";
 import { createRuntimeConfig } from "../lib/runtime-config.js";
+import { RUNTIME_RULES } from "../lib/runtime-rule-table.js";
 import {
 	appliesOf,
 	buildEffectiveEnv,
 	LOCK_REASONS,
 	mergeRuntimeConfig,
 	RUNTIME_GROUPS,
-	RUNTIME_RULES,
 	SETTING_LOCK_REASONS,
 	userSetEnvNames,
 	userSetNames,

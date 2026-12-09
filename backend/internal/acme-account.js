@@ -14,7 +14,9 @@ import {
 	resolveAcmeServer,
 	sameServer,
 	serverKey,
+	setStoredAcmeEmail,
 	setStoredAcmeServer,
+	storedAcmeEmail,
 	storedAcmeServer,
 } from "../lib/acme-server.js";
 import { runCertbot } from "../lib/certbot.js";
@@ -147,6 +149,7 @@ const loadAcmeServer = async () => {
 	const normal = normalizeServer(value);
 	if (normal !== value) await saveAcmeSetting(normal);
 	setStoredAcmeServer(normal);
+	await loadAcmeEmailFlag();
 };
 
 /** @returns {string}  the instance CA (a user-set ACME_SERVER, the stored one, Let's Encrypt) */
@@ -156,6 +159,47 @@ const instanceServer = () => resolveAcmeServer(process.env);
 const accountRow = async (server) => {
 	const wanted = serverKey(server);
 	return (await acmeAccountModel.query()).find((row) => serverKey(row.server) === wanted);
+};
+
+/**
+ * Reads whether the instance CA's account row has an email into memory (the startup settings file names it as
+ * ACME_EMAIL_STORED=true for envs.sh; the address is never written)
+ *
+ * @returns {Promise<boolean>}  the flag changed
+ */
+const loadAcmeEmailFlag = async () => {
+	const before = storedAcmeEmail();
+	const flag = Boolean((await accountRow(instanceServer()))?.email);
+	setStoredAcmeEmail(flag);
+	return before !== flag;
+};
+
+// a write of the file failed after the flag changed: the next sync writes again
+let emailFlagUnwritten = false;
+
+/** loadAcmeEmailFlag for a caller that must not fail on it (a read failure is logged, the caller's error stays) */
+const tryLoadAcmeEmailFlag = async () => {
+	try {
+		await loadAcmeEmailFlag();
+	} catch (err) {
+		logger.warn(`Could not read the ACME email flag: ${err.message}`);
+	}
+};
+
+/**
+ * After a change of the instance account's email or of the instance CA: reloads the flag and, when it changed, writes
+ * the startup settings file. Never fails the caller's action: the start log line is only informative.
+ */
+const syncAcmeEmailFlag = async () => {
+	try {
+		if ((await loadAcmeEmailFlag()) || emailFlagUnwritten) {
+			emailFlagUnwritten = true;
+			await writeStartupSettings();
+			emailFlagUnwritten = false;
+		}
+	} catch (err) {
+		logger.warn(`Could not update the startup settings for the ACME email line: ${err.message}`);
+	}
 };
 
 /** The API form of a row: no EAB value, only whether one is stored; its error holds no email address (withoutEmails) */
@@ -446,6 +490,7 @@ const storeRegistered = async (server, row, { email, accountId, access }) => {
 		registered_on: now(),
 	});
 	await audit(access, "registered", saved);
+	await syncAcmeEmailFlag();
 	return saved;
 };
 
@@ -716,6 +761,7 @@ const updateEmailLocked = async (server, email, { access = null, retry = busyRet
 	});
 	const saved = await acmeAccountModel.query().patchAndFetchById(row.id, { email: email || null, error: null });
 	await audit(access, "email-updated", saved);
+	await syncAcmeEmailFlag();
 	return saved;
 };
 
@@ -798,6 +844,7 @@ const syncAccountsWithFiles = async () => {
 				// a stable sort keeps the oldest first among accounts named equally often
 				const chosen = accounts.toSorted((a, b) => named(b.id) - named(a.id))[0];
 				await adoptAccount(server, row, chosen);
+				await syncAcmeEmailFlag();
 				logger.info(`Adopted the ACME account ${chosen.id} of ${server}`);
 			} else if (row?.state === "registered" && !accounts.some((entry) => entry.id === row.account_id)) {
 				await acmeAccountModel.query().patchAndFetchById(row.id, {
@@ -852,6 +899,7 @@ const reloadAcmeAfterRestore = async () => {
 	await syncAccountsWithFiles();
 	await fillCertificateServers();
 	await syncRenewalOptions();
+	await loadAcmeEmailFlag();
 	await writeStartupSettings();
 };
 
@@ -999,6 +1047,7 @@ const setInstanceServer = async (access, server, prevValues) => {
 	try {
 		await saveAcmeSetting(stored);
 		setStoredAcmeServer(stored);
+		await tryLoadAcmeEmailFlag();
 		await writeStartupSettings();
 		await reapplyRuntimeGroup("certificates", prevValues);
 		await dropUnlistedProfile(access, server);
@@ -1007,6 +1056,7 @@ const setInstanceServer = async (access, server, prevValues) => {
 		await saveAcmeSetting(previous);
 		setStoredAcmeServer(previousMemory);
 		invalidate("certificates");
+		await tryLoadAcmeEmailFlag();
 		await writeStartupSettings();
 		throw err;
 	}
@@ -1086,6 +1136,7 @@ const saveAccountValues = (access, target, changes, { serverChanged, allowNew })
 					state: "pending",
 					error: result.message,
 				});
+				await syncAcmeEmailFlag();
 			} else {
 				await storeRegistered(target, row, { email: values.email, accountId: result.accountId, access });
 			}
@@ -1415,6 +1466,8 @@ const replaceAccount = async (access, body) => {
 				throw err;
 			}
 			moved = null;
+			// the row's email may have changed (it never throws: a failed write only warns)
+			await syncAcmeEmailFlag();
 		} catch (err) {
 			if (moved) await rm(moved, { recursive: true, force: true });
 			const failure = err instanceof errs.ValidationError ? err : notPutInPlace(err);
@@ -1525,6 +1578,7 @@ export {
 	sweepReplaceFolders,
 	sweepRunFolders,
 	syncAccountsWithFiles,
+	syncAcmeEmailFlag,
 	syncEnvEmail,
 	syncRenewalOptions,
 	updateAccount,

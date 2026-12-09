@@ -40,7 +40,7 @@ acme_account_id() {
     echo "$id" | cut -c 1-8
 }
 
-# acme_status <server> <source: env|settings|default> <accounts dir> <email set: true|false> [eab set: true|false]
+# acme_status <server> <source: env|settings|default> <accounts dir> <email source: env|settings|none> [eab set: true|false]
 acme_status() {
     case "$2" in
         env) acme_source="the environment" ;;
@@ -54,11 +54,11 @@ acme_status() {
     else
         echo "ACME account: not registered yet: registers when saved in Settings, Certificates, or at the first certificate request"
     fi
-    if [ "$4" = "true" ]; then
-        echo "ACME email:   set"
-    else
-        echo "ACME email:   not set"
-    fi
+    case "$4" in
+        env) echo "ACME email:   set, from the environment" ;;
+        settings) echo "ACME email:   set, from Settings" ;;
+        *) echo "ACME email:   not set" ;;
+    esac
     [ "$5" = "true" ] && echo "ACME EAB:     set"
     echo "-------------------------------------"
     return 0

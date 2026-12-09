@@ -7,7 +7,7 @@ import { ACME_ENV_KEYS, ENVIRONMENT_ITEMS } from "../lib/environment-info.js";
 import { EMAIL_ENV_KEYS, NOTIFICATION_ENV_KEYS } from "../lib/mail/settings-rules.js";
 import { GEOIP_ENV_KEYS, MONITORING_ENV_KEYS } from "../lib/monitoring-rules.js";
 import { ENV_KEYS as OIDC_ENV_KEYS } from "../lib/oidc-rules.js";
-import { RUNTIME_RULES } from "../lib/runtime-rules.js";
+import { RUNTIME_RULES } from "../lib/runtime-rule-table.js";
 import { HIDDEN_IDS } from "../lib/setting-ids.js";
 import {
 	ENV_VALUES,

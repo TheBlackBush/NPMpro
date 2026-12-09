@@ -249,7 +249,7 @@ it("sends the restart settings like the others", () => {
 });
 
 it("has a label for every restart setting of the backend, in en.json", async () => {
-	const { RUNTIME_RULES } = await import("../../../backend/lib/runtime-rules.js");
+	const { RUNTIME_RULES } = await import("../../../backend/lib/runtime-rule-table.js");
 	const camel = (s) => s.replaceAll(/_(?<c>[a-z])/gu, (...m) => m.at(-1).c.toUpperCase());
 	const en = JSON.parse(readFileSync(new URL("../../translations/ui/en.json", import.meta.url), "utf8"));
 	const restart = RUNTIME_RULES.filter((rule) => rule.applies === "restart").map((rule) => camel(rule.key));

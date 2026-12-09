@@ -132,6 +132,28 @@ it("registers the instance CA's new account with ACME_EMAIL over the body's emai
 	}
 });
 
+it("rewrites the startup settings email line when a Replace of the instance account changes the email", async () => {
+	const acmeServer = await import("../lib/acme-server.js");
+	const { writeStartupSettings } = await import("../lib/runtime-apply.js");
+	const file = path.join(api.root, "data/npmpro/startup-settings.env");
+	const hasLine = async () => (await readFile(file, "utf8")).split("\n").includes("ACME_EMAIL_STORED=true");
+	const previous = acmeServer.storedAcmeServer();
+	acmeServer.setStoredAcmeServer(CA);
+	acmeServer.setStoredAcmeEmail(true);
+	try {
+		await writeStartupSettings();
+		assert.ok(await hasLine());
+		const res = await admin.post(REPLACE, { ...BODY, email: "" });
+		assert.equal(res.status, 200, res.text);
+		assert.equal((await row()).email, null);
+		assert.ok(!(await hasLine()));
+	} finally {
+		acmeServer.setStoredAcmeServer(previous);
+		acmeServer.setStoredAcmeEmail(undefined);
+		await writeStartupSettings();
+	}
+});
+
 it("registers a new account in a temporary folder, moves it and points the CA's confs at it", async () => {
 	const res = await admin.post(REPLACE, BODY);
 	assert.equal(res.status, 200, res.text);

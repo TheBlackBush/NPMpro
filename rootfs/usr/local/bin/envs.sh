@@ -154,11 +154,16 @@ case " $NPMPRO_USER_ENV " in
         [ "$acme_server_stored" = true ] && acme_source="settings"
         ;;
 esac
-acme_email_set=false
-[ -n "$ACME_EMAIL" ] && acme_email_set=true
+# the email source: the environment wins; else the backend's record that the instance account has one in Settings
+acme_email_source="none"
+if [ -n "$ACME_EMAIL" ]; then
+    acme_email_source="env"
+elif [ "$(startup_setting /data/npmpro/startup-settings.env ACME_EMAIL_STORED)" = "true" ]; then
+    acme_email_source="settings"
+fi
 acme_eab_set=false
 [ -n "$ACME_EAB_KID" ] && [ -n "$ACME_EAB_HMAC_KEY" ] && acme_eab_set=true
-acme_status "$ACME_SERVER" "$acme_source" /data/tls/certbot/accounts "$acme_email_set" "$acme_eab_set"
+acme_status "$ACME_SERVER" "$acme_source" /data/tls/certbot/accounts "$acme_email_source" "$acme_eab_set"
 
 case "$ACME_SERVER" in
     "https://acme-v02.api.letsencrypt.org/directory")
@@ -1097,7 +1102,7 @@ if ! echo "$AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES" | grep -q "^true$\|^false$"; 
     sleep inf
 fi
 
-# the same rule as the backend (UPSTREAM in lib/runtime-rules.js): no whitespace and no nginx syntax characters
+# the same rule as the backend (UPSTREAM in lib/runtime-rule-table.js): no whitespace and no nginx syntax characters
 AUTH_REQUEST_UPSTREAM_REGEX='^https\?://\(\([^/:;{}#"$\[:space:]'"'"']\+\|\[[a-fA-F0-9:]\+\]\):[0-9]\+\|cu_[^/:;{}#"$\[:space:]'"'"']\+\)$'
 for name in ANUBIS TINYAUTH OAUTH2PROXY VOIDAUTH AUTHELIA AUTHENTIK; do
     eval "value=\${AUTH_REQUEST_${name}_UPSTREAM:-}"

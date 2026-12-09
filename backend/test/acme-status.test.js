@@ -37,7 +37,7 @@ const status = (server, source, dir, flags = {}) =>
 			S: server,
 			SRC: source,
 			DIR: dir,
-			EM: String(flags.email ?? false),
+			EM: flags.email ?? "none",
 			EAB: String(flags.eab ?? false),
 		},
 	}).stdout;
@@ -118,11 +118,19 @@ it("names each source", async () => {
 
 it("never prints the email address, set or not, and prints the EAB line only when both are set", async () => {
 	const dir = await accounts();
-	const set = status(LE, "env", dir, { email: true, eab: true });
-	assert.equal(line(set, 2), "ACME email:   set");
+	const set = status(LE, "env", dir, { email: "env", eab: true });
+	assert.equal(line(set, 2), "ACME email:   set, from the environment");
 	assert.equal(line(set, 3), "ACME EAB:     set");
 	assert.ok(!(set.includes(EMAIL) || set.includes("@")));
 	const unset = status(LE, "env", dir);
 	assert.equal(line(unset, 2), "ACME email:   not set");
 	assert.ok(!unset.includes("EAB"));
+});
+
+it("names the email source: the environment, Settings, or not set", async () => {
+	const dir = await accounts();
+	assert.equal(line(status(LE, "env", dir, { email: "env" }), 2), "ACME email:   set, from the environment");
+	assert.equal(line(status(LE, "env", dir, { email: "settings" }), 2), "ACME email:   set, from Settings");
+	assert.equal(line(status(LE, "env", dir, { email: "none" }), 2), "ACME email:   not set");
+	assert.equal(line(status(LE, "env", dir, { email: "bogus" }), 2), "ACME email:   not set");
 });

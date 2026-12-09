@@ -6,7 +6,8 @@ import Ajv from "ajv/dist/2020.js";
 import { runtimeExclusive, runtimeQueue } from "../internal/runtime-queue.js";
 import { createRuntimeUpdater, runtimeView, withCpuCount } from "../internal/runtime-update.js";
 import { createRuntimeConfig } from "../lib/runtime-config.js";
-import { mergeRuntimeConfig, RUNTIME_GROUPS, RUNTIME_RULES } from "../lib/runtime-rules.js";
+import { RUNTIME_RULES } from "../lib/runtime-rule-table.js";
+import { mergeRuntimeConfig, RUNTIME_GROUPS } from "../lib/runtime-rules.js";
 import { getCompiledSchema } from "../schema/index.js";
 
 const BOOT_ENV = { NPMPRO_USER_ENV: "PATH", ACME_SERVER: "https://acme-v02.api.letsencrypt.org/directory" };
