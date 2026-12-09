@@ -9,9 +9,9 @@ let fetched;
 
 const answer = (status, body = {}) => {
 	fetched = 0;
-	globalThis.fetch = async () => {
+	globalThis.fetch = () => {
 		fetched += 1;
-		return { ok: status >= 200 && status < 300, status, json: async () => body };
+		return Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) });
 	};
 };
 

@@ -218,7 +218,7 @@ it("writes the startup settings file on save of a restart setting, with the othe
 
 const STORED_ACME_LINE = /^ACME_SERVER=https:\/\/ca\.lan\/dir$/mu;
 const ANY_ACME_SERVER = /ACME_SERVER/u;
-const EMAIL_STORED = ["ACME_EMAIL", "STORED"].join("_");
+const EMAIL_STORED = "ACME_EMAIL_STORED";
 const ANY_EMAIL_STORED = /ACME_EMAIL_STORED/u;
 
 it("writes the stored instance CA for envs.sh, unless the env sets ACME_SERVER", () => {
