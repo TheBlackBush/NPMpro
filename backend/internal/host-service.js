@@ -268,6 +268,7 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			}
 
 			await flow.assertFreeOnEnable(row);
+			flow.assertOnEnable?.(row);
 
 			row.enabled = 1;
 

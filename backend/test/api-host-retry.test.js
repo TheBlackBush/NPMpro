@@ -245,7 +245,8 @@ it("bulk retry leaves online hosts and disabled hosts alone", async () => {
 
 it("retryForwardAuthHosts retries the failed hosts that follow a default upstream, and never throws", async () => {
 	const type = TYPES[0];
-	const withAuth = await createBroken(type, admin, { npmpro_auth_request: "tinyauth" });
+	const withAuth = await createBroken(type);
+	await api.db("proxy_host").where({ id: withAuth.id }).update({ npmpro_auth_request: "tinyauth" });
 	const plain = await createBroken(type);
 	const own = await createBroken(type, admin, {
 		npmpro_auth_request: "tinyauth",
@@ -267,7 +268,8 @@ it("retryForwardAuthHosts retries the failed hosts that follow a default upstrea
 	assert.equal(await online(own.id), false);
 	// a failure inside (the access has no token, so the audit row cannot be written) is answered, not thrown, and
 	// the matching failed host counts as failed
-	const waiting = await createBroken(type, admin, { npmpro_auth_request: "tinyauth" });
+	const waiting = await createBroken(type);
+	await api.db("proxy_host").where({ id: waiting.id }).update({ npmpro_auth_request: "tinyauth" });
 	process.env.AUTH_REQUEST_TINYAUTH_UPSTREAM = "http://tinyauth.lan:3000";
 	const logged = mock.method(console, "log", () => {});
 	let result;
