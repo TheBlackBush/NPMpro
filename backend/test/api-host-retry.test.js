@@ -283,3 +283,56 @@ it("retryForwardAuthHosts retries the failed hosts that follow a default upstrea
 	assert.ok(waiting.id);
 	await admin.post("/nginx/retry-failed", {});
 });
+
+const AUTH_MARKER = "retry_marker_forward_auth";
+const FORWARD_AUTH = "/settings/runtime/forward-auth";
+
+/** A failed proxy host that uses authelia, so it waits for a default upstream */
+const createWaiting = async (extra = {}) => {
+	const host = await createBroken(TYPES[0], admin, extra);
+	await api.db("proxy_host").where({ id: host.id }).update({ npmpro_auth_request: "authelia" });
+	return host;
+};
+
+it("saving a forward authentication default retries the failed hosts that wait for it", async () => {
+	await admin.put(FORWARD_AUTH, { authelia_upstream: "" });
+	const host = await createWaiting();
+	const answer = await admin.put(FORWARD_AUTH, { authelia_upstream: "http://auth.lan:9091" });
+	assert.equal(answer.status, 200, answer.text);
+	assert.deepEqual(answer.body.retried, { fixed: 1, failed: 0 });
+	assert.equal((await api.db("proxy_host").where({ id: host.id }).first()).npmpro_nginx_online, 1);
+	assert.equal((await auditRows(host.id, "proxy-host")).length, 1);
+	const again = await admin.put(FORWARD_AUTH, { authelia_upstream: "http://auth.lan:9091" });
+	assert.deepEqual(again.body.retried, { fixed: 0, failed: 0 });
+	await admin.put(FORWARD_AUTH, { authelia_upstream: "" });
+	await admin.delete(`/nginx/proxy-hosts/${host.id}`);
+});
+
+it("a host that still fails after the default is saved is counted as failed, the save stays 200", async () => {
+	await admin.put(FORWARD_AUTH, { authelia_upstream: "" });
+	const good = await createWaiting();
+	await api.outside.hookCommand(
+		"nginx",
+		`#!/bin/sh\nif grep -rl --include='*.conf' ${AUTH_MARKER} "${path.join(api.root, "data/nginx")}" >/dev/null 2>&1; then echo "nginx: [emerg] marker" >&2; exit 1; fi\n`,
+	);
+	let bad;
+	try {
+		bad = await createWaiting({ advanced_config: `# ${AUTH_MARKER}` });
+		const answer = await admin.put(FORWARD_AUTH, { authelia_upstream: "http://auth.lan:9091" });
+		assert.equal(answer.status, 200, answer.text);
+		assert.deepEqual(answer.body.retried, { fixed: 1, failed: 1 });
+		assert.equal((await api.db("proxy_host").where({ id: good.id }).first()).npmpro_nginx_online, 1);
+		assert.equal((await api.db("proxy_host").where({ id: bad.id }).first()).npmpro_nginx_online, 0);
+	} finally {
+		await rm(path.join(api.root, "fake/nginx.hook"), { force: true });
+	}
+	await admin.put(FORWARD_AUTH, { authelia_upstream: "" });
+	await admin.delete(`/nginx/proxy-hosts/${good.id}`);
+	await admin.delete(`/nginx/proxy-hosts/${bad.id}`);
+});
+
+it("a save of another runtime group has no retried field", async () => {
+	const answer = await admin.put("/settings/runtime/logs", { log_rotations: 9 });
+	assert.equal(answer.status, 200, answer.text);
+	assert.equal("retried" in answer.body, false);
+});

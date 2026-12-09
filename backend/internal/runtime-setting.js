@@ -166,6 +166,11 @@ const internalRuntimeSetting = {
 			meta: { id: group, ...meta },
 		});
 		const view = await viewOf(group, await getRuntimeConfig(group));
+		if (group === "forward-auth") {
+			// loaded here, outside the runtime transaction, and not at the top (import cycle)
+			const { retryForwardAuthHosts } = await import("./host-retry-all.js");
+			return { ...view, retried: await retryForwardAuthHosts(access) };
+		}
 		if (group !== "nginx" || !prevValues) return view;
 		const warnings = await resolverWarnings(prevValues, values);
 		return warnings.length > 0 ? { ...view, warnings } : view;
