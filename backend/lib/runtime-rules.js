@@ -291,7 +291,6 @@ const acmeServerOf = (env) => serverOf(env);
  */
 const appliesOf = (group) => Object.fromEntries(rulesOf(group).map((rule) => [rule.key, rule.applies]));
 
-export { RUNTIME_RULES, UPSTREAM } from "./runtime-rule-table.js";
 export {
 	acmeServerOf,
 	appliesOf,

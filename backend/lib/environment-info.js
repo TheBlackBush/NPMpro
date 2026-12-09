@@ -2,7 +2,8 @@ import { CROWDSEC_ENV_KEYS } from "./crowdsec/settings.js";
 import { EMAIL_ENV_KEYS, NOTIFICATION_ENV_KEYS } from "./mail/settings-rules.js";
 import { GEOIP_ENV_KEYS, MONITORING_ENV_KEYS } from "./monitoring-rules.js";
 import { ENV_KEYS as OIDC_ENV_KEYS } from "./oidc-rules.js";
-import { RUNTIME_RULES, SETTING_LOCK_REASONS, userSetNames } from "./runtime-rules.js";
+import { RUNTIME_RULES } from "./runtime-rule-table.js";
+import { SETTING_LOCK_REASONS, userSetNames } from "./runtime-rules.js";
 import { displaysSet, envEntry } from "./value-registry.js";
 
 const ENVIRONMENT_GROUPS = ["network", "users", "modules", "goaccess", "database", "certificates-account"];
