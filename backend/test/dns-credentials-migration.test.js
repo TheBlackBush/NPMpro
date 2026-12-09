@@ -32,25 +32,25 @@ it("groups certificates per owner, provider and credentials text", async () => {
 			owner_user_id: 1,
 			npmplus_dns_challenge: 1,
 			npmplus_dns_provider: "cloudflare",
-			npmplus_dns_provider_credentials: "a",
+			npmplus_dns_provider_credentials: "token=a",
 		},
 		{
 			owner_user_id: 1,
 			npmplus_dns_challenge: 1,
 			npmplus_dns_provider: "cloudflare",
-			npmplus_dns_provider_credentials: "a",
+			npmplus_dns_provider_credentials: "token=a",
 		},
 		{
 			owner_user_id: 1,
 			npmplus_dns_challenge: 1,
 			npmplus_dns_provider: "cloudflare",
-			npmplus_dns_provider_credentials: "b",
+			npmplus_dns_provider_credentials: "token=b",
 		},
 		{
 			owner_user_id: 2,
 			npmplus_dns_challenge: 1,
 			npmplus_dns_provider: "cloudflare",
-			npmplus_dns_provider_credentials: "a",
+			npmplus_dns_provider_credentials: "token=a",
 		},
 		{ owner_user_id: 1, npmplus_dns_challenge: 0, npmplus_dns_provider: "", npmplus_dns_provider_credentials: "" },
 	]);
@@ -61,9 +61,9 @@ it("groups certificates per owner, provider and credentials text", async () => {
 	assert.deepEqual(
 		credentials.map(({ owner_user_id, name, provider, values }) => ({ owner_user_id, name, provider, values })),
 		[
-			{ owner_user_id: 1, name: "Cloudflare", provider: "cloudflare", values: 'enc:{"ini":"a"}' },
-			{ owner_user_id: 1, name: "Cloudflare 2", provider: "cloudflare", values: 'enc:{"ini":"b"}' },
-			{ owner_user_id: 2, name: "Cloudflare", provider: "cloudflare", values: 'enc:{"ini":"a"}' },
+			{ owner_user_id: 1, name: "Cloudflare", provider: "cloudflare", values: 'enc:{"ini":"token=a"}' },
+			{ owner_user_id: 1, name: "Cloudflare 2", provider: "cloudflare", values: 'enc:{"ini":"token=b"}' },
+			{ owner_user_id: 2, name: "Cloudflare", provider: "cloudflare", values: 'enc:{"ini":"token=a"}' },
 		],
 	);
 	const links = (await knex("certificate").orderBy("id")).map((row) => row.npmplus_dns_credential_id);
@@ -85,7 +85,7 @@ it("is safe to run twice", async () => {
 		owner_user_id: 1,
 		npmplus_dns_challenge: 1,
 		npmplus_dns_provider: "cloudflare",
-		npmplus_dns_provider_credentials: "a",
+		npmplus_dns_provider_credentials: "token=a",
 	});
 	await up(knex, { encrypt });
 	await up(knex, { encrypt });
@@ -113,12 +113,79 @@ it("completes a partially applied run", async () => {
 		owner_user_id: 1,
 		npmplus_dns_challenge: 1,
 		npmplus_dns_provider: "cloudflare",
-		npmplus_dns_provider_credentials: "a",
+		npmplus_dns_provider_credentials: "token=a",
 	});
 	await up(knex, { encrypt });
 	const credentials = await knex("npmplus_dns_credential");
 	assert.equal(credentials.length, 1);
 	assert.equal((await knex("certificate").first()).npmplus_dns_credential_id, credentials[0].id);
 	assert.equal(await knex.schema.hasColumn("certificate", "npmplus_dns_provider_credentials"), false);
+	await knex.destroy();
+});
+
+const insertCertificates = (knex, rows) =>
+	knex("certificate").insert(
+		rows.map(([owner, ini]) => ({
+			owner_user_id: owner,
+			npmplus_dns_challenge: 1,
+			npmplus_dns_provider: "cloudflare",
+			npmplus_dns_provider_credentials: ini,
+		})),
+	);
+
+it("groups certificates by their parsed key values, whatever the spelling", async () => {
+	const knex = await setup();
+	await insertCertificates(knex, [
+		[1, "dns_cloudflare_api_token = abc\n"],
+		[1, "# comment\r\ndns_cloudflare_api_token='abc' # inline\r\n"],
+		[1, '; x\n\ndns_cloudflare_api_token="abc"\n'],
+		[1, "dns_cloudflare_api_token = def\n"],
+		[2, "dns_cloudflare_api_token = abc\n"],
+	]);
+	await up(knex, { encrypt });
+
+	const credentials = await knex("npmplus_dns_credential").orderBy("id");
+	assert.deepEqual(
+		credentials.map(({ owner_user_id, values }) => ({ owner_user_id, values })),
+		[
+			{ owner_user_id: 1, values: `enc:${JSON.stringify({ ini: "dns_cloudflare_api_token = abc\n" })}` },
+			{ owner_user_id: 1, values: `enc:${JSON.stringify({ ini: "dns_cloudflare_api_token = def\n" })}` },
+			{ owner_user_id: 2, values: `enc:${JSON.stringify({ ini: "dns_cloudflare_api_token = abc\n" })}` },
+		],
+	);
+	const links = (await knex("certificate").orderBy("id")).map((row) => row.npmplus_dns_credential_id);
+	assert.deepEqual(links, [
+		credentials[0].id,
+		credentials[0].id,
+		credentials[0].id,
+		credentials[1].id,
+		credentials[2].id,
+	]);
+	await knex.destroy();
+});
+
+it("groups two key orders into one credential", async () => {
+	const knex = await setup();
+	await insertCertificates(knex, [
+		[1, "a=1\nb=2"],
+		[1, "b=2\na=1"],
+	]);
+	await up(knex, { encrypt });
+	assert.equal((await knex("npmplus_dns_credential")).length, 1);
+	await knex.destroy();
+});
+
+it("groups quoted values with a space and # the way the value parser reads them", async () => {
+	const knex = await setup();
+	await insertCertificates(knex, [
+		[1, 'token = "a #b"'],
+		[1, "token = 'a #b'"],
+		[1, "token = a #b"],
+	]);
+	await up(knex, { encrypt });
+	const credentials = await knex("npmplus_dns_credential");
+	assert.equal(credentials.length, 2);
+	const links = (await knex("certificate").orderBy("id")).map((row) => row.npmplus_dns_credential_id);
+	assert.deepEqual(links, [credentials[0].id, credentials[0].id, credentials[1].id]);
 	await knex.destroy();
 });
