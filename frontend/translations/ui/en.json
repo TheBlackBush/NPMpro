@@ -662,7 +662,6 @@
 	"dns-challenges.truncated": "The list is cut: more records exist than are shown. Delete these, then open the window again.",
 	"dns-challenges.unknown-age": "This provider gives no record time for some records, so their age is unknown. Another program may be using a record of unknown age: none is ticked in advance, tick only records you know are leftovers.",
 	"dns-challenges.unsupported": "NPMpro cannot list or delete challenge records at this provider.",
-	"dns-check.badge": "DNS",
 	"dns-check.badge-label": "DNS check: {state}",
 	"dns-check.changed": "The names changed since this check. Save the host, then check again.",
 	"dns-check.changed-view": "The names changed since this check.",

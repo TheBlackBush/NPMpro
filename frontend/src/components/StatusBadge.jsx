@@ -27,10 +27,19 @@ const tones = {
 	},
 };
 
+// the text colour of a tone alone, for an icon that carries the state without a badge
+const toneText = (tone) =>
+	(tones[tone] || tones.muted).badge
+		.split(" ")
+		.filter((c) => c.includes("text-"))
+		.join(" ");
+
 /**
  * A state label with a coloured dot: tone is success, info, warning, destructive or muted. pulse animates the dot (for a
  * live state, not under prefers-reduced-motion); dot={false} leaves the dot out (a pure label).
  */
+export { toneText };
+
 export function StatusBadge({ tone = "muted", children, pulse, dot = true, className, ...rest }) {
 	const t = tones[tone] || tones.muted;
 	return (

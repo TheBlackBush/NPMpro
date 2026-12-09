@@ -662,7 +662,6 @@
 	"dns-challenges.truncated": "列表已被截断:记录多于显示的数量。请先删除这些,再重新打开窗口。",
 	"dns-challenges.unknown-age": "此提供商未给出部分记录的时间,因此其存在时长未知。其他程序可能正在使用时长未知的记录:不会预先勾选任何一条,请只勾选确定是残留的记录。",
 	"dns-challenges.unsupported": "NPMpro 无法列出或删除此提供商的质询记录。",
-	"dns-check.badge": "DNS",
 	"dns-check.badge-label": "DNS 检查：{state}",
 	"dns-check.changed": "自此次检查以来名称已更改。请先保存主机，然后再次检查。",
 	"dns-check.changed-view": "自此次检查以来名称已更改。",

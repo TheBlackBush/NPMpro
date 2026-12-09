@@ -662,7 +662,6 @@
 	"dns-challenges.truncated": "La liste est coupée : il existe plus d'enregistrements que ceux affichés. Supprimez ceux-ci, puis rouvrez la fenêtre.",
 	"dns-challenges.unknown-age": "Ce fournisseur ne donne pas l'heure de certains enregistrements, leur âge est donc inconnu. Un autre programme peut utiliser un enregistrement d'âge inconnu : aucun n'est coché d'avance, ne cochez que ceux dont vous savez qu'ils sont restants.",
 	"dns-challenges.unsupported": "NPMpro ne peut pas lister ni supprimer les enregistrements de défi chez ce fournisseur.",
-	"dns-check.badge": "DNS",
 	"dns-check.badge-label": "Vérification DNS : {state}",
 	"dns-check.changed": "Les noms ont changé depuis cette vérification. Enregistrez l'hôte, puis vérifiez à nouveau.",
 	"dns-check.changed-view": "Les noms ont changé depuis cette vérification.",

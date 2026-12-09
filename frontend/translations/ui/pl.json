@@ -662,7 +662,6 @@
 	"dns-challenges.truncated": "Lista jest skrócona: istnieje więcej rekordów, niż pokazano. Usuń te, a potem otwórz okno ponownie.",
 	"dns-challenges.unknown-age": "Ten dostawca nie podaje czasu niektórych rekordów, więc ich wiek jest nieznany. Inny program może używać rekordu o nieznanym wieku: żaden nie jest zaznaczony z góry, zaznacz tylko te, o których wiesz, że są pozostałością.",
 	"dns-challenges.unsupported": "NPMpro nie może wyświetlić ani usunąć rekordów wyzwań u tego dostawcy.",
-	"dns-check.badge": "DNS",
 	"dns-check.badge-label": "Sprawdzenie DNS: {state}",
 	"dns-check.changed": "Nazwy zmieniły się od tego sprawdzenia. Zapisz hosta i sprawdź ponownie.",
 	"dns-check.changed-view": "Nazwy zmieniły się od tego sprawdzenia.",

@@ -662,7 +662,6 @@
 	"dns-challenges.truncated": "La lista está recortada: existen más registros de los mostrados. Elimine estos y abra la ventana de nuevo.",
 	"dns-challenges.unknown-age": "Este proveedor no indica la hora de algunos registros, por lo que su antigüedad es desconocida. Otro programa podría estar usando un registro de antigüedad desconocida: ninguno está marcado de antemano, marque solo los que sepa que sobran.",
 	"dns-challenges.unsupported": "NPMpro no puede listar ni eliminar registros de desafío en este proveedor.",
-	"dns-check.badge": "DNS",
 	"dns-check.badge-label": "Comprobación de DNS: {state}",
 	"dns-check.changed": "Los nombres cambiaron desde esta comprobación. Guarda el host y vuelve a comprobar.",
 	"dns-check.changed-view": "Los nombres cambiaron desde esta comprobación.",

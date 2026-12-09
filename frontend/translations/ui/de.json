@@ -662,7 +662,6 @@
 	"dns-challenges.truncated": "Die Liste ist gekürzt: es gibt mehr Einträge als angezeigt. Löschen Sie diese und öffnen Sie das Fenster danach erneut.",
 	"dns-challenges.unknown-age": "Dieser Anbieter nennt bei manchen Einträgen keine Zeit, ihr Alter ist daher unbekannt. Ein anderes Programm könnte einen Eintrag unbekannten Alters verwenden: keiner ist vorab angehakt, haken Sie nur Einträge an, von denen Sie wissen, dass sie übrig sind.",
 	"dns-challenges.unsupported": "NPMpro kann bei diesem Anbieter keine Challenge-Einträge auflisten oder löschen.",
-	"dns-check.badge": "DNS",
 	"dns-check.badge-label": "DNS-Prüfung: {state}",
 	"dns-check.changed": "Die Namen wurden seit dieser Prüfung geändert. Speichere den Host und prüfe erneut.",
 	"dns-check.changed-view": "Die Namen wurden seit dieser Prüfung geändert.",

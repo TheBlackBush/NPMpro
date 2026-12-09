@@ -662,7 +662,6 @@
 	"dns-challenges.truncated": "De lijst is ingekort: er zijn meer records dan getoond. Verwijder deze en open het venster daarna opnieuw.",
 	"dns-challenges.unknown-age": "Deze provider geeft bij sommige records geen tijd, dus hun leeftijd is onbekend. Een ander programma kan een record van onbekende leeftijd gebruiken: geen enkel record is vooraf aangevinkt, vink alleen records aan waarvan u weet dat ze zijn overgebleven.",
 	"dns-challenges.unsupported": "NPMpro kan bij deze provider geen challenge-records tonen of verwijderen.",
-	"dns-check.badge": "DNS",
 	"dns-check.badge-label": "DNS-controle: {state}",
 	"dns-check.changed": "De namen zijn gewijzigd sinds deze controle. Sla de host op en controleer opnieuw.",
 	"dns-check.changed-view": "De namen zijn gewijzigd sinds deze controle.",
