@@ -12,14 +12,26 @@ const suggestionsFor = (domainNames, suggestions) => {
 	return found;
 };
 
-/** What the Add button of the tab does: nothing, open the window for the one name, or ask which of several */
-const suggestionChoice = (suggestions) => {
+// the list shows a search field above this many suggestions
+const SEARCH_FROM = 9;
+
+/** The suggestions whose host name or credential name contains the text (without case); all of them for no text */
+const filterSuggestions = (suggestions, query) => {
 	const list = suggestions ?? [];
-	if (list.length === 0) return { kind: "none", first: null };
-	return { kind: list.length === 1 ? "one" : "many", first: list[0] };
+	const wanted = String(query ?? "")
+		.trim()
+		.toLowerCase();
+	if (wanted === "") return list;
+	return list.filter(
+		(entry) =>
+			entry.name.toLowerCase().includes(wanted) ||
+			String(entry.credentialName ?? "")
+				.toLowerCase()
+				.includes(wanted),
+	);
 };
 
 /** The values the record window starts with */
 const recordPrefill = (suggestion) => ({ name: suggestion.name, credentialId: suggestion.dnsCredentialId });
 
-export { recordPrefill, suggestionChoice, suggestionsFor };
+export { filterSuggestions, recordPrefill, SEARCH_FROM, suggestionsFor };
