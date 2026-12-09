@@ -23,12 +23,12 @@ export function sameKeyGroup(a, b) {
 /**
  * What a merge moves away from the source, from the row's expanded lists
  *
- * @returns {{ certificates: number, ddnsRecords: number, domains: number }}
+ * @returns {{ certificates: number, ddns: number, domains: number }}
  */
 export function mergeSummary(source) {
 	return {
 		certificates: source.certificates?.length ?? 0,
-		ddnsRecords: source.ddnsRecordCount ?? 0,
+		ddns: source.ddnsRecordCount ?? 0,
 		domains: source.domains?.length ?? 0,
 	};
 }
