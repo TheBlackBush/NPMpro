@@ -8,7 +8,7 @@ export function Starting() {
 	return (
 		<AuthLayout>
 			<Card>
-				<CardContent className="flex flex-col items-center gap-3 text-center">
+				<CardContent role="status" aria-live="polite" className="flex flex-col items-center gap-3 text-center">
 					<div className="flex size-20 items-center justify-center rounded-full bg-muted">
 						<LoaderCircle aria-hidden="true" className="size-10 animate-spin text-muted-foreground" />
 					</div>
