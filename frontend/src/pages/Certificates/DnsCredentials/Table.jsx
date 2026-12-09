@@ -1,15 +1,17 @@
 import { createColumnHelper } from "@tanstack/react-table";
-import { Activity, Eraser, Eye, KeyRound, SquarePen, Trash2 } from "lucide-react";
+import { Activity, Eraser, Eye, GitMerge, KeyRound, SquarePen, Trash2 } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { EmptyData, GravatarFormatter, RowActions, ValueWithDateFormatter } from "src/components";
 import { TableLayout } from "src/components/Table/TableLayout";
 import { useAppTable } from "src/components/Table/useAppTable";
 import { Badge } from "src/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "src/components/ui/popover";
-import { useCanManage, useDnsProviders, useTestDnsCredential } from "src/hooks";
+import { useCanManage, useDnsCredentials, useDnsProviders, useTestDnsCredential } from "src/hooks";
 import { intl, T } from "src/locale";
-import { showDnsChallengesModal } from "src/modals";
+import { showDnsChallengesModal, showMergeDnsCredentialModal } from "src/modals";
+import { DNS_CREDENTIAL_LIST_EXPAND } from "src/modules/CertificateTabs";
 import { testStateOf } from "src/modules/DnsCheck";
+import { mergeTargets } from "src/modules/DnsCredentialMerge";
 import { displayDomain } from "src/modules/DnsDomainForms";
 import { CERTIFICATES } from "src/modules/Permissions";
 import { showApiError, showError, showSuccess, showWarning } from "src/notifications";
@@ -35,6 +37,18 @@ function UsedBy({ certificates }) {
 				))}
 			</PopoverContent>
 		</Popover>
+	);
+}
+
+// under the name: another credential of the same owner and provider holds the same key (a merge candidate)
+function SameKeyHint({ sameKeyAs }) {
+	const { data: rows } = useDnsCredentials(DNS_CREDENTIAL_LIST_EXPAND);
+	if (!sameKeyAs) return null;
+	const other = rows?.find((r) => r.id === sameKeyAs);
+	return (
+		<div className="text-xs text-muted-foreground wrap-anywhere">
+			{intl.formatMessage({ id: "dns-credentials.same-key" }, { name: other?.name || `#${sameKeyAs}` })}
+		</div>
 	);
 }
 
@@ -86,6 +100,9 @@ function DnsCredentialActions({ credential, onDelete, onEdit }) {
 	const canManage = useCanManage(CERTIFICATES);
 	const { data: providers } = useDnsProviders();
 	const { mutateAsync: testCredential } = useTestDnsCredential();
+	// the same query as the list, so the other rows are at hand
+	const { data: rows } = useDnsCredentials(DNS_CREDENTIAL_LIST_EXPAND);
+	const targets = mergeTargets(credential, rows);
 	const supported = providers?.find((p) => p.id === credential.provider)?.listsDomains === true;
 	const cleans = providers?.find((p) => p.id === credential.provider)?.cleansChallenges === true;
 	const running = useRef(false);
@@ -150,6 +167,18 @@ function DnsCredentialActions({ credential, onDelete, onEdit }) {
 					hidden: !canManage,
 				},
 				{
+					key: "merge",
+					label: <T id="action.merge-into" />,
+					icon: GitMerge,
+					onSelect: () => showMergeDnsCredentialModal(credential, targets),
+					// needs another credential of the same provider and owner, and one that can be read
+					hidden: !canManage || targets.length === 0,
+					disabled: Boolean(credential.decryptError),
+					note: credential.decryptError
+						? intl.formatMessage({ id: "dns-credentials.decrypt-error-short" })
+						: undefined,
+				},
+				{
 					key: "delete",
 					label: <T id="action.delete" />,
 					icon: Trash2,
@@ -205,6 +234,7 @@ export function useColumns() {
 								<T id="dns-credentials.decrypt-error-short" />
 							</Badge>
 						) : null}
+						<SameKeyHint sameKeyAs={info.row.original.sameKeyAs} />
 					</>
 				),
 			}),

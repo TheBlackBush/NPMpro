@@ -95,6 +95,7 @@ export * from "./hostApi";
 export * from "./inspectBackup";
 export * from "./inviteUser";
 export * from "./leaveHostDnsRecord";
+export * from "./mergeDnsCredential";
 export * from "./mfa";
 export * from "./openImport";
 export * from "./planHostDnsRecords";
