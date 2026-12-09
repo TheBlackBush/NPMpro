@@ -36,17 +36,37 @@ const showObjectSuccess = (obj, action) => {
 const getNginxConfigError = (row) =>
 	row?.enabled && row.npmproNginxOnline === false ? row.npmproNginxErr || "" : null;
 
-const NginxConfigErrorMsg = ({ obj, nginxErr }) => (
+// saved: lead with "was saved, but nginx rejected its config" (a save); false shows the nginx text alone (a retry
+// saves nothing)
+const NginxConfigErrorMsg = ({ obj, nginxErr, saved = true }) => (
 	<>
-		{intl.formatMessage({ id: "notification.object-nginx-error" }, { object: intl.formatMessage({ id: obj }) })}
-		{nginxErr && <pre className="mt-2 whitespace-pre-wrap font-mono text-xs">{nginxErr}</pre>}
+		{saved &&
+			intl.formatMessage({ id: "notification.object-nginx-error" }, { object: intl.formatMessage({ id: obj }) })}
+		{nginxErr && (
+			<pre
+				className={
+					saved ? "mt-2 whitespace-pre-wrap font-mono text-xs" : "whitespace-pre-wrap font-mono text-xs"
+				}
+			>
+				{nginxErr}
+			</pre>
+		)}
 	</>
 );
 
-// title: the toast's heading when it is not the default (a retry says "Still failing")
-const showNginxConfigError = (obj, nginxErr, title = intl.formatMessage({ id: "notification.nginx-config-error" })) => {
+/**
+ * @param {string} obj       the host type's object key (proxy-host, ...)
+ * @param {string} nginxErr  the nginx text
+ * @param {{ title?: string, saved?: boolean }} [options]  title: the toast heading when it is not the default (a retry
+ *   says "Still failing"); saved: false for a retry, which saved nothing
+ */
+const showNginxConfigError = (
+	obj,
+	nginxErr,
+	{ title = intl.formatMessage({ id: "notification.nginx-config-error" }), saved = true } = {},
+) => {
 	toast.error(title, {
-		description: <NginxConfigErrorMsg obj={obj} nginxErr={nginxErr} />,
+		description: <NginxConfigErrorMsg obj={obj} nginxErr={nginxErr} saved={saved} />,
 		duration: Number.POSITIVE_INFINITY,
 	});
 };

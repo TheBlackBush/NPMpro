@@ -49,7 +49,8 @@ function DashboardTile({ to, icon: Icon, section, action, children }) {
 	return (
 		<div className="relative h-full">
 			{tile}
-			<div className="absolute end-(--card-spacing) top-3">{action}</div>
+			{/* end-4: the Card's --card-spacing (spacing 4) is set on the Card, not on this wrapper */}
+			<div className="absolute end-4 top-3">{action}</div>
 		</div>
 	);
 }
