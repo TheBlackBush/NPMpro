@@ -69,6 +69,7 @@
 									"certificates": 2,
 									"ddns_records": 1,
 									"domains": 2,
+									"domains_dropped": 0,
 									"values_differed": false
 								}
 							}
@@ -86,6 +87,7 @@
 									"certificates",
 									"ddns_records",
 									"domains",
+									"domains_dropped",
 									"values_differed"
 								],
 								"properties": {
@@ -102,7 +104,12 @@
 									"domains": {
 										"type": "integer",
 										"minimum": 0,
-										"description": "Domains the source held, moved or dropped because the target already held the name"
+										"description": "Domains that moved to the target"
+									},
+									"domains_dropped": {
+										"type": "integer",
+										"minimum": 0,
+										"description": "Domains of the source dropped because the target already held the name"
 									},
 									"values_differed": {
 										"type": "boolean",

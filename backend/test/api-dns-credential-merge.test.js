@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { rm, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { after, before, it } from "node:test";
 import { startApi } from "./support/api.js";
 
@@ -10,6 +12,7 @@ let api;
 let admin;
 let names = 0;
 let withCertificateLock;
+let recordLock;
 
 const create = async (token = TOKEN_A, session = admin, provider = "cloudflare") => {
 	names += 1;
@@ -72,6 +75,7 @@ before(async () => {
 	api = await startApi();
 	admin = await api.admin();
 	({ withCertificateLock } = await import("../internal/certificate.js"));
+	({ recordLock } = await import("../internal/ddns-record.js"));
 });
 after(() => api?.stop());
 
@@ -87,7 +91,13 @@ it("moves certificates, DDNS records and domains, drops a clashing name and dele
 	const res = await merge(source.id, target.id);
 	assert.equal(res.status, 200, res.text);
 	assert.equal(res.body.id, target.id);
-	assert.deepEqual(res.body.merged, { certificates: 2, ddns_records: 1, domains: 2, values_differed: true });
+	assert.deepEqual(res.body.merged, {
+		certificates: 2,
+		ddns_records: 1,
+		domains: 1,
+		domains_dropped: 1,
+		values_differed: true,
+	});
 	assert.equal(JSON.stringify(res.body).includes(TOKEN_A), false);
 
 	assert.equal(await api.db("npmpro_dns_credential").where({ id: source.id }).first(), undefined);
@@ -110,7 +120,8 @@ it("moves certificates, DDNS records and domains, drops a clashing name and dele
 	assert.deepEqual(updated.meta.merged_from, source.id);
 	assert.equal(updated.meta.certificates, 2);
 	assert.equal(updated.meta.ddns_records, 1);
-	assert.equal(updated.meta.domains, 2);
+	assert.equal(updated.meta.domains, 1);
+	assert.equal(updated.meta.domains_dropped, 1);
 	assert.equal(updated.meta.values_differed, true);
 	const deleted = await audit(source.id, "deleted");
 	assert.equal(deleted.meta.merged_into, target.id);
@@ -124,7 +135,13 @@ it("reports values_differed false for the same key", async () => {
 	const target = await create(TOKEN_A);
 	const res = await merge(source.id, target.id);
 	assert.equal(res.status, 200, res.text);
-	assert.deepEqual(res.body.merged, { certificates: 0, ddns_records: 0, domains: 0, values_differed: false });
+	assert.deepEqual(res.body.merged, {
+		certificates: 0,
+		ddns_records: 0,
+		domains: 0,
+		domains_dropped: 0,
+		values_differed: false,
+	});
 });
 
 it("merges an empty source as a delete with zeros", async () => {
@@ -132,7 +149,13 @@ it("merges an empty source as a delete with zeros", async () => {
 	const target = await create(TOKEN_B);
 	const res = await merge(source.id, target.id);
 	assert.equal(res.status, 200, res.text);
-	assert.equal(res.body.merged.certificates + res.body.merged.ddns_records + res.body.merged.domains, 0);
+	assert.equal(
+		res.body.merged.certificates +
+			res.body.merged.ddns_records +
+			res.body.merged.domains +
+			res.body.merged.domains_dropped,
+		0,
+	);
 	assert.equal(await api.db("npmpro_dns_credential").where({ id: source.id }).first(), undefined);
 });
 
@@ -202,6 +225,91 @@ it("waits for the certificate lock of a moved certificate", async () => {
 	const merged = await merging;
 	assert.equal(merged.status, 200, merged.text);
 	assert.deepEqual(order, ["released", "merged"]);
+});
+
+it("waits for the lock of a moved DDNS record", async () => {
+	const source = await create(TOKEN_A);
+	const target = await create(TOKEN_B);
+	const record = await addRecord(source.id, "lock.example.com");
+	const order = [];
+	let release;
+	const held = recordLock(
+		record,
+		() =>
+			new Promise((resolve) => {
+				release = resolve;
+			}),
+	);
+	const merging = merge(source.id, target.id).then((answer) => {
+		order.push("merged");
+		return answer;
+	});
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	assert.deepEqual(order, []);
+	assert.ok(await api.db("npmpro_dns_credential").where({ id: source.id }).first());
+	order.push("released");
+	release();
+	await held;
+	const merged = await merging;
+	assert.equal(merged.status, 200, merged.text);
+	assert.deepEqual(order, ["released", "merged"]);
+});
+
+it("refuses a target whose values cannot be read, before anything moves", async () => {
+	const source = await create(TOKEN_A);
+	const target = await create(TOKEN_B);
+	const certificate = await addCertificate(source.id);
+	await api.db("npmpro_dns_credential").where({ id: target.id }).update({ values: "v1:AAAA:BBBB:CCCC" });
+	const res = await merge(source.id, target.id);
+	assert.equal(res.status, 400, res.text);
+	assert.equal(res.body.error.message_i18n, "error.dns-credential-merge-unreadable");
+	assert.ok(await api.db("npmpro_dns_credential").where({ id: source.id }).first());
+	assert.equal((await api.db("certificate").where({ id: certificate }).first()).npmpro_dns_credential_id, source.id);
+});
+
+it("leaves everything unchanged when the transaction fails", async () => {
+	const source = await create(TOKEN_A);
+	const target = await create(TOKEN_B);
+	const certificate = await addCertificate(source.id);
+	const record = await addRecord(source.id, "rollback.example.com");
+	await addDomain(source.id, "rollback-moves.example");
+	await addDomain(source.id, "rollback-clash.example");
+	await addDomain(target.id, "rollback-clash.example");
+	await api.db.raw(
+		"CREATE TRIGGER merge_boom BEFORE DELETE ON npmpro_dns_credential BEGIN SELECT RAISE(ABORT, 'boom'); END",
+	);
+	let res;
+	try {
+		res = await merge(source.id, target.id);
+	} finally {
+		await api.db.raw("DROP TRIGGER merge_boom");
+	}
+	assert.equal(res.status, 500, res.text);
+	assert.ok(await api.db("npmpro_dns_credential").where({ id: source.id }).first());
+	assert.equal((await api.db("certificate").where({ id: certificate }).first()).npmpro_dns_credential_id, source.id);
+	assert.equal((await api.db("npmpro_ddns_record").where({ id: record }).first()).dns_credential_id, source.id);
+	const held = async (id) =>
+		(await api.db("npmpro_dns_domain").where({ dns_credential_id: id }).orderBy("name")).map((row) => row.name);
+	assert.deepEqual(await held(source.id), ["rollback-clash.example", "rollback-moves.example"]);
+	assert.deepEqual(await held(target.id), ["rollback-clash.example"]);
+});
+
+it("keeps the merge and answers an error when the credentials files cannot be written", async () => {
+	const source = await create(TOKEN_A);
+	const target = await create(TOKEN_B);
+	const certificate = await addCertificate(source.id);
+	const dir = path.join(api.root, "tmp/certbot-credentials");
+	await rm(dir, { recursive: true, force: true });
+	await writeFile(dir, "not a folder");
+	let res;
+	try {
+		res = await merge(source.id, target.id);
+	} finally {
+		await rm(dir, { force: true });
+	}
+	assert.equal(res.status, 500, res.text);
+	assert.equal(await api.db("npmpro_dns_credential").where({ id: source.id }).first(), undefined);
+	assert.equal((await api.db("certificate").where({ id: certificate }).first()).npmpro_dns_credential_id, target.id);
 });
 
 it("documents the merge endpoint in the schema", async () => {
