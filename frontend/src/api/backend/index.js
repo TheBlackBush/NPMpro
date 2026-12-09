@@ -109,6 +109,7 @@ export * from "./renewCertificate";
 export * from "./replaceAcmeAccount";
 export * from "./requestPasswordReset";
 export * from "./restoreBackup";
+export * from "./retryFailed";
 export * from "./revokeSessions";
 export * from "./rotateWebhookSecret";
 export * from "./runBackupSchedule";

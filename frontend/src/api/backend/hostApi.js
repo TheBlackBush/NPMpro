@@ -1,6 +1,7 @@
 import * as api from "./base";
 
-// The six requests of a host type under /nginx/<path>: the list, one host, create, update, delete, enable or disable
+// The seven requests of a host type under /nginx/<path>: the list, one host, create, update, delete, enable or
+// disable, and the retry of a failed config
 function hostApi(path) {
 	const url = `/nginx/${path}`;
 	return {
@@ -15,6 +16,7 @@ function hostApi(path) {
 		},
 		remove: async (id) => await api.del({ url: `${url}/${id}` }),
 		toggle: async (id, enabled) => await api.post({ url: `${url}/${id}/${enabled ? "enable" : "disable"}` }),
+		retry: async (id) => await api.post({ url: `${url}/${id}/retry` }),
 	};
 }
 
@@ -25,6 +27,7 @@ export const {
 	update: updateDeadHost,
 	remove: deleteDeadHost,
 	toggle: toggleDeadHost,
+	retry: retryDeadHost,
 } = hostApi("dead-hosts");
 export const {
 	getAll: getRedirectionHosts,
@@ -33,6 +36,7 @@ export const {
 	update: updateRedirectionHost,
 	remove: deleteRedirectionHost,
 	toggle: toggleRedirectionHost,
+	retry: retryRedirectionHost,
 } = hostApi("redirection-hosts");
 export const {
 	getAll: getProxyHosts,
@@ -41,6 +45,7 @@ export const {
 	update: updateProxyHost,
 	remove: deleteProxyHost,
 	toggle: toggleProxyHost,
+	retry: retryProxyHost,
 } = hostApi("proxy-hosts");
 export const {
 	getAll: getStreams,
@@ -49,4 +54,5 @@ export const {
 	update: updateStream,
 	remove: deleteStream,
 	toggle: toggleStream,
+	retry: retryStream,
 } = hostApi("streams");

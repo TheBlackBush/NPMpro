@@ -9,23 +9,34 @@ import {
 	UnplugIcon,
 	ZapIcon,
 } from "lucide-react";
-import { Link } from "react-router";
-import { ErrorAlert, EventFormatter, HasPermission, Loading, PageHeader, StatusBadge } from "src/components";
+import { Link, useNavigate } from "react-router";
+import {
+	ErrorAlert,
+	EventFormatter,
+	HasPermission,
+	HostRetryButton,
+	Loading,
+	PageHeader,
+	StatusBadge,
+} from "src/components";
 import { Button } from "src/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "src/components/ui/card";
-import { useHostReport, useRecentAuditLogs, useUser, useWarningDays } from "src/hooks";
+import { useHostReport, useRecentAuditLogs, useRetryFailed, useUser, useWarningDays } from "src/hooks";
 import { T } from "src/locale";
+import { listPathOf, retryTypes } from "src/modules/HostRetry";
 import {
 	ACCESS_LISTS,
 	ADMIN,
 	CERTIFICATES,
 	DEAD_HOSTS,
 	hasPermission,
+	MANAGE,
 	PROXY_HOSTS,
 	REDIRECTION_HOSTS,
 	STREAMS,
 	VIEW,
 } from "src/modules/Permissions";
+import { showApiError, showRetrySummary } from "src/notifications";
 import { BackupFailedTile } from "./BackupFailedTile";
 import { DashboardTile } from "./DashboardTile";
 import { MonitoringRow } from "./MonitoringRow";
@@ -50,6 +61,24 @@ const Dashboard = () => {
 	const errorTotal = errorCounts ? viewable.reduce((sum, e) => sum + (errorCounts[e.key] ?? 0), 0) : null;
 	const firstWithErrors = errorCounts ? viewable.find((e) => (errorCounts[e.key] ?? 0) > 0) : null;
 	const errorsPath = firstWithErrors ? `${firstWithErrors.path}?status=error` : (viewable[0]?.path ?? "/nginx/proxy");
+	// Retry all: the sections with config errors that the user may manage
+	const retryable = retryTypes(errorCounts, (section) =>
+		hasPermission(section, MANAGE, user?.permissions, user?.roles),
+	);
+	const { mutateAsync: retryFailed } = useRetryFailed();
+	const navigate = useNavigate();
+	const handleRetryAll = async () => {
+		try {
+			const { fixed, failed } = await retryFailed(retryable);
+			const first = failed[0]?.type;
+			showRetrySummary(
+				{ fixed: fixed.length, failed: failed.length },
+				{ onOpenList: first ? () => navigate(listPathOf(first)) : undefined },
+			);
+		} catch (err) {
+			showApiError(err);
+		}
+	};
 	const expiring = hostReport?.certificatesExpiring;
 	const expired = hostReport?.certificatesExpired;
 	const failedSchedules = hostReport?.backupSchedulesFailed ?? [];
@@ -94,7 +123,17 @@ const Dashboard = () => {
 						</DashboardTile>
 					</HasPermission>
 					{viewable.length > 0 ? (
-						<DashboardTile to={errorsPath} icon={TriangleAlertIcon}>
+						<DashboardTile
+							to={errorsPath}
+							icon={TriangleAlertIcon}
+							action={
+								errorTotal > 0 && retryable.length > 0 ? (
+									<HostRetryButton onRetry={handleRetryAll} data-retry-all>
+										<T id="action.retry-all" />
+									</HostRetryButton>
+								) : null
+							}
+						>
 							{errorTotal === null ? (
 								<span className="text-muted-foreground">-</span>
 							) : errorTotal > 0 ? (

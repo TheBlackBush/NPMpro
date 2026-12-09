@@ -12,6 +12,7 @@ export * from "./Flag";
 export * from "./Form";
 export * from "./GeoipCredit";
 export * from "./HasPermission";
+export * from "./HostRetryButton";
 export * from "./ImportExportButtons";
 export * from "./ItemChecklist";
 export * from "./ListPage";
