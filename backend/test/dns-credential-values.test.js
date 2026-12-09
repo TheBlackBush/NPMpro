@@ -5,6 +5,7 @@ import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
 import {
 	buildValues,
 	credentialFields,
+	credentialKey,
 	getFieldDefinition,
 	publicView,
 	secretValuesOf,
@@ -276,4 +277,12 @@ it("credentialFields and toIni are inverses for quoted values and drop inline co
 		q: "a#b",
 		r: "x",
 	});
+});
+
+it("credentialKey is the sorted pairs of credentialFields, equal for any spelling, null without a field", () => {
+	assert.equal(credentialKey({ fields: { b: "2", a: "1" } }), "a=1\nb=2");
+	assert.equal(credentialKey({ ini: "# c\nb = '2'\na = 1 # x" }), "a=1\nb=2");
+	assert.equal(credentialKey({ ini: 'a = "#1"\na = 3' }), "a=3");
+	assert.equal(credentialKey({ ini: "# only a comment" }), null);
+	assert.equal(credentialKey({ fields: {} }), null);
 });
