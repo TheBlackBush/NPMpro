@@ -306,16 +306,32 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			);
 		},
 
-		/** Writes the saved config of a host again (no field changes): a host whose config failed gets another try */
+		/**
+		 * Writes the saved config of a host again (no field changes): a host whose config failed gets another try. The
+		 * row is read in the runtime queue, so a delete (404) or disable (400) that rendered before is never undone.
+		 */
 		retry: async (access, data) => {
 			access.can(`${permission}:manage`);
 
-			const row = await service.get(access, { id: data.id, expand });
-			if (!row.enabled) {
-				throw new errs.ValidationError("The host is disabled", "error.host-disabled");
+			let written = false;
+			let savedRow;
+			try {
+				await retryConfigs(async () => {
+					const row = await service.get(access, { id: data.id, expand });
+					if (!row.enabled) {
+						throw new errs.ValidationError("The host is disabled", "error.host-disabled");
+					}
+					written = true;
+					return [{ model, hostType, host: row }];
+				});
+			} finally {
+				// also after a failed reload: the config was written
+				if (written) {
+					savedRow = await service.get(access, { id: data.id });
+					await audit(access, "retried", savedRow.id, savedRow);
+				}
 			}
-
-			return auditAfter(access, "retried", row.id, () => retryConfigs([{ model, hostType, host: row }]));
+			return savedRow;
 		},
 
 		getAll: (access, expandList, searchQuery) => {

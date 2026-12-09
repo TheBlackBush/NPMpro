@@ -13,11 +13,13 @@ let admin;
 let counter = 0;
 let retryForwardAuthHosts;
 let effectiveEnv;
+let runtimeExclusive;
 before(async () => {
 	api = await startApi();
 	admin = await api.admin();
 	({ retryForwardAuthHosts } = await import("../internal/host-retry-all.js"));
 	({ effectiveEnv } = await import("../lib/runtime-config.js"));
+	({ runtimeExclusive } = await import("../internal/runtime-queue.js"));
 });
 after(() => api?.stop());
 
@@ -178,6 +180,13 @@ it("bulk retry splits fixed and failed, with one reload", async () => {
 		assert.equal(reloads(api), reloadsBefore + 1);
 		assert.equal((await auditRows(a.id, type.audit)).length, 1);
 		assert.equal((await auditRows(c.id, type.audit)).length, 1);
+		// only the broken one stays .err
+		assert.ok(await fileExists(api, `${conf(type, c.id)}.err`));
+		assert.equal(await fileExists(api, conf(type, c.id)), false);
+		for (const fixed of [a, b]) {
+			assert.ok(await fileExists(api, conf(type, fixed.id)));
+			assert.equal(await fileExists(api, `${conf(type, fixed.id)}.err`), false);
+		}
 	} finally {
 		await rm(path.join(api.root, "fake/nginx.hook"), { force: true });
 	}
@@ -266,8 +275,7 @@ it("retryForwardAuthHosts retries the failed hosts that follow a default upstrea
 	assert.equal(await online(withAuth.id), true);
 	assert.equal(await online(plain.id), false);
 	assert.equal(await online(own.id), false);
-	// a failure inside (the access has no token, so the audit row cannot be written) is answered, not thrown, and
-	// the matching failed host counts as failed
+	// a failure inside (the access has no token, so the audit row cannot be written) is answered, not thrown
 	const waiting = await createBroken(type);
 	await api.db("proxy_host").where({ id: waiting.id }).update({ npmpro_auth_request: "tinyauth" });
 	process.env.AUTH_REQUEST_TINYAUTH_UPSTREAM = "http://tinyauth.lan:3000";
@@ -279,7 +287,8 @@ it("retryForwardAuthHosts retries the failed hosts that follow a default upstrea
 		logged.mock.restore();
 		delete process.env.AUTH_REQUEST_TINYAUTH_UPSTREAM;
 	}
-	assert.deepEqual(result, { fixed: 0, failed: 1 });
+	// the config was written and the row is online: the answer says what the rows say
+	assert.deepEqual(result, { fixed: 1, failed: 0 });
 	const warned = logged.mock.calls.map((call) => call.arguments.join(" ")).filter((line) => WARN_LINE.test(line));
 	assert.equal(warned.length, 1);
 	assert.ok(waiting.id);
@@ -337,4 +346,108 @@ it("a save of another runtime group has no retried field", async () => {
 	const answer = await admin.put("/settings/runtime/logs", { log_rotations: 9 });
 	assert.equal(answer.status, 200, answer.text);
 	assert.equal("retried" in answer.body, false);
+});
+
+/**
+ * Holds the runtime queue while a retry request reads its rows and queues its job, changes the rows meanwhile (a
+ * delete or disable whose render already ran), then lets the queue go
+ */
+const raceRetry = async (request, change) => {
+	let release;
+	const gate = new Promise((resolve) => {
+		release = resolve;
+	});
+	const held = runtimeExclusive(() => gate);
+	const answer = request();
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	await change();
+	release();
+	await held;
+	return answer;
+};
+
+it("retry of one host reads its row in the runtime queue: a delete or disable in between is not undone", async () => {
+	const type = TYPES[0];
+	const gone = await createBroken(type);
+	const deleted = await raceRetry(
+		() => admin.post(`${type.url}/${gone.id}/retry`),
+		() => api.db("proxy_host").where({ id: gone.id }).delete(),
+	);
+	assert.equal(deleted.status, 404, deleted.text);
+	assert.equal(await fileExists(api, conf(type, gone.id)), false);
+	assert.equal((await auditRows(gone.id, type.audit)).length, 0);
+
+	const off = await createBroken(type);
+	const disabled = await raceRetry(
+		() => admin.post(`${type.url}/${off.id}/retry`),
+		() => api.db("proxy_host").where({ id: off.id }).update({ enabled: 0 }),
+	);
+	assert.equal(disabled.status, 400, disabled.text);
+	assert.equal(disabled.body.error.message_i18n, "error.host-disabled");
+	assert.equal(await fileExists(api, conf(type, off.id)), false);
+	assert.equal((await auditRows(off.id, type.audit)).length, 0);
+	await api.db("proxy_host").where({ id: off.id }).delete();
+});
+
+it("bulk retry reads the failed rows in the runtime queue: a delete or disable in between is not undone", async () => {
+	const type = TYPES[0];
+	await admin.post("/nginx/retry-failed", {});
+	const gone = await createBroken(type);
+	const off = await createBroken(type);
+	const kept = await createBroken(type);
+	const answer = await raceRetry(
+		() => admin.post("/nginx/retry-failed", { types: ["proxy_hosts"] }),
+		async () => {
+			await api.db("proxy_host").where({ id: gone.id }).delete();
+			await api.db("proxy_host").where({ id: off.id }).update({ enabled: 0 });
+		},
+	);
+	assert.equal(answer.status, 200, answer.text);
+	assert.deepEqual(answer.body, { fixed: [{ type: "proxy_hosts", id: kept.id }], failed: [] });
+	assert.equal(await fileExists(api, conf(type, gone.id)), false);
+	assert.equal(await fileExists(api, conf(type, off.id)), false);
+	assert.ok(await fileExists(api, conf(type, kept.id)));
+	await api.db("proxy_host").where({ id: off.id }).delete();
+});
+
+it("bulk retry writes its audit rows also when the reload fails", async () => {
+	const type = TYPES[0];
+	await admin.post("/nginx/retry-failed", {});
+	const a = await createBroken(type);
+	const b = await createBroken(type);
+	api.outside.control.failNext = "nginx: [emerg] reload broke";
+	const answer = await admin.post("/nginx/retry-failed", { types: ["proxy_hosts"] });
+	assert.equal(answer.status, 500, answer.text);
+	assert.equal(answer.body.error.message_i18n, "error.nginx-reload-after-change");
+	assert.equal((await auditRows(a.id, type.audit)).length, 1);
+	assert.equal((await auditRows(b.id, type.audit)).length, 1);
+	await admin.post("/nginx/retry-failed", {});
+});
+
+it("retryForwardAuthHosts answers what the rows say when the reload fails", async () => {
+	const type = TYPES[0];
+	await admin.post("/nginx/retry-failed", {});
+	const host = await createBroken(type);
+	await api.db("proxy_host").where({ id: host.id }).update({ npmpro_auth_request: "tinyauth" });
+	process.env.AUTH_REQUEST_TINYAUTH_UPSTREAM = "http://tinyauth.lan:3000";
+	api.outside.control.failNext = "nginx: [emerg] reload broke";
+	const logged = mock.method(console, "log", () => {});
+	let result;
+	try {
+		result = await retryForwardAuthHosts({
+			level: () => "manage",
+			visibility: "all",
+			token: { getUserId: () => 1 },
+		});
+	} finally {
+		logged.mock.restore();
+		delete process.env.AUTH_REQUEST_TINYAUTH_UPSTREAM;
+	}
+	// configureManyNow stored the row online before the reload failed
+	assert.equal((await api.db("proxy_host").where({ id: host.id }).first()).npmpro_nginx_online, 1);
+	assert.deepEqual(result, { fixed: 1, failed: 0 });
+	assert.equal((await auditRows(host.id, type.audit)).length, 1);
+	const warned = logged.mock.calls.map((call) => call.arguments.join(" ")).filter((line) => WARN_LINE.test(line));
+	assert.equal(warned.length, 1);
+	await api.db("proxy_host").where({ id: host.id }).delete();
 });
