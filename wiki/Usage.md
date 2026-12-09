@@ -48,6 +48,16 @@ Every host row has an edit button (a view button for users who may only view) ne
 
 A host list, Certificates, Access Lists, the stored backups and the Audit Logs show a bar above and below the list when it has more than 10 rows: "Showing x to y of z", a "Rows per page" choice (10, 25, 50, 75, 100) and the page buttons. The default is 25 rows per page, and 10 for the stored backups. The choice is remembered for each list in this browser. A search, a filter or a new sort goes back to page 1.
 
+## Retry a failed host
+
+A host whose nginx config failed a test shows the red "Config error" status (see [Troubleshooting](Troubleshooting#a-host-shows-offline-or-config-error)). Fix the cause first, then retry the config of the host:
+
+- **Retry config** in the row menu of the host.
+- **Retry** in the tooltip of its status.
+- **Retry all** on the config errors tile of the dashboard, and in a list filtered by Config error.
+
+A retry only writes the saved config of the host again and tests it with nginx. It changes nothing else: no setting is saved and no certificate is requested.
+
 ## Appearance and navigation
 
 Open the user menu (your avatar, top right) and use **Appearance**:
