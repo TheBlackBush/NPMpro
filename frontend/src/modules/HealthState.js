@@ -59,6 +59,17 @@ const nextStartingSince = (previous, raw, now) => {
 };
 
 /**
+ * The state to show after a check: loading only before the first answer. A refetch while the backend has never
+ * answered OK resets the query to pending (no data, no error), which must not swap the starting or unhealthy page for
+ * the loading page on every check.
+ *
+ * @param   {"loading"|"starting"|"unhealthy"|"ok"|null} previous  the state shown before, null on the first render
+ * @param   {"loading"|"starting"|"unhealthy"|"ok"} state
+ * @returns {"loading"|"starting"|"unhealthy"|"ok"}
+ */
+const nextShownState = (previous, state) => (state === "loading" && previous !== null ? previous : state);
+
+/**
  * The refetch interval: fast while the backend is not answering OK, slow otherwise.
  *
  * @param   {{status?: string, data?: {status?: string}}} state  the query state
@@ -72,6 +83,7 @@ export {
 	HEALTHY_REFETCH_MS,
 	healthRefetchInterval,
 	healthStateAt,
+	nextShownState,
 	nextStartingSince,
 	RECOVERY_REFETCH_MS,
 	rawHealthState,
