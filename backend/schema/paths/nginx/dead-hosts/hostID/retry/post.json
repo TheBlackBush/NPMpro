@@ -1,0 +1,120 @@
+{
+	"operationId": "retryDeadHost",
+	"summary": "Try the config of a 404 host again",
+	"tags": [
+		"404-hosts"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "hostID",
+			"description": "ID of the 404 host, as the list shows it",
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"required": true,
+			"example": 2
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The 404 host after the try: npmpro_nginx_online and npmpro_nginx_err say whether nginx accepted its config now",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"id": 4,
+								"created_on": "2026-11-17T09:30:00.000Z",
+								"modified_on": "2026-11-17T10:15:00.000Z",
+								"owner_user_id": 1,
+								"domain_names": [
+									"old.example.com"
+								],
+								"certificate_id": 5,
+								"ssl_forced": true,
+								"advanced_config": "",
+								"npmpro_nginx_online": true,
+								"npmpro_nginx_err": "",
+								"npmpro_directory": "",
+								"npmpro_tags": [],
+								"npmpro_rate_limit_enabled": false,
+								"npmpro_rate_limit_rate": 10,
+								"npmpro_rate_limit_unit": "s",
+								"npmpro_rate_limit_burst": 20,
+								"npmpro_rate_limit_excess": "nodelay",
+								"npmpro_rate_limit_delay": 0,
+								"npmpro_rate_limit_status": 429,
+								"npmpro_rate_limit_dry_run": false,
+								"npmpro_rate_limit_exclude": [],
+								"npmpro_rate_limit_private": false,
+								"npmpro_description": "Retired site",
+								"npmpro_mtls_certificate_id": 0,
+								"npmpro_mtls_verify_client_optional": false,
+								"npmpro_http3_support": false,
+								"enabled": true,
+								"hsts_enabled": false,
+								"hsts_subdomains": false,
+								"npmpro_page": "global"
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../../components/dead-host-object.json"
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "The 404 host is disabled",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"error": {
+									"code": 400,
+									"message": "The host is disabled",
+									"message_i18n": "error.host-disabled"
+								}
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../../components/error.json"
+					}
+				}
+			}
+		},
+		"403": {
+			"description": "The user may not manage 404 Hosts",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../../../components/error.json"
+					}
+				}
+			}
+		},
+		"404": {
+			"description": "The 404 host does not exist or the user may not see it",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../../../components/error.json"
+					}
+				}
+			}
+		}
+	},
+	"description": "Writes the saved config of an enabled 404 host again and reloads nginx, for a 404 host whose config failed the nginx check. No field changes. The answer is the 404 host with its new nginx state; it stays failed, with the nginx message, when nginx still refuses the config. Refused with a 400 when the 404 host is disabled.\n\nNeeds: 404 Hosts manage"
+}

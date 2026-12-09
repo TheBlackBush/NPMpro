@@ -1,0 +1,122 @@
+{
+	"operationId": "retryStream",
+	"summary": "Try the config of a stream again",
+	"tags": [
+		"streams"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "streamID",
+			"description": "ID of the stream, as the list shows it",
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"required": true,
+			"example": 2
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The stream after the try: npmpro_nginx_online and npmpro_nginx_err say whether nginx accepted its config now",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"id": 3,
+								"created_on": "2026-11-17T09:30:00.000Z",
+								"modified_on": "2026-11-17T10:15:00.000Z",
+								"owner_user_id": 1,
+								"incoming_port": "5432",
+								"forwarding_host": "10.0.0.5",
+								"forwarding_port": "5432",
+								"npmpro_servers": [],
+								"npmpro_lb_method": "round_robin",
+								"npmpro_lb_hash_key": "",
+								"npmpro_lb_weight": 1,
+								"npmpro_lb_max_fails": 1,
+								"npmpro_lb_fail_timeout": 10,
+								"npmpro_lb_backup": false,
+								"npmpro_lb_down": false,
+								"npmpro_rate_limit_enabled": false,
+								"npmpro_rate_limit_connections": 10,
+								"npmpro_rate_limit_dry_run": false,
+								"tcp_forwarding": true,
+								"udp_forwarding": false,
+								"npmpro_proxy_protocol_forwarding": 0,
+								"npmpro_proxy_tls": false,
+								"npmpro_advanced_config": "",
+								"npmpro_nginx_online": true,
+								"npmpro_nginx_err": "",
+								"npmpro_directory": "",
+								"npmpro_tags": [
+									"Production"
+								],
+								"npmpro_mtls_certificate_id": 0,
+								"npmpro_mtls_verify_client_optional": false,
+								"enabled": true,
+								"certificate_id": 0,
+								"npmpro_description": "Database"
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../../components/stream-object.json"
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "The stream is disabled",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"error": {
+									"code": 400,
+									"message": "The host is disabled",
+									"message_i18n": "error.host-disabled"
+								}
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../../components/error.json"
+					}
+				}
+			}
+		},
+		"403": {
+			"description": "The user may not manage Streams",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../../../components/error.json"
+					}
+				}
+			}
+		},
+		"404": {
+			"description": "The stream does not exist or the user may not see it",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../../../components/error.json"
+					}
+				}
+			}
+		}
+	},
+	"description": "Writes the saved config of an enabled stream again and reloads nginx, for a stream whose config failed the nginx check. No field changes. The answer is the stream with its new nginx state; it stays failed, with the nginx message, when nginx still refuses the config. Refused with a 400 when the stream is disabled.\n\nNeeds: Streams manage"
+}

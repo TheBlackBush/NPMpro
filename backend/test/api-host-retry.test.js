@@ -1,0 +1,276 @@
+import assert from "node:assert/strict";
+import { rm } from "node:fs/promises";
+import path from "node:path";
+import { after, before, it } from "node:test";
+import { startApi } from "./support/api.js";
+import { fileExists, reloads } from "./support/hosts.js";
+
+// Retry of failed hosts: a host whose config failed nginx -t gets its saved config written again, one by one and in
+// bulk, with the same permissions and visibility as the lists.
+
+let api;
+let admin;
+let counter = 0;
+let retryForwardAuthHosts;
+let effectiveEnv;
+before(async () => {
+	api = await startApi();
+	admin = await api.admin();
+	({ retryForwardAuthHosts } = await import("../internal/host-retry-all.js"));
+	({ effectiveEnv } = await import("../lib/runtime-config.js"));
+});
+after(() => api?.stop());
+
+const NGINX_BAD = "nginx: [emerg] bad";
+const MARKER = "retry_marker_broken";
+const STILL_BAD = /still bad/u;
+const MARKER_ERROR = /marker/u;
+
+const TYPES = [
+	{
+		url: "/nginx/proxy-hosts",
+		section: "proxy_hosts",
+		dir: "proxy_host",
+		body: (n) => ({
+			domain_names: [`retry${n}.example.com`],
+			forward_scheme: "http",
+			forward_host: "10.0.9.1",
+			forward_port: 80,
+		}),
+		audit: "proxy-host",
+	},
+	{
+		url: "/nginx/redirection-hosts",
+		section: "redirection_hosts",
+		dir: "redirection_host",
+		body: (n) => ({
+			domain_names: [`retry-r${n}.example.com`],
+			forward_scheme: "https",
+			forward_domain_name: "target.example.org",
+			forward_http_code: 301,
+		}),
+		audit: "redirection-host",
+	},
+	{
+		url: "/nginx/dead-hosts",
+		section: "dead_hosts",
+		dir: "dead_host",
+		body: (n) => ({ domain_names: [`retry-d${n}.example.com`] }),
+		audit: "dead-host",
+	},
+	{
+		url: "/nginx/streams",
+		section: "streams",
+		dir: "stream",
+		body: (n) => ({
+			incoming_port: String(19800 + n),
+			forwarding_host: "10.0.9.2",
+			forwarding_port: "22",
+			tcp_forwarding: true,
+		}),
+		audit: "stream",
+	},
+];
+
+const conf = (type, id) => `data/nginx/${type.dir}/${id}.conf`;
+
+/** A host whose first reload fails: it is saved with its config kept as .err and npmpro_nginx_online false */
+const createBroken = async (type, session = admin, extra = {}) => {
+	counter += 1;
+	api.outside.control.failNext = NGINX_BAD;
+	const made = await session.post(type.url, { ...type.body(counter), ...extra });
+	if (made.status !== 201 || made.body.npmpro_nginx_online !== false) {
+		throw new Error(`the host was not saved as failed: ${made.status} ${made.text}`);
+	}
+	return made.body;
+};
+
+const auditRows = (id, objectType) =>
+	api.db("audit_log").where({ object_id: id, action: "retried", object_type: objectType });
+
+const typeTests = (type) => {
+	it(`${type.section}: retry writes the config again, one reload, one audit row`, async () => {
+		const host = await createBroken(type);
+		assert.ok(await fileExists(api, `${conf(type, host.id)}.err`));
+		const reloadsBefore = reloads(api);
+		const answer = await admin.post(`${type.url}/${host.id}/retry`);
+		assert.equal(answer.status, 200, answer.text);
+		assert.equal(answer.body.npmpro_nginx_online, true);
+		assert.equal(answer.body.npmpro_nginx_err, "");
+		assert.ok(await fileExists(api, conf(type, host.id)));
+		assert.equal(await fileExists(api, `${conf(type, host.id)}.err`), false);
+		assert.equal(reloads(api), reloadsBefore + 1);
+		assert.equal((await auditRows(host.id, type.audit)).length, 1);
+	});
+
+	it(`${type.section}: a host nginx still refuses stays failed with the nginx text`, async () => {
+		const host = await createBroken(type);
+		await api.outside.failCommand("nginx", "nginx: [emerg] still bad");
+		try {
+			const answer = await admin.post(`${type.url}/${host.id}/retry`);
+			assert.equal(answer.status, 200, answer.text);
+			assert.equal(answer.body.npmpro_nginx_online, false);
+			assert.match(answer.body.npmpro_nginx_err, STILL_BAD);
+		} finally {
+			await api.outside.passCommand("nginx");
+		}
+		assert.ok(await fileExists(api, `${conf(type, host.id)}.err`));
+	});
+
+	it(`${type.section}: a disabled host is refused with a 400`, async () => {
+		const host = await createBroken(type);
+		assert.equal((await admin.post(`${type.url}/${host.id}/disable`)).status, 200);
+		const answer = await admin.post(`${type.url}/${host.id}/retry`);
+		assert.equal(answer.status, 400, answer.text);
+		assert.equal(answer.body.error.message, "The host is disabled");
+		assert.equal(answer.body.error.message_i18n, "error.host-disabled");
+	});
+};
+for (const type of TYPES) typeTests(type);
+
+it("retry follows the manage permission and the visibility of the user", async () => {
+	const type = TYPES[0];
+	const own = await api.limited({
+		proxy_hosts: "manage",
+		access_lists: "view",
+		certificates: "view",
+		visibility: "user",
+	});
+	const viewer = await api.limited({
+		proxy_hosts: "view",
+		access_lists: "view",
+		certificates: "view",
+		visibility: "all",
+	});
+	const foreign = await createBroken(type);
+	const mine = await createBroken(type, own);
+	assert.equal((await own.post(`${type.url}/${foreign.id}/retry`)).status, 404);
+	const done = await own.post(`${type.url}/${mine.id}/retry`);
+	assert.equal(done.status, 200, done.text);
+	assert.equal(done.body.npmpro_nginx_online, true);
+	assert.equal((await viewer.post(`${type.url}/${foreign.id}/retry`)).status, 403);
+});
+
+it("bulk retry splits fixed and failed, with one reload", async () => {
+	const type = TYPES[0];
+	// nothing else may wait for a retry in this test
+	await admin.post("/nginx/retry-failed", {});
+	const a = await createBroken(type);
+	const b = await createBroken(type);
+	await api.outside.hookCommand(
+		"nginx",
+		`#!/bin/sh\nif grep -rl --include='*.conf' ${MARKER} "${path.join(api.root, "data/nginx")}" >/dev/null 2>&1; then echo "nginx: [emerg] marker" >&2; exit 1; fi\n`,
+	);
+	try {
+		const c = await createBroken(type, admin, { advanced_config: `# ${MARKER}` });
+		const reloadsBefore = reloads(api);
+		const answer = await admin.post("/nginx/retry-failed", {});
+		assert.equal(answer.status, 200, answer.text);
+		assert.deepEqual(answer.body.fixed, [
+			{ type: "proxy_hosts", id: a.id },
+			{ type: "proxy_hosts", id: b.id },
+		]);
+		assert.equal(answer.body.failed.length, 1);
+		assert.equal(answer.body.failed[0].type, "proxy_hosts");
+		assert.equal(answer.body.failed[0].id, c.id);
+		assert.match(answer.body.failed[0].error, MARKER_ERROR);
+		assert.equal(reloads(api), reloadsBefore + 1);
+		assert.equal((await auditRows(a.id, type.audit)).length, 1);
+		assert.equal((await auditRows(c.id, type.audit)).length, 1);
+	} finally {
+		await rm(path.join(api.root, "fake/nginx.hook"), { force: true });
+	}
+	await admin.post("/nginx/retry-failed", {});
+});
+
+it("bulk retry with types touches only those types", async () => {
+	const proxy = await createBroken(TYPES[0]);
+	const stream = await createBroken(TYPES[3]);
+	const answer = await admin.post("/nginx/retry-failed", { types: ["streams"] });
+	assert.equal(answer.status, 200, answer.text);
+	assert.deepEqual(answer.body.fixed, [{ type: "streams", id: stream.id }]);
+	assert.equal((await api.db("proxy_host").where({ id: proxy.id }).first()).npmpro_nginx_online, 0);
+	assert.equal((await admin.post("/nginx/retry-failed", { types: [] })).status, 400);
+	assert.equal((await admin.post("/nginx/retry-failed", { types: ["streams", "streams"] })).status, 400);
+	await admin.post("/nginx/retry-failed", {});
+});
+
+it("bulk retry is refused without manage and never reaches another owner's host", async () => {
+	const none = await api.limited({
+		proxy_hosts: "view",
+		access_lists: "view",
+		certificates: "view",
+		visibility: "all",
+	});
+	assert.equal((await none.post("/nginx/retry-failed", {})).status, 403);
+	const own = await api.limited({
+		proxy_hosts: "manage",
+		access_lists: "view",
+		certificates: "view",
+		visibility: "user",
+	});
+	const foreign = await createBroken(TYPES[0]);
+	const mine = await createBroken(TYPES[0], own);
+	const answer = await own.post("/nginx/retry-failed", {});
+	assert.equal(answer.status, 200, answer.text);
+	assert.deepEqual(answer.body.fixed, [{ type: "proxy_hosts", id: mine.id }]);
+	assert.deepEqual(answer.body.failed, []);
+	assert.equal((await api.db("proxy_host").where({ id: foreign.id }).first()).npmpro_nginx_online, 0);
+	// a limited user with manage of only some types gets the types it may manage
+	const streamsOnly = await api.limited({
+		streams: "manage",
+		access_lists: "view",
+		certificates: "view",
+		visibility: "all",
+	});
+	assert.equal((await streamsOnly.post("/nginx/retry-failed", { types: ["proxy_hosts"] })).status, 403);
+	await admin.post("/nginx/retry-failed", {});
+});
+
+it("bulk retry leaves online hosts and disabled hosts alone", async () => {
+	const type = TYPES[2];
+	counter += 1;
+	const online = await admin.post(type.url, type.body(counter));
+	assert.equal(online.body.npmpro_nginx_online, true);
+	const off = await createBroken(type);
+	assert.equal((await admin.post(`${type.url}/${off.id}/disable`)).status, 200);
+	await api.db("dead_host").where({ id: off.id }).update({ npmpro_nginx_online: 0 });
+	const reloadsBefore = reloads(api);
+	const answer = await admin.post("/nginx/retry-failed", { types: ["dead_hosts"] });
+	assert.equal(answer.status, 200, answer.text);
+	assert.deepEqual(answer.body, { fixed: [], failed: [] });
+	assert.equal(reloads(api), reloadsBefore);
+});
+
+it("retryForwardAuthHosts retries the failed hosts that follow a default upstream, and never throws", async () => {
+	const type = TYPES[0];
+	const withAuth = await createBroken(type, admin, { npmpro_auth_request: "tinyauth" });
+	const plain = await createBroken(type);
+	const own = await createBroken(type, admin, {
+		npmpro_auth_request: "tinyauth",
+		npmpro_auth_request_upstream: "http://own.lan:1",
+	});
+	const access = { level: () => "manage", visibility: "all", token: { getUserId: () => 1 } };
+	// no default upstream yet: nothing is retried
+	assert.deepEqual(await retryForwardAuthHosts(access), { fixed: 0, failed: 0 });
+	process.env.AUTH_REQUEST_TINYAUTH_UPSTREAM = "http://tinyauth.lan:3000";
+	try {
+		assert.equal(effectiveEnv().AUTH_REQUEST_TINYAUTH_UPSTREAM, "http://tinyauth.lan:3000");
+		assert.deepEqual(await retryForwardAuthHosts(access), { fixed: 1, failed: 0 });
+	} finally {
+		delete process.env.AUTH_REQUEST_TINYAUTH_UPSTREAM;
+	}
+	const online = async (id) => Boolean((await api.db("proxy_host").where({ id }).first()).npmpro_nginx_online);
+	assert.equal(await online(withAuth.id), true);
+	assert.equal(await online(plain.id), false);
+	assert.equal(await online(own.id), false);
+	// a broken access object makes the call fail inside: it answers instead of throwing
+	process.env.AUTH_REQUEST_TINYAUTH_UPSTREAM = "http://tinyauth.lan:3000";
+	try {
+		const result = await retryForwardAuthHosts({ visibility: "all" });
+		assert.equal(result.fixed, 0);
+	} finally {
+		delete process.env.AUTH_REQUEST_TINYAUTH_UPSTREAM;
+	}
+	await admin.post("/nginx/retry-failed", {});
+});
