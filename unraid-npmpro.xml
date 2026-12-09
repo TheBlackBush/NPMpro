@@ -15,7 +15,7 @@ The web UI is https on port 81. HTTP and HTTPS are mapped to the ports 8080 and 
 
 For the real ports 80 and 443 and client IPs without NAT, set Network Type to br0 (or another custom network) with its own IP: the port mappings then do not apply.
 
-Advanced: COOKIE_SECRET keeps users signed in across restarts. A secret can also come from a file in the secrets folder (set the value or its _FILE variable, never both). Installation guide: https://github.com/TheBlackBush/NPMpro/wiki/Installation-on-Unraid</Overview>
+Advanced: COOKIE_SECRET signs the session cookie; without it NPMpro keeps its own in the appdata folder. A secret can also come from a file in the secrets folder (set the value or its _FILE variable, never both). Installation guide: https://github.com/TheBlackBush/NPMpro/wiki/Installation-on-Unraid</Overview>
   <Category>Network:Proxy</Category>
   <WebUI>https://[IP]:[PORT:81]</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/TheBlackBush/NPMpro/main/unraid-npmpro.xml</TemplateURL>
@@ -28,7 +28,7 @@ Advanced: COOKIE_SECRET keeps users signed in across restarts. A secret can also
   <Config Name="Appdata" Target="/data" Default="/mnt/user/appdata/npmpro" Mode="rw" Description="All NPMpro data: database, certificates, configs and logs." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/npmpro</Config>
   <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User id NPMpro runs as (99 is nobody on Unraid). Set PUID and PGID together." Type="Variable" Display="always" Required="false" Mask="false">99</Config>
   <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group id NPMpro runs as (100 is users on Unraid). Set PUID and PGID together." Type="Variable" Display="always" Required="false" Mask="false">100</Config>
-  <Config Name="COOKIE_SECRET" Target="COOKIE_SECRET" Default="" Mode="" Description="Signs the session cookie: a long random value (openssl rand -hex 32). Empty: a new one at every start, which signs everyone out. Set this or COOKIE_SECRET_FILE, not both." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+  <Config Name="COOKIE_SECRET" Target="COOKIE_SECRET" Default="" Mode="" Description="Signs the session cookie: a long random value (openssl rand -hex 32). Empty: NPMpro makes one on the first start and keeps it in /data/npmpro/cookie-secret. Set this or COOKIE_SECRET_FILE, not both." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
   <Config Name="COOKIE_SECRET_FILE" Target="COOKIE_SECRET_FILE" Default="" Mode="" Description="COOKIE_SECRET from a file instead, such as /run/secrets/cookie_secret (in the secrets folder below)." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
   <Config Name="SECRET_KEY" Target="SECRET_KEY" Default="" Mode="" Description="The instance key that encrypts saved secrets: standard base64 of 32 bytes (openssl rand -base64 32). Empty: the key file in the appdata folder. Set this or SECRET_KEY_FILE, not both." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
   <Config Name="SECRET_KEY_FILE" Target="SECRET_KEY_FILE" Default="" Mode="" Description="SECRET_KEY from a file instead, such as /run/secrets/secret_key (in the secrets folder below)." Type="Variable" Display="advanced" Required="false" Mask="false"></Config>

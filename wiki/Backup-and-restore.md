@@ -24,7 +24,7 @@ A backup from an older version that holds `crowdsec.conf` restores into the Crow
 
 The page files under `/data/public/pages/` are written again from the database after a restore. A hand-edited `ban.html` or `captcha.html` in an older backup becomes the custom ban or captcha page on a full restore of the CrowdSec files; a merge restore does not import it (nor the page settings of an older backup's `crowdsec.conf`). See [Landing pages](Landing-pages).
 
-A backup never holds traffic statistics (they are not backed up at all), logs, the audit log, sessions, the GeoIP database files (NPMpro downloads them again), the database file `npmpro/database.sqlite` itself, the key files `npmpro/keys-ec.json` and `npmpro/secret.key` (and the retired keys in `npmpro/retired-keys`), or other backups (`/data/backups`). Host configs and access list password files are not in it either: NPMpro writes them again after a restore.
+A backup never holds traffic statistics (they are not backed up at all), logs, the audit log, sessions, the GeoIP database files (NPMpro downloads them again), the database file `npmpro/database.sqlite` itself, the key files `npmpro/keys-ec.json` and `npmpro/secret.key` (and the retired keys in `npmpro/retired-keys`), the cookie secret `npmpro/cookie-secret`, or other backups (`/data/backups`). Host configs and access list password files are not in it either: NPMpro writes them again after a restore.
 
 ## Creating a backup
 

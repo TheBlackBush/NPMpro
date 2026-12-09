@@ -811,7 +811,7 @@
 	"empty-subtitle": "Waarom maak je er geen aan?",
 	"enabled": "Ingeschakeld",
 	"environment.certificates-account.NODE_TLS_REJECT_UNAUTHORIZED": "Zet op 0 om NPMpro de controle van TLS-certificaten bij zijn eigen uitgaande verbindingen te laten overslaan. Niet aanbevolen.",
-	"environment.database.COOKIE_SECRET": "Ondertekent de sessiecookie. Zonder wordt bij elke start een nieuwe gemaakt, waardoor iedereen wordt uitgelogd.",
+	"environment.database.COOKIE_SECRET": "Ondertekent de sessiecookie. Zonder maakt NPMpro er bij de eerste start een en bewaart die in /data/npmpro/cookie-secret.",
 	"environment.database.DB_MYSQL_HOST": "Host van een externe MySQL- of MariaDB-database. Wordt alleen gebruikt als host, gebruiker en naam allemaal zijn ingesteld, en gaat voor op PostgreSQL.",
 	"environment.database.DB_MYSQL_NAME": "Naam van de MySQL- of MariaDB-database. Nodig samen met de host en gebruiker.",
 	"environment.database.DB_MYSQL_PASSWORD": "Wachtwoord van de MySQL- of MariaDB-database.",

@@ -811,7 +811,7 @@
 	"empty-subtitle": "하나 만들어 보는 건 어떨까요?",
 	"enabled": "활성화",
 	"environment.certificates-account.NODE_TLS_REJECT_UNAUTHORIZED": "0으로 설정하면 NPMpro 자체의 외부 연결에서 TLS 인증서 검증을 건너뜁니다. 권장하지 않습니다.",
-	"environment.database.COOKIE_SECRET": "세션 쿠키에 서명합니다. 없으면 시작할 때마다 새 쿠키가 만들어져 모든 사용자가 로그아웃됩니다.",
+	"environment.database.COOKIE_SECRET": "세션 쿠키에 서명합니다. 없으면 NPMpro가 처음 시작할 때 하나를 만들어 /data/npmpro/cookie-secret에 보관합니다.",
 	"environment.database.DB_MYSQL_HOST": "외부 MySQL 또는 MariaDB 데이터베이스의 호스트입니다. 호스트, 사용자, 이름이 모두 설정된 경우에만 사용되며 PostgreSQL보다 우선합니다.",
 	"environment.database.DB_MYSQL_NAME": "MySQL 또는 MariaDB 데이터베이스의 이름입니다. 호스트 및 사용자와 함께 필요합니다.",
 	"environment.database.DB_MYSQL_PASSWORD": "MySQL 또는 MariaDB 데이터베이스의 비밀번호입니다.",
