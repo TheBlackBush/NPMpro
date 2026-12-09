@@ -1232,10 +1232,9 @@ async function mergeCredentials({ admin }) {
 		await dialog.locator("#mergeInto").click();
 		await page.getByRole("option", { name: MERGE_A, exact: true }).click();
 		await dialog
-			.getByText(
-				`Moves 0 certificates, 0 DDNS records and 0 domains to ${MERGE_A}. A domain name that ${MERGE_A} already holds is dropped. ${MERGE_B} is deleted.`,
-				{ exact: true },
-			)
+			.getByText(`Moves 0 certificates, 0 DDNS records and 0 domains to ${MERGE_A}. ${MERGE_B} is deleted.`, {
+				exact: true,
+			})
 			.waitFor();
 		if ((await dialog.getByText("hold different values", { exact: false }).count()) > 0)
 			throw new Error("the values-differ warning shows for credentials with the same key");
