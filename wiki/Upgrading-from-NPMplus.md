@@ -14,6 +14,7 @@ NPMpro can take over an existing NPMplus data volume. Paths like `/data/...` are
 - If a check fails, the container stops starting and waits, showing the reason in the logs, and `/data/npmplus` stays unchanged.
 - If both `/data/npmplus` and `/data/npmpro` exist, NPMpro keeps `/data/npmpro`, unless `/data/npmplus/database.sqlite` is newer: then it changes nothing, waits, and asks you to move the folder you do not want out of `/data`.
 - The database is then migrated: tables and columns named `npmplus_*` become `npmpro_*`. NPMplus images cannot use the migrated database.
+- Certificates that used the same DNS key, written in different ways, become one credential.
 - All host configs are regenerated once.
 - **Avatars:** uploaded avatars and cached Gravatar images move to `/data/public` at the first start; the backup folder keeps the originals.
 
