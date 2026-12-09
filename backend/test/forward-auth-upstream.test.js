@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { after, before, it } from "node:test";
+import { after, before, it, mock } from "node:test";
 import { startApi } from "./support/api.js";
-import { fileExists } from "./support/hosts.js";
+import { fileExists, reloads } from "./support/hosts.js";
 
 // A forward-auth provider without an upstream (none of its own, no default) is refused on save and enable, a stored
 // host in that state is marked offline before rendering, and the template never renders a block without a host.
@@ -36,6 +36,7 @@ const AUTH_LAN_SERVER = /server auth\.lan:9091 resolve;/u;
 const CU_AUTH_PASS = /proxy_pass http:\/\/cu_auth\//u;
 const EMPTY_SERVER = /server\s+resolve;/u;
 const EMPTY_UPSTREAM = /upstream auth_request_authelia_/u;
+const MISSING_LINE = /that were missing/u;
 
 const body = (extra = {}) => {
 	counter += 1;
@@ -265,4 +266,41 @@ it("renders the generated config of a host with a cu_ upstream and none for an e
 	const empty = await storeWithout();
 	await internalNginx.configureNow(proxyHostModel, "proxy_host", await loadHost(empty.id));
 	assert.equal(await fileExists(api, `data/nginx/proxy_host/${empty.id}.conf`), false);
+});
+
+// last: the full regeneration renders every host of this file
+it("a host marked for a missing upstream is not regenerated again on the next starts", async () => {
+	const { default: setup } = await import("../setup.js");
+	const host = await storeWithout();
+	assert.ok(await fileExists(api, `data/nginx/proxy_host/${host.id}.conf`));
+	const start = async (env = {}) => {
+		Object.assign(process.env, env);
+		const logged = mock.method(console, "log", () => {});
+		try {
+			await setup();
+		} finally {
+			logged.mock.restore();
+			for (const name of Object.keys(env)) delete process.env[name];
+		}
+		return logged.mock.calls.map((call) => call.arguments.join(" "));
+	};
+	// a start with a changed template version: the host is marked and its config (renamed .err) is a leftover
+	await start({ REGENERATE_ALL: "true", ENV_SHA512SUM: "changed" });
+	assert.equal(await fileExists(api, `data/nginx/proxy_host/${host.id}.conf`), false);
+	for (const round of [1, 2]) {
+		// a row stored online (an upstream that went away without a full regeneration) is marked again, still no reload
+		if (round === 2) await api.db("proxy_host").where({ id: host.id }).update({ npmpro_nginx_online: 1 });
+		const reloadsBefore = reloads(api);
+		const lines = await start();
+		assert.deepEqual(
+			lines.filter((line) => MISSING_LINE.test(line)),
+			[],
+			`start ${round} regenerated a config`,
+		);
+		assert.equal(reloads(api), reloadsBefore, `start ${round} reloaded nginx`);
+		assert.equal(await fileExists(api, `data/nginx/proxy_host/${host.id}.conf`), false);
+		const row = await api.db("proxy_host").where({ id: host.id }).first();
+		assert.equal(row.npmpro_nginx_online, 0);
+		assert.equal(row.npmpro_nginx_err, MARK);
+	}
 });
