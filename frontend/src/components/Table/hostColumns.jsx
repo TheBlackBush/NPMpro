@@ -21,7 +21,18 @@ import { appColumnHelper as columnHelper } from "./useAppTable";
 export const tlsSummary = (row) => intl.formatMessage({ id: row.certificate ? "column.ssl" : "no-tls" });
 
 // The Edit (View for a user who may only view) button, then the menu: Clone, Enable or Disable, Retry config (a failed config), Delete
-function HostRowActions({ host, permission, object, name, onClone, onDelete, onDisableToggle, onEdit, onRetry }) {
+function HostRowActions({
+	host,
+	permission,
+	object,
+	name,
+	onClone,
+	onDelete,
+	onDisableToggle,
+	onEdit,
+	onRetry,
+	retryBusy,
+}) {
 	const canManage = useCanManage(permission);
 	return (
 		<RowActions
@@ -58,6 +69,7 @@ function HostRowActions({ host, permission, object, name, onClone, onDelete, onD
 					label: <T id="action.retry-config" />,
 					icon: RotateCw,
 					onSelect: () => onRetry?.(host.id),
+					disabled: retryBusy,
 					hidden: !canManage || !canRetry(host),
 				},
 				{
@@ -148,6 +160,7 @@ export const statusColumn = () =>
 				const value = info.row.original;
 				return (
 					<StatusFormatter
+						retryBusy={info.table.options.meta?.actions?.retryBusy}
 						enabled={value.enabled}
 						nginxOnline={value.npmproNginxOnline}
 						nginxErr={value.npmproNginxErr}

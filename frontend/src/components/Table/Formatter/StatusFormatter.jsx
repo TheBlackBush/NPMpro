@@ -4,7 +4,7 @@ import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } 
 import { T } from "src/locale";
 
 // onRetry: writes the config again (only given when the user may manage the host)
-export function StatusFormatter({ enabled, nginxOnline, nginxErr, onRetry }) {
+export function StatusFormatter({ enabled, nginxOnline, nginxErr, onRetry, retryBusy }) {
 	if (enabled && !nginxOnline) {
 		return (
 			<Popover>
@@ -27,7 +27,9 @@ export function StatusFormatter({ enabled, nginxOnline, nginxErr, onRetry }) {
 					<pre className="m-0 font-mono text-xs break-words whitespace-pre-wrap">
 						{nginxErr || <T id="status.config-error.unknown" />}
 					</pre>
-					{onRetry ? <HostRetryButton onRetry={onRetry} className="mt-3 self-start" /> : null}
+					{onRetry ? (
+						<HostRetryButton onRetry={onRetry} disabled={retryBusy} className="mt-3 self-start" />
+					) : null}
 				</PopoverContent>
 			</Popover>
 		);

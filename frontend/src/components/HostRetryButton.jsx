@@ -13,7 +13,7 @@ import { T } from "src/locale";
  * @param {string} [props.size]  the app Button size, sm by default
  * @param {string} [props.className]
  */
-export function HostRetryButton({ onRetry, children, size = "sm", className, ...rest }) {
+export function HostRetryButton({ onRetry, children, size = "sm", className, disabled, ...rest }) {
 	const [busy, setBusy] = useState(false);
 	const run = async () => {
 		setBusy(true);
@@ -24,7 +24,7 @@ export function HostRetryButton({ onRetry, children, size = "sm", className, ...
 		}
 	};
 	return (
-		<Button {...rest} size={size} className={className} isLoading={busy} onClick={run}>
+		<Button {...rest} size={size} className={className} isLoading={busy} disabled={disabled} onClick={run}>
 			<RotateCw data-icon="inline-start" aria-hidden="true" />
 			{children ?? <T id="action.retry" />}
 		</Button>
