@@ -1102,7 +1102,7 @@ if ! echo "$AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES" | grep -q "^true$\|^false$"; 
     sleep inf
 fi
 
-# the same rule as the backend (UPSTREAM in lib/runtime-rules.js): no whitespace and no nginx syntax characters
+# the same rule as the backend (UPSTREAM in lib/runtime-rule-table.js): no whitespace and no nginx syntax characters
 AUTH_REQUEST_UPSTREAM_REGEX='^https\?://\(\([^/:;{}#"$\[:space:]'"'"']\+\|\[[a-fA-F0-9:]\+\]\):[0-9]\+\|cu_[^/:;{}#"$\[:space:]'"'"']\+\)$'
 for name in ANUBIS TINYAUTH OAUTH2PROXY VOIDAUTH AUTHELIA AUTHENTIK; do
     eval "value=\${AUTH_REQUEST_${name}_UPSTREAM:-}"
