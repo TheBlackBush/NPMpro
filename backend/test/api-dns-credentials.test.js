@@ -356,6 +356,97 @@ it("reports a credential that cannot be decrypted without failing the list", asy
 	assert.equal(list.body.find((row) => row.id === created.id).decrypt_error, true);
 });
 
+const sameKeyOf = async (session, id) => (await session.get(BASE)).body.find((row) => row.id === id).same_key_as;
+
+it("names the credential that holds the same key, whatever the spelling, and nothing for another key", async () => {
+	const key = "same-key-VALUE-1234567890";
+	const first = await create({
+		name: name(),
+		provider: "acmedns",
+		ini: `dns_acmedns_api_url = https://a.example.com\ndns_acmedns_secret = ${key}`,
+	});
+	const second = await create({
+		name: name(),
+		provider: "acmedns",
+		ini: `# note\ndns_acmedns_secret = "${key}" # kept\ndns_acmedns_api_url = 'https://a.example.com'`,
+	});
+	const third = await create({
+		name: name(),
+		provider: "acmedns",
+		ini: "dns_acmedns_api_url = https://a.example.com\ndns_acmedns_secret = other-key",
+	});
+	const list = await admin.get(BASE);
+	assert.equal(list.status, 200, list.text);
+	assert.equal(list.text.includes(key), false);
+	assert.equal(list.text.includes("other-key"), false);
+	const rows = new Map(list.body.map((row) => [row.id, row]));
+	assert.equal(rows.get(first.id).same_key_as, second.id);
+	assert.equal(rows.get(second.id).same_key_as, first.id);
+	assert.equal(rows.get(third.id).same_key_as, null);
+	const search = await admin.get(`${BASE}?query=${encodeURIComponent(second.name)}`);
+	assert.deepEqual(
+		search.body.map((row) => [row.id, row.same_key_as]),
+		[[second.id, first.id]],
+	);
+});
+
+it("gives each credential of a group the lowest other id, and the same key of another provider does not count", async () => {
+	const fields = [{ key: "dns_cloudflare_api_token", value: "group-token-1234567890" }];
+	const a = await create({ ...cloudflare(fields) });
+	const b = await create({ ...cloudflare(fields) });
+	const c = await create({ ...cloudflare(fields) });
+	const other = await create({
+		name: name(),
+		provider: "acmedns",
+		ini: "dns_cloudflare_api_token = group-token-1234567890",
+	});
+	assert.equal(await sameKeyOf(admin, a.id), b.id);
+	assert.equal(await sameKeyOf(admin, b.id), a.id);
+	assert.equal(await sameKeyOf(admin, c.id), a.id);
+	assert.equal(await sameKeyOf(admin, other.id), null);
+});
+
+it("does not name another owner's credential or one that cannot be decrypted", async () => {
+	const fields = [{ key: "dns_cloudflare_api_token", value: "owner-token-1234567890" }];
+	const own = await api.limited({ visibility: "user", certificates: "manage" });
+	const mine = await create(cloudflare(fields), own);
+	const theirs = await create(cloudflare(fields));
+	assert.equal(await sameKeyOf(own, mine.id), null);
+	assert.equal(await sameKeyOf(admin, theirs.id), null);
+	const twin = await create(cloudflare(fields));
+	assert.equal(await sameKeyOf(admin, theirs.id), twin.id);
+	await api.db("npmpro_dns_credential").where({ id: twin.id }).update({ values: "v1:AAAA:BBBB:CCCC" });
+	const list = await admin.get(BASE);
+	assert.equal(list.status, 200, list.text);
+	assert.equal(list.body.find((row) => row.id === twin.id).same_key_as, null);
+	assert.equal(list.body.find((row) => row.id === theirs.id).same_key_as, null);
+});
+
+it("counts the DDNS records of each credential on the list", async () => {
+	const used = await create();
+	const idle = await create();
+	for (const host of ["one", "two"]) {
+		await api.db("npmpro_ddns_record").insert({
+			owner_user_id: 1,
+			dns_credential_id: used.id,
+			provider: "cloudflare",
+			name: `${host}.count.example.com`,
+			zone: "example.com",
+			kind: "address",
+			ip_version: "ipv4",
+			enabled: true,
+			state: "pending",
+			failures: 0,
+			created_on: "2026-11-25 10:00:00",
+			modified_on: "2026-11-25 10:00:00",
+		});
+	}
+	const rows = new Map((await admin.get(BASE)).body.map((row) => [row.id, row]));
+	assert.equal(rows.get(used.id).ddns_record_count, 2);
+	assert.equal(rows.get(idle.id).ddns_record_count, 0);
+	await api.db("npmpro_ddns_record").where({ dns_credential_id: used.id }).del();
+});
+
 it("answers 401 without a session on every DNS credential route", async () => {
 	const none = api.client();
 	for (const [method, url, body] of [

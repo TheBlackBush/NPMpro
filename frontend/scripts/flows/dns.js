@@ -1205,10 +1205,57 @@ async function dnsCheck(env) {
 	await checkCaa(env);
 }
 
+const MERGE_A = "flow-merge-a";
+const MERGE_B = "flow-merge-b";
+
+// two credentials with the same Cloudflare token spelled differently: the same-key hint, the merge window and its
+// summary, Merge and the one row left
+async function mergeCredentials({ admin }) {
+	const { page, api } = admin;
+	try {
+		await api("POST", "/nginx/dns-credentials", {
+			name: MERGE_A,
+			provider: "cloudflare",
+			ini: "dns_cloudflare_api_token=flow-merge-token",
+		});
+		await api("POST", "/nginx/dns-credentials", {
+			name: MERGE_B,
+			provider: "cloudflare",
+			ini: '# the same token, quoted\n  dns_cloudflare_api_token = "flow-merge-token"\n',
+		});
+		await page.goto("/certificates/dns-credentials");
+		await rowShows(page, MERGE_A, `Holds the same key as ${MERGE_B}`);
+		await rowShows(page, MERGE_B, `Holds the same key as ${MERGE_A}`);
+
+		await rowAction(page, MERGE_B, "Merge into...");
+		const dialog = page.getByRole("dialog");
+		await dialog.locator("#mergeInto").click();
+		await page.getByRole("option", { name: MERGE_A, exact: true }).click();
+		await dialog
+			.getByText(`Moves 0 certificates, 0 DDNS records and 0 domains to ${MERGE_A}. ${MERGE_B} is deleted.`, {
+				exact: true,
+			})
+			.waitFor();
+		if ((await dialog.getByText("hold different values", { exact: false }).count()) > 0)
+			throw new Error("the values-differ warning shows for credentials with the same key");
+		await withToast(page, "DNS credential merged", () =>
+			dialog.getByRole("button", { name: "Merge", exact: true }).click(),
+		);
+		await windowClosed(page);
+		await rowGone(page, MERGE_B);
+		await rowShows(page, MERGE_A, MERGE_A);
+		if ((await page.locator("tbody tr").filter({ hasText: "Holds the same key" }).count()) > 0)
+			throw new Error("the same-key hint is still shown after the merge");
+	} finally {
+		await cleanUp(api);
+	}
+}
+
 export const dnsFlows = [
 	{ name: "dns domains", run: dnsDomains },
 	{ name: "domain picker", run: domainPicker },
 	{ name: "dns challenge suggestion", run: dnsChallengeSuggestion },
 	{ name: "fetch domains", run: fetchDomains },
 	{ name: "dns check", run: dnsCheck },
+	{ name: "dns credential merge", run: mergeCredentials },
 ];

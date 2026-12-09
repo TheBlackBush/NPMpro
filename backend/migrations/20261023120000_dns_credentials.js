@@ -4,6 +4,32 @@ import { migrate as logger } from "../logger.js";
 
 const migrateName = "dns_credentials";
 
+// frozen copy of the parsing rules of lib/dns-credential-values.js at the time of this migration (do not import lib/)
+const unquoteValue = (raw) => {
+	const text = raw.trim();
+	for (const quote of ['"""', '"', "'"]) {
+		if (!text.startsWith(quote)) continue;
+		const end = text.indexOf(quote, quote.length);
+		if (end !== -1) return text.slice(quote.length, end);
+	}
+	const hash = text.indexOf("#");
+	return (hash === -1 ? text : text.slice(0, hash)).trim();
+};
+const lineBreakPattern = /\r?\n/u;
+const keyPairs = (raw) => {
+	const fields = {};
+	for (const line of String(raw ?? "").split(lineBreakPattern)) {
+		const text = line.trim();
+		if (text === "" || text.startsWith("#") || text.startsWith(";")) continue;
+		const at = text.indexOf("=");
+		if (at < 1) continue;
+		fields[text.slice(0, at).trim()] = unquoteValue(text.slice(at + 1));
+	}
+	return Object.keys(fields)
+		.sort((a, b) => Number(a > b) - Number(a < b))
+		.map((key) => `${key}=${fields[key]}`);
+};
+
 /**
  * Migrate
  *
@@ -52,10 +78,12 @@ const up = async (knex, { encrypt = defaultSecretBox.encrypt } = {}) => {
 		);
 
 		for (const cert of certificates) {
+			// one key written in different ways (spacing, quotes, comments, key order) is one credential
+			const pairs = keyPairs(cert.npmplus_dns_provider_credentials);
 			const groupKey = JSON.stringify([
 				cert.owner_user_id,
 				cert.npmplus_dns_provider,
-				cert.npmplus_dns_provider_credentials,
+				pairs.length > 0 ? pairs : cert.npmplus_dns_provider_credentials,
 			]);
 			if (!groups.has(groupKey)) {
 				const baseName = dnsPlugins[cert.npmplus_dns_provider]?.name ?? cert.npmplus_dns_provider;

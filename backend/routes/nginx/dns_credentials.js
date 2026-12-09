@@ -1,6 +1,7 @@
 import express from "express";
 import internalDnsChallenges from "../../internal/dns-challenges.js";
 import internalDnsCredential from "../../internal/dns-credential.js";
+import { mergeCredential } from "../../internal/dns-credential-merge.js";
 import internalDnsProviderDomains from "../../internal/dns-provider-domains.js";
 import jwtdecode from "../../lib/express/jwt-decode.js";
 import pathId from "../../lib/express/path-id.js";
@@ -123,6 +124,25 @@ router
 		res.status(200).send(
 			await internalDnsCredential.test(res.locals.access, {
 				id: Number.parseInt(req.params.credential_id, 10),
+			}),
+		);
+	});
+
+/**
+ * /api/nginx/dns-credentials/123/merge
+ */
+router
+	.route("/:credential_id/merge")
+	.all(jwtdecode())
+	.post(async (req, res) => {
+		const payload = apiValidator(
+			getValidationSchema("/nginx/dns-credentials/{credentialID}/merge", "post"),
+			req.body,
+		);
+		res.status(200).send(
+			await mergeCredential(res.locals.access, {
+				id: Number.parseInt(req.params.credential_id, 10),
+				into: payload.into,
 			}),
 		);
 	});

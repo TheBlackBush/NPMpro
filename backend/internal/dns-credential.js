@@ -3,7 +3,14 @@ import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
 import { assertProviderForNew } from "../lib/certbot.js";
 import { zoneLister } from "../lib/ddns/providers/index.js";
 import { testCredential } from "../lib/dns-check/credential-test.js";
-import { buildValues, credentialFields, publicView, secretValuesOf, toIni } from "../lib/dns-credential-values.js";
+import {
+	buildValues,
+	credentialFields,
+	credentialKey,
+	publicView,
+	secretValuesOf,
+	toIni,
+} from "../lib/dns-credential-values.js";
 import { normalizeDomainName } from "../lib/dns-domain-name.js";
 import errs from "../lib/error.js";
 import { rooted } from "../lib/paths.js";
@@ -43,6 +50,26 @@ const domainMeta = ({ added, removed }) => ({
 	...(removed.length > 0 ? { domains_removed: removed } : {}),
 });
 
+// id -> the lowest id of another row with the same owner, provider and key (absent when none or undecryptable)
+const sameKeyIds = (rows) => {
+	const groups = new Map();
+	for (const row of rows) {
+		const values = decryptOrNull(row);
+		const key = values === null ? null : credentialKey(values);
+		if (key === null) continue;
+		const group = `${row.owner_user_id}\n${row.provider}\n${key}`;
+		groups.set(group, [...(groups.get(group) ?? []), row.id]);
+	}
+	const result = new Map();
+	for (const members of groups.values()) {
+		for (const id of members) {
+			const others = members.filter((other) => other !== id);
+			if (others.length > 0) result.set(id, Math.min(...others));
+		}
+	}
+	return result;
+};
+
 const withDomains = async (row) => ({ ...toPublic(row), domains: await internalDnsDomain.namesOf(row.id) });
 
 // audit log meta without values
@@ -55,7 +82,32 @@ const internalDnsCredential = {
 		if (access.visibility !== "all") query.andWhere("owner_user_id", access.token.getUserId(1));
 		if (typeof searchQuery === "string") query.andWhere("name", "like", `%${searchQuery}%`);
 		if (expand) query.withGraphFetched(`[${expand.join(", ")}]`);
-		return (await query).map(toPublic);
+		const rows = await query;
+		const counts = await internalDnsCredential.recordCounts(rows.map((row) => row.id));
+		const sameKeyOf = sameKeyIds(await internalDnsCredential.visibleRows(access));
+		return rows.map((row) => ({
+			...toPublic(row),
+			same_key_as: sameKeyOf.get(row.id) ?? null,
+			ddns_record_count: counts.get(row.id) ?? 0,
+		}));
+	},
+
+	// every credential the caller can see, whatever the search: the base of same_key_as
+	visibleRows: async (access) => {
+		const query = dnsCredentialModel.query();
+		if (access.visibility !== "all") query.andWhere("owner_user_id", access.token.getUserId(1));
+		return await query;
+	},
+
+	recordCounts: async (ids) => {
+		if (ids.length === 0) return new Map();
+		const rows = await ddnsRecordModel
+			.query()
+			.whereIn("dns_credential_id", ids)
+			.select("dns_credential_id")
+			.count({ count: "*" })
+			.groupBy("dns_credential_id");
+		return new Map(rows.map((row) => [row.dns_credential_id, Number(row.count)]));
 	},
 
 	get: async (access, data) => {

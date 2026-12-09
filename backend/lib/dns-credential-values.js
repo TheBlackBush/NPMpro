@@ -200,6 +200,21 @@ const credentialFields = (values) => {
 };
 
 /**
+ * The key of a credential: its sorted name=value pairs, so two credentials that hold the same values compare equal
+ * whatever their spelling (fields or ini, quoting, comments, line order). Built on credentialFields, the rules the
+ * migration copies.
+ *
+ * @param   {Object}       values  { fields } or { ini }
+ * @returns {String|null}          null when the credential has no field
+ */
+const credentialKey = (values) => {
+	const pairs = Object.entries(credentialFields(values))
+		.map(([name, value]) => `${name}=${value}`)
+		.sort();
+	return pairs.length === 0 ? null : pairs.join("\n");
+};
+
+/**
  * The values to scrub from provider text: the provider's secret fields, or every value for a provider without a
  * field list
  *
@@ -215,4 +230,4 @@ const secretValuesOf = (provider, fields) => {
 	return keys.map((key) => fields[key]).filter((value) => typeof value === "string" && value !== "");
 };
 
-export { buildValues, credentialFields, getFieldDefinition, publicView, secretValuesOf, toIni };
+export { buildValues, credentialFields, credentialKey, getFieldDefinition, publicView, secretValuesOf, toIni };

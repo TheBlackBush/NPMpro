@@ -307,6 +307,11 @@
 				"$ref": "./paths/nginx/dns-credentials/credentialID/test/post.json"
 			}
 		},
+		"/nginx/dns-credentials/{credentialID}/merge": {
+			"post": {
+				"$ref": "./paths/nginx/dns-credentials/credentialID/merge/post.json"
+			}
+		},
 		"/nginx/dns-credentials/{credentialID}/challenges": {
 			"get": {
 				"$ref": "./paths/nginx/dns-credentials/credentialID/challenges/get.json"
