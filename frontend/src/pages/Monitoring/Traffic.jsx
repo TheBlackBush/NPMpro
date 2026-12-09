@@ -85,6 +85,12 @@ function TrafficData({ data, range, params }) {
 	const geoip = status.geoip;
 	const topCountry = data.topCountries.find((c) => isCountryCode(c.country));
 	const empty = <T id="monitoring.no-data" />;
+	const hostItems = data.topHosts.map((entry) =>
+		topHostItem(entry, { uniqueVisitors: status.uniqueVisitors, params }),
+	);
+	// with visitors under the host names, the networks and IP rows keep the same room, so the rows of the three cards
+	// line up
+	const detailLine = hostItems.some((item) => item.detail);
 
 	// the grids follow the width of this container, not the viewport, so the sidebar layout gets fewer columns
 	return (
@@ -209,14 +215,14 @@ function TrafficData({ data, range, params }) {
 					title={<T id="monitoring.top.hosts" />}
 					total={totals.requests}
 					empty={empty}
-					items={data.topHosts.map((entry) =>
-						topHostItem(entry, { uniqueVisitors: status.uniqueVisitors, params }),
-					)}
+					items={hostItems}
+					detailLine={detailLine}
 				/>
 				{geoip ? (
 					<TopList
 						className="min-w-0"
 						title={<T id="monitoring.top.networks" />}
+						detailLine={detailLine}
 						total={totals.requests}
 						empty={empty}
 						items={data.topAsns.map((a) => {
@@ -232,6 +238,7 @@ function TrafficData({ data, range, params }) {
 					<TopList
 						className="min-w-0"
 						title={<T id="monitoring.top.ips" />}
+						detailLine={detailLine}
 						total={totals.requests}
 						empty={empty}
 						items={data.topIps.map((i) => {
