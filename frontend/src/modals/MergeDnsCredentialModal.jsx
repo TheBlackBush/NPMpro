@@ -115,7 +115,7 @@ const MergeDnsCredentialModal = EasyModal.create(({ credential, targets, visible
 								<T
 									id="dns-credentials.merge.summary"
 									data={{
-										...mergeSummary(credential),
+										...mergeSummary(credential, target),
 										target: name(target),
 										source: name(credential),
 									}}

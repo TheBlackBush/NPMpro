@@ -703,7 +703,7 @@
 	"dns-credentials.group": "Credentials to use",
 	"dns-credentials.ini": "Credentials (INI)",
 	"dns-credentials.merge.into": "Merge into",
-	"dns-credentials.merge.summary": "Moves {certificates, plural, one {# certificate} other {# certificates}}, {ddns, plural, one {# DDNS record} other {# DDNS records}} and {domains, plural, one {# domain} other {# domains}} to {target}. A domain name that {target} already holds is dropped. {source} is deleted.",
+	"dns-credentials.merge.summary": "Moves {certificates, plural, one {# certificate} other {# certificates}}, {ddns, plural, one {# DDNS record} other {# DDNS records}} and {domains, plural, one {# domain} other {# domains}} to {target}.{dropped, plural, =0 {} other { Domains dropped because {target} already holds the name: #.}} {source} is deleted.",
 	"dns-credentials.merge.title": "Merge DNS credential",
 	"dns-credentials.merge.values-differ": "The two credentials hold different values. {target} keeps its own values; certificates moved from {source} will use them.",
 	"dns-credentials.merged": "DNS credential merged",

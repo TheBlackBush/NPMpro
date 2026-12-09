@@ -703,7 +703,7 @@
 	"dns-credentials.group": "Zu verwendende Zugangsdaten",
 	"dns-credentials.ini": "Zugangsdaten (INI)",
 	"dns-credentials.merge.into": "Zusammenführen mit",
-	"dns-credentials.merge.summary": "Überträgt {certificates, plural, one {# Zertifikat} other {# Zertifikate}}, {ddns, plural, one {# DDNS-Eintrag} other {# DDNS-Einträge}} und {domains, plural, one {# Domain} other {# Domains}} auf {target}. Ein Domainname, den {target} schon hat, wird verworfen. {source} wird gelöscht.",
+	"dns-credentials.merge.summary": "Überträgt {certificates, plural, one {# Zertifikat} other {# Zertifikate}}, {ddns, plural, one {# DDNS-Eintrag} other {# DDNS-Einträge}} und {domains, plural, one {# Domain} other {# Domains}} auf {target}.{dropped, plural, =0 {} other { Verworfene Domains, weil {target} den Namen schon hat: #.}} {source} wird gelöscht.",
 	"dns-credentials.merge.title": "DNS-Zugangsdaten zusammenführen",
 	"dns-credentials.merge.values-differ": "Die beiden Zugangsdaten enthalten unterschiedliche Werte. {target} behält die eigenen Werte; von {source} übertragene Zertifikate verwenden diese.",
 	"dns-credentials.merged": "DNS-Zugangsdaten zusammengeführt",

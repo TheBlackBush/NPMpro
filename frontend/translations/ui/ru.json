@@ -703,7 +703,7 @@
 	"dns-credentials.group": "Используемые учётные данные",
 	"dns-credentials.ini": "Учётные данные (INI)",
 	"dns-credentials.merge.into": "Объединить с",
-	"dns-credentials.merge.summary": "Переносит {certificates, plural, one {# сертификат} few {# сертификата} many {# сертификатов} other {# сертификата}}, {ddns, plural, one {# запись DDNS} few {# записи DDNS} many {# записей DDNS} other {# записи DDNS}} и {domains, plural, one {# домен} few {# домена} many {# доменов} other {# домена}} в {target}. Имя домена, которое уже есть в {target}, отбрасывается. {source} удаляется.",
+	"dns-credentials.merge.summary": "Переносит {certificates, plural, one {# сертификат} few {# сертификата} many {# сертификатов} other {# сертификата}}, {ddns, plural, one {# запись DDNS} few {# записи DDNS} many {# записей DDNS} other {# записи DDNS}} и {domains, plural, one {# домен} few {# домена} many {# доменов} other {# домена}} в {target}.{dropped, plural, =0 {} other { Отброшено доменов, так как имя уже есть в {target}: #.}} {source} удаляется.",
 	"dns-credentials.merge.title": "Объединить учётные данные DNS",
 	"dns-credentials.merge.values-differ": "В двух учётных данных разные значения. {target} сохраняет свои значения; сертификаты, перенесённые из {source}, будут использовать их.",
 	"dns-credentials.merged": "Учётные данные DNS объединены",

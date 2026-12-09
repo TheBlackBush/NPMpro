@@ -21,14 +21,19 @@ export function sameKeyGroup(a, b) {
 }
 
 /**
- * What a merge moves away from the source, from the row's expanded lists
+ * What a merge moves away from the source, from the rows' expanded lists: a domain name the target already holds is
+ * dropped, the others move
  *
- * @returns {{ certificates: number, ddns: number, domains: number }}
+ * @returns {{ certificates: number, ddns: number, domains: number, dropped: number }}
  */
-export function mergeSummary(source) {
+export function mergeSummary(source, target) {
+	const held = new Set(target.domains ?? []);
+	const names = source.domains ?? [];
+	const dropped = names.filter((name) => held.has(name)).length;
 	return {
 		certificates: source.certificates?.length ?? 0,
 		ddns: source.ddnsRecordCount ?? 0,
-		domains: source.domains?.length ?? 0,
+		domains: names.length - dropped,
+		dropped,
 	};
 }

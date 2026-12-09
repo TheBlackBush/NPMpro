@@ -703,7 +703,7 @@
 	"dns-credentials.group": "Credenciais a utilizar",
 	"dns-credentials.ini": "Credenciais (INI)",
 	"dns-credentials.merge.into": "Mesclar com",
-	"dns-credentials.merge.summary": "Move {certificates, plural, one {# certificado} other {# certificados}}, {ddns, plural, one {# registro DDNS} other {# registros DDNS}} e {domains, plural, one {# domínio} other {# domínios}} para {target}. Um nome de domínio que {target} já tem é descartado. {source} é excluída.",
+	"dns-credentials.merge.summary": "Move {certificates, plural, one {# certificado} other {# certificados}}, {ddns, plural, one {# registro DDNS} other {# registros DDNS}} e {domains, plural, one {# domínio} other {# domínios}} para {target}.{dropped, plural, =0 {} other { Domínios descartados porque {target} já tem o nome: #.}} {source} é excluída.",
 	"dns-credentials.merge.title": "Mesclar credencial DNS",
 	"dns-credentials.merge.values-differ": "As duas credenciais têm valores diferentes. {target} mantém os próprios valores; os certificados movidos de {source} vão usá-los.",
 	"dns-credentials.merged": "Credencial DNS mesclada",

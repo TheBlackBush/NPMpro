@@ -43,8 +43,14 @@ it("sameKeyGroup is false for unrelated rows, also when both have no hint", () =
 	assert.equal(sameKeyGroup(row(2, { sameKeyAs: 1 }), row(3)), false);
 });
 
-it("mergeSummary counts certificates, DDNS records and domains", () => {
-	const source = row(1, { certificates: [{ id: 1 }, { id: 2 }], domains: ["a.com"], ddnsRecordCount: 3 });
-	assert.deepEqual(mergeSummary(source), { certificates: 2, ddns: 3, domains: 1 });
-	assert.deepEqual(mergeSummary(row(1)), { certificates: 0, ddns: 0, domains: 0 });
+it("mergeSummary counts certificates, DDNS records, the domains that move and the ones the target holds", () => {
+	const source = row(1, {
+		certificates: [{ id: 1 }, { id: 2 }],
+		domains: ["a.com", "held.com", "b.com"],
+		ddnsRecordCount: 3,
+	});
+	const target = row(2, { domains: ["held.com", "other.com"] });
+	assert.deepEqual(mergeSummary(source, target), { certificates: 2, ddns: 3, domains: 2, dropped: 1 });
+	assert.deepEqual(mergeSummary(source, row(3)), { certificates: 2, ddns: 3, domains: 3, dropped: 0 });
+	assert.deepEqual(mergeSummary(row(1), target), { certificates: 0, ddns: 0, domains: 0, dropped: 0 });
 });

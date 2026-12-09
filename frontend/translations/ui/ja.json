@@ -703,7 +703,7 @@
 	"dns-credentials.group": "使用する認証情報",
 	"dns-credentials.ini": "認証情報 (INI)",
 	"dns-credentials.merge.into": "統合先",
-	"dns-credentials.merge.summary": "{certificates, plural, other {# 件の証明書}}、{ddns, plural, other {# 件の DDNS レコード}}、{domains, plural, other {# 件のドメイン}}を {target} に移動します。{target} が既に持っているドメイン名は破棄されます。{source} は削除されます。",
+	"dns-credentials.merge.summary": "{certificates, plural, other {# 件の証明書}}、{ddns, plural, other {# 件の DDNS レコード}}、{domains, plural, other {# 件のドメイン}}を {target} に移動します。{dropped, plural, =0 {} other {{target} が既に名前を持つため破棄されるドメイン: #。}}{source} は削除されます。",
 	"dns-credentials.merge.title": "DNS 認証情報を統合",
 	"dns-credentials.merge.values-differ": "2つの認証情報の値が異なります。{target} は自身の値を保持し、{source} から移動した証明書はその値を使用します。",
 	"dns-credentials.merged": "DNS 認証情報を統合しました",

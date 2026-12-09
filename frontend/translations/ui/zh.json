@@ -703,7 +703,7 @@
 	"dns-credentials.group": "要使用的凭据",
 	"dns-credentials.ini": "凭据 (INI)",
 	"dns-credentials.merge.into": "合并到",
-	"dns-credentials.merge.summary": "将 {certificates, plural, other {# 个证书}}、{ddns, plural, other {# 条 DDNS 记录}} 和 {domains, plural, other {# 个域名}} 移至 {target}。{target} 已有的域名将被丢弃。{source} 将被删除。",
+	"dns-credentials.merge.summary": "将 {certificates, plural, other {# 个证书}}、{ddns, plural, other {# 条 DDNS 记录}} 和 {domains, plural, other {# 个域名}} 移至 {target}。{dropped, plural, =0 {} other {因 {target} 已有该名称而丢弃的域名：#。}}{source} 将被删除。",
 	"dns-credentials.merge.title": "合并 DNS 凭据",
 	"dns-credentials.merge.values-differ": "两个凭据的值不同。{target} 保留自己的值；从 {source} 移来的证书将使用这些值。",
 	"dns-credentials.merged": "DNS 凭据已合并",

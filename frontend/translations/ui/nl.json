@@ -703,7 +703,7 @@
 	"dns-credentials.group": "Te gebruiken inloggegevens",
 	"dns-credentials.ini": "Inloggegevens (INI)",
 	"dns-credentials.merge.into": "Samenvoegen met",
-	"dns-credentials.merge.summary": "Verplaatst {certificates, plural, one {# certificaat} other {# certificaten}}, {ddns, plural, one {# DDNS-record} other {# DDNS-records}} en {domains, plural, one {# domein} other {# domeinen}} naar {target}. Een domeinnaam die {target} al heeft, wordt weggelaten. {source} wordt verwijderd.",
+	"dns-credentials.merge.summary": "Verplaatst {certificates, plural, one {# certificaat} other {# certificaten}}, {ddns, plural, one {# DDNS-record} other {# DDNS-records}} en {domains, plural, one {# domein} other {# domeinen}} naar {target}.{dropped, plural, =0 {} other { Weggelaten domeinen omdat {target} de naam al heeft: #.}} {source} wordt verwijderd.",
 	"dns-credentials.merge.title": "DNS-referentie samenvoegen",
 	"dns-credentials.merge.values-differ": "De twee referenties bevatten verschillende waarden. {target} behoudt de eigen waarden; certificaten die van {source} zijn verplaatst gebruiken die.",
 	"dns-credentials.merged": "DNS-referentie samengevoegd",

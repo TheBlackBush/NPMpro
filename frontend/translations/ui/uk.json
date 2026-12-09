@@ -703,7 +703,7 @@
 	"dns-credentials.group": "Облікові дані для використання",
 	"dns-credentials.ini": "Облікові дані (INI)",
 	"dns-credentials.merge.into": "Об'єднати з",
-	"dns-credentials.merge.summary": "Переносить {certificates, plural, one {# сертифікат} few {# сертифікати} many {# сертифікатів} other {# сертифіката}}, {ddns, plural, one {# запис DDNS} few {# записи DDNS} many {# записів DDNS} other {# запису DDNS}} і {domains, plural, one {# домен} few {# домени} many {# доменів} other {# домену}} до {target}. Ім'я домену, яке вже є в {target}, відкидається. {source} видаляється.",
+	"dns-credentials.merge.summary": "Переносить {certificates, plural, one {# сертифікат} few {# сертифікати} many {# сертифікатів} other {# сертифіката}}, {ddns, plural, one {# запис DDNS} few {# записи DDNS} many {# записів DDNS} other {# запису DDNS}} і {domains, plural, one {# домен} few {# домени} many {# доменів} other {# домену}} до {target}.{dropped, plural, =0 {} other { Відкинуто доменів, бо ім'я вже є в {target}: #.}} {source} видаляється.",
 	"dns-credentials.merge.title": "Об'єднати облікові дані DNS",
 	"dns-credentials.merge.values-differ": "Дві облікові дані мають різні значення. {target} зберігає власні значення; сертифікати, перенесені з {source}, використовуватимуть їх.",
 	"dns-credentials.merged": "Облікові дані DNS об'єднано",

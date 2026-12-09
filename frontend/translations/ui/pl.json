@@ -703,7 +703,7 @@
 	"dns-credentials.group": "Używane dane uwierzytelniające",
 	"dns-credentials.ini": "Dane uwierzytelniające (INI)",
 	"dns-credentials.merge.into": "Scal z",
-	"dns-credentials.merge.summary": "Przenosi {certificates, plural, one {# certyfikat} few {# certyfikaty} many {# certyfikatów} other {# certyfikatu}}, {ddns, plural, one {# rekord DDNS} few {# rekordy DDNS} many {# rekordów DDNS} other {# rekordu DDNS}} i {domains, plural, one {# domenę} few {# domeny} many {# domen} other {# domeny}} do {target}. Nazwa domeny, którą {target} już ma, zostaje pominięta. {source} zostaje usunięte.",
+	"dns-credentials.merge.summary": "Przenosi {certificates, plural, one {# certyfikat} few {# certyfikaty} many {# certyfikatów} other {# certyfikatu}}, {ddns, plural, one {# rekord DDNS} few {# rekordy DDNS} many {# rekordów DDNS} other {# rekordu DDNS}} i {domains, plural, one {# domenę} few {# domeny} many {# domen} other {# domeny}} do {target}.{dropped, plural, =0 {} other { Pominięte domeny, bo {target} ma już tę nazwę: #.}} {source} zostaje usunięte.",
 	"dns-credentials.merge.title": "Scal dane uwierzytelniające DNS",
 	"dns-credentials.merge.values-differ": "Oba dane uwierzytelniające mają różne wartości. {target} zachowuje własne wartości; certyfikaty przeniesione z {source} będą ich używać.",
 	"dns-credentials.merged": "Dane uwierzytelniające DNS scalone",
