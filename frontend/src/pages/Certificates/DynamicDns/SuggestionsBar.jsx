@@ -6,7 +6,7 @@ import { Input } from "src/components/ui/input";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "src/components/ui/popover";
 import { useDdnsSuggestions } from "src/hooks";
 import { T } from "src/locale";
-import { showDdnsRecordModal } from "src/modals";
+import { showDdnsKeepAllModal, showDdnsRecordModal } from "src/modals";
 import { filterSuggestions, recordPrefill, SEARCH_FROM } from "src/modules/DdnsSuggestions";
 import { FOCUS_TARGET_ATTR, restoreRowFocus } from "src/modules/FocusReturn";
 import { CERTIFICATES, MANAGE } from "src/modules/Permissions";
@@ -14,8 +14,13 @@ import { CERTIFICATES, MANAGE } from "src/modules/Permissions";
 // the key of the tab's Add record button (data-focus-target), where focus goes once the banner is gone
 export const ADD_RECORD_FOCUS = "ddns-add-record";
 
-// the record window opens once the popover has closed and returned focus, as the row action menus do
-const openLater = (suggestion) => setTimeout(() => showDdnsRecordModal(undefined, recordPrefill(suggestion)), 0);
+// the window opens once the popover has closed and returned focus, as the row action menus do: the record window for one
+// suggestion, the Keep all updated window for a list of them
+const openLater = (chosen) =>
+	setTimeout(() => {
+		if (Array.isArray(chosen)) showDdnsKeepAllModal(chosen);
+		else showDdnsRecordModal(undefined, recordPrefill(chosen));
+	}, 0);
 
 /** Host names that could be kept updated: a grey banner with a Review button that lists them in a popover */
 export function SuggestionsBar() {
@@ -113,6 +118,22 @@ export function SuggestionsBar() {
 								))}
 							</ul>
 						)}
+						{rows.length > 0 ? (
+							<Button
+								type="button"
+								outline
+								size="sm"
+								className="w-full"
+								data-ddns-keep-all-open=""
+								onClick={() => {
+									pending.current = rows;
+									setOpen(false);
+									setQuery("");
+								}}
+							>
+								<T id="ddns.suggestions.keep-all" data={{ count: rows.length }} />
+							</Button>
+						) : null}
 					</PopoverContent>
 				</Popover>
 			</div>

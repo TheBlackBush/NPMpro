@@ -7,6 +7,7 @@ export * from "./CustomCertificateModal";
 export * from "./DatabaseMoveModal";
 export * from "./DdnsDeleteModal";
 export * from "./DdnsHistoryModal";
+export * from "./DdnsKeepAllModal";
 export * from "./DdnsRecordModal";
 export * from "./DeadHostModal";
 export * from "./DeleteConfirmModal";
