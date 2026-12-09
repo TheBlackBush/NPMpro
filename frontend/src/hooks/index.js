@@ -39,6 +39,7 @@ export * from "./usePaging";
 export * from "./useProxyHost";
 export * from "./useRecentAuditLogs";
 export * from "./useRedirectionHost";
+export * from "./useRetryHosts";
 export * from "./useRuntimeSettings";
 export * from "./useStream";
 export * from "./useTlsQueriesSettled";

@@ -1,11 +1,13 @@
 import { Lock, RefreshCw } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useWatch } from "react-hook-form";
+import { useNavigate } from "react-router";
 import { ErrorAlert, HookForm, useAppForm, useFieldOrder } from "src/components";
 import { usePendingEntries } from "src/components/Form/HookForm";
 import { useRuntimeSettings, useSaveRuntimeSettings } from "src/hooks";
 import { intl, T } from "src/locale";
 import { formatApiError } from "src/modules/ApiError";
+import { listPathOf } from "src/modules/HostRetry";
 import {
 	appliesMessageId,
 	fieldOfApiError,
@@ -19,7 +21,7 @@ import {
 	warningTexts,
 } from "src/modules/RuntimeSettings";
 import { unlockedErrors } from "src/modules/SettingsForms";
-import { showError, showObjectSuccess, showWarning } from "src/notifications";
+import { showError, showObjectSuccess, showRetrySummary, showWarning } from "src/notifications";
 import { SaveBar } from "../SaveBar";
 import { SettingsCard } from "../SettingsCard";
 import { SettingsForm } from "../SettingsForm";
@@ -170,6 +172,7 @@ const reportSaveError = (group, err, { setErrorMsg, setError, lead }) => {
  */
 function RuntimeForm({ group, titleId, leadId, top, data, toForm, toApi, validate, children }) {
 	const { mutateAsync: save } = useSaveRuntimeSettings(group);
+	const navigate = useNavigate();
 	const { alert, setErrorMsg } = useSaveError();
 	const [warnings, setWarnings] = useState([]);
 	const ctx = runtimeContextOf(group, data, warnings);
@@ -193,6 +196,11 @@ function RuntimeForm({ group, titleId, leadId, top, data, toForm, toApi, validat
 				const found = warningTexts(answer, hasMessage, formatMessage);
 				setWarnings(found);
 				for (const warning of found) showWarning(warning.text);
+				// a saved default upstream writes the failed proxy hosts again: say how many are online now
+				const retried = answer?.retried;
+				if (retried && retried.fixed + retried.failed > 0) {
+					showRetrySummary(retried, { onOpenList: () => navigate(listPathOf("proxy_hosts")) });
+				}
 			}
 		} catch (err) {
 			reportSaveError(group, err, { setErrorMsg, setError: methods.setError });

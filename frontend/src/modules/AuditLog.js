@@ -26,6 +26,7 @@ export const AUDIT_ACTIONS = Object.freeze([
 	"deleted",
 	"enabled",
 	"disabled",
+	"retried",
 	"backup-succeeded",
 	"backup-failed",
 	"moved",
