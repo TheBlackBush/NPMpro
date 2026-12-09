@@ -51,6 +51,24 @@ NPMpro tests the nginx config whenever it writes one. If the test fails, the hos
 - **Editing the domain names fails:** the certificate is requested again, so the same causes apply (challenge, DNS, rate limits). The window then shows the CA's message and the certificate keeps its old names.
 - The backend log in `docker logs npmpro` has the certbot output.
 
+## Certbot names a certificate that no longer exists
+
+Before each renewal run NPMpro moves the renewal file of every certbot lineage without a certificate to
+`/data/tls/certbot/renewal-orphans/` and logs one line per lineage:
+`Certbot lineage npm-<id> has no certificate and is no longer renewed`. Certbot then no longer renews it, so it does not
+count against the rate limits of your CA.
+
+- Such a lineage does not come back. Moving the file back to `/data/tls/certbot/renewal/` does not help: the next run
+  moves it again.
+- To serve that domain again, create a new certificate in NPMpro. It gets a new id and its own lineage.
+- The moved file can be deleted. So can `/data/tls/certbot/live/npm-<id>` and `/data/tls/certbot/archive/npm-<id>` of
+  that id, once nothing outside NPMpro uses them; NPMpro leaves them in place.
+- Nothing is moved while a restore or a database move runs, or when the certificate list cannot be read; the log says
+  why at each run.
+- When NPMpro has no certificate at all, nothing is moved either (an empty list looks like a database problem), and the
+  log says so once per start: `Orphan certbot lineages not checked: no certificate rows were read while renewal files exist`.
+  Delete or move the files of those lineages yourself, or create a certificate first.
+
 ## HTTP/3 does not work
 
 - Expose the https port over udp too (443/udp). With `network_mode: host` this is a firewall or router question.

@@ -138,6 +138,8 @@ below as its release notes.
 
 ### Fixed
 
+- **Certificates:** Certbot no longer renews certificates that were deleted in NPMpro (on an install with at least one
+  certificate left).
 - **Landing pages:** on an install running as root (no `PUID`), every start closed the landing page, ACME challenge,
   avatar and access list folders to nginx's workers (mode 750 without the workers' group), so a 404 host showed
   nginx's own error page instead of the landing page. The folders are repaired at the next start.

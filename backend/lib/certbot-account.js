@@ -263,6 +263,7 @@ export {
 	accountDirsOf,
 	accountExists,
 	CERTBOT_DIR,
+	CONF_NAME,
 	listAccountIds,
 	listRenewalConfs,
 	RENEWAL_DIR,

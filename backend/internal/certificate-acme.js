@@ -1,4 +1,4 @@
-import { readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { domainToASCII } from "node:url";
@@ -102,45 +102,47 @@ const withAcmeTarget = (certificate, access, fn) => {
 	});
 };
 
-/** Revokes by the account first, then with the certificate's own key (fact 12); both best effort */
+/**
+ * Revokes by the account first, then with the certificate's own key (fact 12); both best effort. Only fixed lines are
+ * logged: certbot's own output stays out of the log (it can hold request details).
+ */
 const revokeBestEffort = async ({ server, account, certName, certPath, keyPath, reason }) => {
 	const at = server ? ["--server", server] : [];
 	const tail = ["--reason", reason, "--no-delete-after-revoke"];
+	const shown = certName ?? certPath;
 	try {
 		const target = certName ? ["--cert-name", certName] : ["--cert-path", certPath];
-		logger.info(
-			await runCertbot([
-				"--config",
-				CERTBOT_INI,
-				"revoke",
-				...at,
-				...(account ? ["--account", account] : []),
-				...target,
-				...tail,
-			]),
-		);
+		await runCertbot([
+			"--config",
+			CERTBOT_INI,
+			"revoke",
+			...at,
+			...(account ? ["--account", account] : []),
+			...target,
+			...tail,
+		]);
+		logger.info(`Certificate ${shown} was revoked`);
 		return;
-	} catch (err) {
-		logger.warn(`Revoking through the ACME account failed, trying the certificate's key: ${err.message}`);
+	} catch {
+		logger.warn(`Revoking certificate ${shown} through the ACME account failed, trying the certificate's key`);
 	}
 	// without a known CA the fallback would go to certbot's default one
 	if (!server) return;
 	try {
-		logger.info(
-			await runCertbot([
-				"--config",
-				CERTBOT_INI,
-				"revoke",
-				...at,
-				"--cert-path",
-				certPath,
-				"--key-path",
-				keyPath,
-				...tail,
-			]),
-		);
-	} catch (err) {
-		logger.warn(`Could not revoke the certificate: ${err.message}`);
+		await runCertbot([
+			"--config",
+			CERTBOT_INI,
+			"revoke",
+			...at,
+			"--cert-path",
+			certPath,
+			"--key-path",
+			keyPath,
+			...tail,
+		]);
+		logger.info(`Certificate ${shown} was revoked`);
+	} catch {
+		logger.warn(`Could not revoke certificate ${shown}`);
 	}
 };
 
@@ -230,6 +232,28 @@ const runCertonly = async (certificate, access, { extra = [] } = {}) => {
 	return await withAcmeTarget(certificate, access, (target) => certonlyDns(certificate, dnsPlugin, target, extra));
 };
 
+/**
+ * Removes the live, archive and renewal files of the lineage npm-<id> directly (when certbot cannot delete it)
+ *
+ * @param   {number}  id  a certificate id
+ * @returns {Promise<boolean>}  whether any of the three existed
+ */
+const removeLineage = async (id) => {
+	if (!Number.isInteger(id) || id <= 0) return false;
+	const base = rooted("/data/tls/certbot");
+	const paths = [`renewal/npm-${id}.conf`, `live/npm-${id}`, `archive/npm-${id}`].map((rel) => path.join(base, rel));
+	let existed = false;
+	for (const target of paths) {
+		existed =
+			(await stat(target).then(
+				() => true,
+				() => false,
+			)) || existed;
+		await rm(target, { recursive: true, force: true });
+	}
+	return existed;
+};
+
 const certificateAcme = {
 	/** Requests a certificate through the HTTP challenge */
 	requestCertbot: async (certificate, access) => {
@@ -298,17 +322,19 @@ const certificateAcme = {
 			reason: "unspecified",
 		});
 
+		// certbot's own output stays out of the log (it can hold request details)
 		try {
-			const result = await runCertbot([
-				"--config",
-				CERTBOT_INI,
-				"delete",
-				"--cert-name",
-				`npm-${certificate.id}`,
-			]);
-			logger.info(result);
-		} catch (err) {
-			logger.error(err.message);
+			await runCertbot(["--config", CERTBOT_INI, "delete", "--cert-name", `npm-${certificate.id}`]);
+			logger.info(`Certbot deleted lineage npm-${certificate.id}`);
+		} catch {
+			try {
+				const removed = await removeLineage(certificate.id);
+				logger.warn(
+					`Certbot could not delete lineage npm-${certificate.id}${removed ? ", its files were removed directly" : ""}`,
+				);
+			} catch (removeErr) {
+				logger.warn(`Certbot lineage npm-${certificate.id} could not be removed (${removeErr.message})`);
+			}
 		}
 
 		await rm(rooted(`/data/tls/certbot/live/npm-${certificate.id}.der`), { force: true });
@@ -406,5 +432,5 @@ const certificateAcme = {
 	},
 };
 
-export { keyFileOf, renewalParamsOf, revokeBestEffort, runCertonly, withAcmeTarget };
+export { keyFileOf, removeLineage, renewalParamsOf, revokeBestEffort, runCertonly, withAcmeTarget };
 export default certificateAcme;

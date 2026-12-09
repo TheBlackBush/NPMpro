@@ -24,9 +24,8 @@ const LATER_LINE = /\[Global\] warn backend-source-marker later$/u;
 const RESUMED_LINE = /resume-marker two$/u;
 const EVENT_ID = /^[^-]+-\d+$/u;
 const HTTP_401 = /HTTP 401/u;
-// the delete failure is logged with certbot's output: the token is hidden, the rest of the line stays
-const CERTBOT_DELETE_FAILED = /\[TLS\] error .*Failed to delete: dns_cloudflare_api_token/u;
-const HIDDEN = /dns_cloudflare_api_token = \[hidden\]/u;
+// the delete failure is logged without certbot's output, so the token it echoes never reaches the stream
+const CERTBOT_DELETE_FAILED = /\[TLS\] warn Certbot could not delete lineage npm-\d+/u;
 const GEOIP_FAILED = /notify: geoip\.failed/u;
 const secret = (kind) => `S3cr3t-${kind}-4711`;
 
@@ -142,7 +141,8 @@ it("never sends a secret or the admin password, whichever error path wrote the l
 	const kinds = { dns: secret("dns"), oidc: secret("oidc"), smtp: secret("smtp"), geoip: secret("geoip") };
 
 	// DNS: a certificate made with a working certbot, then a delete where certbot fails and echoes its credentials
-	// ini the way a real one reads (the delete path logs certbot's whole output)
+	// ini the way a real one reads (the delete path must log none of it; the [hidden] scrub of logged lines is
+	// covered by logs-scrub, logs-value-scrub, logs-redact and logs-backend-ring)
 	const cred = await admin.post("/nginx/dns-credentials", {
 		name: "Secrets check",
 		provider: "cloudflare",
@@ -222,10 +222,9 @@ exit 0
 		assert.equal(stream.status, 200, JSON.stringify(stream.body));
 		await stream.next(isEvent("live"), WAIT);
 		const lines = stream.events.filter((item) => item.event === "line");
-		// the DNS delete and GeoIP failures wrote lines (the other two paths write none that holds their text)
+		// the DNS delete (a fixed line) and GeoIP failures wrote lines (the other two paths write none that holds their text)
 		const shown = lines.map((item) => item.data.raw).join("\n");
 		assert.match(shown, CERTBOT_DELETE_FAILED);
-		assert.match(shown, HIDDEN);
 		assert.match(shown, GEOIP_FAILED);
 		const everything = JSON.stringify(stream.events);
 		for (const value of [...Object.values(kinds), PASSWORD]) {

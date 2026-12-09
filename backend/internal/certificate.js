@@ -8,6 +8,7 @@ import { LETSENCRYPT_STAGING_SERVER, sameServer } from "../lib/acme-server.js";
 import { assertProviderForNew, runCertbot } from "../lib/certbot.js";
 import { CERTBOT_INI } from "../lib/certbot-ini.js";
 import { cleanCertbotMessage } from "../lib/certbot-message.js";
+import { moveOrphanLineages } from "../lib/certbot-orphans.js";
 import { assertCertificateUse, customCertPath, liveCertPath, mtlsCertFile } from "../lib/certificate-files.js";
 import { maintenance } from "../lib/database/maintenance.js";
 import errs from "../lib/error.js";
@@ -27,7 +28,13 @@ import streamModel from "../models/stream.js";
 import { getValidationSchema } from "../schema/index.js";
 import { allowedAcmeServers, instanceServer, withAccountLock, withRenewalLocks } from "./acme-account.js";
 import internalAuditLog from "./audit-log.js";
-import certificateAcme, { keyFileOf, renewalParamsOf, revokeBestEffort, runCertonly } from "./certificate-acme.js";
+import certificateAcme, {
+	keyFileOf,
+	removeLineage,
+	renewalParamsOf,
+	revokeBestEffort,
+	runCertonly,
+} from "./certificate-acme.js";
 import certificateCaa from "./certificate-caa.js";
 import certificateCustom, { ALLOWED_SSL_FILES } from "./certificate-custom.js";
 import certificateInfo from "./certificate-info.js";
@@ -102,25 +109,42 @@ const followRenewalConf = async (id, target) => {
 	}
 };
 
+const moveOrphans = async () => {
+	try {
+		await moveOrphanLineages({
+			knownIds: async () => (await certificateModel.query().select("id")).map((row) => row.id),
+			paused: () => renewalTimer.paused(),
+			log: logger,
+			now: () => new Date(),
+		});
+	} catch (err) {
+		logger.warn(`Orphan certbot lineages not checked: ${err.message}`);
+	}
+};
+
 /**
  * The timer's renewal: one `certbot renew` for every due certificate, run while the lock of every CA is held
  * (withRenewalLocks), so a Replace account never runs while certbot may write a renewal conf back. The confs are made
- * to name usable accounts first (prepareRenewals); a failure is logged.
+ * to name usable accounts first (prepareRenewals); a failure is logged. The renewal confs of lineages without a certificate
+ * row are moved away first (`before`), so they are neither prepared nor renewed.
  *
  * @returns {Promise<{error: ?string}>}  the certbot error text of the run, null when certbot exited 0
  */
 const renewDue = () =>
-	withRenewalLocks(async () => {
-		try {
-			const result = await runCertbot(["--config", CERTBOT_INI, "renew", "--quiet"]);
-			if (result) logger.info(`Renew Result: ${result}`);
-			return { error: null };
-		} catch (err) {
-			// the text is logged by the renewal report, once credential values are scrubbed from it
-			logger.warn("Certbot completed with errors");
-			return { error: cleanCertbotMessage(err?.message ?? String(err)) };
-		}
-	});
+	withRenewalLocks(
+		async () => {
+			try {
+				const result = await runCertbot(["--config", CERTBOT_INI, "renew", "--quiet"]);
+				if (result) logger.info(`Renew Result: ${result}`);
+				return { error: null };
+			} catch (err) {
+				// the text is logged by the renewal report, once credential values are scrubbed from it
+				logger.warn("Certbot completed with errors");
+				return { error: cleanCertbotMessage(err?.message ?? String(err)) };
+			}
+		},
+		{ before: moveOrphans },
+	);
 
 // the startup apply sets the runtime setting (restartTimer) before initTimer runs; env (envs.sh default 3) until then
 const renewalTimer = createRenewalTimer({
@@ -290,6 +314,13 @@ const internalCertificate = {
 			}
 		} catch (err) {
 			// the certificate never existed properly: hard delete
+			if (certificate.provider === "letsencrypt") {
+				try {
+					await removeLineage(certificate.id);
+				} catch {
+					logger.warn(`Could not remove the files of lineage npm-${certificate.id} after a failed request`);
+				}
+			}
 			await certificateModel.query().deleteById(certificate.id);
 			throw err;
 		}
