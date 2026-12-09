@@ -15,14 +15,15 @@ import { sectionAccent } from "src/modules/SectionAccents";
  * @param {string} props.to
  * @param {import("react").ElementType} props.icon
  * @param {string} [props.section]                         a key of SECTIONS (SectionAccents.js) (proxyHosts, streams, ...)
+ * @param {import("react").ReactNode} [props.action]       a button at the bottom right, outside the link (the tile gets room for it below its text, whatever the label's length)
  * @param {import("react").ReactNode} props.children
  */
-function DashboardTile({ to, icon: Icon, section, children }) {
+function DashboardTile({ to, icon: Icon, section, action, children }) {
 	const accent = section ? sectionAccent(section) : null;
-	return (
+	const tile = (
 		<Link to={to} className={CARD_LINK}>
 			<Card className={CARD_POP}>
-				<div className="flex min-w-0 items-start gap-3 px-(--card-spacing)">
+				<div className={cn("flex min-w-0 items-start gap-3 px-(--card-spacing)", action && "pb-10")}>
 					<span
 						className={cn(
 							"flex size-10 shrink-0 items-center justify-center rounded-md",
@@ -35,6 +36,15 @@ function DashboardTile({ to, icon: Icon, section, children }) {
 				</div>
 			</Card>
 		</Link>
+	);
+	if (!action) return tile;
+	// the button is a sibling of the link (a button inside a link is invalid), placed in the tile's bottom right corner
+	return (
+		<div className="relative h-full">
+			{tile}
+			{/* end-4: the Card's --card-spacing (spacing 4) is set on the Card, not on this wrapper */}
+			<div className="absolute end-4 bottom-3">{action}</div>
+		</div>
 	);
 }
 

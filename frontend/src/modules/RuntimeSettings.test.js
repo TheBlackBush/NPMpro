@@ -151,6 +151,7 @@ it("GROUP_KEYS match the backend response schemas", () => {
 					"cpu_count",
 					"cpus_allowed",
 					"warnings",
+					"retried",
 				].includes(key),
 		);
 		assert.deepEqual([...GROUP_KEYS[group]].sort(), props.map(camel).sort(), group);

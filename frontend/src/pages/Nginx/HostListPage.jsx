@@ -5,6 +5,7 @@ import {
 	Button,
 	ErrorAlert,
 	HasPermission,
+	HostRetryButton,
 	ImportExportButtons,
 	ListPage,
 	ListToolbar,
@@ -12,15 +13,19 @@ import {
 } from "src/components";
 import {
 	getDirectory,
+	useCanManage,
 	useCheckHostDns,
 	useDirectorySuggestions,
 	useHostDnsChecks,
 	useListFilters,
 	usePaging,
+	useRetryFailed,
+	useRetryHost,
 } from "src/hooks";
 import { intl, T } from "src/locale";
 import { showDeleteConfirmModal } from "src/modals";
 import { checkBatches, checkCounts, checksOfType } from "src/modules/DnsCheck";
+import { canRetry } from "src/modules/HostRetry";
 import { addTag, tagNames } from "src/modules/HostTags";
 import { deleteInvalidations, toggleInvalidations } from "src/modules/HostTypes";
 import { activeFilterCount, filterHosts } from "src/modules/ListFilters";
@@ -30,6 +35,8 @@ import {
 	showApiError,
 	showNginxConfigError,
 	showObjectSuccess,
+	showRetryResult,
+	showRetrySummary,
 	showSuccess,
 	showWarning,
 } from "src/notifications";
@@ -54,6 +61,10 @@ export function HostListPage({ list }) {
 		[hasDnsCheck, dnsChecks, list.type],
 	);
 	const { mutateAsync: checkDns, isPending: isChecking } = useCheckHostDns();
+	const canManage = useCanManage(list.section);
+	const { mutateAsync: retryHost, isPending: isRetryingHost } = useRetryHost(list.type);
+	const { mutateAsync: retryFailed, isPending: isRetryingAll } = useRetryFailed();
+	const retryBusy = isRetryingHost || isRetryingAll;
 	// the hosts of the page the table shows now (set while it renders)
 	const pageRowsRef = useRef([]);
 	const groups = useDirectorySuggestions(data);
@@ -118,6 +129,27 @@ export function HostListPage({ list }) {
 		}
 	};
 
+	// writes one host's config again and says how it went
+	const handleRetry = async (id) => {
+		try {
+			showRetryResult(await retryHost(id), list.object);
+		} catch (err) {
+			showApiError(err);
+		}
+	};
+
+	// Retry all: the hosts of this type whose config failed (the list is filtered to them)
+	const handleRetryAll = async () => {
+		try {
+			const { fixed, failed } = await retryFailed([list.kind]);
+			showRetrySummary({ fixed: fixed.length, failed: failed.length });
+		} catch (err) {
+			showApiError(err);
+		}
+	};
+
+	const showRetryAll = canManage && filters.status === "error" && displayedHosts.some(canRetry);
+
 	const handleCheckDns = async () => {
 		const batches = checkBatches(list.type, pageRowsRef.current);
 		if (batches.length === 0) {
@@ -165,6 +197,11 @@ export function HostListPage({ list }) {
 						permissionSection={list.section}
 						hasItems={Boolean(data?.length)}
 					/>
+					{showRetryAll ? (
+						<HostRetryButton onRetry={handleRetryAll} disabled={retryBusy} data-retry-all>
+							<T id="action.retry-all" />
+						</HostRetryButton>
+					) : null}
 					{hasDnsCheck && data?.length ? (
 						<Button size="sm" onClick={handleCheckDns} isLoading={isChecking} data-dns-check-page>
 							<Globe data-icon="inline-start" aria-hidden="true" />
@@ -211,6 +248,8 @@ export function HostListPage({ list }) {
 				onClone={(id) => showModal(id, true)}
 				onDelete={handleDelete}
 				onDisableToggle={handleDisableToggle}
+				onRetry={canManage ? handleRetry : undefined}
+				retryBusy={retryBusy}
 				onTagClick={(tag) => setFilter("tag", addTag(filters.tags, tag))}
 				onNew={() => showModal("new")}
 			/>

@@ -27,6 +27,7 @@ import ddnsRecordsRoutes from "./nginx/ddns_records.js";
 import dnsCheckRoutes from "./nginx/dns_check.js";
 import dnsCredentialsRoutes from "./nginx/dns_credentials.js";
 import dnsDomainsRoutes from "./nginx/dns_domains.js";
+import retryFailedRoutes from "./nginx/retry_failed.js";
 import notificationsRoutes from "./notifications.js";
 import oidcRoutes from "./oidc.js";
 import passwordResetRoutes from "./password-reset.js";
@@ -154,6 +155,7 @@ router.use(
 		idParam: "stream_id",
 	}),
 );
+router.use("/api/nginx/retry-failed", retryFailedRoutes);
 router.use("/api/nginx/access-lists", accessListsRoutes);
 router.use("/api/nginx/certificates", certificatesHostsRoutes);
 router.use("/api/nginx/dns-credentials", dnsCredentialsRoutes);

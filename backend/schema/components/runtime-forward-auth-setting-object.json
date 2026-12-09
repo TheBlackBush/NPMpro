@@ -48,6 +48,16 @@
 			"maxLength": 255,
 			"description": "Default Authentik upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)"
 		},
+		"retried": {
+			"type": "object",
+			"description": "Only in the answer of a save: the enabled proxy hosts that had failed and follow the default upstream of a provider that now has one were written again; how many are online now (fixed) and how many still fail (failed). Zeros when there were none (read only)",
+			"additionalProperties": false,
+			"required": ["fixed", "failed"],
+			"properties": {
+				"fixed": { "type": "integer", "minimum": 0, "description": "Hosts that are online after the retry" },
+				"failed": { "type": "integer", "minimum": 0, "description": "Hosts that still fail after the retry" }
+			}
+		},
 		"anubis_custom_images": {
 			"type": "boolean",
 			"description": "Use the custom Anubis images from /data/public/anubis (env AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES)"

@@ -22,6 +22,8 @@ export function HostTable({
 	onClone,
 	onDelete,
 	onDisableToggle,
+	onRetry,
+	retryBusy,
 	onNew,
 	isFiltered,
 	onClearFilters,
@@ -45,7 +47,7 @@ export function HostTable({
 		meta: {
 			isFetching,
 			dnsChecks,
-			actions: { onClone, onDelete, onDisableToggle, onEdit, onTagClick },
+			actions: { onClone, onDelete, onDisableToggle, onEdit, onRetry, retryBusy, onTagClick },
 		},
 		state: { sorting, pagination },
 		onSortingChange,

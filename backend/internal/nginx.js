@@ -2,7 +2,13 @@ import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { Client, fetch } from "undici";
 import { overridesAcmeChallenge, servesAcmeChallengeOnly } from "../lib/acme-challenge.js";
 import errs from "../lib/error.js";
-import { AUTH_REQUEST_PROVIDERS, ownUpstream, usesProvider } from "../lib/forward-auth.js";
+import {
+	AUTH_REQUEST_PROVIDERS,
+	missingUpstreams,
+	ownUpstream,
+	PROVIDER_NAMES,
+	usesProvider,
+} from "../lib/forward-auth.js";
 import { certificateUnusable } from "../lib/landing-pages/certificate.js";
 import { removePlacePages, writePlacePages } from "../lib/landing-pages/files.js";
 import { pageWiring } from "../lib/landing-pages/wiring.js";
@@ -16,6 +22,7 @@ import { beautifierOn, effectiveEnv } from "../lib/runtime-config.js";
 import { upstreamBlock } from "../lib/upstream-servers.js";
 import utils from "../lib/utils.js";
 import { nginx as logger } from "../logger.js";
+import proxyHostModel from "../models/proxy_host.js";
 import { ensureGeoipConf, ensureGeoipLists } from "./geoip-nginx.js";
 import { reportHostConfig } from "./host-notify.js";
 import internalProxyHostAccessList from "./proxy-host-access-list.js";
@@ -126,6 +133,35 @@ const internalNginx = {
 		return { npmpro_nginx_online, npmpro_nginx_err };
 	},
 
+	/**
+	 * A proxy host that uses a forward authentication provider with no upstream cannot render a working config: it is
+	 * marked offline with the reason, nothing new is written and a config it had is kept as .err. No nginx -t runs.
+	 *
+	 * @param   {String}  hostType
+	 * @param   {Object}  host
+	 * @returns {Promise<Object|undefined>}  the status written, undefined when the host has all its upstreams
+	 */
+	markMissingUpstream: async (hostType, host) => {
+		if (hostType !== "proxy_host") return;
+		const missing = missingUpstreams(host, effectiveEnv());
+		if (missing.length === 0) return;
+		const status = {
+			npmpro_nginx_online: false,
+			npmpro_nginx_err: `Forward authentication: no upstream for ${missing.map((name) => PROVIDER_NAMES[name]).join(", ")} (Settings, Forward authentication)`,
+		};
+		await proxyHostModel.query().where("id", host.id).patch(status);
+		const config = internalNginx.getConfigName(hostType, host.id);
+		if (
+			await readFile(config).then(
+				() => true,
+				() => false,
+			)
+		)
+			await internalNginx.renameConfigAsError(hostType, host);
+		reportHostConfig(hostType, host, status);
+		return status;
+	},
+
 	/** configure without the queue, for code already in the runtime settings queue */
 	configureNow: async (
 		model,
@@ -134,6 +170,9 @@ const internalNginx = {
 		{ skipReload = false, fetchMissingOcsp = true, change = false } = {},
 	) => {
 		let status = {};
+
+		const missing = await internalNginx.markMissingUpstream(host_type, host);
+		if (missing) return missing;
 
 		await internalProxyHostAccessList.build(host_type, host);
 		await internalNginx.deleteConfig(host_type, host);
@@ -184,7 +223,11 @@ const internalNginx = {
 	 * @param   {Function}  [options.afterWrite]  async (entries), after the writes and before the test
 	 * @returns {Promise}
 	 */
-	configureManyNow: async (entries, { fetchMissingOcsp = true, keepPrevious = false, afterWrite } = {}) => {
+	configureManyNow: async (all, { fetchMissingOcsp = true, keepPrevious = false, afterWrite } = {}) => {
+		const entries = [];
+		for (const entry of all) {
+			if (!(await internalNginx.markMissingUpstream(entry.hostType, entry.host))) entries.push(entry);
+		}
 		const needsFiles = entries.some(({ hostType }) => hostType === "proxy_host");
 		const files = needsFiles ? await internalProxyHostAccessList.listFiles() : undefined;
 		const previous = keepPrevious ? await readConfigs(entries) : [];

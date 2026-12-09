@@ -38,6 +38,8 @@ With the default `network_mode: host`, NPMpro reaches a provider container throu
 
 **Clearing a default is refused while hosts need it.** If proxy hosts use a provider without their own upstream, emptying its default is refused with the message `<provider>_upstream: still used by proxy hosts without their own upstream: ...` and the list of those hosts. Give those hosts their own upstream or choose another Auth Request first.
 
+**No upstream, no save.** A host or location that uses a provider needs an upstream: its own, or the default in Settings, Forward authentication. A save or enable without one is refused. A host that already has none (from a restore or an older version) is shown with the error `Forward authentication: no upstream for <Provider>` (Settings, Forward authentication) until an upstream is set; saving the default brings such hosts back. Any save of the forward authentication settings in Settings, not only one that sets a default, tries again the failed proxy hosts that use a provider whose default upstream is now set (hosts that failed for another reason are left alone): the toast tells how many are online again and how many still fail. See [Usage](Usage#retry-a-failed-host).
+
 The **Anubis** part of the page has the **Custom Anubis images** switch, see [Anubis](#anubis).
 
 ### 2. Choose the provider in the proxy host

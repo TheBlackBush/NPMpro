@@ -1,10 +1,11 @@
-import { Copy, Eye, Power, SquarePen, Trash2 } from "lucide-react";
+import { Copy, Eye, Power, RotateCw, SquarePen, Trash2 } from "lucide-react";
 import { DnsCheckBadge } from "src/components/DnsCheckBadge";
 import { HostRecordsBadge } from "src/components/HostRecordsBadge";
 import { RateLimitBadge } from "src/components/RateLimitBadge";
 import { RowActions } from "src/components/RowActions";
 import { useCanManage } from "src/hooks/useUser";
 import { intl, T } from "src/locale";
+import { canRetry } from "src/modules/HostRetry";
 import { CertificateFormatter } from "./Formatter/CertificateFormatter";
 import { DomainsFormatter } from "./Formatter/DomainsFormatter";
 import { GravatarFormatter } from "./Formatter/GravatarFormatter";
@@ -19,8 +20,19 @@ import { appColumnHelper as columnHelper } from "./useAppTable";
 
 export const tlsSummary = (row) => intl.formatMessage({ id: row.certificate ? "column.ssl" : "no-tls" });
 
-// The Edit (View for a user who may only view) button, then the menu: Clone, Enable or Disable, Delete
-function HostRowActions({ host, permission, object, name, onClone, onDelete, onDisableToggle, onEdit }) {
+// The Edit (View for a user who may only view) button, then the menu: Clone, Enable or Disable, Retry config (a failed config), Delete
+function HostRowActions({
+	host,
+	permission,
+	object,
+	name,
+	onClone,
+	onDelete,
+	onDisableToggle,
+	onEdit,
+	onRetry,
+	retryBusy,
+}) {
 	const canManage = useCanManage(permission);
 	return (
 		<RowActions
@@ -51,6 +63,14 @@ function HostRowActions({ host, permission, object, name, onClone, onDelete, onD
 					icon: Power,
 					onSelect: () => onDisableToggle?.(host.id, !host.enabled),
 					hidden: !canManage,
+				},
+				{
+					key: "retry",
+					label: <T id="action.retry-config" />,
+					icon: RotateCw,
+					onSelect: () => onRetry?.(host.id),
+					disabled: retryBusy,
+					hidden: !canManage || !canRetry(host),
 				},
 				{
 					key: "delete",
@@ -140,9 +160,14 @@ export const statusColumn = () =>
 				const value = info.row.original;
 				return (
 					<StatusFormatter
+						retryBusy={info.table.options.meta?.actions?.retryBusy}
 						enabled={value.enabled}
 						nginxOnline={value.npmproNginxOnline}
 						nginxErr={value.npmproNginxErr}
+						onRetry={
+							info.table.options.meta?.actions?.onRetry &&
+							(() => info.table.options.meta.actions.onRetry(value.id))
+						}
 					/>
 				);
 			},

@@ -935,7 +935,7 @@ for (const provider of FORWARD_AUTH) {
 
 const NO_GRPC_AUTHORIZATION = /grpc_set_header Authorization \$authentik_auth;/u;
 const NO_GRPC_IDENTITY = /grpc_set_header (?:X-|Remote-|Authorization)/u;
-const TV_LINE = /^TV="33"$/mu;
+const TV_LINE = /^TV="34"$/mu;
 const GRPC_HEADERS = {
 	tinyauth: [
 		"grpc_set_header Remote-User $tinyauth_remote_user;",
@@ -1051,7 +1051,7 @@ it("forward auth anubis on a gRPC host and location writes no grpc_set_header id
 	assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_IDENTITY);
 });
 
-it("the template version is 33", async () => {
+it("the template version is 34", async () => {
 	const envs = await readFile(path.join(import.meta.dirname, "../../rootfs/usr/local/bin/envs.sh"), "utf8");
 	assert.match(envs, TV_LINE);
 });
@@ -1203,6 +1203,7 @@ it("forward auth: a stored pair keeps saving when its locations change order", a
 	});
 	const host = await make({
 		npmpro_auth_request: "authelia",
+		npmpro_auth_request_upstream: "http://host.internal:9091",
 		locations: [location("b", ""), location("c", "")],
 	});
 	for (const name of ["b", "c"]) {

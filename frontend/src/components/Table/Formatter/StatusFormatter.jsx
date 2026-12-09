@@ -1,8 +1,10 @@
+import { HostRetryButton } from "src/components/HostRetryButton";
 import { StatusBadge } from "src/components/StatusBadge";
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "src/components/ui/popover";
 import { T } from "src/locale";
 
-export function StatusFormatter({ enabled, nginxOnline, nginxErr }) {
+// onRetry: writes the config again (only given when the user may manage the host)
+export function StatusFormatter({ enabled, nginxOnline, nginxErr, onRetry, retryBusy }) {
 	if (enabled && !nginxOnline) {
 		return (
 			<Popover>
@@ -25,6 +27,9 @@ export function StatusFormatter({ enabled, nginxOnline, nginxErr }) {
 					<pre className="m-0 font-mono text-xs break-words whitespace-pre-wrap">
 						{nginxErr || <T id="status.config-error.unknown" />}
 					</pre>
+					{onRetry ? (
+						<HostRetryButton onRetry={onRetry} disabled={retryBusy} className="mt-3 self-start" />
+					) : null}
 				</PopoverContent>
 			</Popover>
 		);

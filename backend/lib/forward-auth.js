@@ -103,11 +103,39 @@ const forwardAuthHost = (host, changed) =>
 		return provider !== undefined && proxyHostsForProvider([host], provider).length > 0;
 	});
 
+/** The provider names as the UI shows them */
+const PROVIDER_NAMES = {
+	anubis: "Anubis",
+	tinyauth: "Tinyauth",
+	oauth2proxy: "OAuth2 Proxy",
+	voidauth: "VoidAuth",
+	authelia: "Authelia",
+	authentik: "Authentik",
+};
+
+/**
+ * The providers the host or an enabled location uses that have no upstream: none of their own (a cu_ custom upstream
+ * counts as one) and an empty default in the effective environment (runtime settings over the environment)
+ *
+ * @param   {Object}  host  a proxy host row or payload with its locations
+ * @param   {Object}  env   effectiveEnv()
+ * @returns {string[]}  provider keys
+ */
+const missingUpstreams = (host, env) =>
+	AUTH_REQUEST_PROVIDERS.filter(
+		(provider) =>
+			usesProvider(host, provider) &&
+			!ownUpstream(host, provider) &&
+			!env[`AUTH_REQUEST_${provider.toUpperCase()}_UPSTREAM`],
+	);
+
 export {
 	AUTH_REQUEST_PROVIDERS,
 	forwardAuthHost,
 	locationAuthRequest,
+	missingUpstreams,
 	ownUpstream,
+	PROVIDER_NAMES,
 	proxyHostsForProvider,
 	upstreamConflicts,
 	usesProvider,

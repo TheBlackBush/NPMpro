@@ -187,6 +187,86 @@ async function nginxErrorResave({ admin }) {
 	}
 }
 
+const RETRY_HOSTS = ["flow-retry-a.example.com", "flow-retry-b.example.com", "flow-retry-c.example.com"];
+
+// Retry on failed hosts: B and C use the rate limit zone of host A in their advanced config, so nginx refuses both
+// while A is disabled (its zone is not written then). Retry config in the row menu and Retry in the status popover
+// answer "Still failing", Retry all in the list filtered by Config error and on the dashboard counts the failures, and
+// once A is enabled it brings both online.
+async function retryConfig({ admin }) {
+	const { page, api } = admin;
+	const proxy = (name, extra) =>
+		api("POST", "/nginx/proxy-hosts", {
+			domain_names: [name],
+			forward_scheme: "http",
+			forward_host: "127.0.0.1",
+			forward_port: 8080,
+			...extra,
+		});
+	try {
+		const a = await proxy(RETRY_HOSTS[0], { npmpro_rate_limit_enabled: true });
+		await api("POST", `/nginx/proxy-hosts/${a.id}/disable`);
+		const zone = `limit_req zone=npmpro_rl_proxy_${a.id};`;
+		await proxy(RETRY_HOSTS[1], { advanced_config: zone });
+		await proxy(RETRY_HOSTS[2], { advanced_config: zone });
+		const failing = (await api("GET", "/nginx/proxy-hosts")).filter(
+			(row) =>
+				RETRY_HOSTS.slice(1).some((name) => row.domain_names.includes(name)) &&
+				row.npmpro_nginx_online === false,
+		);
+		if (failing.length !== 2) throw new Error(`${failing.length} hosts ended in a config error, expected 2`);
+		await page.goto("/nginx/proxy");
+		await rowShows(page, RETRY_HOSTS[1], "Config error");
+		await rowShows(page, RETRY_HOSTS[2], "Config error");
+		// the row menu of B
+		await withToast(page, "Still failing", () => rowAction(page, RETRY_HOSTS[1], "Retry config"));
+		await rowShows(page, RETRY_HOSTS[1], "Config error");
+		// the status popover of C
+		await rowOf(page, RETRY_HOSTS[2]).getByRole("button", { name: "Config error", exact: true }).click();
+		await withToast(page, "Still failing", () => page.getByRole("button", { name: "Retry", exact: true }).click());
+		await page.keyboard.press("Escape");
+		await rowShows(page, RETRY_HOSTS[2], "Config error");
+		// the list filtered by Config error: Retry all in its header
+		await page.goto("/nginx/proxy?status=error");
+		await rowShows(page, RETRY_HOSTS[1], "Config error");
+		await withToast(page, "2 hosts still fail", () =>
+			page.getByRole("button", { name: "Retry all", exact: true }).click(),
+		);
+		// the dashboard: both still fail
+		await page.goto("/");
+		await withToast(page, "2 hosts still fail", () =>
+			page.getByRole("button", { name: "Retry all", exact: true }).click(),
+		);
+		// A is enabled again: its zone exists, Retry all brings both online
+		await api("POST", `/nginx/proxy-hosts/${a.id}/enable`);
+		await page.goto("/");
+		await withToast(page, "2 hosts are online again", () =>
+			page.getByRole("button", { name: "Retry all", exact: true }).click(),
+		);
+		await page.goto("/nginx/proxy");
+		await rowShows(page, RETRY_HOSTS[1], "Online");
+		await rowShows(page, RETRY_HOSTS[2], "Online");
+	} finally {
+		// B and C first: they name A's rate limit zone, so deleting A before them fails the reload of the delete
+		await removeRetryUsers(api);
+		await cleanUp(api);
+	}
+}
+
+async function removeRetryUsers(api) {
+	try {
+		const rows = await api("GET", "/nginx/proxy-hosts");
+		for (const row of rows.filter((host) =>
+			RETRY_HOSTS.slice(1).some((name) => host.domain_names.includes(name)),
+		)) {
+			// biome-ignore lint/performance/noAwaitInLoops: one delete after another, each reloads nginx
+			await api("DELETE", `/nginx/proxy-hosts/${row.id}`);
+		}
+	} catch (error) {
+		console.error(`retry config cleanup failed: ${String(error.message).split("\n")[0]}`);
+	}
+}
+
 async function unsavedChangesOfAllWindows(env) {
 	for (const type of TYPES) {
 		// biome-ignore lint/performance/noAwaitInLoops: one window type after another
@@ -620,6 +700,7 @@ export const windowFlows = [
 	{ name: "access list denied page", run: accessListDeniedPage },
 	{ name: "access list countries", run: accessListCountries },
 	{ name: "nginx error and re-save", run: nginxErrorResave },
+	{ name: "retry config", run: retryConfig },
 	{ name: "unsaved changes", run: unsavedChangesOfAllWindows },
 	{ name: "close without errors", run: closeWithoutErrors },
 	{ name: "certificate authority", run: certificateAuthority },

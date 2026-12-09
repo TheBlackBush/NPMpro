@@ -95,6 +95,7 @@ below as its release notes.
 - **Monitoring:** a Live log tab on the Monitoring page: follow the access, error, stream and TLS logs with filters for host, status and text, a detail row per line, Pause and a 2000 line view, and the backend log.
 - **Settings:** a card says when an environment variable hides a saved value, and the start-up log names them.
 - **Database:** an older develop image database is converted at the first start (sessions end once, buffering modes map to on or off, dates back to the container time zone).
+- **Hosts:** retry the config of a failed host, one or all: Retry config in the row menu, Retry in the status tooltip, and Retry all on the dashboard config errors tile and in a list filtered by Config error.
 
 ### Changed
 
@@ -149,6 +150,7 @@ below as its release notes.
 - **Forward authentication:** tinyauth and authentik pass their user and Authorization headers to gRPC upstreams, and a client can no longer send those headers itself to a gRPC upstream behind them.
 - **Certificates:** a host with Force HTTPS answers the HTTP challenge on plain http, so a host with required mTLS renews its Let's Encrypt certificate again.
 - **Forward authentication:** oauth2-proxy, VoidAuth and Authelia pass their user headers to gRPC upstreams.
+- **Forward authentication:** an empty upstream no longer breaks the nginx config; a save or enable without an upstream is refused.
 
 ### Security
 
