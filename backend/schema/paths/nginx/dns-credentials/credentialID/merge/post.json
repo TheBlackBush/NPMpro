@@ -1,0 +1,140 @@
+{
+	"operationId": "mergeDnsCredential",
+	"summary": "Merge a DNS credential into another",
+	"tags": [
+		"certificates"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "credentialID",
+			"description": "ID of the DNS credential to merge away (the source); it is deleted",
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"required": true,
+			"example": 2
+		}
+	],
+	"requestBody": {
+		"required": true,
+		"content": {
+			"application/json": {
+				"examples": {
+					"default": {
+						"value": {
+							"into": 1
+						}
+					}
+				},
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"into"
+					],
+					"properties": {
+						"into": {
+							"type": "integer",
+							"minimum": 1,
+							"description": "ID of the DNS credential that receives everything (the target); it keeps its values",
+							"example": 1
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The target credential, with what moved",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"id": 1,
+								"name": "Cloudflare",
+								"provider": "cloudflare",
+								"merged": {
+									"certificates": 2,
+									"ddns_records": 1,
+									"domains": 2,
+									"values_differed": false
+								}
+							}
+						}
+					},
+					"schema": {
+						"type": "object",
+						"description": "The target as the credential answers read it, plus `merged`",
+						"properties": {
+							"merged": {
+								"description": "What moved to the target",
+								"type": "object",
+								"additionalProperties": false,
+								"required": [
+									"certificates",
+									"ddns_records",
+									"domains",
+									"values_differed"
+								],
+								"properties": {
+									"certificates": {
+										"type": "integer",
+										"minimum": 0,
+										"description": "Certificates that now use the target"
+									},
+									"ddns_records": {
+										"type": "integer",
+										"minimum": 0,
+										"description": "Dynamic DNS records that now use the target"
+									},
+									"domains": {
+										"type": "integer",
+										"minimum": 0,
+										"description": "Domains the source held, moved or dropped because the target already held the name"
+									},
+									"values_differed": {
+										"type": "boolean",
+										"description": "True when the two credentials held another key (or one could not be read); the certificates now use the target's values"
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "The same credential twice, another DNS provider or another owner",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../../../components/error.json"
+					}
+				}
+			}
+		},
+		"404": {
+			"description": "A credential does not exist or belongs to another user",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../../../components/error.json"
+					}
+				}
+			}
+		}
+	},
+	"description": "Moves every certificate, dynamic DNS record and domain of the source to the target and deletes the source. Both need the same DNS provider and the same owner. The target keeps its values; the credentials file of each moved certificate is rewritten with them. A source domain whose name the target already holds is dropped. The audit log gets an updated entry for the target and a deleted entry for the source, without values.\n\nNeeds: Certificates manage"
+}

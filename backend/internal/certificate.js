@@ -936,4 +936,5 @@ for (const name of ["update", "setDomains", "setDnsCredential", "renew", "reissu
 	};
 }
 
+export { withCertificateLock };
 export default internalCertificate;
