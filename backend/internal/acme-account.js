@@ -174,13 +174,29 @@ const loadAcmeEmailFlag = async () => {
 	return before !== flag;
 };
 
+// a write of the file failed after the flag changed: the next sync writes again
+let emailFlagUnwritten = false;
+
+/** loadAcmeEmailFlag for a caller that must not fail on it (a read failure is logged, the caller's error stays) */
+const tryLoadAcmeEmailFlag = async () => {
+	try {
+		await loadAcmeEmailFlag();
+	} catch (err) {
+		logger.warn(`Could not read the ACME email flag: ${err.message}`);
+	}
+};
+
 /**
  * After a change of the instance account's email or of the instance CA: reloads the flag and, when it changed, writes
  * the startup settings file. Never fails the caller's action: the start log line is only informative.
  */
 const syncAcmeEmailFlag = async () => {
 	try {
-		if (await loadAcmeEmailFlag()) await writeStartupSettings();
+		if ((await loadAcmeEmailFlag()) || emailFlagUnwritten) {
+			emailFlagUnwritten = true;
+			await writeStartupSettings();
+			emailFlagUnwritten = false;
+		}
 	} catch (err) {
 		logger.warn(`Could not update the startup settings for the ACME email line: ${err.message}`);
 	}
@@ -828,6 +844,7 @@ const syncAccountsWithFiles = async () => {
 				// a stable sort keeps the oldest first among accounts named equally often
 				const chosen = accounts.toSorted((a, b) => named(b.id) - named(a.id))[0];
 				await adoptAccount(server, row, chosen);
+				await syncAcmeEmailFlag();
 				logger.info(`Adopted the ACME account ${chosen.id} of ${server}`);
 			} else if (row?.state === "registered" && !accounts.some((entry) => entry.id === row.account_id)) {
 				await acmeAccountModel.query().patchAndFetchById(row.id, {
@@ -1030,7 +1047,7 @@ const setInstanceServer = async (access, server, prevValues) => {
 	try {
 		await saveAcmeSetting(stored);
 		setStoredAcmeServer(stored);
-		await loadAcmeEmailFlag();
+		await tryLoadAcmeEmailFlag();
 		await writeStartupSettings();
 		await reapplyRuntimeGroup("certificates", prevValues);
 		await dropUnlistedProfile(access, server);
@@ -1039,7 +1056,7 @@ const setInstanceServer = async (access, server, prevValues) => {
 		await saveAcmeSetting(previous);
 		setStoredAcmeServer(previousMemory);
 		invalidate("certificates");
-		await loadAcmeEmailFlag();
+		await tryLoadAcmeEmailFlag();
 		await writeStartupSettings();
 		throw err;
 	}
@@ -1449,6 +1466,8 @@ const replaceAccount = async (access, body) => {
 				throw err;
 			}
 			moved = null;
+			// the row's email may have changed (it never throws: a failed write only warns)
+			await syncAcmeEmailFlag();
 		} catch (err) {
 			if (moved) await rm(moved, { recursive: true, force: true });
 			const failure = err instanceof errs.ValidationError ? err : notPutInPlace(err);
@@ -1559,6 +1578,7 @@ export {
 	sweepReplaceFolders,
 	sweepRunFolders,
 	syncAccountsWithFiles,
+	syncAcmeEmailFlag,
 	syncEnvEmail,
 	syncRenewalOptions,
 	updateAccount,
