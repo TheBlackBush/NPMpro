@@ -39,6 +39,8 @@ NPMpro tests the nginx config whenever it writes one. If the test fails, the hos
 - The usual cause is custom or advanced config of that host (or a custom location). Fix it and save the host again.
 - Without a message from nginx, check the nginx error log in the docker logs.
 - If the formatter fails on non-standard custom config, turn off Format nginx configs in Settings, Advanced.
+- After the fix, retry the config: **Retry config** in the host's row menu, **Retry** in the status tooltip, or **Retry all** on the dashboard tile or in a list filtered by Config error. A retry only writes the saved config again and tests it; see [Usage](Usage#retry-a-failed-host).
+- **Forward authentication: no upstream for `<Provider>`** (Settings, Forward authentication): the host uses a forward authentication provider without an upstream of its own, and the default in Settings is empty. Set the default upstream for that provider, or the host's own upstream, then save or retry the host. Saving the forward authentication settings also retries the failed hosts.
 
 ## A certificate request or renewal fails
 
