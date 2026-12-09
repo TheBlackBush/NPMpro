@@ -101,6 +101,7 @@ below as its release notes.
 
 ### Changed
 
+- **Sign-in:** without `COOKIE_SECRET` the secret that signs the session cookie is made once and kept in `/data/npmpro/cookie-secret`, so a restart, recreate or upgrade no longer signs everyone out.
 - **Certificates:** the DNS propagation time is 0 to 3600 seconds, and certificate requests wait up to two hours for certbot.
 - **Hosts:** the host window tabs follow the setup order (Details, TLS, Locations, Pages, DNS, Advanced); the Rate limit and Connection limit cards start closed with a summary and their switch in the title, with the rarely changed options under More options.
 - **Forms:** a click on a blocked Save, or a refused save, checks the whole form in every window, marks every field to fix (also ones not visited yet) and goes to the first error on the earliest tab with one; messages the window set itself stay.

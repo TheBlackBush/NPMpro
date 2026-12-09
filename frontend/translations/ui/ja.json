@@ -811,7 +811,7 @@
 	"empty-subtitle": "作ってみましょう",
 	"enabled": "有効",
 	"environment.certificates-account.NODE_TLS_REJECT_UNAUTHORIZED": "0 に設定すると、NPMpro 自身の送信接続で TLS 証明書の検証をスキップします。非推奨です。",
-	"environment.database.COOKIE_SECRET": "セッション Cookie に署名します。設定しないと起動のたびに新しいものが作られ、全員がサインアウトされます。",
+	"environment.database.COOKIE_SECRET": "セッション Cookie に署名します。設定しないと、NPMpro が初回起動時に作成し、/data/npmpro/cookie-secret に保存します。",
 	"environment.database.DB_MYSQL_HOST": "外部 MySQL または MariaDB データベースのホスト。ホスト、ユーザー、名前がすべて設定されている場合にのみ使用され、PostgreSQL より優先されます。",
 	"environment.database.DB_MYSQL_NAME": "MySQL または MariaDB データベースの名前。ホストとユーザーと併せて必要です。",
 	"environment.database.DB_MYSQL_PASSWORD": "MySQL または MariaDB データベースのパスワード。",

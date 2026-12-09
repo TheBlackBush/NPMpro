@@ -811,7 +811,7 @@
 	"empty-subtitle": "不妨创建一个吧！",
 	"enabled": "已启用",
 	"environment.certificates-account.NODE_TLS_REJECT_UNAUTHORIZED": "设为 0 时，NPMpro 在其自身的出站连接中跳过 TLS 证书验证。不推荐。",
-	"environment.database.COOKIE_SECRET": "用于签名会话 Cookie。没有它,每次启动都会生成新的 Cookie,导致所有人退出登录。",
+	"environment.database.COOKIE_SECRET": "用于签名会话 Cookie。没有它时,NPMpro 会在首次启动时生成一个,并保存在 /data/npmpro/cookie-secret 中。",
 	"environment.database.DB_MYSQL_HOST": "外部 MySQL 或 MariaDB 数据库的主机。仅当主机、用户和名称都已设置时使用，并优先于 PostgreSQL。",
 	"environment.database.DB_MYSQL_NAME": "MySQL 或 MariaDB 数据库的名称。需要与主机和用户一起设置。",
 	"environment.database.DB_MYSQL_PASSWORD": "MySQL 或 MariaDB 数据库的密码。",

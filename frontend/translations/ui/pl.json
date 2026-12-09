@@ -811,7 +811,7 @@
 	"empty-subtitle": "Może utworzysz nowy?",
 	"enabled": "Włączone",
 	"environment.certificates-account.NODE_TLS_REJECT_UNAUTHORIZED": "Ustaw na 0, aby NPMpro pomijał weryfikację certyfikatów TLS we własnych połączeniach wychodzących. Niezalecane.",
-	"environment.database.COOKIE_SECRET": "Podpisuje ciasteczko sesji. Bez niego przy każdym uruchomieniu powstaje nowe, co wylogowuje wszystkich.",
+	"environment.database.COOKIE_SECRET": "Podpisuje ciasteczko sesji. Bez niego NPMpro tworzy je przy pierwszym uruchomieniu i przechowuje w /data/npmpro/cookie-secret.",
 	"environment.database.DB_MYSQL_HOST": "Host zewnętrznej bazy danych MySQL lub MariaDB. Jest używany tylko wtedy, gdy ustawiono host, użytkownika i nazwę, i ma pierwszeństwo przed PostgreSQL.",
 	"environment.database.DB_MYSQL_NAME": "Nazwa bazy danych MySQL lub MariaDB. Wymagana razem z hostem i użytkownikiem.",
 	"environment.database.DB_MYSQL_PASSWORD": "Hasło bazy danych MySQL lub MariaDB.",

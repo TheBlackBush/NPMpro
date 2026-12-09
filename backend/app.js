@@ -1,7 +1,7 @@
-import crypto from "node:crypto";
 import cookieParser from "cookie-parser";
 import express from "express";
 import multer from "multer";
+import { cookieSecret } from "./lib/cookie-secret.js";
 import { maintenance } from "./lib/database/maintenance.js";
 import errs from "./lib/error.js";
 import { jsonReplacer } from "./lib/helpers.js";
@@ -18,7 +18,8 @@ app.disable("x-powered-by");
 app.set("json spaces", 2);
 app.set("json replacer", jsonReplacer);
 
-app.use(cookieParser(process.env.COOKIE_SECRET || crypto.randomBytes(16).toString("hex")));
+// COOKIE_SECRET, or a secret made once and kept in the data folder (lib/cookie-secret.js)
+app.use(cookieParser(cookieSecret()));
 // custom landing pages (up to 1 MiB each) travel in these bodies; every other route keeps the 100 kB default
 app.use(
 	["/api/settings/landing-pages", "/api/nginx/proxy-hosts", "/api/nginx/dead-hosts", "/api/nginx/access-lists"],

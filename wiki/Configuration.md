@@ -147,11 +147,12 @@ NPMpro named the file `/data/npmpro/dns-credentials.key` in earlier versions. At
 
 ## COOKIE_SECRET
 
-`COOKIE_SECRET` is the secret that signs the session cookie of the web UI. It is a startup variable without a field in the web UI. Set it, because:
+`COOKIE_SECRET` is the secret that signs the session cookie of the web UI. It is a startup variable without a field in the web UI, and it is optional:
 
-- **Without it, NPMpro creates a new random secret at every start.** Every restart, recreate and upgrade of the container then signs all users out.
-- **With a static random value, users stay signed in** across restarts, recreates and upgrades. The same holds for a [database move](Database), which restarts NPMpro.
-- **Keep the value.** Changing it signs everyone out once, because the existing cookies no longer match.
+- **Without it, NPMpro makes a random secret on the first start and keeps it in `/data/npmpro/cookie-secret`** (readable only by the NPMpro process). Users stay signed in across restarts, recreates and upgrades, and across a [database move](Database), which restarts NPMpro, as long as the data volume is kept. The file is not part of a [backup](Backup-and-restore): an instance restored on a new data volume makes a new one, and everyone signs in again once.
+- **Set it when the secret should not live in the data volume**, or when several containers must accept the same cookies. A set value always wins over the file.
+- **Keep the value.** Changing it, or deleting the file when it is not set, signs everyone out once, because the existing cookies no longer match.
+- **If the file cannot be written** (a read-only data volume), NPMpro logs a warning and uses a secret for that start only, so a restart signs everyone out until `COOKIE_SECRET` is set.
 - **It is listed on the Environment page** as set or not set, never with its value.
 - **Treat it like a password.** It signs the session cookie (the session inside is still checked by NPMpro), so do not publish it, do not commit it to a repository and keep it out of screenshots and logs.
 

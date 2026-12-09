@@ -6,6 +6,7 @@ Notes for installs that update to a newer NPMpro, and the variables that are not
 
 For installs that update to this version:
 
+- **Staying signed in without `COOKIE_SECRET`:** an install without `COOKIE_SECRET` now makes the cookie secret once and keeps it in `/data/npmpro/cookie-secret`. Everyone signs in once more after this update, and from then on a restart, recreate or upgrade keeps them signed in. A set `COOKIE_SECRET` still wins and changes nothing.
 - **DNS credentials per key:** moving from the old image now creates one DNS credential per key, not one per spelling. Existing duplicates can be merged in DNS credentials, **Merge into...** in the row menu (see [DNS](DNS#merge-credentials)).
 - **Renewal files of deleted certificates:** renewal files of certbot lineages without a certificate are moved to `/data/tls/certbot/renewal-orphans/` before each renewal run (one log line each), so they no longer count against Let's Encrypt rate limits. An install without any certificate moves nothing; see [Troubleshooting](Troubleshooting#certbot-names-a-certificate-that-no-longer-exists).
 - **Forward authentication without an upstream:** host configs are rewritten once at the first start (template version 34). A forward-auth upstream block is no longer written without an upstream, and a proxy host save or enable that uses a forward-auth provider with no upstream is refused.

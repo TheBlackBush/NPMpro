@@ -811,7 +811,7 @@
 	"empty-subtitle": "Почему бы не создать его?",
 	"enabled": "Включён",
 	"environment.certificates-account.NODE_TLS_REJECT_UNAUTHORIZED": "Установите 0, чтобы NPMpro не проверял TLS-сертификаты в своих исходящих соединениях. Не рекомендуется.",
-	"environment.database.COOKIE_SECRET": "Подписывает cookie сеанса. Без него при каждом запуске создаётся новый, и все пользователи выходят из системы.",
+	"environment.database.COOKIE_SECRET": "Подписывает cookie сеанса. Без него NPMpro создаёт его при первом запуске и хранит в /data/npmpro/cookie-secret.",
 	"environment.database.DB_MYSQL_HOST": "Хост внешней базы данных MySQL или MariaDB. Используется, только если заданы хост, пользователь и имя, и имеет приоритет над PostgreSQL.",
 	"environment.database.DB_MYSQL_NAME": "Имя базы данных MySQL или MariaDB. Требуется вместе с хостом и пользователем.",
 	"environment.database.DB_MYSQL_PASSWORD": "Пароль базы данных MySQL или MariaDB.",

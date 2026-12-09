@@ -113,7 +113,7 @@ services:
 #      - "INITIAL_ADMIN_PASSWORD=<initial-password>" # password of the first admin (8 to 255 characters), only with INITIAL_ADMIN_EMAIL and only on the first start
 #      - "INITIAL_ADMIN_PASSWORD_FILE=/run/secrets/initial_admin_password" # INITIAL_ADMIN_PASSWORD from a file instead (a Docker secret, see secrets: below)
 #      - "INITIAL_DEFAULT_PAGE=444" # default site on the first start: 404, 444, redirect, congratulations or html, default congratulations
-#      - "COOKIE_SECRET=some-random-string" # secret that signs the session cookie (generate one: openssl rand -hex 32, see https://github.com/TheBlackBush/NPMpro/wiki/Configuration#cookie_secret); without it a new random secret is used at every start, so every restart, recreate and upgrade signs all users out; set a static random string to keep them signed in
+#      - "COOKIE_SECRET=some-random-string" # secret that signs the session cookie (generate one: openssl rand -hex 32, see https://github.com/TheBlackBush/NPMpro/wiki/Configuration#cookie_secret); without it NPMpro makes one on the first start and keeps it in /data/npmpro/cookie-secret
 #      - "COOKIE_SECRET_FILE=/run/secrets/cookie_secret" # COOKIE_SECRET from a file instead (a Docker secret, see secrets: below)
 #      - "SECRET_KEY=..." # the instance key that encrypts saved secrets, standard base64 of 32 bytes (openssl rand -base64 32); keeps the key out of /data, see https://github.com/TheBlackBush/NPMpro/wiki/Configuration#secret_key
 #      - "SECRET_KEY_FILE=/run/secrets/secret_key" # SECRET_KEY from a file instead (a Docker secret, see secrets: below)
