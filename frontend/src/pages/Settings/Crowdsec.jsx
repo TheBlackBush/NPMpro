@@ -90,7 +90,8 @@ function StatusCard({ data, request }) {
 	const { trigger } = useFormContext();
 	const { mutate: runTest, isPending } = useTestCrowdsecSettings();
 	const [result, setResult] = useState(null);
-	const { status, keyRefused } = data;
+	const { status } = data;
+	const keyRefused = status?.keyRefused;
 	const refused = Boolean(keyRefused?.lapi || keyRefused?.appsec);
 	// the form is validated first (an empty required number would be sent as 0), its errors show in the fields
 	const onTest = async () => {

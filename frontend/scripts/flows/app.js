@@ -289,6 +289,59 @@ async function collapsedCardOpens({ admin }) {
 		throw new Error("the refused save changed the request timeout");
 }
 
+// Settings, CrowdSec: an AppSec that refuses the API key (here the admin UI's own /api/users/me, which answers 401
+// without a session; ssl_verify off for its self-signed certificate) shows a red line in the Status card and a warning
+// link on the dashboard, which opens Settings, CrowdSec. The bouncer is on for the flow, the Admin UI left out of it
+// and the failure action is pass through; the settings are put back, which clears the state.
+async function crowdsecKeyRefused({ admin }) {
+	const { page, api } = admin;
+	const before = await api("GET", "/settings/crowdsec");
+	try {
+		await api("PUT", "/settings/crowdsec", {
+			enabled: true,
+			api_key: "flow-key-refused",
+			appsec_url: "https://127.0.0.1:81/api/users/me",
+			appsec_failure_action: "passthrough",
+			ssl_verify: false,
+			admin_ui: "out",
+			force: true,
+		});
+		// the AppSec check after a save runs in the background: wait until the state shows
+		const until = Date.now() + 30_000;
+		let refused = false;
+		while (!refused && Date.now() < until) {
+			// biome-ignore lint/performance/noAwaitInLoops: one read after the other
+			refused = (await api("GET", "/settings/crowdsec")).status.key_refused.appsec;
+			if (!refused) await new Promise((resolve) => setTimeout(resolve, 500));
+		}
+		if (!refused) throw new Error("the settings never reported the refused AppSec key");
+		await page.goto("/settings/crowdsec");
+		const line = page.locator("#crowdsec-key-refused");
+		await line.waitFor();
+		const text = await line.textContent();
+		if (!text.includes("API key refused by CrowdSec (HTTP 401)")) throw new Error(`the Status card says: ${text}`);
+		await page.goto("/");
+		await page.getByRole("link", { name: "CrowdSec API key refused", exact: true }).click();
+		await page.waitForURL("**/settings/crowdsec");
+		await page.locator("#crowdsec-key-refused").waitFor();
+	} finally {
+		await api("PUT", "/settings/crowdsec", {
+			enabled: before.enabled,
+			// a key the instance had stays (null removes only the one this flow set)
+			...(before.api_key_set ? {} : { api_key: null }),
+			appsec_url: before.appsec_url,
+			appsec_failure_action: before.appsec_failure_action,
+			ssl_verify: before.ssl_verify,
+			admin_ui: before.admin_ui,
+			force: true,
+		});
+	}
+	const after = await api("GET", "/settings/crowdsec");
+	if (after.status.key_refused.appsec && !before.status.key_refused.appsec) {
+		throw new Error("the restored settings still report a refused key");
+	}
+}
+
 const MAINTENANCE_PAGE = '<!DOCTYPE html><p>flow maintenance <!--# echo var="host" --></p>';
 
 // Settings, Landing pages, Visit time: each choice is saved in the window, and the ban preview, opened in a browser in
@@ -1639,6 +1692,7 @@ export const appFlows = [
 	{ name: "crowdsec settings", run: crowdsecSettings },
 	{ name: "geoip provider", run: geoipProvider },
 	{ name: "collapsed card opens", run: collapsedCardOpens },
+	{ name: "crowdsec key refused", run: crowdsecKeyRefused },
 	{ name: "landing pages settings", run: landingPagesSettings },
 	{ name: "phone list", run: phoneList },
 	{ name: "mfa window", run: mfaWindow },
