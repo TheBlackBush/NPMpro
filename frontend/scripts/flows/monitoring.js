@@ -14,10 +14,12 @@ import { cleanUp, readLogSwitches, setLogSwitches } from "./lib.js";
 const HOST = "flow-local.example.com";
 const LOCAL = "~L";
 const REQUESTS = 5;
-const WAIT_MS = 90_000;
+const WAIT_MS = 120_000;
 const POLL_MS = 3000;
 const SEND_TRIES = 5;
 const LABEL = "Local network";
+const EMPTY_CARD = "No data yet";
+const SUMMARY_WAIT_MS = 30_000;
 
 // biome-ignore lint/style/noProcessEnv: where the proxy port of the instance is reachable, as in the live log flow
 const HTTP_URL = process.env.FLOWS_HTTP_URL;
@@ -82,27 +84,50 @@ async function waitForCountedRow(api, base) {
 // Traffic: the Top countries list has the row "Local network" with a house icon (no flag)
 async function trafficPage(page) {
 	await page.goto("/monitoring/traffic");
-	const row = page.locator("li, tr").filter({ hasText: LABEL, visible: true }).first();
+	const card = page
+		.locator("[data-slot=card]")
+		.filter({ has: page.getByRole("heading", { name: "Top countries", exact: true }) });
+	const row = card.locator("span.inline-flex").filter({ hasText: LABEL, visible: true }).first();
 	await row.waitFor();
 	if ((await row.locator("svg.lucide-house").count()) === 0) throw new Error(`the ${LABEL} row has no house icon`);
 	if ((await page.locator("body").textContent()).includes(LOCAL))
 		throw new Error(`the page shows the raw code ${LOCAL}`);
 }
 
-// the dashboard's Top countries today card never lists the local network (the summary does not either)
+// the summary counts the requests sent (so the dashboard check below is not vacuous); it is cached for a short time
+async function summaryWithTraffic(api) {
+	const deadline = Date.now() + SUMMARY_WAIT_MS;
+	while (true) {
+		// biome-ignore lint/performance/noAwaitInLoops: one read after the other
+		const summary = await api("GET", "/monitoring/summary");
+		if (summary.requests_today > 0) return summary;
+		if (Date.now() > deadline) throw new Error("the summary does not count today's requests");
+		await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+	}
+}
+
+// the dashboard's Top countries today card never lists the local network: it shows its empty text when the summary has
+// no country, or a list without it
 async function dashboard(page, api) {
-	const summary = await api("GET", "/monitoring/summary");
-	const list = JSON.stringify(summary.top_countries_today ?? []);
+	const summary = await summaryWithTraffic(api);
+	const countries = summary.top_countries_today ?? [];
+	const list = JSON.stringify(countries);
 	if (list.includes(LOCAL) || summary.top_country_today === LOCAL)
 		throw new Error(`the summary has ${LOCAL} in the top countries today: ${list}`);
 	// the card's numbers load after the page: the summary has been read once its answer is in
 	const read = page.waitForResponse((answer) => answer.url().includes("/api/monitoring/summary"));
 	await page.goto("/");
 	await read;
-	await page.getByText("Top countries today", { exact: true }).first().waitFor();
 	const card = page.locator("[data-slot=card]").filter({ hasText: "Top countries today" }).first();
 	await card.waitFor();
-	if ((await card.textContent()).includes(LABEL)) throw new Error(`the Top countries today card shows ${LABEL}`);
+	const text = (await card.textContent()) ?? "";
+	if (countries.length === 0) {
+		if (!text.includes(EMPTY_CARD))
+			throw new Error(`the Top countries today card has no country but shows: ${text}`);
+	} else if (text.includes(EMPTY_CARD)) {
+		throw new Error("the Top countries today card shows its empty text although the summary has countries");
+	}
+	if (text.includes(LABEL) || text.includes(LOCAL)) throw new Error(`the Top countries today card shows ${LABEL}`);
 	if ((await page.locator("body").textContent()).includes(LOCAL))
 		throw new Error(`the dashboard shows the raw code ${LOCAL}`);
 }
