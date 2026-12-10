@@ -289,10 +289,12 @@ async function collapsedCardOpens({ admin }) {
 		throw new Error("the refused save changed the request timeout");
 }
 
-// Settings, CrowdSec: an AppSec that refuses the API key (here the admin UI's own /api/users/me, which answers 401
-// without a session; ssl_verify off for its self-signed certificate) shows a red line in the Status card and a warning
-// link on the dashboard, which opens Settings, CrowdSec. The bouncer is on for the flow, the Admin UI left out of it
-// and the failure action is pass through; the settings are put back, which clears the state.
+// Settings, CrowdSec: an AppSec that refuses the API key (here the admin UI's own /api/settings/crowdsec, which answers
+// 401 without a session) shows a red line in the Status card and a warning link on the dashboard, which opens
+// Settings, CrowdSec. The probe is not under /api/users: that router's limiter counts every failed request, so earlier
+// probes and logins turn its 401 into a 429. A request with no bearer is never counted on this path. ssl_verify is off
+// for the self-signed certificate. The bouncer is on for the flow, the Admin UI left out of it and the failure action is
+// pass through; the settings are put back, which clears the state.
 async function crowdsecKeyRefused({ admin }) {
 	const { page, api } = admin;
 	const before = await api("GET", "/settings/crowdsec");
@@ -300,7 +302,7 @@ async function crowdsecKeyRefused({ admin }) {
 		await api("PUT", "/settings/crowdsec", {
 			enabled: true,
 			api_key: "flow-key-refused",
-			appsec_url: "https://127.0.0.1:81/api/users/me",
+			appsec_url: "https://127.0.0.1:81/api/settings/crowdsec",
 			appsec_failure_action: "passthrough",
 			ssl_verify: false,
 			admin_ui: "out",
