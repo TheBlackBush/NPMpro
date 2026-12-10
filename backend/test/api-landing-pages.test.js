@@ -45,7 +45,7 @@ it("the first start imported the old CrowdSec pages and wrote the global files",
 	);
 	assert.match(await api.read("/data/public/pages/global/upstream-error.html"), /Site unavailable/u);
 	assert.match(
-		await api.read("/data/crowdsec/crowdsec.conf"),
+		await api.read("/data/npmpro/crowdsec.conf"),
 		/^CAPTCHA_TEMPLATE_PATH=\/data\/public\/pages\/global\/captcha\.html$/mu,
 	);
 });

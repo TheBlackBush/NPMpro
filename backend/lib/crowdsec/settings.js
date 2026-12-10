@@ -4,11 +4,11 @@ import path from "node:path";
 // order and with its defaults (test/crowdsec-settings.test.js keeps them equal). The API uses the lower-case names;
 // crowdsec.conf is written from the values. Pure, so it is tested without a database or files.
 
-export const HEADER = "# Written by NPMpro from Settings, CrowdSec. Changes here are overwritten.";
-export const RET_CODES = [200, 202, 204, 301, 302, 400, 401, 403, 404, 405, 406, 444, 500];
-export const BAN_RESPONSES = ["page", "redirect", "status"];
-export const SECRET_KEYS = ["api_key", "captcha_secret_key"];
-export const CROWDSEC_ENV_KEYS = {
+const HEADER = "# Written by NPMpro from Settings, CrowdSec. Changes here are overwritten.";
+const RET_CODES = [200, 202, 204, 301, 302, 400, 401, 403, 404, 405, 406, 444, 500];
+const BAN_RESPONSES = ["page", "redirect", "status"];
+const SECRET_KEYS = ["api_key", "captcha_secret_key"];
+const CROWDSEC_ENV_KEYS = {
 	enabled: "CROWDSEC_ENABLED",
 	api_url: "CROWDSEC_LAPI_URL",
 	api_key: "CROWDSEC_API_KEY",
@@ -36,7 +36,7 @@ const choice = (key, file, values, value) => ({ key, file, kind: "enum", values,
 const managed = (key, file, value) => ({ key, file, kind: "managed", default: value });
 const text = (key, file, kind, value = "") => ({ key, file, kind, default: value });
 
-export const CROWDSEC_FIELDS = [
+const CROWDSEC_FIELDS = [
 	bool("enabled", "ENABLED", false),
 	text("api_url", "API_URL", "url", "http://127.0.0.1:8080"),
 	text("api_key", "API_KEY", "secret"),
@@ -75,18 +75,18 @@ export const CROWDSEC_FIELDS = [
 
 // how the admin UI meets CrowdSec (Settings, CrowdSec, Admin UI and CrowdSec): checked like every host (bans,
 // captchas and AppSec), bans (bans and captchas, AppSec skipped) or out (not checked at all)
-export const ADMIN_UI_CHOICES = ["checked", "bans", "out"];
+const ADMIN_UI_CHOICES = ["checked", "bans", "out"];
 
 // settings of NPMpro that are not bouncer keys: how a ban answers (page, redirect or status code, it decides which of
 // the ban keys are written) and how the admin UI meets CrowdSec
 const EXTRA_FIELDS = [
 	{ key: "ban_response", kind: "enum", values: BAN_RESPONSES, default: "page" },
-	{ key: "admin_ui", kind: "enum", values: ADMIN_UI_CHOICES, default: "checked" },
+	{ key: "admin_ui", kind: "enum", values: ADMIN_UI_CHOICES, default: "bans" },
 ];
 const ALL_FIELDS = [...CROWDSEC_FIELDS, ...EXTRA_FIELDS];
 
-export const CROWDSEC_DEFAULTS = Object.fromEntries(ALL_FIELDS.map((field) => [field.key, field.default]));
-export const EDITABLE_KEYS = ALL_FIELDS.filter((field) => field.kind !== "managed")
+const CROWDSEC_DEFAULTS = Object.fromEntries(ALL_FIELDS.map((field) => [field.key, field.default]));
+const EDITABLE_KEYS = ALL_FIELDS.filter((field) => field.kind !== "managed")
 	.map((field) => field.key)
 	.filter((key) => !SECRET_KEYS.includes(key));
 
@@ -107,7 +107,7 @@ const inRange = (field, value) => Number.isInteger(value) && value >= field.min 
  * @param   {*}      value
  * @returns {boolean}
  */
-export const isValidValue = (field, value) => {
+const isValidValue = (field, value) => {
 	switch (field.kind) {
 		case "bool":
 			return typeof value === "boolean";
@@ -165,7 +165,7 @@ const parseFileValue = (field, raw) => {
  * @param   {Record<string, string>} lines
  * @returns {{ values: Object, unknown: string[], dropped: string[] }}
  */
-export const valuesFromFile = (lines) => {
+const valuesFromFile = (lines) => {
 	const byFile = new Map(CROWDSEC_FIELDS.map((field) => [field.file, field]));
 	const values = { ...CROWDSEC_DEFAULTS };
 	const dropped = [];
@@ -187,7 +187,7 @@ export const valuesFromFile = (lines) => {
 };
 
 /** CROWDSEC_ENABLED as the settings read it: true, false (any case, trimmed) or undefined for anything else */
-export const parseCrowdsecEnabledEnv = (raw) => ENV_PARSERS.enabled(String(raw ?? "").trim());
+const parseCrowdsecEnabledEnv = (raw) => ENV_PARSERS.enabled(String(raw ?? "").trim());
 
 const ENV_PARSERS = {
 	enabled: (raw) => {
@@ -202,12 +202,14 @@ const ENV_PARSERS = {
 
 /**
  * The admin UI choice of a stored meta: admin_ui when it is valid, else the switch of rows written before the select
- * (admin_ui_excluded true: bans, false: checked; a restored or merged older backup still has it), else the default
+ * (admin_ui_excluded true: bans, false: checked; a restored or merged older backup still has it), else checked (a
+ * stored row without either is an install from before the default changed; a new install has no row, and the store
+ * reads it as Bans only)
  *
  * @param   {Object} [stored]
  * @returns {"checked"|"bans"|"out"}
  */
-export const adminUiOf = (stored) => {
+const adminUiOf = (stored) => {
 	if (ADMIN_UI_CHOICES.includes(stored?.admin_ui)) return stored.admin_ui;
 	if (typeof stored?.admin_ui_excluded === "boolean") return stored.admin_ui_excluded ? "bans" : "checked";
 	return "checked";
@@ -222,7 +224,7 @@ export const adminUiOf = (stored) => {
  * @param   {Object} env  process.env or a test object
  * @returns {{ values: Object, locked: string[], invalid: string[] }}
  */
-export const mergeCrowdsecConfig = (stored, env) => {
+const mergeCrowdsecConfig = (stored, env) => {
 	const values = { ...CROWDSEC_DEFAULTS };
 	for (const field of ALL_FIELDS) {
 		const value = stored?.[field.key];
@@ -253,7 +255,7 @@ export const mergeCrowdsecConfig = (stored, env) => {
  * @param   {Object} values
  * @returns {string[]}
  */
-export const requiredFiles = (values) => [
+const requiredFiles = (values) => [
 	...(values.use_tls_auth ? [values.tls_client_cert, values.tls_client_key].filter(Boolean) : []),
 	...(values.ban_response === "page" && values.ban_template_path ? [values.ban_template_path] : []),
 	...(values.captcha_provider && values.captcha_template_path ? [values.captcha_template_path] : []),
@@ -280,7 +282,7 @@ const PEM_KINDS = {
  * @param   {Object}  values  effective values, secrets in plain text
  * @returns {boolean}
  */
-export const appsecKeyMissing = (values) => Boolean(values.enabled && values.appsec_url && !values.api_key);
+const appsecKeyMissing = (values) => Boolean(values.enabled && values.appsec_url && !values.api_key);
 
 /**
  * The rules between fields (the API schema checks each field on its own). Files must exist only while the bouncer is
@@ -293,7 +295,7 @@ export const appsecKeyMissing = (values) => Boolean(values.enabled && values.app
  * @param   {Function} [options.parses]  (key, container path) => boolean for the TLS client files, see tls-files.js
  * @returns {string[]}
  */
-export const validateCrowdsec = (values, { exists, readable = exists, parses = () => true }) => {
+const validateCrowdsec = (values, { exists, readable = exists, parses = () => true }) => {
 	const problems = [];
 	if (values.enabled) {
 		if (values.api_url === "") problems.push("Enter the LAPI URL.");
@@ -353,7 +355,7 @@ const fileValue = (field, values) => {
  * @param   {Object} values  effective values, secrets in plain text
  * @returns {string}
  */
-export const renderCrowdsecConf = (values) =>
+const renderCrowdsecConf = (values) =>
 	`${[HEADER, ...CROWDSEC_FIELDS.map((field) => `${field.file}=${fileValue(field, values)}`)].join("\n")}\n`;
 
 /**
@@ -367,7 +369,7 @@ export const renderCrowdsecConf = (values) =>
  * @param   {Function} encrypt  (plain) => sealed
  * @returns {Object}   the new meta
  */
-export const applyCrowdsecUpdate = (stored, body, locked, encrypt) => {
+const applyCrowdsecUpdate = (stored, body, locked, encrypt) => {
 	const next = { ...stored };
 	next.admin_ui = adminUiOf(stored);
 	delete next.admin_ui_excluded;
@@ -394,7 +396,7 @@ export const applyCrowdsecUpdate = (stored, body, locked, encrypt) => {
  * @param   {string[]} [locked]  fields set by the environment: a secret sent for one is ignored, so it is not a change
  * @returns {string[]}
  */
-export const changedCrowdsecKeys = (before, after, body, locked = []) => [
+const changedCrowdsecKeys = (before, after, body, locked = []) => [
 	...EDITABLE_KEYS.filter((key) => before[key] !== after[key]),
 	...SECRET_KEYS.filter((key) => {
 		if (locked.includes(key) || !Object.hasOwn(body, key)) return false;
@@ -402,3 +404,26 @@ export const changedCrowdsecKeys = (before, after, body, locked = []) => [
 		return typeof body[key] === "string" && body[key].trim() !== "" && body[key].trim() !== before[key];
 	}),
 ];
+
+export {
+	ADMIN_UI_CHOICES,
+	adminUiOf,
+	applyCrowdsecUpdate,
+	appsecKeyMissing,
+	BAN_RESPONSES,
+	CROWDSEC_DEFAULTS,
+	CROWDSEC_ENV_KEYS,
+	CROWDSEC_FIELDS,
+	changedCrowdsecKeys,
+	EDITABLE_KEYS,
+	HEADER,
+	isValidValue,
+	mergeCrowdsecConfig,
+	parseCrowdsecEnabledEnv,
+	RET_CODES,
+	renderCrowdsecConf,
+	requiredFiles,
+	SECRET_KEYS,
+	validateCrowdsec,
+	valuesFromFile,
+};

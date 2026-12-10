@@ -56,7 +56,7 @@ if grep -qxF "include /usr/local/nginx/conf/crowdsec-bouncer.conf;" /data/npmpro
     # hand-edited file at the first start (afterwards the backend writes a file both read the same), so this follows
     # the backend's parser, not the bouncer's.
     crowdsec_value() {
-        tr -d '\r' < /data/crowdsec/crowdsec.conf 2> /dev/null | awk -v key="$1" '
+        tr -d '\r' < /data/npmpro/crowdsec.conf 2> /dev/null | awk -v key="$1" '
             {
                 line = $0
                 sub(/^[ \t]*(export[ \t]+)?/, "", line)
@@ -85,8 +85,8 @@ if grep -qxF "include /usr/local/nginx/conf/crowdsec-bouncer.conf;" /data/npmpro
     }
     crowdsec_unusable=""
     crowdsec_reason=""
-    if [ ! -f /data/crowdsec/crowdsec.conf ] || [ ! -r /data/crowdsec/crowdsec.conf ]; then
-        crowdsec_unusable=/data/crowdsec/crowdsec.conf
+    if [ ! -f /data/npmpro/crowdsec.conf ] || [ ! -r /data/npmpro/crowdsec.conf ]; then
+        crowdsec_unusable=/data/npmpro/crowdsec.conf
         crowdsec_reason="is missing or cannot be read"
     elif [ "$(crowdsec_value USE_TLS_AUTH | tr '[:upper:]' '[:lower:]')" = "true" ]; then
         # the bouncer takes PEM only, and has no passphrase for an encrypted key
@@ -107,7 +107,10 @@ if grep -qxF "include /usr/local/nginx/conf/crowdsec-bouncer.conf;" /data/npmpro
         fi
     fi
     crowdsec_message=""
-    if [ -n "$crowdsec_unusable" ]; then
+    if [ ! -f /data/npmpro/crowdsec.conf ] && [ -f /data/crowdsec/crowdsec.conf ]; then
+        # the first start after the move: the backend writes the new file from the imported settings and reloads
+        crowdsec_message="CrowdSec: the bouncer settings move to /data/npmpro/crowdsec.conf, the bouncer starts after the backend wrote them"
+    elif [ -n "$crowdsec_unusable" ]; then
         crowdsec_message="CrowdSec: $crowdsec_unusable $crowdsec_reason, the bouncer stays off until it is fixed (Settings, CrowdSec)"
     elif [ -n "$(crowdsec_value APPSEC_URL)" ] && [ -z "$(crowdsec_value API_KEY)" ]; then
         # AppSec always authenticates with the API key, also with TLS client authentication: without one it refuses

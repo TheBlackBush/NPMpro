@@ -2,7 +2,7 @@
 
 Connecte le bouncer CrowdSec intégré à NPMpro à votre conteneur CrowdSec. Chaque requête vers vos hôtes est vérifiée d'après les décisions de l'API locale de CrowdSec (LAPI) et, avec une URL AppSec, d'après les règles d'AppSec. L'enregistrement applique les paramètres aussitôt par un rechargement de nginx ; le conteneur ne redémarre pas.
 
-NPMpro écrit `/data/crowdsec/crowdsec.conf` à partir de ces paramètres. Les modifications manuelles de ce fichier sont écrasées. Les pages de blocage et de captcha se choisissent dans **Paramètres**, **Pages d'accueil**, où l'on peut aussi coller ou téléverser une page personnalisée.
+NPMpro écrit `/data/npmpro/crowdsec.conf` à partir de ces paramètres. Les modifications manuelles de ce fichier sont écrasées. Les pages de blocage et de captcha se choisissent dans **Paramètres**, **Pages d'accueil**, où l'on peut aussi coller ou téléverser une page personnalisée.
 
 Une variable définie sur le conteneur l'emporte sur l'interface et verrouille le champ : `CROWDSEC_ENABLED`, `CROWDSEC_LAPI_URL`, `CROWDSEC_API_KEY`, `CROWDSEC_APPSEC_URL`.
 

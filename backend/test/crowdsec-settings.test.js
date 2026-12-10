@@ -23,13 +23,18 @@ const on = (extra = {}) => ({ ...CROWDSEC_DEFAULTS, enabled: true, api_key: "k",
 
 it("reads the admin UI choice, also from rows written before the select", () => {
 	const of = (stored) => mergeCrowdsecConfig(stored, {}).values.admin_ui;
+	// a stored row without the field (an empty one too) is an older one: checked; a new install has no row and is
+	// handled by the store
 	assert.equal(of({}), "checked");
+	assert.equal(of(undefined), "checked");
+	assert.equal(of({ mode: "stream" }), "checked");
 	assert.equal(of({ admin_ui: "out" }), "out");
 	assert.equal(of({ admin_ui_excluded: true }), "bans");
 	assert.equal(of({ admin_ui_excluded: false }), "checked");
 	assert.equal(of({ admin_ui: "bans", admin_ui_excluded: false }), "bans");
 	assert.equal(of({ admin_ui: "nope", admin_ui_excluded: true }), "bans");
 	assert.equal(of({ admin_ui_excluded: "yes" }), "checked");
+	assert.equal(of({ admin_ui: "excluded-not-a-choice" }), "checked");
 	assert.equal(
 		Object.hasOwn(mergeCrowdsecConfig({ admin_ui_excluded: true }, {}).values, "admin_ui_excluded"),
 		false,
@@ -45,6 +50,7 @@ it("a save writes admin_ui and drops the old switch, also when the body does not
 	});
 	assert.equal(applyCrowdsecUpdate({ admin_ui_excluded: true }, { admin_ui: "out" }, [], encrypt).admin_ui, "out");
 	assert.equal(applyCrowdsecUpdate({}, {}, [], encrypt).admin_ui, "checked");
+	assert.equal(applyCrowdsecUpdate({ mode: "stream" }, {}, [], encrypt).admin_ui, "checked");
 });
 
 it("writes nothing of the admin UI choice into crowdsec.conf", () => {
@@ -149,7 +155,7 @@ it("lets a set env var win and lock its field, ignores invalid ones", () => {
 	assert.equal(merged.values.mode, "live");
 	assert.deepEqual(merged.locked, ["enabled", "api_url"]);
 	assert.deepEqual(merged.invalid, ["CROWDSEC_API_KEY"]);
-	assert.deepEqual(mergeCrowdsecConfig(undefined, {}).values, CROWDSEC_DEFAULTS);
+	assert.deepEqual(mergeCrowdsecConfig(undefined, {}).values, { ...CROWDSEC_DEFAULTS, admin_ui: "checked" });
 });
 
 it("validates the cross-field rules", () => {

@@ -126,7 +126,7 @@ describe("value registry", () => {
 			name: "CROWDSEC_API_KEY",
 			class: "secret",
 			fileForm: true,
-			plainCopy: "crowdsec.conf",
+			plainCopy: "npmpro/crowdsec.conf",
 			locks: { group: "crowdsec", key: "api_key" },
 		});
 	});

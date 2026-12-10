@@ -37,7 +37,7 @@ after(async () => {
 });
 
 const settings = async () => (await admin.get("/settings/crowdsec")).body;
-const conf = () => api.read("/data/crowdsec/crowdsec.conf");
+const conf = () => api.read("/data/npmpro/crowdsec.conf");
 const lastAudit = async () => {
 	const row = await api.db("audit_log").where({ object_type: "setting" }).orderBy("id", "desc").first();
 	return JSON.parse(row.meta);
@@ -52,6 +52,10 @@ it("answers the defaults of a fresh install without any secret", async () => {
 	// empty on new installs (user decision 2026-11-12)
 	assert.equal(res.body.appsec_url, "");
 	assert.equal(res.body.ban_response, "page");
+	assert.equal(res.body.admin_ui, "bans");
+	// the empty import of the first start stores the choice, so the row never reads as an older one
+	const row = await api.db("setting").where({ id: "crowdsec" }).first();
+	assert.equal((typeof row.meta === "string" ? JSON.parse(row.meta) : row.meta).admin_ui, "bans");
 	assert.equal(res.body.api_key_set, false);
 	assert.equal(res.body.captcha_secret_set, false);
 	assert.equal(Object.hasOwn(res.body, "api_key"), false);
@@ -70,6 +74,19 @@ it("answers the defaults of a fresh install without any secret", async () => {
 		await api.read("/data/npmpro/nginx/crowdsec.conf"),
 		"# the CrowdSec bouncer is off (Settings, CrowdSec)\n",
 	);
+});
+
+it("reads Bans only without a row and the old choice from a row without the field, an empty one too", async () => {
+	const first = await api.db("setting").where({ id: "crowdsec" }).first();
+	try {
+		await api.db("setting").where({ id: "crowdsec" }).delete();
+		assert.equal((await admin.get("/settings/crowdsec")).body.admin_ui, "bans");
+		await api.db("setting").insert({ ...first, meta: JSON.stringify({}) });
+		assert.equal((await admin.get("/settings/crowdsec")).body.admin_ui, "checked");
+	} finally {
+		await api.db("setting").where({ id: "crowdsec" }).delete();
+		await api.db("setting").insert(first);
+	}
 });
 
 it("is for admins only", async () => {
@@ -139,6 +156,7 @@ it("refuses even a forced save that would lock the admin UI out, and allows the 
 		api_key: KEY,
 		appsec_url: appsecUrl,
 		appsec_failure_action: "deny",
+		admin_ui: "checked",
 	};
 	try {
 		await admin.put("/settings/crowdsec", { enabled: false });
@@ -596,7 +614,7 @@ it("a restore that turns CrowdSec on writes the log includes", async () => {
 
 // a start after the container ran with CROWDSEC_ENABLED=false and the variable was removed: the file on disk says off
 const startWithConf = async (enabled) => {
-	await writeFile(path.join(api.root, "data/crowdsec/crowdsec.conf"), `ENABLED=${enabled}\n`);
+	await writeFile(path.join(api.root, "data/npmpro/crowdsec.conf"), `ENABLED=${enabled}\n`);
 	const { prepareApp } = await import("../startup.js");
 	await prepareApp({ background: false });
 };

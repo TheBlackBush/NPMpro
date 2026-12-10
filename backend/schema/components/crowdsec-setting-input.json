@@ -243,7 +243,7 @@
 				"bans",
 				"out"
 			],
-			"description": "How the admin interface meets CrowdSec: checked (bans, captchas and AppSec, like every host), bans (bans and captchas, no AppSec) or out (not checked). Default: checked"
+			"description": "How the admin interface meets CrowdSec: checked (bans, captchas and AppSec, like every host), bans (bans and captchas, no AppSec) or out (not checked). Default: bans on a new install and on one moved from an old crowdsec.conf; an install that already had CrowdSec settings keeps its choice"
 		},
 		"force": {
 			"type": "boolean",

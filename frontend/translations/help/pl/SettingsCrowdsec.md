@@ -2,7 +2,7 @@
 
 Łączy wbudowanego w NPMpro bouncera CrowdSec z Twoim kontenerem CrowdSec. Każde żądanie do Twoich hostów jest sprawdzane na podstawie decyzji lokalnego API CrowdSec (LAPI) oraz, przy podanym adresie URL AppSec, na podstawie reguł AppSec. Zapis stosuje ustawienia od razu przez przeładowanie nginx; kontener nie jest restartowany.
 
-NPMpro zapisuje `/data/crowdsec/crowdsec.conf` na podstawie tych ustawień. Ręczne zmiany tego pliku są nadpisywane. Strony blokady i captcha wybiera się w **Ustawienia**, **Strony docelowe**, gdzie można też wkleić lub przesłać własną stronę.
+NPMpro zapisuje `/data/npmpro/crowdsec.conf` na podstawie tych ustawień. Ręczne zmiany tego pliku są nadpisywane. Strony blokady i captcha wybiera się w **Ustawienia**, **Strony docelowe**, gdzie można też wkleić lub przesłać własną stronę.
 
 Zmienna ustawiona na kontenerze ma pierwszeństwo przed interfejsem i blokuje pole: `CROWDSEC_ENABLED`, `CROWDSEC_LAPI_URL`, `CROWDSEC_API_KEY`, `CROWDSEC_APPSEC_URL`.
 

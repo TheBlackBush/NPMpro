@@ -51,7 +51,7 @@ it("ignores locked fields in a save and stores none of them", async () => {
 	assert.equal(res.body.mode, "stream");
 	const meta = await storedMeta();
 	for (const key of ["enabled", "api_url", "api_key"]) assert.equal(Object.hasOwn(meta, key), false, key);
-	const file = await api.read("/data/crowdsec/crowdsec.conf");
+	const file = await api.read("/data/npmpro/crowdsec.conf");
 	assert.match(file, /^API_KEY=env-key-secret$/mu);
 	assert.match(file, /^MODE=stream$/mu);
 });

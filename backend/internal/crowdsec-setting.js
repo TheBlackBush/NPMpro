@@ -1,7 +1,12 @@
 import { accessSync, constants, existsSync } from "node:fs";
 import { testConnection } from "../lib/crowdsec/connection-test.js";
 import { applyCrowdsecFiles, bouncerLoaded } from "../lib/crowdsec/files.js";
-import { importCrowdsecFile, recoverCrowdsecFromWrittenFile } from "../lib/crowdsec/import.js";
+import {
+	hasHandEditedLegacyConf,
+	importCrowdsecFile,
+	recoverCrowdsecFromWrittenFile,
+	retireLegacyCrowdsecConf,
+} from "../lib/crowdsec/import.js";
 import { crowdsecKeyState } from "../lib/crowdsec/key-state.js";
 import {
 	applyCrowdsecUpdate,
@@ -263,6 +268,8 @@ const startCrowdsec = async ({ nginx = internalNginx, log = logger } = {}) => {
 			nginxError = err.message;
 			log.error(`CrowdSec: the settings did not pass nginx -t and were not applied: ${err.message}`);
 		}
+		// the new file is written: the old one is not read anymore
+		if (nginxError === null) await retireLegacyCrowdsecConf({ log });
 		return {
 			values: cfg.values,
 			locked: cfg.locked,
@@ -451,7 +458,12 @@ const internalCrowdsecSetting = {
  * @returns {Promise<void>}
  */
 const reloadCrowdsecAfterRestore = async () => {
-	if (!(await hasStoredCrowdsec()) && (await recoverCrowdsecFromWrittenFile())) {
+	// a restored older backup's hand-edited file is imported; the written file is read back only when there is none
+	if (
+		!(await hasStoredCrowdsec()) &&
+		!(await hasHandEditedLegacyConf()) &&
+		(await recoverCrowdsecFromWrittenFile())
+	) {
 		logger.info("CrowdSec: the settings of this instance were kept through the restore");
 	} else {
 		await importCrowdsecFile();
@@ -468,6 +480,7 @@ const reloadCrowdsecAfterRestore = async () => {
 	} finally {
 		invalidate("logs");
 	}
+	await retireLegacyCrowdsecConf({ log: logger });
 	void Promise.resolve()
 		.then(() => hooks.onApplied())
 		.catch((err) => logger.warn(`CrowdSec: the poll after the restore failed: ${err.message}`));

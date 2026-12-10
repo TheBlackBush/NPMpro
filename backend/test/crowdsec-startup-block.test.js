@@ -23,7 +23,7 @@ it("prints one line while the bouncer is off", () => {
 });
 
 it("prints the block of the spec, never a secret", () => {
-	const values = on();
+	const values = on({ admin_ui: "checked" });
 	const text = renderStartupBlock({
 		values,
 		lockedBy: { api_key: "CROWDSEC_API_KEY" },

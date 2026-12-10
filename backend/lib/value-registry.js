@@ -242,7 +242,7 @@ const ENV_VALUES = freezeAll([
 		name: "CROWDSEC_API_KEY",
 		class: "secret",
 		fileForm: true,
-		plainCopy: "crowdsec.conf",
+		plainCopy: "npmpro/crowdsec.conf",
 		locks: { group: "crowdsec", key: "api_key" },
 	},
 ]);
@@ -313,7 +313,7 @@ const STORED_VALUES = freezeAll([
 			backupType: "settings_crowdsec",
 			env: "CROWDSEC_API_KEY",
 			mcpKey: "api_key",
-			plainCopy: "crowdsec.conf",
+			plainCopy: "npmpro/crowdsec.conf",
 		}),
 	),
 	sealedOf(
@@ -383,7 +383,7 @@ const STORED_VALUES = freezeAll([
 		key: "API_KEY",
 		class: "secret",
 		backupType: "never",
-		plainCopy: "crowdsec.conf",
+		plainCopy: "npmpro/crowdsec.conf",
 		why: "the lua bouncer reads it; mode 0600",
 	},
 	{
@@ -391,7 +391,7 @@ const STORED_VALUES = freezeAll([
 		key: "SECRET_KEY",
 		class: "secret",
 		backupType: "never",
-		plainCopy: "crowdsec.conf",
+		plainCopy: "npmpro/crowdsec.conf",
 		why: "the lua bouncer reads it; mode 0600",
 	},
 	// the instance key that encrypts the saved secrets: a backup holds the sealed values, never the key that opens them

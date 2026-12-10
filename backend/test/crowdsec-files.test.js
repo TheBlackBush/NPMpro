@@ -41,7 +41,7 @@ it("reads the files where the backend writes them", () => {
 	assert.ok(INCLUDE_ON.includes("/usr/local/nginx/conf/crowdsec-bouncer.conf"));
 	const bouncer = read("rootfs/usr/local/nginx/conf/crowdsec-bouncer.conf");
 	assert.match(bouncer, /if ngx\.var\.unix == "1" or ngx\.var\.npmpro_crowdsec_skip == "1" then/u);
-	assert.match(bouncer, /cs\.init\("\/data\/crowdsec\/crowdsec\.conf"/u);
+	assert.match(bouncer, /cs\.init\("\/data\/npmpro\/crowdsec\.conf"/u);
 });
 
 it("no longer switches the bouncer in start.sh or copies the example config", () => {
@@ -57,7 +57,7 @@ const runCheck = (root, conf) => {
 	mkdirSync(path.join(root, "data/npmpro/nginx"), { recursive: true });
 	mkdirSync(path.join(root, "data/crowdsec"), { recursive: true });
 	writeFileSync(path.join(root, "data/npmpro/nginx/crowdsec.conf"), INCLUDE_ON);
-	const confFile = path.join(root, "data/crowdsec/crowdsec.conf");
+	const confFile = path.join(root, "data/npmpro/crowdsec.conf");
 	// null: no crowdsec.conf, undefined: leave it as it is
 	if (conf === null) rmSync(confFile, { force: true });
 	else if (conf !== undefined) writeFileSync(confFile, conf);
@@ -76,7 +76,7 @@ const UNSET = "is not set";
 it("launch.sh turns the bouncer off while crowdsec.conf is missing or not a readable file", () => {
 	const root = mkdtempSync(path.join(os.tmpdir(), "csl-"));
 	try {
-		const conf = `${root}/data/crowdsec/crowdsec.conf`;
+		const conf = `${root}/data/npmpro/crowdsec.conf`;
 		const missing = runCheck(root, null);
 		assert.equal(missing.include, INCLUDE_OFF);
 		assert.equal(missing.out, offLine(conf, CONF_REASON));
@@ -91,6 +91,27 @@ it("launch.sh turns the bouncer off while crowdsec.conf is missing or not a read
 			chmodSync(conf, 0o000);
 			assert.equal(runCheck(root, undefined).include, INCLUDE_OFF);
 		}
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+// the first start after the move: only the old file exists, so the include is switched off with the move note until
+// the backend has written the new file (it then switches the include on and reloads)
+it("launch.sh keeps the bouncer off at the first start after the move, until the new file exists", () => {
+	const ENABLED_LINE = `${["ENABLED", "true"].join("=")}\n`;
+	const root = mkdtempSync(path.join(os.tmpdir(), "csl-"));
+	// the harness prefixes every /data/ path with the temporary root
+	const note = `CrowdSec: the bouncer settings move to ${root}/data/npmpro/crowdsec.conf, the bouncer starts after the backend wrote them\n`;
+	try {
+		mkdirSync(path.join(root, "data/crowdsec"), { recursive: true });
+		writeFileSync(path.join(root, "data/crowdsec/crowdsec.conf"), ENABLED_LINE);
+		const first = runCheck(root, null);
+		assert.equal(first.include, INCLUDE_OFF);
+		assert.equal(first.out, note);
+		const written = runCheck(root, ENABLED_LINE);
+		assert.equal(written.include, INCLUDE_ON);
+		assert.equal(written.out, "");
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
