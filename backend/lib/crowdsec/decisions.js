@@ -59,7 +59,7 @@ const tooLarge = () => Object.assign(new Error("too large"), { tooLarge: true })
  * @param {{ maxBytes?: number, signal?: AbortSignal }} [opts]
  * @returns {Promise<string>}
  */
-export const readLimited = async (body, { maxBytes = MAX_BODY, signal } = {}) => {
+const readLimited = async (body, { maxBytes = MAX_BODY, signal } = {}) => {
 	const iterator = body[Symbol.asyncIterator]();
 	let onAbort;
 	const aborted = new Promise((_, reject) => {
@@ -204,7 +204,7 @@ const isHttps = (apiUrl) => {
  * @param {{ fetch?: typeof fetch, timeoutMs?: number }} [opts] fetch is used for the verified API key path only
  * @returns {Promise<object[]>} the decisions (an empty list when the LAPI answers null)
  */
-export const fetchDecisions = (conf, { fetch: fetchFn = globalThis.fetch, timeoutMs = 10000 } = {}) => {
+const fetchDecisions = (conf, { fetch: fetchFn = globalThis.fetch, timeoutMs = 10000 } = {}) => {
 	if (conf.useTls) {
 		return fetchTls(conf, timeoutMs);
 	}
@@ -225,7 +225,7 @@ const UNITS = { h: 3600, m: 60, s: 1, ms: 0.001, us: 1e-6, µs: 1e-6, ns: 1e-9 }
  * @param {unknown} text
  * @returns {number}
  */
-export const parseGoDuration = (text) => {
+const parseGoDuration = (text) => {
 	const str = String(text ?? "").trim();
 	if (str === "" || str.startsWith("-")) {
 		return 0;
@@ -263,7 +263,7 @@ const countBy = (list, pick, label) => {
  * @param {(ip: string) => string | null} geoLookup
  * @param {Map<number, number>} firstSeen
  */
-export const summariseDecisions = (list, now, geoLookup, firstSeen) => {
+const summariseDecisions = (list, now, geoLookup, firstSeen) => {
 	const items = Array.isArray(list) ? list.filter((d) => d && typeof d === "object") : [];
 	let added = 0;
 	for (const d of items) {
@@ -313,3 +313,5 @@ export const summariseDecisions = (list, now, geoLookup, firstSeen) => {
 		countries: [...countryCounts].map(([c, count]) => ({ country: c, count })).sort((a, b) => b.count - a.count),
 	};
 };
+
+export { fetchDecisions, parseGoDuration, readLimited, summariseDecisions };
