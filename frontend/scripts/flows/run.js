@@ -20,6 +20,7 @@ import { hostDnsFlows } from "./hostdns.js";
 import { hostFlows } from "./hosts.js";
 import { ADMIN_EMAIL, removeFlowData, signIn, VIEWER_EMAIL } from "./lib.js";
 import { liveLogFlows } from "./livelog.js";
+import { monitoringFlows } from "./monitoring.js";
 import { notificationsFlows } from "./notifications.js";
 import { rateLimitFlows } from "./ratelimit.js";
 import { firstScriptFrame, NoRetryError, rerunWarning, shotName, shouldRetry, trackContexts } from "./runner.js";
@@ -56,6 +57,7 @@ const flows = [
 	...webhookFlows,
 	...serverFlows,
 	...liveLogFlows,
+	...monitoringFlows,
 	...rateLimitFlows,
 	...shadowedFlows,
 	...settingsJumpFlows,
