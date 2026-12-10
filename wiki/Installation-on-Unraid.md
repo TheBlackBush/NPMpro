@@ -1,6 +1,8 @@
 # Installation on Unraid
 
-NPMpro has an Unraid template, `unraid-npmpro.xml` in the repository. It starts the container with bridge networking, the ports 81, 8080 and 8443, the data in `/mnt/user/appdata/npmpro` and the same reduced capabilities as `compose.yaml`. Until the first release the template uses the `develop` image.
+NPMpro has an Unraid template, `unraid-npmpro.xml` in the repository. It starts the container with bridge networking, the ports 81, 8080 and 8443, the data in `/mnt/user/appdata/npmpro` and the same reduced capabilities as `compose.yaml`.
+
+<!-- remove at 1.0.0 -->Until the first release the template uses the `develop` image.
 
 ## Install
 
@@ -66,7 +68,7 @@ mkdir -p /mnt/user/appdata/npmpro-secrets
 
 Then, in the advanced fields, set Secrets folder to `/mnt/user/appdata/npmpro-secrets` and `INITIAL_ADMIN_PASSWORD_FILE` to `/run/secrets/initial_admin_password`, and leave `INITIAL_ADMIN_PASSWORD` empty (set the value or its `_FILE` form, never both). Keep the folder outside the Appdata folder; the files must be readable by root (created in the Unraid terminal they are owned by root with mode 600). The rules are in [Secrets from files](Configuration#secrets-from-files).
 
-Set `SECRET_KEY_FILE` the same way (`openssl rand -base64 32`), see [Configuration](Configuration#secret_key). Checking or rotating the key is in [Security](Security#the-instance-key).
+The key that seals the stored secrets is in `/mnt/user/appdata/npmpro/npmpro/secret.key` by default, so a copy of the Appdata folder holds it. To keep it out, set `SECRET_KEY_FILE` the same way (`openssl rand -base64 32`), see [Configuration](Configuration#secret_key). Checking or rotating the key is in [Security](Security#the-instance-key).
 
 ## Other variables
 
