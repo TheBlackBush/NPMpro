@@ -69,6 +69,7 @@
 									"key_refused": {
 										"lapi": false,
 										"appsec": false,
+										"confirmed": false,
 										"since": null,
 										"status": null
 									}

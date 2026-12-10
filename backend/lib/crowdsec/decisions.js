@@ -74,7 +74,7 @@ export const readLimited = async (body, { maxBytes = MAX_BODY, signal } = {}) =>
 	const chunks = [];
 	let size = 0;
 	try {
-		for (;;) {
+		while (true) {
 			const next = await (signal ? Promise.race([iterator.next(), aborted]) : iterator.next());
 			if (next.done) {
 				break;

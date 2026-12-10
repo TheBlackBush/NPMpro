@@ -70,10 +70,13 @@ const statusOf = async () => {
 	};
 };
 
+const HTTP_STATUS = /HTTP (?<code>\d{3})/u;
+
 /**
- * Feeds the AppSec part of the refused-key state from a connection test of the saved values: a refusal sets it, an
- * answer that took the key (or no AppSec URL) clears it, any other result (unreachable, TLS) leaves it. A bouncer
- * that is off clears the state.
+ * Feeds the refused-key state from a connection test of the saved values. The LAPI check: a refusal sets the LAPI part
+ * (a confirmed refusal of the key unless a TLS client certificate is the authentication), an answer clears it. The
+ * AppSec check: a 401 sets the AppSec part, an answer that took the key (or no AppSec URL) clears it. Any other result
+ * (unreachable, TLS) leaves a part. A bouncer that is off clears the state.
  *
  * @param {Object} values  the saved settings, secrets in plain text
  * @param {{ checks: Object[] }} [result]  testConnection's result, when the bouncer is on
@@ -83,9 +86,14 @@ const feedKeyState = (values, result) => {
 		crowdsecKeyState.clear();
 		return;
 	}
+	const lapi = result?.checks.find((item) => item.name === "lapi");
+	if (lapi?.result === "key_refused") {
+		const code = Number(HTTP_STATUS.exec(lapi.message)?.groups.code) || undefined;
+		crowdsecKeyState.lapi(true, code, { byKey: !values.use_tls_auth });
+	} else if (lapi?.result === "ok") crowdsecKeyState.lapi(false);
 	const appsec = result?.checks.find((item) => item.name === "appsec");
 	if (!appsec) crowdsecKeyState.appsec(false);
-	else if (appsec.result === "refused") crowdsecKeyState.appsec(true, 401);
+	else if (appsec.result === "refused") crowdsecKeyState.appsec(true);
 	else if (appsec.result === "ok") crowdsecKeyState.appsec(false);
 };
 
@@ -95,6 +103,18 @@ const sameTarget = (a, b) =>
 	a.api_url === b.api_url &&
 	a.appsec_url === b.appsec_url &&
 	a.ssl_verify === b.ssl_verify;
+
+// the poll asks for this while the AppSec part is set and the LAPI takes the key: a key fixed at runtime clears it
+crowdsecKeyState.onRecheck(async () => {
+	const { values } = await getCrowdsecConfig();
+	feedKeyState(values, values.enabled ? await testConnection(values, { timeoutMs: TEST_TIMEOUT_MS }) : undefined);
+});
+
+// a check that ran with the saved values feeds the state only while they are still saved (a later save wins)
+const feedIfStillSaved = async (values, result) => {
+	const current = (await getCrowdsecConfig()).values;
+	if (current.enabled === values.enabled && sameTarget(values, current)) feedKeyState(values, result);
+};
 
 // the GET answer: the values without the two secrets, whether each is set, the locks and the status line
 const viewOf = async (cfg) => {
@@ -383,7 +403,7 @@ const internalCrowdsecSetting = {
 			.then(() => hooks.onApplied())
 			.catch((err) => logger.warn(`CrowdSec: the poll after the save failed: ${err.message}`));
 		void (after.values.enabled ? testConnection(after.values, { timeoutMs: TEST_TIMEOUT_MS }) : Promise.resolve())
-			.then((result) => feedKeyState(after.values, result))
+			.then((result) => feedIfStillSaved(after.values, result))
 			.catch((err) => logger.warn(`CrowdSec: the key check after the save failed: ${err.message}`));
 		return await internalCrowdsecSetting.get(access);
 	},

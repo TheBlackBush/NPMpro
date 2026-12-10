@@ -64,7 +64,7 @@ it("answers the defaults of a fresh install without any secret", async () => {
 		reachable: false,
 		last_contact: null,
 		error: null,
-		key_refused: { lapi: false, appsec: false, since: null, status: null },
+		key_refused: { lapi: false, appsec: false, confirmed: false, since: null, status: null },
 	});
 	assert.equal(
 		await api.read("/data/npmpro/nginx/crowdsec.conf"),

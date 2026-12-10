@@ -29,7 +29,7 @@
 		},
 		"crowdsec_key_refused": {
 			"type": "boolean",
-			"description": "Whether CrowdSec refuses the bouncer's API key: requests then pass without bans and without the AppSec check until the key is fixed"
+			"description": "Whether the CrowdSec LAPI refuses the bouncer's API key: requests then pass without bans and without the AppSec check until the key is fixed"
 		},
 		"requests_today": {
 			"type": [

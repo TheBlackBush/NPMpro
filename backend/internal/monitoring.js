@@ -301,7 +301,7 @@ const createMonitoring = ({
 				// "no data yet" with them)
 				traffic_enabled: Boolean(values.traffic_enabled),
 				crowdsec_enabled: Boolean(bans.configured),
-				crowdsec_key_refused: keyState.view().lapi || keyState.view().appsec,
+				crowdsec_key_refused: keyState.view().lapi,
 				requests_today: null,
 				series_24h: null,
 				error_rate_today: null,
