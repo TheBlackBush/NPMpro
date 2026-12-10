@@ -5,6 +5,7 @@
 	"required": [
 		"traffic_enabled",
 		"crowdsec_enabled",
+		"crowdsec_key_refused",
 		"requests_today",
 		"series_24h",
 		"error_rate_today",
@@ -25,6 +26,10 @@
 		"crowdsec_enabled": {
 			"type": "boolean",
 			"description": "Whether the CrowdSec bouncer is configured. The ban numbers below are null when it is false, and also while its last poll failed"
+		},
+		"crowdsec_key_refused": {
+			"type": "boolean",
+			"description": "Whether the CrowdSec LAPI refuses the bouncer's API key: requests then pass without bans and without the AppSec check until the key is fixed"
 		},
 		"requests_today": {
 			"type": [

@@ -22,6 +22,7 @@
 							"value": {
 								"traffic_enabled": true,
 								"crowdsec_enabled": true,
+								"crowdsec_key_refused": false,
 								"requests_today": 1520,
 								"series_24h": [
 									{

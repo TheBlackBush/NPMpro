@@ -236,6 +236,7 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     --mount=type=bind,source=patches/lua-cs-bouncer-appsec-request-id.patch,target=/tmp/lua-cs-bouncer-appsec-request-id.patch \
     --mount=type=bind,source=patches/lua-cs-bouncer-live-failure-cache.patch,target=/tmp/lua-cs-bouncer-live-failure-cache.patch \
     --mount=type=bind,source=patches/lua-cs-bouncer-appsec-client-headers.patch,target=/tmp/lua-cs-bouncer-appsec-client-headers.patch \
+    --mount=type=bind,source=patches/lua-cs-bouncer-appsec-key-refused.patch,target=/tmp/lua-cs-bouncer-appsec-key-refused.patch \
     echo "Alpine packages of ${ALPINE_REFRESH:-any week}" && \
     apk upgrade --no-cache -a && \
     apk add --no-cache tzdata tini dinit llvm-libunwind libc++ \
@@ -276,6 +277,8 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     # the AppSec request starts from the headers the client sent (patches/lua-cs-bouncer-appsec-client-headers.patch),
     # kept by crowdsec-bouncer.conf before nginx rewrites or removes them for the upstream
     git apply /tmp/lua-cs-bouncer-appsec-client-headers.patch && \
+    # an AppSec that answers 401 (key refused) lets the request pass, one error line a minute (patches/lua-cs-bouncer-appsec-key-refused.patch)
+    git apply /tmp/lua-cs-bouncer-appsec-key-refused.patch && \
     cd /app && \
     mv /src/lua-cs-bouncer/lib/* /usr/local/share/lua/5.1 && \
     mv /src/lua-cs-bouncer/templates/captcha.html /etc/captcha.html.original && \

@@ -289,6 +289,83 @@ async function collapsedCardOpens({ admin }) {
 		throw new Error("the refused save changed the request timeout");
 }
 
+// Settings, CrowdSec: an AppSec 401 the LAPI does not confirm shows a warning line in the Status card; a LAPI that
+// refuses the same key shows the red line and a warning link on the dashboard, which opens Settings, CrowdSec. Both
+// stand-ins are the admin UI's own /api/settings/crowdsec, which answers 401 without a session (the LAPI URL ends in
+// "?lapi=", so the decisions path lands in the query). The probe is not under /api/users: that router's limiter counts
+// every failed request, so earlier probes and logins turn its 401 into a 429. A request with no bearer is never counted
+// on this path. ssl_verify is off for the self-signed certificate. The bouncer is on for the flow, the Admin UI left
+// out of it and the failure action is pass through; the settings are put back, which clears the state.
+const KEY_PROBE = "https://127.0.0.1:81/api/settings/crowdsec";
+
+async function crowdsecKeyRefused({ admin }) {
+	const { page, api } = admin;
+	const before = await api("GET", "/settings/crowdsec");
+	// the checks after a save run in the background: wait until the state shows
+	const waitForState = async (test, what) => {
+		const until = Date.now() + 30_000;
+		while (Date.now() < until) {
+			// biome-ignore lint/performance/noAwaitInLoops: one read after the other
+			if (test((await api("GET", "/settings/crowdsec")).status.key_refused)) return;
+			await new Promise((resolve) => setTimeout(resolve, 500));
+		}
+		throw new Error(`the settings never reported ${what}`);
+	};
+	try {
+		await api("PUT", "/settings/crowdsec", {
+			enabled: true,
+			api_key: "flow-key-refused",
+			appsec_url: KEY_PROBE,
+			appsec_failure_action: "passthrough",
+			ssl_verify: false,
+			admin_ui: "out",
+			force: true,
+		});
+		await waitForState((state) => state.appsec && !state.lapi, "an AppSec 401 the LAPI does not confirm");
+		await page.goto("/settings/crowdsec");
+		const note = page.locator("#crowdsec-appsec-unconfirmed");
+		await note.waitFor();
+		const noteText = await note.textContent();
+		if (!noteText.includes("AppSec answered HTTP 401")) throw new Error(`the Status card says: ${noteText}`);
+		if ((await page.locator("#crowdsec-key-refused").count()) !== 0) {
+			throw new Error("an AppSec 401 alone shows the refused key line");
+		}
+
+		await api("PUT", "/settings/crowdsec", { api_url: `${KEY_PROBE}?lapi=`, force: true });
+		await waitForState((state) => state.confirmed, "the refused key confirmed by the LAPI");
+		await page.goto("/settings/crowdsec");
+		const line = page.locator("#crowdsec-key-refused");
+		await line.waitFor();
+		const text = await line.textContent();
+		if (!text.includes("API key refused by CrowdSec (HTTP 401)")) throw new Error(`the Status card says: ${text}`);
+		if ((await page.locator("#crowdsec-appsec-unconfirmed").count()) !== 0) {
+			throw new Error("a confirmed refusal still shows the unconfirmed AppSec line");
+		}
+		await page.goto("/");
+		await page.getByRole("link", { name: "CrowdSec API key refused", exact: true }).click();
+		await page.waitForURL("**/settings/crowdsec");
+		await page.locator("#crowdsec-key-refused").waitFor();
+	} finally {
+		await api("PUT", "/settings/crowdsec", {
+			enabled: before.enabled,
+			api_url: before.api_url,
+			// a key the instance had stays (null removes only the one this flow set)
+			...(before.api_key_set ? {} : { api_key: null }),
+			appsec_url: before.appsec_url,
+			appsec_failure_action: before.appsec_failure_action,
+			ssl_verify: before.ssl_verify,
+			admin_ui: before.admin_ui,
+			force: true,
+		});
+	}
+	// the restore's checks run in the background too
+	const was = before.status.key_refused;
+	await waitForState(
+		(state) => (state.lapi === was.lapi || !state.lapi) && (state.appsec === was.appsec || !state.appsec),
+		"the restored state",
+	);
+}
+
 const MAINTENANCE_PAGE = '<!DOCTYPE html><p>flow maintenance <!--# echo var="host" --></p>';
 
 // Settings, Landing pages, Visit time: each choice is saved in the window, and the ban preview, opened in a browser in
@@ -1639,6 +1716,7 @@ export const appFlows = [
 	{ name: "crowdsec settings", run: crowdsecSettings },
 	{ name: "geoip provider", run: geoipProvider },
 	{ name: "collapsed card opens", run: collapsedCardOpens },
+	{ name: "crowdsec key refused", run: crowdsecKeyRefused },
 	{ name: "landing pages settings", run: landingPagesSettings },
 	{ name: "phone list", run: phoneList },
 	{ name: "mfa window", run: mfaWindow },

@@ -147,7 +147,7 @@ const copyTable = async ({ source, target, table, key, kinds, batchSize = BATCH_
 	const targetEngine = engineOf(target);
 	let copied = 0;
 	const copyPages = async (trx) => {
-		for (;;) {
+		while (true) {
 			const rows = await readRows(source, source(table).select("*").orderBy(key).limit(batchSize).offset(copied));
 			if (rows.length === 0) break;
 			await insertRows(

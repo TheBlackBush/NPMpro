@@ -142,6 +142,7 @@ below as its release notes.
 
 ### Fixed
 
+- **CrowdSec:** an API key the LAPI refuses no longer makes AppSec block every request when the failure action is deny (an AppSec 401 the LAPI does not confirm still follows the failure action); Settings and the dashboard report the refused key.
 - **Start log:** an ACME email saved in Settings, Certificates is shown as set (with its source) instead of "not set".
 - **Version check:** no error in the log while no release is published (GitHub answers 404).
 - **Certificates:** Certbot no longer renews certificates that were deleted in NPMpro (on an install with at least one

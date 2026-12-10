@@ -65,7 +65,14 @@
 									"loaded": true,
 									"reachable": true,
 									"last_contact": "2026-11-17T09:30:00.000Z",
-									"error": null
+									"error": null,
+									"key_refused": {
+										"lapi": false,
+										"appsec": false,
+										"confirmed": false,
+										"since": null,
+										"status": null
+									}
 								}
 							}
 						}

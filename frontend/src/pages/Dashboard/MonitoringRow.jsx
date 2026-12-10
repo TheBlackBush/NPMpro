@@ -1,4 +1,4 @@
-import { FlagIcon, GaugeIcon, ShieldBanIcon, TriangleAlertIcon } from "lucide-react";
+import { FlagIcon, GaugeIcon, ShieldAlertIcon, ShieldBanIcon, TriangleAlertIcon } from "lucide-react";
 import { Link } from "react-router";
 import { Flag } from "src/components";
 import { countryLabel } from "src/components/Monitoring/CountryName";
@@ -151,7 +151,8 @@ function MonitoringRow() {
 	const canView = hasPermission(ADMIN, VIEW, user?.permissions, user?.roles);
 	const canChange = hasPermission(ADMIN, MANAGE, user?.permissions, user?.roles);
 	const states = cardStates(data, { canView });
-	if (!hasVisibleCard(states)) return null;
+	const keyRefused = canView && data.crowdsecKeyRefused === true;
+	if (!hasVisibleCard(states) && !keyRefused) return null;
 
 	const {
 		requestsToday,
@@ -260,7 +261,20 @@ function MonitoringRow() {
 		),
 	];
 
-	return <div className="grid gap-4 @lg:grid-cols-2 @4xl:grid-cols-4">{cards}</div>;
+	return (
+		<>
+			{keyRefused ? (
+				<Link
+					to="/settings/crowdsec"
+					className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm font-medium text-foreground outline-none hover:bg-destructive/15 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+				>
+					<ShieldAlertIcon className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+					<T id="dashboard.crowdsec-key-refused" />
+				</Link>
+			) : null}
+			{hasVisibleCard(states) ? <div className="grid gap-4 @lg:grid-cols-2 @4xl:grid-cols-4">{cards}</div> : null}
+		</>
+	);
 }
 
 export { MonitoringRow };

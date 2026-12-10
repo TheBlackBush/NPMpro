@@ -59,7 +59,13 @@ it("answers the defaults of a fresh install without any secret", async () => {
 	assert.deepEqual(res.body.locked, []);
 	assert.deepEqual(res.body.locked_by, {});
 	assert.equal(res.body.secret_error, false);
-	assert.deepEqual(res.body.status, { loaded: false, reachable: false, last_contact: null, error: null });
+	assert.deepEqual(res.body.status, {
+		loaded: false,
+		reachable: false,
+		last_contact: null,
+		error: null,
+		key_refused: { lapi: false, appsec: false, confirmed: false, since: null, status: null },
+	});
 	assert.equal(
 		await api.read("/data/npmpro/nginx/crowdsec.conf"),
 		"# the CrowdSec bouncer is off (Settings, CrowdSec)\n",

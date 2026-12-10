@@ -91,6 +91,11 @@ function StatusCard({ data, request }) {
 	const { mutate: runTest, isPending } = useTestCrowdsecSettings();
 	const [result, setResult] = useState(null);
 	const { status } = data;
+	const keyRefused = status?.keyRefused;
+	// the LAPI refuses the key: bans and the AppSec check are off. An AppSec 401 the LAPI does not confirm keeps the
+	// failure action, so it gets its own line
+	const refused = Boolean(keyRefused?.lapi);
+	const appsecUnconfirmed = Boolean(keyRefused?.appsec && !keyRefused?.confirmed);
 	// the form is validated first (an empty required number would be sent as 0), its errors show in the fields
 	const onTest = async () => {
 		setResult(null);
@@ -114,6 +119,21 @@ function StatusCard({ data, request }) {
 				{result?.error ? <ErrorAlert error={result.error} /> : null}
 				{result?.checks ? <CheckList checks={result.checks} /> : null}
 			</SettingLineNote>
+			{refused ? (
+				<SettingLineNote id="crowdsec-key-refused">
+					<StatusAlert
+						variant="danger"
+						icon={CircleAlert}
+						id="crowdsec.status.key-refused"
+						data={{ status: keyRefused.status ?? "?" }}
+					/>
+				</SettingLineNote>
+			) : null}
+			{appsecUnconfirmed ? (
+				<SettingLineNote id="crowdsec-appsec-unconfirmed">
+					<StatusAlert variant="warning" icon={TriangleAlert} id="crowdsec.status.appsec-unconfirmed" />
+				</SettingLineNote>
+			) : null}
 			<SettingLine
 				id="crowdsec-status-bouncer"
 				layout="value"

@@ -2,6 +2,7 @@ import { accessSync, constants, existsSync } from "node:fs";
 import { testConnection } from "../lib/crowdsec/connection-test.js";
 import { applyCrowdsecFiles, bouncerLoaded } from "../lib/crowdsec/files.js";
 import { importCrowdsecFile, recoverCrowdsecFromWrittenFile } from "../lib/crowdsec/import.js";
+import { crowdsecKeyState } from "../lib/crowdsec/key-state.js";
 import {
 	applyCrowdsecUpdate,
 	appsecKeyMissing,
@@ -65,7 +66,54 @@ const statusOf = async () => {
 		reachable: Boolean(last?.reachable),
 		last_contact: last?.fetched_at ?? null,
 		error: last?.error ?? null,
+		key_refused: crowdsecKeyState.view(),
 	};
+};
+
+const HTTP_STATUS = /HTTP (?<code>\d{3})/u;
+
+/**
+ * Feeds the refused-key state from a connection test of the saved values. The LAPI check: a refusal sets the LAPI part
+ * (a confirmed refusal of the key unless a TLS client certificate is the authentication), an answer clears it. The
+ * AppSec check: a 401 sets the AppSec part, an answer that took the key (or no AppSec URL) clears it. Any other result
+ * (unreachable, TLS) leaves a part. A bouncer that is off clears the state.
+ *
+ * @param {Object} values  the saved settings, secrets in plain text
+ * @param {{ checks: Object[] }} [result]  testConnection's result, when the bouncer is on
+ */
+const feedKeyState = (values, result) => {
+	if (!values.enabled) {
+		crowdsecKeyState.clear();
+		return;
+	}
+	const lapi = result?.checks.find((item) => item.name === "lapi");
+	if (lapi?.result === "key_refused") {
+		const code = Number(HTTP_STATUS.exec(lapi.message)?.groups.code) || undefined;
+		crowdsecKeyState.lapi(true, code, { byKey: !values.use_tls_auth });
+	} else if (lapi?.result === "ok") crowdsecKeyState.lapi(false);
+	const appsec = result?.checks.find((item) => item.name === "appsec");
+	if (!appsec) crowdsecKeyState.appsec(false);
+	else if (appsec.result === "refused") crowdsecKeyState.appsec(true);
+	else if (appsec.result === "ok") crowdsecKeyState.appsec(false);
+};
+
+// the settings a connection test depends on for the key: when a test used these, its answer is about the saved key
+const sameTarget = (a, b) =>
+	a.api_key === b.api_key &&
+	a.api_url === b.api_url &&
+	a.appsec_url === b.appsec_url &&
+	a.ssl_verify === b.ssl_verify;
+
+// the poll asks for this while the AppSec part is set and the LAPI takes the key: a key fixed at runtime clears it
+crowdsecKeyState.onRecheck(async () => {
+	const { values } = await getCrowdsecConfig();
+	feedKeyState(values, values.enabled ? await testConnection(values, { timeoutMs: TEST_TIMEOUT_MS }) : undefined);
+});
+
+// a check that ran with the saved values feeds the state only while they are still saved (a later save wins)
+const feedIfStillSaved = async (values, result) => {
+	const current = (await getCrowdsecConfig()).values;
+	if (current.enabled === values.enabled && sameTarget(values, current)) feedKeyState(values, result);
 };
 
 // the GET answer: the values without the two secrets, whether each is set, the locks and the status line
@@ -262,7 +310,9 @@ const logCrowdsecBlock = async (
 		} = start;
 		const bouncerOff = missingFiles.length > 0 || appsecNoKey;
 		const active = values.enabled && !nginxError && !bouncerOff;
-		const checks = active ? (await test(values, { timeoutMs })).checks : [];
+		const result = active ? await test(values, { timeoutMs }) : null;
+		const checks = result ? result.checks : [];
+		feedKeyState(values, result ?? undefined);
 		const warnings = startupWarnings({
 			values,
 			checks,
@@ -352,6 +402,9 @@ const internalCrowdsecSetting = {
 		void Promise.resolve()
 			.then(() => hooks.onApplied())
 			.catch((err) => logger.warn(`CrowdSec: the poll after the save failed: ${err.message}`));
+		void (after.values.enabled ? testConnection(after.values, { timeoutMs: TEST_TIMEOUT_MS }) : Promise.resolve())
+			.then((result) => feedIfStillSaved(after.values, result))
+			.catch((err) => logger.warn(`CrowdSec: the key check after the save failed: ${err.message}`));
 		return await internalCrowdsecSetting.get(access);
 	},
 
@@ -368,7 +421,11 @@ const internalCrowdsecSetting = {
 		const { force: _force, ...changes } = body ?? {};
 		const before = await getCrowdsecConfig();
 		const { values } = effectiveCrowdsec(applyCrowdsecUpdate(before.stored, changes, before.locked, encrypt));
-		return await testConnection(values, { timeoutMs: TEST_TIMEOUT_MS });
+		const result = await testConnection(values, { timeoutMs: TEST_TIMEOUT_MS });
+		// only a test of the saved key and addresses says anything about the saved state
+		const saved = effectiveCrowdsec(before.stored).values;
+		if (sameTarget(values, saved)) feedKeyState(saved, result);
+		return result;
 	},
 
 	/**

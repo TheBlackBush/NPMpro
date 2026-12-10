@@ -1,0 +1,36 @@
+diff --git a/lib/crowdsec.lua b/lib/crowdsec.lua
+index 9779c83..d6ed172 100644
+--- a/lib/crowdsec.lua
++++ b/lib/crowdsec.lua
+@@ -789,7 +789,30 @@ function csmod.AppSecCheck(ip)
+       return ok, remediation, status_code, appsec_response, nil
+     end
+   elseif res.status == 401 then
+-    ngx.log(ngx.ERR, "Unauthenticated request to APPSEC")
++    -- NPMpro: AppSec answers 401 to a refused API key and also when it could not check the key with its LAPI (slow,
++    -- down, an error answer). The request passes only while NPMpro has confirmed the refusal itself (its LAPI calls
++    -- with the same key are refused): the backend keeps this file while they are. It is read at most every 5 seconds;
++    -- a missing file is not confirmed, and any other 401 keeps the failure action set above.
++    local confirmed = runtime.cache:get("appsec_key_refused_confirmed")
++    if confirmed == nil then
++      local file = io.open("/run/npmpro/crowdsec-key-refused", "r")
++      confirmed = file ~= nil
++      if file ~= nil then
++        file:close()
++      end
++      runtime.cache:set("appsec_key_refused_confirmed", confirmed, 5)
++    end
++    if confirmed then
++      -- not defaults: these override the deny values set above, so the request passes
++      ok = true
++      remediation = "allow"
++      status_code = 200
++      if runtime.cache:add("appsec_key_refused_logged", true, 60) then
++        ngx.log(ngx.ERR, "[Crowdsec] AppSec refused the API key (HTTP 401) and the LAPI refuses it too: requests pass without the AppSec check; fix the key in Settings, CrowdSec")
++      end
++    elseif runtime.cache:add("appsec_key_unconfirmed_logged", true, 60) then
++      ngx.log(ngx.ERR, "[Crowdsec] AppSec answered 401 without a refusal confirmed by the LAPI (AppSec could not check the API key with its LAPI): the failure action applies")
++    end
+   else
+     ngx.log(ngx.ERR, "Bad request to APPSEC (" .. res.status .. "): " .. res.body)
+   end

@@ -257,7 +257,8 @@
 				"loaded",
 				"reachable",
 				"last_contact",
-				"error"
+				"error",
+				"key_refused"
 			],
 			"properties": {
 				"loaded": {
@@ -281,6 +282,46 @@
 						"null"
 					],
 					"description": "The error of that poll, null when it succeeded"
+				},
+				"key_refused": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"lapi",
+						"appsec",
+						"confirmed",
+						"since",
+						"status"
+					],
+					"properties": {
+						"lapi": {
+							"type": "boolean",
+							"description": "The LAPI refused the bouncer's credentials at the last decisions poll or connection test (HTTP 401 or 403)"
+						},
+						"appsec": {
+							"type": "boolean",
+							"description": "AppSec answered HTTP 401 at the last AppSec check: it refuses the API key or could not check it with its LAPI. Alone it is not a confirmed refusal: requests follow the AppSec failure action"
+						},
+						"confirmed": {
+							"type": "boolean",
+							"description": "The LAPI refuses the same API key (not a TLS client certificate): only then does an AppSec 401 let requests pass without the AppSec check"
+						},
+						"since": {
+							"type": [
+								"string",
+								"null"
+							],
+							"description": "When the LAPI first refused the bouncer's credentials (ISO 8601 in UTC), null while it takes them"
+						},
+						"status": {
+							"type": [
+								"integer",
+								"null"
+							],
+							"description": "The HTTP status of the LAPI's refusal, null while it takes the credentials"
+						}
+					},
+					"description": "Whether CrowdSec refuses the API key: while the LAPI refuses it requests pass without bans and without the AppSec check"
 				}
 			},
 			"description": "The state of the bouncer and of its last contact with the LAPI"

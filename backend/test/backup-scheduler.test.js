@@ -21,7 +21,7 @@ const fakeClock = () => {
 		// moves time forward and fires the timers that are due, awaiting each
 		advance: async (ms) => {
 			const end = clock.value + ms;
-			for (;;) {
+			while (true) {
 				const due = clock.timers
 					.map((timer, id) => ({ timer, id }))
 					.filter(({ timer }) => timer && timer.at <= end)

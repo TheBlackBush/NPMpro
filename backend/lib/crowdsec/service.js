@@ -1,6 +1,7 @@
 import { global as logger } from "../../logger.js";
 import { isCrowdsecConfigured, parseCrowdsecConf, readCrowdsecConf } from "./config.js";
 import { fetchDecisions, summariseDecisions } from "./decisions.js";
+import { crowdsecKeyState } from "./key-state.js";
 
 const POLL_MS = 60000;
 // how long CrowdSec stays unreachable before the state goes bad
@@ -44,6 +45,8 @@ const defaultTimers = {
  * @param   {Function}  [deps.geoLookup]  (ip) => country code | null
  * @param   {Function}  [deps.now]
  * @param   {Object}    [deps.timers]
+ * @param   {Object}    [deps.keyState]   the refused-key state: a 401 or 403 sets its LAPI part, a good answer clears it
+ *                                        (and rechecks a set AppSec part); every poll writes its flag file again
  * @param   {Function}  [deps.onState]    ({ state: "bad" | "ok" | "off", error?, secrets? }) after a poll: bad once CrowdSec has
  *                                        been unreachable for 5 minutes in a row, ok when reachable, off when not configured
  *                                        (false: not written now, told again at the next poll)
@@ -57,6 +60,7 @@ const createCrowdsecService = ({
 	timers = defaultTimers,
 	log = logger,
 	onState = null,
+	keyState = crowdsecKeyState,
 } = {}) => {
 	const firstSeen = new Map();
 	let seeded = false;
@@ -116,6 +120,8 @@ const createCrowdsecService = ({
 		if (!isCrowdsecConfigured(conf)) {
 			reset({ configured: false });
 			unreachableSince = null;
+			keyState.clear();
+			keyState.sync();
 			await tell({ state: "off" });
 			return;
 		}
@@ -132,6 +138,16 @@ const createCrowdsecService = ({
 			};
 			loggedError = null;
 			unreachableSince = null;
+			keyState.lapi(false);
+			keyState.sync();
+			// the LAPI takes the key: an AppSec 401 seen earlier is checked again, so a key fixed at runtime clears it
+			if (keyState.view().appsec) {
+				try {
+					await keyState.recheck();
+				} catch (err) {
+					log.warn(`CrowdSec: the AppSec key check failed: ${err?.message ?? err}`);
+				}
+			}
 			await tell({ state: "ok" });
 		} catch (err) {
 			const error = err?.message || String(err);
@@ -139,6 +155,9 @@ const createCrowdsecService = ({
 			state = { ...state, configured: true, reachable: false, error };
 			if (error !== loggedError) log.warn(`CrowdSec decisions: ${error}`);
 			loggedError = error;
+			// with a TLS client certificate the LAPI refused the certificate, which says nothing about AppSec's key
+			if (err?.status === 401 || err?.status === 403) keyState.lapi(true, err.status, { byKey: !conf.useTls });
+			keyState.sync();
 			unreachableSince ??= now();
 			if (now() - unreachableSince >= UNREACHABLE_MS)
 				await tell({ state: "bad", error, secrets: [conf.apiKey].filter(Boolean) });

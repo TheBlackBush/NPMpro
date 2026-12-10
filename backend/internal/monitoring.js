@@ -1,3 +1,4 @@
+import { crowdsecKeyState } from "../lib/crowdsec/key-state.js";
 import errs from "../lib/error.js";
 import validator from "../lib/validator/index.js";
 import { global as logger } from "../logger.js";
@@ -134,9 +135,19 @@ const groupHosts = (rows, resolver) => {
  * @param   {Function}  deps.getConfig  () => Promise<{ values: { traffic_enabled, show_ips, unique_visitors } }>
  * @param   {Function}  [deps.now]
  * @param   {Object}    [deps.log]
+ * @param   {Object}    [deps.keyState]  the CrowdSec refused-key state
  * @returns {Object}
  */
-const createMonitoring = ({ traffic, crowdsec, geoip, store, getConfig, now = Date.now, log = logger }) => {
+const createMonitoring = ({
+	traffic,
+	crowdsec,
+	geoip,
+	store,
+	getConfig,
+	now = Date.now,
+	log = logger,
+	keyState = crowdsecKeyState,
+}) => {
 	// results per (range, filter, show_ips, unique_visitors), 30 s for 1h and 24h and 5 minutes for 7d and 30d: the
 	// page refreshes every minute per open tab, the counts change once a minute (flush)
 	const trafficCache = new Map();
@@ -290,6 +301,7 @@ const createMonitoring = ({ traffic, crowdsec, geoip, store, getConfig, now = Da
 				// "no data yet" with them)
 				traffic_enabled: Boolean(values.traffic_enabled),
 				crowdsec_enabled: Boolean(bans.configured),
+				crowdsec_key_refused: keyState.view().lapi,
 				requests_today: null,
 				series_24h: null,
 				error_rate_today: null,
