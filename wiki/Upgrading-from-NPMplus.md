@@ -32,7 +32,7 @@ Data of the develop image (`zoeyvid/npmplus:develop`) is converted at the first 
 ## After the upgrade
 
 - The host path of the volume does not matter to NPMpro. You can keep `/opt/npmplus`, or rename it to `/opt/npmpro` while the container is stopped and change the volume line in `compose.yaml` to match (`/opt/npmpro:/data`).
-- Everyone signs in once more after the first start. After that, a restart keeps users signed in. An OIDC login that is in progress during the upgrade has to be started again.
+- Everyone signs in once more after the first start, unless you keep the `COOKIE_SECRET` you already set. After that, a restart keeps users signed in. An OIDC login that is in progress during the upgrade has to be started again.
 - Many variables are now settings in the web UI. Your variables keep working and lock their fields; remove them from `compose.yaml` when you prefer to manage the setting in the UI.
 - Once everything works, delete `/data/npmplus.backup-<date>`: it holds the NPMplus database with the DNS provider credentials in plaintext (NPMpro stores them encrypted) and the old signing key. The same goes for the database copies in `/data/backups/database` made before the upgrade. Until then the container log reminds you on every start.
 

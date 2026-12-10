@@ -9,8 +9,8 @@ Use an external php-fpm: it is updated on its own, without a new NPMpro image. T
 ## Use of external php-fpm (recommended)
 
 1. Mount the PHP files into NPMpro: uncomment the `/var/www:/var/www` volume line of `compose.yaml`.
-2. In the proxy host, open the Custom Locations tab, press the gear button of the location and set the scheme to `path`, with the folder of the PHP files.
-3. Paste the block below in the text field of the location and set `fastcgi_pass` to the address of your php-fpm (for example `unix:/run/php/php-fpm.sock` or `192.168.1.5:9000`, see [fastcgi_pass](https://nginx.org/en/docs/http/ngx_http_fastcgi_module.html#fastcgi_pass)).
+2. In the proxy host, open the Custom Locations tab and set the scheme of the location to `path`, with the folder of the PHP files.
+3. Press the gear button of the location (administrators only), paste the block below in its text field and set `fastcgi_pass` to the address of your php-fpm (for example `unix:/run/php/php-fpm.sock` or `192.168.1.5:9000`, see [fastcgi_pass](https://nginx.org/en/docs/http/ngx_http_fastcgi_module.html#fastcgi_pass)).
 
 ```
 location ~* [^/]\.php(?:$|/) {
