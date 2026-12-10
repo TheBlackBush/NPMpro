@@ -1,6 +1,6 @@
 # Database
 
-NPMpro keeps its hosts, certificates, users, settings, the audit log and the traffic statistics in a database. Without any setup this is SQLite, a single file in the data folder (`/data/npmpro/database.sqlite`). SQLite is the default and recommended. MySQL, MariaDB and PostgreSQL work and are tested in CI; Settings, Database moves an instance between them.
+NPMpro keeps its hosts, certificates, users, settings, the audit log and the traffic statistics in a database. Without any setup this is SQLite, a single file in the data folder (`/data/npmpro/database.sqlite`). SQLite is the default and recommended. MySQL, MariaDB and PostgreSQL work (MySQL and PostgreSQL are tested in CI); Settings, Database moves an instance between them.
 
 You find this under Settings, Database; only administrators see it.
 
