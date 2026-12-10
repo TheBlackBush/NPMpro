@@ -80,9 +80,11 @@ fi
 #tmp
 if [ -n "$(ls -A /data/etc 2> /dev/null)" ]; then
     cp -van /data/etc/* /data
-    if [ -s /data/crowdsec/crowdsec.conf ]; then
-        sed -i "s|/data/etc|/data|g" /data/crowdsec/crowdsec.conf
-    fi
+    for crowdsec_conf in /data/npmpro/crowdsec.conf /data/crowdsec/crowdsec.conf; do
+        if [ -s "$crowdsec_conf" ]; then
+            sed -i "s|/data/etc|/data|g" "$crowdsec_conf"
+        fi
+    done
 fi
 
 #tmp
@@ -365,7 +367,11 @@ fi
 # http access log, error log, stream access log and the TLS handshake log include: included by nginx.conf and the
 # default servers, the backend rewrites them when the traffic statistics, Write log files or CrowdSec changes. log-includes.sh turns the files on for CrowdSec too, since it reads them.
 mkdir -p /data/npmpro/nginx
-log-includes.sh /data/npmpro/nginx /data/crowdsec/crowdsec.conf
+if [ -f /data/npmpro/crowdsec.conf ]; then
+    log-includes.sh /data/npmpro/nginx /data/npmpro/crowdsec.conf
+else
+    log-includes.sh /data/npmpro/nginx /data/crowdsec/crowdsec.conf
+fi
 if grep -q "^access_log /" /data/npmpro/nginx/access-log.conf; then
     if [ ! -L /data/nginx/access.log ] && [ ! -f /data/nginx/logs/access.log ]; then mv -vn /data/nginx/access.log* /data/nginx/logs; fi
     touch /data/nginx/logs/access.log
