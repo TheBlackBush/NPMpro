@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { isCrowdsecConfigured, parseCrowdsecConf } from "../lib/crowdsec/config.js";
 import { fetchDecisions, parseGoDuration, readLimited, summariseDecisions } from "../lib/crowdsec/decisions.js";
+import pjson from "../package.json" with { type: "json" };
 
 const REQUEST_FAILED = /CrowdSec request failed/u;
 const TOO_LARGE = /CrowdSec response is too large/u;
@@ -161,6 +162,7 @@ describe("fetchDecisions (API key)", () => {
 		assert.equal(list.length, 3);
 		assert.equal(seen.url, "http://lapi:8080/v1/decisions");
 		assert.equal(seen.init.headers["X-Api-Key"], "SECRETKEY");
+		assert.equal(seen.init.headers["User-Agent"], `npmpro/${pjson.version}`);
 		assert.ok(seen.init.signal);
 	});
 
@@ -425,8 +427,10 @@ describe("SSL_VERIFY", () => {
 	}, async () => {
 		const files = selfSigned();
 		let seenKey = null;
+		let seenAgent = null;
 		const { server, apiUrl } = await serve(files, (req, res) => {
 			seenKey = req.headers["x-api-key"];
+			seenAgent = req.headers["user-agent"];
 			res.end(JSON.stringify([sample[0]]));
 		});
 		try {
@@ -436,6 +440,7 @@ describe("SSL_VERIFY", () => {
 			const list = await fetchDecisions({ ...conf, sslVerify: false });
 			assert.equal(list.length, 1);
 			assert.equal(seenKey, "SECRETKEY");
+			assert.equal(seenAgent, `npmpro/${pjson.version}`);
 		} finally {
 			server.close();
 		}
@@ -446,8 +451,10 @@ describe("SSL_VERIFY", () => {
 	}, async () => {
 		const files = selfSigned();
 		let clientCertSeen = false;
+		let seenAgent = null;
 		const { server, apiUrl } = await serve(files, (req, res) => {
 			clientCertSeen = Boolean(req.socket.getPeerCertificate()?.subject);
+			seenAgent = req.headers["user-agent"];
 			res.end("null");
 		});
 		try {
@@ -455,6 +462,7 @@ describe("SSL_VERIFY", () => {
 			await assert.rejects(fetchDecisions({ ...conf, sslVerify: true }), REQUEST_FAILED);
 			assert.deepEqual(await fetchDecisions({ ...conf, sslVerify: false }), []);
 			assert.equal(clientCertSeen, true);
+			assert.equal(seenAgent, `npmpro/${pjson.version}`);
 		} finally {
 			server.close();
 		}

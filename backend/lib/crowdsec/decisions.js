@@ -1,6 +1,9 @@
 import { readFile } from "node:fs/promises";
 import https from "node:https";
+import pjson from "../../package.json" with { type: "json" };
 
+// the name CrowdSec logs for the bouncer (its "name/version" form), sent on every LAPI request
+const USER_AGENT = `npmpro/${pjson.version}`;
 const MAX_BODY = 64 * 1024 * 1024;
 const NEWEST_LIMIT = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -101,7 +104,7 @@ const fetchPlain = async (conf, fetchFn, timeoutMs) => {
 	try {
 		// a redirect is not followed: the key header would go to a host nobody entered (a 3xx is an error status)
 		const res = await fetchFn(decisionsUrl(conf.apiUrl, conf.query), {
-			headers: { "X-Api-Key": conf.apiKey, Accept: "application/json" },
+			headers: { "X-Api-Key": conf.apiKey, Accept: "application/json", "User-Agent": USER_AGENT },
 			redirect: "manual",
 			signal,
 		});
@@ -148,7 +151,7 @@ const getHttps = (url, { headers, cert, key, rejectUnauthorized }, timeoutMs) =>
 				cert,
 				key,
 				rejectUnauthorized,
-				headers: { ...headers, Accept: "application/json" },
+				headers: { "User-Agent": USER_AGENT, ...headers, Accept: "application/json" },
 				timeout: timeoutMs,
 				signal,
 			},
@@ -314,4 +317,4 @@ const summariseDecisions = (list, now, geoLookup, firstSeen) => {
 	};
 };
 
-export { fetchDecisions, parseGoDuration, readLimited, summariseDecisions };
+export { fetchDecisions, parseGoDuration, readLimited, summariseDecisions, USER_AGENT };
