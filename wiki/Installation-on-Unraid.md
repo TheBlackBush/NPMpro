@@ -65,12 +65,12 @@ A value in a field is stored in the template on the flash drive and shown by `do
 
 ```sh
 mkdir -p /mnt/user/appdata/npmpro-secrets
-(umask 077 && printf '%s' 'choose-a-long-password' > /mnt/user/appdata/npmpro-secrets/initial_admin_password)
+(umask 077 && read -rsp 'Password: ' p && printf '%s' "$p" > /mnt/user/appdata/npmpro-secrets/initial_admin_password)
 ```
 
 Then, in the advanced fields, set Secrets folder to `/mnt/user/appdata/npmpro-secrets` and `INITIAL_ADMIN_PASSWORD_FILE` to `/run/secrets/initial_admin_password`, and leave `INITIAL_ADMIN_PASSWORD` empty (set the value or its `_FILE` form, never both). Keep the folder outside the Appdata folder; the files must be readable by root (created in the Unraid terminal they are owned by root with mode 600). The rules are in [Secrets from files](Configuration#secrets-from-files).
 
-The key that seals the stored secrets is in `/mnt/user/appdata/npmpro/npmpro/secret.key` by default, so a copy of the Appdata folder holds it. To keep it out, set `SECRET_KEY_FILE` the same way (`openssl rand -base64 32`), see [Configuration](Configuration#secret_key). Checking or rotating the key is in [Security](Security#the-instance-key).
+The key that seals the stored secrets is in `/mnt/user/appdata/npmpro/npmpro/secret.key` by default, so a copy of the Appdata folder holds it. To keep it out, set `SECRET_KEY_FILE` the same way. On a new install, before the first start, write a new key with `openssl rand -base64 32`. On an existing install write the current key instead (`base64 -w0 /mnt/user/appdata/npmpro/npmpro/secret.key`): a new key stops the start. Details: [Configuration](Configuration#secret_key). Checking or rotating the key is in [Security](Security#the-instance-key).
 
 ## Other variables
 
