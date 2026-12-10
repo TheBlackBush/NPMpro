@@ -390,7 +390,8 @@ export const createStore = (knex) => {
 		const rows = (await hourSeries(startHour, "")).filter((r) => r.bucket >= startHour);
 		const today = rows.filter((r) => r.bucket >= todayHour);
 		const countries = await hourTop("traffic_country_hour", todayHour, "", ["country"]);
-		// most requests first and equal counts by code, so two reads give the same order; unknown (--) and the local network (~L) left out
+		// most requests first and equal counts by code, so two reads give the same order; unknown (--) and the
+		// local network (~L) left out
 		const known = sumBy(
 			countries,
 			(r) => r.country,

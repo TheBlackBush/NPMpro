@@ -6,7 +6,8 @@ import { isLocalNetwork } from "src/modules/LocalNetwork";
 import { countryName, isCountryCode } from "src/modules/Monitoring";
 
 /**
- * Country name in the app locale, "Local network" for "~L", "Unknown" for "--", null or anything that is not a two-letter code.
+ * Country name in the app locale: "Local network" for "~L", "Unknown" for "--", null or anything that is not a
+ * two-letter code.
  */
 const countryLabel = (code) => {
 	if (isLocalNetwork(code)) return intl.formatMessage({ id: "traffic.local-network" });
