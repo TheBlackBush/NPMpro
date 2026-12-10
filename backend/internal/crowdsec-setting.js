@@ -2,6 +2,7 @@ import { accessSync, constants, existsSync } from "node:fs";
 import { testConnection } from "../lib/crowdsec/connection-test.js";
 import { applyCrowdsecFiles, bouncerLoaded } from "../lib/crowdsec/files.js";
 import {
+	hasHandEditedLegacyConf,
 	importCrowdsecFile,
 	recoverCrowdsecFromWrittenFile,
 	retireLegacyCrowdsecConf,
@@ -457,7 +458,12 @@ const internalCrowdsecSetting = {
  * @returns {Promise<void>}
  */
 const reloadCrowdsecAfterRestore = async () => {
-	if (!(await hasStoredCrowdsec()) && (await recoverCrowdsecFromWrittenFile())) {
+	// a restored older backup's hand-edited file is imported; the written file is read back only when there is none
+	if (
+		!(await hasStoredCrowdsec()) &&
+		!(await hasHandEditedLegacyConf()) &&
+		(await recoverCrowdsecFromWrittenFile())
+	) {
 		logger.info("CrowdSec: the settings of this instance were kept through the restore");
 	} else {
 		await importCrowdsecFile();

@@ -10,23 +10,28 @@ const FIRST_LINE = /\r?\n/u;
 const NOT_DIGITS = /[^\d]/gu;
 const LEADING_BOM = /^\uFEFF/u;
 
-// the text of a file a person wrote; null when it is missing, not a regular file (a link is never followed) or
-// already written by NPMpro
-const readHandEdited = async (fs, file, log) => {
+// what a file is: "absent", "other" (not a regular file, a link is never followed), "generated" (written by NPMpro)
+// or "edited" (a person wrote it, with its text)
+const classify = async (fs, file, log) => {
 	let info;
 	try {
 		info = await fs.lstat(file);
 	} catch (err) {
-		if (err.code === "ENOENT") return null;
+		if (err.code === "ENOENT") return { state: "absent", text: null };
 		throw err;
 	}
 	if (!info.isFile()) {
 		log.warn(`CrowdSec: ${file} is not a regular file and is not imported`);
-		return null;
+		return { state: "other", text: null };
 	}
 	const text = await fs.readFile(file, "utf8");
-	return text.replace(LEADING_BOM, "").split(FIRST_LINE, 1)[0] === HEADER ? null : text;
+	return text.replace(LEADING_BOM, "").split(FIRST_LINE, 1)[0] === HEADER
+		? { state: "generated", text: null }
+		: { state: "edited", text };
 };
+
+// the text of a file a person wrote; null when it is missing, not a regular file or already written by NPMpro
+const readHandEdited = async (fs, file, log) => (await classify(fs, file, log)).text;
 
 // <file>.before-settings, with the time when that name is taken
 const keepName = async (fs, file, now) => {
@@ -132,6 +137,14 @@ const recoverCrowdsecFromWrittenFile = async ({ fs = nodeFs, log = logger, box =
 };
 
 /**
+ * @param   {Object} [deps]
+ * @returns {Promise<boolean>} whether the old crowdsec.conf (or its .local) is a file a person edited
+ */
+const hasHandEditedLegacyConf = async ({ fs = nodeFs, log = logger } = {}) =>
+	(await readHandEdited(fs, LEGACY_CROWDSEC_CONF, log)) !== null ||
+	(await readHandEdited(fs, LOCAL_PATH, log)) !== null;
+
+/**
  * After the files are written: the old /data/crowdsec/crowdsec.conf is retired. One NPMpro wrote (first line is the
  * header) is removed; one a person edited is renamed to crowdsec.conf.before-settings (a dated name when that is
  * taken) with a warning, since the row is the truth, never imported over it. Without a row the import runs first.
@@ -146,11 +159,9 @@ const recoverCrowdsecFromWrittenFile = async ({ fs = nodeFs, log = logger, box =
 const retireLegacyCrowdsecConf = async ({ fs = nodeFs, log = logger, now = () => new Date() } = {}) => {
 	try {
 		if (!(await hasStoredCrowdsec())) await importCrowdsecFile({ fs, log, now });
-		const text = await readHandEdited(fs, LEGACY_CROWDSEC_CONF, log);
-		if (text === null) {
-			// absent, a link, or written by NPMpro (readHandEdited returns null for these)
-			const info = await fs.lstat(LEGACY_CROWDSEC_CONF).catch(() => null);
-			if (!info?.isFile()) return "none";
+		const { state } = await classify(fs, LEGACY_CROWDSEC_CONF, log);
+		if (state === "absent" || state === "other") return "none";
+		if (state === "generated") {
 			await fs.rm(LEGACY_CROWDSEC_CONF);
 			return "removed";
 		}
@@ -168,4 +179,4 @@ const retireLegacyCrowdsecConf = async ({ fs = nodeFs, log = logger, now = () =>
 	}
 };
 
-export { importCrowdsecFile, recoverCrowdsecFromWrittenFile, retireLegacyCrowdsecConf };
+export { hasHandEditedLegacyConf, importCrowdsecFile, recoverCrowdsecFromWrittenFile, retireLegacyCrowdsecConf };
