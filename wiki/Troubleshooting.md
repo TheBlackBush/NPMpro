@@ -211,7 +211,9 @@ See [Upgrading from NPMplus](Upgrading-from-NPMplus).
 
 ## CrowdSec API key refused
 
-CrowdSec no longer accepts the bouncer's API key (HTTP 401), for example after `cscli bouncers delete npmpro`. Settings, CrowdSec shows **API key refused by CrowdSec (HTTP 401)**, the dashboard shows a warning named **CrowdSec API key refused**, and nginx logs one line per minute. Requests pass without bans and without the AppSec check until the key is fixed; nothing is locked out.
+CrowdSec no longer accepts the bouncer's API key, for example after `cscli bouncers delete npmpro`: the LAPI answers NPMpro's requests with HTTP 401 or 403. Settings, CrowdSec shows **API key refused by CrowdSec** with that status, the dashboard shows a warning named **CrowdSec API key refused**, and nginx logs one AppSec line per minute (`AppSec refused the API key (HTTP 401) and the LAPI refuses it too`). Requests pass without bans and without the AppSec check until the key is fixed; nothing is locked out.
+
+If only AppSec answers 401 and the LAPI takes the key, Settings, CrowdSec shows **AppSec answered HTTP 401** instead, and nginx logs `AppSec answered 401 without a refusal confirmed by the LAPI`. AppSec could not check the key with its own LAPI (a slow, stopped or failing LAPI behind AppSec, or an AppSec that talks to another LAPI). Requests then follow **When AppSec cannot be reached**: with **Deny the request** they are refused. Check the AppSec and LAPI logs of CrowdSec (`docker logs crowdsec`), and that AppSec and the LAPI are the same CrowdSec.
 
 Fix the key where NPMpro reads it:
 
