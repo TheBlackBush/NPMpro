@@ -5,7 +5,7 @@ On Unraid, install it from the template instead: see [Installation on Unraid](In
 ## Requirements
 
 - **CPU architecture:** x86_64-v2 (amd64v2) or aarch64 (arm64). Plain x86-64 (v1) is not supported; check with `/lib/ld-linux-x86-64.so.2 --help` (it lists the supported levels). 32-bit systems are not supported.
-- **Container runtime:** Docker with Docker Compose. Podman should also work. Running the container inside an LXC container works but is discouraged: install Docker on the host or in a VM.
+- **Container runtime:** Docker with Docker Compose; Podman should also work. LXC works but is discouraged: run Docker on the host or in a VM instead.
 - **Network:** the default compose file uses `network_mode: host`, which is recommended (CrowdSec and multipath TCP need it). NPMpro then listens on:
   - 80/tcp for HTTP (and the HTTP challenge of Let's Encrypt)
   - 443/tcp and 443/udp for HTTPS and HTTP/3
@@ -18,8 +18,7 @@ On Unraid, install it from the template instead: see [Installation on Unraid](In
 
 1. Download the [compose.yaml](https://raw.githubusercontent.com/TheBlackBush/NPMpro/refs/heads/develop/compose.yaml) of the repository into an empty folder (or paste its content into a Portainer stack).
 2. Check the volume: `/opt/npmpro:/data` keeps all NPMpro data in `/opt/npmpro` on the host. Change the host path if you want.
-3. Set `TZ` to your time zone. Set in `compose.yaml`, it wins over the Time zone setting (Settings, Advanced), which then shows "Set by environment" (the tooltip names `TZ`). To choose the time zone in the web UI instead (default UTC), comment `TZ` out and keep at least one other active variable (compose refuses an empty `environment:` list), or remove the `environment:` key.
-   Leave the other variables commented out for now. Most of them are settings in the web UI; a variable you set wins over the UI and locks the field. The file lists every supported variable with its default. To keep a secret out of `compose.yaml`, put it in a file and use the `_FILE` form of the variable, see [Secrets from files](Configuration#secrets-from-files).
+3. Set `TZ` to your time zone. To choose it in the web UI instead (Settings, Advanced), comment `TZ` out and keep one other variable active, because Compose refuses an empty `environment:` list.
 4. Start it:
    ```bash
    docker compose up -d
@@ -27,6 +26,10 @@ On Unraid, install it from the template instead: see [Installation on Unraid](In
    ```
 5. Open `https://<server-ip>:81`. Your browser warns about the certificate: the web UI uses a generated placeholder certificate until you choose a default certificate in Settings, Certificates & TLS.
 6. Create the admin account on the setup page. To create it without the setup page (automated installs), set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` before the first start and remove them afterwards. `INITIAL_ADMIN_EMAIL_FILE` and `INITIAL_ADMIN_PASSWORD_FILE` read them from files instead, see [Secrets from files](Configuration#secrets-from-files).
+
+Step by step: [Quick setup](Quick-setup)
+
+Leave the other variables commented out for now. Most of them are settings in the web UI, and a variable you set wins over the UI and locks the field. The file lists every supported variable with its default. To keep a secret out of `compose.yaml`, put it in a file and use the `_FILE` form of the variable, see [Secrets from files](Configuration#secrets-from-files).
 
 Optional: `COOKIE_SECRET` signs the session cookie. Without it NPMpro makes one on the first start and keeps it in the data folder. Set it only when the secret must not live in the data volume, see [Configuration](Configuration#cookie_secret).
 
@@ -56,15 +59,14 @@ The published images are built by CI. To build one from a clone:
     docker build --build-arg VERSION="local-$(git rev-parse --short HEAD)" -t npmpro:local .
 
 - `VERSION` is what the start log and the web UI show as the version. Without it they show `0.0.0`.
-- `ALPINE_REFRESH` (optional, any text; CI passes the ISO week, for example `2026-W46`) rebuilds the layer with the Alpine packages when its value changes: `--build-arg ALPINE_REFRESH="$(date -u +%G-W%V)"` gets the newest packages at most once a week. Without it that layer is rebuilt only when the Dockerfile or the files that step uses (such as the certbot requirements) change.
 - The first build compiles aws-lc and nginx and takes a while; later builds reuse Docker's build cache.
-- `.dockerignore` keeps local files (`.git`, `wiki`, the backend tests and coverage files) out of the build.
 
 Then use `image: npmpro:local` in `compose.yaml` (and remove `pull_policy: always`).
 
 ## Next steps
 
 - [Usage](Usage) for your first hosts and certificates
+- [Backup and restore](Backup-and-restore) before you rely on the instance
 - [CrowdSec](CrowdSec) to block attackers
 - [Forward authentication](Forward-Authentication) to put a login in front of your services
 - [Configuration](Configuration) for the settings and variables
