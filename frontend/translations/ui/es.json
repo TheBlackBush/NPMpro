@@ -1326,6 +1326,7 @@
 	"login.oidc-error.not_configured": "El inicio de sesión con OIDC no está configurado.",
 	"login.oidc-error.provider_error": "No se pudo contactar con el proveedor de inicio de sesión o este rechazó el inicio de sesión. Inténtalo de nuevo o consulta a tu administrador.",
 	"login.oidc-error.user_disabled": "Esta cuenta está deshabilitada.",
+	"login.oidc-error.wrong_address": "El inicio de sesión debe comenzar en la dirección configurada como dominio de redirección. Abre NPMpro en esa dirección e inicia sesión de nuevo.",
 	"login.oidc-sign-in": "Iniciar sesión con {label}",
 	"login.title": "Inicia sesión en tu cuenta",
 	"login.totp-backup-description": "Introduce uno de tus códigos de respaldo",

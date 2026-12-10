@@ -1326,6 +1326,7 @@
 	"login.oidc-error.not_configured": "未设置 OIDC 登录。",
 	"login.oidc-error.provider_error": "无法连接登录提供商或登录被拒绝。请重试或联系管理员。",
 	"login.oidc-error.user_disabled": "此账户已被禁用。",
+	"login.oidc-error.wrong_address": "登录必须从设置为重定向域名的地址开始。请在该地址上打开 NPMpro,然后重新登录。",
 	"login.oidc-sign-in": "使用 {label} 登录",
 	"login.title": "登录您的账户",
 	"login.totp-backup-description": "请输入一个备用验证码",

@@ -1326,6 +1326,7 @@
 	"login.oidc-error.not_configured": "Inloggen met OIDC is niet ingesteld.",
 	"login.oidc-error.provider_error": "De inlogprovider was niet bereikbaar of heeft het inloggen geweigerd. Probeer het opnieuw of vraag het je beheerder.",
 	"login.oidc-error.user_disabled": "Dit account is uitgeschakeld.",
+	"login.oidc-error.wrong_address": "Inloggen moet beginnen op het adres dat als redirectdomein is ingesteld. Open NPMpro op dat adres en log opnieuw in.",
 	"login.oidc-sign-in": "Inloggen met {label}",
 	"login.title": "Log in op je account",
 	"login.totp-backup-description": "Voer een van je back-upcodes in",

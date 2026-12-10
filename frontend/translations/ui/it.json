@@ -1326,6 +1326,7 @@
 	"login.oidc-error.not_configured": "L'accesso con OIDC non è configurato.",
 	"login.oidc-error.provider_error": "Il provider di accesso non è raggiungibile o ha rifiutato l'accesso. Riprova o contatta il tuo amministratore.",
 	"login.oidc-error.user_disabled": "Questo account è disabilitato.",
+	"login.oidc-error.wrong_address": "L'accesso deve iniziare sull'indirizzo impostato come dominio di reindirizzamento. Apri NPMpro su quell'indirizzo e accedi di nuovo.",
 	"login.oidc-sign-in": "Accedi con {label}",
 	"login.title": "Accedi al tuo account",
 	"login.totp-backup-description": "Inserisci uno dei tuoi codici di backup",

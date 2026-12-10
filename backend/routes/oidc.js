@@ -83,6 +83,16 @@ const clearFlowCookies = (res) => {
 	for (const name of FLOW_COOKIE_NAMES) res.clearCookie(name, FLOW_COOKIE_OPTIONS);
 };
 
+const hostnameOf = (value) => {
+	try {
+		return new URL(`https://${value}`).hostname.toLowerCase();
+	} catch {
+		return String(value).toLowerCase();
+	}
+};
+
+const isRedirectHost = (hostname, redirectDomain) => String(hostname).toLowerCase() === hostnameOf(redirectDomain);
+
 /**
  * Ends the flow on the login page with an error code (details stay in the log)
  */
@@ -96,10 +106,15 @@ router
 	.route("/")
 
 	/** GET /api/oidc */
-	.get(async (_, res) => {
+	.get(async (req, res) => {
 		try {
 			const cfg = await getOidcConfig();
 			if (!cfg.active) return fail(res, "not_configured");
+
+			// the flow cookies are host-only, so the sign-in has to start on the address the provider returns to
+			if (req.query.moved !== "1" && !isRedirectHost(req.hostname, cfg.values.redirect_domain)) {
+				return res.redirect(`https://${cfg.values.redirect_domain}/api/oidc?moved=1`);
+			}
 
 			const config = await getDiscovery(cfg.values);
 
@@ -157,8 +172,8 @@ router
 			cfg = await getOidcConfig();
 			if (!cfg.active) return fail(res, "not_configured");
 			if (!hasFlowCookies(req.signedCookies)) {
-				logger.error("Callback without a started login");
-				return fail(res, "provider_error");
+				logger.error(`Callback without a started login: start the sign-in on ${cfg.values.redirect_domain}`);
+				return fail(res, "wrong_address");
 			}
 			claims = await exchangeCode(req, cfg.values);
 		} catch (err) {

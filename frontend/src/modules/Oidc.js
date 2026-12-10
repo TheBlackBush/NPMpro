@@ -8,6 +8,7 @@ const OIDC_ERROR_CODES = [
 	"user_disabled",
 	"maintenance",
 	"identity_mismatch",
+	"wrong_address",
 ];
 
 // Preset colours of the sign-in button (hex values; "dark" is a slate grey, so that the button still stands out on

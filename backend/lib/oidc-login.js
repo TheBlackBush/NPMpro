@@ -10,6 +10,7 @@ const OIDC_ERROR_CODES = [
 	"user_disabled",
 	"maintenance",
 	"identity_mismatch",
+	"wrong_address",
 ];
 
 /**

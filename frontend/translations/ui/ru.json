@@ -1326,6 +1326,7 @@
 	"login.oidc-error.not_configured": "Вход через OIDC не настроен.",
 	"login.oidc-error.provider_error": "Провайдер входа недоступен или отклонил вход. Повторите попытку или обратитесь к администратору.",
 	"login.oidc-error.user_disabled": "Эта учётная запись выключена.",
+	"login.oidc-error.wrong_address": "Вход нужно начинать на адресе, указанном как домен перенаправления. Откройте NPMpro по этому адресу и войдите снова.",
 	"login.oidc-sign-in": "Войти через {label}",
 	"login.title": "Авторизация",
 	"login.totp-backup-description": "Введите один из резервных кодов",

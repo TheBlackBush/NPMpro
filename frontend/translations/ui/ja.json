@@ -1326,6 +1326,7 @@
 	"login.oidc-error.not_configured": "OIDC によるサインインは設定されていません。",
 	"login.oidc-error.provider_error": "サインインプロバイダーに接続できないか、サインインが拒否されました。再試行するか、管理者に問い合わせてください。",
 	"login.oidc-error.user_disabled": "このアカウントは無効化されています。",
+	"login.oidc-error.wrong_address": "サインインは、リダイレクトドメインとして設定したアドレスで開始する必要があります。そのアドレスで NPMpro を開き、もう一度サインインしてください。",
 	"login.oidc-sign-in": "{label} でサインイン",
 	"login.title": "アカウントにログイン",
 	"login.totp-backup-description": "バックアップコードのいずれかを入力してください",
