@@ -3,7 +3,7 @@ import { global as logger } from "../../logger.js";
 import { defaultSecretBox } from "../secret-box.js";
 import { CROWDSEC_CONF_PATH, LEGACY_CROWDSEC_CONF, parseConfLines } from "./config.js";
 import { ADMIN_INCLUDE, ADMIN_INCLUDES } from "./files.js";
-import { HEADER, SECRET_KEYS, valuesFromFile } from "./settings.js";
+import { adminUiOf, HEADER, SECRET_KEYS, valuesFromFile } from "./settings.js";
 import { hasStoredCrowdsec, readStoredCrowdsec, saveStoredCrowdsec } from "./store.js";
 
 const LOCAL_PATH = `${LEGACY_CROWDSEC_CONF}.local`;
@@ -77,8 +77,9 @@ const importCrowdsecFile = async ({
 		...parseConfLines(text ?? ""),
 		...parseConfLines(local ?? ""),
 	});
-	// the file has no admin UI choice: an install with a hand-edited file keeps the admin UI checked like every host
-	const meta = { ...values, admin_ui: "checked", imported_on: now().toISOString() };
+	// the file has no admin UI choice: without a row (an install moved from an old crowdsec.conf) it is Bans only, as
+	// the store reads a missing row; a row that is there keeps its own choice
+	const meta = { ...values, admin_ui: adminUiOf(stored), imported_on: now().toISOString() };
 	for (const key of SECRET_KEYS) {
 		if (values[key] === "") delete meta[key];
 		else meta[key] = box.encrypt(values[key]);

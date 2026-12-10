@@ -42,8 +42,8 @@ it("imports the file and its .local into the row, the key sealed", async () => {
 	assert.equal(meta.import_pending, undefined);
 	assert.equal(typeof meta.imported_on, "string");
 	assert.equal(meta.enabled, true);
-	// a hand-edited file means an existing install: the admin UI stays checked like every host
-	assert.equal(meta.admin_ui, "checked");
+	// the file has no admin UI choice: a moved install starts on Bans only, like a new one
+	assert.equal(meta.admin_ui, "bans");
 	assert.equal(meta.api_url, "http://127.0.0.1:9");
 	assert.equal(meta.mode, "stream");
 	assert.equal(meta.appsec_failure_action, "passthrough");
@@ -66,10 +66,7 @@ it("keeps the old files and writes crowdsec.conf and the includes from the row",
 		await api.read("/data/npmpro/nginx/crowdsec.conf"),
 		"include /usr/local/nginx/conf/crowdsec-bouncer.conf;\n",
 	);
-	assert.equal(
-		await api.read("/data/npmpro/nginx/crowdsec-admin.conf"),
-		"# the admin UI is checked by CrowdSec (Settings, CrowdSec)\n",
-	);
+	assert.equal(await api.read("/data/npmpro/nginx/crowdsec-admin.conf"), "set $crowdsec_disable_appsec 1;\n");
 });
 
 it("does not import again: a later hand edit is overwritten at the next start", async () => {
