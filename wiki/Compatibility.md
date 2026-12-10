@@ -6,7 +6,7 @@ What NPMpro needs to run and how it differs from the upstream project.
 
 - Supported: amd64 with x86-64-v2 or newer (check: `/lib/ld-linux-x86-64.so.2 --help`; plain x86-64 is not supported) and arm64. 32-bit and other architectures are not supported.
 - NPMpro is built and tested for Docker (CI builds the image and checks that it starts healthy); Podman should work. Running it inside LXC works but is discouraged: run Docker or Podman on the host or in a VM instead.
-- SQLite is the default and recommended. MySQL, MariaDB and PostgreSQL work and are tested in CI; Settings, Database moves an instance between them (see [Database](Database)).
+- SQLite is the default and recommended. MySQL, MariaDB and PostgreSQL work (MySQL and PostgreSQL are tested in CI); Settings, Database moves an instance between them (see [Database](Database)).
 - The web UI uses https instead of http and needs a current browser, see [Installation](Installation#requirements).
 
 ## What differs from upstream
@@ -14,5 +14,5 @@ What NPMpro needs to run and how it differs from the upstream project.
 - NPMpro does not trust Cloudflare until you turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`); read [this](Security#notes-on-cloudflare) first.
 - route53 is not supported as a DNS challenge provider, and Amazon CloudFront IPs cannot be trusted automatically, even with Trust Cloudflare on.
 - These certbot DNS plugins were replaced, so certificates that use one of them do not renew and must be recreated: `certbot-dns-he`, `certbot-dns-dnspod`, `certbot-dns-online`, `certbot-dns-powerdns` and `certbot-dns-do`.
-- The nginx config has many changes and improvements. Guides for other proxies often do not apply: NPMpro already sets most of what they add.
+- The nginx config has many changes and improvements. Do not copy custom or advanced nginx config from guides on the internet: NPMpro already sets most of it, and a duplicate directive fails the config check.
 - Many forms behave differently, see [Host options](Host-options).
