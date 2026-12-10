@@ -79,7 +79,7 @@ If the request fails, the window stays open with a red "Internal Error". Click t
 
 Open `https://<your-domain>` in a browser. You see your service, and the address bar shows a valid certificate from Let's Encrypt for exactly this name. Opening `http://<your-domain>` leads to the HTTPS address.
 
-In the host list the **TLS** column shows the domain and the status is **Online**. **Certificates & DNS** lists the certificate as **In Use**, CA Let's Encrypt, with an expiry date; after a DNS challenge the provider reads **Certbot – cloudflare**. This certificate is valid for 6 days.
+In the host list the **TLS** column shows the domain and the status is **Online**. **Certificates & DNS** lists the certificate as **In Use**, CA Let's Encrypt, with an expiry date; after a DNS challenge the provider reads **Certbot – cloudflare**. Let's Encrypt certificates are valid for 6 days by default (the short-lived profile; Settings, Certificates & TLS, ACME profile changes it). NPMpro renews them on its own.
 
 If the host shows a red "Config error" instead, click that status in the list to read the message: [Troubleshooting](Troubleshooting#a-host-shows-offline-or-config-error).
 
