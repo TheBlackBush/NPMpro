@@ -2994,6 +2994,7 @@
 	"totp.setup-instructions": "Відскануйте цей QR-код у застосунку-автентифікаторі або введіть секретний ключ вручну.",
 	"totp.status": "Статус",
 	"totp.verify-enable": "Підтвердити й увімкнути",
+	"traffic.local-network": "Локальна мережа",
 	"unhealthy.content": "Ми продовжуємо перевірку і сподіваємося скоро повернутися!",
 	"unhealthy.reload": "Перезавантажити",
 	"unhealthy.title": "API несправний.",

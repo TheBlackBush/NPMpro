@@ -2994,6 +2994,7 @@
 	"totp.setup-instructions": "使用身份验证器应用扫描此二维码，或手动输入密钥。",
 	"totp.status": "状态",
 	"totp.verify-enable": "验证并启用",
+	"traffic.local-network": "本地网络",
 	"unhealthy.content": "我们会持续检查，希望很快恢复！",
 	"unhealthy.reload": "重新加载",
 	"unhealthy.title": "API 状态异常。",

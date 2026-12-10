@@ -2994,6 +2994,7 @@
 	"totp.setup-instructions": "Scan deze QR-code met je authenticator-app of neem de code handmatig over.",
 	"totp.status": "Status",
 	"totp.verify-enable": "Verifiëren en inschakelen",
+	"traffic.local-network": "Lokaal netwerk",
 	"unhealthy.content": "We blijven controleren en hopen snel terug te zijn!",
 	"unhealthy.reload": "Opnieuw laden",
 	"unhealthy.title": "De API is niet gezond.",

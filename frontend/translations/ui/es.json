@@ -2994,6 +2994,7 @@
 	"totp.setup-instructions": "Escanea este código QR con tu aplicación de autenticación o introduce la clave secreta manualmente.",
 	"totp.status": "Estado",
 	"totp.verify-enable": "Verificar y activar",
+	"traffic.local-network": "Red local",
 	"unhealthy.content": "¡Seguiremos comprobando y esperamos volver pronto!",
 	"unhealthy.reload": "Recargar",
 	"unhealthy.title": "La API no está en buen estado.",

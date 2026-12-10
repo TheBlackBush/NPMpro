@@ -156,7 +156,7 @@
 				"properties": {
 					"country": {
 						"type": "string",
-						"description": "ISO 3166-1 alpha-2 code, -- when unknown"
+						"description": "ISO 3166-1 alpha-2 code, `--` when unknown, `~L` for clients on the local network"
 					},
 					"requests": {
 						"type": "integer",
@@ -223,7 +223,7 @@
 		},
 		"countries": {
 			"type": "array",
-			"description": "Requests per country code (-- when unknown), all countries of the range, sorted by requests descending, for the map",
+			"description": "Requests per country code (-- when unknown, ~L for the local network), all countries of the range, sorted by requests descending, for the map",
 			"items": {
 				"type": "object",
 				"additionalProperties": false,
@@ -234,7 +234,7 @@
 				"properties": {
 					"country": {
 						"type": "string",
-						"description": "ISO 3166-1 alpha-2 country code, `--` when unknown"
+						"description": "ISO 3166-1 alpha-2 country code, `--` when unknown, `~L` for clients on the local network"
 					},
 					"requests": {
 						"type": "integer",
@@ -315,7 +315,7 @@
 							"string",
 							"null"
 						],
-						"description": "ISO 3166-1 alpha-2 code, null when unknown or without a GeoIP database"
+						"description": "ISO 3166-1 alpha-2 code, `~L` for a client on the local network, null when unknown or without a GeoIP database"
 					},
 					"ip": {
 						"type": "string",

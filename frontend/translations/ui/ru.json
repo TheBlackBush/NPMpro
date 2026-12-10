@@ -2994,6 +2994,7 @@
 	"totp.setup-instructions": "Отсканируйте QR-код приложением или введите ключ настройки вручную.",
 	"totp.status": "Статус",
 	"totp.verify-enable": "Проверить и включить",
+	"traffic.local-network": "Локальная сеть",
 	"unhealthy.content": "Мы продолжаем проверку и надеемся скоро вернуться!",
 	"unhealthy.reload": "Перезагрузить",
 	"unhealthy.title": "API неисправен.",

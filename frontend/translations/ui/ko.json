@@ -2994,6 +2994,7 @@
 	"totp.setup-instructions": "인증 앱으로 이 QR 코드를 스캔하거나 시크릿을 직접 입력하세요.",
 	"totp.status": "상태",
 	"totp.verify-enable": "확인 후 활성화",
+	"traffic.local-network": "로컬 네트워크",
 	"unhealthy.content": "계속 확인하고 있으며 곧 복구되기를 바랍니다!",
 	"unhealthy.reload": "새로고침",
 	"unhealthy.title": "API가 정상이 아닙니다.",

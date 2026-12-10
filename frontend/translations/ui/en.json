@@ -2994,6 +2994,7 @@
 	"totp.setup-instructions": "Scan this QR code with your authenticator app, or enter the secret manually.",
 	"totp.status": "Status",
 	"totp.verify-enable": "Verify and Enable",
+	"traffic.local-network": "Local network",
 	"unhealthy.content": "We'll keep checking and hope to be back soon!",
 	"unhealthy.reload": "Reload",
 	"unhealthy.title": "The API is not healthy.",

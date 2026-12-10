@@ -1,4 +1,5 @@
 import db from "../../db.js";
+import { LOCAL_NETWORK } from "../blocked-address.js";
 import { ALL_HOSTS, cutoffs, errorRate, fillSeries, minutesToHours } from "./rollup.js";
 
 const MINUTE = 60000;
@@ -389,13 +390,13 @@ export const createStore = (knex) => {
 		const rows = (await hourSeries(startHour, "")).filter((r) => r.bucket >= startHour);
 		const today = rows.filter((r) => r.bucket >= todayHour);
 		const countries = await hourTop("traffic_country_hour", todayHour, "", ["country"]);
-		// most requests first and equal counts by code, so two reads give the same order; unknown (--) left out
+		// most requests first and equal counts by code, so two reads give the same order; unknown (--) and the local network (~L) left out
 		const known = sumBy(
 			countries,
 			(r) => r.country,
 			(r) => ({ country: r.country, requests: 0 }),
 		)
-			.filter((r) => r.country !== "--")
+			.filter((r) => r.country !== "--" && r.country !== LOCAL_NETWORK)
 			.sort((a, b) => b.requests - a.requests || (a.country < b.country ? -1 : 1));
 		return {
 			requests_today: today.reduce((n, r) => n + r.requests, 0),
