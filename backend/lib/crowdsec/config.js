@@ -4,13 +4,13 @@ import { rooted } from "../paths.js";
 import { parseCrowdsecEnabledEnv } from "./settings.js";
 
 /** Location of the bouncer config in the container (written from Settings, CrowdSec). */
-export const CROWDSEC_CONF_PATH = rooted("/data/npmpro/crowdsec.conf");
+const CROWDSEC_CONF_PATH = rooted("/data/npmpro/crowdsec.conf");
 
 /** Where older versions wrote it (and where a person edited it by hand): read once for the import, then retired. */
-export const LEGACY_CROWDSEC_CONF = rooted("/data/crowdsec/crowdsec.conf");
+const LEGACY_CROWDSEC_CONF = rooted("/data/crowdsec/crowdsec.conf");
 
 /** The bouncer config text, "" when the file does not exist. */
-export const readCrowdsecConf = async () => {
+const readCrowdsecConf = async () => {
 	try {
 		return await readFile(CROWDSEC_CONF_PATH, "utf8");
 	} catch (err) {
@@ -40,7 +40,7 @@ const parseValue = (raw) => {
  * @param   {string} text
  * @returns {Record<string, string>}
  */
-export const parseConfLines = (text) => {
+const parseConfLines = (text) => {
 	const values = {};
 	for (const raw of String(text ?? "")
 		.replace(BOM, "")
@@ -65,7 +65,7 @@ export const parseConfLines = (text) => {
  * @param {string} text
  * @returns {{ enabled: boolean, apiUrl: string, apiKey: string, useTls: boolean, certFile: string, keyFile: string, sslVerify: boolean }}
  */
-export const parseCrowdsecConf = (text) => {
+const parseCrowdsecConf = (text) => {
 	const values = parseConfLines(text);
 	const isTrue = (key) => (values[key] ?? "").toLowerCase() === "true";
 	return {
@@ -83,7 +83,7 @@ export const parseCrowdsecConf = (text) => {
  * True when the bouncer is enabled and has credentials for the LAPI (API key, or TLS auth with cert and key).
  * @param {ReturnType<typeof parseCrowdsecConf>} conf
  */
-export const isCrowdsecConfigured = (conf) =>
+const isCrowdsecConfigured = (conf) =>
 	Boolean(conf.enabled && conf.apiUrl && (conf.useTls ? conf.certFile && conf.keyFile : conf.apiKey));
 
 const readTextSync = (file) => {
@@ -103,9 +103,19 @@ const readTextSync = (file) => {
  * @param   {Function} [deps.readText]  (path) => text or null
  * @returns {boolean}
  */
-export const crowdsecEnabledNow = (env, { readText = readTextSync } = {}) => {
+const crowdsecEnabledNow = (env, { readText = readTextSync } = {}) => {
 	const fromEnv = parseCrowdsecEnabledEnv(env?.CROWDSEC_ENABLED);
 	if (fromEnv !== undefined) return fromEnv;
 	const text = readText(CROWDSEC_CONF_PATH);
 	return text === null ? false : parseCrowdsecConf(text).enabled;
+};
+
+export {
+	CROWDSEC_CONF_PATH,
+	crowdsecEnabledNow,
+	isCrowdsecConfigured,
+	LEGACY_CROWDSEC_CONF,
+	parseConfLines,
+	parseCrowdsecConf,
+	readCrowdsecConf,
 };

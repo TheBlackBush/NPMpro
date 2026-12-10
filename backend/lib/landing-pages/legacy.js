@@ -12,7 +12,7 @@ import { MAX_PAGE_BYTES, pageHtmlProblems } from "./html.js";
 
 const NPMPRO = { choice: "npmpro", html: "" };
 
-export const LEGACY_PAGES = {
+const LEGACY_PAGES = {
 	ban: {
 		file: "/data/crowdsec/ban.html",
 		stock: "/etc/ban.html.original",
@@ -39,7 +39,7 @@ const underData = (value) =>
  * @param   {Record<string, string>|null} sources.lines  the old crowdsec.conf (parseConfLines)
  * @returns {{ ban: string, captcha: string }}  each page's file; anything not a plain path under /data/ is the default
  */
-export const legacyPagePaths = ({ stored, lines }) =>
+const legacyPagePaths = ({ stored, lines }) =>
 	Object.fromEntries(
 		Object.entries(LEGACY_PAGES).map(([type, legacy]) => {
 			const raw = stored ? stored[legacy.key] : lines?.[legacy.line];
@@ -91,7 +91,7 @@ const pageFileInfo = async (fs, full, root) => {
  * @param   {Function} [deps.stockOf]  (type) => container path of the stock page
  * @returns {Promise<{ page: { choice: string, html: string }, finish: Function }>}
  */
-export const readLegacyPage = async (
+const readLegacyPage = async (
 	type,
 	file,
 	{ fs = nodeFs, log, at = rooted, root = at("/data"), stockOf = (name) => LEGACY_PAGES[name].stock } = {},
@@ -141,7 +141,7 @@ export const readLegacyPage = async (
 };
 
 /** readLegacyPage and finish in one step */
-export const importLegacyPage = async (type, file, deps) => {
+const importLegacyPage = async (type, file, deps) => {
 	const { page, finish } = await readLegacyPage(type, file, deps);
 	await finish();
 	return page;
@@ -155,7 +155,7 @@ export const importLegacyPage = async (type, file, deps) => {
  * @param   {Function} deps.save  async (meta) => void
  * @returns {Promise<{ pages: Object, imported_on: string }>}  the meta of the new landing_pages row
  */
-export const importLegacyPages = async ({
+const importLegacyPages = async ({
 	fs = nodeFs,
 	log,
 	save = async () => {},
@@ -178,3 +178,5 @@ export const importLegacyPages = async ({
 	for (const finish of finishes) await finish();
 	return meta;
 };
+
+export { importLegacyPage, importLegacyPages, LEGACY_PAGES, legacyPagePaths, readLegacyPage };
