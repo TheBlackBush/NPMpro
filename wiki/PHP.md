@@ -23,6 +23,6 @@ location ~* [^/]\.php(?:$|/) {
 ## Use of built-in php-fpm (not recommended)
 
 1. Set `PHP83=true`, `PHP84=true` or `PHP85=true` in `compose.yaml` (add extensions with `PHP83_APKS`, `PHP84_APKS` or `PHP85_APKS`), and keep `SETUID` in `cap_add`.
-2. Set the forwarding port of the proxy host to 83, 84 or 85 to match the version.
+2. In the proxy host, set the scheme to `path` with the folder of the PHP files (under `/var/www`, see the volume line above), and the forward port to 83, 84 or 85 to match the version.
 3. `session.upload_progress.enabled` is off (written to `php/<version>/conf.d/00-npmpro.ini` in the data folder at every start). To turn it on, set it in a later file of that folder, for example `zz-local.ini`.
 4. Extra `fastcgi_param` lines (for example `fastcgi_param PHP_VALUE "upload_max_filesize=64M";`) go into `custom_nginx/php.conf`: it is included in every PHP location of the built-in php-fpm. `fastcgi_param` lines in a host's advanced config do not reach PHP, because the PHP location sets its own parameters (`PATH_INFO`, and with an access list without pass auth an empty `HTTP_AUTHORIZATION`).
