@@ -27,25 +27,28 @@ Cases that differ:
 
 Leave the other lines as they are. The volume `/opt/npmpro:/data` keeps all your data on the machine. The compose file uses host networking, so ports 80, 443 and 81 must be free on the machine.
 
+<!-- remove at 1.0.0 -->
+Until the first release only the `develop` image exists: in `compose.yaml` change `image:` to `ghcr.io/theblackbush/npmpro:develop`.
+
 ## 2. Start NPMpro
 
 1. Start it:
    ```bash
    docker compose up -d
    ```
-2. Wait until the container is healthy (5 seconds on a test machine, up to a minute on a slow disk):
+2. Wait until the container is healthy (up to a minute):
    ```bash
    docker compose ps
    ```
-   The status column then reads `healthy`. The log (`docker logs npmpro`) ends with `Backend PID <number> listening on unix socket...` when the backend is ready.
+   The status column then reads `healthy`. The log (`docker logs npmpro`) shows `Backend PID <number> listening on unix socket...` when the backend is ready.
 
 If the container stops, read `docker logs npmpro`: the first line that names a problem is the one to fix. [Troubleshooting](Troubleshooting) lists the common ones.
 
 ## 3. Sign in the first time
 
 1. Open `https://<server-ip>:81` in a browser.
-2. The browser warns about the certificate (Chromium: "Your connection is not private"). NPMpro uses a generated placeholder certificate for its own web interface until you choose another one. Open **Advanced** and continue to the address for now.
-3. The setup page asks for **Full Name**, **Email address** and **New Password**, 8 to 255 characters (with 7 it shows "Minimum length is 8 characters"). Click **Create account**.
+2. The browser warns about the certificate. NPMpro uses a generated placeholder certificate for its own web interface until you choose another one. Open **Advanced** and continue to the address for now.
+3. The setup page asks for **Full Name**, **Email address** and **New Password**, 8 to 255 characters. Click **Create account**.
 
 This account is the administrator (there is no default password). You are signed in at once, on the Dashboard.
 
@@ -71,7 +74,7 @@ To skip the setup page in an automated install, set `INITIAL_ADMIN_EMAIL` and `I
 
 By default NPMpro asks Let's Encrypt with the HTTP challenge, so the domain must reach this machine on port 80. Save waits for the request. The window shows "Requesting certificate" with the seconds elapsed, and closes when the certificate is issued.
 
-For the DNS challenge, switch on **Use DNS Challenge** (under **Request a new Certificate**), choose the **DNS Provider** and, under **Select DNS credential**, a saved credential. With none saved, click **+** beside the field: enter a **Name**, the provider's token or keys and the **Domains** it manages, and **Save**; the credential is then selected. Click **Save** in the host window. With Cloudflare this took 34 seconds, then the window closed with "Proxy Host has been saved". Details: [DNS](DNS).
+For the DNS challenge, switch on **Use DNS Challenge** (under **Request a new Certificate**), choose the **DNS Provider** and, under **Select DNS credential**, a saved credential. With none saved, click **+** beside the field: enter a **Name**, the provider's token or keys and the **Domains** it manages, and **Save**; the credential is then selected. Click **Save** in the host window. This takes about a minute; then the window closes. Details: [DNS](DNS).
 
 If the request fails, the window stays open with a red "Internal Error". Click the link under it to read the reason, for example "DNS problem: NXDOMAIN looking up A" for a name without a DNS record. Usual causes: a DNS record that points elsewhere, a closed port 80. See [DNS](DNS) and [Troubleshooting](Troubleshooting).
 
@@ -79,7 +82,7 @@ If the request fails, the window stays open with a red "Internal Error". Click t
 
 Open `https://<your-domain>` in a browser. You see your service, and the address bar shows a valid certificate from Let's Encrypt for exactly this name. Opening `http://<your-domain>` leads to the HTTPS address.
 
-In the host list the **TLS** column shows the domain and the status is **Online**. **Certificates & DNS** lists the certificate as **In Use**, CA Let's Encrypt, with an expiry date; after a DNS challenge the provider reads **Certbot – cloudflare**. Let's Encrypt certificates are valid for 6 days by default (the short-lived profile; Settings, Certificates & TLS, ACME profile changes it). NPMpro renews them on its own.
+In the host list the **TLS** column shows the domain and the status is **Online**. **Certificates & DNS** lists the certificate as **In Use**, CA Let's Encrypt, with an expiry date. Let's Encrypt certificates are valid for 6 days by default (the short-lived profile; Settings, Certificates & TLS, ACME profile changes it). NPMpro renews them on its own.
 
 If the host shows a red "Config error" instead, click that status in the list to read the message: [Troubleshooting](Troubleshooting#a-host-shows-offline-or-config-error).
 
