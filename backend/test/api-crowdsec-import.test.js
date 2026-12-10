@@ -292,6 +292,31 @@ it("keeps the current settings when a restored database has no row and the file 
 	assert.equal(JSON.stringify(meta).includes("restored-key"), false);
 });
 
+it("takes the admin UI choice of the written include when a row is recovered, checked when it cannot be read", async () => {
+	const { reloadCrowdsecAfterRestore } = await import("../internal/crowdsec-setting.js");
+	const include = path.join(api.root, "data/npmpro/nginx/crowdsec-admin.conf");
+	const saved = await storedMeta();
+	try {
+		for (const [text, wanted] of [
+			["set $crowdsec_disable_appsec 1;\n", "bans"],
+			["set $npmpro_crowdsec_skip 1;\n", "out"],
+			["something else\n", "checked"],
+		]) {
+			await writeFile(include, text);
+			await api.db("setting").where({ id: "crowdsec" }).delete();
+			await reloadCrowdsecAfterRestore();
+			assert.equal((await storedMeta()).admin_ui, wanted, text);
+		}
+		await rm(include);
+		await api.db("setting").where({ id: "crowdsec" }).delete();
+		await reloadCrowdsecAfterRestore();
+		assert.equal((await storedMeta()).admin_ui, "checked");
+	} finally {
+		await setMeta(saved);
+		await reloadCrowdsecAfterRestore();
+	}
+});
+
 it("refuses a save with a TLS client key that does not parse", {
 	skip: opensslMissing && "openssl not available",
 }, async () => {

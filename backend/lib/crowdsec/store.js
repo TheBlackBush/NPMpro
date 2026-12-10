@@ -1,14 +1,20 @@
 import settingModel from "../../models/setting.js";
 import { defaultSecretBox } from "../secret-box.js";
-import { mergeCrowdsecConfig, SECRET_KEYS } from "./settings.js";
+import { CROWDSEC_DEFAULTS, mergeCrowdsecConfig, SECRET_KEYS } from "./settings.js";
 
 // The crowdsec settings row: meta holds the values (secrets sealed by the secret box) and imported_on. No row means the
 // first start after the update: the import of a hand-edited file is still to run (migrations insert no rows).
 
 const CROWDSEC_ID = "crowdsec";
 
-/** @returns {Promise<Object>} the row's meta, {} without a row */
-const readStoredCrowdsec = async () => (await settingModel.query().where("id", CROWDSEC_ID).first())?.meta ?? {};
+/**
+ * @returns {Promise<Object>} the row's meta; without a row (a new install) only the admin UI choice of a new install,
+ *                            Bans only. A row without that choice is an older install and reads Checked.
+ */
+const readStoredCrowdsec = async () => {
+	const row = await settingModel.query().where("id", CROWDSEC_ID).first();
+	return row ? (row.meta ?? {}) : { admin_ui: CROWDSEC_DEFAULTS.admin_ui };
+};
 
 /** @returns {Promise<boolean>} whether the row exists (it does once the first start ran the import) */
 const hasStoredCrowdsec = async () => Boolean(await settingModel.query().where("id", CROWDSEC_ID).first());

@@ -2,7 +2,8 @@ import nodeFs from "node:fs/promises";
 import { global as logger } from "../../logger.js";
 import { defaultSecretBox } from "../secret-box.js";
 import { CROWDSEC_CONF_PATH, LEGACY_CROWDSEC_CONF, parseConfLines } from "./config.js";
-import { CROWDSEC_DEFAULTS, HEADER, SECRET_KEYS, valuesFromFile } from "./settings.js";
+import { ADMIN_INCLUDE, ADMIN_INCLUDES } from "./files.js";
+import { HEADER, SECRET_KEYS, valuesFromFile } from "./settings.js";
 import { hasStoredCrowdsec, readStoredCrowdsec, saveStoredCrowdsec } from "./store.js";
 
 const LOCAL_PATH = `${LEGACY_CROWDSEC_CONF}.local`;
@@ -68,10 +69,8 @@ const importCrowdsecFile = async ({
 	const text = await readHandEdited(fs, LEGACY_CROWDSEC_CONF, log);
 	const local = await readHandEdited(fs, LOCAL_PATH, log);
 	if (text === null && local === null) {
-		// nothing to import: a new install, which keeps AppSec off the admin UI (an existing row keeps what it has)
-		await saveStoredCrowdsec(
-			Object.keys(stored).length === 0 ? { admin_ui: CROWDSEC_DEFAULTS.admin_ui } : { ...stored },
-		);
+		// nothing to import: the first row of a new install holds Bans only (the store reads it so without a row)
+		await saveStoredCrowdsec({ ...stored });
 		return { imported: false, unknown: [], dropped: [] };
 	}
 	const { values, unknown, dropped } = valuesFromFile({
@@ -106,6 +105,12 @@ const importCrowdsecFile = async ({
 	return { imported: true, unknown, dropped };
 };
 
+// the admin UI choice of the include NPMpro wrote (the file starts with the line of one choice), checked without one
+const writtenAdminUi = async (fs) => {
+	const text = await fs.readFile(ADMIN_INCLUDE, "utf8").catch(() => "");
+	return Object.entries(ADMIN_INCLUDES).find(([, line]) => text.startsWith(line))?.[0] ?? "checked";
+};
+
 /**
  * For a database without a crowdsec row while the data folder holds the file NPMpro wrote (a restore of an older
  * backup): the row is made from that file, so the working settings are not replaced by the defaults. The file holds the
@@ -128,7 +133,7 @@ const recoverCrowdsecFromWrittenFile = async ({ fs = nodeFs, log = logger, box =
 	}
 	if (text.split(FIRST_LINE, 1)[0] !== HEADER) return false;
 	const { values } = valuesFromFile(parseConfLines(text));
-	const meta = { ...values, admin_ui: "checked" };
+	const meta = { ...values, admin_ui: await writtenAdminUi(fs) };
 	for (const key of SECRET_KEYS) {
 		if (values[key] === "") delete meta[key];
 		else meta[key] = box.encrypt(values[key]);

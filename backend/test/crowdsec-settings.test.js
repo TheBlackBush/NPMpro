@@ -23,9 +23,10 @@ const on = (extra = {}) => ({ ...CROWDSEC_DEFAULTS, enabled: true, api_key: "k",
 
 it("reads the admin UI choice, also from rows written before the select", () => {
 	const of = (stored) => mergeCrowdsecConfig(stored, {}).values.admin_ui;
-	// no stored values at all is a new install: Bans only; a stored row without the field is an older one: checked
-	assert.equal(of({}), "bans");
-	assert.equal(of(undefined), "bans");
+	// a stored row without the field (an empty one too) is an older one: checked; a new install has no row and is
+	// handled by the store
+	assert.equal(of({}), "checked");
+	assert.equal(of(undefined), "checked");
 	assert.equal(of({ mode: "stream" }), "checked");
 	assert.equal(of({ admin_ui: "out" }), "out");
 	assert.equal(of({ admin_ui_excluded: true }), "bans");
@@ -48,7 +49,7 @@ it("a save writes admin_ui and drops the old switch, also when the body does not
 		redirect_location: "",
 	});
 	assert.equal(applyCrowdsecUpdate({ admin_ui_excluded: true }, { admin_ui: "out" }, [], encrypt).admin_ui, "out");
-	assert.equal(applyCrowdsecUpdate({}, {}, [], encrypt).admin_ui, "bans");
+	assert.equal(applyCrowdsecUpdate({}, {}, [], encrypt).admin_ui, "checked");
 	assert.equal(applyCrowdsecUpdate({ mode: "stream" }, {}, [], encrypt).admin_ui, "checked");
 });
 
@@ -154,7 +155,7 @@ it("lets a set env var win and lock its field, ignores invalid ones", () => {
 	assert.equal(merged.values.mode, "live");
 	assert.deepEqual(merged.locked, ["enabled", "api_url"]);
 	assert.deepEqual(merged.invalid, ["CROWDSEC_API_KEY"]);
-	assert.deepEqual(mergeCrowdsecConfig(undefined, {}).values, CROWDSEC_DEFAULTS);
+	assert.deepEqual(mergeCrowdsecConfig(undefined, {}).values, { ...CROWDSEC_DEFAULTS, admin_ui: "checked" });
 });
 
 it("validates the cross-field rules", () => {

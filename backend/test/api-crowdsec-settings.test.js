@@ -76,6 +76,19 @@ it("answers the defaults of a fresh install without any secret", async () => {
 	);
 });
 
+it("reads Bans only without a row and the old choice from a row without the field, an empty one too", async () => {
+	const first = await api.db("setting").where({ id: "crowdsec" }).first();
+	try {
+		await api.db("setting").where({ id: "crowdsec" }).delete();
+		assert.equal((await admin.get("/settings/crowdsec")).body.admin_ui, "bans");
+		await api.db("setting").insert({ ...first, meta: JSON.stringify({}) });
+		assert.equal((await admin.get("/settings/crowdsec")).body.admin_ui, "checked");
+	} finally {
+		await api.db("setting").where({ id: "crowdsec" }).delete();
+		await api.db("setting").insert(first);
+	}
+});
+
 it("is for admins only", async () => {
 	const user = await api.limited({ visibility: "all", access_lists: "manage" });
 	assert.equal((await user.get("/settings/crowdsec")).status, 403);
