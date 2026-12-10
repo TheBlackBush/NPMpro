@@ -101,7 +101,7 @@ below as its release notes.
 
 ### Changed
 
-- **CrowdSec:** the bouncer settings file is `/data/npmpro/crowdsec.conf`, written by NPMpro only (the old generated file in `/data/crowdsec` is removed at the first start, a hand-edited one is imported and renamed); the admin UI choice defaults to Bans only on new installs, existing installs keep theirs.
+- **CrowdSec:** the bouncer settings file is `/data/npmpro/crowdsec.conf`, written by NPMpro only (the old generated file in `/data/crowdsec` is removed at the first start, a hand-edited one is imported and renamed); the admin UI choice defaults to Bans only on new installs and on installs moved from an old `crowdsec.conf`, installs that already had CrowdSec settings keep theirs.
 - **Sign-in:** without `COOKIE_SECRET` the secret that signs the session cookie is made once and kept in `/data/npmpro/cookie-secret`, so a restart, recreate or upgrade no longer signs everyone out.
 - **Certificates:** the DNS propagation time is 0 to 3600 seconds, and certificate requests wait up to two hours for certbot.
 - **Hosts:** the host window tabs follow the setup order (Details, TLS, Locations, Pages, DNS, Advanced); the Rate limit and Connection limit cards start closed with a summary and their switch in the title, with the rarely changed options under More options.
