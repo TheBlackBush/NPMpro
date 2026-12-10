@@ -42,6 +42,8 @@ it("imports the file and its .local into the row, the key sealed", async () => {
 	assert.equal(meta.import_pending, undefined);
 	assert.equal(typeof meta.imported_on, "string");
 	assert.equal(meta.enabled, true);
+	// a hand-edited file means an existing install: the admin UI stays checked like every host
+	assert.equal(meta.admin_ui, "checked");
 	assert.equal(meta.api_url, "http://127.0.0.1:9");
 	assert.equal(meta.mode, "stream");
 	assert.equal(meta.appsec_failure_action, "passthrough");

@@ -89,7 +89,7 @@ for (const [provider, { frontend, others }] of Object.entries(PROVIDERS)) {
 it("writes no captcha line without a provider, and one for each admin UI choice with a provider", () => {
 	assert.equal(captchaCsp(""), null);
 	assert.equal(captchaCsp(undefined), null);
-	assert.equal(adminFile({ captcha_provider: "" }), ADMIN_CHECKED);
+	assert.equal(adminFile({ admin_ui: "checked", captcha_provider: "" }), ADMIN_CHECKED);
 	assert.equal(adminFile({ admin_ui: "bans" }), ADMIN_BANS);
 	assert.equal(adminFile({ admin_ui: "out" }), ADMIN_OUT);
 	for (const [choice, head] of [

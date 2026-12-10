@@ -23,13 +23,17 @@ const on = (extra = {}) => ({ ...CROWDSEC_DEFAULTS, enabled: true, api_key: "k",
 
 it("reads the admin UI choice, also from rows written before the select", () => {
 	const of = (stored) => mergeCrowdsecConfig(stored, {}).values.admin_ui;
-	assert.equal(of({}), "checked");
+	// no stored values at all is a new install: Bans only; a stored row without the field is an older one: checked
+	assert.equal(of({}), "bans");
+	assert.equal(of(undefined), "bans");
+	assert.equal(of({ mode: "stream" }), "checked");
 	assert.equal(of({ admin_ui: "out" }), "out");
 	assert.equal(of({ admin_ui_excluded: true }), "bans");
 	assert.equal(of({ admin_ui_excluded: false }), "checked");
 	assert.equal(of({ admin_ui: "bans", admin_ui_excluded: false }), "bans");
 	assert.equal(of({ admin_ui: "nope", admin_ui_excluded: true }), "bans");
 	assert.equal(of({ admin_ui_excluded: "yes" }), "checked");
+	assert.equal(of({ admin_ui: "excluded-not-a-choice" }), "checked");
 	assert.equal(
 		Object.hasOwn(mergeCrowdsecConfig({ admin_ui_excluded: true }, {}).values, "admin_ui_excluded"),
 		false,
@@ -44,7 +48,8 @@ it("a save writes admin_ui and drops the old switch, also when the body does not
 		redirect_location: "",
 	});
 	assert.equal(applyCrowdsecUpdate({ admin_ui_excluded: true }, { admin_ui: "out" }, [], encrypt).admin_ui, "out");
-	assert.equal(applyCrowdsecUpdate({}, {}, [], encrypt).admin_ui, "checked");
+	assert.equal(applyCrowdsecUpdate({}, {}, [], encrypt).admin_ui, "bans");
+	assert.equal(applyCrowdsecUpdate({ mode: "stream" }, {}, [], encrypt).admin_ui, "checked");
 });
 
 it("writes nothing of the admin UI choice into crowdsec.conf", () => {

@@ -52,6 +52,10 @@ it("answers the defaults of a fresh install without any secret", async () => {
 	// empty on new installs (user decision 2026-11-12)
 	assert.equal(res.body.appsec_url, "");
 	assert.equal(res.body.ban_response, "page");
+	assert.equal(res.body.admin_ui, "bans");
+	// the empty import of the first start stores the choice, so the row never reads as an older one
+	const row = await api.db("setting").where({ id: "crowdsec" }).first();
+	assert.equal((typeof row.meta === "string" ? JSON.parse(row.meta) : row.meta).admin_ui, "bans");
 	assert.equal(res.body.api_key_set, false);
 	assert.equal(res.body.captcha_secret_set, false);
 	assert.equal(Object.hasOwn(res.body, "api_key"), false);
@@ -139,6 +143,7 @@ it("refuses even a forced save that would lock the admin UI out, and allows the 
 		api_key: KEY,
 		appsec_url: appsecUrl,
 		appsec_failure_action: "deny",
+		admin_ui: "checked",
 	};
 	try {
 		await admin.put("/settings/crowdsec", { enabled: false });

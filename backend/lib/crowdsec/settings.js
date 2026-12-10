@@ -81,7 +81,7 @@ export const ADMIN_UI_CHOICES = ["checked", "bans", "out"];
 // the ban keys are written) and how the admin UI meets CrowdSec
 const EXTRA_FIELDS = [
 	{ key: "ban_response", kind: "enum", values: BAN_RESPONSES, default: "page" },
-	{ key: "admin_ui", kind: "enum", values: ADMIN_UI_CHOICES, default: "checked" },
+	{ key: "admin_ui", kind: "enum", values: ADMIN_UI_CHOICES, default: "bans" },
 ];
 const ALL_FIELDS = [...CROWDSEC_FIELDS, ...EXTRA_FIELDS];
 
@@ -202,7 +202,9 @@ const ENV_PARSERS = {
 
 /**
  * The admin UI choice of a stored meta: admin_ui when it is valid, else the switch of rows written before the select
- * (admin_ui_excluded true: bans, false: checked; a restored or merged older backup still has it), else the default
+ * (admin_ui_excluded true: bans, false: checked; a restored or merged older backup still has it), else checked for a
+ * stored row without either (an install from before the default changed), else the default (Bans only) for no stored
+ * values at all, a new install
  *
  * @param   {Object} [stored]
  * @returns {"checked"|"bans"|"out"}
@@ -210,7 +212,7 @@ const ENV_PARSERS = {
 export const adminUiOf = (stored) => {
 	if (ADMIN_UI_CHOICES.includes(stored?.admin_ui)) return stored.admin_ui;
 	if (typeof stored?.admin_ui_excluded === "boolean") return stored.admin_ui_excluded ? "bans" : "checked";
-	return "checked";
+	return Object.keys(stored ?? {}).length === 0 ? CROWDSEC_DEFAULTS.admin_ui : "checked";
 };
 
 /**

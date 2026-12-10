@@ -355,7 +355,7 @@ NPMpro writes `/data/crowdsec/crowdsec.conf` (`/opt/npmpro/crowdsec/crowdsec.con
 | AppSec connect, send and process timeout (Advanced) | `APPSEC_CONNECT_TIMEOUT`, `APPSEC_SEND_TIMEOUT`, `APPSEC_PROCESS_TIMEOUT` | empty | in milliseconds (empty: the defaults of the bouncer) |
 | Always send to AppSec (Advanced) | `ALWAYS_SEND_TO_APPSEC` | off | also send requests of IPs that already have a decision to AppSec |
 | Drop requests with an unreadable body (Advanced) | `APPSEC_DROP_UNREADABLE_BODY` | on | drop requests whose body cannot be read (HTTP/2 or HTTP/3 requests without a content-length header, or gRPC requests) instead of sending them to AppSec without a body |
-| Admin UI and CrowdSec | not a bouncer key | Checked like every host | **Checked like every host**: bans, captchas and AppSec; **Bans only**: bans and captchas, no AppSec; **Left out**: no check at all |
+| Admin UI and CrowdSec | not a bouncer key | Bans only (installs that already had settings keep their choice, an upgrade without the old switch keeps Checked like every host) | **Checked like every host**: bans, captchas and AppSec; **Bans only**: bans and captchas, no AppSec; **Left out**: no check at all |
 
 The `CACHE_SIZE`, `STREAM_REQUEST_TIMEOUT` and `CAPTCHA_RET_CODE` keys of the bouncer have no setting.
 
