@@ -142,6 +142,7 @@ below as its release notes.
 
 ### Fixed
 
+- **CrowdSec:** an AppSec that refuses the API key no longer blocks every request when the failure action is deny; Settings and the dashboard report the refused key.
 - **Start log:** an ACME email saved in Settings, Certificates is shown as set (with its source) instead of "not set".
 - **Version check:** no error in the log while no release is published (GitHub answers 404).
 - **Certificates:** Certbot no longer renews certificates that were deleted in NPMpro (on an install with at least one

@@ -209,6 +209,15 @@ When NPMpro takes over an NPMplus volume, it checks the copy of `/data/npmplus` 
 
 See [Upgrading from NPMplus](Upgrading-from-NPMplus).
 
+## CrowdSec API key refused
+
+CrowdSec no longer accepts the bouncer's API key (HTTP 401), for example after `cscli bouncers delete npmpro`. Settings, CrowdSec shows **API key refused by CrowdSec (HTTP 401)**, the dashboard shows a warning named **CrowdSec API key refused**, and nginx logs one line per minute. Requests pass without bans and without the AppSec check until the key is fixed; nothing is locked out.
+
+Fix the key where NPMpro reads it:
+
+- In Settings, CrowdSec: create a new key with `docker exec crowdsec cscli bouncers add npmpro`, enter it under **API key** and save. **Test connection** checks the key without saving.
+- If `CROWDSEC_API_KEY` is set on the NPMpro container, it wins over the field: put the new key in the variable and recreate the container.
+
 ## Reporting a bug
 
 Open an issue at https://github.com/TheBlackBush/NPMpro/issues with:
