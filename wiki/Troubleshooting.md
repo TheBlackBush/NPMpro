@@ -118,7 +118,9 @@ If password sign-in is turned off and OIDC does not work, set `OIDC_DISABLE_PASS
 
 ## Signed out after every restart
 
-The session cookie is signed with `COOKIE_SECRET`. Without it, NPMpro creates a new random secret at every start, so every restart, recreate and upgrade signs all users out. Set `COOKIE_SECRET` to a long random string in `compose.yaml` and recreate the container. How to generate one is on the [Configuration](Configuration#cookie_secret) page.
+You are signed out at every restart only when the data folder is not kept or `cookie-secret` in it cannot be written (the start log says so). Keep the `/data` volume, or set `COOKIE_SECRET`.
+
+**What to do:** mount `/data` as a volume that survives a recreate, or set `COOKIE_SECRET` to a long random string in `compose.yaml` and recreate the container. How to generate one is on the [Configuration](Configuration#cookie_secret) page.
 
 ## Password or MFA reset
 

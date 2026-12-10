@@ -1,10 +1,10 @@
 # CrowdSec
 
-CrowdSec blocks IPs that attack your hosts. With NPMpro it works in two parts:
+CrowdSec blocks IPs that attack your hosts. With NPMpro it works in three pieces:
 
 - **The CrowdSec engine** (the Security Engine with its Local API, "LAPI") runs in its own container. It reads the NPMpro access log, detects attacks with scenarios (scans, brute force, known exploits) and decides which IPs to ban.
 - **The bouncer** is built into NPMpro: a Lua module in nginx asks the LAPI about every client IP and answers banned IPs with a ban page (HTTP 403) instead of forwarding the request.
-- **AppSec** (optional, but part of the default setup below) is the web application firewall of CrowdSec. The bouncer sends each request to the AppSec listener of the engine, which blocks requests that match known attacks (for example virtual patches for known CVEs) before they reach your service.
+- **AppSec** (optional) is the web application firewall of CrowdSec. The bouncer sends each request to the AppSec listener of the engine, which blocks requests that match known attacks (for example virtual patches for known CVEs) before they reach your service. The compose and acquisition examples below turn on the AppSec listener, but the AppSec URL in Settings, CrowdSec starts empty on new installs, so AppSec is off until you set it.
 
 The bouncer covers all HTTP traffic of nginx: proxy hosts, redirection hosts, 404 hosts, the default site and the web UI port. Streams (TCP/UDP) are not covered; use a firewall bouncer for them (see [Firewall bouncer](#firewall-bouncer)).
 

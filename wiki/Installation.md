@@ -11,7 +11,7 @@ On Unraid, install it from the template instead: see [Installation on Unraid](In
   - 443/tcp and 443/udp for HTTPS and HTTP/3
   - 81/tcp for the web UI (`NPM_PORT`)
 - **For public certificates:** a domain whose DNS points to your server, and ports 80 and 443 forwarded to it. Without port 80 use the DNS challenge (see [Usage](Usage#certificates)).
-- **Database:** nothing extra. NPMpro uses SQLite in its data folder. MariaDB/MySQL and PostgreSQL may work but are unsupported and not recommended. Settings, Database can move an instance between them later, see [Database](Database).
+- **Database:** nothing extra. SQLite is the default and recommended. MySQL, MariaDB and PostgreSQL work and are tested in CI; Settings, Database moves an instance between them (see [Database](Database)).
 - **Browser for the web UI:** Chrome or Edge 118, Safari 17.4 (macOS and iOS) or Firefox 146, or newer. Older browsers are not supported; the UI also needs JavaScript and local storage (private modes that block storage are not supported).
 
 ## Install with Docker Compose
@@ -19,14 +19,16 @@ On Unraid, install it from the template instead: see [Installation on Unraid](In
 1. Download the [compose.yaml](https://raw.githubusercontent.com/TheBlackBush/NPMpro/refs/heads/develop/compose.yaml) of the repository into an empty folder (or paste its content into a Portainer stack).
 2. Check the volume: `/opt/npmpro:/data` keeps all NPMpro data in `/opt/npmpro` on the host. Change the host path if you want.
 3. Set `TZ` to your time zone. Set in `compose.yaml`, it wins over the Time zone setting (Settings, Advanced), which then shows "Set by environment" (the tooltip names `TZ`). To choose the time zone in the web UI instead (default UTC), comment `TZ` out and keep at least one other active variable (compose refuses an empty `environment:` list), or remove the `environment:` key.
-4. Set `COOKIE_SECRET` to a long random value and keep it. It signs the session cookie: without it NPMpro makes a new random secret at every start, so every restart, recreate and upgrade signs all users out. Changing it signs everyone out once. Treat it like a password. Generate one with `openssl rand -hex 32`, or, without openssl, `head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; echo`, or after the first start `docker exec npmpro node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` (details: [Configuration](Configuration#cookie_secret)). Leave the other variables commented out for now. Most of them are settings in the web UI; a variable you set wins over the UI and locks the field. The file lists every supported variable with its default. To keep it out of `compose.yaml`, put it in a file and set `COOKIE_SECRET_FILE` instead, see [Secrets from files](Configuration#secrets-from-files).
-5. Start it:
+   Leave the other variables commented out for now. Most of them are settings in the web UI; a variable you set wins over the UI and locks the field. The file lists every supported variable with its default. To keep a secret out of `compose.yaml`, put it in a file and use the `_FILE` form of the variable, see [Secrets from files](Configuration#secrets-from-files).
+4. Start it:
    ```bash
    docker compose up -d
    docker logs -f npmpro
    ```
-6. Open `https://<server-ip>:81`. Your browser warns about the certificate: the web UI uses a generated placeholder certificate until you choose a default certificate in Settings, Certificates & TLS.
-7. Create the admin account on the setup page. To create it without the setup page (automated installs), set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` before the first start and remove them afterwards. `INITIAL_ADMIN_EMAIL_FILE` and `INITIAL_ADMIN_PASSWORD_FILE` read them from files instead, see [Secrets from files](Configuration#secrets-from-files).
+5. Open `https://<server-ip>:81`. Your browser warns about the certificate: the web UI uses a generated placeholder certificate until you choose a default certificate in Settings, Certificates & TLS.
+6. Create the admin account on the setup page. To create it without the setup page (automated installs), set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` before the first start and remove them afterwards. `INITIAL_ADMIN_EMAIL_FILE` and `INITIAL_ADMIN_PASSWORD_FILE` read them from files instead, see [Secrets from files](Configuration#secrets-from-files).
+
+Optional: `COOKIE_SECRET` signs the session cookie. Without it NPMpro makes one on the first start and keeps it in the data folder. Set it only when the secret must not live in the data volume, see [Configuration](Configuration#cookie_secret).
 
 Images: `docker.io/blackbush/npmpro` or `ghcr.io/theblackbush/npmpro`, tags `latest`, `develop` and version tags such as `1.0.0`.
 

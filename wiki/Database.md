@@ -1,6 +1,6 @@
 # Database
 
-NPMpro keeps its hosts, certificates, users, settings, the audit log and the traffic statistics in a database. Without any setup this is SQLite, a single file in the data folder (`/data/npmpro/database.sqlite`), and that is the recommended choice. NPMpro can also run on MySQL, MariaDB or PostgreSQL, and it can move itself between these databases from the web UI.
+NPMpro keeps its hosts, certificates, users, settings, the audit log and the traffic statistics in a database. Without any setup this is SQLite, a single file in the data folder (`/data/npmpro/database.sqlite`). SQLite is the default and recommended. MySQL, MariaDB and PostgreSQL work and are tested in CI; Settings, Database moves an instance between them.
 
 You find this under Settings, Database; only administrators see it.
 
@@ -40,7 +40,7 @@ The window then shows each step:
 5. **Check the copy:** the row counts and samples of the rows are compared.
 6. **Switch and restart:** NPMpro writes the new connection to `/data/npmpro/database.json` and restarts on the new database. nginx keeps serving your sites during the restart.
 
-The page reloads when NPMpro answers again. Unless `COOKIE_SECRET` is set, everyone has to sign in again (see [Troubleshooting](Troubleshooting#signed-out-after-every-restart)). If NPMpro does not answer within 2 minutes, the window says so: reload the page to check, and read `docker logs npmpro`.
+The page reloads when NPMpro answers again; you stay signed in. If NPMpro does not answer within 2 minutes, the window says so: reload the page to check, and read `docker logs npmpro`.
 
 While the move runs, a change made in another tab or by another user is refused with "A database move is in progress. Try again when it is done."
 

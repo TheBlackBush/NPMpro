@@ -29,7 +29,7 @@ Until the first release the container's icon stays empty: the template points th
 
 Unraid passes the server's time zone to every container as `TZ`, so NPMpro uses it; it then also shows as set by the environment in Settings, Advanced, Time zone.
 
-Show more settings for the advanced ones: `COOKIE_SECRET` (set a long random value, `openssl rand -hex 32`, so a restart or update does not sign everyone out, see [Configuration](Configuration#cookie_secret)), `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` (the first admin without the setup page, first start only), their `_FILE` forms and the Secrets folder (see below). Unraid passes an empty field as an empty variable, and NPMpro treats an empty variable as not set.
+Show more settings for the advanced ones: `COOKIE_SECRET` (optional, see [Configuration](Configuration#cookie_secret)), `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` (the first admin without the setup page, first start only), their `_FILE` forms and the Secrets folder (see below). Unraid passes an empty field as an empty variable, and NPMpro treats an empty variable as not set.
 
 Change only the left side of a port (the host port): the container keeps listening on 81, 80 and 443, and NPMpro needs no variable for the outside ports.
 
