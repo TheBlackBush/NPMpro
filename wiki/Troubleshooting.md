@@ -108,6 +108,9 @@ The sign-in page shows an error code:
 | `no_user` | no account with this email, and Create users on their first sign-in is off |
 | `domain_not_allowed` | the email domain is not in the allowed domains |
 | `user_disabled` | the account is disabled |
+| `identity_mismatch` | the account is linked to another identity at the provider, see [Linked identities](Authentication#linked-identities) |
+| `maintenance` | a database move is running, new accounts cannot be created |
+| `wrong_address` | the sign-in started on another address than the Redirect domain, or took too long and its cookie expired: open NPMpro on the Redirect domain and sign in again |
 
 Also check that the callback URL shown in Settings, Authentication is registered at the provider. If the issuer uses a self-signed certificate, `NODE_TLS_REJECT_UNAUTHORIZED=0` turns off certificate checks for every request of the backend, so use it only if there is no other way.
 

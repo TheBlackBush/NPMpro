@@ -1326,7 +1326,7 @@
 	"login.oidc-error.not_configured": "Die Anmeldung mit OIDC ist nicht eingerichtet.",
 	"login.oidc-error.provider_error": "Der Anmeldeanbieter war nicht erreichbar oder hat die Anmeldung abgelehnt. Versuchen Sie es erneut oder wenden Sie sich an Ihren Administrator.",
 	"login.oidc-error.user_disabled": "Dieses Konto ist deaktiviert.",
-	"login.oidc-error.wrong_address": "Die Anmeldung muss auf der Adresse beginnen, die als Redirect-Domain eingestellt ist. Öffne NPMpro auf dieser Adresse und melde dich erneut an.",
+	"login.oidc-error.wrong_address": "Die Anmeldung muss auf der Adresse beginnen, die als Weiterleitungsdomain eingestellt ist. Öffne NPMpro auf dieser Adresse und melde dich erneut an.",
 	"login.oidc-sign-in": "Mit {label} anmelden",
 	"login.title": "Anmelden",
 	"login.totp-backup-description": "Gib einen deiner Backup-Codes ein",
