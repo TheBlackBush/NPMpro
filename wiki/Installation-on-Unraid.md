@@ -2,7 +2,8 @@
 
 NPMpro has an Unraid template, `unraid-npmpro.xml` in the repository. It starts the container with bridge networking, the ports 81, 8080 and 8443, the data in `/mnt/user/appdata/npmpro` and the same reduced capabilities as `compose.yaml`.
 
-<!-- remove at 1.0.0 -->Until the first release the template uses the `develop` image.
+<!-- remove at 1.0.0 -->
+Until the first release the template uses the `develop` image.
 
 ## Install
 
@@ -16,7 +17,8 @@ wget -O /boot/config/plugins/dockerMan/templates-user/my-NPMpro.xml https://raw.
 
 Then Docker, Add Container, Template: choose NPMpro under User templates. Check the fields (below) and Apply.
 
-<!-- remove at 1.0.0 -->Until the first release the container's icon stays empty: the template points the icon (and its own address) at the `main` branch, which gets these files with that release. Everything else works.
+<!-- remove at 1.0.0 -->
+Until the first release the container's icon stays empty: the template points the icon (and its own address) at the `main` branch, which gets these files with that release. Everything else works.
 
 ## The fields
 
