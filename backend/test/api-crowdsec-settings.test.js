@@ -37,7 +37,7 @@ after(async () => {
 });
 
 const settings = async () => (await admin.get("/settings/crowdsec")).body;
-const conf = () => api.read("/data/crowdsec/crowdsec.conf");
+const conf = () => api.read("/data/npmpro/crowdsec.conf");
 const lastAudit = async () => {
 	const row = await api.db("audit_log").where({ object_type: "setting" }).orderBy("id", "desc").first();
 	return JSON.parse(row.meta);
@@ -596,7 +596,7 @@ it("a restore that turns CrowdSec on writes the log includes", async () => {
 
 // a start after the container ran with CROWDSEC_ENABLED=false and the variable was removed: the file on disk says off
 const startWithConf = async (enabled) => {
-	await writeFile(path.join(api.root, "data/crowdsec/crowdsec.conf"), `ENABLED=${enabled}\n`);
+	await writeFile(path.join(api.root, "data/npmpro/crowdsec.conf"), `ENABLED=${enabled}\n`);
 	const { prepareApp } = await import("../startup.js");
 	await prepareApp({ background: false });
 };

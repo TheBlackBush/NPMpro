@@ -1,11 +1,11 @@
 import nodeFs from "node:fs/promises";
 import { global as logger } from "../../logger.js";
 import { defaultSecretBox } from "../secret-box.js";
-import { CROWDSEC_CONF_PATH, parseConfLines } from "./config.js";
+import { CROWDSEC_CONF_PATH, LEGACY_CROWDSEC_CONF, parseConfLines } from "./config.js";
 import { HEADER, SECRET_KEYS, valuesFromFile } from "./settings.js";
-import { readStoredCrowdsec, saveStoredCrowdsec } from "./store.js";
+import { hasStoredCrowdsec, readStoredCrowdsec, saveStoredCrowdsec } from "./store.js";
 
-const LOCAL_PATH = `${CROWDSEC_CONF_PATH}.local`;
+const LOCAL_PATH = `${LEGACY_CROWDSEC_CONF}.local`;
 const FIRST_LINE = /\r?\n/u;
 const NOT_DIGITS = /[^\d]/gu;
 const LEADING_BOM = /^\uFEFF/u;
@@ -37,7 +37,7 @@ const keepName = async (fs, file, now) => {
 		if (err.code === "ENOENT") return name;
 		throw err;
 	}
-	return `${name}-${now.toISOString().replaceAll(NOT_DIGITS, "").slice(0, 14)}`;
+	return `${name}.${now.toISOString().replaceAll(NOT_DIGITS, "").slice(0, 14)}`;
 };
 
 /**
@@ -60,7 +60,7 @@ const importCrowdsecFile = async ({
 	now = () => new Date(),
 } = {}) => {
 	const stored = await readStoredCrowdsec();
-	const text = await readHandEdited(fs, CROWDSEC_CONF_PATH, log);
+	const text = await readHandEdited(fs, LEGACY_CROWDSEC_CONF, log);
 	const local = await readHandEdited(fs, LOCAL_PATH, log);
 	if (text === null && local === null) {
 		await saveStoredCrowdsec({ ...stored });
@@ -75,9 +75,12 @@ const importCrowdsecFile = async ({
 		if (values[key] === "") delete meta[key];
 		else meta[key] = box.encrypt(values[key]);
 	}
-	const kept = text === null ? null : await keepName(fs, CROWDSEC_CONF_PATH, now());
-	if (kept) await fs.copyFile(CROWDSEC_CONF_PATH, kept);
+	const kept = text === null ? null : await keepName(fs, LEGACY_CROWDSEC_CONF, now());
+	if (kept) await fs.copyFile(LEGACY_CROWDSEC_CONF, kept);
 	await saveStoredCrowdsec(meta);
+	// the copy is kept and the row is saved: the old file goes, so nothing reads it again (a failed removal is
+	// retried by the retirement that follows the written files)
+	if (kept) await fs.rm(LEGACY_CROWDSEC_CONF, { force: true }).catch(() => {});
 	if (local !== null) {
 		// the row is saved already: a failed rename is a warning, the start goes on (the startup block warns about the file)
 		try {
@@ -128,4 +131,41 @@ const recoverCrowdsecFromWrittenFile = async ({ fs = nodeFs, log = logger, box =
 	return true;
 };
 
-export { importCrowdsecFile, recoverCrowdsecFromWrittenFile };
+/**
+ * After the files are written: the old /data/crowdsec/crowdsec.conf is retired. One NPMpro wrote (first line is the
+ * header) is removed; one a person edited is renamed to crowdsec.conf.before-settings (a dated name when that is
+ * taken) with a warning, since the row is the truth, never imported over it. Without a row the import runs first.
+ * Never throws; a link or another kind of file is left alone.
+ *
+ * @param   {Object}   [deps]
+ * @param   {Object}   [deps.fs]
+ * @param   {Object}   [deps.log]
+ * @param   {Function} [deps.now]  () => Date
+ * @returns {Promise<"none"|"removed"|"renamed">}
+ */
+const retireLegacyCrowdsecConf = async ({ fs = nodeFs, log = logger, now = () => new Date() } = {}) => {
+	try {
+		if (!(await hasStoredCrowdsec())) await importCrowdsecFile({ fs, log, now });
+		const text = await readHandEdited(fs, LEGACY_CROWDSEC_CONF, log);
+		if (text === null) {
+			// absent, a link, or written by NPMpro (readHandEdited returns null for these)
+			const info = await fs.lstat(LEGACY_CROWDSEC_CONF).catch(() => null);
+			if (!info?.isFile()) return "none";
+			await fs.rm(LEGACY_CROWDSEC_CONF);
+			return "removed";
+		}
+		const kept = await keepName(fs, LEGACY_CROWDSEC_CONF, now());
+		await fs.rename(LEGACY_CROWDSEC_CONF, kept);
+		log.warn(
+			`CrowdSec: ${LEGACY_CROWDSEC_CONF} is not used anymore (the settings are in Settings, CrowdSec), it was renamed to ${kept}`,
+		);
+		return "renamed";
+	} catch (err) {
+		log.warn(
+			`CrowdSec: ${LEGACY_CROWDSEC_CONF} could not be retired (${err.code ?? err.message}), remove it by hand`,
+		);
+		return "none";
+	}
+};
+
+export { importCrowdsecFile, recoverCrowdsecFromWrittenFile, retireLegacyCrowdsecConf };

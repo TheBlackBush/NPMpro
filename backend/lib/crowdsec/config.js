@@ -4,7 +4,10 @@ import { rooted } from "../paths.js";
 import { parseCrowdsecEnabledEnv } from "./settings.js";
 
 /** Location of the bouncer config in the container (written from Settings, CrowdSec). */
-export const CROWDSEC_CONF_PATH = rooted("/data/crowdsec/crowdsec.conf");
+export const CROWDSEC_CONF_PATH = rooted("/data/npmpro/crowdsec.conf");
+
+/** Where older versions wrote it (and where a person edited it by hand): read once for the import, then retired. */
+export const LEGACY_CROWDSEC_CONF = rooted("/data/crowdsec/crowdsec.conf");
 
 /** The bouncer config text, "" when the file does not exist. */
 export const readCrowdsecConf = async () => {

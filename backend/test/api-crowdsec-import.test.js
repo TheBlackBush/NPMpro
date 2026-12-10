@@ -54,12 +54,12 @@ it("keeps the old files and writes crowdsec.conf and the includes from the row",
 	assert.equal(await api.read("/data/crowdsec/crowdsec.conf.before-settings"), HAND_EDITED);
 	assert.equal(await api.read("/data/crowdsec/crowdsec.conf.local.before-settings"), LOCAL);
 	assert.equal(await fileExists(api, "/data/crowdsec/crowdsec.conf.local"), false);
-	const written = await api.read("/data/crowdsec/crowdsec.conf");
+	const written = await api.read("/data/npmpro/crowdsec.conf");
 	assert.equal(written.split("\n")[0], HEADER);
 	assert.match(written, /^API_KEY=old-key$/mu);
 	assert.match(written, /^MODE=stream$/mu);
 	assert.match(written, /^APPSEC_FAILURE_ACTION=passthrough$/mu);
-	assert.equal((await stat(path.join(api.root, "data/crowdsec/crowdsec.conf"))).mode & 0o777, 0o600);
+	assert.equal((await stat(path.join(api.root, "data/npmpro/crowdsec.conf"))).mode & 0o777, 0o600);
 	assert.equal(
 		await api.read("/data/npmpro/nginx/crowdsec.conf"),
 		"include /usr/local/nginx/conf/crowdsec-bouncer.conf;\n",
@@ -72,26 +72,26 @@ it("keeps the old files and writes crowdsec.conf and the includes from the row",
 
 it("does not import again: a later hand edit is overwritten at the next start", async () => {
 	const { startCrowdsec } = await import("../internal/crowdsec-setting.js");
-	await writeFile(path.join(api.root, "data/crowdsec/crowdsec.conf"), "ENABLED=false\n");
+	await writeFile(path.join(api.root, "data/npmpro/crowdsec.conf"), "ENABLED=false\n");
 	const started = await startCrowdsec();
 	assert.equal(started.values.enabled, true);
 	assert.equal(started.nginxError, null);
-	assert.match(await api.read("/data/crowdsec/crowdsec.conf"), /^ENABLED=true$/mu);
+	assert.match(await api.read("/data/npmpro/crowdsec.conf"), /^ENABLED=true$/mu);
 	assert.equal((await storedMeta()).enabled, true);
 });
 
 it("keeps the previous files when nginx -t fails at start", async () => {
 	const { startCrowdsec } = await import("../internal/crowdsec-setting.js");
-	const previous = await api.read("/data/crowdsec/crowdsec.conf");
-	await writeFile(path.join(api.root, "data/crowdsec/crowdsec.conf"), "ENABLED=false\n");
+	const previous = await api.read("/data/npmpro/crowdsec.conf");
+	await writeFile(path.join(api.root, "data/npmpro/crowdsec.conf"), "ENABLED=false\n");
 	await api.outside.failCommand("nginx", "lua error: TLS client certificate");
 	try {
 		const started = await startCrowdsec();
 		assert.match(started.nginxError, /lua error/u);
-		assert.equal(await api.read("/data/crowdsec/crowdsec.conf"), "ENABLED=false\n");
+		assert.equal(await api.read("/data/npmpro/crowdsec.conf"), "ENABLED=false\n");
 	} finally {
 		await api.outside.passCommand("nginx");
-		await writeFile(path.join(api.root, "data/crowdsec/crowdsec.conf"), previous);
+		await writeFile(path.join(api.root, "data/npmpro/crowdsec.conf"), previous);
 	}
 });
 
@@ -212,9 +212,7 @@ it("refuses a save while a file of the bouncer cannot be read", { skip: process.
 it("never follows a link: a crowdsec.conf that is a link is not imported", async () => {
 	const { importCrowdsecFile } = await import("../lib/crowdsec/import.js");
 	const file = path.join(api.root, "data/crowdsec/crowdsec.conf");
-	const previous = await readFile(file, "utf8");
 	await writeFile(path.join(api.root, "elsewhere.txt"), "API_KEY=stolen-key\n");
-	await rm(file);
 	await symlink(path.join(api.root, "elsewhere.txt"), file);
 	try {
 		const result = await importCrowdsecFile({ log: { info: () => {}, warn: () => {} } });
@@ -222,7 +220,6 @@ it("never follows a link: a crowdsec.conf that is a link is not imported", async
 		assert.equal(JSON.stringify(await storedMeta()).includes("stolen-key"), false);
 	} finally {
 		await rm(file);
-		await writeFile(file, previous);
 	}
 });
 
@@ -272,7 +269,7 @@ it("imports the crowdsec.conf of an older backup after a restore and writes the 
 	const meta = await storedMeta();
 	assert.equal(meta.enabled, false);
 	assert.equal(meta.api_url, "http://127.0.0.1:10");
-	assert.equal((await api.read("/data/crowdsec/crowdsec.conf")).split("\n")[0], HEADER);
+	assert.equal((await api.read("/data/npmpro/crowdsec.conf")).split("\n")[0], HEADER);
 	assert.equal(
 		await api.read("/data/npmpro/nginx/crowdsec.conf"),
 		"# the CrowdSec bouncer is off (Settings, CrowdSec)\n",
@@ -288,8 +285,8 @@ it("keeps the current settings when a restored database has no row and the file 
 	const meta = await storedMeta();
 	assert.equal(meta.enabled, before.enabled);
 	assert.equal(meta.api_url, before.api_url);
-	assert.equal((await api.read("/data/crowdsec/crowdsec.conf")).split("\n")[0], HEADER);
-	assert.match(await api.read("/data/crowdsec/crowdsec.conf"), /API_URL=http:\/\/127\.0\.0\.1:10\n/u);
+	assert.equal((await api.read("/data/npmpro/crowdsec.conf")).split("\n")[0], HEADER);
+	assert.match(await api.read("/data/npmpro/crowdsec.conf"), /API_URL=http:\/\/127\.0\.0\.1:10\n/u);
 	assert.equal(JSON.stringify(meta).includes("restored-key"), false);
 });
 
@@ -298,7 +295,7 @@ it("refuses a save with a TLS client key that does not parse", {
 }, async () => {
 	const files = writeClientPem();
 	const before = await storedMeta();
-	const previous = await api.read("/data/crowdsec/crowdsec.conf");
+	const previous = await api.read("/data/npmpro/crowdsec.conf");
 	await writeFile(files.key, (await readFile(files.key, "utf8")).slice(0, 60));
 	try {
 		const res = await (await api.admin()).put("/settings/crowdsec", {
@@ -312,7 +309,7 @@ it("refuses a save with a TLS client key that does not parse", {
 		assert.equal(res.status, 400, res.text);
 		assert.match(res.body.error.message, /client\.key is not an unencrypted PEM private key/u);
 		assert.deepEqual(await storedMeta(), before);
-		assert.equal(await api.read("/data/crowdsec/crowdsec.conf"), previous);
+		assert.equal(await api.read("/data/npmpro/crowdsec.conf"), previous);
 	} finally {
 		await removeClientPem();
 	}
@@ -340,7 +337,7 @@ it("restores TLS auth onto an instance without the client files with the bouncer
 		await reloadCrowdsecAfterRestore();
 		assert.equal(await api.read("/data/npmpro/nginx/crowdsec.conf"), BOUNCER_OFF);
 		assert.equal(await api.read("/data/npmpro/nginx/crowdsec-admin.conf"), "set $crowdsec_disable_appsec 1;\n");
-		assert.match(await api.read("/data/crowdsec/crowdsec.conf"), /^USE_TLS_AUTH=true$/mu);
+		assert.match(await api.read("/data/npmpro/crowdsec.conf"), /^USE_TLS_AUTH=true$/mu);
 		assert.deepEqual(await storedMeta(), restored);
 		// once the files are there, the next restore (or start) turns it on
 		writeClientPem();

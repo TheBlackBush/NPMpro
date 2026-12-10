@@ -1,7 +1,11 @@
 import { accessSync, constants, existsSync } from "node:fs";
 import { testConnection } from "../lib/crowdsec/connection-test.js";
 import { applyCrowdsecFiles, bouncerLoaded } from "../lib/crowdsec/files.js";
-import { importCrowdsecFile, recoverCrowdsecFromWrittenFile } from "../lib/crowdsec/import.js";
+import {
+	importCrowdsecFile,
+	recoverCrowdsecFromWrittenFile,
+	retireLegacyCrowdsecConf,
+} from "../lib/crowdsec/import.js";
 import { crowdsecKeyState } from "../lib/crowdsec/key-state.js";
 import {
 	applyCrowdsecUpdate,
@@ -263,6 +267,8 @@ const startCrowdsec = async ({ nginx = internalNginx, log = logger } = {}) => {
 			nginxError = err.message;
 			log.error(`CrowdSec: the settings did not pass nginx -t and were not applied: ${err.message}`);
 		}
+		// the new file is written: the old one is not read anymore
+		if (nginxError === null) await retireLegacyCrowdsecConf({ log });
 		return {
 			values: cfg.values,
 			locked: cfg.locked,
@@ -468,6 +474,7 @@ const reloadCrowdsecAfterRestore = async () => {
 	} finally {
 		invalidate("logs");
 	}
+	await retireLegacyCrowdsecConf({ log: logger });
 	void Promise.resolve()
 		.then(() => hooks.onApplied())
 		.catch((err) => logger.warn(`CrowdSec: the poll after the restore failed: ${err.message}`));

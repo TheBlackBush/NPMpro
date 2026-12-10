@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import nodeFs from "node:fs/promises";
 import path from "node:path";
-import { CROWDSEC_CONF_PATH, parseConfLines } from "../crowdsec/config.js";
+import { LEGACY_CROWDSEC_CONF, parseConfLines } from "../crowdsec/config.js";
 import { rooted } from "../paths.js";
 import { MAX_PAGE_BYTES, pageHtmlProblems } from "./html.js";
 
@@ -160,7 +160,7 @@ export const importLegacyPages = async ({
 }) => {
 	const stored = await readCrowdsec();
 	const hasRow = Object.keys(stored ?? {}).length > 0;
-	const lines = hasRow ? null : parseConfLines(await fs.readFile(rooted(CROWDSEC_CONF_PATH), "utf8").catch(() => ""));
+	const lines = hasRow ? null : parseConfLines(await fs.readFile(LEGACY_CROWDSEC_CONF, "utf8").catch(() => ""));
 	const paths = legacyPagePaths({ stored: hasRow ? stored : null, lines });
 	const pages = {};
 	const finishes = [];

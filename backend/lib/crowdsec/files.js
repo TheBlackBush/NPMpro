@@ -90,7 +90,16 @@ const crowdsecFiles = (values, { bouncerOff = false } = {}) => [
 ];
 
 // crowdsec.conf holds the API key: 0600 before the write (withFiles keeps the mode of the file it replaces)
-const ensurePrivate = async (fs, file) => {
+// a link at the path is refused like any failed write: chmod and the temp file rename would act on, or replace, it
+const ensurePrivate = async (fs, file, log) => {
+	const info = await fs.lstat(file).catch((err) => {
+		if (err.code === "ENOENT") return null;
+		throw err;
+	});
+	if (info && !info.isFile()) {
+		log?.error(`Could not write ${file}: it is not a regular file`);
+		throw new Error(`Could not write ${file}`);
+	}
 	try {
 		await fs.chmod(file, 0o600);
 	} catch (err) {
@@ -114,7 +123,7 @@ const ensurePrivate = async (fs, file) => {
  * @returns {Promise<*>} the result of fn
  */
 const applyCrowdsecFiles = async (values, fn, { fs = nodeFs, log, bouncerOff = false, extraFiles = [] } = {}) => {
-	await ensurePrivate(fs, CROWDSEC_CONF_PATH);
+	await ensurePrivate(fs, CROWDSEC_CONF_PATH, log);
 	return await withFiles([...crowdsecFiles(values, { bouncerOff }), ...extraFiles], fn, { fs, log });
 };
 
