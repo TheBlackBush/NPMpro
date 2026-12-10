@@ -102,4 +102,41 @@ const isPrivateLanAddress = (address) => {
 	return privateLan.check(ip, family === 6 ? "ipv6" : "ipv4");
 };
 
-export { isBlockedAddress, isPrivateLanAddress };
+// the local network ranges of the traffic statistics: private, loopback, link-local and carrier-grade NAT
+const localNetwork = new BlockList();
+for (const [network, prefix] of [
+	["10.0.0.0", 8],
+	["172.16.0.0", 12],
+	["192.168.0.0", 16],
+	["127.0.0.0", 8],
+	["169.254.0.0", 16],
+	["100.64.0.0", 10],
+]) {
+	localNetwork.addSubnet(network, prefix, "ipv4");
+}
+for (const [network, prefix] of [
+	["fc00::", 7],
+	["::1", 128],
+	["fe80::", 10],
+]) {
+	localNetwork.addSubnet(network, prefix, "ipv6");
+}
+
+// the country value of a client on the local network in the traffic statistics (not a two-letter code); the frontend
+// keeps the same value in src/modules/LocalNetwork.js
+const LOCAL_NETWORK = "~L";
+
+/**
+ * @param   {String}  address  an IP address
+ * @returns {Boolean}          true for private (RFC 1918, fc00::/7), loopback, link-local and CGNAT (100.64.0.0/10)
+ *                             addresses, also IPv4-mapped; false for anything else, also for text that is no IP
+ */
+const isLocalNetworkAddress = (address) => {
+	const ip = String(address).replace(/^\[|\]$/gu, "");
+	const mapped = IPV4_MAPPED.exec(ip)?.groups.ipv4;
+	if (mapped) return isLocalNetworkAddress(mapped);
+	const family = isIP(ip);
+	return family !== 0 && localNetwork.check(ip, family === 6 ? "ipv6" : "ipv4");
+};
+
+export { isBlockedAddress, isLocalNetworkAddress, isPrivateLanAddress, LOCAL_NETWORK };

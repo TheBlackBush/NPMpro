@@ -1,17 +1,21 @@
-import { GlobeIcon } from "lucide-react";
+import { GlobeIcon, HouseIcon } from "lucide-react";
 import { Flag } from "src/components";
 import { TapTooltip } from "src/components/TapTooltip";
 import { currentLocale, intl } from "src/locale";
+import { isLocalNetwork } from "src/modules/LocalNetwork";
 import { countryName, isCountryCode } from "src/modules/Monitoring";
 
 /**
- * Country name in the app locale, "Unknown" for "--", null or anything that is not a two-letter code.
+ * Country name in the app locale: "Local network" for "~L", "Unknown" for "--", null or anything that is not a
+ * two-letter code.
  */
-const countryLabel = (code) =>
-	isCountryCode(code) ? countryName(code, currentLocale) : intl.formatMessage({ id: "unknown" });
+const countryLabel = (code) => {
+	if (isLocalNetwork(code)) return intl.formatMessage({ id: "traffic.local-network" });
+	return isCountryCode(code) ? countryName(code, currentLocale) : intl.formatMessage({ id: "unknown" });
+};
 
 /**
- * Flag and country name; a world icon and "Unknown" when the code is not a country.
+ * Flag and country name; a house icon for the local network, a world icon and "Unknown" when the code is not a country.
  *
  * @param {object} props
  * @param {string|null} props.code two-letter country code
@@ -23,6 +27,8 @@ function CountryName({ code }) {
 			<span className="inline-flex max-w-full items-center gap-2">
 				{isCountryCode(code) ? (
 					<Flag countryCode={code.toUpperCase()} className="shrink-0" tooltip={false} />
+				) : isLocalNetwork(code) ? (
+					<HouseIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
 				) : (
 					<GlobeIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
 				)}

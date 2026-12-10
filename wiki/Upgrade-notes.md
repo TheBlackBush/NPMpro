@@ -88,6 +88,7 @@ For installs that update to this version:
 - **Custom locations: Same as host:** a custom location's Auth Request can now be Same as host (the default for new locations, and for a location sent through the API without the field), so it is protected like the host. Locations saved before keep their value; a location on none stays public. A host and its locations can no longer set two different upstreams for one forward authentication provider.
 - **Host windows:** the DNS card moved from Details to its own DNS tab; the switch Create DNS records for this host is gone, each name has its own Create record box.
 - **CrowdSec start log:** a saved CrowdSec key that cannot be decrypted is named in the start block, and the admin UI warning no longer shows while the bouncer is off.
+- **Local network in the traffic statistics:** client addresses that are private, loopback, link-local or CGNAT count as Local network from this version on (Monitoring, Traffic, with a house icon), which needs a GeoIP country database. Traffic rows stored before this version stay Unknown.
 
 ## Database copy before upgrades
 

@@ -1,4 +1,5 @@
 import { setImmediate as yieldToLoop } from "node:timers/promises";
+import { isLocalNetworkAddress, LOCAL_NETWORK } from "../blocked-address.js";
 import { rooted } from "../paths.js";
 import { isOwnRecord, parseLogLine } from "./parse.js";
 
@@ -58,7 +59,11 @@ const createTrafficReader = ({
 		const entry = { time, status, bytes, host: hostList.map(parsed.host) };
 		if (settings.showIps) entry.ip = ip;
 		const available = geo.available();
-		const found = available.country || available.asn ? geo.lookup(ip) : null;
+		// a client on the local network has no country: it is counted as "Local network" (needs a country database, like
+		// the other country rows), without an ASN
+		let found = null;
+		if (available.country && isLocalNetworkAddress(ip)) found = { country: LOCAL_NETWORK };
+		else if (available.country || available.asn) found = geo.lookup(ip);
 		recent.add({
 			time: entry.time,
 			host: entry.host,

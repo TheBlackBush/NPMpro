@@ -18,6 +18,7 @@ const DOMAIN = "npm.example.com";
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const JPEG = Buffer.from("ffd8ffe000104a4649460001", "hex");
 const WEBP = Buffer.concat([Buffer.from("RIFF"), Buffer.from([0, 0, 0, 0]), Buffer.from("WEBPVP8 ")]);
+const IDP_AUTHORIZE = /^https:\/\/idp\.example\.com\/authorize\?/u;
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><circle r="1"/></svg>';
 
 let api;
@@ -113,7 +114,7 @@ const authorizeParams = (location) => new URL(location).searchParams;
 // starts a login on a client of its own and returns it with the state and nonce the provider is asked to repeat
 const startLogin = async () => {
 	const browser = api.client();
-	const started = await browser.send("GET", "/oidc", { redirect: "manual" });
+	const started = await browser.send("GET", "/oidc", { redirect: "manual", headers: { "x-forwarded-host": DOMAIN } });
 	assert.equal(started.status, 302, started.text);
 	const params = authorizeParams(started.headers.get("location"));
 	return { browser, started, params };
@@ -415,7 +416,7 @@ it("removes the icon file and falls back to the builtin icon", async () => {
 it("starts a login with PKCE, state and nonce, and keeps them in signed cookies", async () => {
 	mockProvider();
 	const { browser, started, params } = await startLogin();
-	assert.match(started.headers.get("location"), /^https:\/\/idp\.example\.com\/authorize\?/u);
+	assert.match(started.headers.get("location"), IDP_AUTHORIZE);
 	assert.equal(params.get("client_id"), CLIENT);
 	assert.equal(params.get("response_type"), "code");
 	assert.equal(params.get("redirect_uri"), `https://${DOMAIN}/api/oidc/callback`);
@@ -438,11 +439,42 @@ it("starts a login with PKCE, state and nonce, and keeps them in signed cookies"
 	assert.notEqual(again.params.get("state"), params.get("state"));
 });
 
+it("sends a sign-in started on another address to the Redirect domain first", async () => {
+	mockProvider();
+	const other = api.client();
+	const moved = await other.send("GET", "/oidc", {
+		redirect: "manual",
+		headers: { "x-forwarded-host": "other.lan" },
+	});
+	assert.equal(moved.status, 302);
+	assert.equal(moved.headers.get("location"), `https://${DOMAIN}/api/oidc?moved=1`);
+	assert.equal(other.jar.size, 0);
+	assert.equal(setCookie(moved, "__Host-npmpro_oidc_no_redirect"), undefined);
+
+	// the host name is compared in lower case and without the port
+	const same = await api
+		.client()
+		.send("GET", "/oidc", { redirect: "manual", headers: { "x-forwarded-host": `${DOMAIN.toUpperCase()}:443` } });
+	assert.match(same.headers.get("location"), IDP_AUTHORIZE);
+
+	// a second hop is not sent on again
+	const again = await api
+		.client()
+		.send("GET", "/oidc?moved=1", { redirect: "manual", headers: { "x-forwarded-host": "other.lan" } });
+	assert.match(again.headers.get("location"), IDP_AUTHORIZE);
+});
+
 it("refuses a callback without a started login, with a wrong state or with a wrong nonce", async () => {
 	const noFlow = await finishLogin(api.client(), "whatever");
 	assert.equal(noFlow.status, 302);
-	assert.equal(errorOf(noFlow), "provider_error");
+	assert.equal(errorOf(noFlow), "wrong_address");
 	assert.ok(setCookie(noFlow, "__Host-npmpro_oidc_no_redirect"));
+	assert.ok(
+		backendRing
+			.ring()
+			.last(200)
+			.some((entry) => entry.raw.includes(`Callback without a started login: start the sign-in on ${DOMAIN}`)),
+	);
 
 	const { browser } = await startLogin();
 	const wrongState = await finishLogin(browser, "tampered-state");
@@ -509,7 +541,7 @@ it("signs a known user in with the claims of the provider and marks the session 
 	assert.equal((await login.browser.get(SETTINGS)).body.session_auth_method, "oidc");
 	// a state is good for one login only
 	const replay = await finishLogin(login.browser, login.params.get("state"));
-	assert.equal(errorOf(replay), "provider_error");
+	assert.equal(errorOf(replay), "wrong_address");
 });
 
 it("reads the email from the user info when the id token has none", async () => {
@@ -873,7 +905,9 @@ it("answers OIDC routes with an error code on the sign-in page while OIDC is off
 		.get("https://broken.example.com")
 		.intercept({ path: "/.well-known/openid-configuration", method: "GET" })
 		.reply(500, "broken");
-	const broken = await api.client().send("GET", "/oidc", { redirect: "manual" });
+	const broken = await api
+		.client()
+		.send("GET", "/oidc", { redirect: "manual", headers: { "x-forwarded-host": DOMAIN } });
 	assert.equal(errorOf(broken), "provider_error");
 });
 

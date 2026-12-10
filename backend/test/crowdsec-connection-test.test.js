@@ -8,12 +8,15 @@ import path from "node:path";
 import { after, before, it } from "node:test";
 import { testConnection } from "../lib/crowdsec/connection-test.js";
 import { CROWDSEC_DEFAULTS } from "../lib/crowdsec/settings.js";
+import pjson from "../package.json" with { type: "json" };
 
 const KEY = "good-key-0123456789";
 const CLIENT_CERT = /client certificate/u;
 
 // a fake LAPI (decisions for 127.0.0.1 with the key) and AppSec (any other path, the bouncer's headers)
+const seenAgents = [];
 const handler = (req, res) => {
+	seenAgents.push(req.headers["user-agent"]);
 	if (req.url.startsWith("/v1/decisions")) {
 		const ok = req.headers["x-api-key"] === KEY && req.url === "/v1/decisions?ip=127.0.0.1";
 		res.writeHead(ok ? 200 : 403, { "content-type": "application/json" });
@@ -114,6 +117,14 @@ it("counts a 403 of AppSec as an answer and reports other status codes", async (
 	} finally {
 		await close(odd);
 	}
+});
+
+it("names NPMpro in the User-Agent of the LAPI and AppSec requests", async () => {
+	seenAgents.length = 0;
+	const result = await testConnection(valuesOf());
+	assert.equal(result.ok, true);
+	assert.equal(seenAgents.length, 2);
+	assert.deepEqual([...new Set(seenAgents)], [`npmpro/${pjson.version}`]);
 });
 
 it("does not follow a redirect with the key: a 3xx is reported as a status", async () => {

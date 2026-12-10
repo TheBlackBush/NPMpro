@@ -36,6 +36,7 @@ it("error codes are the documented list", () => {
 		"user_disabled",
 		"maintenance",
 		"identity_mismatch",
+		"wrong_address",
 	]);
 });
 

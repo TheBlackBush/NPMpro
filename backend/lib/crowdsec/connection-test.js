@@ -1,6 +1,6 @@
 import { Agent, fetch as undiciFetch } from "undici";
 import { rooted } from "../paths.js";
-import { fetchDecisions } from "./decisions.js";
+import { fetchDecisions, USER_AGENT } from "./decisions.js";
 
 // The connection test of Settings, CrowdSec (the Test connection button, a save while the bouncer is on, the startup
 // block): one decisions request to the LAPI with the bouncer's credentials, and with an AppSec URL one harmless
@@ -57,6 +57,7 @@ const checkAppsec = async (values, { timeoutMs }) => {
 				"x-crowdsec-appsec-verb": "GET",
 				"x-crowdsec-appsec-uri": "/",
 				"x-crowdsec-appsec-user-agent": "NPMpro connection test",
+				"User-Agent": USER_AGENT,
 			},
 			dispatcher: agentFor(values.ssl_verify !== false),
 			// the key header must not follow a redirect to a host nobody entered: a 3xx is reported as a status
