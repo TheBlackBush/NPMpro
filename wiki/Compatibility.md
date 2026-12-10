@@ -1,14 +1,18 @@
 # Compatibility
 
-How NPMpro differs from the upstream project and what it needs to run.
+What NPMpro needs to run and how it differs from the upstream project.
 
-- Supported architectures: x86_64-v2/amd64v2 (check with `/lib/ld-linux-x86-64.so.2 --help`, plain x86-64 is not supported only v2 and up) and aarch64/arm64 (other archs (including 64-bit ones) and any 32-bit arch (like armhf/armv7 (dropped), armel/armv6) are not supported, because of the duration to compile).
-- NPMpro is built for docker (CI builds the image and checks that it starts healthy), but podman should also work (running the NPMpro container inside an LXC container is discouraged, it will work, but it works better without, install docker/podman on the host or in a KVM and run NPMpro with this)
+## Requirements
+
+- Supported: amd64 with x86-64-v2 or newer (check: `/lib/ld-linux-x86-64.so.2 --help`; plain x86-64 is not supported) and arm64. 32-bit and other architectures are not supported.
+- NPMpro is built and tested for Docker (CI builds the image and checks that it starts healthy); Podman should work. Running it inside LXC works but is discouraged: run Docker or Podman on the host or in a VM instead.
 - SQLite is the default and recommended. MySQL, MariaDB and PostgreSQL work and are tested in CI; Settings, Database moves an instance between them (see [Database](Database)).
-- NPMpro uses https instead of http for the admin interface
-- The web UI needs a current browser (Chrome or Edge 118, Safari 17.4 or Firefox 146, or newer), see [Installation](Installation#requirements).
-- NPMpro won't trust cloudflare until you turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`), but please read [this](Security#notes-on-cloudflare) first.
-- route53 is not supported as dns-challenge provider and Amazon CloudFront IPs can't be automatically trusted in NPMpro, even with Trust Cloudflare on.
-- The following certbot dns plugins have been replaced, which means that certs using one of these providers will not renew and need to be recreated (not renewed): `certbot-dns-he`, `certbot-dns-dnspod`, `certbot-dns-online`, `certbot-dns-powerdns` and `certbot-dns-do` (`certbot-dns-do` was replaced in upstream with v2.12.4, this change is included in NPMpro)
-- There are many changes and improvements to the nginx config, so please don't follow guides in the internet about custom/advanced config, they are either redundant or should not be used at all with NPMpro
-- Many forms have changed behavior, see [Host options](Host-options)
+- The web UI uses https instead of http and needs a current browser, see [Installation](Installation#requirements).
+
+## What differs from upstream
+
+- NPMpro does not trust Cloudflare until you turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`); read [this](Security#notes-on-cloudflare) first.
+- route53 is not supported as a DNS challenge provider, and Amazon CloudFront IPs cannot be trusted automatically, even with Trust Cloudflare on.
+- These certbot DNS plugins were replaced, so certificates that use one of them do not renew and must be recreated: `certbot-dns-he`, `certbot-dns-dnspod`, `certbot-dns-online`, `certbot-dns-powerdns` and `certbot-dns-do`.
+- The nginx config has many changes and improvements. Guides for other proxies often do not apply: NPMpro already sets most of what they add.
+- Many forms behave differently, see [Host options](Host-options).
