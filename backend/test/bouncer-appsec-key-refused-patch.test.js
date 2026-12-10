@@ -16,6 +16,7 @@ const REFUSED_LOG =
 	/^\+\s+ngx\.log\(ngx\.ERR, "\[Crowdsec\] AppSec refused the API key \(HTTP 401\) and the LAPI refuses it too: requests pass/u;
 const UNCONFIRMED_LOG =
 	/^\+\s+ngx\.log\(ngx\.ERR, "\[Crowdsec\] AppSec answered 401 without a refusal confirmed by the LAPI .*: the failure action applies"\)$/u;
+const LUA_COMMENT = /^\+\s*--/u;
 const KEY_NAME = /api_key|API_KEY/u;
 
 const lines = PATCH.split("\n");
@@ -30,7 +31,7 @@ it("patches only lib/crowdsec.lua and removes only the Unauthenticated request l
 	assert.deepEqual(removed, ['-    ngx.log(ngx.ERR, "Unauthenticated request to APPSEC")']);
 });
 
-const code = added.filter((line) => !/^\+\s*--/u.test(line)).map((line) => line.slice(1).trim());
+const code = added.filter((line) => !LUA_COMMENT.test(line)).map((line) => line.slice(1).trim());
 
 it("reads the backend's flag file through a 5 second cache, a missing file is not confirmed", () => {
 	assert.deepEqual(code.slice(0, 9), [

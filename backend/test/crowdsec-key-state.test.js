@@ -14,6 +14,15 @@ const OFF_LINE = "CrowdSec accepts the API key again";
 const APPSEC_ON_LINE =
 	"CrowdSec AppSec answered HTTP 401: it refuses the API key or could not check it with its LAPI. Requests skip the AppSec check only while the LAPI refuses the key too, otherwise the AppSec failure action applies";
 const APPSEC_OFF_LINE = "CrowdSec AppSec accepts the API key again";
+const FLAG_FAILED = /^CrowdSec: the refused-key flag could not be written: /u;
+const TLS_CONF = [
+	"ENABLED=true",
+	"API_URL=http://lapi.test:8080",
+	"USE_TLS_AUTH=true",
+	"TLS_CLIENT_CERT=/c.pem",
+	"TLS_CLIENT_KEY=/k.pem",
+	"",
+].join("\n");
 const OFF_VIEW = { lapi: false, appsec: false, confirmed: false, since: null, status: null };
 
 const lines = () => {
@@ -155,7 +164,7 @@ describe("the flag file", () => {
 			const flag = createFlagFile(path.join(dir, "run", "npmpro", "crowdsec-key-refused"), log);
 			flag(true);
 			assert.equal(out.length, 1);
-			assert.match(out[0], /^CrowdSec: the refused-key flag could not be written: /u);
+			assert.match(out[0], FLAG_FAILED);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
@@ -167,9 +176,7 @@ const pollHarness = (answer, { tls = false } = {}) => {
 	const flags = [];
 	const keyState = createKeyState({ log, now: () => 0, flag: (confirmed) => flags.push(confirmed) });
 	const control = { answer };
-	const conf = tls
-		? "ENABLED=true\nAPI_URL=http://lapi.test:8080\nUSE_TLS_AUTH=true\nTLS_CLIENT_CERT=/c.pem\nTLS_CLIENT_KEY=/k.pem\n"
-		: `ENABLED=true\nAPI_URL=http://lapi.test:8080\nAPI_KEY=${KEY}\n`;
+	const conf = tls ? TLS_CONF : `ENABLED=true\nAPI_URL=http://lapi.test:8080\nAPI_KEY=${KEY}\n`;
 	const service = createCrowdsecService({
 		readConf: () => Promise.resolve(conf),
 		fetch: () => control.answer(),
