@@ -450,6 +450,7 @@
 	"combobox.options": "Suggestions",
 	"combobox.remove": "Retirer {value}",
 	"created-on": "Création : {date}",
+	"crowdsec.status.appsec-unconfirmed": "AppSec a répondu HTTP 401 : il refuse la clé API ou n'a pas pu vérifier la clé auprès de son LAPI. Le LAPI ne confirme pas de clé refusée, les requêtes suivent donc « Quand AppSec est injoignable » jusqu'à ce qu'AppSec réponde de nouveau.",
 	"crowdsec.status.key-refused": "Clé API refusée par CrowdSec (HTTP {status}). Les requêtes passent sans contrôle AppSec et sans bannissement tant que la clé n'est pas corrigée : définissez une clé valide sous Clé API (ou CROWDSEC_API_KEY).",
 	"dashboard": "Tableau de bord",
 	"dashboard.config-errors": "{count} {count, plural, one {erreur} other {erreurs}} de configuration",

@@ -450,6 +450,7 @@
 	"combobox.options": "Suggesties",
 	"combobox.remove": "{value} verwijderen",
 	"created-on": "Aangemaakt: {date}",
+	"crowdsec.status.appsec-unconfirmed": "AppSec antwoordde met HTTP 401: het weigert de API-sleutel of kon de sleutel niet bij zijn LAPI controleren. De LAPI bevestigt geen geweigerde sleutel, dus verzoeken volgen \"Wanneer AppSec niet bereikbaar is\" totdat AppSec weer antwoordt.",
 	"crowdsec.status.key-refused": "API-sleutel geweigerd door CrowdSec (HTTP {status}). Verzoeken gaan zonder AppSec-controle en zonder bans door totdat de sleutel is gecorrigeerd: stel een geldige sleutel in onder API-sleutel (of CROWDSEC_API_KEY).",
 	"dashboard": "Dashboard",
 	"dashboard.config-errors": "{count} {count, plural, one {configuratiefout} other {configuratiefouten}}",

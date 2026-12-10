@@ -450,6 +450,7 @@
 	"combobox.options": "Підказки",
 	"combobox.remove": "Вилучити {value}",
 	"created-on": "Створено: {date}",
+	"crowdsec.status.appsec-unconfirmed": "AppSec відповів HTTP 401: він відхиляє ключ API або не зміг перевірити ключ через свій LAPI. LAPI не підтверджує відхилення ключа, тому запити обробляються за налаштуванням «Коли AppSec недоступний», доки AppSec знову не відповість.",
 	"crowdsec.status.key-refused": "CrowdSec відхилив ключ API (HTTP {status}). Запити проходять без перевірки AppSec і без блокувань, доки ключ не виправлено: вкажіть дійсний ключ у полі «Ключ API» (або CROWDSEC_API_KEY).",
 	"dashboard": "Огляд",
 	"dashboard.config-errors": "{count} {count, plural, one {помилка} few {помилки} many {помилок} other {помилки}} конфігурації",

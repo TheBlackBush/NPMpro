@@ -450,6 +450,7 @@
 	"combobox.options": "Sugestões",
 	"combobox.remove": "Remover {value}",
 	"created-on": "Criado em: {date}",
+	"crowdsec.status.appsec-unconfirmed": "O AppSec respondeu HTTP 401: recusa a chave de API ou não conseguiu verificar a chave junto do seu LAPI. O LAPI não confirma uma chave recusada, por isso os pedidos seguem \"Quando não é possível aceder ao AppSec\" até o AppSec voltar a responder.",
 	"crowdsec.status.key-refused": "Chave de API recusada pelo CrowdSec (HTTP {status}). Os pedidos passam sem verificação do AppSec e sem banimentos até a chave ser corrigida: defina uma chave válida em Chave de API (ou CROWDSEC_API_KEY).",
 	"dashboard": "Painel",
 	"dashboard.config-errors": "{count} {count, plural, one {erro} other {erros}} de configuração",

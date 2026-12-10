@@ -450,6 +450,7 @@
 	"combobox.options": "候補",
 	"combobox.remove": "{value} を削除",
 	"created-on": "作成日時: {date}",
+	"crowdsec.status.appsec-unconfirmed": "AppSec が HTTP 401 を返しました。API キーを拒否したか、その LAPI でキーを確認できませんでした。LAPI はキーの拒否を確認していないため、AppSec が再び応答するまで、リクエストは「AppSec に接続できないとき」の設定に従います。",
 	"crowdsec.status.key-refused": "CrowdSec が API キーを拒否しました（HTTP {status}）。キーを修正するまで、リクエストは AppSec の検査も BAN もされずに通過します。API キー（または CROWDSEC_API_KEY）に有効なキーを設定してください。",
 	"dashboard": "ダッシュボード",
 	"dashboard.config-errors": "設定エラー {count} 件",

@@ -450,6 +450,7 @@
 	"combobox.options": "Podpowiedzi",
 	"combobox.remove": "Usuń {value}",
 	"created-on": "Utworzono: {date}",
+	"crowdsec.status.appsec-unconfirmed": "AppSec odpowiedział HTTP 401: odrzuca klucz API lub nie mógł sprawdzić klucza w swoim LAPI. LAPI nie potwierdza odrzuconego klucza, więc żądania są obsługiwane zgodnie z ustawieniem \"Gdy AppSec jest nieosiągalny\", dopóki AppSec znów nie odpowie.",
 	"crowdsec.status.key-refused": "Klucz API odrzucony przez CrowdSec (HTTP {status}). Żądania przechodzą bez kontroli AppSec i bez blokad, dopóki klucz nie zostanie poprawiony: ustaw prawidłowy klucz w polu Klucz API (lub CROWDSEC_API_KEY).",
 	"dashboard": "Panel",
 	"dashboard.config-errors": "{count} {count, plural, one {błąd} few {błędy} many {błędów} other {błędu}} konfiguracji",
