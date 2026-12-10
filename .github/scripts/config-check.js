@@ -827,11 +827,16 @@ try {
 			(await fetchRetry(`${base}/api/?${suffix}`, { headers })).status;
 		const reachedAppsec = (suffix) =>
 			appsecRequests.some((headers) => headers["x-crowdsec-appsec-uri"]?.includes(suffix));
-		let allowed = 0;
-		for (let attempt = 0; attempt < 20 && allowed !== 200; attempt += 1) {
+		// wait for the reload: only the new configuration checks the admin UI, so an outside client reaches the stand-in
+		appsecRequests.length = 0;
+		let reloaded = false;
+		for (let attempt = 0; attempt < 20 && !reloaded; attempt += 1) {
 			if (attempt > 0) await sleep(500);
-			allowed = await hostStatus("keyrefused-200");
+			await adminStatus(`keyrefused-warm-${attempt}`, OUTSIDE);
+			reloaded = reachedAppsec("keyrefused-warm-");
 		}
+		if (!reloaded) failures.push("after the save an outside client of the admin UI never reached the AppSec stand-in");
+		const allowed = await hostStatus("keyrefused-200");
 		if (allowed !== 200) failures.push(`with AppSec answering 200 a host answered ${allowed}, not 200`);
 
 		appsecStatus = 401;
@@ -862,6 +867,10 @@ try {
 		const failedHost = await hostStatus("keyrefused-500");
 		if (failedHost !== 403) {
 			failures.push(`with AppSec failing (500) and the action deny a host answered ${failedHost}, not 403`);
+		}
+		const failedAdmin = await adminStatus("keyrefused-admin-500", OUTSIDE);
+		if (failedAdmin !== 403) {
+			failures.push(`with AppSec failing (500) and the action deny the admin UI answered ${failedAdmin}, not 403`);
 		}
 
 		// the admin UI: a caller on the loopback never reaches AppSec, one named by a trusted loopback peer does
