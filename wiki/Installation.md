@@ -1,6 +1,6 @@
 # Installation
 
-On Unraid, install it from the template instead: see [Installation on Unraid](Installation-on-Unraid).
+On Unraid, install it from the template instead: see [Installation on Unraid](Installation-on-Unraid). Short version: [Quick setup](Quick-setup).
 
 ## Requirements
 
@@ -26,8 +26,6 @@ On Unraid, install it from the template instead: see [Installation on Unraid](In
    ```
 5. Open `https://<server-ip>:81`. Your browser warns about the certificate: the web UI uses a generated placeholder certificate until you choose a default certificate in Settings, Certificates & TLS.
 6. Create the admin account on the setup page. To create it without the setup page (automated installs), set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` before the first start and remove them afterwards. `INITIAL_ADMIN_EMAIL_FILE` and `INITIAL_ADMIN_PASSWORD_FILE` read them from files instead, see [Secrets from files](Configuration#secrets-from-files).
-
-Step by step: [Quick setup](Quick-setup)
 
 Leave the other variables commented out for now. Most of them are settings in the web UI, and a variable you set wins over the UI and locks the field. The file lists every supported variable with its default. To keep a secret out of `compose.yaml`, put it in a file and use the `_FILE` form of the variable, see [Secrets from files](Configuration#secrets-from-files).
 

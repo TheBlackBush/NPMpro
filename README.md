@@ -52,6 +52,7 @@ On Unraid: [Installation on Unraid](https://github.com/TheBlackBush/NPMpro/wiki/
 docker compose up -d
 ```
 4. Open `https://<server-ip>:81` (your browser warns about the placeholder certificate) and create your admin account.
+5. Add a proxy host and request a Let's Encrypt certificate: [Quick setup](https://github.com/TheBlackBush/NPMpro/wiki/Quick-setup).
 
 Expose 80/tcp, 443/tcp and 443/udp (HTTP/3) for your hosts. Requirements, the first steps and reverse proxying the web UI itself: [Installation](https://github.com/TheBlackBush/NPMpro/wiki/Installation).
 
