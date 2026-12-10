@@ -600,9 +600,16 @@ const authChecks = [];
 const appsecRequests = [];
 // what the AppSec stand-in answers: 200 allows, 401 refuses the API key, 403 blocks (with a JSON body), 500 fails
 let appsecStatus = 200;
+// what the LAPI stand-in answers: 200, or 401 when it refuses the API key
+let lapiStatus = 200;
 const echo = createServer((req, res) => {
-	// a LAPI stand-in for the bouncer during the AppSec check below: no decision for anyone
+	// a LAPI stand-in for the bouncer and the backend during the AppSec check below: no decision for anyone
 	if (req.url.startsWith("/v1/")) {
+		if (lapiStatus !== 200) {
+			res.writeHead(lapiStatus, { "content-type": "application/json" });
+			res.end('{"message":"access forbidden"}');
+			return;
+		}
 		res.writeHead(200, { "content-type": "application/json" });
 		res.end(req.url.startsWith("/v1/decisions") ? "null" : "{}");
 		return;
@@ -839,20 +846,57 @@ try {
 		const allowed = await hostStatus("keyrefused-200");
 		if (allowed !== 200) failures.push(`with AppSec answering 200 a host answered ${allowed}, not 200`);
 
+		// AppSec answers 401 while the LAPI takes the same key: not a confirmed refusal (AppSec may not have reached its
+		// LAPI), so deny keeps blocking
 		appsecStatus = 401;
-		const refusedHost = await hostStatus("keyrefused-401");
-		if (refusedHost !== 200) failures.push(`with AppSec refusing the key (401) a host answered ${refusedHost}, not 200`);
-		const refusedAdmin = await adminStatus("keyrefused-admin-401", OUTSIDE);
-		if (refusedAdmin !== 200) {
-			failures.push(`with AppSec refusing the key (401) the admin UI answered ${refusedAdmin} to an outside client`);
+		const unconfirmedHost = await hostStatus("keyrefused-401-unconfirmed");
+		if (unconfirmedHost !== 403) {
+			failures.push(`with AppSec answering 401 and the LAPI taking the key a host answered ${unconfirmedHost}, not 403`);
+		}
+		const unconfirmedAdmin = await adminStatus("keyrefused-admin-401-unconfirmed", OUTSIDE);
+		if (unconfirmedAdmin !== 403) {
+			failures.push(
+				`with AppSec answering 401 and the LAPI taking the key the admin UI answered ${unconfirmedAdmin} to an outside client, not 403`,
+			);
 		}
 		const tested = await must("POST", "/settings/crowdsec/test", {});
 		if (!tested.checks.some((item) => item.name === "appsec" && item.result === "refused")) {
 			failures.push(`Test connection with AppSec refusing the key: ${JSON.stringify(tested.checks)}`);
 		}
-		const afterTest = await must("GET", "/settings/crowdsec");
-		if (afterTest.status?.key_refused?.appsec !== true) {
-			failures.push(`after Test connection key_refused.appsec is ${afterTest.status?.key_refused?.appsec}, not true`);
+		const afterTest = (await must("GET", "/settings/crowdsec")).status?.key_refused;
+		if (afterTest?.appsec !== true || afterTest?.confirmed !== false) {
+			failures.push(`after Test connection with the LAPI taking the key key_refused is ${JSON.stringify(afterTest)}`);
+		}
+
+		// the LAPI refuses the same key: Test connection confirms the refusal (the backend's flag file), and the bouncer,
+		// which reads the flag at most every 5 seconds, lets AppSec's 401 pass
+		lapiStatus = 401;
+		await must("POST", "/settings/crowdsec/test", {});
+		const confirmed = (await must("GET", "/settings/crowdsec")).status?.key_refused;
+		if (confirmed?.confirmed !== true) {
+			failures.push(`with the LAPI refusing the key key_refused is ${JSON.stringify(confirmed)}, not confirmed`);
+		}
+		await sleep(5500);
+		const refusedHost = await hostStatus("keyrefused-401");
+		if (refusedHost !== 200) {
+			failures.push(`with AppSec and the LAPI refusing the key (401) a host answered ${refusedHost}, not 200`);
+		}
+		const refusedAdmin = await adminStatus("keyrefused-admin-401", OUTSIDE);
+		if (refusedAdmin !== 200) {
+			failures.push(`with AppSec and the LAPI refusing the key (401) the admin UI answered ${refusedAdmin} to an outside client`);
+		}
+
+		// the LAPI takes the key again: the flag goes and AppSec's 401 follows deny again
+		lapiStatus = 200;
+		await must("POST", "/settings/crowdsec/test", {});
+		const accepted = (await must("GET", "/settings/crowdsec")).status?.key_refused;
+		if (accepted?.confirmed !== false || accepted?.lapi !== false) {
+			failures.push(`with the LAPI taking the key again key_refused is ${JSON.stringify(accepted)}`);
+		}
+		await sleep(5500);
+		const againHost = await hostStatus("keyrefused-401-again");
+		if (againHost !== 403) {
+			failures.push(`after the LAPI took the key again AppSec's 401 let a host answer ${againHost}, not 403`);
 		}
 
 		appsecStatus = 403;
@@ -885,7 +929,25 @@ try {
 		if (!reachedAppsec("keyrefused-forwarded")) {
 			failures.push("an outside client forwarded by a loopback peer never reached the AppSec stand-in");
 		}
-		console.log("checked: a refused CrowdSec API key fails open, the admin UI skips local callers only");
+
+		// pass through with an AppSec 401 the LAPI does not confirm: requests pass. The admin UI left out marks the
+		// reload: an outside client of the admin UI no longer reaches the stand-in
+		await must("PUT", "/settings/crowdsec", { appsec_failure_action: "passthrough", admin_ui: "out", force: true });
+		appsecStatus = 401;
+		let passthroughLoaded = false;
+		for (let attempt = 0; attempt < 20 && !passthroughLoaded; attempt += 1) {
+			if (attempt > 0) await sleep(500);
+			appsecRequests.length = 0;
+			await adminStatus(`keyrefused-pass-warm-${attempt}`, OUTSIDE);
+			passthroughLoaded = !reachedAppsec("keyrefused-pass-warm-");
+		}
+		if (!passthroughLoaded) failures.push("after the pass through save the admin UI still reached the AppSec stand-in");
+		const passedHost = await hostStatus("keyrefused-401-pass");
+		if (passedHost !== 200) {
+			failures.push(`with pass through and an unconfirmed AppSec 401 a host answered ${passedHost}, not 200`);
+		}
+		appsecStatus = 200;
+		console.log("checked: an AppSec 401 passes only with a refusal the LAPI confirms, the admin UI skips local callers only");
 	} finally {
 		await must("PUT", "/settings/crowdsec", {
 			enabled: savedCrowdsec.enabled,

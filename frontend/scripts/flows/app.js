@@ -289,39 +289,58 @@ async function collapsedCardOpens({ admin }) {
 		throw new Error("the refused save changed the request timeout");
 }
 
-// Settings, CrowdSec: an AppSec that refuses the API key (here the admin UI's own /api/settings/crowdsec, which answers
-// 401 without a session) shows a red line in the Status card and a warning link on the dashboard, which opens
-// Settings, CrowdSec. The probe is not under /api/users: that router's limiter counts every failed request, so earlier
-// probes and logins turn its 401 into a 429. A request with no bearer is never counted on this path. ssl_verify is off
-// for the self-signed certificate. The bouncer is on for the flow, the Admin UI left out of it and the failure action is
-// pass through; the settings are put back, which clears the state.
+// Settings, CrowdSec: an AppSec 401 the LAPI does not confirm shows a warning line in the Status card; a LAPI that
+// refuses the same key shows the red line and a warning link on the dashboard, which opens Settings, CrowdSec. Both
+// stand-ins are the admin UI's own /api/settings/crowdsec, which answers 401 without a session (the LAPI URL ends in
+// "?lapi=", so the decisions path lands in the query). The probe is not under /api/users: that router's limiter counts
+// every failed request, so earlier probes and logins turn its 401 into a 429. A request with no bearer is never counted
+// on this path. ssl_verify is off for the self-signed certificate. The bouncer is on for the flow, the Admin UI left
+// out of it and the failure action is pass through; the settings are put back, which clears the state.
+const KEY_PROBE = "https://127.0.0.1:81/api/settings/crowdsec";
+
 async function crowdsecKeyRefused({ admin }) {
 	const { page, api } = admin;
 	const before = await api("GET", "/settings/crowdsec");
+	// the checks after a save run in the background: wait until the state shows
+	const waitForState = async (test, what) => {
+		const until = Date.now() + 30_000;
+		while (Date.now() < until) {
+			// biome-ignore lint/performance/noAwaitInLoops: one read after the other
+			if (test((await api("GET", "/settings/crowdsec")).status.key_refused)) return;
+			await new Promise((resolve) => setTimeout(resolve, 500));
+		}
+		throw new Error(`the settings never reported ${what}`);
+	};
 	try {
 		await api("PUT", "/settings/crowdsec", {
 			enabled: true,
 			api_key: "flow-key-refused",
-			appsec_url: "https://127.0.0.1:81/api/settings/crowdsec",
+			appsec_url: KEY_PROBE,
 			appsec_failure_action: "passthrough",
 			ssl_verify: false,
 			admin_ui: "out",
 			force: true,
 		});
-		// the AppSec check after a save runs in the background: wait until the state shows
-		const until = Date.now() + 30_000;
-		let refused = false;
-		while (!refused && Date.now() < until) {
-			// biome-ignore lint/performance/noAwaitInLoops: one read after the other
-			refused = (await api("GET", "/settings/crowdsec")).status.key_refused.appsec;
-			if (!refused) await new Promise((resolve) => setTimeout(resolve, 500));
+		await waitForState((state) => state.appsec && !state.lapi, "an AppSec 401 the LAPI does not confirm");
+		await page.goto("/settings/crowdsec");
+		const note = page.locator("#crowdsec-appsec-unconfirmed");
+		await note.waitFor();
+		const noteText = await note.textContent();
+		if (!noteText.includes("AppSec answered HTTP 401")) throw new Error(`the Status card says: ${noteText}`);
+		if ((await page.locator("#crowdsec-key-refused").count()) !== 0) {
+			throw new Error("an AppSec 401 alone shows the refused key line");
 		}
-		if (!refused) throw new Error("the settings never reported the refused AppSec key");
+
+		await api("PUT", "/settings/crowdsec", { api_url: `${KEY_PROBE}?lapi=`, force: true });
+		await waitForState((state) => state.confirmed, "the refused key confirmed by the LAPI");
 		await page.goto("/settings/crowdsec");
 		const line = page.locator("#crowdsec-key-refused");
 		await line.waitFor();
 		const text = await line.textContent();
 		if (!text.includes("API key refused by CrowdSec (HTTP 401)")) throw new Error(`the Status card says: ${text}`);
+		if ((await page.locator("#crowdsec-appsec-unconfirmed").count()) !== 0) {
+			throw new Error("a confirmed refusal still shows the unconfirmed AppSec line");
+		}
 		await page.goto("/");
 		await page.getByRole("link", { name: "CrowdSec API key refused", exact: true }).click();
 		await page.waitForURL("**/settings/crowdsec");
@@ -329,6 +348,7 @@ async function crowdsecKeyRefused({ admin }) {
 	} finally {
 		await api("PUT", "/settings/crowdsec", {
 			enabled: before.enabled,
+			api_url: before.api_url,
 			// a key the instance had stays (null removes only the one this flow set)
 			...(before.api_key_set ? {} : { api_key: null }),
 			appsec_url: before.appsec_url,
@@ -338,10 +358,12 @@ async function crowdsecKeyRefused({ admin }) {
 			force: true,
 		});
 	}
-	const after = await api("GET", "/settings/crowdsec");
-	if (after.status.key_refused.appsec && !before.status.key_refused.appsec) {
-		throw new Error("the restored settings still report a refused key");
-	}
+	// the restore's checks run in the background too
+	const was = before.status.key_refused;
+	await waitForState(
+		(state) => (state.lapi === was.lapi || !state.lapi) && (state.appsec === was.appsec || !state.appsec),
+		"the restored state",
+	);
 }
 
 const MAINTENANCE_PAGE = '<!DOCTYPE html><p>flow maintenance <!--# echo var="host" --></p>';
