@@ -48,8 +48,12 @@ export const legacyPagePaths = ({ stored, lines }) =>
 		}),
 	);
 
-// the crowdsec store opens the database on import: loaded on first use, so the pure parts run without one
-const readStoredCrowdsec = async () => (await import("../crowdsec/store.js")).readStoredCrowdsec();
+// the crowdsec row's meta, {} without a row (the store reads a missing row as the defaults of a new install, which
+// hold no page path). The store opens the database on import: loaded on first use, so the pure parts run without one
+const readStoredCrowdsec = async () => {
+	const store = await import("../crowdsec/store.js");
+	return (await store.hasStoredCrowdsec()) ? store.readStoredCrowdsec() : {};
+};
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
