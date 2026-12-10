@@ -66,6 +66,7 @@ below as its release notes.
   container as local items until they are on the CrowdSec hub (`--remove` takes them out again).
 - **Monitoring:** traffic and CrowdSec statistics in the UI, unique visitors (off by default, keyed hashes), traffic
   per host, recent requests and a world map; an off switch that deletes the stored statistics.
+- **Monitoring:** clients on the local network (private, loopback, link-local and CGNAT addresses) show as Local network with a house icon in the Traffic tab, and the dashboard's top countries leave them out (needs a country database).
 - **Backup and restore:** encrypted backups with a choice of items, replace and merge restore, single items, page
   import and export, scheduled backups with retention, and database moves between SQLite, MySQL or MariaDB and
   PostgreSQL.
@@ -156,6 +157,8 @@ below as its release notes.
 - **Certificates:** a host with Force HTTPS answers the HTTP challenge on plain http, so a host with required mTLS renews its Let's Encrypt certificate again.
 - **Forward authentication:** oauth2-proxy, VoidAuth and Authelia pass their user headers to gRPC upstreams.
 - **Forward authentication:** an empty upstream no longer breaks the nginx config; a save or enable without an upstream is refused.
+- **OIDC:** a sign-in that starts on another address than the redirect domain is sent to the redirect domain first, so the sign-in cookies are set where the provider returns; a callback without a started sign-in is refused and its log line names the redirect domain.
+- **CrowdSec:** NPMpro's requests to CrowdSec name NPMpro and its version in the User-Agent, so CrowdSec no longer logs `bad user agent 'node'` every minute.
 
 ### Security
 
