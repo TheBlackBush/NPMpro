@@ -15,6 +15,9 @@
 <summary><b>Configuration</b></summary>
 
 - [Configuration](Configuration)
+  - [Settings table](Configuration-Settings-table)
+  - [Secrets from files](Configuration-Secrets-from-files)
+- [Instance key](Instance-key)
 
 </details>
 

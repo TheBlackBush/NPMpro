@@ -15,6 +15,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 ## Configuration
 
 - [Configuration](Configuration): every setting and environment variable
+  - Sub pages: [Settings table](Configuration-Settings-table), [Secrets from files](Configuration-Secrets-from-files), [Instance key](Instance-key)
 
 ## Security and access
 
