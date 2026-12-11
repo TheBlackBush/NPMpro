@@ -36,6 +36,11 @@ Data of the develop image (`zoeyvid/npmplus:develop`) is converted at the first 
 - Many variables are now settings in the web UI. Your variables keep working and lock their fields; remove them from `compose.yaml` when you prefer to manage the setting in the UI.
 - Once everything works, delete `/data/npmplus.backup-<date>`: it holds the NPMplus database with the DNS provider credentials in plaintext (NPMpro stores them encrypted) and the old signing key. The same goes for the database copies in `/data/backups/database` made before the upgrade. Until then the container log reminds you on every start.
 
+## CrowdSec set up with the old log type
+
+- A setup with the collection `ZoeyVid/npmplus` and `type: npmplus` in the acquisition file keeps working for the classic log format, so keep **Log format** on **Classic**. It reads `access.log` only, not the JSON format, and with the error log added it counts a failed basic auth twice. To switch, put `TheBlackBush/npmpro` in `COLLECTIONS` in place of `ZoeyVid/npmplus` (or run `docker exec crowdsec cscli collections install TheBlackBush/npmpro`), change the type line to `type: npmpro` as in [CrowdSec: Install, step 4](CrowdSec-Install#4-create-the-acquisition-file), and restart CrowdSec. A leftover `ZoeyVid/npmplus` does no harm.
+- When CrowdSec cannot reach the hub, the script `scripts/crowdsec-npmpro.sh` does the switch: it installs the NPMpro items as local items and changes `type: npmplus` to `type: npmpro` in the acquisition files, see [Local NPMpro items](CrowdSec-Log-format#local-npmpro-items-without-the-hub).
+
 ## Going back to NPMplus
 
 Stop the container, move `/data/npmpro` away, rename `/data/npmplus.backup-<date>` back to `/data/npmplus` and start the NPMplus image. This only restores SQLite installs, because their database lives in that folder. With an external database, also restore the dump you made before upgrading.
