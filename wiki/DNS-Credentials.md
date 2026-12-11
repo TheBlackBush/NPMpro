@@ -30,7 +30,7 @@ A test only reads: nothing is stored, nothing is written at the provider, and th
 | **The provider did not answer.** | A timeout or a network failure. | Check the network and the endpoint, then test again. |
 | **NPMpro does not send requests to this address.** | The outbound check refuses the endpoint (see [Security](Security#dns-provider-apis)). | Use an address the check allows. |
 
-How a refusal reads depends on the provider, and some cannot tell a wrong key from a missing right: OVH always shows the general refusal, and a wrong Gandi token answers like a missing right.
+How a refusal reads depends on the provider, and some cannot tell a wrong key from a missing right: OVH always shows the general refusal, and so does a wrong Gandi token.
 
 ## Merge credentials
 

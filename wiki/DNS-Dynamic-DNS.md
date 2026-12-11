@@ -18,7 +18,7 @@ A record has a full name (`home.example.com`), a credential, a zone (taken from 
 | Porkbun | 600 |
 | deSEC | 3600 |
 
-OVH sets no minimum, DuckDNS and the providers without zones take no TTL, and the largest TTL is 86400.
+OVH sets no minimum of its own (30, the lowest any record takes), DuckDNS and the providers without zones take no TTL, and the largest TTL is 86400.
 
 There are two kinds of record:
 

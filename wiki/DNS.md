@@ -32,7 +32,7 @@ When you request a certificate with the DNS challenge, NPMpro picks the provider
 
 ## Permissions
 
-Everything on these pages uses the Certificates permission: view to read, manage to change. The other DNS pages end with what their own actions need.
+Everything on this page uses the Certificates permission: view to read, manage to change. The other DNS pages end with what their own actions need.
 
 | Action | Needs |
 |---|---|
