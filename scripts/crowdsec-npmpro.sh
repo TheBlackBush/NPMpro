@@ -164,7 +164,7 @@ switch_acquisition() {
 		if grep -Eq "$NEW_TYPE" "$file"; then found="yes"; fi
 	done
 	if [ -z "$found" ]; then
-		warn "no acquisition file with type: npmpro was found. Check the type line of your acquisition file (step 4 of the NPMpro wiki page CrowdSec), it must read type: npmpro."
+		warn "no acquisition file with type: npmpro was found. Check the type line of your acquisition file (step 4 of the NPMpro wiki page CrowdSec-Install), it must read type: npmpro."
 	fi
 }
 
