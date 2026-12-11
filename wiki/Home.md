@@ -40,7 +40,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 ## DNS
 
 - [DNS](DNS): DNS domains per credential, fetching them from the provider, the DNS challenge, dynamic DNS and the DNS resolver
-- [DNS providers](DNS-providers): shows what each provider supports
+- [DNS providers](DNS-providers): what each provider supports
 
 ## Data and operations
 
@@ -58,3 +58,5 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 ## Getting help
 
 Questions, feature requests and reproducible bugs: https://github.com/TheBlackBush/NPMpro/issues
+
+This wiki is generated from the `wiki/` folder of the repository: corrections go there, as a pull request.
