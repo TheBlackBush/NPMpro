@@ -7,7 +7,7 @@ import { after, before, it } from "node:test";
 import { startApi } from "./support/api.js";
 import { fileExists, reloads } from "./support/hosts.js";
 
-// /settings/runtime/{group} (schema/paths/settings/runtime, wiki/Configuration): six groups whose save is applied
+// /settings/runtime/{group} (schema/paths/settings/runtime, wiki/Configuration-Settings-table): six groups whose save is applied
 // (files, nginx -t, reload) before it is stored.
 
 const BASE = "/settings/runtime";
