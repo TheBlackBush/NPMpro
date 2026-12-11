@@ -6,10 +6,12 @@ For administrators who want to know what NPMpro's outbound connections, mail, we
 
 NPMpro makes requests to addresses an administrator or a certificate manager types in: DNS provider APIs, dynamic DNS address services, Custom HTTP records, webhooks, the mail server. One rule guards all of them, and the sections below only name what is added to it.
 
-- **Scheme:** `https://` only. Plain `http://` is allowed to a private LAN address (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`) for a PowerDNS API endpoint and for a webhook, and nowhere else.
+- **Scheme:** `https://` only. Plain `http://` is allowed to a private LAN address (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`) for a PowerDNS API endpoint and for a webhook, and to no other address listed here.
 - **Refused addresses:** this host (`127.0.0.0/8`, `::1`), `0.0.0.0/8` and `::`, link-local (`169.254.0.0/16`, which holds the cloud metadata address, and `fe80::/10`), multicast and reserved (`224.0.0.0/4`, `240.0.0.0/4`, `ff00::/8`). An IPv6 address that carries one of them (such as `::ffff:127.0.0.1`) is refused too, and an address written in a short or numeric form (`2130706433`) is read as the address it stands for. Private LAN addresses are allowed.
 - **Names:** a name is resolved and every address of it must be allowed, so a name cannot mix an allowed and a refused address. The connection goes to an address that was checked, and the check runs again when the connection opens, so a name cannot switch to another address in between.
 - **No redirect** is followed.
+
+The OIDC button icon URL ([Authentication](Authentication#oidc-login)) passes the same address check, but it takes `http://` to any allowed address and follows up to 3 redirects, each checked again. An ACME directory URL has its own rules, see [Network and TLS](Security-Network-and-TLS#acme-servers).
 
 ## DNS provider APIs
 
