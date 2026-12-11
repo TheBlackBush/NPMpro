@@ -28,7 +28,7 @@ Some writes need a signed-in session, whatever the token's switches. A token tha
 | Setting or action | Why a token may not change it |
 | --- | --- |
 | Users: create, list, edit, disable, delete, their permissions and tokens | No token manages users. A token reads only its own user (`GET /api/users/me`, or its own id). |
-| Your own password, MFA, sessions, picture, OIDC link, name and email | They belong to the person signing in. |
+| Your own password, MFA, sessions, picture, language, OIDC link, name and email, and refreshing a sign-in token (`GET /api/tokens`) | They belong to the person signing in, and a refresh is for someone who already has a session token. |
 | API tokens: create, list, revoke | A token cannot manage tokens. |
 | OIDC settings (including password login on or off), the OIDC test and the button icon | They decide who can sign in. The test sends the stored client secret to the issuer in the request, and the icon address is fetched. |
 | Forward authentication settings | They decide who signs in. |
