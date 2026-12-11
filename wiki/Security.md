@@ -27,7 +27,7 @@ Security notes about a feature live in [Security: Feature notes](Security-Featur
 | Bans, AppSec (a web application firewall) and bot detection | [CrowdSec](CrowdSec) |
 | Sign-in in front of your services | [Forward authentication](Forward-Authentication) |
 | API tokens stored only as a SHA-256 hash, each permission capped at the owner's, failed attempts rate limited | [API tokens and MCP](API-tokens-and-MCP) |
-| The API reference page has its own CSP; a token you paste for Try it stays in the page's memory | [API reference](API-tokens-and-MCP#api-reference) |
+| The API reference is a page of the web UI under its CSP; a token you paste for Try it stays in the page's memory | [API reference](API-tokens-and-MCP#api-reference) |
 | HTTP/3 over 443/udp | [Installation](Installation) |
 
 More facts:
