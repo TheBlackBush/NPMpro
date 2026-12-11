@@ -7,6 +7,7 @@ For administrators who write their own parser, `jq` query or dashboard for the N
 NPMpro writes the access log (`access.log`) and the stream log (`stream.log`) with one line per request or stream session. Fields are separated by spaces and text fields are in quotes. A value nginx does not have (for example the upstream status of a request without an upstream) is written as `-`. An empty value is written as nothing: the server port of a request over the internal unix socket, and the server name `""` of a request without a host name. The [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) reads the access log, and the parser `TheBlackBush/npmpro-logs` of the collection reads all fields.
 
 The access log has these fields, in this order:
+
 | Field | nginx variable | Example |
 |---|---|---|
 | Time | `[$time_local]` | `[26/Oct/2026:09:00:12 +0000]` |
@@ -51,7 +52,7 @@ The stream id is `-` when the server does not set one.
 
 ### JSON log format and the NPMpro parser
 
-Settings, Logs & monitoring has a Log format setting (`NGINX_LOG_FORMAT`): **Classic** (the default) or **JSON**. Both hold the same fields in the same order. JSON writes one object per line. A key is the nginx variable of the tables above without the `$` and without `npmpro_`: `time_local`, `remote_addr`, `request_time`, `status`, `host_id` (`$npmpro_host_id`), `stream_id` (`$npmpro_stream_id`).
+Settings, Logs & monitoring has a Log format setting (`NGINX_LOG_FORMAT`): **Classic** (the default) or **JSON**. Both hold the same fields in the same order. JSON writes one object per line. A key is the nginx variable of the tables above without the `$` and without `npmpro_`: `time_local`, `remote_addr`, `request_time`, `status`, `host_id` (`$npmpro_host_id`), `stream_id` (`$npmpro_stream_id`). The Host field is `host`.
 
 Every value is a string, and `""` when empty, including numbers such as `status` and `request_time`: use `tonumber` for comparisons. `host_id` and `stream_id` are `-` when no id is set (for example on a malformed request that nginx refuses itself), so look for `"-"`, not `""`.
 
@@ -61,7 +62,7 @@ jq -r 'select(.host_id == "proxy-12") | [.time_local, .remote_addr, .status] | @
 jq -r 'select((.request_time|tonumber) > 1) | .request' /opt/npmpro/nginx/logs/access.log
 ```
 
-The JSON format needs the parser `TheBlackBush/npmpro-logs`. The collection `TheBlackBush/npmpro` ([Add the CrowdSec container](CrowdSec-Install#1-add-the-crowdsec-container)) installs it, and the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) selects it with `type: npmpro`. Use that file for both formats. A setup that still uses the older hub parser must keep Log format on **Classic**.
+The JSON format needs the parser `TheBlackBush/npmpro-logs`. The collection `TheBlackBush/npmpro` ([Add the CrowdSec container](CrowdSec-Install#1-add-the-crowdsec-container)) installs it, and the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) selects it with `type: npmpro`. Use that file for both formats. For a setup with the old log type, see [CrowdSec set up with the old log type](Upgrading-from-NPMplus#crowdsec-set-up-with-the-old-log-type).
 
 The parser reads classic lines, JSON lines, and a file that switches from one format to the other. From the error log it reads only the rate-limit lines (`limiting requests, excess`), so a failed basic auth counts once, from the 401 in the access log. From `tls.log` it reads only the handshake lines, see [TLS handshake log](CrowdSec-TLS-handshake-log#tls-handshake-log). The other error log lines show as "unparsed" in `cscli metrics`, which is expected.
 
