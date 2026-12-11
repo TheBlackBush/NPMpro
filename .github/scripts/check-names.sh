@@ -13,7 +13,7 @@ RENAME_MIGRATION="20261023180000_rename_to_npmpro.js"
 hits="$(git grep -n -i npmplus -- . \
     ':!README.md' ':!LICENSE' ':!MIT.LICENSE' \
     ':!wiki/Upgrading-from-NPMplus.md' ':!wiki/Home.md' ':!wiki/_Sidebar.md' ':!wiki/Troubleshooting.md' \
-    ':!wiki/Configuration.md' ':!wiki/Upgrade-notes.md' ':!wiki/CrowdSec-Log-format.md' \
+    ':!wiki/Upgrade-notes.md' ':!wiki/CrowdSec-Log-format.md' \
     ':!frontend/src/shell/Credits.jsx' \
     ':!backend/migrations' \
     ':!backend/test/*migration*.test.js' \
