@@ -19,6 +19,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 ## Security and access
 
 - [Security](Security): hardening, ECH, geoblocking and notes on Cloudflare
+  - Sub pages: [Network and TLS](Security-Network-and-TLS), [Geoblocking](Security-Geoblocking), [Feature notes](Security-Feature-notes)
 - [Authentication](Authentication): signing in to the web UI, two-factor authentication and OIDC
 - [API tokens and MCP](API-tokens-and-MCP): tokens for scripts and AI clients
 - [Forward authentication](Forward-Authentication): a login or bot check in front of your services with Anubis, Tinyauth, oauth2-proxy, VoidAuth, Authelia or authentik

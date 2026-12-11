@@ -22,6 +22,9 @@
 <summary><b>Security and access</b></summary>
 
 - [Security](Security)
+  - [Network and TLS](Security-Network-and-TLS)
+  - [Geoblocking](Security-Geoblocking)
+  - [Feature notes](Security-Feature-notes)
 - [Authentication](Authentication)
 - [API tokens and MCP](API-tokens-and-MCP)
 - [Forward authentication](Forward-Authentication)
