@@ -197,6 +197,12 @@ jobs:
         run: sh .github/scripts/release-version.test.sh
       - name: Changelog
         run: sh .github/scripts/changelog.test.sh
+      - name: Set Up Node
+        uses: ./.github/actions/setup
+      - name: Wiki
+        run: |
+          sh .github/scripts/wiki-check.test.sh
+          node .github/scripts/wiki-check.js
       - name: Update Scripts
         run: sh .github/scripts/update-sources.test.sh
       - name: nginx Config Format
