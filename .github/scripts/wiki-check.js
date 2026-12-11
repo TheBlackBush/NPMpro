@@ -7,7 +7,9 @@ import process from "node:process";
 import { pathToFileURL } from "node:url";
 
 const WIKI_URL = "https://github.com/TheBlackBush/NPMpro/wiki";
-const WIKI_URL_PATTERN = /https:\/\/github\.com\/TheBlackBush\/NPMpro\/wiki(?:\/([^\s#)"'<>]*))?(?:#([^\s)"'<>]*))?/g;
+// Page names are flat ASCII and anchors are slugs, so a URL ends at the first other character (markup, a quote, a
+// template placeholder or trailing punctuation).
+const WIKI_URL_PATTERN = /https:\/\/github\.com\/TheBlackBush\/NPMpro\/wiki(?:\/([A-Za-z0-9_-]*))?(?:#([\p{L}\p{M}\p{N}\p{Pc}-]*))?/gu;
 const WARN_WORDS = 1800;
 const MAX_WORDS = 2500;
 const LONG_MARKER = "<!-- wiki-check: long -->";
@@ -35,14 +37,16 @@ export function headingText(raw) {
 		.trim();
 }
 
-// Lines outside fenced code blocks, with their 1-based numbers.
+// Lines outside fenced code blocks, with their 1-based numbers. A fence closes only on a line of the same character,
+// at least as long, with no info string (CommonMark).
 export function proseLines(markdown) {
 	const out = [];
 	let fence = null;
 	markdown.split("\n").forEach((line, i) => {
 		const m = line.match(/^ {0,3}(`{3,}|~{3,})/);
 		if (fence) {
-			if (m && m[1][0] === fence[0] && m[1].length >= fence.length) fence = null;
+			const close = line.match(/^ {0,3}(`{3,}|~{3,})\s*$/);
+			if (close && close[1][0] === fence[0] && close[1].length >= fence.length) fence = null;
 			return;
 		}
 		if (m) {
@@ -138,7 +142,7 @@ export function check({ root, strictSize }) {
 	};
 	const scanUrls = (file, line, text) => {
 		for (const m of text.matchAll(WIKI_URL_PATTERN)) {
-			checkWikiUrl(file, line, (m[1] ?? "").replace(/[.,;:]+$/, ""), (m[2] ?? "").replace(/[.,;:]+$/, ""));
+			checkWikiUrl(file, line, m[1] ?? "", m[2] ?? "");
 		}
 	};
 
@@ -147,7 +151,7 @@ export function check({ root, strictSize }) {
 		for (const { line, text } of proseLines(page.text)) {
 			const stripped = text.replace(/`[^`]*`/g, "");
 			const targets = [
-				...[...stripped.matchAll(/\]\(\s*<?((?:[^()\s>]|\([^()\s]*\))*)>?(?:\s+"[^"]*")?\s*\)/g)].map((m) => m[1]),
+				...[...stripped.matchAll(/\]\(\s*<?((?:[^()\s>]|\([^()\s]*\))*)>?(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g)].map((m) => m[1]),
 				...[...stripped.matchAll(/\bsrc="([^"]*)"/g)].map((m) => m[1]),
 				...[...stripped.matchAll(/\bsrcset="([^"]*)"/g)].flatMap((m) =>
 					m[1]

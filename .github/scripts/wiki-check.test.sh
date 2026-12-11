@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 # Tests wiki-check.js on a small fixture repository: a passing and a failing case for every rule. Run from the
 # repository root.
+# shellcheck disable=SC2016 # the fixture lines hold literal backticks and a literal ${page}
 check="$(pwd)/.github/scripts/wiki-check.js"
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
@@ -21,13 +22,19 @@ url: https://github.com/TheBlackBush/NPMpro/wiki/Missing
 ![x](images/a-light.png)
 MD
     cat > "$dir/r/wiki/Page-One.md" <<'MD'
-# Page: One
+# Page: *One*
+
+```
+## Notes
+```
 
 ## Notes
 
 ## Notes
 
 ## `COOKIE_SECRET` (optional)
+
+## <a name="x"></a>Bold **and** [linked](Home) title
 
 Back to [the top notes](#notes).
 MD
@@ -87,6 +94,39 @@ base; echo '![z](images/b(1).png)' >> "$dir/r/wiki/Home.md"; bad "parentheses in
 # code that hides links
 base; printf '~~~\n[x](Nope)\n~~~\n' >> "$dir/r/wiki/Home.md"; good "tilde fence"
 base; printf '%s\n' "Write \`[x](Nope)\` in markdown." >> "$dir/r/wiki/Home.md"; good "link in inline code"
+
+# headings: fenced lines are no headings, markup is removed before the slug, at most 3 spaces of indent
+base; echo '[x](Home#a-comment-that-is-not-a-heading)' >> "$dir/r/wiki/Page-One.md"; bad "fenced comment is no heading"
+base; echo '[x](Page-One#bold-and-linked-title)' >> "$dir/r/wiki/Home.md"; good "html, bold and link removed from a heading"
+base; printf '\n    ## Indented\n' >> "$dir/r/wiki/Page-One.md"; echo '[x](Page-One#indented)' >> "$dir/r/wiki/Home.md"; bad "indented code is no heading"
+
+# help pointers: the H1 title (markup removed) and the ", " separator
+base; echo 'More in the wiki: Page: One, Home.' >> "$dir/r/frontend/translations/help/en/A.md"; good "help pointer H1 title and comma"
+base; echo 'More in the wiki: Page: One, Nowhere.' >> "$dir/r/frontend/translations/help/en/A.md"; bad "help pointer comma and a missing page"
+
+# fences close only on the same character, at least as long, without an info string
+base; printf '```\n~~~\n[x](Nope)\n```\n' >> "$dir/r/wiki/Home.md"; good "tilde line inside a backtick fence"
+base; printf '````\n```\n[x](Nope)\n````\n' >> "$dir/r/wiki/Home.md"; good "shorter fence inside a longer one"
+base; printf '```\n```yaml\n[x](Nope)\n```\n' >> "$dir/r/wiki/Home.md"; good "fence with an info string does not close"
+
+# link titles in every CommonMark form
+base; echo "[x](Nope 'title')" >> "$dir/r/wiki/Home.md"; bad "single-quoted title"
+base; echo '[x](Nope (title))' >> "$dir/r/wiki/Home.md"; bad "parenthesised title"
+base; echo '[x](Nope "title")' >> "$dir/r/wiki/Home.md"; bad "double-quoted title"
+base; echo "[x](Page-One#notes-1 'title') [y](Page-One (t)) [z](Home \"t\")" >> "$dir/r/wiki/Home.md"; good "titles on existing targets"
+
+# wiki URLs end at characters that cannot be part of a page name
+base; printf '%s\n' 'Use `https://github.com/TheBlackBush/NPMpro/wiki/Home` here.' >> "$dir/r/README.md"; good "URL in inline code"
+base; printf '%s\n' 'Use `https://github.com/TheBlackBush/NPMpro/wiki/Home` here.' >> "$dir/r/wiki/Home.md"; good "URL in inline code in the wiki"
+base; printf '%s\n' 'Use `https://github.com/TheBlackBush/NPMpro/wiki/Gone` here.' >> "$dir/r/README.md"; bad "missing page in inline code"
+base; echo '**[x](https://github.com/TheBlackBush/NPMpro/wiki/Page-One)** and **https://github.com/TheBlackBush/NPMpro/wiki/Home**' >> "$dir/r/README.md"; good "URL in bold"
+base; echo '[https://github.com/TheBlackBush/NPMpro/wiki/Home](https://github.com/TheBlackBush/NPMpro/wiki/Home)' >> "$dir/r/README.md"; good "URL as link text"
+base; printf '%s\n' 'const u = `https://github.com/TheBlackBush/NPMpro/wiki/${page}`;' > "$dir/r/frontend/src/x.js"; good "template literal placeholder"
+base; echo 'See https://github.com/TheBlackBush/NPMpro/wiki/Home. Or https://github.com/TheBlackBush/NPMpro/wiki/Page-One, then' >> "$dir/r/README.md"; good "punctuation after a page"
+
+# files that are not scanned: binaries and files over 1 MB
+base; mkdir -p "$dir/r/backend" && printf '\000https://github.com/TheBlackBush/NPMpro/wiki/Gone\n' > "$dir/r/backend/b.bin"; good "binary file skipped"
+base; mkdir -p "$dir/r/backend" && { echo 'https://github.com/TheBlackBush/NPMpro/wiki/Gone'; awk 'BEGIN { for (i = 0; i < 1100; i++) { for (j = 0; j < 1000; j++) printf "a"; print "" } }'; } > "$dir/r/backend/big.txt"; good "file over 1 MB skipped"
 
 # em dash in the README
 base; printf 'a \342\200\224 b\n' >> "$dir/r/README.md"; bad "em dash in the README"
