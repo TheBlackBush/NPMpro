@@ -38,7 +38,7 @@ Data of the develop image (`zoeyvid/npmplus:develop`) is converted at the first 
 
 ## CrowdSec set up with the old log type
 
-- A setup with the collection `ZoeyVid/npmplus` and `type: npmplus` in the acquisition file keeps working for the classic log format, so keep **Log format** on **Classic**. It reads `access.log` only, not the JSON format, and with the error log added it counts a failed basic auth twice. To switch, put `TheBlackBush/npmpro` in `COLLECTIONS` in place of `ZoeyVid/npmplus` (or run `docker exec crowdsec cscli collections install TheBlackBush/npmpro`), change the type line to `type: npmpro` as in [CrowdSec: Install, step 4](CrowdSec-Install#4-create-the-acquisition-file), and restart CrowdSec. A leftover `ZoeyVid/npmplus` does no harm.
+- A setup with the collection `ZoeyVid/npmplus` and `type: npmplus` in the acquisition file keeps working for the classic log format, so keep **Log format** on **Classic**. It reads `access.log` only, not the JSON format, and with the error log added it counts a failed basic auth twice. To switch, put `TheBlackBush/npmpro` in `COLLECTIONS` in place of `ZoeyVid/npmplus` (or run `docker exec crowdsec cscli collections install TheBlackBush/npmpro`), change the type line to `type: npmpro` as in [CrowdSec: Install, step 4](CrowdSec-Install#4-create-the-acquisition-file), and restart CrowdSec. A leftover `ZoeyVid/npmplus` does no harm: its parser reads only `type: npmplus`.
 - When CrowdSec cannot reach the hub, the script `scripts/crowdsec-npmpro.sh` does the switch: it installs the NPMpro items as local items and changes `type: npmplus` to `type: npmpro` in the acquisition files, see [Local NPMpro items](CrowdSec-Log-format#local-npmpro-items-without-the-hub).
 
 ## Going back to NPMplus
