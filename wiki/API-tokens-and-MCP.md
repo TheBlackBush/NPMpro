@@ -9,38 +9,10 @@ works whether password login is off, OIDC is the only sign-in, or the user has M
   every request: lowering a user's permissions lowers their tokens at once.
 - A token stops working when it is revoked, when it expires, or when its owner is disabled or deleted. A password
   change, an MFA change or "Sign out everywhere" does not end tokens: revoke them for that.
-- An administrator's token acts as an administrator only when its Administrator switch is on. The switch opens the admin
-  areas such as settings, the audit log, backups and monitoring, but never user management.
-- The Administrator switch gives the token an administrator's control of the instance (settings, raw nginx config,
-  backups, the database), except users and the sign-in settings: keep such a token like the administrator's password.
-- The sign-in settings need a signed-in session: no token can save the OIDC settings (including password login on or
-  off), test them or change the OIDC button icon, and no token can save the forward authentication settings. A token
-  is also refused by the nginx checks of the admin pages (`/api/auth`, `/api/auth/admin`), and cannot restore or merge
-  the OIDC or runtime settings of a backup.
-- **Session only writes.** A token cannot save settings that redirect something to an address it could choose. Two
-  send a stored secret: Settings, CrowdSec (the LAPI and AppSec URLs receive the stored key, and the connection test
-  sends the stored key to a URL in the request) and Settings, GeoIP (the account id and the stored license key travel
-  together). The others redirect traffic that is not a stored key: the ACME server receives the account and every new
-  certificate request, the Dynamic DNS IP services (`ipv4_services`, `ipv6_services`) and resolver and the nginx
-  resolver addresses decide where lookups go, and the forward authentication settings decide who signs in. A token
-  may still save other ACME fields and the other Dynamic DNS and nginx fields. A token is refused when its body
-  changes the ACME server away from the instance server in use, or one of the marked runtime keys away from the value
-  in use; a body that repeats the value in use is accepted. Such a refused write answers 403.
-  Creating a backup with **Include secrets**, and exporting items from a list page with secrets, are session only too
-  (the file would hold private keys and credentials, and it comes back in the same request): a token is refused (403)
-  when the body asks for secrets and may still create and export backups without them. A token cannot set the
-  passphrase of a backup schedule either (create, or edit with a passphrase), since it could run the schedule and open
-  the file; it may still create schedules without a passphrase and edit other fields of a schedule, which keeps its
-  stored passphrase. Stored backups made with secrets by a session or the schedule stay encrypted with a passphrase
-  or the instance key that the token did not choose.
-  Restoring or merging the backup types `settings_crowdsec` and `settings_monitoring` is refused for the same reason
-  (they moved the URL or the account while the stored key stayed), next to the users, OIDC, notifications, runtime
-  and webhooks parts.
-- No token manages users, whatever its switches: creating, listing, editing, disabling and deleting users, their
-  permissions and their tokens need a signed-in session. A token can read only its own user (`GET /api/users/me`, or
-  its own id). A token also cannot restore or merge the Users part of a backup.
-- A token cannot create, list or revoke tokens, and cannot change its owner's password, MFA, sessions, picture,
-  OIDC link, name or email.
+- An administrator's token acts as an administrator only when its Administrator switch is on. The switch gives the
+  token an administrator's control of the instance (settings, the audit log, backups, monitoring, raw nginx config, the
+  database), except for the [session only](#session-only-settings-and-actions) areas below. Keep such a token like the
+  administrator's password.
 - The token is shown once when it is created. NPMpro stores only a hash of it.
 - Tokens are never in backups. Restoring the Users part of a backup deletes the API tokens of every user except the
   administrator who runs the restore, even users who come back with the same name and email: they create new tokens.
@@ -48,6 +20,38 @@ works whether password login is off, OIDC is the only sign-in, or the user has M
   token.
 - Creating, revoking and expiring a token and its first use are in the audit log, and every change a token makes
   shows the token's name next to the user.
+
+### Session only settings and actions
+
+Some writes need a signed-in session, whatever the token's switches. A token that tries one is refused with 403.
+
+| Setting or action | Why a token may not change it |
+| --- | --- |
+| Users: create, list, edit, disable, delete, their permissions and tokens | No token manages users. A token reads only its own user (`GET /api/users/me`, or its own id). |
+| Your own password, MFA, sessions, picture, OIDC link, name and email | They belong to the person signing in. |
+| API tokens: create, list, revoke | A token cannot manage tokens. |
+| OIDC settings (including password login on or off), the OIDC test and the button icon | They decide who can sign in. The test sends the stored client secret to the issuer in the request, and the icon address is fetched. |
+| Forward authentication settings | They decide who signs in. |
+| The nginx checks of the admin pages (`/api/auth`, `/api/auth/admin`) | They are for browser pages only. |
+| CrowdSec settings and the connection test | The LAPI and AppSec URLs receive the stored key, and the test sends it to a URL in the request. |
+| GeoIP settings | The account id and the stored license key travel together. |
+| The ACME server | The instance CA receives the account and every new certificate request. |
+| Replacing or deleting an ACME account | It deactivates the account at the CA and cannot be undone. |
+| Dynamic DNS IP services (`ipv4_services`, `ipv6_services`) and resolver, nginx resolver addresses | They decide where lookups go. |
+| Mail server settings | They are the server and the login the app mails go through. |
+| Notifications settings (public URL, default mail language) | The public URL is the address in password reset links. |
+| Webhooks: create, edit, rotate the secret | The request chooses where signed deliveries go, and the signing secret is in the answer only. |
+| A backup or an export with **Include secrets** | The file holds private keys, password hashes and credentials, and comes back in the same request. |
+| The passphrase of a backup schedule (create, or edit with a passphrase) | A passphrase the token chooses would open the secrets of every scheduled backup. |
+| Restoring or merging the Users, OIDC, Notifications, Runtime, CrowdSec, Monitoring (GeoIP) and Webhooks parts of a backup | They change who signs in or where a stored secret goes. |
+
+- A token may still save the other ACME, Dynamic DNS and nginx fields. A body that repeats the ACME server or the IP
+  service or resolver value in use is accepted; one that changes it is refused.
+- A token may create and export backups without secrets, create schedules without a passphrase and edit other fields of
+  a schedule (its stored passphrase stays). Stored backups made with secrets by a session or the schedule stay
+  encrypted with a passphrase or the instance key that the token did not choose.
+- Raw nginx config (the advanced config of a host, the custom nginx files) is not session only: an Administrator token
+  can write it.
 
 ## What a token reads
 
