@@ -8,7 +8,7 @@ NPMpro can create the DNS record of a host's name for you and keep it current. T
 
 The DNS tab lists one row per name: its state, and for a user who may change DNS records a **Create record** box. The addresses and how the name was found are on a line under the state. Tick a name to create its record when you save; NPMpro does not touch your DNS unless you tick a name. **Check again** reads every name again and shows when it was checked. Each row's menu holds the actions its record allows: Adopt and update, Leave alone, Delete at the provider again, and in the proxy host window Keep updated. Names the host no longer has are listed under the table, each with a **Delete at the provider again** button. A window with no names yet says to add one on Details. Details shows one line with the counts per state and a link to the tab.
 
-Open the host window, go to the **DNS** tab (before Advanced). Tick a name's **Create record** box and **Save**. The record is made as an A record with the public IPv4 address of this instance. A record created this way is a record of [Dynamic DNS](DNS#dynamic-dns): the updater keeps it current when your address changes.
+Open the host window, go to the **DNS** tab (before Advanced). Tick a name's **Create record** box and **Save**. The record is made as an A record with the public IPv4 address of this instance. A record created this way is a record of [Dynamic DNS](DNS-Dynamic-DNS#dynamic-dns): the updater keeps it current when your address changes.
 
 ### Wildcards and existing records
 
@@ -29,7 +29,7 @@ A name can be ticked only when all of this holds, and the line of the name says 
 - It is a plain name. A wildcard name and a regular expression name get no record. For a wildcard use a record under Certificates & DNS, Dynamic DNS.
 - Exactly one saved DNS credential that you can see covers the name (see [Domains](DNS#domains)), and the provider of that credential can both create and delete address records: Cloudflare, DigitalOcean, Hetzner Cloud, Gandi, OVH, deSEC and Porkbun. **No saved credential covers this name** and **More than one credential covers it** end the check.
 - The host is enabled.
-- A public IPv4 address of this instance is known (see [How the address is found](DNS#how-the-address-is-found)). Otherwise the line says **No public address found**.
+- A public IPv4 address of this instance is known (see [How the address is found](DNS-Dynamic-DNS#how-the-address-is-found)). Otherwise the line says **No public address found**.
 - No other Dynamic DNS record already keeps the name. A record you made under Dynamic DNS, or a wildcard record of the zone (in Dynamic DNS or, on Cloudflare and DigitalOcean, at the provider), shows the name as covered, and no second record is made. A record of another host refuses the tick: **Another dynamic DNS record already keeps this name**.
 - The provider can be read. If not, the line says **The record could not be read at the provider** or, after too many reads in one go, that the provider was not read now (save again later). A save that failed to read ends as **Failed, will try again**.
 - This server can be reached from outside (next section).

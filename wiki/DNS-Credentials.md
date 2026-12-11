@@ -18,8 +18,8 @@ The answer is one of:
 
 - **Works: 3 domains readable. The write right cannot be tested without a change.** The key reads zones (the number is what the provider's first page of the zone list held); whether it may also change records is shown only when a certificate request or a dynamic DNS update writes.
 - **The provider refused the key.** The provider answered "unauthorized": the key is wrong, expired or revoked.
-- **The key works but lacks a right:** followed by the right the credential needs, as in [Domains from the provider](DNS#domains-from-the-provider).
-- **The provider refused the key or a right is missing.** The provider refused, and cannot say which of the two it is. Check the rights listed in [Domains from the provider](DNS#domains-from-the-provider) and any IP allow list of the key (Porkbun, Vultr), then test again.
+- **The key works but lacks a right:** followed by the right the credential needs, as in [Domains from the provider](#domains-from-the-provider).
+- **The provider refused the key or a right is missing.** The provider refused, and cannot say which of the two it is. Check the rights listed in [Domains from the provider](#domains-from-the-provider) and any IP allow list of the key (Porkbun, Vultr), then test again.
 - **The provider answered with an error.** The provider's own message is shown below.
 - **The provider did not answer.** A timeout or a network failure.
 - **NPMpro does not send requests to this address.** The endpoint is refused by the outbound check (see [Security](Security#dns-provider-apis)).
