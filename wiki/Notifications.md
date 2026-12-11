@@ -232,7 +232,7 @@ When a webhook is turned off by 410 or by repeated failure, NPMpro raises the ev
 
 ### Who can change webhooks
 
-The card is for administrators. Creating a webhook, editing it and rotating its secret need a signed-in session: an [API token](API-tokens-and-MCP) is refused, because a token could otherwise point a webhook at a server of its own and read the events and the secret. An administrator's token can list the webhooks, see their deliveries, send a test, redeliver and delete (delete needs the token's Allow delete switch). Restoring the Webhooks part of a backup needs a session too, see [Backup and restore](Backup-and-restore#good-to-know). See [Security](Security-Feature-notes#webhooks).
+The card is for administrators. Creating a webhook, editing it and rotating its secret need a signed-in session, and an [API token](API-tokens-and-MCP#session-only-settings-and-actions) is refused. An administrator's token can list the webhooks, see their deliveries, send a test, redeliver and delete (delete needs the token's Allow delete switch). Restoring the Webhooks part of a backup needs a session too, see [Backup and restore](Backup-and-restore#good-to-know). See [Security](Security-Feature-notes#webhooks).
 
 ## Account mails
 
@@ -264,4 +264,4 @@ Every mail has a plain text part and an HTML part with the same text. The HTML p
 
 ## Who can change it
 
-Saving the mail server settings needs a signed-in session. An [API token](API-tokens-and-MCP) is refused, because a token could otherwise send mail through a server you choose. The public URL and the default mail language also need a signed-in session, because the public URL is the address in password reset links. A token can still read both cards. The same goes for restoring the Notifications part of a backup, see [Backup and restore](Backup-and-restore#good-to-know). The password is sealed, never returned and only part of a backup made with secrets. See [Security](Security-Feature-notes#outbound-mail).
+Saving the mail server settings, the public URL and the default mail language needs a signed-in session: an [API token](API-tokens-and-MCP#session-only-settings-and-actions) is refused. A token can still read both cards. The same goes for restoring the Notifications part of a backup, see [Backup and restore](Backup-and-restore#good-to-know). The password is sealed, never returned and only part of a backup made with secrets. See [Security](Security-Feature-notes#outbound-mail).
