@@ -37,7 +37,7 @@ Saving the settings and the connection test need a signed-in session. An [API to
 
 ## Admin UI and CrowdSec
 
-The admin UI port (`NPM_PORT`, 81 by default) has three choices, listed in the table above. **Bans only**, the default, is the recommended one: bans still apply to the admin UI, and AppSec never blocks your own work in it.
+The admin UI port (`NPM_PORT`, 81 by default) has three choices, listed in the table above. **Bans only** (the default) is recommended: bans still apply to the admin UI, and AppSec never blocks your work there.
 
 - The ban check fails open. In live mode, when the LAPI does not answer, the bouncer lets the request through after up to **LAPI request timeout**. It then remembers "no decision" for that IP for **Cache answers for** seconds. Stream mode answers from the decisions it holds.
 - So **Bans only** keeps the admin UI reachable while CrowdSec is down.
