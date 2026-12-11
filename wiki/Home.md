@@ -6,28 +6,41 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 
 ## Getting started
 
-- [Quick setup](Quick-setup): from an empty server to a first host with a certificate
+- [Quick setup](Quick-setup): from nothing to a proxy host with HTTPS
 - [Installation](Installation): requirements, the compose file, the first start
 - [Installation on Unraid](Installation-on-Unraid): the Unraid template, its fields, bridge or br0, secrets from files, updates
-- [Configuration](Configuration): every setting and environment variable
 - [Usage](Usage): hosts, certificates, access lists, streams, settings, users
 - [Features](Features): what NPMpro offers, grouped by topic
+
+## Configuration
+
+- [Configuration](Configuration): every setting and environment variable
 
 ## Security and access
 
 - [Security](Security): hardening, ECH, geoblocking and notes on Cloudflare
-- [CrowdSec](CrowdSec): blocking attackers with CrowdSec and AppSec, step by step
 - [Authentication](Authentication): signing in to the web UI, two-factor authentication and OIDC
+- [API tokens and MCP](API-tokens-and-MCP): tokens for scripts and AI clients
 - [Forward authentication](Forward-Authentication): a login or bot check in front of your services with Anubis, Tinyauth, oauth2-proxy, VoidAuth, Authelia or authentik
 - [Privacy](Privacy): hints for your privacy policy and the connections the container makes
+
+## CrowdSec
+
+- [CrowdSec](CrowdSec): blocking attackers with CrowdSec and AppSec, step by step
 
 ## Hosts and traffic
 
 - [Host options](Host-options): notes on the options of hosts and streams
-- [DNS](DNS): DNS domains per credential, fetching them from the provider, the DNS challenge, dynamic DNS and the DNS resolver; [DNS providers](DNS-providers) shows what each provider supports
+- [Landing pages](Landing-pages): the pages visitors see on errors, maintenance and bans
 - [Load balancing](Load-balancing): several upstream servers behind one host
 - [PHP](PHP): serving PHP with an external or the built-in php-fpm
 - [Monitoring](Monitoring): traffic statistics, GeoIP, active CrowdSec bans and the GoAccess report
+- [Notifications](Notifications): mail alerts, account mails and webhooks
+
+## DNS
+
+- [DNS](DNS): DNS domains per credential, fetching them from the provider, the DNS challenge, dynamic DNS and the DNS resolver
+- [DNS providers](DNS-providers): shows what each provider supports
 
 ## Data and operations
 
