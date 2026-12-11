@@ -26,7 +26,7 @@ Administrators get a Monitoring page in the web UI with a Traffic tab (`/monitor
 - Credits: the GeoIP credit of the active provider is shown under the traffic map and in Settings, GeoIP; the footer credits both providers. With DB-IP Lite it reads "IP Geolocation by DB-IP" under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); with MaxMind GeoLite2 it reads "This product includes GeoLite Data created by MaxMind, available from https://www.maxmind.com."
 - Map data: the country shapes of the maps come from [world-atlas](https://github.com/topojson/world-atlas) (Natural Earth, public domain) and are drawn with [react-simple-maps](https://github.com/zcreativelabs/react-simple-maps) (MIT).
 - For alerts, decision management and CrowdSec metrics I recommend the companion project [CrowdSec Web UI](https://github.com/TheDuffman85/crowdsec-web-ui).
-- The TLS handshake log (`/data/nginx/logs/tls.log`, setting TLS handshake log under Settings, Logs & monitoring) is for CrowdSec. Neither the traffic statistics nor GoAccess read it, see [CrowdSec](CrowdSec#tls-handshake-log).
+- The TLS handshake log (`/data/nginx/logs/tls.log`, setting TLS handshake log under Settings, Logs & monitoring) is for CrowdSec. Neither the traffic statistics nor GoAccess read it, see [CrowdSec](CrowdSec-TLS-handshake-log#tls-handshake-log).
 - Environment variables win over the saved value and lock their field in the UI ("Set by environment"):
   - `TRAFFIC_STATS` (`true` or `false`); it is the only variable that sets traffic statistics (`LOGROTATE` and `GOA` do not)
   - `TRAFFIC_RETENTION_DAYS` (7 to 365, default 30; any other value stops the container from starting)

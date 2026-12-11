@@ -71,7 +71,7 @@ A value that does not apply to the chosen mode (for example the delay while the 
 
 A refused request gets status 429 (Too Many Requests) or 503 (Service Unavailable). On a proxy host with an upstream error page set (see [Landing pages per host](#landing-pages-per-host)), a 503 shows that page. Redirection and 404 hosts show nginx's own page for a 503.
 
-With dry run on, nothing is refused: requests over the limit are served and nginx writes the same error log line marked as a dry run. Use it to find a good rate before you enforce it. Dry run lines never trigger a CrowdSec ban, see [CrowdSec](CrowdSec#rate-limiting).
+With dry run on, nothing is refused: requests over the limit are served and nginx writes the same error log line marked as a dry run. Use it to find a good rate before you enforce it. Dry run lines never trigger a CrowdSec ban, see [CrowdSec](CrowdSec-Protection#rate-limiting).
 
 ### Exclusions and private addresses
 
@@ -132,7 +132,7 @@ A `limit_req` in the advanced config of a host or a location applies as well. Wh
 
 ### Names in the log
 
-Refused requests are written to the error log (`limiting requests, excess: ... by zone "npmpro_rl_proxy_5"`). The zone name is `npmpro_rl_<type>_<id>` with the host type (`proxy`, `redirection`, `dead`) and the host's id, and `npmpro_rl_<type>_<id>_loc_<n>` for a location with its own limit. A request that is only delayed is logged as `delaying request, excess: ...` (warning level), not as a refusal. See [Troubleshooting](Troubleshooting#visitors-get-429-too-many-requests). CrowdSec can ban clients that keep hitting a limit: [CrowdSec](CrowdSec#rate-limiting). The limit is checked before the CrowdSec bouncer, so a banned client that is over the limit gets the limit's 429 or 503 instead of the ban page; it is still refused.
+Refused requests are written to the error log (`limiting requests, excess: ... by zone "npmpro_rl_proxy_5"`). The zone name is `npmpro_rl_<type>_<id>` with the host type (`proxy`, `redirection`, `dead`) and the host's id, and `npmpro_rl_<type>_<id>_loc_<n>` for a location with its own limit. A request that is only delayed is logged as `delaying request, excess: ...` (warning level), not as a refusal. See [Troubleshooting](Troubleshooting#visitors-get-429-too-many-requests). CrowdSec can ban clients that keep hitting a limit: [CrowdSec](CrowdSec-Protection#rate-limiting). The limit is checked before the CrowdSec bouncer, so a banned client that is over the limit gets the limit's 429 or 503 instead of the ban page; it is still refused.
 
 ### In the host window
 
@@ -148,7 +148,7 @@ On the **Advanced** tab of a proxy host, a redirection host or a 404 host, the *
 - **Exclusions**: one IP address or CIDR range per line, at most 100. These clients are never limited.
 - **Also limit private addresses**: private and local addresses are never limited unless this is on.
 
-The card also shows notes. Behind another proxy, set Trusted proxy IPs (Settings, Network) first. When **Write log files** is off, an administrator also sees a note that the limit lines go only to the container log. When the CrowdSec bouncer is on, an administrator sees that CrowdSec can ban clients that keep hitting the limit, with a link to [CrowdSec, Rate limiting](CrowdSec#rate-limiting).
+The card also shows notes. Behind another proxy, set Trusted proxy IPs (Settings, Network) first. When **Write log files** is off, an administrator also sees a note that the limit lines go only to the container log. When the CrowdSec bouncer is on, an administrator sees that CrowdSec can ban clients that keep hitting the limit, with a link to [CrowdSec, Rate limiting](CrowdSec-Protection#rate-limiting).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/rate-limit-card-dark.png">
@@ -172,6 +172,6 @@ A stream has its own connection limit, not the request limit above. Set it in th
 
 The stream sees the address of the client that connects to it, never `X-Forwarded-For`. Behind a TCP proxy or load balancer all clients share one address and one limit. There is no exclusion list for streams, so every client is counted.
 
-A refused connection is written to the error log as `limiting connections by zone "npmpro_rl_stream_<id>"`, and in dry run as `limiting connections, dry run, by zone "npmpro_rl_stream_<id>"`, with the stream's id in the zone name. No CrowdSec scenario reads the stream's lines, so a client over the limit is not banned. See [CrowdSec](CrowdSec#rate-limiting).
+A refused connection is written to the error log as `limiting connections by zone "npmpro_rl_stream_<id>"`, and in dry run as `limiting connections, dry run, by zone "npmpro_rl_stream_<id>"`, with the stream's id in the zone name. No CrowdSec scenario reads the stream's lines, so a client over the limit is not banned. See [CrowdSec](CrowdSec-Protection#rate-limiting).
 
 Each limited stream uses 1 MB of shared memory, which holds about 16,000 client addresses. The stream list shows a badge such as **20 conn** for a limited stream, with **dry run** when the dry run is on.

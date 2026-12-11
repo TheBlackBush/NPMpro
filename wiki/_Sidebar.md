@@ -33,6 +33,13 @@
 <summary><b>CrowdSec</b></summary>
 
 - [CrowdSec](CrowdSec)
+  - [Install](CrowdSec-Install)
+  - [Settings](CrowdSec-Settings)
+  - [Log format](CrowdSec-Log-format)
+  - [TLS handshake log](CrowdSec-TLS-handshake-log)
+  - [AppSec, bots, rate limits](CrowdSec-Protection)
+  - [Troubleshooting](CrowdSec-Troubleshooting)
+  - [Locked out of the admin UI](CrowdSec-Troubleshooting#locked-out-of-the-admin-ui)
 
 </details>
 

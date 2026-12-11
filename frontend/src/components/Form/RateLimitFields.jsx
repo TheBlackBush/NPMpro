@@ -33,7 +33,7 @@ import { SettingLine, SettingLineNote } from "./SettingLine";
 import { SwitchField, SwitchInput } from "./SwitchField";
 import { useOpenOnRefusedSave } from "./useOpenOnRefusedSave";
 
-const CROWDSEC_LINK = "https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec#rate-limiting";
+const CROWDSEC_LINK = "https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Protection#rate-limiting";
 const MODE = "npmproRateLimitMode";
 const RATE = "npmproRateLimitRate";
 const UNIT = "npmproRateLimitUnit";

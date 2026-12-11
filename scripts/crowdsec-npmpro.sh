@@ -88,7 +88,7 @@ check_container() {
 	command -v cscli >/dev/null 2>&1 || fail "cscli was not found: run this script inside the CrowdSec container (docker exec -i crowdsec sh)"
 	[ -f "$CONF/config.yaml" ] || fail "$CONF/config.yaml was not found: set CROWDSEC_CONFIG_DIR to the CrowdSec config folder"
 	if [ -r /proc/self/mountinfo ] && ! config_mounted; then
-		warn "$CONF is not a mounted folder: the items are lost when the container is recreated. Mount it from the host (see the NPMpro wiki, CrowdSec) and run this script again."
+		warn "$CONF is not a mounted folder: the items are lost when the container is recreated. Mount it from the host (step 1 of the NPMpro wiki page CrowdSec-Install) and run this script again."
 	fi
 }
 
@@ -164,7 +164,7 @@ switch_acquisition() {
 		if grep -Eq "$NEW_TYPE" "$file"; then found="yes"; fi
 	done
 	if [ -z "$found" ]; then
-		warn "no acquisition file with type: npmpro was found. Check the type line of your acquisition file (step 4 of the NPMpro wiki page CrowdSec), it must read type: npmpro."
+		warn "no acquisition file with type: npmpro was found. Check the type line of your acquisition file (step 4 of the NPMpro wiki page CrowdSec-Install), it must read type: npmpro."
 	fi
 }
 
