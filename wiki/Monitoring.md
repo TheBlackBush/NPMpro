@@ -104,7 +104,7 @@ A stream that is opened while its source is off stays open and sends `state off`
 
 An unknown or repeated parameter, or one that does not fit the source, is answered with 400 before the stream starts. The `Last-Event-ID` header is how a browser resumes (see below).
 
-### Events
+### Event format
 
 Each event carries one JSON object as its data. A comment `: hb` follows every 15 seconds so that proxies keep the connection open.
 
