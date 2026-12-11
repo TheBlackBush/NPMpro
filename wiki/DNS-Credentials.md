@@ -12,7 +12,7 @@ In the DNS credential window, **Load domains** (beside the Domains label) asks t
 - One save adds at most 100 domains the credential does not have yet. Save, then add the rest.
 - A failed list is a note under the field. It never blocks typing or Save, and a fetch never removes a domain.
 
-Which providers list their zones, and which right the token needs, is in the Fetch domains column of [DNS providers](DNS-providers). Zones the credential cannot change are left out: secondary zones (Linode, IONOS) and Porkbun domains with API access turned off or not hosted at Porkbun.
+Which providers list their zones is in the Fetch domains column of [DNS providers](DNS-providers), and which right the token needs in its What the token needs column. Zones the credential cannot change are left out: secondary zones (Linode, IONOS) and Porkbun domains with API access turned off or not hosted at Porkbun.
 
 ## Test a credential
 
