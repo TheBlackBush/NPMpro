@@ -70,7 +70,7 @@ mkdir -p /mnt/user/appdata/npmpro-secrets
 
 Then, in the advanced fields, set Secrets folder to `/mnt/user/appdata/npmpro-secrets` and `INITIAL_ADMIN_PASSWORD_FILE` to `/run/secrets/initial_admin_password`, and leave `INITIAL_ADMIN_PASSWORD` empty (set the value or its `_FILE` form, never both). Keep the folder outside the Appdata folder; the files must be readable by root (created in the Unraid terminal they are owned by root with mode 600). The rules are in [Secrets from files](Configuration-Secrets-from-files#secrets-from-files).
 
-The key that seals the stored secrets is in `/mnt/user/appdata/npmpro/npmpro/secret.key` by default, so a copy of the Appdata folder holds it. To keep it out, set `SECRET_KEY_FILE` the same way. On a new install, before the first start, write a new key with `openssl rand -base64 32`. On an existing install write the current key instead (`base64 -w0 /mnt/user/appdata/npmpro/npmpro/secret.key`): a new key stops the start. Details: [Instance key](Instance-key#secret_key). Checking or rotating the key is in [Instance key](Instance-key#the-instance-key).
+The key that seals the stored secrets is in `/mnt/user/appdata/npmpro/npmpro/secret.key` by default, so a copy of the Appdata folder holds it. To keep it out, set `SECRET_KEY_FILE` the same way. On a new install, before the first start, write a new key with `openssl rand -base64 32`. On an existing install write the current key instead (`base64 -w0 /mnt/user/appdata/npmpro/npmpro/secret.key`): a new key stops the start. Details, and how to check or rotate the key: [Instance key](Instance-key).
 
 ## Other variables
 
