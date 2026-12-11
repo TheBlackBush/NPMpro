@@ -47,12 +47,14 @@ On Unraid: [Installation on Unraid](https://github.com/TheBlackBush/NPMpro/wiki/
 
 1. Install Docker and Docker Compose ([Docker](https://docs.docker.com/engine/install), [Compose](https://docs.docker.com/compose/install/linux)).
 2. Download the [compose.yaml](https://raw.githubusercontent.com/TheBlackBush/NPMpro/refs/heads/develop/compose.yaml) and set `TZ` to your time zone.
-3. Set `COOKIE_SECRET` to a random value (`openssl rand -hex 32`) and keep it, otherwise every restart signs all users out ([why and how](https://github.com/TheBlackBush/NPMpro/wiki/Configuration#cookie_secret)).
-4. Start it:
+   <!-- remove at 1.0.0 -->
+   Until the first release, change `image:` to `ghcr.io/theblackbush/npmpro:develop`.
+3. Start it:
 ```bash
 docker compose up -d
 ```
-5. Open `https://<server-ip>:81` (your browser warns about the placeholder certificate) and create your admin account.
+4. Open `https://<server-ip>:81` (your browser warns about the placeholder certificate) and create your admin account.
+5. Add a proxy host and request a Let's Encrypt certificate: [Quick setup](https://github.com/TheBlackBush/NPMpro/wiki/Quick-setup).
 
 Expose 80/tcp, 443/tcp and 443/udp (HTTP/3) for your hosts. Requirements, the first steps and reverse proxying the web UI itself: [Installation](https://github.com/TheBlackBush/NPMpro/wiki/Installation).
 

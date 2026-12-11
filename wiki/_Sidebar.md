@@ -1,6 +1,7 @@
 **[Home](Home)**
 
 **Getting started**
+- [Quick setup](Quick-setup)
 - [Installation](Installation)
 - [Installation on Unraid](Installation-on-Unraid)
 - [Configuration](Configuration)
