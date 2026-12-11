@@ -8,7 +8,7 @@ For anyone who wants NPMpro to create and keep up the DNS record of a host's nam
 2. Tick the **Create record** box of a name.
 3. Press **Save**.
 
-The record is an A record with the public IPv4 address of this instance. It is a record of [Dynamic DNS](DNS-Dynamic-DNS#dynamic-dns), so the updater keeps it current when your address changes. It worked when the name shows **Kept updated**.
+The record is an A record with the public IPv4 address of this instance. It is a record of [Dynamic DNS](DNS-Dynamic-DNS#records), so the updater keeps it current when your address changes. It worked when the name shows **Kept updated**.
 
 The tab has one row per name, with its state and, under it, the addresses and how the name was found. **Check again** reads every name again. Each row's menu holds the actions its record allows (Adopt and update, Leave alone, Delete at the provider again, and in the proxy host window Keep updated). Names the host no longer has are listed under the table. API clients send `mode` (`own_record`, `adopt` or `wildcard`) in an entry of `npmpro_dns_records`; see the API docs at `/api/docs`.
 
