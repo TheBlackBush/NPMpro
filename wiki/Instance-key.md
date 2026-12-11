@@ -63,7 +63,8 @@ At every start NPMpro checks that the key opens the saved secrets, using the che
 - the key cannot open the saved secrets, or the password in `database.json`
 - the key file is missing while saved secrets exist, or while a check file shows a key was in use
 - `SECRET_KEY` still holds the old key after a rotation
-- a rotation stopped halfway: it is finished or undone at the next start, and the log says which
+
+A rotation that stopped halfway is finished or undone at the next start, and the log says which.
 
 A new install creates the key file (unless `SECRET_KEY` is set) and the check file. While the start is refused the container stays up, so `docker exec` works. The log message names the cause and the way out is in [Troubleshooting](Troubleshooting#the-instance-key-is-refused).
 
