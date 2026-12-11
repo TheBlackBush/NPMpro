@@ -53,8 +53,8 @@ A set variable always locks its field (see [Configuration](Configuration#three-r
 | nginx | How long nginx keeps an answer: seconds, or parts with units such as `30s`, `5m` or `1h30m` (never `ms`, not a bare `0`). Empty (the default): the record's TTL; `0s` or another zero such as `0m` means the same as empty | `NGINX_RESOLVER_VALID` | on save, with an nginx reload |
 | Dynamic DNS | Check every (default `5m`): a time from `1m` to `24h` such as `5m` or `1h30m` | `DDNS_PERIOD` | immediately |
 | Dynamic DNS | Least time between two writes of one record (default `5m`): a time from `1m` to `24h` | `DDNS_COOLDOWN` | immediately |
-| Dynamic DNS | Services that tell the public IPv4 address, space separated, `https://` only (`https://` only, 2 to 10: a new address needs a second service to confirm it) | `DDNS_IPV4_SERVICES` | immediately |
-| Dynamic DNS | Services that tell the public IPv6 address, same format | `DDNS_IPV6_SERVICES` | immediately |
+| Dynamic DNS | Services that tell the public IPv4 address, space separated, `https://` only, 2 to 10 (a new address needs a second service to confirm it). Default `https://api.ipify.org https://ipv4.icanhazip.com https://v4.ident.me` | `DDNS_IPV4_SERVICES` | immediately |
+| Dynamic DNS | Services that tell the public IPv6 address, same format. Default `https://api6.ipify.org https://ipv6.icanhazip.com https://v6.ident.me` | `DDNS_IPV6_SERVICES` | immediately |
 | Dynamic DNS | DNS servers for the check of a record's name, space separated (IPv4 or [IPv6], optional :port, at most 8). Empty (the default): the container's resolver. Use it when your network answers your own names with a LAN address | `DDNS_RESOLVER` | immediately |
 | Notifications | Mail server host | `SMTP_HOST` | on save |
 | Notifications | Port (1 to 65535, default `587`) | `SMTP_PORT` | on save |
