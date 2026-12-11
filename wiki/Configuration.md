@@ -114,6 +114,10 @@ Some settings can be set in the web UI and by an environment variable in `compos
 
 The `INITIAL_*` variables (the first admin) are used on the first start only. Changing them later changes nothing.
 
+## DNS resolver
+
+The resolver is the DNS server nginx uses for upstream names, such as a proxy host's forward host. Set it in Settings, nginx, DNS resolver, or with `NGINX_RESOLVER`, `NGINX_RESOLVER_HOSTS`, `NGINX_RESOLVER_IPV6` and `NGINX_RESOLVER_VALID`. Empty servers mean the container's own resolvers. Addresses you set replace them, so a name only they know (another container on a Docker network, 127.0.0.11) is no longer found unless one of your servers answers it. A save warns about an address that does not answer and still saves. A custom `http.conf` or `stream.conf` must not add a `resolver` line.
+
 ## SECRET_KEY
 
 `SECRET_KEY` is the instance key: the key that seals the stored secrets (DNS credential values, the mail password, the OIDC client secret, webhook URLs and signing secrets, two-factor secrets and others, the full list is in [Security](Security#the-instance-key)) and the password in `database.json`. It is a startup variable without a field in the web UI. Without it the key is a file in the data folder (see `NPMPRO_SECRET_KEY_FILE` below). Set it to keep the key out of `/data`, so that a copy of the data folder does not hold the key that opens its secrets.
