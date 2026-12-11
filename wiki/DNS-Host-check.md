@@ -28,7 +28,7 @@ The reasons of **Unknown** are: the DNS lookup failed, timed out or got no answe
 
 ## Cloudflare and other providers
 
-A proxied Cloudflare record resolves to Cloudflare, not to your address, so DNS alone says **Points elsewhere**. When the name is under a domain of one DNS credential that you can see, NPMpro reads the record at the provider (see [Dynamic DNS](DNS-Dynamic-DNS#dynamic-dns) for the providers that can read records):
+A proxied Cloudflare record resolves to Cloudflare, not to your address, so DNS alone says **Points elsewhere**. When the name is under a domain of one DNS credential that you can see, NPMpro reads the record at the provider (the Test column of [DNS providers](DNS-providers) shows which providers can read records):
 
 - A proxied Cloudflare record then shows **Reaches this instance** with **Proxied** beside it, and the line says **via record**.
 - A name with no record of its own follows an alias (CNAME) one level (**via alias**). On Cloudflare and DigitalOcean the wildcard record of the parent name counts (**via wildcard**).
