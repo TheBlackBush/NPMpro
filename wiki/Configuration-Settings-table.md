@@ -3,7 +3,7 @@
 
 For administrators who look up the variable of a setting and when a change applies. Part of [Configuration](Configuration).
 
-A set variable always locks its field (see [Configuration](Configuration#three-rules)). A value outside the list or range that a row names stops the container from starting, except for the `DDNS_*` variables. The Applies column says when a saved setting takes effect:
+A set variable always locks its field (see [Configuration](Configuration#three-rules)). A value outside the list or range that a row names keeps NPMpro from starting (the log names the variable), except for the `DDNS_*` variables and `GEOIP_PROVIDER`, which are ignored with a warning. The Applies column says when a saved setting takes effect:
 
 - **immediately**, or **on save**: right after you save.
 - **on save, with an nginx reload**: nginx tests the new files with `nginx -t` first. If the test fails, nothing is saved, the previous files are kept and the nginx message is shown.

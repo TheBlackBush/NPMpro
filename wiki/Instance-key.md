@@ -79,6 +79,6 @@ A new install creates the key file (unless `SECRET_KEY` is set) and the check fi
 openssl rand -base64 32 | tee new-key.txt | docker exec -i npmpro secret-key.js rotate
 ```
 
-Instance backups made with the old key no longer restore on this instance after this rotation. `rotate` names them first and asks you to run it again with `--yes`. Passphrase backups and backups without secrets are not affected.
+With `SECRET_KEY`, instance backups made with the old key no longer restore on this instance after the rotation. `rotate` names them first and asks you to run it again with `--yes`. Passphrase backups and backups without secrets are not affected.
 
 When the process stops halfway (a crash, a power cut), nothing is lost: before the database change the old state stays, after it the next start finishes the rotation. If a rotation went wrong in another way, the JSON backup and the retired key put the old state back, see [Troubleshooting](Troubleshooting#putting-the-old-state-back-after-a-rotation).
