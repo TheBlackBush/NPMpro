@@ -16,9 +16,9 @@ The instance key seals the secrets NPMpro stores:
 
 Someone with a copy of the database and the key can read them. Someone with the database alone cannot.
 
-By default the key is the file `/data/npmpro/secret.key` (mode 600), so a copy of `/data` holds both. To keep them apart, set [`SECRET_KEY`](#secret_key) and delete the key file: the key is then only in your compose secrets. Delete `/data/npmpro/retired-keys/` too when you do not need those keys for old backups, because a rotation with a key file leaves the old keys there.
+By default the key is the file `/data/npmpro/secret.key` (mode 600), so a copy of `/data` holds both. To keep them apart, set [`SECRET_KEY`](#secret_key) and delete the key file: the key is then only in `compose.yaml` or your Compose secret. Delete `/data/npmpro/retired-keys/` too when you do not need those keys for old backups, because a rotation with a key file leaves the old keys there.
 
-Keep the key with your backups of the data: without it the sealed values cannot be read, see [Database](Database). NPMpro never replaces a lost key by a new one without you knowing, see [The start check](#the-start-check).
+Keep a copy of the key in a safe place of its own: without it a backup of the data cannot open its sealed values. NPMpro never replaces a lost key by a new one without you knowing, see [The start check](#the-start-check).
 
 The command `secret-key.js` runs inside the container, also while the start is refused:
 
