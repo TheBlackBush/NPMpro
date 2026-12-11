@@ -1,8 +1,6 @@
 # CrowdSec: Install
 
-For administrators who run NPMpro with Docker Compose and want CrowdSec to ban attackers. After the seven steps and the checks, banned IPs get a ban page.
-
-Part of [CrowdSec](CrowdSec).
+For administrators who run NPMpro with Docker Compose and want CrowdSec to ban attackers. After the seven steps and the checks, banned IPs get a ban page. Part of [CrowdSec](CrowdSec).
 
 ## 1. Add the CrowdSec container
 
