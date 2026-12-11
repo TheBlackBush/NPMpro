@@ -73,7 +73,7 @@ Putting the Cloudflare proxy or a Cloudflare tunnel in front of NPMpro (`users <
 ### If you keep the proxy
 
 1. In Cloudflare, open your domain, SSL/TLS, SSL/TLS encryption, Current encryption mode, Configure, and choose **Full (strict)**.
-2. Turn on Trust Cloudflare. Cloudflare's `X-Forwarded-Proto` then counts: with Flexible SSL the visitor's https reaches the upstream as https and Force HTTPS stops looping, but the link from Cloudflare to NPMpro is still plain http. Prefer Full (strict).
+2. Turn on Trust Cloudflare. Cloudflare's `X-Forwarded-Proto` then counts: with Flexible SSL the visitor's https reaches the upstream as https and Force HTTPS stops looping, but the link from Cloudflare to NPMpro is still plain http. Prefer Full (strict). With a tunnel, add the address of `cloudflared` to Trusted proxy IPs instead: its connections do not come from Cloudflare's ranges.
 3. If your local DNS server answers your domains directly with the address of NPMpro (split DNS, DNS rewrites), make it override or block (empty answer) their HTTPS records (type 65) too. Otherwise browsers may use the ECH config of Cloudflare (public name `cloudflare-ech.com`), and the connection to NPMpro fails because NPMpro does not have Cloudflare's ECH keys.
 
 ### Why it is discouraged
