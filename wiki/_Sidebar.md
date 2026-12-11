@@ -1,41 +1,79 @@
 **[Home](Home)**
 
-**Getting started**
+<details open>
+<summary><b>Getting started</b></summary>
+
 - [Quick setup](Quick-setup)
 - [Installation](Installation)
 - [Installation on Unraid](Installation-on-Unraid)
-- [Configuration](Configuration)
 - [Usage](Usage)
 - [Features](Features)
 
-**Security and access**
+</details>
+
+<details>
+<summary><b>Configuration</b></summary>
+
+- [Configuration](Configuration)
+
+</details>
+
+<details>
+<summary><b>Security and access</b></summary>
+
 - [Security](Security)
-- [CrowdSec](CrowdSec)
 - [Authentication](Authentication)
 - [API tokens and MCP](API-tokens-and-MCP)
 - [Forward authentication](Forward-Authentication)
 - [Privacy](Privacy)
 
-**Hosts and traffic**
+</details>
+
+<details>
+<summary><b>CrowdSec</b></summary>
+
+- [CrowdSec](CrowdSec)
+
+</details>
+
+<details>
+<summary><b>Hosts and traffic</b></summary>
+
 - [Host options](Host-options)
 - [Landing pages](Landing-pages)
-- [DNS](DNS)
-- [DNS providers](DNS-providers)
 - [Load balancing](Load-balancing)
 - [PHP](PHP)
 - [Monitoring](Monitoring)
 - [Notifications](Notifications)
 
-**Data and operations**
+</details>
+
+<details>
+<summary><b>DNS</b></summary>
+
+- [DNS](DNS)
+- [DNS providers](DNS-providers)
+
+</details>
+
+<details>
+<summary><b>Data and operations</b></summary>
+
 - [Backup and restore](Backup-and-restore)
 - [Database](Database)
 - [Troubleshooting](Troubleshooting)
 
-**Upgrading and migrating**
+</details>
+
+<details>
+<summary><b>Upgrading and migrating</b></summary>
+
 - [Upgrade notes](Upgrade-notes)
 - [Compatibility](Compatibility)
 - [Upgrading from NPMplus](Upgrading-from-NPMplus)
 - [Migrating from Nginx Proxy Manager](Migrating-from-Nginx-Proxy-Manager)
+
+</details>
 
 **Project**
 - [README](https://github.com/TheBlackBush/NPMpro#readme)
