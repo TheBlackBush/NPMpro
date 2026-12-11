@@ -125,6 +125,8 @@ Open **Settings, CrowdSec** in NPMpro:
 
 Saving checks the connection first: a wrong key or an unreachable LAPI or AppSec stops the save with the reason, and **Save anyway** saves all the same (for example while CrowdSec is not running yet). The settings apply at once with an nginx reload; NPMpro does not restart. The docker logs show `[Crowdsec] Initialisation done` after each save.
 
+**Save anyway** is refused when it would lock you out: AppSec fails, **When AppSec cannot be reached** is **Deny the request** and the admin UI is on **Checked like every host**. Fix the API key or the AppSec URL, set the failure action to **Let the request through**, or choose **Bans only** or **Left out** for **Admin UI and CrowdSec**. The last choice protects only the admin UI: your hosts stay blocked while AppSec fails with deny, so fix AppSec or the failure action as well.
+
 ## Check that it works
 
 1. **The log is read:**
