@@ -28,7 +28,7 @@ Part of [CrowdSec](CrowdSec).
       - "/opt/npmpro/nginx/logs:/opt/npmpro/nginx/logs:ro"
 ```
 
-- `COLLECTIONS=TheBlackBush/npmpro` installs the NPMpro collection from the CrowdSec hub. It brings everything the default setup needs, so nothing else goes into the variable: the parser for the NPMpro logs (`TheBlackBush/npmpro-logs`, which reads the classic and the JSON format), the NPMpro scenarios (see [JSON log format and the NPMpro parser](CrowdSec#json-log-format-and-the-npmpro-parser)), the alert context with the request id, the generic HTTP scenarios, `crowdsecurity/nginx-req-limit-exceeded` and the AppSec collections (virtual patching, generic rules, WordPress). The log type of the acquisition (step 4) is `npmpro`; the bouncer name keeps its original spelling, because it is a name on the CrowdSec hub.
+- `COLLECTIONS=TheBlackBush/npmpro` installs the NPMpro collection from the CrowdSec hub. It brings everything the default setup needs, so nothing else goes into the variable: the parser for the NPMpro logs (`TheBlackBush/npmpro-logs`, which reads the classic and the JSON format), the NPMpro scenarios (see [JSON log format and the NPMpro parser](CrowdSec-Log-format#json-log-format-and-the-npmpro-parser)), the alert context with the request id, the generic HTTP scenarios, `crowdsecurity/nginx-req-limit-exceeded` and the AppSec collections (virtual patching, generic rules, WordPress). The log type of the acquisition (step 4) is `npmpro`; the bouncer name keeps its original spelling, because it is a name on the CrowdSec hub.
 - The last volume gives CrowdSec read-only access to the NPMpro logs, at the same path as on the host.
 - The ports are only published on `127.0.0.1`, so the LAPI and AppSec are not reachable from your network.
 
@@ -90,7 +90,7 @@ labels:
 ```
 
 - The first part reads the NPMpro logs. `type: npmpro` selects the parser of the collection, which reads the classic and the JSON log format. From the error log it reads only the rate-limit lines, and from `tls.log` only the handshake lines.
-- `tls.log` is created the first time the [TLS handshake log](CrowdSec#tls-handshake-log) is turned on. CrowdSec does not wait for a listed file that is missing when it starts: it logs `No matching files for pattern` and does not read the file when it appears later. Restart CrowdSec once after turning the setting on for the first time. Without the TLS handshake log, leave the line out or ignore the message.
+- `tls.log` is created the first time the [TLS handshake log](CrowdSec-TLS-handshake-log#tls-handshake-log) is turned on. CrowdSec does not wait for a listed file that is missing when it starts: it logs `No matching files for pattern` and does not read the file when it appears later. Restart CrowdSec once after turning the setting on for the first time. Without the TLS handshake log, leave the line out or ignore the message.
 - The second part (after `---`) starts the AppSec listener on port 7422 inside the CrowdSec container. `0.0.0.0` is correct here: it is the address inside the container, and step 1 publishes the port on `127.0.0.1` of the host only.
 - If you do not want AppSec, leave out everything from `---` on, and leave the AppSec URL empty in step 7.
 - **An existing setup with `ZoeyVid/npmplus` and `type: npmplus`** keeps working for the classic log format: it reads `access.log` only, and cannot read the JSON format. To switch to the NPMpro collection: put `TheBlackBush/npmpro` in `COLLECTIONS` in place of `ZoeyVid/npmplus` (or run `docker exec crowdsec cscli collections install TheBlackBush/npmpro`), change `type: npmplus` to `type: npmpro` in the acquisition file (and add the other log files if you want them), then restart CrowdSec (`docker restart crowdsec`). A leftover `ZoeyVid/npmplus` does no harm: its parser reads only `type: npmplus`.
@@ -104,7 +104,7 @@ docker logs crowdsec
 
 The log should show that the files of the first part (for example `/opt/npmpro/nginx/logs/access.log`) are read and that the AppSec component listens on `0.0.0.0:7422`. Errors in the acquisition file are shown here too.
 
-Once CrowdSec reads the log with the NPMpro collection and `type: npmpro`, you can switch **Settings, Logs & monitoring, Log format** to **JSON** (see [JSON log format and the NPMpro parser](CrowdSec#json-log-format-and-the-npmpro-parser)). Restart the NPMpro container once afterwards, so GoAccess reads the new format. The live log and the traffic statistics read both formats. Keep **Classic** while CrowdSec still uses `ZoeyVid/npmplus`.
+Once CrowdSec reads the log with the NPMpro collection and `type: npmpro`, you can switch **Settings, Logs & monitoring, Log format** to **JSON** (see [JSON log format and the NPMpro parser](CrowdSec-Log-format#json-log-format-and-the-npmpro-parser)). Restart the NPMpro container once afterwards, so GoAccess reads the new format. The live log and the traffic statistics read both formats. Keep **Classic** while CrowdSec still uses `ZoeyVid/npmplus`.
 
 ### 6. Create the bouncer key
 

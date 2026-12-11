@@ -81,7 +81,7 @@ labels:
 
 The error log needs the NPMpro parser (`type: npmpro`, see step 4); the old `ZoeyVid/npmplus` parser with `type: npmplus` also reads it, but counts failed basic auth twice (see below).
 
-Then restart CrowdSec. nginx writes the client IP itself, so bans cannot be forged. The request line however is written as the client sent it: a crafted one can put any value into `target_fqdn`, so do not build whitelists on the domain of an error log alert. With the error log added, failed basic auth attempts show up in both logs, so `crowdsecurity/http-generic-bf` counts each of them twice and bans after roughly half as many failed attempts (3 instead of 6 in quick succession). With the NPMpro parser ([JSON log format and the NPMpro parser](CrowdSec#json-log-format-and-the-npmpro-parser)) the double counting is gone.
+Then restart CrowdSec. nginx writes the client IP itself, so bans cannot be forged. The request line however is written as the client sent it: a crafted one can put any value into `target_fqdn`, so do not build whitelists on the domain of an error log alert. With the error log added, failed basic auth attempts show up in both logs, so `crowdsecurity/http-generic-bf` counts each of them twice and bans after roughly half as many failed attempts (3 instead of 6 in quick succession). With the NPMpro parser ([JSON log format and the NPMpro parser](CrowdSec-Log-format#json-log-format-and-the-npmpro-parser)) the double counting is gone.
 
 Lines of a host in dry run and lines of requests that were only delayed never match the scenario, so only enforced refusals count.
 

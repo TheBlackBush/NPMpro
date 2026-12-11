@@ -41,7 +41,7 @@ NPMpro decides which forwarding and identity headers an upstream (proxy, gRPC, P
 
 ## Bot detection and rate limiting
 
-Bot detection is described on the CrowdSec page: [Bot detection](CrowdSec#bot-detection-optional). A host can also limit requests per client IP itself, see [Rate limiting per host](Host-options#rate-limiting); CrowdSec can ban clients that keep hitting a limit: [Rate limiting](CrowdSec#rate-limiting).
+Bot detection is described on the CrowdSec page: [Bot detection](CrowdSec-Protection#bot-detection-optional). A host can also limit requests per client IP itself, see [Rate limiting per host](Host-options#rate-limiting); CrowdSec can ban clients that keep hitting a limit: [Rate limiting](CrowdSec-Protection#rate-limiting).
 
 Behind another proxy, load balancer or tunnel, set Trusted proxy IPs (Settings, Network) before you turn a rate limit on. Without it every visitor has the proxy's address and one limit hits all of them. The same holds for country rules, see [Private and local addresses](#private-and-local-addresses).
 

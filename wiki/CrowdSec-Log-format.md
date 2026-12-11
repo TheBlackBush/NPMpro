@@ -76,9 +76,9 @@ labels:
   type: npmpro
 ```
 
-`tls.log` is created the first time the [TLS handshake log](CrowdSec#tls-handshake-log) is turned on. It stays on disk when the setting goes off: the daily rotation moves its old lines to the rotated files and deletes them after the number of rotations (Settings, Logs & monitoring), and the empty file is kept. CrowdSec does not wait for a listed file that is missing when it starts: it logs `No matching files for pattern` and does not read the file when it appears later. Restart CrowdSec once after turning the setting on for the first time.
+`tls.log` is created the first time the [TLS handshake log](CrowdSec-TLS-handshake-log#tls-handshake-log) is turned on. It stays on disk when the setting goes off: the daily rotation moves its old lines to the rotated files and deletes them after the number of rotations (Settings, Logs & monitoring), and the empty file is kept. CrowdSec does not wait for a listed file that is missing when it starts: it logs `No matching files for pattern` and does not read the file when it appears later. Restart CrowdSec once after turning the setting on for the first time.
 
-The NPMpro parser reads the old and the new classic lines, JSON lines, and a file that switches from one format to the other. From the error log it reads only the rate-limit lines (`limiting requests, excess`), so `error.log` can be read without counting a failed basic auth twice: it counts once, from the 401 in the access log. From `tls.log` (the [TLS handshake log](CrowdSec#tls-handshake-log)) it reads only the handshake lines. The other error log lines show as "unparsed" in `cscli metrics`, which is expected.
+The NPMpro parser reads the old and the new classic lines, JSON lines, and a file that switches from one format to the other. From the error log it reads only the rate-limit lines (`limiting requests, excess`), so `error.log` can be read without counting a failed basic auth twice: it counts once, from the 401 in the access log. From `tls.log` (the [TLS handshake log](CrowdSec-TLS-handshake-log#tls-handshake-log)) it reads only the handshake lines. The other error log lines show as "unparsed" in `cscli metrics`, which is expected.
 
 The NPMpro collection also brings four scenarios:
 
@@ -86,8 +86,8 @@ The NPMpro collection also brings four scenarios:
 |---|---|
 | `TheBlackBush/npmpro-bad-requests` | A client whose requests get repeated 400 answers, or 444 from the default site: more than 10 in quick succession from one IP (the count drops by one every 10 seconds). |
 | `TheBlackBush/npmpro-login-bf` | Failed sign-ins to the NPMpro admin UI on port 81 (401, 403 or 429 answers to the login): more than 5 from one IP (the count drops by one every 2 minutes). |
-| `TheBlackBush/npmpro-tls-probe` | A client that fails the TLS handshake of the default site or the admin UI on purpose (rejected, old TLS version, no shared cipher, not TLS): more than 10 from one IP, HTTP/3 counted apart (the count drops by one every 30 seconds). Needs the [TLS handshake log](CrowdSec#tls-handshake-log). |
-| `TheBlackBush/npmpro-stream-tls-probe` | A client whose connections to a TLS stream keep failing before the handshake ends (status 500): more than 15 to one stream (the count drops by one every 5 seconds), see [TLS streams](CrowdSec#tls-streams). |
+| `TheBlackBush/npmpro-tls-probe` | A client that fails the TLS handshake of the default site or the admin UI on purpose (rejected, old TLS version, no shared cipher, not TLS): more than 10 from one IP, HTTP/3 counted apart (the count drops by one every 30 seconds). Needs the [TLS handshake log](CrowdSec-TLS-handshake-log#tls-handshake-log). |
+| `TheBlackBush/npmpro-stream-tls-probe` | A client whose connections to a TLS stream keep failing before the handshake ends (status 500): more than 15 to one stream (the count drops by one every 5 seconds), see [TLS streams](CrowdSec-TLS-handshake-log#tls-streams). |
 
 There is no scenario for a flood of connections to a stream: limit those with connection limits (nginx `limit_conn` for streams) or a firewall (see [Firewall bouncer](CrowdSec#firewall-bouncer)). A stream has its own connection limit on its Advanced tab (see [Streams](Host-options#streams)); its error log lines (`limiting connections by zone "npmpro_rl_stream_<id>"`) feed no scenario either.
 
