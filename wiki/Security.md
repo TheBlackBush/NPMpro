@@ -1,6 +1,6 @@
 # Security
 
-What NPMpro protects by itself, what you can turn on, and how to check that an image is the one the project built. Start with the hardening table, then follow the page that fits your task.
+What NPMpro protects by itself, what you can turn on, and how to check that an image is the one the project built. Start with the table of pages below, then the hardening table.
 
 | I want to... | Page |
 |---|---|

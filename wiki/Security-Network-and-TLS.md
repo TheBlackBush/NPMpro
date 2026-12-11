@@ -54,8 +54,8 @@ Good to know:
 An ACME directory URL entered in Settings follows these rules:
 
 - It must be `https://`.
-- It may not point at this host, at link-local addresses (cloud metadata), or at multicast or reserved ranges. Private LAN addresses are allowed, so a CA such as step-ca on your network works. An `ACME_SERVER` variable is trusted as it is.
-- Only administrators choose a CA and add other CAs under Other CAs. Anyone who may manage certificates chooses among the CAs that are set up, and the API refuses a certificate request or a re-issue at any other CA, for administrators too.
+- It may not point at this host, at link-local addresses (cloud metadata), or at multicast or reserved ranges. Private LAN addresses are allowed, so a CA such as step-ca on your network works. An `ACME_SERVER` variable is trusted as it is. Certbot's own connections to the CA are not checked, which is why only administrators can add a CA.
+- Only administrators add other CAs, under Other CAs. Anyone who may manage certificates chooses among the CAs that are set up, and the API refuses a certificate request or a re-issue at any other CA, for administrators too.
 - **Replace account** (a button next to Change on the ACME account card) can deactivate the old account at the CA. That account can then no longer revoke; NPMpro revokes with each certificate's own key.
 - Replace account needs a signed-in administrator. API tokens are refused.
 
