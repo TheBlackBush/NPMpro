@@ -83,7 +83,7 @@ count against the rate limits of your CA.
 If NPMpro sits behind another proxy, load balancer or tunnel, nginx only sees that proxy's IP until you trust it:
 
 - Add the proxy's IP or range to Trusted proxy IPs in Settings, Network (or `TRUST_IP`).
-- Behind Cloudflare, turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`), but read the [notes on Cloudflare](Security-Network-and-TLS#notes-on-cloudflare) first.
+- Behind Cloudflare, turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`), but read the [notes on Cloudflare](Security-Network-and-TLS#cloudflare-checklist) first.
 - A proxy that sends the PROXY protocol needs `LISTEN_PROXY_PROTOCOL` (or the `_HTTP` / `_HTTPS` variant).
 
 ## Visitors get 429 Too Many Requests

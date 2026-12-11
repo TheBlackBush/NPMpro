@@ -152,7 +152,7 @@ services:
 
       # Network
 #      - "TRUST_IP=10.0.0.0/8 192.168.1.5" # space separated IPv4/IPv6 addresses or CIDR ranges of proxies in front of NPMpro that may pass the real client IP, default empty
-#      - "TRUST_CLOUDFLARE=true" # fetch and trust the Cloudflare IP ranges, read the Cloudflare notes first (https://github.com/TheBlackBush/NPMpro/wiki/Security-Network-and-TLS#notes-on-cloudflare), default false
+#      - "TRUST_CLOUDFLARE=true" # fetch and trust the Cloudflare IP ranges, read the Cloudflare notes first (https://github.com/TheBlackBush/NPMpro/wiki/Security-Network-and-TLS#cloudflare-checklist), default false
 
       # Forward authentication (default upstreams for the Auth Request option of proxy hosts, unrelated to OIDC)
       # scheme + ip/hostname/domain + port (or scheme + name of a cu_ upstream block), no path; a host's own value wins
