@@ -82,7 +82,7 @@ Only administrators see the card. Creating and editing a webhook, and rotating i
 - **Verify TLS**: on by default. Turn it off only for a receiver with a self-signed certificate on your own network.
 - **Enabled**.
 
-The URL is checked when you save it (see [Security](Security#webhooks)), and again before every request. After saving, the **signing secret** is shown once, with a copy button. It starts with `whsec_`. NPMpro keeps it encrypted and cannot show it again: store it where your receiver reads it. If you lose it, rotate it.
+The URL is checked when you save it (see [Security](Security-Feature-notes#webhooks)), and again before every request. After saving, the **signing secret** is shown once, with a copy button. It starts with `whsec_`. NPMpro keeps it encrypted and cannot show it again: store it where your receiver reads it. If you lose it, rotate it.
 
 **Send test** sends an event of the type `notification.test` at once and shows the status code and how long it took, or the error. A test is not queued and not retried, it is not recorded in the deliveries, and it does not touch the webhook's state (it can neither turn a webhook off nor count as a failure or a success). At most 5 tests per minute from one IP address, one at a time per webhook. It works also for a webhook that is turned off. **All events** never includes `notification.test`: only the button sends it.
 
@@ -232,7 +232,7 @@ When a webhook is turned off by 410 or by repeated failure, NPMpro raises the ev
 
 ### Who can change webhooks
 
-The card is for administrators. Creating a webhook, editing it and rotating its secret need a signed-in session: an [API token](API-tokens-and-MCP) is refused, because a token could otherwise point a webhook at a server of its own and read the events and the secret. An administrator's token can list the webhooks, see their deliveries, send a test, redeliver and delete (delete needs the token's Allow delete switch). Restoring the Webhooks part of a backup needs a session too, see [Backup and restore](Backup-and-restore#good-to-know). See [Security](Security#webhooks).
+The card is for administrators. Creating a webhook, editing it and rotating its secret need a signed-in session: an [API token](API-tokens-and-MCP) is refused, because a token could otherwise point a webhook at a server of its own and read the events and the secret. An administrator's token can list the webhooks, see their deliveries, send a test, redeliver and delete (delete needs the token's Allow delete switch). Restoring the Webhooks part of a backup needs a session too, see [Backup and restore](Backup-and-restore#good-to-know). See [Security](Security-Feature-notes#webhooks).
 
 ## Account mails
 
@@ -264,4 +264,4 @@ Every mail has a plain text part and an HTML part with the same text. The HTML p
 
 ## Who can change it
 
-Saving the mail server settings needs a signed-in session. An [API token](API-tokens-and-MCP) is refused, because a token could otherwise send mail through a server you choose. The public URL and the default mail language also need a signed-in session, because the public URL is the address in password reset links. A token can still read both cards. The same goes for restoring the Notifications part of a backup, see [Backup and restore](Backup-and-restore#good-to-know). The password is sealed, never returned and only part of a backup made with secrets. See [Security](Security#outbound-mail).
+Saving the mail server settings needs a signed-in session. An [API token](API-tokens-and-MCP) is refused, because a token could otherwise send mail through a server you choose. The public URL and the default mail language also need a signed-in session, because the public URL is the address in password reset links. A token can still read both cards. The same goes for restoring the Notifications part of a backup, see [Backup and restore](Backup-and-restore#good-to-know). The password is sealed, never returned and only part of a backup made with secrets. See [Security](Security-Feature-notes#outbound-mail).

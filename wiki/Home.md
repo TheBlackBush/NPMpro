@@ -42,7 +42,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 
 ## DNS
 
-- [DNS](DNS): DNS domains per credential, fetching them from the provider, the DNS challenge and dynamic DNS; the DNS resolver is in [Configuration](Configuration#dns-resolver)
+- [DNS](DNS): DNS domains per credential, fetching them from the provider, the DNS challenge and dynamic DNS; the DNS resolver is in [Configuration](Configuration-Settings-table#dns-resolver)
   - Sub pages: [Credentials](DNS-Credentials), [Challenge checks](DNS-Challenge-checks), [Host check](DNS-Host-check), [Host records](DNS-Host-records), [Dynamic DNS](DNS-Dynamic-DNS)
 - [DNS providers](DNS-providers): what each provider supports
 

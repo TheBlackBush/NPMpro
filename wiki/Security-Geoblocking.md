@@ -20,7 +20,7 @@ The access list table shows a badge for each list with country rules: **Allow N 
 
 Two switches sit under the picker:
 
-- **Block visitors whose country is unknown** (see [Unknown countries](Security#unknown-countries)).
+- **Block visitors whose country is unknown** (see [Unknown countries](#unknown-countries)).
 - **Close the connection without an answer (444)**, see below.
 
 How a request is checked:

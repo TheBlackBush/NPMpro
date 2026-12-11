@@ -10,7 +10,7 @@ Certificates & DNS holds your DNS credentials, the domains each credential manag
 | Let NPMpro create the DNS record of a host | [DNS: Host records](DNS-Host-records) |
 | Keep a changing public IP in DNS | [DNS: Dynamic DNS](DNS-Dynamic-DNS) |
 | See what a provider supports | [DNS providers](DNS-providers) |
-| Set the DNS servers nginx uses for upstream names | [DNS resolver](Configuration#dns-resolver) |
+| Set the DNS servers nginx uses for upstream names | [DNS resolver](Configuration-Settings-table#dns-resolver) |
 
 ## Domains
 

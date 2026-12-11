@@ -4,9 +4,9 @@ How NPMpro is hardened and the security options you can add. CrowdSec (with AppS
 
 ## Hardening in NPMpro
 
-- hardened TLS by default: patched nginx built with aws-lc compiled from source, enforced cipher and curve order, certificate compression (zlib-ng and brotli), optional encrypted client hello (see [Encrypted Client Hello (ECH)](Security#encrypted-client-hello-ech))
+- hardened TLS by default: patched nginx built with aws-lc compiled from source, enforced cipher and curve order, certificate compression (zlib-ng and brotli), optional encrypted client hello (see [Encrypted Client Hello (ECH)](Security-Network-and-TLS#encrypted-client-hello-ech))
 - security headers always sent, fingerprinting headers stripped, based on the OWASP secure headers project
-- forwarding and identity headers from clients are rewritten or removed before they reach an upstream, see [Headers from clients](Security#headers-from-clients)
+- forwarding and identity headers from clients are rewritten or removed before they reach an upstream, see [Headers from clients](Security-Network-and-TLS#headers-from-clients)
 - several access lists per host and per location, see [Usage](Usage#access-lists)
 - a hardened web UI: https, strict CSP, an httpOnly cookie instead of local storage, rate limits and more
 - opt-in logging: no log files on disk unless you turn them on
@@ -26,7 +26,7 @@ How NPMpro is hardened and the security options you can add. CrowdSec (with AppS
 
 Bot detection is described on the CrowdSec page: [Bot detection](CrowdSec-Protection#bot-detection-optional). A host can also limit requests per client IP itself, see [Rate limiting per host](Host-options#rate-limiting); CrowdSec can ban clients that keep hitting a limit: [Rate limiting](CrowdSec-Protection#rate-limiting).
 
-Behind another proxy, load balancer or tunnel, set Trusted proxy IPs (Settings, Network) before you turn a rate limit on. Without it every visitor has the proxy's address and one limit hits all of them. The same holds for country rules, see [Private and local addresses](#private-and-local-addresses).
+Behind another proxy, load balancer or tunnel, set Trusted proxy IPs (Settings, Network) before you turn a rate limit on. Without it every visitor has the proxy's address and one limit hits all of them. The same holds for country rules, see [Private and local addresses](Security-Geoblocking#private-and-local-addresses).
 
 ## Verify an image
 
