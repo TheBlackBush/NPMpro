@@ -2,6 +2,8 @@
 
 CrowdSec blocks IPs that attack your hosts: an engine in its own container finds the attackers, and a bouncer built into NPMpro refuses them.
 
+New to it? Start with [Install](CrowdSec-Install).
+
 | I want to... | Page |
 |---|---|
 | Install CrowdSec and check that it works | [CrowdSec: Install](CrowdSec-Install) |

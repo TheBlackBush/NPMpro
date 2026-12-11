@@ -30,6 +30,7 @@ Part of [CrowdSec](CrowdSec).
 
 - `COLLECTIONS=TheBlackBush/npmpro` installs everything the default setup needs from the CrowdSec hub: the parser for the NPMpro logs, the NPMpro scenarios, the generic HTTP scenarios and the AppSec rules. Nothing else goes into the variable.
 - The last volume gives CrowdSec read-only access to the NPMpro logs, at the same path as on the host.
+- The ports are published on `127.0.0.1` only, so the LAPI and AppSec are not reachable from your network.
 
 Optional collections go into the same variable, separated by spaces (for example `COLLECTIONS=TheBlackBush/npmpro crowdsecurity/http-dos`):
 
