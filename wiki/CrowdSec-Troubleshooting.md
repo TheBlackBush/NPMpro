@@ -32,7 +32,7 @@ AppSec fails and locks you out when AppSec is set to deny and the admin UI is on
 - Open **Settings, CrowdSec** and click **Test connection**. The check names the problem: key refused, cannot be reached, a TLS error or an unexpected answer, for the LAPI and for AppSec. The Status part shows whether nginx loaded the bouncer and when NPMpro last reached the LAPI.
 - Look into `docker logs npmpro` for lines starting with `[Crowdsec]` and the CrowdSec block of the startup log. No `[Crowdsec] Initialisation done` after a save means nginx did not load the bouncer: the save shows the answer of nginx, the `[Crowdsec]` error lines say why, and the Status part shows whether the bouncer is loaded. The CrowdSec block is printed only when the container starts.
 - The LAPI URL must be reachable from NPMpro. With `network_mode: host` and the compose file above that is `http://127.0.0.1:8080`. Test it from the host with `curl http://127.0.0.1:8080/v1/decisions -H "X-Api-Key: <key>"`: a working key returns `null` or a list, a wrong key returns 403.
-- A wrong or deleted key: create a new one (step 6), enter it in Settings, CrowdSec and save.
+- A wrong or deleted key: create a new one ([Create the bouncer key](CrowdSec-Install#6-create-the-bouncer-key)), enter it in Settings, CrowdSec and save.
 - A field that is greyed out is locked by an environment variable (see [Environment variables](CrowdSec-Settings#environment-variables)).
 - "Save anyway" is not offered when it would lock you out: AppSec fails, **When AppSec cannot be reached** is **Deny the request** and the admin UI is on Checked like every host. There are three ways out: fix the API key or the AppSec URL, set the failure action to **Let the request through**, or choose **Bans only** or **Left out** for **Admin UI and CrowdSec**. The last one only protects the admin UI: your hosts are still blocked while AppSec fails with deny, so fix AppSec or the failure action as well.
 
@@ -43,8 +43,8 @@ The tab needs the bouncer enabled and a LAPI URL and an API key (or TLS client a
 ## No alerts and no bans
 
 - Check that Write log files is on (CrowdSec turns it on by itself) and `/opt/npmpro/nginx/logs/access.log` grows.
-- Check that the CrowdSec container mounts the log folder (step 1) and that `cscli metrics` shows the file with parsed lines.
-- "Lines unparsed" grows while "Lines parsed" stays at 0 or low: the parser is outdated. Run `docker exec crowdsec cscli hub update`, `docker exec crowdsec cscli hub upgrade` and `docker restart crowdsec` (step 2).
+- Check that the CrowdSec container mounts the log folder ([Add the CrowdSec container](CrowdSec-Install#1-add-the-crowdsec-container)) and that `cscli metrics` shows the file with parsed lines.
+- "Lines unparsed" grows while "Lines parsed" stays at 0 or low: the parser is outdated. Run `docker exec crowdsec cscli hub update`, `docker exec crowdsec cscli hub upgrade` and `docker restart crowdsec` ([Update the hub](CrowdSec-Install#2-update-the-hub)).
 - Normal traffic does not create bans. Use the test ban above to check the bouncer.
 
 ## Logs

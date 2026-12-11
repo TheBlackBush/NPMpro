@@ -21,7 +21,7 @@ Not in the file: a failed handshake that names one of your hosts (for example TL
 
 The default site and the admin UI keep writing their errors to `error.log` and to the Docker logs. While the setting is on, `tls.log` also holds those errors and the other `info` lines of these two (for example closed keep-alive connections or client header errors). The NPMpro parser reads only the handshake lines from `tls.log`, and counts a rate-limit line from `error.log` only. If you added an `error_log` of your own at the main level or at the http level in a custom nginx file (for example `/data/custom_nginx/http_top.conf` or `http.conf`), these two servers do not repeat it while the setting is on: their errors go to the standard places (Docker logs and `error.log`) and to `tls.log`.
 
-`tls.log` needs the parser `TheBlackBush/npmpro-logs` (the default setup); `ZoeyVid/npmplus-logs` cannot read it. The acquisition of step 4 already lists the file:
+`tls.log` needs the parser `TheBlackBush/npmpro-logs` (the default setup); `ZoeyVid/npmplus-logs` cannot read it. The [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) already lists the file:
 
 ```yaml
 filenames:

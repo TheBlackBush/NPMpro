@@ -41,7 +41,7 @@ grep <request_id> /opt/npmpro/nginx/logs/access.log
 grep '<client IP>' /opt/npmpro/nginx/logs/access.log | grep '<URI>'
 ```
 
-Without the alert context, the AppSec log of CrowdSec carries the id at the debug level only: with `log_level: debug` in the AppSec part of the acquisition file (step 4), each request the AppSec checks logs `request_uuid=<id>` (and the rule engine logs `tx_id=<id>`), and that id is the `request_id` of the access log line. Debug logging is verbose, so turn it on only while you look for a request:
+Without the alert context, the AppSec log of CrowdSec carries the id at the debug level only: with `log_level: debug` in the AppSec part of the acquisition file ([step 4](CrowdSec-Install#4-create-the-acquisition-file)), each request the AppSec checks logs `request_uuid=<id>` (and the rule engine logs `tx_id=<id>`), and that id is the `request_id` of the access log line. Debug logging is verbose, so turn it on only while you look for a request:
 
 ```bash
 docker logs crowdsec 2>&1 | grep request_uuid
@@ -62,14 +62,14 @@ The bouncer runs before access lists and forward authentication. A banned IP get
 Bot detection challenges every request without a valid cookie, so clients that cannot solve the challenge, such as mobile apps or API clients, are blocked. Use it only for hosts that are opened in a browser. Full documentation: https://doc.crowdsec.net/docs/next/appsec/bot_detection/enable. The short version:
 
 1. Add `crowdsecurity/appsec-bot-challenge`, `crowdsecurity/appsec-bot-challenge-strict` or `crowdsecurity/appsec-bot-challenge-permissive` to the `COLLECTIONS` variable of the CrowdSec container, depending on the threshold you want, and run `docker compose up -d crowdsec`.
-2. Uncomment `crowdsecurity/appsec-bot-*` in the acquisition file from step 4. The wildcard only matches the AppSec configs you actually installed.
+2. Uncomment `crowdsecurity/appsec-bot-*` in the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file). The wildcard only matches the AppSec configs you actually installed.
 3. Restart CrowdSec: `docker restart crowdsec`.
 
 For hosts used by apps, turn on Disable Crowdsec Appsec (this also turns off bot detection there).
 
 ## Rate limiting
 
-Set a rate limit on the host (proxy host, redirection host or 404 host, see [Rate limiting per host](Host-options#rate-limiting)). nginx writes a `limiting requests, excess` line to the error log for every refused request, and the scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection bans a client after 6 refused requests in quick succession (a leaky bucket of capacity 5 that drains one request per minute). Those lines go only to the error log, which the acquisition of step 4 already lists. If your acquisition still lists only the access log (an older setup), add the error log to its first part:
+Set a rate limit on the host (proxy host, redirection host or 404 host, see [Rate limiting per host](Host-options#rate-limiting)). nginx writes a `limiting requests, excess` line to the error log for every refused request, and the scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection bans a client after 6 refused requests in quick succession (a leaky bucket of capacity 5 that drains one request per minute). Those lines go only to the error log, which the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) already lists. If your acquisition still lists only the access log (an older setup), add the error log to its first part:
 
 ```yaml
 filenames:
@@ -79,7 +79,7 @@ labels:
   type: npmpro
 ```
 
-The error log needs the NPMpro parser (`type: npmpro`, see step 4); the old `ZoeyVid/npmplus` parser with `type: npmplus` also reads it, but counts failed basic auth twice (see below).
+The error log needs the NPMpro parser (`type: npmpro`, see [Create the acquisition file](CrowdSec-Install#4-create-the-acquisition-file)); the old `ZoeyVid/npmplus` parser with `type: npmplus` also reads it, but counts failed basic auth twice (see below).
 
 Then restart CrowdSec. nginx writes the client IP itself, so bans cannot be forged. The request line however is written as the client sent it: a crafted one can put any value into `target_fqdn`, so do not build whitelists on the domain of an error log alert. With the error log added, failed basic auth attempts show up in both logs, so `crowdsecurity/http-generic-bf` counts each of them twice and bans after roughly half as many failed attempts (3 instead of 6 in quick succession). With the NPMpro parser ([JSON log format and the NPMpro parser](CrowdSec-Log-format#json-log-format-and-the-npmpro-parser)) the double counting is gone.
 

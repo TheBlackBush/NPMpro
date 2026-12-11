@@ -4,7 +4,7 @@ Part of [CrowdSec](CrowdSec).
 
 ## Log format
 
-NPMpro writes the access log (`access.log`) and the stream log (`stream.log`) in one line per request, or per stream session. The fields are separated by spaces. Text fields are in quotes. A value nginx does not have (for example the upstream status of a request without an upstream) is written as `-`, an empty one as nothing: the server port of a request over the internal unix socket is empty, and so is the quoted server name `""` of a request without a host name. The acquisition file of step 4 reads the access log. The parser of the collection, `TheBlackBush/npmpro-logs`, reads all fields. The older hub parser `ZoeyVid/npmplus-logs` reads only the fields up to the remote user (the time, host, client IP, request, status, referer, user agent and remote user), so it gives no port, TLS or cache values.
+NPMpro writes the access log (`access.log`) and the stream log (`stream.log`) in one line per request, or per stream session. The fields are separated by spaces. Text fields are in quotes. A value nginx does not have (for example the upstream status of a request without an upstream) is written as `-`, an empty one as nothing: the server port of a request over the internal unix socket is empty, and so is the quoted server name `""` of a request without a host name. The [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) reads the access log. The parser of the collection, `TheBlackBush/npmpro-logs`, reads all fields. The older hub parser `ZoeyVid/npmplus-logs` reads only the fields up to the remote user (the time, host, client IP, request, status, referer, user agent and remote user), so it gives no port, TLS or cache values.
 
 The new fields come at the end of each line, so a parser that reads the start of a line keeps working. The hub item `ZoeyVid/npmplus-logs` is such a parser.
 
@@ -64,7 +64,7 @@ jq -r 'select(.host_id == "proxy-12") | [.time_local, .remote_addr, .status] | @
 jq -r 'select((.request_time|tonumber) > 1) | .request' /opt/npmpro/nginx/logs/access.log
 ```
 
-The JSON format needs the NPMpro parser `TheBlackBush/npmpro-logs`. It is part of the default setup: the collection `TheBlackBush/npmpro` (step 1) installs it, and the acquisition of step 4 uses it with `type: npmpro`. It has been on the CrowdSec hub since 2026-12-07 ([hub#2029](https://github.com/crowdsecurity/hub/pull/2029)). With the old setup (`ZoeyVid/npmplus` and `type: npmplus`), keep Log format on **Classic** or switch as described in step 4. The acquisition of step 4 is the one to use for both formats (the AppSec part stays as it is):
+The JSON format needs the NPMpro parser `TheBlackBush/npmpro-logs`. It is part of the default setup: the collection `TheBlackBush/npmpro` ([Add the CrowdSec container](CrowdSec-Install#1-add-the-crowdsec-container)) installs it, and the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) uses it with `type: npmpro`. It has been on the CrowdSec hub since 2026-12-07 ([hub#2029](https://github.com/crowdsecurity/hub/pull/2029)). With the old setup (`ZoeyVid/npmplus` and `type: npmplus`), keep Log format on **Classic** or switch as described in [Create the acquisition file](CrowdSec-Install#4-create-the-acquisition-file). The [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) is the one to use for both formats (the AppSec part stays as it is):
 
 ```yaml
 filenames:
@@ -93,13 +93,13 @@ There is no scenario for a flood of connections to a stream: limit those with co
 
 ### Local NPMpro items (without the hub)
 
-Normally the collection `TheBlackBush/npmpro` comes from the CrowdSec hub (step 1). This section is for setups that cannot reach the hub, or that installed the NPMpro items with the script `scripts/crowdsec-npmpro.sh` of this repository earlier. The script installs the parser, the four scenarios and the alert context as local items into your CrowdSec container, plus the hub items they need (`crowdsecurity/base-http-scenarios`, the AppSec collections, `crowdsecurity/wordpress` and `crowdsecurity/nginx-req-limit-exceeded`; those still come from the hub). It changes `type: npmplus` to `type: npmpro` in the acquisition files and checks the configuration with `crowdsec -t`. Run it from the Docker host, with the name of your CrowdSec container in place of `crowdsec`:
+Normally the collection `TheBlackBush/npmpro` comes from the CrowdSec hub ([Add the CrowdSec container](CrowdSec-Install#1-add-the-crowdsec-container)). This section is for setups that cannot reach the hub, or that installed the NPMpro items with the script `scripts/crowdsec-npmpro.sh` of this repository earlier. The script installs the parser, the four scenarios and the alert context as local items into your CrowdSec container, plus the hub items they need (`crowdsecurity/base-http-scenarios`, the AppSec collections, `crowdsecurity/wordpress` and `crowdsecurity/nginx-req-limit-exceeded`; those still come from the hub). It changes `type: npmplus` to `type: npmpro` in the acquisition files and checks the configuration with `crowdsec -t`. Run it from the Docker host, with the name of your CrowdSec container in place of `crowdsec`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/TheBlackBush/NPMpro/develop/scripts/crowdsec-npmpro.sh | docker exec -i crowdsec sh
 ```
 
-Then restart CrowdSec (`docker restart crowdsec`) and check with `docker exec crowdsec cscli parsers list` that `TheBlackBush/npmpro-logs` is there as a local item. Keep CrowdSec's config folder mounted from the host (`/opt/crowdsec/conf:/etc/crowdsec` in step 1), or the local items are gone after an update of the container. A new version of the items comes with a new version of the script: run it again.
+Then restart CrowdSec (`docker restart crowdsec`) and check with `docker exec crowdsec cscli parsers list` that `TheBlackBush/npmpro-logs` is there as a local item. Keep CrowdSec's config folder mounted from the host (`/opt/crowdsec/conf:/etc/crowdsec` in [Add the CrowdSec container](CrowdSec-Install#1-add-the-crowdsec-container)), or the local items are gone after an update of the container. A new version of the items comes with a new version of the script: run it again.
 
 **Switch to the hub collection.** Remove the local items, install the collection and restart CrowdSec:
 
