@@ -59,6 +59,11 @@
 <summary><b>DNS</b></summary>
 
 - [DNS](DNS)
+  - [Credentials](DNS-Credentials)
+  - [Challenge checks](DNS-Challenge-checks)
+  - [Host check](DNS-Host-check)
+  - [Host records](DNS-Host-records)
+  - [Dynamic DNS](DNS-Dynamic-DNS)
 - [DNS providers](DNS-providers)
 
 </details>
