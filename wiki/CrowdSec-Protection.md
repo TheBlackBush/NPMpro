@@ -1,6 +1,6 @@
 # CrowdSec: Protection
 
-Part of [CrowdSec](CrowdSec).
+For administrators who run the bouncer and want to tune AppSec, bot detection and rate limits for their hosts, or to trace a blocked request. Part of [CrowdSec](CrowdSec).
 
 ## AppSec and your hosts
 
@@ -11,15 +11,19 @@ The AppSec checks each request with the headers the client sent. NPMpro rewrites
 - **Where the option is:** in the proxy host dialog on the **Details** tab, under **Options**, the switch **Disable Crowdsec Appsec**. Each custom location has its own switch: open the location on the **Custom Locations** tab, its **Options** have the same switch. A custom location does not take over the switch of the host.
 - The switch only turns off AppSec. Bans from the LAPI still apply to the host.
 - Without an AppSec URL the switch does nothing.
-- **The request id and the HTTP version.** With AppSec on, the request that the bouncer sends to the AppSec carries three more headers. NPMpro sets them for that request only, and the upstream receives the request as before. `X-Npmpro-Request-Id` is also removed from every request NPMpro passes on (proxy hosts, custom locations, gRPC, PHP, forward authentication and the admin UI), so no upstream receives it, not even a value the client sent. A client that sends one of these three headers has its value replaced in that request. Every other client header reaches the AppSec unchanged: a client's own `X-Request-Id` reaches the AppSec, where the rules inspect it like any other header, and the upstream, both with the client's value.
-  - `X-Crowdsec-Appsec-Transaction-Id` carries the request's `$request_id`, the `request_id` field of the access log. CrowdSec uses the transaction id as the id of the AppSec request (`request_uuid`, `tx_id`).
-  - `X-Npmpro-Request-Id` carries the same id as a normal request header: CrowdSec does not pass its own `X-Crowdsec-Appsec-*` headers to the alert context, but it passes this one, so the alert context below can put the id into the alert.
-  - `X-Crowdsec-Appsec-Http-Version` carries the client's HTTP version (`10`, `11`, `20` or `30`). The AppSec rules see the client's HTTP version and not the bouncer's own, which may change which rules match a request over HTTP/2 or HTTP/3.
+- **The request id and the HTTP version.** With AppSec on, the request the bouncer sends to the AppSec carries three more headers, set for that request only, so the upstream still receives the request as before. A client that sends one of them has its value replaced in that request.
+  - `X-Crowdsec-Appsec-Transaction-Id` carries the request's `$request_id`, the `request_id` field of the access log. CrowdSec uses it as the id of the AppSec request (`request_uuid`, `tx_id`).
+  - `X-Npmpro-Request-Id` carries the same id as a normal request header, so the alert context below can put it into the alert. NPMpro removes it from every request it passes on (proxy hosts, custom locations, gRPC, PHP, forward authentication and the admin UI), so no upstream receives it, not even a value the client sent.
+  - `X-Crowdsec-Appsec-Http-Version` carries the client's HTTP version (`10`, `11`, `20` or `30`). The AppSec rules see the client's version and not the bouncer's own, which may change which rules match a request over HTTP/2 or HTTP/3.
+
+  Every other client header reaches the AppSec unchanged, including the client's own `X-Request-Id`, which the upstream receives too.
 - **Your own proxy configs.** A `proxy_pass`, `grpc_pass` or `fastcgi_pass` of your own in a custom config (`/opt/npmpro/custom_nginx/`) or in the advanced config of a host does not include NPMpro's header files. Add `proxy_set_header X-Npmpro-Request-Id "";` (for `grpc_pass`: `grpc_set_header X-Npmpro-Request-Id "";`, for `fastcgi_pass`: `fastcgi_param HTTP_X_NPMPRO_REQUEST_ID "" if_not_empty;`) there, so a client cannot send that header through it.
 
 ### Find the request of an AppSec event
 
-An alert raised by the AppSec carries the request id of the blocked request as `request_id` in its context, the `request_id` field of the access log line. It needs CrowdSec 1.6.4 or newer and the alert context `TheBlackBush/npmpro`. Check your version first (`docker exec crowdsec cscli version`): CrowdSec 1.6.3 and older refuse to start with this context (`unknown name req`), and with **When AppSec cannot be reached** on **Deny the request** a stopped CrowdSec blocks every checked request. Update CrowdSec before you add the context or install the collection. That context is part of the collection `TheBlackBush/npmpro`, which is on the CrowdSec hub ([hub#2029](https://github.com/crowdsecurity/hub/pull/2029)); with the default setup you already have it. With any other collection (for example `ZoeyVid/npmplus`), add it by hand, or install the collection: create `contexts/npmpro.yaml` in CrowdSec's config folder (`/etc/crowdsec/contexts/npmpro.yaml` in the container, `/opt/crowdsec/conf/contexts/npmpro.yaml` on the host) with
+An alert raised by the AppSec carries the `request_id` of the blocked request in its context: the same id as the `request_id` field of the access log line. This needs CrowdSec 1.6.4 or newer and the alert context of the collection `TheBlackBush/npmpro`, which the default setup already has ([hub#2029](https://github.com/crowdsecurity/hub/pull/2029)). CrowdSec 1.6.3 and older refuse to start with this context (`unknown name req`), and with **When AppSec cannot be reached** on **Deny the request** a stopped CrowdSec blocks every checked request. Check `docker exec crowdsec cscli version` and update CrowdSec before you add the context or the collection.
+
+With any other collection (for example `ZoeyVid/npmplus`), add the context by hand: create `contexts/npmpro.yaml` in CrowdSec's config folder (`/etc/crowdsec/contexts/npmpro.yaml` in the container, `/opt/crowdsec/conf/contexts/npmpro.yaml` on the host) with
 
 ```yaml
 context:
@@ -27,7 +31,7 @@ context:
     - "req.Method != '' ? req.Header.Get('X-Npmpro-Request-Id') : ''"
 ```
 
-and restart CrowdSec (`docker restart crowdsec`). Once you install the collection `TheBlackBush/npmpro`, delete this file and restart CrowdSec again: the collection brings the same context, and a hand-made file with the same name can keep the hub version from being installed. Then:
+and restart CrowdSec (`docker restart crowdsec`). Delete this file again when you install the collection `TheBlackBush/npmpro`: a hand-made file with the same name can keep the hub version from being installed. Then:
 
 ```bash
 docker exec crowdsec cscli alerts list
@@ -35,13 +39,15 @@ docker exec crowdsec cscli alerts inspect -d <alert id>
 grep <request_id> /opt/npmpro/nginx/logs/access.log
 ```
 
-`cscli alerts inspect -d` shows `request_id` in the Context table; `cscli alerts list -o json` has it in the alert's `meta` list, as a list of one id in a string (`{"key":"request_id","value":"[\"<id>\"]"}`). Alerts of the log scenarios (failed sign-ins, scans, bad requests) count many requests, so their Context has no `request_id`; each event inside such an alert still carries the `request_id` of its own access log line (`cscli alerts inspect -d` lists the events). Without the context, or for requests older than this NPMpro version, search the access log for the client IP and the URI around the time of the alert:
+`cscli alerts inspect -d` shows `request_id` in the Context table. `cscli alerts list -o json` has it in the alert's `meta` list, as a list of one id in a string (`{"key":"request_id","value":"[\"<id>\"]"}`). Alerts of the log scenarios (failed sign-ins, scans, bad requests) count many requests, so their Context has no `request_id`; each event inside such an alert carries the `request_id` of its own access log line, and `cscli alerts inspect -d` lists the events.
+
+Without the alert context, search the access log for the client IP and the URI around the time of the alert:
 
 ```bash
 grep '<client IP>' /opt/npmpro/nginx/logs/access.log | grep '<URI>'
 ```
 
-Without the alert context, the AppSec log of CrowdSec carries the id at the debug level only: with `log_level: debug` in the AppSec part of the acquisition file ([step 4](CrowdSec-Install#4-create-the-acquisition-file)), each request the AppSec checks logs `request_uuid=<id>` (and the rule engine logs `tx_id=<id>`), and that id is the `request_id` of the access log line. Debug logging is verbose, so turn it on only while you look for a request:
+Or turn on `log_level: debug` in the AppSec part of the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file): each request the AppSec checks then logs `request_uuid=<id>` (the rule engine logs `tx_id=<id>`), which is the `request_id` of the access log line. Debug logging is verbose, so use it only while you look for a request:
 
 ```bash
 docker logs crowdsec 2>&1 | grep request_uuid
@@ -69,24 +75,12 @@ For hosts used by apps, turn on Disable Crowdsec Appsec (this also turns off bot
 
 ## Rate limiting
 
-Set a rate limit on the host (proxy host, redirection host or 404 host, see [Rate limiting per host](Host-options#rate-limiting)). nginx writes a `limiting requests, excess` line to the error log for every refused request, and the scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection bans a client after 6 refused requests in quick succession (a leaky bucket of capacity 5 that drains one request per minute). Those lines go only to the error log, which the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) already lists. If your acquisition still lists only the access log (an older setup), add the error log to its first part:
+Set the limit on the host, see [Rate limiting per host](Host-options#rate-limiting). For every refused request nginx writes a `limiting requests, excess` line to the error log, which the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) already lists; an older acquisition file that lists only the access log needs the `error.log` line added. The scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection bans a client after 6 refused requests in quick succession (a leaky bucket of capacity 5 that drains one request per minute). Lines of a host in dry run and lines of requests that were only delayed never match, so only enforced refusals count.
 
-```yaml
-filenames:
-  - /opt/npmpro/nginx/logs/access.log
-  - /opt/npmpro/nginx/logs/error.log
-labels:
-  type: npmpro
-```
+nginx writes the client IP itself, so bans cannot be forged. The request line however is written as the client sent it: a crafted one can put any value into `target_fqdn`, so do not build whitelists on the domain of an error log alert.
 
-The error log needs the NPMpro parser (`type: npmpro`, see [Create the acquisition file](CrowdSec-Install#4-create-the-acquisition-file)); the old `ZoeyVid/npmplus` parser with `type: npmplus` also reads it, but counts failed basic auth twice (see below).
-
-Then restart CrowdSec. nginx writes the client IP itself, so bans cannot be forged. The request line however is written as the client sent it: a crafted one can put any value into `target_fqdn`, so do not build whitelists on the domain of an error log alert. With the error log added, failed basic auth attempts show up in both logs, so `crowdsecurity/http-generic-bf` counts each of them twice and bans after roughly half as many failed attempts (3 instead of 6 in quick succession). With the NPMpro parser ([JSON log format and the NPMpro parser](CrowdSec-Log-format#json-log-format-and-the-npmpro-parser)) the double counting is gone.
-
-Lines of a host in dry run and lines of requests that were only delayed never match the scenario, so only enforced refusals count.
-
-nginx checks the rate limit before the CrowdSec bouncer (`limit_req` runs in an earlier request phase than the bouncer's check), so a banned client that is also over the limit gets the 429 or 503 of the limit instead of the ban or captcha page, and AppSec never sees the requests the limit refused. Such a request is still refused: the limit is no way around a ban.
+nginx checks the rate limit before the CrowdSec bouncer (`limit_req` runs in an earlier request phase than the bouncer's check). A banned client that is also over the limit therefore gets the 429 or 503 of the limit instead of the ban or captcha page, and AppSec never sees the requests the limit refused. Such a request is still refused: the limit is no way around a ban.
 
 ### Your own limit_req_zone
 
-You can still write the limit yourself with `limit_req_zone` and `limit_req` in the advanced config of a host or in `/opt/npmpro/custom_nginx`, for cases the host setting does not cover. The same scenario and the same error log line apply. Do not reuse the zone names `npmpro_rl_*` that NPMpro generates.
+Write the limit yourself with `limit_req_zone` and `limit_req` in the advanced config of a host or in `/opt/npmpro/custom_nginx` for cases the host setting does not cover. The same scenario and the same error log line apply. Do not reuse the zone names `npmpro_rl_*` that NPMpro generates.
