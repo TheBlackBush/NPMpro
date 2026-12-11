@@ -59,5 +59,43 @@ base; awk 'BEGIN { for (i = 0; i < 1900; i++) printf "word "; print "" }' >> "$d
 base; awk 'BEGIN { for (i = 0; i < 2600; i++) printf "word "; print "" }' >> "$dir/r/wiki/Page-One.md"; good "2600 words without strict"; bad "2600 words strict" --strict-size
 base; { echo '<!-- wiki-check: long -->'; cat "$dir/r/wiki/Page-One.md"; awk 'BEGIN { for (i = 0; i < 2600; i++) printf "word "; print "" }'; } > "$dir/r/p" && mv "$dir/r/p" "$dir/r/wiki/Page-One.md"; good "long marker" --strict-size
 
+# every file group that is scanned for wiki links
+base; echo 'https://github.com/TheBlackBush/NPMpro/wiki/Gone' >> "$dir/r/compose.yaml"; bad "compose page"
+base; echo '<description>https://github.com/TheBlackBush/NPMpro/wiki/Gone</description>' > "$dir/r/unraid-npmpro.xml"; bad "unraid template page"
+base; mkdir -p "$dir/r/backend" && echo '// https://github.com/TheBlackBush/NPMpro/wiki/Gone' > "$dir/r/backend/x.js"; bad "backend page"
+base; echo 'const u = "https://github.com/TheBlackBush/NPMpro/wiki/Gone#x";' > "$dir/r/frontend/src/x.jsx"; bad "frontend page"
+base; echo 'const u = "https://github.com/TheBlackBush/NPMpro/wiki/Page-One#notes-1";' > "$dir/r/frontend/src/x.jsx"; good "frontend page that exists"
+
+# anchors written as HTML
+base; printf '<a name="foo"></a>\n<a id="bar"></a>\n' >> "$dir/r/wiki/Page-One.md"; printf '[a](Page-One#foo) [b](Page-One#bar)\n' >> "$dir/r/wiki/Home.md"; good "a name and a id anchors"
+base; printf '<a name="foo"></a>\n' >> "$dir/r/wiki/Page-One.md"; echo '[a](Page-One#baz)' >> "$dir/r/wiki/Home.md"; bad "html anchor missing"
+
+# images from src and srcset
+base; echo '<img src="images/a-light.png">' >> "$dir/r/wiki/Home.md"; good "img src"
+base; echo '<img src="images/missing.png">' >> "$dir/r/wiki/Home.md"; bad "img src missing"
+base; echo '<img srcset="images/a-light.png 1x, images/a-light.png 2x">' >> "$dir/r/wiki/Home.md"; good "img srcset"
+base; echo '<img srcset="images/a-light.png 1x, images/missing.png 2x">' >> "$dir/r/wiki/Home.md"; bad "img srcset missing"
+
+# link forms
+base; echo '[x](Page-One.md)' >> "$dir/r/wiki/Home.md"; bad "unknown link form"
+base; echo '[x](tel:+123456)' >> "$dir/r/wiki/Home.md"; good "tel link"
+base; echo "[x](mailto:a@example.com)" >> "$dir/r/wiki/Home.md"; good "mailto link"
+base; printf '**[Home](Home)**\n\n- [Page one](https://github.com/TheBlackBush/NPMpro/wiki/Page-One)\n' > "$dir/r/wiki/_Sidebar.md"; good "sidebar full URL"
+base; : > "$dir/r/wiki/images/a-light(1).png"; echo '![z](images/a-light(1).png)' >> "$dir/r/wiki/Home.md"; good "parentheses in a target"
+base; echo '![z](images/b(1).png)' >> "$dir/r/wiki/Home.md"; bad "parentheses in a missing target"
+
+# code that hides links
+base; printf '~~~\n[x](Nope)\n~~~\n' >> "$dir/r/wiki/Home.md"; good "tilde fence"
+base; printf '%s\n' "Write \`[x](Nope)\` in markdown." >> "$dir/r/wiki/Home.md"; good "link in inline code"
+
+# em dash in the README
+base; printf 'a \342\200\224 b\n' >> "$dir/r/README.md"; bad "em dash in the README"
+
+# a link to a slug that several headings share is ambiguous: a warning, no error
+base; run; grep -q 'wiki/Home.md.*ambiguous' "$dir/out" && { echo "FAIL: ambiguity warned for a link to a unique slug"; failed=1; }
+base; echo '[x](Page-One#notes)' >> "$dir/r/wiki/Home.md"; good "ambiguous anchor is no error"; grep -q 'wiki/Home.md.*ambiguous' "$dir/out" || { echo "FAIL: no ambiguity warning"; failed=1; }
+base; echo '[x](#notes)' >> "$dir/r/wiki/Page-One.md"; run; grep -q 'wiki/Page-One.md.*ambiguous' "$dir/out" || { echo "FAIL: no ambiguity warning (same page)"; failed=1; }
+base; echo 'https://github.com/TheBlackBush/NPMpro/wiki/Page-One#notes' >> "$dir/r/compose.yaml"; run; grep -q 'compose.yaml.*ambiguous' "$dir/out" || { echo "FAIL: no ambiguity warning (URL)"; failed=1; }
+
 [ "$failed" = 0 ] && echo "wiki-check.test.sh: all cases pass"
 exit "$failed"

@@ -61,6 +61,16 @@ export function headings(markdown) {
 	});
 }
 
+// Slugs that more than one heading produces (the first keeps the bare slug, the others get -1, -2), with the count.
+export function duplicateSlugs(markdown) {
+	const counts = new Map();
+	for (const { text } of headings(markdown)) {
+		const base = slug(headingText(text));
+		counts.set(base, (counts.get(base) ?? 0) + 1);
+	}
+	return new Map([...counts].filter(([, count]) => count > 1));
+}
+
 export function anchors(markdown) {
 	const seen = new Map();
 	const result = new Set();
@@ -110,7 +120,7 @@ export function check({ root, strictSize }) {
 	for (const file of existsSync(wikiDir) ? readdirSync(wikiDir).filter((f) => f.endsWith(".md")) : []) {
 		const path = join(wikiDir, file);
 		const text = readFileSync(path, "utf8");
-		pages.set(file.slice(0, -3), { path, text, anchors: anchors(text) });
+		pages.set(file.slice(0, -3), { path, text, anchors: anchors(text), duplicates: duplicateSlugs(text) });
 	}
 
 	// One wiki URL (repository file or wiki file): the page and, with a fragment, the anchor must exist.
@@ -119,6 +129,12 @@ export function check({ root, strictSize }) {
 		const target = pages.get(name);
 		if (!target) return error(file, line, `wiki link to the missing page "${name}"`);
 		if (fragment && !target.anchors.has(fragment)) error(file, line, `wiki link to the missing anchor "${name}#${fragment}"`);
+		else if (fragment) warnAmbiguous(file, line, name, fragment);
+	};
+	// A link to a bare slug that several headings share lands on the first of them.
+	const warnAmbiguous = (file, line, name, fragment) => {
+		const count = pages.get(name)?.duplicates.get(fragment);
+		if (count) warn(file, line, `anchor "${name}#${fragment}" is ambiguous: ${count} headings share it`);
 	};
 	const scanUrls = (file, line, text) => {
 		for (const m of text.matchAll(WIKI_URL_PATTERN)) {
@@ -131,7 +147,7 @@ export function check({ root, strictSize }) {
 		for (const { line, text } of proseLines(page.text)) {
 			const stripped = text.replace(/`[^`]*`/g, "");
 			const targets = [
-				...[...stripped.matchAll(/\]\(\s*<?([^)\s>]*)>?(?:\s+"[^"]*")?\s*\)/g)].map((m) => m[1]),
+				...[...stripped.matchAll(/\]\(\s*<?((?:[^()\s>]|\([^()\s]*\))*)>?(?:\s+"[^"]*")?\s*\)/g)].map((m) => m[1]),
 				...[...stripped.matchAll(/\bsrc="([^"]*)"/g)].map((m) => m[1]),
 				...[...stripped.matchAll(/\bsrcset="([^"]*)"/g)].flatMap((m) =>
 					m[1]
@@ -142,9 +158,10 @@ export function check({ root, strictSize }) {
 			];
 			for (const target of targets) {
 				if (target.startsWith(WIKI_URL)) continue;
-				if (/^(https?:|mailto:)/.test(target)) continue;
+				if (/^(https?:|mailto:|tel:)/.test(target)) continue;
 				if (target.startsWith("#")) {
 					if (!page.anchors.has(target.slice(1))) error(page.path, line, `missing anchor "${target}" on ${name}`);
+					else warnAmbiguous(page.path, line, name, target.slice(1));
 				} else if (target.startsWith("images/")) {
 					if (!existsSync(join(wikiDir, target))) error(page.path, line, `missing image "${target}"`);
 				} else if (/^[^/.#]+(#.*)?$/.test(target)) {
@@ -153,6 +170,7 @@ export function check({ root, strictSize }) {
 					if (!to) error(page.path, line, `link to the missing page "${pageName}"`);
 					else if (fragment !== undefined && !to.anchors.has(fragment))
 						error(page.path, line, `missing anchor "${pageName}#${fragment}"`);
+					else if (fragment !== undefined) warnAmbiguous(page.path, line, pageName, fragment);
 				} else {
 					error(page.path, line, `unknown link form "${target}"`);
 				}
@@ -230,9 +248,17 @@ export function check({ root, strictSize }) {
 	}
 
 	// Check 5 and 6: em dashes and sizes.
+	const readme = join(root, "README.md");
+	if (existsSync(readme)) {
+		readFileSync(readme, "utf8")
+			.split("\n")
+			.forEach((text, i) => {
+				if (text.includes("\u2014")) error(readme, i + 1, "em dash");
+			});
+	}
 	for (const [name, page] of pages) {
 		page.text.split("\n").forEach((text, i) => {
-			if (text.includes("—")) error(page.path, i + 1, "em dash");
+			if (text.includes("\u2014")) error(page.path, i + 1, "em dash");
 		});
 		if (NOT_PAGES.has(name) || page.text.split("\n")[0] === LONG_MARKER) continue;
 		const words = page.text.split(/\s+/).filter(Boolean).length;
