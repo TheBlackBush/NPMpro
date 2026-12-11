@@ -27,6 +27,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 ## CrowdSec
 
 - [CrowdSec](CrowdSec): blocking attackers with CrowdSec and AppSec, step by step
+  - Sub pages: [Install](CrowdSec-Install), [Settings](CrowdSec-Settings), [Log format](CrowdSec-Log-format), [TLS handshake log](CrowdSec-TLS-handshake-log), [Protection](CrowdSec-Protection), [Troubleshooting](CrowdSec-Troubleshooting)
 
 ## Hosts and traffic
 
