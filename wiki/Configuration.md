@@ -116,7 +116,7 @@ The `INITIAL_*` variables (the first admin) are used on the first start only. Ch
 
 ## DNS resolver
 
-The resolver is the DNS server nginx uses for upstream names, such as a proxy host's forward host. Set it in Settings, nginx, DNS resolver, or with `NGINX_RESOLVER`, `NGINX_RESOLVER_HOSTS`, `NGINX_RESOLVER_IPV6` and `NGINX_RESOLVER_VALID` (a time such as `30s`, `5m` or `1h30m`; empty or zero uses each record's TTL). Empty servers mean the container's own resolvers. Addresses you set replace them, so a name only they know (another container on a Docker network, 127.0.0.11) is no longer found unless one of your servers answers it. A save warns about an address that does not answer and still saves. A custom `http.conf` or `stream.conf` must not add a `resolver` line.
+The resolver is the DNS server nginx uses for upstream names, such as a proxy host's forward host. Set it in Settings, nginx, DNS resolver, or with `NGINX_RESOLVER`, `NGINX_RESOLVER_HOSTS`, `NGINX_RESOLVER_IPV6` and `NGINX_RESOLVER_VALID` (a time such as `30s`, `5m` or `1h30m`; empty uses each record's TTL). Empty servers mean the container's own resolvers. Addresses you set replace them, so a name only they know (another container on a Docker network, 127.0.0.11) is no longer found unless one of your servers answers it. A save warns about an address that does not answer and still saves. A custom `http.conf` or `stream.conf` must not add a `resolver` line.
 
 ## SECRET_KEY
 
