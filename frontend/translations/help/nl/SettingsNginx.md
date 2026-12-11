@@ -33,4 +33,4 @@ Allemaal standaard uit. Zet een module alleen aan als een eigen configuratie van
 - **NTLM-upstreams**: `ntlm` in upstreamblokken. Variabele: `NGINX_LOAD_NTLM_MODULE`.
 - **Verkeersstatus van virtuele hosts**: `vhost_traffic_status_*`-directives. Variabele: `NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE`.
 
-Meer in de wiki: Configuration.
+Meer in de wiki: Configuration: Settings table.

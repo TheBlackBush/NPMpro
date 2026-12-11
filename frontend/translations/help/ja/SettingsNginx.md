@@ -33,4 +33,4 @@ TLS 1.2 や NIST P カーブをオフにすると、古いブラウザーやク�
 - **NTLM アップストリーム**: アップストリームブロック内の `ntlm`。変数: `NGINX_LOAD_NTLM_MODULE`。
 - **仮想ホストのトラフィックステータス**: `vhost_traffic_status_*` ディレクティブ。変数: `NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE`。
 
-詳しくは wiki を参照してください: Configuration。
+詳しくは wiki を参照してください: Configuration: Settings table。

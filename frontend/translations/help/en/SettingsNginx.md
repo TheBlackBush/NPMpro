@@ -33,4 +33,4 @@ All default to off. Turn on a module only when a custom config of yours needs it
 - **NTLM upstreams**: `ntlm` in upstream blocks. Variable: `NGINX_LOAD_NTLM_MODULE`.
 - **Virtual host traffic status**: `vhost_traffic_status_*` directives. Variable: `NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE`.
 
-More in the wiki: Configuration.
+More in the wiki: Configuration: Settings table.

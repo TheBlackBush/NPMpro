@@ -33,4 +33,4 @@
 - **Upstream с NTLM**: `ntlm` в блоках upstream. Переменная: `NGINX_LOAD_NTLM_MODULE`.
 - **Статус трафика виртуальных хостов**: директивы `vhost_traffic_status_*`. Переменная: `NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE`.
 
-Подробнее в вики: Configuration.
+Подробнее в вики: Configuration: Settings table.

@@ -33,4 +33,4 @@
 - **NTLM 上游**：upstream 块中的 `ntlm`。变量：`NGINX_LOAD_NTLM_MODULE`。
 - **虚拟主机流量状态**：`vhost_traffic_status_*` 指令。变量：`NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE`。
 
-更多内容见 wiki：Configuration。
+更多内容见 wiki：Configuration: Settings table。

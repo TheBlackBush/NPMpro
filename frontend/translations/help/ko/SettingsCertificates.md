@@ -40,4 +40,4 @@ ACME 서버(`ACME_SERVER`로 다른 서버를 지정하지 않으면 Let's Encry
 
 - **ECH 키 교체 주기**: ECH 스크립트(`/data/tls/ech/cron.sh`)를 실행하는 간격으로 1~24시간입니다. 스크립트가 비어 있지 않을 때만 사용됩니다. 기본값: 1. 변수: `ECH_ROTATION_INTERVAL`. 즉시 적용됩니다.
 
-자세한 내용은 위키를 참조하세요: Security.
+자세한 내용은 위키를 참조하세요: Security: Network and TLS.

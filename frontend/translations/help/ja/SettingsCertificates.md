@@ -40,4 +40,4 @@ ACME サーバー(`ACME_SERVER` で別のサーバーを指定しない限り Le
 
 - **ECH キーのローテーション間隔**: ECH スクリプト(`/data/tls/ech/cron.sh`)の実行間隔で、1 から 24 時間です。スクリプトが空でない場合にのみ使われます。デフォルト: 1。変数: `ECH_ROTATION_INTERVAL`。すぐに適用されます。
 
-詳しくは wiki を参照してください: Security。
+詳しくは wiki を参照してください: Security: Network and TLS。

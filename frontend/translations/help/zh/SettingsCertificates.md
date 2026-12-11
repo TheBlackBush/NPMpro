@@ -40,4 +40,4 @@
 
 - **ECH 密钥轮换间隔**：运行你的 ECH 脚本（`/data/tls/ech/cron.sh`）之间相隔 1 到 24 小时。仅在脚本不为空时使用。默认值：1。变量：`ECH_ROTATION_INTERVAL`。立即生效。
 
-更多内容见 wiki：Security。
+更多内容见 wiki：Security: Network and TLS。

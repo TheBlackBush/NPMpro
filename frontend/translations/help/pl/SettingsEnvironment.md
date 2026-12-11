@@ -7,4 +7,4 @@ Wartości haseł, adresów e-mail i kluczy nigdy nie są pokazywane. Widzisz tyl
 - **Ustawienia ustawione przez zmienne środowiskowe**: ustawienia, które zmienna obecnie blokuje w Ustawieniach, ze zmienną i sekcją. Usuń zmienną, aby znów zarządzać tym ustawieniem w interfejsie.
 - **Grupy zmiennych**: zmienne startowe, takie jak porty, powiązania, użytkownicy, TLS i przełączniki nginx, moduły i PHP, baza danych i pierwsze uruchomienie oraz konto certyfikatów. Każdy wiersz pokazuje zmienną, jej wartość lub domyślną, stan (ustawiona lub nieustawiona) i opis. Niektóre zmienne są też ustawieniami; ich wiersz mówi "ustawienie".
 
-Więcej w wiki: Configuration.
+Więcej w wiki: Configuration: Settings table.

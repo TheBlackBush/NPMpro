@@ -40,4 +40,4 @@ Both apply after the nginx reload that saving runs, and both turn TLS certificat
 
 - **ECH key rotation interval**: 1 to 24 hours between runs of your ECH script (`/data/tls/ech/cron.sh`). Used only when the script is not empty. Default: 1. Variable: `ECH_ROTATION_INTERVAL`. Applies at once.
 
-More in the wiki: Security.
+More in the wiki: Security: Network and TLS.
