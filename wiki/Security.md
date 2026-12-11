@@ -1,46 +1,57 @@
 # Security
 
-How NPMpro is hardened and the security options you can add. CrowdSec (with AppSec, bot detection and rate limit bans) has its own page: [CrowdSec](CrowdSec).
+What NPMpro protects by itself, what you can turn on, and how to check that an image is the one the project built. Start with the hardening table, then follow the page that fits your task.
+
+| I want to... | Page |
+|---|---|
+| Know which headers a client cannot send, set up Encrypted Client Hello, choose an ACME server or decide about Cloudflare | [Security: Network and TLS](Security-Network-and-TLS) |
+| Allow or block visitors by country | [Security: Geoblocking](Security-Geoblocking) |
+| Read the risks of outbound connections, mail, webhooks and password reset | [Security: Feature notes](Security-Feature-notes) |
+| Ban attackers, run a firewall for web applications, detect bots | [CrowdSec](CrowdSec) |
+| Keep stored secrets safe | [Instance key](Instance-key) |
+
+Security notes about a feature live in [Security: Feature notes](Security-Feature-notes). The feature's own page says how to use it.
 
 ## Hardening in NPMpro
 
-- hardened TLS by default: patched nginx built with aws-lc compiled from source, enforced cipher and curve order, certificate compression (zlib-ng and brotli), optional encrypted client hello (see [Encrypted Client Hello (ECH)](Security-Network-and-TLS#encrypted-client-hello-ech))
-- security headers always sent, fingerprinting headers stripped, based on the OWASP secure headers project
-- forwarding and identity headers from clients are rewritten or removed before they reach an upstream, see [Headers from clients](Security-Network-and-TLS#headers-from-clients)
-- several access lists per host and per location, see [Usage](Usage#access-lists)
-- a hardened web UI: https, strict CSP, an httpOnly cookie instead of local storage, rate limits and more
-- opt-in logging: no log files on disk unless you turn them on
-- rate limiting per host: requests per client IP for proxy, redirection and 404 hosts, see [Rate limiting per host](Host-options#rate-limiting)
-- CrowdSec support, including AppSec (WAF) and bot detection: [CrowdSec](CrowdSec)
-- forward authentication in front of your services: [Forward authentication](Forward-Authentication)
-- API tokens for scripts: stored only as a SHA-256 hash, each permission capped at the owner's, failed attempts rate limited, see [API tokens and MCP](API-tokens-and-MCP)
-- the API reference at `/api-reference` is a page of the web interface with its CSP (only NPMpro's own scripts, styles
-  and fonts); a token pasted there for Try it stays in the page's memory and is never stored, see
-  [API reference](API-tokens-and-MCP#api-reference)
-- HTTP/3: expose the https port over udp too (443/udp)
-- HSTS: add your domain to the [HSTS preload list](https://hstspreload.org) if you enabled HSTS for it
-- users who are not administrators cannot set raw nginx config, a request variable ($) or a unix socket (unix:) as a forward target, serve files from outside /var/www, or use a regular expression (a name starting with ~) as a domain name; values an administrator stored stay and can be kept
-- a sign-in for an unknown or passwordless account takes as long as a wrong password, so the answer time does not tell which email addresses exist
+| Protection | Where |
+|---|---|
+| TLS: patched nginx built with aws-lc, fixed cipher and curve order, certificate compression, optional Encrypted Client Hello | [Encrypted Client Hello (ECH)](Security-Network-and-TLS#encrypted-client-hello-ech) |
+| Security headers always sent, headers that reveal the software removed (based on the OWASP secure headers project) | always on |
+| Forwarding and identity headers from clients rewritten or removed before they reach an upstream | [Headers from clients](Security-Network-and-TLS#headers-from-clients) |
+| Several access lists per host and per location | [Access lists](Usage#access-lists) |
+| Country rules in access lists | [Geoblocking](Security-Geoblocking) |
+| Web UI over https only, with a strict CSP, an httpOnly cookie instead of local storage and rate limits | always on |
+| No log files on disk until you turn on Write log files | [Settings table](Configuration-Settings-table) |
+| Requests per client IP, per host and per location | [Rate limiting per host](Host-options#rate-limiting) |
+| Bans, AppSec (a web application firewall) and bot detection | [CrowdSec](CrowdSec) |
+| Sign-in in front of your services | [Forward authentication](Forward-Authentication) |
+| API tokens stored only as a SHA-256 hash, each permission capped at the owner's, failed attempts rate limited | [API tokens and MCP](API-tokens-and-MCP) |
+| The API reference page has its own CSP; a token you paste for Try it stays in the page's memory | [API reference](API-tokens-and-MCP#api-reference) |
+| HTTP/3 over 443/udp | [Installation](Installation) |
 
-## Bot detection and rate limiting
+More facts:
 
-Bot detection is described on the CrowdSec page: [Bot detection](CrowdSec-Protection#bot-detection-optional). A host can also limit requests per client IP itself, see [Rate limiting per host](Host-options#rate-limiting); CrowdSec can ban clients that keep hitting a limit: [Rate limiting](CrowdSec-Protection#rate-limiting).
+- Users who are not administrators cannot set raw nginx config, a `$` or `unix:` forward target, files outside `/var/www` or a regular expression (a name starting with `~`) as a domain name. Values an administrator stored stay.
+- A sign-in for an unknown or passwordless account takes as long as a wrong password, so the answer time does not tell which email addresses exist.
+- If you turned on HSTS for a domain, add the domain to the [HSTS preload list](https://hstspreload.org).
 
-Behind another proxy, load balancer or tunnel, set Trusted proxy IPs (Settings, Network) before you turn a rate limit on. Without it every visitor has the proxy's address and one limit hits all of them. The same holds for country rules, see [Private and local addresses](Security-Geoblocking#private-and-local-addresses).
+Behind another proxy, load balancer or tunnel, set Trusted proxy IPs (Settings, Network) before you turn on a rate limit or country rules. Without it every visitor has the proxy's address, one limit hits all of them and country rules see a private address.
 
-## Verify an image
+## Verify an image and its package list (SBOM)
 
-Every published image (`ghcr.io/theblackbush/npmpro` and `blackbush/npmpro`, every tag) is signed by the GitHub
-workflow that built it, without a key (Sigstore). To check one:
+Every published image (`ghcr.io/theblackbush/npmpro` and `blackbush/npmpro`, every tag) is signed by the GitHub workflow that built it, without a key (Sigstore). Check a signature:
 
-    cosign verify ghcr.io/theblackbush/npmpro:latest \
-      --certificate-identity-regexp '^https://github.com/TheBlackBush/NPMpro/' \
-      --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```sh
+cosign verify ghcr.io/theblackbush/npmpro:latest \
+  --certificate-identity-regexp '^https://github.com/TheBlackBush/NPMpro/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
 
-## SBOM
+Every image also carries a list of its packages (an SBOM, in SPDX format) and its build provenance. Show the list:
 
-Every image carries a list of its packages (SPDX) and its build provenance. To see them:
+```sh
+docker buildx imagetools inspect ghcr.io/theblackbush/npmpro:latest --format '{{ json .SBOM }}'
+```
 
-    docker buildx imagetools inspect ghcr.io/theblackbush/npmpro:latest --format '{{ json .SBOM }}'
-
-Scanners such as Trivy, Grype or Docker Scout read it from the registry.
+Scanners such as Trivy, Grype or Docker Scout read the list from the registry.
