@@ -176,7 +176,7 @@ For the first three there are two ways out. `docker exec` works while the start 
 
 ## An interrupted key rotation
 
-A rotation (`secret-key.js rotate`, see [Security](Instance-key#rotating-the-key)) that is killed or loses power leaves the files `secret.key.next`, `secret-key.check.next` and `database.json.next` next to the key file. The next start settles it, and the log says which:
+A rotation (`secret-key.js rotate`, see [Instance key](Instance-key#rotating-the-key)) that is killed or loses power leaves the files `secret.key.next`, `secret-key.check.next` and `database.json.next` next to the key file. The next start settles it, and the log says which:
 
 - `Finished an interrupted key rotation`: the values had been changed, the rest of the rotation was done now. Nothing for you to do.
 - `Removed the files of an unfinished key rotation`: the values had not been changed, the leftovers are gone and the old key stays.
