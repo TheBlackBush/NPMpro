@@ -61,7 +61,7 @@ An ACME directory URL entered in Settings follows these rules:
 
 ## Upstream certificates
 
-NPMpro does not verify the certificate of an HTTPS upstream, so a self-signed certificate works and a forged one is not noticed. Keep HTTPS upstreams on a network you trust. This applies to every proxy host, including each server of a [load balanced](Load-balancing#requests-and-retries) host, and to a stream with TLS to the upstream.
+NPMpro does not verify the certificate of an HTTPS upstream, so a self-signed certificate works and a forged one is not noticed. Keep HTTPS upstreams on a network you trust. This applies to every proxy host, including each server of a [load balanced](Load-balancing#requests-and-retries) host, to a stream with TLS to the upstream, and to a forward authentication provider reached over `https`.
 
 ## Cloudflare checklist
 
