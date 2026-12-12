@@ -5,9 +5,9 @@ Find your symptom in the table, then read that section or page.
 | Symptom as you see it | Page |
 |---|---|
 | The container stops or does not start | [The container stops at start](#the-container-stops-at-start) |
-| The start log names the instance key | [Troubleshooting: Instance key](Troubleshooting-Instance-key) |
+| The start log names the instance key, `SECRET_KEY` or a key file | [Troubleshooting: Instance key](Troubleshooting-Instance-key) |
 | The start log says a database settings file cannot be used | [Database](Database#the-connection-file-and-the-way-back) |
-| A database move or restore fails | [Database: move](Database#when-a-move-fails), [restore](Database#database-backup-and-restore) |
+| A database move fails, or you go back to an older image | [Database: move](Database#when-a-move-fails), [going back](Database#database-backup-and-restore) |
 | The checks of a migration fail | [Upgrading from NPMplus](Upgrading-from-NPMplus#if-the-migration-checks-fail) |
 | A saved setting does not apply | [A Settings change has no effect](#a-settings-change-has-no-effect) |
 | A host shows "Config error" | [A host shows offline or "Config error"](#a-host-shows-offline-or-config-error) |
@@ -63,7 +63,7 @@ An environment variable hides a value you saved in Settings: the variable wins.
 
 NPMpro tests the nginx config whenever it writes one. If the test fails, the host gets a red "Config error" status (click it to see the nginx message), and nginx keeps running with the other hosts.
 
-- The usual cause is custom or advanced config of that host (or a custom location). Fix it and save the host again.
+- The usual cause is custom or advanced config of that host (or a custom location).
 - Without a message from nginx, read the nginx error log in the docker logs.
 - If the formatter fails on non-standard custom config, turn off Format nginx configs in Settings, Advanced.
 - **Forward authentication: no upstream for `<Provider>`:** set the default upstream for that provider in Settings, Forward authentication, or the host's own upstream, see [Forward authentication](Forward-Authentication).
@@ -74,7 +74,7 @@ NPMpro tests the nginx config whenever it writes one. If the test fails, the hos
 
 - **HTTP challenge:** the domain must resolve to your public IP and port 80 must be forwarded to NPMpro. Use the reachability check in the certificate dialog. With `DISABLE_HTTP=true` or a changed `HTTP_PORT` use the DNS challenge instead. A custom location with exactly the path `/.well-known/acme-challenge/` and the type empty or `^~` passes the challenges to its target, so NPMpro's own request fails: see [Host options](Host-options).
 - **DNS challenge:** check the credentials of your provider and give DNS time to update (Propagation Seconds in the dialog). Some providers need a token that can write to the zone.
-- **ACME profile:** "The ACME server does not offer this profile" means the profile is not available there; "Could not check the ACME server profiles" means the server was not reachable.
+- **ACME profile** (checked when you save it in Settings, Certificates & TLS): "The ACME server does not offer this profile" means the profile is not available there; "Could not check the ACME server profiles" means the server was not reachable.
 - **Must-Staple:** Let's Encrypt refuses Must-Staple requests. Turn OCSP Must-Staple off with Let's Encrypt.
 - **Rate limits:** after many failed attempts wait before trying again, see https://letsencrypt.org/docs/rate-limits/.
 - **Other CAs:** ZeroSSL needs an email (NPMpro fetches the EAB pair for it); Google Trust Services needs an email and an EAB key ID and HMAC key (`gcloud publicca external-account-key create`). Enter them in Settings, Certificates & TLS, ACME account (Connect), or set the `ACME_*` variables. A failed registration shows the CA's message on the account card: **Try again** retries, **Change** corrects the values.
@@ -94,7 +94,7 @@ The log shows `Certbot lineage npm-<id> has no certificate and is no longer rene
 
 ## HTTP/3 does not work
 
-**What to do:** check these in order.
+**What to do:** check in order.
 
 - Expose the https port over udp too (443/udp). With `network_mode: host` this is a firewall or router question.
 - Turn on HTTP/3 Support for the host.
@@ -124,9 +124,9 @@ The host has a rate limit that the visitor exceeded. The zone name in the error 
 
 ## Signed out after every restart
 
-You are signed out at every restart only when the data folder is not kept or `cookie-secret` in it cannot be written (the start log says so).
+This happens when the data folder is not kept or `cookie-secret` in it cannot be written (the start log says so).
 
-**What to do:** mount `/data` as a volume that survives a recreate, or set `COOKIE_SECRET` to a long random string in `compose.yaml` and recreate the container. How to generate one is on the [Configuration](Configuration#cookie_secret) page.
+**What to do:** mount `/data` as a volume that survives a recreate, or set `COOKIE_SECRET` to a long random string in `compose.yaml` and recreate the container. [Configuration](Configuration#cookie_secret) shows how to generate one.
 
 ## Reporting a bug
 
