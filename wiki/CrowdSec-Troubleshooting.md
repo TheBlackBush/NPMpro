@@ -30,7 +30,7 @@ AppSec fails when CrowdSec is down. With **When AppSec cannot be reached** on **
 
 AppSec also answers 401 when it cannot check the key with its LAPI (CrowdSec 1.6 after 200 ms, any version on an error answer of the LAPI). While the LAPI itself takes the key, NPMpro does not treat that 401 as a refused key. The request follows **When AppSec cannot be reached** (so **Deny the request** stays closed), Settings, CrowdSec shows **AppSec answered HTTP 401** and nginx logs `AppSec answered 401 without a refusal confirmed by the LAPI` once a minute. The same applies with **TLS client certificate** as the authentication, where the LAPI never sees the key. An AppSec answer 403 still follows the failure action.
 
-**What to do:** check that CrowdSec and its LAPI run and answer quickly (`docker logs crowdsec`), then **Test connection** in Settings, CrowdSec.
+**What to do:** check that CrowdSec and its LAPI run and answer quickly, and that the AppSec URL and the LAPI URL point to the same CrowdSec (`docker logs crowdsec`), then **Test connection** in Settings, CrowdSec.
 
 ## Every host answers with 403
 
