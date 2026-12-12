@@ -14,7 +14,7 @@ Signing in to the NPMpro web UI: passwords, two-factor authentication and OIDC. 
 
 ## Passwords and two-factor authentication
 
-Every user signs in with an email address and a password. Two-factor authentication (TOTP, with one-time backup codes) can be turned on for each account in the user menu (Account window, **MFA** part). When password sign-in is off (OIDC only), the **Password** part still changes the password and says that it is used again once password sign-in is turned back on. If you are locked out, the password and MFA can be reset from the command line (SQLite only): `docker exec -it npmpro password-reset.js USER_EMAIL [--disable-mfa]`, the new password is read from stdin. See [Usage](Usage#password-and-mfa-reset). The session cookie is signed with `COOKIE_SECRET`, see [Configuration](Configuration#cookie_secret).
+Every user signs in with an email address and a password. Two-factor authentication (TOTP, with one-time backup codes) can be turned on for each account in the user menu (Account window, **MFA** part). When password sign-in is off (OIDC only), the **Password** part still changes the password and says that it is used again once password sign-in is turned back on. If you are locked out, the password and MFA can be reset from the command line (SQLite only): `docker exec -it npmpro password-reset.js USER_EMAIL [--disable-mfa]`, the new password is read from stdin. See [Usage](Usage-Settings-and-users#password-and-mfa-reset). The session cookie is signed with `COOKIE_SECRET`, see [Configuration](Configuration#cookie_secret).
 
 ## Password reset by mail
 

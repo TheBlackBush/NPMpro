@@ -36,4 +36,4 @@ What visitors see when a host cannot answer is chosen per host, with **Global se
 ## Access lists
 
 When using multiple Access Lists on a Proxy Host or a Proxy Location, they are evaluated in a top-down order from the UI.
-The `Satisfy Any` or `Pass Auth to Upstream` only get applied if they are set on the first Access List assigned to a proxy host/location. More on access lists: [Usage](Usage#access-lists).
+The `Satisfy Any` or `Pass Auth to Upstream` only get applied if they are set on the first Access List assigned to a proxy host/location. More on access lists: [Usage](Usage-Hosts#access-lists).

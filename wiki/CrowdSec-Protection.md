@@ -55,7 +55,7 @@ For hosts used by apps, turn on Disable Crowdsec Appsec (this also turns off bot
 
 ## Rate limiting
 
-Set the limit on the host, see [Rate limiting per host](Host-options#rate-limiting). For every refused request nginx writes a `limiting requests, excess` line to the error log, which the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) already lists. The scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection bans a client after 6 refused requests in quick succession (a leaky bucket of capacity 5 that drains one request per minute). Lines of a host in dry run and lines of requests that were only delayed never match, so only enforced refusals count.
+Set the limit on the host, see [Rate limiting per host](Rate-limiting). For every refused request nginx writes a `limiting requests, excess` line to the error log, which the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) already lists. The scenario `crowdsecurity/nginx-req-limit-exceeded` from the collection bans a client after 6 refused requests in quick succession (a leaky bucket of capacity 5 that drains one request per minute). Lines of a host in dry run and lines of requests that were only delayed never match, so only enforced refusals count.
 
 nginx writes the client IP itself, so bans cannot be forged. The request line however is written as the client sent it: a crafted one can put any value into `target_fqdn`, so do not build whitelists on the domain of an error log alert.
 

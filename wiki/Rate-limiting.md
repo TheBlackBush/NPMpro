@@ -4,7 +4,7 @@ Part of [Host-options](Host-options).
 
 ## Rate limiting
 
-A host can limit how many requests each client IP may send. nginx counts the requests per client address (`limit_req`) and refuses or slows down the ones over the limit. It is set per host, for proxy hosts (and their custom locations), redirection hosts and 404 hosts. Streams have their own connection limit, see [Streams](Host-options#streams). The limit is off for every host until you turn it on. Set it in the Rate limit card on the Advanced tab of the host window (see [In the host window](Host-options#in-the-host-window)), or through the API and the MCP tools (the fields below).
+A host can limit how many requests each client IP may send. nginx counts the requests per client address (`limit_req`) and refuses or slows down the ones over the limit. It is set per host, for proxy hosts (and their custom locations), redirection hosts and 404 hosts. Streams have their own connection limit, see [Streams](#streams). The limit is off for every host until you turn it on. Set it in the Rate limit card on the Advanced tab of the host window (see [In the host window](#in-the-host-window)), or through the API and the MCP tools (the fields below).
 
 The client address is the one nginx sees after the trusted proxies are applied. Behind another proxy, load balancer or tunnel set Trusted proxy IPs (Settings, Network) first: otherwise every visitor shares the proxy's address and one limit hits all of them.
 
@@ -119,7 +119,7 @@ The card also shows notes. Behind another proxy, set Trusted proxy IPs (Settings
   <img alt="The Rate limit card on the Advanced tab of a proxy host, open, with the preset, rate and burst, and More options open" src="images/rate-limit-card-light.png" width="720">
 </picture>
 
-Each custom location of a proxy host has a **Rate limit** part, with a **Limit** select: **Host's limit**, **Own limit** or **No limit**. These are the modes described in [Custom locations](Host-options#custom-locations). **Own limit** shows the preset, rate, unit and burst, with excess and delay under **More options**. While the host's limit is off, the part says "Turn on the rate limit on the Advanced tab to limit this location".
+Each custom location of a proxy host has a **Rate limit** part, with a **Limit** select: **Host's limit**, **Own limit** or **No limit**. These are the modes described in [Custom locations](#custom-locations). **Own limit** shows the preset, rate, unit and burst, with excess and delay under **More options**. While the host's limit is off, the part says "Turn on the rate limit on the Advanced tab to limit this location".
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/rate-limit-location-dark.png">

@@ -19,11 +19,11 @@ Security notes about a feature live in [Security: Feature notes](Security-Featur
 | TLS: patched nginx built with aws-lc, fixed cipher and curve order, certificate compression, optional Encrypted Client Hello | [Encrypted Client Hello (ECH)](Security-Network-and-TLS#encrypted-client-hello-ech) |
 | Security headers always sent, headers that reveal the software removed (based on the OWASP secure headers project) | always on |
 | Forwarding and identity headers from clients rewritten or removed before they reach an upstream | [Headers from clients](Security-Network-and-TLS#headers-from-clients) |
-| Several access lists per host and per location | [Access lists](Usage#access-lists) |
+| Several access lists per host and per location | [Access lists](Usage-Hosts#access-lists) |
 | Country rules in access lists | [Geoblocking](Security-Geoblocking) |
 | Web UI over https only, with a strict CSP, an httpOnly cookie instead of local storage and rate limits | always on |
 | No log files on disk until you turn on Write log files | [Settings table](Configuration-Settings-table) |
-| Requests per client IP, per host and per location | [Rate limiting per host](Host-options#rate-limiting) |
+| Requests per client IP, per host and per location | [Rate limiting per host](Rate-limiting) |
 | Bans, AppSec (a web application firewall) and bot detection | [CrowdSec](CrowdSec) |
 | Sign-in in front of your services | [Forward authentication](Forward-Authentication) |
 | API tokens stored only as a SHA-256 hash, each permission capped at the owner's, failed attempts rate limited | [API tokens and MCP](API-tokens-and-MCP) |

@@ -29,13 +29,13 @@ On Unraid: [Installation on Unraid](https://github.com/TheBlackBush/NPMpro/wiki/
 ## Features
 
 - **Hosts:** proxy hosts, redirection hosts, 404 hosts and TCP/UDP streams, with HTTP/3, gRPC, load balancing, serving files or PHP, zstd and brotli ([Features](https://github.com/TheBlackBush/NPMpro/wiki/Features), [Host options](https://github.com/TheBlackBush/NPMpro/wiki/Host-options), [Load balancing](https://github.com/TheBlackBush/NPMpro/wiki/Load-balancing), [PHP](https://github.com/TheBlackBush/NPMpro/wiki/PHP))
-- **Certificates:** short-lived Let's Encrypt certificates by default, other ACME servers, DNS challenge with saved credentials, custom certificates and mTLS ([Usage](https://github.com/TheBlackBush/NPMpro/wiki/Usage#certificates))
+- **Certificates:** short-lived Let's Encrypt certificates by default, other ACME servers, DNS challenge with saved credentials, custom certificates and mTLS ([Usage](https://github.com/TheBlackBush/NPMpro/wiki/Usage-Certificates))
 - **DNS:** domains per DNS credential, fetched from 13 providers, and dynamic DNS that keeps names pointed at your public IP, with address and alias records, presets for Namecheap, No-IP and Dynu and a custom HTTP updater ([DNS](https://github.com/TheBlackBush/NPMpro/wiki/DNS), [DNS providers](https://github.com/TheBlackBush/NPMpro/wiki/DNS-providers))
 - **Hardened TLS:** aws-lc, enforced ciphers and curves, optional Encrypted Client Hello ([Security](https://github.com/TheBlackBush/NPMpro/wiki/Security))
 - **CrowdSec:** blocking with AppSec (WAF) and bot detection ([CrowdSec](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec))
 - **Forward authentication:** built in for Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia and Authentik ([Forward authentication](https://github.com/TheBlackBush/NPMpro/wiki/Forward-Authentication))
 - **Web UI sign-in:** OIDC, two-factor authentication (TOTP) and users with per-section permissions ([Authentication](https://github.com/TheBlackBush/NPMpro/wiki/Authentication))
-- **Access lists:** several per host and per location ([Usage](https://github.com/TheBlackBush/NPMpro/wiki/Usage#access-lists))
+- **Access lists:** several per host and per location ([Usage](https://github.com/TheBlackBush/NPMpro/wiki/Usage-Hosts#access-lists))
 - **Settings in the web UI:** nearly every option, with an environment variable that wins and locks the field ([Configuration](https://github.com/TheBlackBush/NPMpro/wiki/Configuration))
 - **Monitoring:** traffic statistics per host, GeoIP, active CrowdSec bans and a GoAccess report ([Monitoring](https://github.com/TheBlackBush/NPMpro/wiki/Monitoring))
 - **Backup and restore:** one encrypted file, merge and per-page import and export, scheduled backups ([Backup and restore](https://github.com/TheBlackBush/NPMpro/wiki/Backup-and-restore))
