@@ -70,7 +70,7 @@ Could not use /data/npmpro/database.json: <reason>. Delete or rename it and rest
 
 NPMpro never falls back to SQLite on its own. Either put back the right `database.json`, or rename it and restart to go back to the SQLite database as it was before the move. See [Database](Database#the-connection-file-and-the-way-back).
 
-If the file is fine but its password cannot be opened, because the instance key is missing or is not the one that sealed it, the log shows the message of the instance key instead, see [The instance key is refused](Troubleshooting#the-instance-key-is-refused). Put back the key that belongs to the file (they belong together).
+If the file is fine but its password cannot be opened, because the instance key is missing or is not the one that sealed it, the log shows the message of the instance key instead, see [The instance key is refused](Troubleshooting-Instance-key#the-instance-key-is-refused). Put back the key that belongs to the file (they belong together).
 
 ## A database move fails
 
@@ -93,7 +93,7 @@ The database in use before the move is never changed or deleted. It is your way 
 
 `database.json` holds the connection, with the password encrypted by the instance key (the file `/data/npmpro/secret.key`, or the variable `SECRET_KEY`, see [Instance key](Instance-key#secret_key)). The two belong together: keep and copy them together, because without the key NPMpro cannot read the password and does not start. `secret-key.js rotate` re-seals the password in `database.json` with the new key, and `secret-key.js status` shows whether it opens.
 
-If `database.json` cannot be used (damaged, edited by hand, or the key is missing), NPMpro does not fall back to SQLite. It does not start and logs which file to remove, see [Troubleshooting](Troubleshooting#the-database-settings-file-cannot-be-used).
+If `database.json` cannot be used (damaged, edited by hand, or the key is missing), NPMpro does not fall back to SQLite. It does not start and logs which file to remove, see [Troubleshooting](#the-database-settings-file-cannot-be-used).
 
 ## Environment variables
 

@@ -28,7 +28,7 @@ AppSec fails when CrowdSec is down. With **When AppSec cannot be reached** on **
 
 ### A key CrowdSec refuses
 
-A key CrowdSec refuses never locks anyone out. When the LAPI refuses the key too (HTTP 401 or 403 to NPMpro's decisions poll, a save or **Test connection**), requests pass without bans and without the AppSec check. Settings, CrowdSec shows **API key refused by CrowdSec (HTTP 401)** (or 403), the dashboard shows a warning named **CrowdSec API key refused** (see [Troubleshooting](Troubleshooting#crowdsec-api-key-refused)), and nginx logs one AppSec line per minute.
+A key CrowdSec refuses never locks anyone out. When the LAPI refuses the key too (HTTP 401 or 403 to NPMpro's decisions poll, a save or **Test connection**), requests pass without bans and without the AppSec check. Settings, CrowdSec shows **API key refused by CrowdSec (HTTP 401)** (or 403), the dashboard shows a warning named **CrowdSec API key refused** (see [Troubleshooting](#crowdsec-api-key-refused)), and nginx logs one AppSec line per minute.
 
 - NPMpro checks the key again at each poll (once a minute) and the bouncer reads NPMpro's confirmation at most every 5 seconds, so a key fixed in CrowdSec is picked up without a save.
 

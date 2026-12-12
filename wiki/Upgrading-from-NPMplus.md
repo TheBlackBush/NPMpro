@@ -45,7 +45,7 @@ Data of the develop image (`zoeyvid/npmplus:develop`) is converted at the first 
 
 Stop the container, move `/data/npmpro` away, rename `/data/npmplus.backup-<date>` back to `/data/npmplus` and start the NPMplus image. This only restores SQLite installs, because their database lives in that folder. With an external database, also restore the dump you made before upgrading.
 
-If the migration checks fail, see [Troubleshooting](Troubleshooting#npmplus-migration-checks-fail).
+If the migration checks fail, see [Troubleshooting](#npmplus-migration-checks-fail).
 
 ## NPMplus migration checks fail
 
