@@ -28,6 +28,7 @@ docker exec -it npmpro password-reset.js USER_EMAIL [--disable-mfa]
 - `--disable-mfa` turns off two-factor authentication and deletes the backup codes of the user.
 - A new password ends the user's sessions and voids reset links that are still out.
 - It works only with the default SQLite file `/data/npmpro/database.sqlite`. After a [database move](Database) it would change that old file, not the database in use.
+- If OIDC turned password sign-in off, turn it back on first, see [OIDC login](#oidc-login).
 
 ## Password reset by mail
 
@@ -44,7 +45,7 @@ Then the sign-in page shows **Forgot password?**. It always answers that a mail 
 What the user sees:
 - The mail holds a link to `/reset-password`. It works once and for 30 minutes.
 - After a reset every session is signed out. Two-factor sign-in stays, and API tokens keep working.
-- A mail "Your NPMpro password was reset" goes out after every reset made with the link, (see [Notifications](Notifications#account-mails)). If you did not ask for the reset, sign in as an administrator, revoke the API tokens and change the password.
+- A mail "Your NPMpro password was reset" goes out after every reset made with the link. If you did not ask for the reset, sign in as an administrator, revoke the API tokens and change the password.
 - Every user can reset by mail, administrators included. A user without a password (OIDC only) and a disabled user get no mail.
 
 Security details:
@@ -80,7 +81,7 @@ The sign-in page shows an error code when OIDC sign-in fails.
 | Code | Meaning | What to do |
 |---|---|---|
 | `not_configured` | OIDC is not fully set up or not enabled | Complete and enable it under Settings, Authentication |
-| `provider_error` | the provider returned an error or could not be reached | Check the issuer URL, the client secret and that the callback URL shown in Settings, Authentication is registered at the provider |
+| `provider_error` | the provider returned an error or could not be reached | Check the issuer URL, the client secret and that the callback URL shown in Settings, Authentication is registered at the provider; `docker logs npmpro` names the cause |
 | `no_email` | the provider sent no email address | Allow the `email` scope and give the account an address at the provider |
 | `email_not_verified` | the provider has not verified the address and Require a verified email is on | Verify the address at the provider, or turn the option off |
 | `no_user` | no account with this email, and Create users on their first sign-in is off | Create the user, or turn the option on |
@@ -91,8 +92,6 @@ The sign-in page shows an error code when OIDC sign-in fails.
 | `wrong_address` | the sign-in started on another address than the Redirect domain, or took too long and its cookie expired | Open NPMpro on the Redirect domain and sign in again |
 
 If the issuer uses a self-signed certificate, `NODE_TLS_REJECT_UNAUTHORIZED=0` turns off certificate checks for every request of the backend, so use it only if there is no other way.
-
-If password sign-in is turned off and OIDC does not work, set `OIDC_DISABLE_PASSWORD=false` and recreate the container.
 
 ## Scripts and AI assistants
 
