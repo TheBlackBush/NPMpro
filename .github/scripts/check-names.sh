@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
 # Fails when the old project name appears outside the places that must keep it.
-# Wiki pages that need it: the NPMplus upgrade page (folder and table names) and the pages that link to it or cover
-# its failed checks (Home, sidebar). CrowdSec hub names keep the old spelling: the collection
-# ZoeyVid/npmplus, the bouncer crowdsec-npmplus-bouncer and the log type (`type: npmplus` in acquisition files, which
-# scripts/crowdsec-npmpro.sh switches to npmpro).
+# Wiki pages that need it: the NPMplus upgrade page (folder and table names) and the pages that link to it (Home,
+# sidebar, Troubleshooting, Upgrade-notes, CrowdSec-Log-format). CrowdSec hub names keep the old spelling: the
+# collection ZoeyVid/npmplus, the bouncer crowdsec-npmplus-bouncer and the log type (`type: npmplus` in acquisition
+# files, which scripts/crowdsec-npmpro.sh switches to npmpro).
 # The converter of older develop image databases (backend/lib/database/legacy-develop.js, its tests and fixtures) reads
 # the old column names, like the migrations.
 set -u
