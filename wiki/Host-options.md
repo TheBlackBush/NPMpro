@@ -46,7 +46,7 @@ NPMpro answers `/.well-known/acme-challenge/` itself on every proxy, redirection
 ## Streams
 
 - **Forward host and port:** the forward host follows the same rule as for a proxy host: only administrators can put a request variable (`$`) in it. The forward port is empty (the incoming port is used), `$server_port` or a port from 1 to 65535.
-- **Incoming port:** a port or a range of at most 1000 ports (split a bigger span into several streams). The ports NPMpro listens on itself are refused for the protocols the stream uses: `HTTP_PORT` (TCP), `HTTPS_PORT` (TCP, and UDP while HTTP/3 is on) and `NPM_PORT` (TCP). UDP on the HTTP or admin port stays possible.
+- **Incoming port:** a port or a range of at most 1000 ports (split a bigger span into several streams). The ports NPMpro listens on itself are refused for the protocols the stream uses: `HTTP_PORT` (TCP), `HTTPS_PORT` (TCP, and UDP while HTTP/3 is on) and `NPM_PORT` (TCP). UDP on the HTTP or admin port stays possible. A stream saved earlier on such a port keeps saving while its port and protocols stay, but cannot be enabled again.
 - **TLS to upstream:** nginx connects to the target over TLS. Turn it on only when the target speaks TLS. It is off for a stream with UDP forwarding.
 - **PROXY protocol:** sends the client address to the upstream as PROXY protocol v1 or v2. nginx only supports v2 over UDP, so a stream with UDP forwarding saves v1 as v2, and then the TCP side of a stream with both TCP and UDP forwarding also sends v2.
 
