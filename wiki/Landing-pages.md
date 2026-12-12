@@ -115,4 +115,4 @@ A custom captcha page needs the three placeholders of the bouncer and its form (
 
 ## Where the files are
 
-NPMpro rebuilds the page files from the database whenever you save. Do not edit them: they are overwritten. They are not part of a backup (the settings and hosts hold the choices and custom pages); see [Backup and restore](Backup-and-restore).
+NPMpro writes the page files under `/data/public/pages/` from the database whenever you save. Do not edit them: they are overwritten. They are not part of a backup (the settings and hosts hold the choices and custom pages); see [Backup and restore](Backup-and-restore).
