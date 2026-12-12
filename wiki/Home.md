@@ -50,6 +50,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 - [Backup and restore](Backup-and-restore): saving hosts, certificates, users and settings to a file and restoring them, and scheduled backups
 - [Database](Database): the database in use and moving between SQLite, MySQL/MariaDB and PostgreSQL
 - [Troubleshooting](Troubleshooting): logs, start problems, certificates, HTTP/3, client IPs, resets, backups and database moves
+  - Sub pages: [Instance key](Troubleshooting-Instance-key)
 
 ## Upgrading and migrating
 

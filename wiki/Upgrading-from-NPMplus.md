@@ -46,3 +46,12 @@ Data of the develop image (`zoeyvid/npmplus:develop`) is converted at the first 
 Stop the container, move `/data/npmpro` away, rename `/data/npmplus.backup-<date>` back to `/data/npmplus` and start the NPMplus image. This only restores SQLite installs, because their database lives in that folder. With an external database, also restore the dump you made before upgrading.
 
 If the migration checks fail, see [Troubleshooting](Troubleshooting#npmplus-migration-checks-fail).
+
+## NPMplus migration checks fail
+
+When NPMpro takes over an NPMplus volume, it checks the copy of `/data/npmplus` before it uses it. If a check fails, the container waits and the log says why; `/data/npmplus` stays unchanged.
+
+- If both `/data/npmplus` and `/data/npmpro` exist and `/data/npmplus/database.sqlite` is newer, NPMpro does not choose: move the folder you do not want out of `/data` and start again.
+- The move needs free space of the size of `/data/npmplus` plus 10%; otherwise it stops with "not enough free space".
+
+See [Upgrading from NPMplus](Upgrading-from-NPMplus).

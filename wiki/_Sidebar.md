@@ -78,6 +78,7 @@
 - [Backup and restore](Backup-and-restore)
 - [Database](Database)
 - [Troubleshooting](Troubleshooting)
+  - [Instance key problems](Troubleshooting-Instance-key)
 
 </details>
 
