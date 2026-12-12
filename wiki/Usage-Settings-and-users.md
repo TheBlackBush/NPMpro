@@ -48,10 +48,4 @@ The Monitoring page (administrators) shows traffic statistics, CrowdSec bans and
 
 ## Password and MFA reset
 
-If you are locked out (only with the default SQLite database, not after a [database move](Database)):
-
-```bash
-docker exec -it npmpro password-reset.js USER_EMAIL [--disable-mfa]
-```
-
-The new password is read from stdin; leave it empty to keep the current one. `--disable-mfa` turns off two-factor authentication and deletes the backup codes of the user.
+Locked out? See [If you are locked out](Authentication#if-you-are-locked-out).

@@ -16,7 +16,7 @@ For installs that update to this version:
   - On a host with Force HTTPS, `/.well-known/acme-challenge/` is answered on plain http instead of redirected, so a host with required mTLS renews its Let's Encrypt certificate over the HTTP challenge again. A custom location with exactly `/.well-known/acme-challenge/` on such a host now also gets these plain-http requests.
   - oauth2-proxy, VoidAuth and Authelia now pass their user headers to gRPC upstreams too.
   - With CrowdSec AppSec on, the AppSec still inspects the headers as the client sent them. A `server_rewrite_by_lua*` of your own in a server replaces NPMpro's there (the AppSec of that server then sees the rewritten headers), and one in `http_top.conf` or `http.conf` makes nginx refuse the config while the bouncer is on: see [AppSec and your hosts](CrowdSec-Protection#appsec-and-your-hosts).
-- **Older develop image databases:** converted at the first start; everyone signs in again, and proxy buffering modes without a counterpart become on or off. See [Upgrading from NPMplus](Upgrading-from-NPMplus#data-of-an-older-develop-image-database).
+- **Older develop image databases:** converted at the first start; everyone signs in again, and proxy buffering modes without a counterpart become on or off. See [Upgrading from NPMplus](Upgrading-from-NPMplus#if-you-ran-the-develop-image).
 - **Unknown migrations:** a database that lists migrations this version does not have (from a newer version) now stops the start with a message that names them, before anything changes.
 - **caddy redirect container:** the optional caddy container (`npmpro-caddy`, built from the `caddy` folder, for
   `DISABLE_HTTP=true` setups) is no longer in the repository, so its build URL stops working. A running one keeps

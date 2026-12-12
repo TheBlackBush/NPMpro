@@ -6,9 +6,9 @@ Find your symptom in the table, then read that section or page.
 |---|---|
 | The container stops or does not start | [The container stops at start](#the-container-stops-at-start) |
 | The start log names the instance key | [Troubleshooting: Instance key](Troubleshooting-Instance-key) |
-| The start log says a database settings file cannot be used | [Database](Database#the-database-settings-file-cannot-be-used) |
-| A database move or restore fails | [Database](Database#a-database-move-fails) |
-| The checks of a migration fail | [Upgrading from NPMplus](Upgrading-from-NPMplus#npmplus-migration-checks-fail) |
+| The start log says a database settings file cannot be used | [Database](Database#the-connection-file-and-the-way-back) |
+| A database move or restore fails | [Database](Database#when-a-move-fails) |
+| The checks of a migration fail | [Upgrading from NPMplus](Upgrading-from-NPMplus#if-the-migration-checks-fail) |
 | A saved setting does not apply | [A Settings change has no effect](#a-settings-change-has-no-effect) |
 | A host shows "Config error" | [A host shows offline or "Config error"](#a-host-shows-offline-or-config-error) |
 | A certificate request fails | [A certificate request or renewal fails](#a-certificate-request-or-renewal-fails) |
@@ -17,8 +17,8 @@ Find your symptom in the table, then read that section or page.
 | The logs show the same IP for every visitor | [Wrong client IPs](#the-logs-show-the-wrong-client-ips) |
 | Visitors get 429 | [429 Too Many Requests](#visitors-get-429-too-many-requests) |
 | I am signed out after every restart | [Signed out after every restart](#signed-out-after-every-restart) |
-| OIDC sign-in shows an error code | [Authentication](Authentication#oidc-sign-in-fails) |
-| I forgot a password or lost the second factor | [Authentication](Authentication), [Usage: Settings and users](Usage-Settings-and-users#password-and-mfa-reset) |
+| OIDC sign-in shows an error code | [Authentication](Authentication#if-sign-in-fails) |
+| I forgot a password or lost the second factor | [Authentication](Authentication#if-you-are-locked-out) |
 | Locked out of the admin UI, or every host answers 403, with CrowdSec on | [CrowdSec: Troubleshooting](CrowdSec-Troubleshooting#locked-out-of-the-admin-ui) |
 | CrowdSec says the API key is refused | [CrowdSec: Troubleshooting](CrowdSec-Troubleshooting#crowdsec-api-key-refused) |
 | None of these | [Reporting a bug](#reporting-a-bug) |
