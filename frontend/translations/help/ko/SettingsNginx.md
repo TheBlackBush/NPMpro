@@ -33,4 +33,4 @@ TLS 1.2나 NIST P 곡선을 끄면 오래된 브라우저와 클라이언트가 
 - **NTLM 업스트림**: 업스트림 블록의 `ntlm`. 변수: `NGINX_LOAD_NTLM_MODULE`.
 - **가상 호스트 트래픽 상태**: `vhost_traffic_status_*` 지시문. 변수: `NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE`.
 
-자세한 내용은 위키를 참조하세요: Configuration.
+자세한 내용은 위키를 참조하세요: Configuration: Settings table.

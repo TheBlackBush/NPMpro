@@ -33,4 +33,4 @@ Alle sind standardmäßig aus. Schalten Sie ein Modul nur ein, wenn eine eigene 
 - **NTLM-Upstreams**: `ntlm` in Upstream-Blöcken. Variable: `NGINX_LOAD_NTLM_MODULE`.
 - **Traffic-Status virtueller Hosts**: `vhost_traffic_status_*`-Direktiven. Variable: `NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE`.
 
-Mehr im Wiki: Configuration.
+Mehr im Wiki: Configuration: Settings table.

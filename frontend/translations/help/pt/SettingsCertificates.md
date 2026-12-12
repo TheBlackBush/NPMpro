@@ -40,4 +40,4 @@ Ambos se aplicam após o reload do nginx que o guardar executa, e ambos desativa
 
 - **Intervalo de rotação das chaves ECH**: 1 a 24 horas entre execuções do seu script ECH (`/data/tls/ech/cron.sh`). Usado só quando o script não está vazio. Predefinição: 1. Variável: `ECH_ROTATION_INTERVAL`. Aplica-se logo.
 
-Mais na wiki: Security.
+Mais na wiki: Security: Network and TLS.

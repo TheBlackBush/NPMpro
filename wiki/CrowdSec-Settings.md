@@ -56,7 +56,7 @@ AppSec authenticates with the API key, never with the TLS client certificate. Wi
 
 ## Environment variables
 
-These variables win over Settings, CrowdSec and lock their field there: `CROWDSEC_ENABLED` (`true` or `false`), `CROWDSEC_LAPI_URL`, `CROWDSEC_API_KEY` and `CROWDSEC_APPSEC_URL`. An unusable value is ignored and named in the startup log. A variable set to an empty value counts as unset. The other settings have no variable. `CROWDSEC_API_KEY_FILE` reads the API key from a file, see [Secrets from files](Configuration#secrets-from-files). All variables are in [Configuration](Configuration).
+These variables win over Settings, CrowdSec and lock their field there: `CROWDSEC_ENABLED` (`true` or `false`), `CROWDSEC_LAPI_URL`, `CROWDSEC_API_KEY` and `CROWDSEC_APPSEC_URL`. An unusable value is ignored and named in the startup log. A variable set to an empty value counts as unset. The other settings have no variable. `CROWDSEC_API_KEY_FILE` reads the API key from a file, see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files). All variables are in [Configuration](Configuration).
 
 ## If the bouncer file is broken
 

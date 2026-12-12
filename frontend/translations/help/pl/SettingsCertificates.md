@@ -40,4 +40,4 @@ Oba działają po przeładowaniu nginx, które wykonuje zapis, i oba wyłączaj�
 
 - **Interwał rotacji kluczy ECH**: od 1 do 24 godzin między uruchomieniami Twojego skryptu ECH (`/data/tls/ech/cron.sh`). Używany tylko wtedy, gdy skrypt nie jest pusty. Domyślnie: 1. Zmienna: `ECH_ROTATION_INTERVAL`. Działa od razu.
 
-Więcej w wiki: Security.
+Więcej w wiki: Security: Network and TLS.

@@ -33,4 +33,4 @@ Todos desativados por predefinição. Ative um módulo só quando uma configura�
 - **Upstreams NTLM**: `ntlm` em blocos upstream. Variável: `NGINX_LOAD_NTLM_MODULE`.
 - **Estado de tráfego dos hosts virtuais**: diretivas `vhost_traffic_status_*`. Variável: `NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE`.
 
-Mais na wiki: Configuration.
+Mais na wiki: Configuration: Settings table.

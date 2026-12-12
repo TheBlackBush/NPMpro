@@ -33,4 +33,4 @@ Tous sont désactivés par défaut. N'activez un module que si une de vos config
 - **Upstreams NTLM** : `ntlm` dans les blocs upstream. Variable : `NGINX_LOAD_NTLM_MODULE`.
 - **Statut du trafic des hôtes virtuels** : directives `vhost_traffic_status_*`. Variable : `NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE`.
 
-Plus dans le wiki : Configuration.
+Plus dans le wiki : Configuration: Settings table.

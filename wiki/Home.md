@@ -15,10 +15,12 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 ## Configuration
 
 - [Configuration](Configuration): every setting and environment variable
+  - Sub pages: [Settings table](Configuration-Settings-table), [Secrets from files](Configuration-Secrets-from-files), [Instance key](Instance-key)
 
 ## Security and access
 
 - [Security](Security): hardening, ECH, geoblocking and notes on Cloudflare
+  - Sub pages: [Network and TLS](Security-Network-and-TLS), [Geoblocking](Security-Geoblocking), [Feature notes](Security-Feature-notes)
 - [Authentication](Authentication): signing in to the web UI, two-factor authentication and OIDC
 - [API tokens and MCP](API-tokens-and-MCP): tokens for scripts and AI clients
 - [Forward authentication](Forward-Authentication): a login or bot check in front of your services with Anubis, Tinyauth, oauth2-proxy, VoidAuth, Authelia or authentik
@@ -40,7 +42,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 
 ## DNS
 
-- [DNS](DNS): DNS domains per credential, fetching them from the provider, the DNS challenge and dynamic DNS; the DNS resolver is in [Configuration](Configuration#dns-resolver)
+- [DNS](DNS): DNS domains per credential, fetching them from the provider, the DNS challenge and dynamic DNS; the DNS resolver is in [Configuration](Configuration-Settings-table#dns-resolver)
   - Sub pages: [Credentials](DNS-Credentials), [Challenge checks](DNS-Challenge-checks), [Host check](DNS-Host-check), [Host records](DNS-Host-records), [Dynamic DNS](DNS-Dynamic-DNS)
 - [DNS providers](DNS-providers): what each provider supports
 

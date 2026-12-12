@@ -33,4 +33,4 @@ Wszystkie domyślnie wyłączone. Włącz moduł tylko wtedy, gdy potrzebuje go 
 - **Upstreamy NTLM**: `ntlm` w blokach upstream. Zmienna: `NGINX_LOAD_NTLM_MODULE`.
 - **Stan ruchu hostów wirtualnych**: dyrektywy `vhost_traffic_status_*`. Zmienna: `NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE`.
 
-Więcej w wiki: Configuration.
+Więcej w wiki: Configuration: Settings table.

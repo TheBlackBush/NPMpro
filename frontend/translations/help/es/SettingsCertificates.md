@@ -40,4 +40,4 @@ Ambos se aplican tras la recarga de nginx que ejecuta el guardado, y ambos desac
 
 - **Intervalo de rotación de claves ECH**: de 1 a 24 horas entre ejecuciones de tu script ECH (`/data/tls/ech/cron.sh`). Solo se usa si el script no está vacío. Por defecto: 1. Variable: `ECH_ROTATION_INTERVAL`. Se aplica de inmediato.
 
-Más en la wiki: Security.
+Más en la wiki: Security: Network and TLS.

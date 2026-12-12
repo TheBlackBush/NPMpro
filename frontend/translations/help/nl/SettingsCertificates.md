@@ -40,4 +40,4 @@ Beide gelden na de nginx-herlaadactie die het opslaan uitvoert, en beide zetten 
 
 - **Rotatie-interval van ECH-sleutels**: 1 tot 24 uur tussen de uitvoeringen van uw ECH-script (`/data/tls/ech/cron.sh`). Wordt alleen gebruikt als het script niet leeg is. Standaard: 1. Variabele: `ECH_ROTATION_INTERVAL`. Geldt direct.
 
-Meer in de wiki: Security.
+Meer in de wiki: Security: Network and TLS.

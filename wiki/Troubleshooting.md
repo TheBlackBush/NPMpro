@@ -83,7 +83,7 @@ count against the rate limits of your CA.
 If NPMpro sits behind another proxy, load balancer or tunnel, nginx only sees that proxy's IP until you trust it:
 
 - Add the proxy's IP or range to Trusted proxy IPs in Settings, Network (or `TRUST_IP`).
-- Behind Cloudflare, turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`), but read the [notes on Cloudflare](Security#notes-on-cloudflare) first.
+- Behind Cloudflare, turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`), but read the [notes on Cloudflare](Security-Network-and-TLS#cloudflare-checklist) first.
 - A proxy that sends the PROXY protocol needs `LISTEN_PROXY_PROTOCOL` (or the `_HTTP` / `_HTTPS` variant).
 
 ## Visitors get 429 Too Many Requests
@@ -154,7 +154,7 @@ If the file is fine but its password cannot be opened, because the instance key 
 
 ## The instance key is refused
 
-NPMpro checks at every start that the instance key opens the saved secrets (see [The start check](Configuration#the-start-check)). When it does not, the backend does not start and `docker logs npmpro` shows one of these:
+NPMpro checks at every start that the instance key opens the saved secrets (see [The start check](Instance-key#the-start-check)). When it does not, the backend does not start and `docker logs npmpro` shows one of these:
 
 - `The instance key (<source>) cannot open the saved secrets. Put back the right key, or run secret-key.js forget to clear the secrets this key cannot open`, where `<source>` is `SECRET_KEY` or the path of the key file.
 - `The instance key file <path> is missing and saved secrets exist. Put back the key file, or run secret-key.js forget to clear the saved secrets`.
@@ -176,7 +176,7 @@ For the first three there are two ways out. `docker exec` works while the start 
 
 ## An interrupted key rotation
 
-A rotation (`secret-key.js rotate`, see [Security](Security#rotating-the-key)) that is killed or loses power leaves the files `secret.key.next`, `secret-key.check.next` and `database.json.next` next to the key file. The next start settles it, and the log says which:
+A rotation (`secret-key.js rotate`, see [Instance key](Instance-key#rotating-the-key)) that is killed or loses power leaves the files `secret.key.next`, `secret-key.check.next` and `database.json.next` next to the key file. The next start settles it, and the log says which:
 
 - `Finished an interrupted key rotation`: the values had been changed, the rest of the rotation was done now. Nothing for you to do.
 - `Removed the files of an unfinished key rotation`: the values had not been changed, the leftovers are gone and the old key stays.

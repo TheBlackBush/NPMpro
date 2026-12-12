@@ -68,7 +68,7 @@ The tab suggests names of your proxy, redirection and 404 hosts that have no rec
 
 ## How the address is found
 
-NPMpro asks public echo services over `https://`, in turn, until one answers with a single public address. Private, CGNAT, link-local and other reserved addresses are never used. A changed address is accepted only when a second service agrees; otherwise nothing is written. The services are the defaults of `DDNS_IPV4_SERVICES` and `DDNS_IPV6_SERVICES` (see [Configuration](Configuration)) or your own list. IPv6 services are asked only while an enabled address record needs IPv6.
+NPMpro asks public echo services over `https://` in turn until one answers with a single public address. Private, CGNAT, link-local and other reserved addresses are never used. A changed address is accepted only when a second service agrees, otherwise nothing is written. The services are the defaults of `DDNS_IPV4_SERVICES` and `DDNS_IPV6_SERVICES` ([Settings table](Configuration-Settings-table)) or your own list (`https://`, see [Security](Security-Feature-notes#outbound-connections-you-set)). IPv6 services are asked only while an enabled address record needs IPv6.
 
 ## The check
 

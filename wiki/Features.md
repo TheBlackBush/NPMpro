@@ -13,9 +13,9 @@ What NPMpro offers, grouped by topic. Each group links to the page that explains
 - host configs that are missing on startup are regenerated, even when no variable or template changed
 
 ## TLS and certificates
-- hardened TLS by default: patched nginx built with aws-lc compiled from source, enforced cipher and curve order, certificate compression (zlib-ng and brotli), optional encrypted client hello ([ECH](Security#encrypted-client-hello-ech))
+- hardened TLS by default: patched nginx built with aws-lc compiled from source, enforced cipher and curve order, certificate compression (zlib-ng and brotli), optional encrypted client hello ([ECH](Security-Network-and-TLS#encrypted-client-hello-ech))
 - short-lived Let's Encrypt certificates by default, plus proper support for other ACME servers (ZeroSSL, Google Public CA, your own) with OCSP stapling and Must-Staple
-- DNS challenge with many providers and saved DNS credentials: enter the credentials of a DNS provider once (Certificates, DNS credentials tab) and reuse them; they are stored encrypted with the instance key, the file `/data/npmpro/secret.key` or the variable `SECRET_KEY`. The same key also encrypts the OIDC client secret, the MaxMind license key and the key behind the unique visitor hashes: keep it with your backups (without it saved DNS credentials, the client secret and the license key must be entered again). `secret-key.js` shows, rotates and forgets the key, see [Security](Security#the-instance-key)
+- DNS challenge with many providers and saved DNS credentials: enter the credentials of a DNS provider once (Certificates, DNS credentials tab) and reuse them; they are stored encrypted with the instance key, the file `/data/npmpro/secret.key` or the variable `SECRET_KEY`. The same key also encrypts the OIDC client secret, the MaxMind license key and the key behind the unique visitor hashes: keep it with your backups (without it saved DNS credentials, the client secret and the license key must be entered again). `secret-key.js` shows, rotates and forgets the key, see [Instance key](Instance-key#the-instance-key)
 - custom certificates can be replaced, and mTLS with client certificates per host
 
 ## DNS
@@ -29,7 +29,7 @@ What NPMpro offers, grouped by topic. Each group links to the page that explains
 - dynamic DNS checks on a schedule and writes only when the record at the provider needs it, with Check now, Update now, a history per record and the waits that a provider asks for; a preset whose account is refused stops until you act ([The check](DNS-Dynamic-DNS#the-check), [History and states](DNS-Dynamic-DNS#history-and-states))
 - host records: an opt-in **Create record** box per name on the **DNS** tab of proxy, redirection and 404 hosts creates the A (and AAAA) record of each ticked name at the provider, never overwrites an existing record, pauses with a disabled host and deletes only what it created ([DNS records for a host](DNS-Host-records#dns-records-for-a-host))
 - dynamic DNS settings in Settings, Dynamic DNS or as `DDNS_*` variables ([Configuration](Configuration)); records travel in backups, and passwords and custom URLs only in a backup with secrets ([Backup and restore](Backup-and-restore))
-- the DNS resolver nginx uses for upstream names, in Settings or with the `NGINX_RESOLVER*` variables ([DNS resolver](Configuration#dns-resolver))
+- the DNS resolver nginx uses for upstream names, in Settings or with the `NGINX_RESOLVER*` variables ([DNS resolver](Configuration-Settings-table#dns-resolver))
 - which provider supports which feature: [DNS providers](DNS-providers)
 
 ## Security

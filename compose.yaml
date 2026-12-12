@@ -115,10 +115,10 @@ services:
 #      - "INITIAL_DEFAULT_PAGE=444" # default site on the first start: 404, 444, redirect, congratulations or html, default congratulations
 #      - "COOKIE_SECRET=some-random-string" # secret that signs the session cookie (generate one: openssl rand -hex 32, see https://github.com/TheBlackBush/NPMpro/wiki/Configuration#cookie_secret); without it NPMpro makes one on the first start and keeps it in /data/npmpro/cookie-secret
 #      - "COOKIE_SECRET_FILE=/run/secrets/cookie_secret" # COOKIE_SECRET from a file instead (a Docker secret, see secrets: below)
-#      - "SECRET_KEY=..." # the instance key that encrypts saved secrets, standard base64 of 32 bytes (openssl rand -base64 32); keeps the key out of /data, see https://github.com/TheBlackBush/NPMpro/wiki/Configuration#secret_key
+#      - "SECRET_KEY=..." # the instance key that encrypts saved secrets, standard base64 of 32 bytes (openssl rand -base64 32); keeps the key out of /data, see https://github.com/TheBlackBush/NPMpro/wiki/Instance-key#secret_key
 #      - "SECRET_KEY_FILE=/run/secrets/secret_key" # SECRET_KEY from a file instead (a Docker secret, see secrets: below)
-#      - "NPMPRO_SECRET_KEY_FILE=/data/npmpro/secret.key" # where the instance key is kept; see https://github.com/TheBlackBush/NPMpro/wiki/Configuration#npmpro_secret_key_file
-#      - "ENABLE_PRERUN=true" # runs the scripts in /opt/npmpro/prerun/*.sh before NPMpro starts (see the wiki: https://github.com/TheBlackBush/NPMpro/wiki/Configuration#prerun-scripts-expert-option), default false
+#      - "NPMPRO_SECRET_KEY_FILE=/data/npmpro/secret.key" # where the instance key is kept; see https://github.com/TheBlackBush/NPMpro/wiki/Instance-key#npmpro_secret_key_file
+#      - "ENABLE_PRERUN=true" # runs the scripts in /opt/npmpro/prerun/*.sh before NPMpro starts (see the wiki: https://github.com/TheBlackBush/NPMpro/wiki/Configuration-Secrets-from-files#prerun-scripts-expert-option), default false
 #      - "NC_AIO=true" # Nextcloud All-in-One mode: creates a proxy host for NC_DOMAIN to 127.0.0.1:11000 with a new certificate, and DISABLE_HTTP defaults to true, default false
 #      - "NC_DOMAIN=cloud.example.com" # the Nextcloud domain, required with NC_AIO=true
 #      - "NODE_TLS_REJECT_UNAUTHORIZED=0" # turns off certificate checks for every request the backend makes (not nginx), for example to an OIDC issuer with a self-signed certificate, GitHub version checks, Gravatar, reachability checks and Cloudflare IP updates; avoid it if you can
@@ -152,7 +152,7 @@ services:
 
       # Network
 #      - "TRUST_IP=10.0.0.0/8 192.168.1.5" # space separated IPv4/IPv6 addresses or CIDR ranges of proxies in front of NPMpro that may pass the real client IP, default empty
-#      - "TRUST_CLOUDFLARE=true" # fetch and trust the Cloudflare IP ranges, read the Cloudflare notes first (https://github.com/TheBlackBush/NPMpro/wiki/Security#notes-on-cloudflare), default false
+#      - "TRUST_CLOUDFLARE=true" # fetch and trust the Cloudflare IP ranges, read the Cloudflare notes first (https://github.com/TheBlackBush/NPMpro/wiki/Security-Network-and-TLS#cloudflare-checklist), default false
 
       # Forward authentication (default upstreams for the Auth Request option of proxy hosts, unrelated to OIDC)
       # scheme + ip/hostname/domain + port (or scheme + name of a cu_ upstream block), no path; a host's own value wins
@@ -221,7 +221,7 @@ services:
 #      - "DISABLE_NGINX_BEAUTIFIER=true" # do not format the configs NPMpro writes, useful when nginxbeautifier fails on non-standard custom/advanced configs, default false
 #      - "DISABLE_GRAVATAR=true" # no Gravatar profile pictures, applies to a user at their next profile save, default false
 
-#    secrets: # the Docker secrets of the *_FILE variables above, each mounted read-only at /run/secrets/<name>; set either NAME or NAME_FILE, not both; NPMpro reads each file once at every start, as root: keep it owned by root (mode 600 or 400) and outside /opt/npmpro, see https://github.com/TheBlackBush/NPMpro/wiki/Configuration#secrets-from-files
+#    secrets: # the Docker secrets of the *_FILE variables above, each mounted read-only at /run/secrets/<name>; set either NAME or NAME_FILE, not both; NPMpro reads each file once at every start, as root: keep it owned by root (mode 600 or 400) and outside /opt/npmpro, see https://github.com/TheBlackBush/NPMpro/wiki/Configuration-Secrets-from-files#secrets-from-files
 #      - cookie_secret
 #      - db_postgres_password
 

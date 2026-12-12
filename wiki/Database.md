@@ -57,7 +57,7 @@ The database in use before the move is never changed or deleted. It is your way 
 - Delete or rename `/data/npmpro/database.json` and restart the container. NPMpro then starts on the default SQLite file `/data/npmpro/database.sqlite` again.
 - That file holds the data as it was when the move started. Changes made afterwards, on the new database, are not in it. To take them along, move back to SQLite from Settings, Database instead (this creates a new SQLite file with the current data), or make a backup on the new database and restore it after going back.
 
-`database.json` holds the connection, with the password encrypted by the instance key (the file `/data/npmpro/secret.key`, or the variable `SECRET_KEY`, see [Configuration](Configuration#secret_key)). The two belong together: keep and copy them together, because without the key NPMpro cannot read the password and does not start. `secret-key.js rotate` re-seals the password in `database.json` with the new key, and `secret-key.js status` shows whether it opens.
+`database.json` holds the connection, with the password encrypted by the instance key (the file `/data/npmpro/secret.key`, or the variable `SECRET_KEY`, see [Instance key](Instance-key#secret_key)). The two belong together: keep and copy them together, because without the key NPMpro cannot read the password and does not start. `secret-key.js rotate` re-seals the password in `database.json` with the new key, and `secret-key.js status` shows whether it opens.
 
 If `database.json` cannot be used (damaged, edited by hand, or the key is missing), NPMpro does not fall back to SQLite. It does not start and logs which file to remove, see [Troubleshooting](Troubleshooting#the-database-settings-file-cannot-be-used).
 
@@ -69,7 +69,7 @@ When `DB_MYSQL_*` or `DB_POSTGRES_*` variables are set in `compose.yaml`, they a
 2. Change the variables to the new database (or remove them to use SQLite) and recreate the container.
 3. Sign in on the new database (an empty database starts with the setup page) and restore the backup under Settings, Backup and restore.
 
-For a MySQL, MariaDB or PostgreSQL connection the Database page and API show the user as set or not set only (`user_set`), never the name, also for connections from the variables (a SQLite connection has no user and no `user_set`); the password is never shown. The user names and passwords can come from files instead: `DB_MYSQL_USER_FILE`, `DB_MYSQL_PASSWORD_FILE`, `DB_POSTGRES_USER_FILE`, `DB_POSTGRES_PASSWORD_FILE`, see [Secrets from files](Configuration#secrets-from-files). The section shows them as coming from the environment, like the plain variables.
+For a MySQL, MariaDB or PostgreSQL connection the Database page and API show the user as set or not set only (`user_set`), never the name, also for connections from the variables (a SQLite connection has no user and no `user_set`); the password is never shown. The user names and passwords can come from files instead: `DB_MYSQL_USER_FILE`, `DB_MYSQL_PASSWORD_FILE`, `DB_POSTGRES_USER_FILE`, `DB_POSTGRES_PASSWORD_FILE`, see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files). The section shows them as coming from the environment, like the plain variables.
 
 ## Moving PostgreSQL to a new major version
 
