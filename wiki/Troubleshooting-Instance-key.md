@@ -54,5 +54,5 @@ This is a last resort for when a rotation or `forget` must be undone, for exampl
 A `rotate` or `forget` that changes values first writes `/data/backups/database/secret-key-<stamp>.json` (mode 600) with the old sealed values and the old database password. A rotation with a key file also keeps the old key as `/data/npmpro/retired-keys/<stamp>.key`. After `forget`, or a rotation with `SECRET_KEY`, you must supply the old key yourself. No command undoes the change, so do it by hand with the container stopped:
 
 1. Put the old key back. Copy `retired-keys/<stamp>.key` over `secret.key` (mode 600) and delete `secret-key.check`, `secret.key.next`, `secret-key.check.next` and `database.json.next`. With `SECRET_KEY`, set it to the old key.
-2. Write the old sealed values and the old `database.json` password back from the JSON file. Each entry of `values` says which table row or setting it belongs to.
+2. Write the old sealed values and the old `database.json` password back from the JSON file. In each entry of `values`, `store` is the table (or `setting:<id>`, a field in the `meta` JSON of that setting), `id` the row, `key` the column or field and `ciphertext` the value to write; `database_json_password` is the `password` of `database.json`.
 3. Start the container. The check file is made again from the old key.
