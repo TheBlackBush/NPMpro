@@ -10,6 +10,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 - [Installation](Installation): requirements, the compose file, the first start
 - [Installation on Unraid](Installation-on-Unraid): the Unraid template, its fields, bridge or br0, secrets from files, updates
 - [Usage](Usage): hosts, certificates, access lists, streams, settings, users
+  - Sub pages: [Hosts](Usage-Hosts), [Certificates](Usage-Certificates), [Settings and users](Usage-Settings-and-users)
 - [Features](Features): what NPMpro offers, grouped by topic
 
 ## Configuration

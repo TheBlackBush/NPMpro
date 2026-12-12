@@ -7,6 +7,9 @@
 - [Installation](Installation)
 - [Installation on Unraid](Installation-on-Unraid)
 - [Usage](Usage)
+  - [Hosts](Usage-Hosts)
+  - [Certificates](Usage-Certificates)
+  - [Settings and users](Usage-Settings-and-users)
 - [Features](Features)
 
 </details>
