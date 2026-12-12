@@ -24,7 +24,7 @@ In un host proxy, scegli la lista sotto **Liste di accesso globali** nella sched
 
 Puoi collegare più liste a un host o a un percorso. Vengono controllate dall'alto verso il basso, nell'ordine mostrato, e puoi spostarle su e giù. **Soddisfa Qualsiasi** e **Passa Autenticazione all'Upstream** contano solo sulla prima lista. Con CrowdSec, gli IP bannati vedono la pagina di ban prima della richiesta della password.
 
-Altro nel wiki: Host options.
+Altro nel wiki: Usage: Hosts.
 
 ### Pagina di rifiuto
 

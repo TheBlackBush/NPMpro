@@ -24,4 +24,4 @@
 
 나중에 삭제된 사용자는 **삭제된 사용자** 로 표시됩니다. NPMpro는 항목을 스스로 삭제하지 않으며, 감사 로그는 백업에 포함되지 않습니다.
 
-자세한 내용은 위키를 참조하세요: Usage (Audit Logs).
+자세한 내용은 위키를 참조하세요: Usage: Settings and users (Audit Logs).

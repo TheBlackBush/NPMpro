@@ -24,4 +24,4 @@ El botón del ojo de una fila (**Ver Detalles**) abre la entrada: el usuario, lo
 
 Un usuario eliminado después aparece como **Usuario eliminado**. NPMpro nunca borra entradas por sí mismo, y el registro de auditoría no forma parte de una copia de seguridad.
 
-Más en la wiki: Usage (Audit Logs).
+Más en la wiki: Usage: Settings and users (Audit Logs).

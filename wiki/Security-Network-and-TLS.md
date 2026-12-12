@@ -59,6 +59,10 @@ An ACME directory URL entered in Settings follows these rules:
 - **Replace account** (a button next to Change on the ACME account card) can deactivate the old account at the CA. That account can then no longer revoke; NPMpro revokes with each certificate's own key.
 - Replace account needs a signed-in administrator. API tokens are refused.
 
+## Upstream certificates
+
+NPMpro does not verify the certificate of an HTTPS upstream, so a self-signed certificate works and a forged one is not noticed. Keep HTTPS upstreams on a network you trust. This applies to every proxy host, including each server of a [load balanced](Load-balancing#requests-and-retries) host, to a stream with TLS to the upstream, and to a forward authentication provider reached over `https`.
+
 ## Cloudflare checklist
 
 Putting the Cloudflare proxy or a Cloudflare tunnel in front of NPMpro (`users <=> Cloudflare <=> NPMpro`) is strongly discouraged. Read the checklist before you turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`).

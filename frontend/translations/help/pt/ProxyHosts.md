@@ -94,4 +94,4 @@ Atrás de outro proxy, defina primeiro os **IPs de proxy de confiança** (Defini
 
 Cada localização personalizada tem uma escolha **Limite**: **Limite do anfitrião**, **Limite próprio** (a sua própria taxa, rajada e o resto) ou **Sem limite**. Ative primeiro o limite do anfitrião para definir o de uma localização. Em **Limite próprio**, **Pedidos em excesso** está em **Mais opções**.
 
-O CrowdSec pode banir clientes que atingem um limite repetidamente (cenário nginx-req-limit-exceeded): adicione o registo de erros do nginx à sua acquisition. Mais na wiki: Host options e CrowdSec.
+O CrowdSec pode banir clientes que atingem um limite repetidamente (cenário nginx-req-limit-exceeded): adicione o registo de erros do nginx à sua acquisition. Mais na wiki: Rate limiting e CrowdSec.

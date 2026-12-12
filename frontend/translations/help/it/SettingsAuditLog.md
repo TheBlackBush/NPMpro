@@ -24,4 +24,4 @@ Il pulsante a forma di occhio di una riga (**Visualizza Dettagli**) apre la voce
 
 Un utente eliminato in seguito compare come **Utente eliminato**. NPMpro non rimuove mai le voci da solo e il log di audit non fa parte di un backup.
 
-Altro nel wiki: Usage (Audit Logs).
+Altro nel wiki: Usage: Settings and users (Audit Logs).

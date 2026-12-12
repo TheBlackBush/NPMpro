@@ -37,4 +37,4 @@ Na karcie **Zaawansowane**. Panel **Limit żądań** startuje zwinięty i pokazu
 
 **Nadmiarowe żądania**, **Status**, **Tylko zliczaj i zapisuj**, **Wyjątki** i **Ograniczaj także adresy prywatne** są w **Więcej opcji**.
 
-Za innym proxy najpierw ustaw **Zaufane adresy IP proxy** (Ustawienia, Sieć), inaczej wszyscy odwiedzający dzielą adres proxy. Więcej w wiki: Host options i CrowdSec.
+Za innym proxy najpierw ustaw **Zaufane adresy IP proxy** (Ustawienia, Sieć), inaczej wszyscy odwiedzający dzielą adres proxy. Więcej w wiki: Rate limiting i CrowdSec.

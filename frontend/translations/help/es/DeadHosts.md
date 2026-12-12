@@ -40,4 +40,4 @@ En la pestaña **Avanzado**. La tarjeta **Límite de tasa** empieza cerrada y mu
 
 **Solicitudes en exceso**, **Estado**, **Solo contar y registrar**, **Exclusiones** y **Limitar también las direcciones privadas** están en **Más opciones**.
 
-Detrás de otro proxy, configure primero las **IP de proxy de confianza** (Ajustes, Red), o todos los visitantes comparten la dirección del proxy. Más en la wiki: Host options y CrowdSec.
+Detrás de otro proxy, configure primero las **IP de proxy de confianza** (Ajustes, Red), o todos los visitantes comparten la dirección del proxy. Más en la wiki: Rate limiting y CrowdSec.

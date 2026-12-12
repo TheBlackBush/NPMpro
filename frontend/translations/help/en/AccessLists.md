@@ -24,7 +24,7 @@ On a proxy host, choose the list under **Global Access Lists** on the Details ta
 
 You can attach several lists to one host or location. They are checked from top to bottom, in the order shown, and you can move them up and down. **Satisfy Any** and **Pass Auth to Upstream** only count on the first list. With CrowdSec, banned IPs see the ban page before the password prompt.
 
-More in the wiki: Host options.
+More in the wiki: Usage: Hosts.
 
 ### Denied page
 

@@ -24,4 +24,4 @@ O botão do olho de uma linha (**Ver Detalhes**) abre a entrada: o utilizador, o
 
 Um utilizador entretanto eliminado aparece como **Utilizador Eliminado**. O NPMpro nunca remove entradas por si e o registo de auditoria não faz parte de um backup.
 
-Mais na wiki: Usage (Audit Logs).
+Mais na wiki: Usage: Settings and users (Audit Logs).

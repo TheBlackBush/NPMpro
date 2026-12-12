@@ -24,4 +24,4 @@
 
 之后被删除的用户会显示为 **已删除用户**。NPMpro 绝不会自行删除记录，审计日志也不属于备份内容。
 
-更多内容见 wiki：Usage (Audit Logs)。
+更多内容见 wiki：Usage: Settings and users (Audit Logs)。

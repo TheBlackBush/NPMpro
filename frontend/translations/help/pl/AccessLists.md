@@ -24,7 +24,7 @@ W hoście proxy wybierz listę w polu **Globalne listy dostępu** na karcie Szcz
 
 Do jednego hosta lub lokalizacji możesz dołączyć kilka list. Są sprawdzane od góry do dołu, w pokazanej kolejności, i możesz je przesuwać w górę i w dół. **Spełnij dowolny warunek** i **Przekaż uwierzytelnienie do serwera docelowego** liczą się tylko na pierwszej liście. Przy CrowdSec zablokowane adresy IP widzą stronę blokady przed monitem o hasło.
 
-Więcej w wiki: Host options.
+Więcej w wiki: Usage: Hosts.
 
 ### Strona odmowy
 
