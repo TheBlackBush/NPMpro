@@ -31,7 +31,7 @@ Instead of choosing a password for a new user, an administrator can invite them.
 - **The link** works once and for 72 hours. It opens a page that says "Welcome to NPMpro. Choose your password." The user sets the password and then signs in.
 - **Invited** marks a user in the Users list who has not accepted yet. Until then they cannot sign in, except by OIDC, which ends the invitation.
 - **If the mail is lost or the link ran out,** choose **Send invitation again** in the row menu. The new link replaces the old one. It is offered only for an invited user: one who has no password and is not linked to OIDC.
-- **A link ends** when you turn **Invitations** off (it does not come back when you turn it on again: send the invitations again), when the user is disabled, deleted, gets a new email address or gets a password set by an administrator.
+- **A link ends** when you turn **Invitations** off (it does not come back when you turn it on again: send the invitations again), when the user is disabled, deleted, gets a new email address or gets a password set by an administrator. `MAIL_INVITATIONS=false` ends the links at the next start, and so does a restore of the notification settings with Invitations off. While OIDC turns password sign-in off, the links already sent do not work.
 - **When the mail server fails,** the user is still created and the window says so; use **Send invitation again** later.
 
 ## Audit Logs
