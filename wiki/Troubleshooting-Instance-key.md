@@ -4,7 +4,7 @@ Read this when NPMpro does not start and the log names the instance key, or when
 
 ## The instance key is refused
 
-NPMpro checks at every start that the instance key opens the saved secrets (see [The start check](Instance-key#the-start-check)). When it does not, the backend does not start and `docker logs npmpro` shows one of these messages. `<source>` is `SECRET_KEY` or the path of the key file, `<path>` a file path.
+NPMpro reads the instance key and checks at every start that it opens the saved secrets (see [The start check](Instance-key#the-start-check)). When the key cannot be read or does not fit, the backend does not start and `docker logs npmpro` shows one of these messages. `<source>` is `SECRET_KEY` or the path of the key file, `<path>` a file path.
 
 | Log message | Meaning | What to do |
 | --- | --- | --- |
@@ -14,6 +14,8 @@ NPMpro checks at every start that the instance key opens the saved secrets (see 
 | `The instance key (SECRET_KEY) cannot open the saved secrets: a key rotation finished. Set the SECRET_KEY variable to the new key ...` | You rotated a `SECRET_KEY` key and still start with the old one. | Set `SECRET_KEY` to the new key and recreate the container. Nothing else is needed. |
 | `Both /data/npmpro/secret.key and /data/npmpro/dns-credentials.key exist and hold different keys. ...` | A copy of an old data folder sits next to a newer one. | Keep the right file and remove the other. |
 | `The SECRET_KEY variable (or the file SECRET_KEY_FILE names) must be standard base64 of exactly 32 bytes (openssl rand -base64 32)` | The value is not a valid key. | Fix the value, for example with `openssl rand -base64 32`. |
+| `Encryption key <path> cannot be read` | The key file exists but NPMpro cannot open it (owner or mode). | Check the owner and mode of the file in the data folder (NPMpro creates it with mode 600), or put back a copy. |
+| `Encryption key <path> is invalid` | The key file does not hold exactly 32 bytes (for example a base64 text put into it). | Put back the original key file. A base64 key belongs in `SECRET_KEY`, see [Instance key](Instance-key#secret_key). |
 
 `docker exec` works while the start is refused, so `docker exec npmpro secret-key.js status` shows where the key comes from and what it opens. The first three messages have two ways out.
 
