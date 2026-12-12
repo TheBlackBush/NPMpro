@@ -7,7 +7,7 @@ Find your symptom in the table, then read that section or page.
 | The container stops or does not start | [The container stops at start](#the-container-stops-at-start) |
 | The start log names the instance key | [Troubleshooting: Instance key](Troubleshooting-Instance-key) |
 | The start log says a database settings file cannot be used | [Database](Database#the-connection-file-and-the-way-back) |
-| A database move or restore fails | [Database](Database#when-a-move-fails) |
+| A database move or restore fails | [Database: move](Database#when-a-move-fails), [restore](Database#database-backup-and-restore) |
 | The checks of a migration fail | [Upgrading from NPMplus](Upgrading-from-NPMplus#if-the-migration-checks-fail) |
 | A saved setting does not apply | [A Settings change has no effect](#a-settings-change-has-no-effect) |
 | A host shows "Config error" | [A host shows offline or "Config error"](#a-host-shows-offline-or-config-error) |
