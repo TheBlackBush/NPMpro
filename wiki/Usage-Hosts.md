@@ -12,7 +12,7 @@ Domain Names fields suggest your DNS domains and the names already in use; see [
 - **Streams** forward TCP or UDP ports (for example a game server or SSH), optionally with TLS from an NPMpro certificate. A new certificate requested from the stream form needs the DNS challenge. A stream can forward to several servers (**Add server** in the stream window, see [Load balancing](Load-balancing#streams)).
 - Hosts can be put into groups. Every host type can have a one-line description, shown under the domain names and found by the search, and up to 10 tags. Click a tag, or use the Tags filter, to show the hosts that have all the picked tags.
 
-The meaning of several options differs from nginx-proxy-manager, see [Comments on some buttons](Host-options). Websockets are always on. The rules for the forward target, the `path` scheme and the stream ports are there too.
+The meaning of several options differs from nginx-proxy-manager, see [Host options](Host-options). Websockets are always on. The rules for the forward target, the `path` scheme and the stream ports are there too.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/proxy-hosts-dark.png">
@@ -39,7 +39,7 @@ A retry only writes the saved config of the host again and tests it with nginx. 
 
 Access lists combine basic auth users and allow/deny rules for IP addresses or ranges. Each IP rule can have a comment ("Comment (optional)") to remember why it is there. A host or location can use several access lists. They are evaluated top-down in the order shown in the UI, and **Satisfy Any** comes from the first one. The Authorization header reaches the upstream only when every list that has users has **Pass Auth to Upstream** on.
 
-The Countries tab allows or blocks visitors by country: a list with country rules shows a badge in the table, and the rules need a GeoIP country database to take effect, see [Security](Security-Geoblocking#geoblocking).
+The Countries tab allows or blocks visitors by country: a list with country rules shows a badge in the table, and the rules need a GeoIP country database to take effect, see [Security: Geoblocking](Security-Geoblocking#geoblocking).
 
 When you save an access list:
 

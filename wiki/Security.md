@@ -23,7 +23,7 @@ Security notes about a feature live in [Security: Feature notes](Security-Featur
 | Country rules in access lists | [Geoblocking](Security-Geoblocking) |
 | Web UI over https only, with a strict CSP, an httpOnly cookie instead of local storage and rate limits | always on |
 | No log files on disk until you turn on Write log files | [Settings table](Configuration-Settings-table) |
-| Requests per client IP, per host and per location | [Rate limiting per host](Rate-limiting) |
+| Requests per client IP, per host and per location | [Rate limiting](Rate-limiting) |
 | Bans, AppSec (a web application firewall) and bot detection | [CrowdSec](CrowdSec) |
 | Sign-in in front of your services | [Forward authentication](Forward-Authentication) |
 | API tokens stored only as a SHA-256 hash, each permission capped at the owner's, failed attempts rate limited | [API tokens and MCP](API-tokens-and-MCP) |
