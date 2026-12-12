@@ -30,4 +30,4 @@ Kies voor een Standaardgebruiker per onderdeel (Proxyhosts, Omgeleide Hosts, 404
 
 Een keuze schakelt ook in wat het onderdeel nodig heeft: Proxyhosts hebben Toegangslijsten en Certificaten nodig, en Verborgen is niet beschikbaar zolang een ander onderdeel dit nodig heeft. Beheerders hebben overal toegang toe, dus voor hen wordt alleen de zichtbaarheid van items aangeboden.
 
-Meer in de wiki: Usage (Users and permissions) en Authentication.
+Meer in de wiki: Usage: Settings and users (Users and permissions) en Authentication.

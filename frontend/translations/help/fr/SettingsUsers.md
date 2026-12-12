@@ -30,4 +30,4 @@ Pour un Utilisateur standard, choisissez pour chaque section (Hôtes proxy, Hôt
 
 Un choix active aussi ce dont la section a besoin : les Hôtes proxy ont besoin des Listes d'accès et des Certificats, et Masquer est indisponible tant qu'une autre section a besoin de celle-ci. Les administrateurs ont accès à tout, seule la visibilité des éléments leur est donc proposée.
 
-Plus dans le wiki : Usage (Users and permissions) et Authentication.
+Plus dans le wiki : Usage: Settings and users (Users and permissions) et Authentication.

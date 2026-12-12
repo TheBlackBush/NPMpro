@@ -30,4 +30,4 @@ Für einen Standardbenutzer wählen Sie pro Bereich (Proxy-Hosts, Weiterleitungs
 
 Eine Auswahl schaltet auch ein, was der Bereich braucht: Proxy-Hosts brauchen Zugriffslisten und Zertifikate, und Versteckt ist nicht wählbar, solange ein anderer Bereich diesen braucht. Administratoren haben Zugriff auf alles, für sie wird daher nur die Objektsichtbarkeit angeboten.
 
-Mehr im Wiki: Usage (Users and permissions) und Authentication.
+Mehr im Wiki: Usage: Settings and users (Users and permissions) und Authentication.

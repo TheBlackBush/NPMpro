@@ -3,7 +3,7 @@ import { after, before, it } from "node:test";
 import { adminToken } from "./support/admin-token.js";
 import { startApi } from "./support/api.js";
 
-// /audit-log (schema/paths/audit-log, wiki/Usage): every write through the API leaves a row an administrator can list,
+// /audit-log (schema/paths/audit-log, wiki/Usage-Settings-and-users): every write through the API leaves a row an administrator can list,
 // filter, page and open.
 
 const BASE = "/audit-log";

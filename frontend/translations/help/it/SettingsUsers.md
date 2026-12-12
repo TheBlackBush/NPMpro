@@ -30,4 +30,4 @@ Per un Utente Standard scegli per ogni sezione (Host proxy, Host di Reindirizzam
 
 Una scelta attiva anche ciò di cui la sezione ha bisogno: gli Host proxy richiedono Liste di Accesso e Certificati, e Nascosto non è disponibile finché un'altra sezione richiede quella. Gli amministratori hanno accesso a tutto, quindi per loro è offerta solo la visibilità degli elementi.
 
-Altro nel wiki: Usage (Users and permissions) e Authentication.
+Altro nel wiki: Usage: Settings and users (Users and permissions) e Authentication.

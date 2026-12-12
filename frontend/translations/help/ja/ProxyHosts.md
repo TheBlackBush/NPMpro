@@ -94,4 +94,4 @@ WebSocket は常にオンです。
 
 カスタムロケーションにはそれぞれ**制限**の選択肢があります。**ホストの制限**、**独自の制限**(独自のレート、バーストなど)、**制限なし**です。ロケーションの制限を設定するには、先にホストの制限を有効にしてください。**独自の制限**では、**超過リクエスト**は**その他のオプション**にあります。
 
-CrowdSec は、制限に何度も達するクライアントを BAN できます(シナリオ nginx-req-limit-exceeded)。nginx のエラーログを acquisition に追加してください。詳しくは wiki の Host options と CrowdSec を参照してください。
+CrowdSec は、制限に何度も達するクライアントを BAN できます(シナリオ nginx-req-limit-exceeded)。nginx のエラーログを acquisition に追加してください。詳しくは wiki の Rate limiting と CrowdSec を参照してください。

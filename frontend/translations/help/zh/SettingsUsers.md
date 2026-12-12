@@ -30,4 +30,4 @@
 
 一个选择也会开启该部分所需的内容：代理主机需要访问列表和证书，而当其他部分需要某一部分时，就不能把它设为“隐藏”。管理员可以访问所有内容，所以只提供条目可见性。
 
-更多内容见 wiki：Usage (Users and permissions) 和 Authentication。
+更多内容见 wiki：Usage: Settings and users (Users and permissions) 和 Authentication。

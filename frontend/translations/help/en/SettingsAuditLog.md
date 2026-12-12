@@ -24,4 +24,4 @@ The eye button of a row (**View Details**) opens the entry: the user, what happe
 
 A user that has since been deleted shows as **Deleted User**. NPMpro never removes entries on its own, and the audit log is not part of a backup.
 
-More in the wiki: Usage (Audit Logs).
+More in the wiki: Usage: Settings and users (Audit Logs).

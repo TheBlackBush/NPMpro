@@ -24,4 +24,4 @@ Der Augen-Button einer Zeile (**Details anzeigen**) öffnet den Eintrag: den Ben
 
 Ein inzwischen gelöschter Benutzer erscheint als **Gelöschtes Konto**. NPMpro entfernt Einträge nie von selbst, und das Audit-Log ist nicht Teil einer Sicherung.
 
-Mehr im Wiki: Usage (Audit Logs).
+Mehr im Wiki: Usage: Settings and users (Audit Logs).

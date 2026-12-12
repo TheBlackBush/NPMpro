@@ -94,4 +94,4 @@ Behind another proxy, set **Trusted proxy IPs** (Settings, Network) first. Other
 
 Each custom location has a **Limit** choice: **Host's limit**, **Own limit** (its own rate, burst and the rest) or **No limit**. Turn on the host's limit first to set a location's limit. A location's own **Excess requests** is under its **More options**.
 
-CrowdSec can ban clients that keep hitting a limit (scenario nginx-req-limit-exceeded): add the nginx error log to its acquisition. More in the wiki: Host options and CrowdSec.
+CrowdSec can ban clients that keep hitting a limit (scenario nginx-req-limit-exceeded): add the nginx error log to its acquisition. More in the wiki: Rate limiting and CrowdSec.
