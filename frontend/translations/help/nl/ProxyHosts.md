@@ -94,4 +94,4 @@ Stel achter een andere proxy eerst **Vertrouwde proxy-IP's** in (Instellingen, N
 
 Elke eigen locatie heeft een keuze **Limiet**: **Limiet van de host**, **Eigen limiet** (eigen snelheid, burst en de rest) of **Geen limiet**. Zet eerst de limiet van de host aan om die van een locatie in te stellen. Bij **Eigen limiet** staat **Overtollige verzoeken** onder **Meer opties**.
 
-CrowdSec kan clients bannen die een limiet steeds raken (scenario nginx-req-limit-exceeded): voeg het nginx-foutlogboek toe aan de acquisition. Meer in de wiki: Host options en CrowdSec.
+CrowdSec kan clients bannen die een limiet steeds raken (scenario nginx-req-limit-exceeded): voeg het nginx-foutlogboek toe aan de acquisition. Meer in de wiki: Rate limiting en CrowdSec.

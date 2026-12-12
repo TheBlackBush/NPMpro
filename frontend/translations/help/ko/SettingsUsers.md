@@ -30,4 +30,4 @@
 
 선택하면 그 섹션에 필요한 것도 함께 켜집니다. 프록시 호스트에는 접근 정책과 인증서가 필요하고, 다른 섹션이 필요로 하는 동안에는 숨김을 고를 수 없습니다. 관리자는 모든 것에 접근할 수 있으므로 항목 표시 설정만 제공됩니다.
 
-자세한 내용은 위키를 참조하세요: Usage (Users and permissions) 및 Authentication.
+자세한 내용은 위키를 참조하세요: Usage: Settings and users (Users and permissions) 및 Authentication.

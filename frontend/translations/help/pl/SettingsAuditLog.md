@@ -24,4 +24,4 @@ Przycisk oka w wierszu (**Pokaż szczegóły**) otwiera wpis: użytkownika, co s
 
 Użytkownik usunięty później pojawia się jako **Usunięty użytkownik**. NPMpro nigdy sam nie usuwa wpisów, a logi nie wchodzą w skład kopii zapasowej.
 
-Więcej w wiki: Usage (Audit Logs).
+Więcej w wiki: Usage: Settings and users (Audit Logs).

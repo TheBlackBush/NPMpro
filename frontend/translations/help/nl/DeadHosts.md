@@ -37,4 +37,4 @@ Op het tabblad **Geavanceerd**. De kaart **Limiet** start gesloten en toont een 
 
 **Overtollige verzoeken**, **Status**, **Alleen tellen en loggen**, **Uitzonderingen** en **Ook privéadressen beperken** staan onder **Meer opties**.
 
-Stel achter een andere proxy eerst **Vertrouwde proxy-IP's** in (Instellingen, Netwerk), anders delen alle bezoekers het adres van de proxy. Meer in de wiki: Host options en CrowdSec.
+Stel achter een andere proxy eerst **Vertrouwde proxy-IP's** in (Instellingen, Netwerk), anders delen alle bezoekers het adres van de proxy. Meer in de wiki: Rate limiting en CrowdSec.

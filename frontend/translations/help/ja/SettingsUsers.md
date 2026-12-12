@@ -30,4 +30,4 @@
 
 選択は、そのセクションが必要とするものも有効にします。プロキシホストにはアクセスリストと証明書が必要で、ほかのセクションが必要としている間は「非公開」を選べません。管理者はすべてにアクセスできるため、可視性だけが表示されます。
 
-詳しくは wiki を参照してください: Usage (Users and permissions) と Authentication。
+詳しくは wiki を参照してください: Usage: Settings and users (Users and permissions) と Authentication。

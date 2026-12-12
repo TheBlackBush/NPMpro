@@ -30,4 +30,4 @@ For a Standard User, choose per section (Proxy Hosts, Redirection Hosts, 404 Hos
 
 A choice also turns on what the section needs: Proxy Hosts need Access Lists and Certificates, and Hidden is unavailable while another section needs that one. Administrators have access to everything, so only the item visibility is offered for them.
 
-More in the wiki: Usage (Users and permissions) and Authentication.
+More in the wiki: Usage: Settings and users (Users and permissions) and Authentication.

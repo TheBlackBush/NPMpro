@@ -24,7 +24,7 @@ En un host proxy, elige la lista en **Listas de acceso globales** de la pestaña
 
 Puedes asociar varias listas a un host o ubicación. Se comprueban de arriba abajo, en el orden mostrado, y puedes moverlas hacia arriba y hacia abajo. **Satisfacer Cualquiera** y **Pasar Autenticación al Upstream** solo cuentan en la primera lista. Con CrowdSec, las IP bloqueadas ven la página de bloqueo antes de la petición de contraseña.
 
-Más en la wiki: Host options.
+Más en la wiki: Usage: Hosts.
 
 ### Página de denegación
 

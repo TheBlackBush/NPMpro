@@ -94,4 +94,4 @@ Derrière un autre proxy, définissez d'abord les **IP de proxy de confiance** (
 
 Chaque emplacement personnalisé a un choix **Limite** : **Limite de l'hôte**, **Limite propre** (son propre débit, sa propre rafale et le reste) ou **Aucune limite**. Activez d'abord la limite de l'hôte pour régler celle d'un emplacement. Avec **Limite propre**, **Requêtes en excès** se trouve sous **Plus d'options**.
 
-CrowdSec peut bannir les clients qui atteignent sans cesse une limite (scénario nginx-req-limit-exceeded) : ajoutez le journal d'erreurs nginx à son acquisition. Plus dans le wiki : Host options et CrowdSec.
+CrowdSec peut bannir les clients qui atteignent sans cesse une limite (scénario nginx-req-limit-exceeded) : ajoutez le journal d'erreurs nginx à son acquisition. Plus dans le wiki : Rate limiting et CrowdSec.

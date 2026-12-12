@@ -30,4 +30,4 @@ Para um Utilizador Comum, escolha por secção (Proxy Hosts, Hosts de Redirecion
 
 Uma escolha também ativa o que a secção necessita: os Proxy Hosts precisam das Listas de Controlo de Acesso (ACL) e dos Certificados, e Oculto fica indisponível enquanto outra secção precisar dessa. Os administradores têm acesso a tudo, por isso só lhes é oferecida a visibilidade dos itens.
 
-Mais na wiki: Usage (Users and permissions) e Authentication.
+Mais na wiki: Usage: Settings and users (Users and permissions) e Authentication.

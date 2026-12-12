@@ -24,7 +24,7 @@ Wählen Sie bei einem Proxy-Host die Liste unter **Globale Zugriffslisten** auf 
 
 Sie können mehrere Listen an einen Host oder eine Location hängen. Sie werden von oben nach unten in der angezeigten Reihenfolge geprüft, und Sie können sie nach oben und unten verschieben. **Eine Bedingung genügt (Satisfy Any)** und **Authentifizierung an Upstream weiterleiten** zählen nur bei der ersten Liste. Mit CrowdSec sehen gesperrte IPs die Sperrseite vor der Passwortabfrage.
 
-Mehr im Wiki: Host options.
+Mehr im Wiki: Usage: Hosts.
 
 ### Abgelehnte Seite
 

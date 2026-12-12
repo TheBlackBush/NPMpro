@@ -75,7 +75,7 @@ The NPMpro collection also brings four scenarios:
 | `TheBlackBush/npmpro-tls-probe` | A client that fails the TLS handshake of the default site or the admin UI on purpose (rejected, old TLS version, no shared cipher, not TLS): more than 10 from one IP, HTTP/3 counted apart (the count drops by one every 30 seconds). Needs the [TLS handshake log](CrowdSec-TLS-handshake-log#tls-handshake-log). |
 | `TheBlackBush/npmpro-stream-tls-probe` | A client whose connections to a TLS stream keep failing before the handshake ends (status 500): more than 15 to one stream (the count drops by one every 5 seconds), see [TLS streams](CrowdSec-TLS-handshake-log#tls-streams). |
 
-There is no scenario for a flood of connections to a stream. Limit those with the connection limit on the stream's Advanced tab (see [Streams](Host-options#streams)) or with a firewall (see [Firewall bouncer](CrowdSec#firewall-bouncer)).
+There is no scenario for a flood of connections to a stream. Limit those with the connection limit on the stream's Advanced tab (see [Streams](Rate-limiting#streams)) or with a firewall (see [Firewall bouncer](CrowdSec#firewall-bouncer)).
 
 ### Local NPMpro items (without the hub)
 

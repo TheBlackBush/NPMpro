@@ -30,4 +30,4 @@ Para un Usuario Estándar, elige por sección (Hosts Proxy, Hosts de Redirecció
 
 Una elección también activa lo que la sección necesita: los Hosts Proxy necesitan Listas de Acceso y Certificados, y Oculto no está disponible mientras otra sección necesite esa. Los administradores tienen acceso a todo, así que para ellos solo se ofrece la visibilidad de elementos.
 
-Más en la wiki: Usage (Users and permissions) y Authentication.
+Más en la wiki: Usage: Settings and users (Users and permissions) y Authentication.

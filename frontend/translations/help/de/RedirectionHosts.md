@@ -57,4 +57,4 @@ Auf dem Tab **Erweitert**. Die Karte **Ratenbegrenzung** startet geschlossen und
 
 **Überschüssige Anfragen**, **Status**, **Nur zählen und protokollieren**, **Ausnahmen** und **Auch private Adressen begrenzen** stehen unter **Weitere Optionen**.
 
-Hinter einem weiteren Proxy zuerst **Vertrauenswürdige Proxy-IPs** setzen (Einstellungen, Netzwerk), sonst teilen alle Besucher die Adresse des Proxys. Mehr im Wiki: Host options und CrowdSec.
+Hinter einem weiteren Proxy zuerst **Vertrauenswürdige Proxy-IPs** setzen (Einstellungen, Netzwerk), sonst teilen alle Besucher die Adresse des Proxys. Mehr im Wiki: Rate limiting und CrowdSec.

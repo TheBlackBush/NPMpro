@@ -24,4 +24,4 @@ Le bouton en forme d'œil d'une ligne (**Voir les détails**) ouvre l'entrée : 
 
 Un utilisateur supprimé depuis apparaît comme **Utilisateur supprimé**. NPMpro ne supprime jamais les entrées de lui-même, et le journal d'audit ne fait pas partie d'une sauvegarde.
 
-Plus dans le wiki : Usage (Audit Logs).
+Plus dans le wiki : Usage: Settings and users (Audit Logs).

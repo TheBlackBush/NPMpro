@@ -39,7 +39,7 @@ NPMpro tests the nginx config whenever it writes one. If the test fails, the hos
 - The usual cause is custom or advanced config of that host (or a custom location). Fix it and save the host again.
 - Without a message from nginx, check the nginx error log in the docker logs.
 - If the formatter fails on non-standard custom config, turn off Format nginx configs in Settings, Advanced.
-- After the fix, retry the config: **Retry config** in the host's row menu, **Retry** in the status tooltip, or **Retry all** on the dashboard tile or in a list filtered by Config error. A retry only writes the saved config again and tests it; see [Usage](Usage#retry-a-failed-host).
+- After the fix, retry the config: **Retry config** in the host's row menu, **Retry** in the status tooltip, or **Retry all** on the dashboard tile or in a list filtered by Config error. A retry only writes the saved config again and tests it; see [Usage: Hosts](Usage-Hosts#retry-a-failed-host).
 - **Forward authentication: no upstream for `<Provider>`** (Settings, Forward authentication): the host uses a forward authentication provider without an upstream of its own, and the default in Settings is empty. Set the default upstream for that provider, or the host's own upstream, then save or retry the host. Saving the forward authentication settings also retries the failed proxy hosts that use a provider whose default upstream is now set.
 
 ## A certificate request or renewal fails
@@ -88,7 +88,7 @@ If NPMpro sits behind another proxy, load balancer or tunnel, nginx only sees th
 
 ## Visitors get 429 Too Many Requests
 
-The host has a rate limit that the visitor exceeded, see [Rate limiting per host](Host-options#rate-limiting). The error log line names the host type and id: `limiting requests, excess: ... by zone "npmpro_rl_proxy_5"` is proxy host 5 (`redirection` and `dead` are redirection hosts and 404 hosts; a `_loc_<n>` suffix is a custom location with its own limit).
+The host has a rate limit that the visitor exceeded, see [Rate limiting](Rate-limiting). The error log line names the host type and id: `limiting requests, excess: ... by zone "npmpro_rl_proxy_5"` is proxy host 5 (`redirection` and `dead` are redirection hosts and 404 hosts; a `_loc_<n>` suffix is a custom location with its own limit).
 
 - Raise the rate or the burst of the host (the presets come with the host window).
 - Add the address to the host's exclusions if one client (a monitor, an office) is allowed more.

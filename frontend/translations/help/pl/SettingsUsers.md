@@ -30,4 +30,4 @@ Dla Standardowego użytkownika wybierz dla każdej sekcji (Proxy, Przekierowania
 
 Wybór włącza też to, czego sekcja potrzebuje: Proxy potrzebują Listy dostępu i Certyfikatów, a Ukryte jest niedostępne, dopóki inna sekcja tego potrzebuje. Administratorzy mają dostęp do wszystkiego, więc dla nich dostępna jest tylko widoczność elementów.
 
-Więcej w wiki: Usage (Users and permissions) i Authentication.
+Więcej w wiki: Usage: Settings and users (Users and permissions) i Authentication.

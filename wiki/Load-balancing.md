@@ -1,46 +1,55 @@
 # Load balancing
 
-NPMpro can spread the requests of a proxy host or a custom location over several upstream servers, and the connections of a stream over several servers too. The form does it on the Details tab (and on each custom location, and in the stream window); the API takes the same settings (see [Through the API](#through-the-api) and [Streams](#streams)).
+NPMpro can spread the requests of a proxy host or a custom location, and the connections of a stream, over several upstream servers. A good starting setup is two servers with the default method (round robin) and the default options. Add servers on the Details tab of the host or location, or in the stream window; the API takes the same settings (see [Through the API](#through-the-api)).
 
 ## In the form
 
 Under the forward row of a proxy host (Details tab) or of a custom location, **Add server** adds another server. Each server row has a host, a port, an options button and a remove button.
 
-- The **Method** select appears as soon as there are two or more servers. Its default is round robin. Removing the last extra server sets the method back to round robin.
-- Each server's options button opens **Server options**: **Weight**, **Max fails**, **Fail timeout** (seconds), **Backup** and **Down**. Options that differ from the defaults show as small badges on the row, such as "weight 3" or "backup", so you can see the setup without opening each server.
+- The **Method** select appears as soon as there are two or more servers. Removing the last extra server sets the method back to round robin.
+- Each server's options button opens **Server options**: **Weight**, **Max fails**, **Fail timeout** (seconds), **Backup** and **Down**. Options that differ from the defaults show as small badges on the row, such as "weight 3" or "backup".
 - With the **Hash** method, a **Hash key** select appears: **Client address**, **Request URI** or **Host name**.
-- View-only users see the servers, the method and the badges, but cannot change them.
-- The proxy host list shows "+N" next to the destination when a host has more servers, and its search finds any of them.
+- The host list shows "+N" next to the destination when a host has more servers, and its search finds any of them.
 
 Add server is hidden when the host or location cannot take extra servers (see [What cannot take several servers](#what-cannot-take-several-servers)).
 
 ## Methods
 
-- **Round robin** (default): the servers take turns.
-- **Least connections**: the next request goes to the server with the fewest open connections. Good for long requests and websockets.
-- **IP hash**: the same client address always reaches the same server. Good for apps that keep their sessions on one server.
-- **Hash**: the same, but on the client address, the request URI or the host name (the Hash key select).
-- **Random (two choices)**: picks two servers at random and uses the one with fewer connections.
+| Method | Proxy host | Stream | Good for |
+|---|---|---|---|
+| **Round robin** (default) | yes | yes | The servers take turns |
+| **Least connections** | yes | yes | Long requests and websockets: the next request goes to the server with the fewest open connections |
+| **IP hash** | yes | no | Apps that keep their sessions on one server: a client address always reaches the same server |
+| **Hash** | yes, with a key | yes, client address only | The same, with a key you choose (client address, request URI or host name) |
+| **Random (two choices)** | yes | yes | Picks two servers at random and uses the one with fewer open connections |
 
 ## Weight, backup and down
 
 - **Weight**: a bigger weight gets more requests (1 to 100, default 1).
-- **Max fails** and **Fail timeout**: see [Passive health](#passive-health).
+- **Max fails** and **Fail timeout**: a server is taken out after max fails failed requests within the fail timeout, and comes back after the fail timeout. NPMpro sends no health checks, so requests that fail find a server that is down.
 - **Backup**: the server gets requests only when the other servers are unavailable. Backup is refused with IP hash, Hash and Random (two choices).
 - **Down**: the server gets no requests. Use it to take a server out for maintenance without removing it from the list.
 
 The list needs at least one server that is neither backup nor down.
 
-## Passive health
-
-Servers are taken out after failed requests (max fails within the fail timeout) and come back after the fail timeout. NPMpro sends no health checks, so a server that is down is found by the requests that fail against it.
-
 ## Requests and retries
 
 - Every server uses the host's scheme and path, so `https://` servers are all reached over HTTPS and a custom location's path goes to each server.
 - A request that cannot connect to a server, or times out, goes to the next server. A POST, PATCH or LOCK request that already reached a server is not sent again, also after a timeout: it gets the error. An error answer (a 5xx) from a server is passed on to the visitor as it is.
-- SNI is the visitor's host name, for HTTPS upstreams, as it was before. Certificates of HTTPS upstreams are not verified, as before, so a self-signed certificate works.
-- **Disable Request Buffering** (see Hosts in [Usage](Usage)) sends the request body as it arrives. A body that has already started to go to one server cannot be sent again to another, so a failed request is not retried on a second server. Keep buffering on unless you stream or upload big files.
+- The SNI is the visitor's host name, for HTTPS upstreams.
+- **Disable Request Buffering** (see [Host options](Host-options)) sends the request body as it arrives. A body that has started to go to one server cannot be sent again to another, so a failed request is not retried on a second server. Keep buffering on unless you stream or upload big files.
+
+NPMpro does not verify the certificates of HTTPS upstreams, so a self-signed certificate works (see [Upstream certificates](Security-Network-and-TLS#upstream-certificates)).
+
+## What cannot take several servers
+
+A proxy host or a custom location takes no extra servers when:
+
+- its scheme is `path` (files or PHP) or `empty`;
+- its forward host is a `cu_` name (use your own upstream block instead, see [Your own upstream block](#your-own-upstream-block));
+- its forward host holds a variable (`$`), because nginx does not expand variables in a server group.
+
+Such a host keeps its one server with default options and round robin. Switching the scheme to `path` or `empty` clears the extra servers and resets the method and the options. A `cu_` name or a `$` typed into the forward host clears nothing: the form shows what to remove, and **Set back to defaults** in the options button resets a first-server option.
 
 ## What is not offered
 
@@ -48,75 +57,22 @@ Servers are taken out after failed requests (max fails within the fail timeout) 
 - Least time, and a maximum number of connections per server.
 - Retries on 5xx answers, and active health checks.
 
-## What cannot take several servers
-
-A proxy host or a custom location cannot have extra servers when:
-
-- its scheme is `path` (files or PHP) or `empty`;
-- its forward host is a `cu_` name (use your own upstream block instead, see below);
-- its forward host holds a variable (`$`), because nginx does not expand variables in a server group.
-
-Such a host keeps its one server. The first server's own options must also stay at their defaults, and the method must stay round robin, while the host cannot take servers. Switching the scheme to `path` or `empty` in the form clears the extra servers and resets the method and the options. A `cu_` name or a `$` typed into the forward host clears nothing: the form shows what to remove, and while a first-server option still differs from its default, the options button offers **Set back to defaults**.
-
-## Hosts that already exist
-
-Existing hosts and streams keep their single server. Nothing is regenerated by the update; the form adds servers when you save the host or the stream.
-
 ## Streams
 
-A stream (see [Hosts](Usage#hosts)) can forward to several servers. **Add server** sits under the forward row of the stream window (Details), with the same server rows as a proxy host: each server has an options button (Weight, Max fails, Fail timeout, Backup and Down) and badges for the options that differ from the defaults. The **Method** select appears from two servers, and removing the last extra server sets it back to round robin. The stream list shows "+N" next to the destination when a stream has more servers, and its search finds any of them.
+A stream works like a proxy host, with these differences:
 
-Streams have four methods; IP hash is not offered for streams:
-
-- **Round robin** (default): the servers take turns.
-- **Least connections**: the next connection goes to the server with the fewest open connections.
-- **Hash**: the same client address always reaches the same server. There is no hash key choice for streams: it is always the client address.
-- **Random (two choices)**: picks two servers at random and uses the one with fewer connections.
-
-Backup is refused with Hash and Random (two choices), as for proxy hosts. TCP and UDP work alike; UDP balances per client session of datagrams, so the datagrams of one client go to the same server while the session lasts. TLS to the upstream and the proxy protocol apply to every server alike.
-
-A stream cannot have extra servers when it forwards to `$server_port`, or when its forward host is a `cu_` name or holds a variable (`$`). Such a stream keeps its one server. Switching the forward port to `$server_port` in the window removes the extra servers, resets the method and the first server's options, and shows a notice; a `cu_` name or a `$` typed into the forward host shows what to remove instead. Stream backups include the stream servers.
-
-Every server of a stream needs a port: nginx has no default port for stream servers (a proxy host server without a port uses port 80). An extra server without a port is refused, and so is an empty forward port once the stream has extra servers, a method other than round robin or a first-server option other than its default. A `unix:` socket takes no port.
-
-Through the API a stream takes `npmpro_servers` and the `npmpro_lb_*` fields as a proxy host does (see [Through the API](#through-the-api)). NPMpro sets the hash key of a stream itself: `$remote_addr` for Hash, and empty for the other methods, so a stream needs no hash key in the request.
+- **Add server** is in the stream window (Details).
+- There are four methods: IP hash is not offered. Hash always uses the client address.
+- Backup is refused with Hash and Random (two choices), as for proxy hosts.
+- Every server needs a port, because nginx has no default port for stream servers (a proxy host server without a port uses port 80). A `unix:` socket takes no port.
+- A stream takes no extra servers when it forwards to `$server_port`, or when its forward host is a `cu_` name or holds a variable (`$`). Switching the forward port to `$server_port` removes the extra servers, resets the method and the first server's options, and shows a notice.
+- TCP and UDP work alike; the datagrams of one UDP client go to the same server while its session lasts. TLS to the upstream and the proxy protocol apply to every server alike.
 
 ## Through the API
 
-A proxy host and each of its custom locations can forward to several servers, with a balancing method and options per server. Send the extra servers in `npmpro_servers` and the method and the first server's options in the `npmpro_lb_*` fields.
+A proxy host, each of its custom locations and a stream can forward to several servers. The first server stays in `forward_scheme`, `forward_host` and `forward_port` (for a custom location, its target). Send the extra servers in `npmpro_servers`, the method in `npmpro_lb_method` and the first server's options in the `npmpro_lb_*` fields. The field names, ranges and defaults are in the [API reference](API-tokens-and-MCP#api-reference), which the web UI serves at `/api-reference`.
 
-The first server stays in `forward_scheme`, `forward_host` and `forward_port` (for a custom location, its target). The extra servers are the list `npmpro_servers`, in order. Each server has these fields:
-
-- `host`: a host name, an IPv4 address, an IPv6 address in brackets (`[fd00::1]`) or `unix:/path` (with port 0). No scheme, no path, no `cu_` name and no `$` variable: nginx does not expand variables in a server group. `unix:` servers are for administrators only, as for the first server.
-- `port`: the port, 1 to 65535, or 0 for none (always 0 for a `unix:` server). nginx uses port 80 for a proxy host server without a port; a stream server needs one (see [Streams](#streams)).
-- `weight`: 1 to 100, default 1.
-- `max_fails`: 0 to 100, default 1. 0 turns the failure accounting off.
-- `fail_timeout`: 1 to 3600 seconds, default 10.
-- `backup`: the server is used only when the other servers cannot answer.
-- `down`: the server gets no requests.
-
-The first server's own options are `npmpro_lb_weight`, `npmpro_lb_max_fails`, `npmpro_lb_fail_timeout`, `npmpro_lb_backup` and `npmpro_lb_down`.
-
-The method is `npmpro_lb_method`, one of:
-
-- `round_robin` (default): the servers take turns.
-- `least_conn`: the server with the fewest open connections gets the request.
-- `ip_hash`: a client always reaches the same server.
-- `hash`: the server is chosen from a key, set in `npmpro_lb_hash_key` to `$remote_addr`, `$request_uri` or `$http_host`. The key is needed for `hash` and ignored for the other methods.
-- `random_two`: two servers are picked at random and the one with fewer open connections gets the request.
-
-A request that leaves out `npmpro_servers` or an `npmpro_lb_*` field keeps the stored value. Send an empty `npmpro_servers` list to remove the extra servers.
-
-These save requests are refused with an error:
-
-- `backup` on a server with `ip_hash`, `hash` or `random_two`.
-- No server that is neither `backup` nor `down`.
-- Two servers with the same host and port.
-- A stream server without a port (a `unix:` socket excepted), and an empty `forwarding_port` on a stream with extra servers, a method other than `round_robin` or a first-server option other than its default.
-- More than 32 servers in all, the first one included.
-- Extra servers, a method other than `round_robin` or a first-server option other than its default on a host or location whose scheme is `path` or empty, whose forward host is a `cu_` name, or whose forward host holds a `$` variable.
-
-An API client that changes the scheme of a host or location that has extra servers to path or empty, or its forward host to a `cu_` name or a `$` variable, must also clear `npmpro_servers` and reset the method and options in the same request; otherwise the save is refused (400).
+A request that leaves out `npmpro_servers` or an `npmpro_lb_*` field keeps the stored value. Send an empty `npmpro_servers` list to remove the extra servers. A stream needs no hash key in the request: NPMpro sets it.
 
 A `PUT` to a proxy host changes only the fields it sends. This example adds two extra servers and sets least connections:
 
@@ -133,21 +89,38 @@ A `PUT` to a proxy host changes only the fields it sends. This example adds two 
 }
 ```
 
-## Advanced: your own upstream block
+These saves are refused with an error:
 
-For setups the form does not cover, write the upstream block yourself:
+| Request | Why |
+|---|---|
+| `backup` on a server with `ip_hash`, `hash` or `random_two` | These methods do not support backup |
+| No server that is neither `backup` nor `down` | Nothing could answer |
+| Two servers with the same host and port | Duplicate |
+| More than 32 servers, the first one included | Limit |
+| Extra servers, another method or other first-server options on a host or location with scheme `path` or empty, a `cu_` forward host or a `$` variable in it | It cannot take servers |
+| A stream server without a port (a `unix:` socket excepted), or an empty `forwarding_port` on a stream with extra servers, another method or other first-server options | A stream needs a port per server |
 
-1. Open and edit this file: `/opt/npmpro/custom_nginx/http_top.conf` (or `/opt/npmpro/custom_nginx/stream_top.conf` for streams), if you changed /opt/npmpro to a different path make sure to change the path to fit
-2. Set the upstream directive(s) with your servers which should be load balanced (https://nginx.org/en/docs/http/ngx_http_upstream_module.html / https://nginx.org/en/docs/stream/ngx_stream_upstream_module.html), they need to run the same protocol (either http(s) or grpc(s) for proxy hosts or tcp/udp/proxy protocol for streams), like this for example:
-```
-upstream cu_mybackend {
-  zone cu_mybackend 128k;
-  server 127.0.0.1:44 resolve;
-  server 127.0.0.1:33 resolve;
-  server 127.0.0.1:22 resolve;
-  server 192.168.1.11:44 backup resolve;
-}
-```
-3. Configure your proxy host/stream like always in the UI, but set the hostname to the exact name of your upstream block (e.g. `cu_mybackend`) and leave the forward port field empty (ports are defined inside the upstream block)
-   - The `cu_` prefix (short for **c**ustom **u**pstream) is required: NPMpro uses it to detect that the hostname refers to a custom upstream block and skips generating its own upstream block for it
-   - This also works for forward authentication upstreams (settings, variables or host fields), use the scheme and the name of your upstream block without port (e.g. `http://cu_myauth`), SNI and Host header are then set to the requested host like for proxy hosts, so the servers inside the upstream block need to point directly to the auth service and not to NPMpro itself
+A client that changes the scheme of a host with extra servers to path or empty, or its forward host to a `cu_` name or a `$` variable, must clear `npmpro_servers` and reset the method and options in the same request, otherwise the save is refused (400).
+
+## Your own upstream block
+
+For setups the form does not cover, write the upstream block yourself.
+
+1. Edit `http_top.conf` (or `stream_top.conf` for streams) in `custom_nginx` of your data folder (`/opt/npmpro/custom_nginx` with the compose file).
+2. Add an `upstream` block with your servers (see the nginx documentation for [http](https://nginx.org/en/docs/http/ngx_http_upstream_module.html) and [stream](https://nginx.org/en/docs/stream/ngx_stream_upstream_module.html)). All servers must run the same protocol: http(s) or grpc(s) for proxy hosts, tcp, udp or proxy protocol for streams. For example:
+
+   ```
+   upstream cu_mybackend {
+     zone cu_mybackend 128k;
+     server 127.0.0.1:44 resolve;
+     server 127.0.0.1:33 resolve;
+     server 127.0.0.1:22 resolve;
+     server 192.168.1.11:44 backup resolve;
+   }
+   ```
+
+3. Set up the proxy host or stream in the UI as usual, but enter the exact name of your upstream block (for example `cu_mybackend`) as the forward host and leave the forward port empty (the ports are in the upstream block).
+
+The `cu_` prefix (short for custom upstream) is required: NPMpro uses it to see that the name refers to your block and does not generate its own.
+
+Forward authentication upstreams (in settings, variables or host fields) can use such a block too: give the scheme and the block's name without a port (for example `http://cu_myauth`). SNI and the Host header are then set to the requested host, so the servers in the block must point to the auth service itself and not to NPMpro.

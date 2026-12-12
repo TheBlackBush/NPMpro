@@ -39,4 +39,4 @@ Nella scheda **Avanzate**. Il riquadro **Limite di frequenza** parte chiuso e mo
 
 **Richieste in eccesso**, **Stato**, **Solo conta e registra**, **Esclusioni** e **Limita anche gli indirizzi privati** sono sotto **Altre opzioni**.
 
-Dietro un altro proxy, imposta prima gli **IP dei proxy affidabili** (Impostazioni, Rete), o tutti i visitatori condividono l'indirizzo del proxy. Altro nel wiki: Host options e CrowdSec.
+Dietro un altro proxy, imposta prima gli **IP dei proxy affidabili** (Impostazioni, Rete), o tutti i visitatori condividono l'indirizzo del proxy. Altro nel wiki: Rate limiting e CrowdSec.

@@ -39,4 +39,4 @@ No separador **Avançado**. O cartão **Limite de taxa** começa fechado e mostr
 
 **Pedidos em excesso**, **Estado**, **Apenas contar e registar**, **Exclusões** e **Limitar também os endereços privados** estão em **Mais opções**.
 
-Atrás de outro proxy, defina primeiro os **IPs de proxy de confiança** (Definições, Rede), ou todos os visitantes partilham o endereço do proxy. Mais na wiki: Host options e CrowdSec.
+Atrás de outro proxy, defina primeiro os **IPs de proxy de confiança** (Definições, Rede), ou todos os visitantes partilham o endereço do proxy. Mais na wiki: Rate limiting e CrowdSec.

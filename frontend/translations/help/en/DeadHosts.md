@@ -40,4 +40,4 @@ On the **Advanced** tab. The **Rate limit** card starts closed and shows a summa
 
 **Excess requests**, **Status**, **Count and log only**, **Exclusions** and **Also limit private addresses** are under **More options**.
 
-Behind another proxy, set **Trusted proxy IPs** (Settings, Network) first, or every visitor shares the proxy's address. More in the wiki: Host options and CrowdSec.
+Behind another proxy, set **Trusted proxy IPs** (Settings, Network) first, or every visitor shares the proxy's address. More in the wiki: Rate limiting and CrowdSec.

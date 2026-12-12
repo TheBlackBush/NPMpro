@@ -24,4 +24,4 @@
 
 その後に削除されたユーザーは **削除されたユーザー** と表示されます。NPMpro がエントリを自動で削除することはなく、監査ログはバックアップに含まれません。
 
-詳しくは wiki を参照してください: Usage (Audit Logs)。
+詳しくは wiki を参照してください: Usage: Settings and users (Audit Logs)。

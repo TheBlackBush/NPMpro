@@ -24,4 +24,4 @@ De oogknop van een rij (**Details weergeven**) opent het item: de gebruiker, wat
 
 Een inmiddels verwijderde gebruiker verschijnt als **Verwijderde gebruiker**. NPMpro verwijdert nooit zelf items en het logboek maakt geen deel uit van een back-up.
 
-Meer in de wiki: Usage (Audit Logs).
+Meer in de wiki: Usage: Settings and users (Audit Logs).

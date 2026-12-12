@@ -37,4 +37,4 @@ Dans l'onglet **Avancé**. La carte **Limite de débit** démarre fermée et aff
 
 **Requêtes en excès**, **Statut**, **Compter et journaliser seulement**, **Exclusions** et **Limiter aussi les adresses privées** se trouvent sous **Plus d'options**.
 
-Derrière un autre proxy, définissez d'abord les **IP de proxy de confiance** (Paramètres, Réseau), sinon tous les visiteurs partagent l'adresse du proxy. Plus dans le wiki : Host options et CrowdSec.
+Derrière un autre proxy, définissez d'abord les **IP de proxy de confiance** (Paramètres, Réseau), sinon tous les visiteurs partagent l'adresse du proxy. Plus dans le wiki : Rate limiting et CrowdSec.
