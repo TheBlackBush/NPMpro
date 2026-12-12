@@ -36,7 +36,7 @@ The first start converts the data. NPMpro first saves a copy of the database in 
 
 - The host path of the volume does not matter. Keep `/opt/npmplus`, or rename it to `/opt/npmpro` while the container is stopped and change the volume line in `compose.yaml` to `/opt/npmpro:/data`.
 - Everyone signs in once more after the first start, unless you keep the `COOKIE_SECRET` you already set. After that, a restart keeps users signed in. An OIDC login that is in progress during the upgrade has to be started again.
-- Once everything works, delete `/data/npmplus.backup-<date>`: it holds the NPMplus database with the DNS provider credentials in plaintext (NPMpro stores them encrypted) and the old signing key. The same goes for the database copies in `/data/backups/database` made before the upgrade. The log reminds you at every start until then.
+- Once everything works, delete `/data/npmplus.backup-<date>`: it holds the old database with the DNS provider credentials in plaintext (NPMpro stores them encrypted) and the old signing key. The same goes for the database copies in `/data/backups/database` made before the upgrade. The log reminds you at every start until then.
 
 ## CrowdSec set up with the old log type
 
@@ -45,7 +45,7 @@ The first start converts the data. NPMpro first saves a copy of the database in 
 
 ## Going back to NPMplus
 
-Stop the container, move `/data/npmpro` away, rename `/data/npmplus.backup-<date>` back to `/data/npmplus` and start the NPMplus image. This restores SQLite installs, whose database lives in that folder. With an external database, also restore the dump you made before upgrading.
+Stop the container, move `/data/npmpro` away, rename `/data/npmplus.backup-<date>` back to `/data/npmplus` and start the image `zoeyvid/npmplus`. This restores SQLite installs, whose database lives in that folder. With an external database, also restore the dump you made before upgrading.
 
 ## If the migration checks fail
 
