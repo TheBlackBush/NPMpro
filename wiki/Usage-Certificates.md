@@ -23,11 +23,11 @@ A certificate shows as **expiring soon** when less time is left than **Warn befo
 - **Replace account** registers a new account at the same CA and moves its certificates to it, for a leaked key or a new EAB key. Keep the old account unless its key leaked, because it can still revoke what it issued. The window asks for a new EAB pair, because a CA accepts a pair only once.
 - `ACME_SERVER`, `ACME_EMAIL`, `ACME_EAB_KID` and `ACME_EAB_HMAC_KEY` set the account and lock its fields.
 
-**Other CAs** is a list under the main connection on the same card. **Add a CA** opens the same Connect window for a further CA. Each row shows that CA's status with its buttons (**Change**, **Try again**, **Replace account**) and **Remove**. **Remove** is refused while the instance or a certificate uses the CA. The account stays at the CA and its files stay on disk. Only administrators add, change or remove CAs.
+**Other CAs** is a list under the main connection on the same card. **Add a CA** opens the same Connect window for a further CA. Each row shows that CA's status with its buttons (**Change**, **Try again**, **Replace account**) and **Remove**. **Remove** is refused while the instance or a certificate uses the CA. The account stays at the CA and its files stay on disk. A removed CA stays removed after a restart; adding it again uses the kept account. A runtime settings backup carries the list of removed CAs, and restoring a certificates backup that holds the CA's account brings the CA back. Only administrators add, change or remove CAs.
 
 Each certificate is requested from the CA chosen in its window: the instance CA (marked "default") or another CA from **Other CAs**. A CA that is not connected yet is marked "Not connected yet" and connects at the request. The Certificates list shows the CA in the **CA** column, and renewals keep using the CA that issued the certificate.
 
-**Re-issue** in a certificate's menu requests it again from another CA under the same name. If that fails, the current certificate stays. After a successful re-issue the old certificate is revoked at its old CA. Re-issuing to Let's Encrypt (staging) is the exception: that is a test CA whose certificates browsers do not trust, so the window warns and keeps the old certificate valid.
+**Re-issue** in a certificate's menu requests it again from another CA under the same name. If that fails, the current certificate stays. After a successful re-issue the old certificate is revoked at its old CA. Re-issuing to Let's Encrypt (staging) is the exception: that is a test CA whose certificates browsers do not trust, so the window warns and keeps the old certificate valid. Certbot refuses a re-issue to another CA with "staging" in its URL.
 
 ## Edit a certificate
 
