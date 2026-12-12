@@ -35,6 +35,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 ## Hosts and traffic
 
 - [Host options](Host-options): notes on the options of hosts and streams
+- [Rate limiting](Rate-limiting): request limits per client address for hosts, and connection limits for streams
 - [Landing pages](Landing-pages): the pages visitors see on errors, maintenance and bans
 - [Load balancing](Load-balancing): several upstream servers behind one host
 - [PHP](PHP): serving PHP with an external or the built-in php-fpm

@@ -56,6 +56,7 @@
 <summary><b>Hosts and traffic</b></summary>
 
 - [Host options](Host-options)
+- [Rate limiting](Rate-limiting)
 - [Landing pages](Landing-pages)
 - [Load balancing](Load-balancing)
 - [PHP](PHP)
