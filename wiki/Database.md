@@ -124,4 +124,4 @@ When the server has no time zone tables, NPMpro uses the current UTC offset of `
 
 ## Password reset
 
-`password-reset.js` (see [Troubleshooting](Troubleshooting#password-or-mfa-reset)) only works on the default SQLite file `/data/npmpro/database.sqlite`. After a move it would change that old file, not the database in use, so it does not help there.
+`password-reset.js` (see [Usage: Settings and users](Usage-Settings-and-users#password-and-mfa-reset)) only works on the default SQLite file `/data/npmpro/database.sqlite`. After a move it would change that old file, not the database in use, so it does not help there.
