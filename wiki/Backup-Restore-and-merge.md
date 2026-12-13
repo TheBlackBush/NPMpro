@@ -1,6 +1,6 @@
 # Backup: Restore and merge
 
-Part of [Backup-and-restore](Backup-and-restore).
+For administrators who restore a backup or merge it into a running instance, and for users who move single items between instances. Part of [Backup-and-restore](Backup-and-restore).
 
 ## Restoring
 
@@ -18,7 +18,7 @@ The restore window has two modes at the top: **Replace** swaps whole parts of th
 What happens:
 
 - The chosen parts on this instance are replaced by the ones in the backup, with the same ids. Parts you did not choose stay as they are.
-- You stay signed in with your own account, password and two-factor setup. All other restored users are signed out and sign in again with their password and two-factor setup from the backup. Restored users keep their OIDC links, except a user linked to your own OIDC identity, whose link is cleared.
+- You stay signed in with your own account, password and two-factor setup. All other restored users are signed out and sign in again with the password and two-factor setup from the backup. Restored users keep their OIDC links, except a user linked to your own OIDC identity.
 - NPMpro makes an automatic backup first. If the restore fails (for example because nginx rejects a restored custom nginx file), everything is rolled back and the error shows the nginx message.
 - Hosts that nginx rejects on their own are taken offline and listed in the result; fix them on their host page.
 - When restored settings only apply at start-up, the result asks you to restart the container.
@@ -43,7 +43,7 @@ Linked items: the certificate, mTLS CA, access list and DNS credential that a ch
 
 Imported items belong to the user with the same email on this instance, otherwise to you.
 
-The merge applies exactly the dry run you confirmed. If something changed on the instance in the meantime (for example someone added a host with one of the backup's domains), the merge stops without changing anything and shows the new dry run to check again. As with Replace, NPMpro makes an automatic backup first and rolls everything back if nginx rejects the result.
+The merge applies exactly the dry run you confirmed. If the instance changed meanwhile (for example someone added a host with one of the backup's domains), it stops, changes nothing and shows the new dry run. As with Replace, an automatic backup is made first and everything is rolled back if nginx rejects the result.
 
 ## Import and export on the list pages
 
@@ -62,4 +62,10 @@ The Proxy hosts, Redirection hosts, 404 hosts, Streams, Certificates, Access lis
 2. The merge window opens for the page's kind and its linked items. There is no Replace, and users, settings and custom files are never imported from a page.
 3. Make the choices as in [Merging](#merging), tick the confirmation and click **Import**.
 
-Added items always belong to you, and a replaced host keeps its owner. If you are not an administrator, an import is refused when an item holds settings only administrators may set: advanced nginx config, serving files outside `/var/www`, a unix socket (`unix:`) or a request variable (`$`) as the forward target, or a domain name that is a regular expression (starting with `~`). Every import and every merge under Settings, also by an administrator, is refused when an item holds a value the API would refuse, for example a port that is not a number, a domain containing `;`, or a stream on a port NPMpro listens on itself or with a range wider than 1000 ports (a disabled stream may use such a port, it listens nowhere). The renewal settings of imported Let's Encrypt certificates are rebuilt for this instance: its own paths and ACME account, without hooks. Linked items of a kind you cannot manage are not imported: they are matched with an existing item or their link is cleared (for example hosts imported without their certificate are served without TLS until you choose one). **Replace** is offered only for hosts you may edit, and a host you cannot see still blocks its domain, so the clashing item can only be skipped.
+Added items always belong to you, and a replaced host keeps its owner. What an import refuses or changes:
+
+- If you are not an administrator, an item is refused when it holds a setting only administrators may set, see [Security](Security#hardening-in-npmpro).
+- Every import and merge, also by an administrator, is refused when an item holds a value the API would refuse, for example a stream on a port NPMpro listens on itself or with a range wider than 1000 ports (a disabled stream may use such a port).
+- The renewal settings of imported Let's Encrypt certificates are rebuilt for this instance: its own paths and ACME account, without hooks.
+- Linked items of a kind you cannot manage are not imported: they are matched with an existing item or their link is cleared (hosts imported without their certificate are served without TLS until you choose one).
+- **Replace** is offered only for hosts you may edit. A host you cannot see still blocks its domain, so the clashing item can only be skipped.
