@@ -52,4 +52,4 @@ Un webhook è un indirizzo tuo che NPMpro chiama con una richiesta HTTP firmata 
 - Una richiesta fallita viene ritentata fino a 8 volte in circa 41 ore. Un webhook viene disattivato quando il ricevente risponde 410 Gone, oppure quando fallisce di nuovo dopo 3 giorni di fallimenti senza alcun successo. Un webhook disattivato mostra il motivo; attivalo per usarlo di nuovo.
 - Verifica ogni richiesta con una qualsiasi libreria Standard Webhooks, usando il corpo originale e il `webhook-id` come chiave di idempotenza.
 
-Altro nel wiki: Configuration.
+Altro nel wiki: Notifications.

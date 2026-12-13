@@ -52,4 +52,4 @@ Een webhook is een eigen adres dat NPMpro aanroept met een ondertekend HTTP-verz
 - Een mislukt verzoek wordt tot 8 keer herhaald in ongeveer 41 uur. Een webhook wordt uitgeschakeld wanneer de ontvanger 410 Gone antwoordt, of wanneer hij opnieuw mislukt na 3 dagen mislukkingen zonder succes. Een uitgeschakelde webhook toont de reden; schakel hem in om hem weer te gebruiken.
 - Controleer elk verzoek met een willekeurige Standard Webhooks-bibliotheek, met de ongewijzigde body en de `webhook-id` als idempotentiesleutel.
 
-Meer in de wiki: Configuration.
+Meer in de wiki: Notifications.

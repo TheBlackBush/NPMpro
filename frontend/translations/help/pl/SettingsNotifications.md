@@ -52,4 +52,4 @@ Webhook to Twój własny adres, który NPMpro wywołuje podpisanym żądaniem HT
 - Nieudane żądanie jest ponawiane do 8 razy w ciągu około 41 godzin. Webhook jest wyłączany, gdy odbiorca odpowie 410 Gone albo gdy znów zawiedzie po 3 dniach niepowodzeń bez żadnego sukcesu. Wyłączony webhook pokazuje powód; włącz go, aby znów go używać.
 - Każde żądanie weryfikuj dowolną biblioteką Standard Webhooks, na niezmienionej treści, a `webhook-id` traktuj jako klucz idempotentności.
 
-Więcej w wiki: Configuration.
+Więcej w wiki: Notifications.
