@@ -1,9 +1,9 @@
 # Notifications
 
-NPMpro tells you about problems and changes by mail and by webhook. Under Settings, Notifications you set the mail server, the public address, the language of the mails, which problems are mailed and the webhooks.
+NPMpro reports problems and changes by mail and by webhook. Under Settings, Notifications you set the mail server, the public address, the language of the mails, which problems are mailed and the webhooks.
 
-| I want to | Go to |
-|---|---|
+| I want to... | Page |
+| --- | --- |
 | Get mails about problems (certificates, hosts, backups) | [Mail alerts](Notifications-Mail#mail-alerts) |
 | Send invitations and account mails | [Account mails](Notifications-Mail#account-mails) |
 | Have my own server called when something happens | [Webhooks](Notifications-Webhooks) |
