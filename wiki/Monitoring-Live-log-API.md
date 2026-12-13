@@ -18,7 +18,7 @@ Both endpoints answer administrators only: a signed-in administrator, or an [API
 | Parameter | Meaning |
 | --- | --- |
 | `source` | Required: `access`, `error`, `stream`, `tls` or `backend`. |
-| `host` | One host: `proxy-N`, `redirection-N`, `dead-N`, `default` (the default site) or `npmpro` (the admin UI). `stream-N` only with `stream`, the other kinds only with the other sources. Any host with `backend` is refused with 400. Without it, `access` and `stream` show every host except `npmpro`, and `error` and `tls` show every line. |
+| `host` | One host: `proxy-N`, `redirection-N`, `dead-N`, `default` (the default site) or `npmpro` (the admin UI). `stream-N` only with `stream`, the other kinds only with the other sources. Any host with `backend` is refused with 400. Without it, `access` and `stream` show every host except `npmpro`, and `error` and `tls` show every line. For `error` and `tls` a numbered host matches the lines that name its domain names; `default` and `npmpro` match nothing there. |
 | `status` | A comma list of `2xx`, `3xx`, `4xx`, `5xx` and `other`. Only for `access` and `stream`. A line without a parsed status never matches it. |
 | `q` | Plain text (at most 200 characters), matched case-insensitive against the line as shown, after redaction. |
 | `redact` | `1` (default) hides query strings and referrers, `0` shows them. |

@@ -27,6 +27,7 @@ The tab opens on the first nginx source that is on, else on the backend log. If 
 - **Pause and Resume:** Pause stops the list. New lines are still received and kept, and the button shows "Resume (N new lines)". "Clear view" empties the list.
 - **Lines kept:** at most 2000 in the browser. The oldest are dropped when more arrive.
 - **Connection:** the toolbar shows Connecting, Live, Reconnecting or Closed. The browser reconnects by itself after the hourly end of a stream, a restart of NPMpro or a dropped network and continues after its last line. A closed stream says why and has a Reconnect button.
+- **History:** a stream that opens shows the last lines first (Lines shown on open, Settings, Logs & monitoring, default 200).
 - **Hidden tab:** a tab that stays hidden for 5 minutes closes its stream. When you return, the view opens a fresh stream with history.
 
 ### Sources
@@ -45,7 +46,7 @@ The backend log is what NPMpro's backend logs, kept in memory (the last 2000 ent
 
 ### Filters and redaction
 
-Every line is cleaned first: escape sequences and control characters are removed and a line is cut at 16384 characters. Then it is redacted, and the host, status and text filters run on the redacted line, so a hidden value never matches the search.
+Every line is cleaned first: escape sequences and control characters are removed and a line is cut at 16384 characters with a `[cut]` marker. Then it is redacted, and the host, status and text filters run on the redacted line, so a hidden value never matches the search.
 
 - Query strings of request targets and the referrer are hidden unless you switch "Hide query strings and referrers" off.
 - The user name and password of a URL (`user:pass@`) are always removed, whatever that switch says.
