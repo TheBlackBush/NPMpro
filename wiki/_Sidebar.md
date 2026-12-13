@@ -58,6 +58,9 @@
   - [Live log](Monitoring-Live-log)
   - [Live log API](Monitoring-Live-log-API)
 - [Notifications](Notifications)
+  - [Mail](Notifications-Mail)
+  - [Webhooks](Notifications-Webhooks)
+  - [Webhook delivery](Notifications-Webhook-delivery)
 
 </details>
 

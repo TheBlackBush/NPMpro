@@ -39,6 +39,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 - [Monitoring](Monitoring): traffic statistics, GeoIP, active CrowdSec bans and the GoAccess report
   - Sub pages: [Live log](Monitoring-Live-log), [Live log API](Monitoring-Live-log-API)
 - [Notifications](Notifications): mail alerts, account mails and webhooks
+  - Sub pages: [Mail](Notifications-Mail), [Webhooks](Notifications-Webhooks), [Webhook delivery](Notifications-Webhook-delivery)
 
 ## DNS
 
