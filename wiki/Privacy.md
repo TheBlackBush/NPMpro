@@ -1,47 +1,55 @@
 # Privacy
 
-Hints for your privacy policy and the connections the container makes.
+For operators who write a privacy policy for sites behind NPMpro and want to know which connections the container makes.
 
-## Hints for Your Privacy Policy
-**Note: This is not legal advice. The following points are intended to give you hints and help you identify areas that may be relevant to your privacy policy. This list may not be complete or correct.**
-1. NPMpro **always** writes the nginx error logs to your Docker logs; it uses the error level “warn” (so every error nginx and the nginx modules mark as error level “warn” or higher will be logged), as it contains user information (like IPs) you should mention it in your privacy policy. With the default installation no user data should leave your system because of NPMpro (except for data sent to your backends, as this is the task of a reverse proxy), this should be the only data created by NPMpro containing user information by default.
-2. If you turn on Write log files (Settings, Logs & monitoring, or `LOGROTATE=true`), or enable CrowdSec (which turns Write log files on while it is enabled), the access, stream and error (also level “warn”) logs will be written to your disk and rotated daily and deleted based on your set number of set rotations. The access logs use these formats: [http](https://github.com/TheBlackBush/NPMpro/blob/develop/rootfs/usr/local/nginx/conf/nginx.conf) and [stream](https://github.com/TheBlackBush/NPMpro/blob/develop/rootfs/usr/local/nginx/conf/nginx.conf). These include user information (like IPs), so make sure to also mention that these exist and what you are doing with them. The access log also holds the host name nginx matched and a request id. If you also turn on the TLS handshake log (Settings, Logs & monitoring, or `NGINX_TLS_HANDSHAKE_LOG=true`), nginx writes `tls.log` (level “info”, rotated like the other logs): the IP of every client whose TLS handshake failed or was rejected on the default site or the admin UI, and other info lines of these two with client IPs. Mention it like the other logs.
-3. If you use crowdsec, and you do **not** [disable sharing in crowdsec](https://docs.crowdsec.net/docs/next/configuration/crowdsec_configuration/#sharing), you need to mention that [this](https://docs.crowdsec.net/docs/central_api/intro/#signal-meta-data) is sent to crowdsec in your privacy policy. NPMpro keeps the bouncer settings, including the CrowdSec API key, in `/data/npmpro/crowdsec.conf` (mode 600). With context sharing on (the default for an engine enrolled in the CrowdSec console), the alert context is sent too: for example the URI, the user agent and, for AppSec alerts, NPMpro's request id.
-4. If you're blocking IPs, for example, using access lists, GeoIP filtering, or CrowdSec block lists, make sure to mention this as well.
-5. If GoAccess is enabled, it processes the access logs to generate statistics, which are saved on disk for the time set in Keep report data (default 30 days). These statistics include user information (like IPs, masked by default with anonymize level 1), so make sure to also mention this. With Resolve host names on (the default) the visitor IPs are also looked up in DNS.
-6. If you enable traffic statistics (Settings, Logs & monitoring, or `TRAFFIC_STATS`), NPMpro reads the access log and stores counts per host, status class, country and network (and the bytes sent) for the set retention time. Visitor IPs are only stored if you also enable "Show visitor IPs". If you enable "Count unique visitors" (or `TRAFFIC_UNIQUE_VISITORS`), NPMpro additionally stores a hash of each visitor IP per host and day, not the IP itself (see [Visitor hashes](#visitor-hashes)). The same visitor has the same hash on every host and day, which lets the 7 and 30 day ranges count a visitor once. The hashes are pseudonymous, not anonymous: whoever can read the data folder (the database and the key both live under `/data`) could test all IPv4 addresses against them and recover the IPs. You may want to mention it, especially if your sites are used by others. The access log itself is written to disk while statistics are on and rotated like with Write log files. GeoIP lookups happen locally from the database files on disk, no visitor IP is sent to DB-IP or MaxMind.
-7. The live log (see [Monitoring](Monitoring-Live-log#live-log)) shows administrators log lines on screen and writes nothing to disk; the last 2000 lines of each log stay in memory for reconnects. Visitor IPs are always shown to administrators there, whatever "Show visitor IPs" says. Query strings and referrers are hidden by default and removed on the server; the user name and password of a URL are always removed. Mention it if administrators other than you use the page. The backend log in the Live log tab is scrubbed of secrets before it is kept in memory; nothing is written to disk.
-8. If you use the PHP-FPM option, error logs from PHP-FPM will also be written to Docker logs. These include user information (like IPs), so make sure to also mention this.
-9. If you collect any user information (like through other custom nginx modules, modules you can load via environment variables, lua scripts, etc.), also mention it.
-10. If you use anubis, see here: https://anubis.techaro.lol/docs/admin/configuration/impressum
-11. If you do any extra custom/advanced configuration/modification, which is in someway related to the users data, then yes, keep in mind to also mention this.
-12. Anything else you do with the users data, should also be mentioned. (Like what your backend does or any other proxies in front of NPMpro (like cloudflare, still not recommended), how data is stored, duration, ads, analytic tools, how data is handled if they contact you, by who/which provider, etc.)
-13. This probably does not need to be mentioned, but you can include it if you want to be thorough (note: this does not apply if you're using Let's Encrypt, as they no longer support OCSP): Some clients (like Firefox) send OCSP requests to the certificate authority (CA) by default if the CA includes OCSP URLs in the certificate. This behavior can be disabled by users in Firefox. It likely does not need to be mentioned, as no data is sent to you, the client communicates directly with the CA. The check is initiated by the client itself; it's neither requested nor required by you. Your certificate simply indicates that the client can perform this check if it chooses to.
-14. Also optional and likely not required: Some information about the data stored by the nameservers running your domain. This should not be required, since in most cases there's a provider between the users and your nameserver acting as a proxy. This means the DNS requests of your users are hidden behind their provider. It’s the provider who should explain to their users how they handle data in their role as a "DNS proxy."
+## Hints for your privacy policy
 
-## What connections can be expected from the NPMpro container?
+**This is not legal advice.** The points below may be incomplete.
 
-- to your clients
-- to your upstreams
-- to your dns server for name resolution
-- to your acme/ocsp server
-- to github for an hourly update check
-- if not turned off (Settings, Advanced) gravatar for profile pictures (only to look for a photo of the user's email address; without one NPMpro draws the user's initials)
-- if used to your OIDC
-- if used to pypi to download certbot plugins
-- if used to your dns provider for acme dns challenges
-- if used to www.site24x7.com for the reachability check
-- if enabled to the alpine package repositories to install the inbuilt php-fpm and its extensions
-- if Trust Cloudflare is on, to cloudflare to download their IPs
-- if enabled to the crowdsec (container) lapi (also for the CrowdSec tab of the Monitoring page, the URL is the LAPI URL in Settings, CrowdSec)
-- if the DB-IP Lite provider is active (the default without MaxMind credentials) to download.db-ip.com (served through Cloudflare) to download the DB-IP Lite country and ASN databases: a plain HTTPS GET with no account data, when the provider or the databases are changed, when "Update now" is used, and every 7 days (a failed automatic update is retried after 24 hours). Switching to MaxMind or deselecting both DB-IP databases stops it.
-- if GeoIP credentials are set to download.maxmind.com (and the storage location it redirects to) to download the GeoLite2 databases: when the credentials or editions are changed, when "Update now" is used, and every 3 days (a failed automatic update is retried after 24 hours)
-- if enabled to your captcha provider for the crowdsec captcha remediation
-- if you see more/others please report them
+1. **Error logs.** NPMpro always writes the nginx error log (level `warn`, with client IPs) to the Docker logs. With the default installation this is the only user data NPMpro creates, besides what goes to your backends.
+2. **Log files.** With Write log files on (Settings, Logs & monitoring, or `LOGROTATE=true`), or while CrowdSec is enabled (it turns Write log files on), the access, stream and error logs are written to disk, rotated daily and deleted after the set number of rotations. They hold client IPs, the matched host name and a request id. Formats: [`nginx.conf`](https://github.com/TheBlackBush/NPMpro/blob/develop/rootfs/usr/local/nginx/conf/nginx.conf).
+3. **TLS handshake log.** With it on (Settings, Logs & monitoring, or `NGINX_TLS_HANDSHAKE_LOG=true`), `tls.log` records the IP of every client whose handshake failed or was rejected on the default site or the admin UI, and other info lines of these two with client IPs. It is rotated like the other logs.
+4. **CrowdSec.** Unless you [disable sharing](https://docs.crowdsec.net/docs/next/configuration/crowdsec_configuration/#sharing), [this signal data](https://docs.crowdsec.net/docs/central_api/intro/#signal-meta-data) goes to CrowdSec. With context sharing on (the default for an engine enrolled in the CrowdSec console), the alert context goes too: for example the URI, the user agent and, for AppSec alerts, NPMpro's request id.
+5. **Blocking.** Mention IP blocking by access lists, GeoIP filtering or CrowdSec block lists.
+6. **GoAccess.** It reads the access logs and saves statistics for the days set in Keep report data (default 30). They hold client IPs, masked by default (anonymize level 1). With Resolve host names on (the default), visitor IPs are also looked up in DNS.
+7. **Traffic statistics** (Settings, Logs & monitoring, or `TRAFFIC_STATS`):
+   - NPMpro reads the access log and stores counts per host, status class, country and network, and the bytes sent, for the retention time. The access log is written to disk while statistics are on.
+   - Visitor IPs are stored only with "Show visitor IPs".
+   - "Count unique visitors" (or `TRAFFIC_UNIQUE_VISITORS`) stores a keyed hash of each visitor IP per host and day, see [Visitor hashes](#visitor-hashes). The hashes are pseudonymous, not anonymous: whoever can read `/data` could test all IPv4 addresses against them.
+   - GeoIP lookups are local: no visitor IP is sent to DB-IP or MaxMind.
+8. **Live log.** The [Live log](Monitoring-Live-log#live-log) shows log lines to administrators and writes nothing to disk; the last 2000 lines of each log stay in memory for reconnects. Visitor IPs are always shown there, whatever "Show visitor IPs" says. Query strings and referrers are hidden by default and removed on the server, and the user name and password of a URL are always removed. Mention it if administrators other than you use the page.
+9. **PHP-FPM.** With the PHP-FPM option, its error logs also go to the Docker logs, with client IPs.
+10. **Anything else you do with visitor data:** custom nginx modules, modules loaded through environment variables, Lua scripts, custom or advanced configuration, your backends, proxies in front of NPMpro (such as Cloudflare), storage and duration, ads, analytics, and how you handle contact requests. For Anubis see its [impressum page](https://anubis.techaro.lol/docs/admin/configuration/impressum).
+
+Usually not needed:
+
+- OCSP: some clients (such as Firefox) ask the certificate authority about a certificate that carries an OCSP URL. The client starts the check and no data reaches you. Let's Encrypt certificates carry none.
+- DNS: the nameservers of your domain see the requests of your users' DNS providers, not of your users.
+
+## Connections of the container
+
+| Connection | When |
+|---|---|
+| Your clients, upstreams and DNS server | Always |
+| Your ACME and OCSP server | Certificates |
+| GitHub | An hourly check for a new version |
+| Gravatar | Profile pictures, unless turned off in Settings, Advanced. Only a lookup by the email address; without a photo NPMpro draws the initials |
+| Your OIDC provider | OIDC sign-in |
+| PyPI | Certbot plugins are downloaded |
+| Your DNS provider | ACME DNS challenges |
+| www.site24x7.com | The reachability check |
+| Alpine package repositories | The built-in PHP-FPM and its extensions are installed |
+| Cloudflare | Trust Cloudflare is on: their IP lists are downloaded |
+| The CrowdSec LAPI (also for the CrowdSec tab of Monitoring; the URL is the LAPI URL in Settings, CrowdSec) | CrowdSec is enabled |
+| Your captcha provider | CrowdSec captcha remediation |
+| download.db-ip.com (through Cloudflare) | The DB-IP Lite provider is active (the default without MaxMind credentials). A plain HTTPS GET without account data downloads the country and ASN databases when the provider or databases change, with "Update now", and every 7 days (a failed update is retried after 24 hours) |
+| download.maxmind.com (and the storage location it redirects to) | GeoIP credentials are set. The GeoLite2 databases are downloaded when credentials or editions change, with "Update now", and every 3 days (a failed update is retried after 24 hours) |
+
+If you see other connections, please report them.
 
 ## Visitor hashes
 
-Count unique visitors (Settings, Logs & monitoring, see [Monitoring](Monitoring#traffic)) stores one hash per visitor, host and UTC day, never the IP. The hash is the first 16 bytes of an HMAC-SHA256 of the visitor IP. The key is random, created once and stored encrypted in the database, and it never leaves the server. An IPv4-mapped IPv6 address counts as IPv4. Other IPv6 addresses count per /64 network, so one device that changes its address counts once and several users on the same /64 count as one. The hashes are kept for the traffic retention days, and turning the setting off deletes them.
+Count unique visitors (Settings, Logs & monitoring, see [Monitoring](Monitoring#traffic)) stores the hash of a visitor IP once per host and UTC day, never the IP. The hash is the first 16 bytes of an HMAC-SHA256 of the IP. The key is random, created once and stored encrypted in the database, and it never leaves the server. The same visitor has the same hash on every host and day, which lets the 7 and 30 day ranges count a visitor once. An IPv4-mapped IPv6 address counts as IPv4. Other IPv6 addresses count per /64 network, so one device that changes its address counts once and several users on the same /64 count as one. The hashes are kept for the traffic retention days, and turning the setting off deletes them.
 
 ## GeoIP and map credits
 
