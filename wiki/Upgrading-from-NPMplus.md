@@ -24,7 +24,7 @@ NPMpro can take over an existing NPMplus data volume. Paths like `/data/...` are
 The first start converts the data. NPMpro first saves a copy of the database in `/data/backups/database` (SQLite, `develop-conversion-<date>-v<version>.sqlite`; delete it yourself), then converts and migrates it.
 
 - **Everyone signs in again** once, because sessions revoked there have no counterpart in NPMpro.
-- **Proxy buffering:** `off_auto` and `off_forced` become off, `on_auto`, `on_forced`, `ram_only_auto` and `ram_only_forced` become on. The log names each host and location without an exact counterpart.
+- **Proxy buffering:** the six response buffering modes are kept as they are.
 - **Dates** are stored in the container's time zone (`TZ`). On MySQL without time zone tables, dates from the other daylight saving season can come back one hour off: load them before the first start (`mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root mysql`). SQLite and PostgreSQL are not affected.
 - **Kept:** the administrator role, the default site, custom locations, the CrowdSec AppSec and request buffering switches and the DNS challenge of certificates.
 - **`$` locations:** a custom location of the `$` type becomes a prefix location whose path begins with `$` (`$` with `/api` becomes `$/api`). nginx matches it the same way. The log names each one. A location whose path would pass 255 characters is kept as it is: change its path before you save that host.

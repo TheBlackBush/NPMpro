@@ -11,6 +11,7 @@ below as its release notes.
 - **Instance key:** SECRET_KEY / SECRET_KEY_FILE keep the key out of /data; secret-key.js shows, rotates and forgets it; start-up refuses a key that cannot open the saved secrets.
 - **Hosts:** rate limiting per client IP for proxy hosts (with their custom locations), redirection hosts and 404 hosts: rate, burst, excess handling, 429 or 503, dry run, exclusions; refused requests feed the CrowdSec scenario nginx-req-limit-exceeded.
 - **Hosts:** a Rate limit card on the Advanced tab of the proxy, redirection and 404 host windows with presets, a rate limit part per custom location and a list badge.
+- **Hosts:** response buffering with six modes (On, RAM only, Off, each auto or forced) on proxy hosts and on each custom location, in place of the Disable Response Buffering switch; existing hosts keep their behaviour, and backups from before map the switch to the modes (a merge skips a host whose value is no mode, a restore refuses such a file).
 - **Streams:** a connection limit per client IP (TCP connections and UDP sessions) with a dry run.
 - **Streams:** several servers per stream with round robin, least connections, hash on the client address or random two, and the same server options as proxy hosts.
 - **Access lists:** country rules (allow only some countries or block some countries) checked by nginx before the IP and password rules, with an optional comment per rule; private and local addresses always pass, certificate challenges are never blocked.
@@ -151,6 +152,8 @@ below as its release notes.
 - **Users:** a user without a real picture gets initials on a colour drawn by NPMpro, also with Gravatar on; stored pictures change at the next refresh.
 - **Image:** bash tab completion and Python's `ensurepip` are no longer in the image.
 - **nginx:** nginx is built without debug support, so a `debug_connection` line in `custom_nginx/events.conf` is ignored with a warning.
+- **Nextcloud AIO:** a new AIO proxy host uses response buffering RAM only (forced) instead of buffering off; existing AIO hosts keep their mode.
+- **API:** npmpro_proxy_response_buffering of proxy hosts and locations is one of six modes instead of true or false; a boolean is refused.
 
 ### Removed
 

@@ -66,6 +66,7 @@ Added items always belong to you, and a replaced host keeps its owner. What an i
 
 - If you are not an administrator, an item is refused when it holds a setting only administrators may set, see [Security](Security#hardening-in-npmpro).
 - Every import and merge, also by an administrator, is refused when an item holds a value the API would refuse, for example a stream on a port NPMpro listens on itself or with a range wider than 1000 ports (a disabled stream may use such a port).
+- A proxy host whose response buffering, or that of one of its custom locations, is not one of the known modes (only a damaged or hand-edited file has such a value) is skipped by a merge or import with the reason **Unknown buffering**; the other items are merged. A full restore of such a file is refused.
 - The renewal settings of imported Let's Encrypt certificates are rebuilt for this instance: its own paths and ACME account, without hooks.
 - Linked items of a kind you cannot manage are not imported: they are matched with an existing item or their link is cleared (hosts imported without their certificate are served without TLS until you choose one).
 - **Replace** is offered only for hosts you may edit. A host you cannot see still blocks its domain, so the clashing item can only be skipped.
