@@ -52,4 +52,4 @@ A webhook is an address of your own that NPMpro calls with a signed HTTP request
 - A failed request is tried again up to 8 times over about 41 hours. A webhook is turned off when the receiver answers 410 Gone, or when it fails again after 3 days of failures without a success. A turned off webhook shows the reason; turn it on to use it again.
 - Verify every request with any Standard Webhooks library, using the raw body and the `webhook-id` as the idempotency key.
 
-More in the wiki: Configuration.
+More in the wiki: Notifications.

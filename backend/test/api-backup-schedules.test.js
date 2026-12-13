@@ -4,8 +4,8 @@ import { setTimeout as wait } from "node:timers/promises";
 import { startApi } from "./support/api.js";
 import { countRows, fileExists } from "./support/hosts.js";
 
-// /backups/schedules* (schema/paths/backups/schedules, wiki/Backup-and-restore): scheduled backups, created, changed,
-// run by hand and deleted through the API.
+// /backups/schedules* (schema/paths/backups/schedules, wiki/Backup-Scheduled-backups): scheduled backups, created,
+// changed, run by hand and deleted through the API.
 
 const BASE = "/backups/schedules";
 const PASSPHRASE = "  twelve chars  ";

@@ -31,11 +31,11 @@ The mail password is encrypted in the database, never returned by the API, and g
 
 ## Webhooks
 
-Webhooks (see [Notifications](Notifications#webhooks)) make NPMpro send requests to addresses an administrator chooses. They follow the rule above on every attempt, not only when you save, and add:
+Webhooks (see [Notifications: Webhooks](Notifications-Webhooks#webhooks)) make NPMpro send requests to addresses an administrator chooses. They follow the rule above on every attempt, not only when you save, and add:
 
 - **Administrators only.** Creating or editing a webhook and rotating its secret need a signed-in session, so an [API token](API-tokens-and-MCP#session-only-settings-and-actions) cannot point one at a server of its own. A token with the Administrator switch can list, read the deliveries, send a test, redeliver and delete (delete needs Allow delete).
 - **Encrypted.** The URL and the signing secrets are encrypted in the database. The API shows only a short hint of the address (scheme, host and port, and the first 40 characters of the path, never a query) and whether a secret is set. The secret is shown once, when it is made. The URL, the secrets and the content of an event never reach the log, the audit log or an error text.
-- **Signed.** Each webhook has its own secret, so a receiver can tell that a request comes from your instance (see [Verifying a request](Notifications#verifying-a-request)).
+- **Signed.** Each webhook has its own secret, so a receiver can tell that a request comes from your instance (see [Verifying a request](Notifications-Webhooks#verifying-a-request)).
 - **Size.** At most 20 KB is sent, and at most 2 KB of the answer is kept, with the address and the secrets removed.
 - **Backups.** The URL and the secrets go into a backup only with secrets; without them a webhook is restored turned off, see [Backup and restore](Backup-and-restore#good-to-know).
 

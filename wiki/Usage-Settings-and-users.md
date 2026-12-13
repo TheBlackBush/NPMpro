@@ -27,7 +27,7 @@ Under Users an administrator creates users, sets or resets their password, reset
 
 Instead of choosing a password for a new user, an administrator can invite them. In the new user window, the option **Send an invitation instead of setting a password** creates the user without a password and mails them a link.
 
-- **Needed:** the mail server, a public URL and the switch **Invitations** (on by default), see [Notifications](Notifications#account-mails). Without one of them the option is not shown and the API refuses an invitation. The same holds while OIDC turns password sign-in off (see [Authentication](Authentication)).
+- **Needed:** the mail server, a public URL and the switch **Invitations** (on by default), see [Notifications: Mail](Notifications-Mail#account-mails). Without one of them the option is not shown and the API refuses an invitation. The same holds while OIDC turns password sign-in off (see [Authentication](Authentication)).
 - **The link** works once and for 72 hours. It opens a page that says "Welcome to NPMpro. Choose your password." The user sets the password and then signs in.
 - **Invited** marks a user in the Users list who has not accepted yet. Until then they cannot sign in, except by OIDC, which ends the invitation.
 - **If the mail is lost or the link ran out,** choose **Send invitation again** in the row menu. The new link replaces the old one. It is offered only for an invited user: one who has no password and is not linked to OIDC.

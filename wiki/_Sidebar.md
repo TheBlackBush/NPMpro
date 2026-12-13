@@ -55,7 +55,12 @@
 - [Load balancing](Load-balancing)
 - [PHP](PHP)
 - [Monitoring](Monitoring)
+  - [Live log](Monitoring-Live-log)
+  - [Live log API](Monitoring-Live-log-API)
 - [Notifications](Notifications)
+  - [Mail](Notifications-Mail)
+  - [Webhooks](Notifications-Webhooks)
+  - [Webhook delivery](Notifications-Webhook-delivery)
 
 </details>
 
@@ -76,6 +81,8 @@
 <summary><b>Data and operations</b></summary>
 
 - [Backup and restore](Backup-and-restore)
+  - [Scheduled backups](Backup-Scheduled-backups)
+  - [Restore and merge](Backup-Restore-and-merge)
 - [Database](Database)
 - [Troubleshooting](Troubleshooting)
   - [Instance key problems](Troubleshooting-Instance-key)

@@ -52,4 +52,4 @@ Webhook 是你自己的一个地址，发生某件事时（例如证书已续期
 - 失败的请求最多重试 8 次，历时约 41 小时。接收方返回 410 Gone，或在连续失败 3 天且没有成功后再次失败时，webhook 会被关闭。被关闭的 webhook 会显示原因；重新开启后即可再次使用。
 - 可用任何 Standard Webhooks 库验证每个请求，使用原始请求体，并以 `webhook-id` 作为去重（幂等）键。
 
-更多内容见 wiki：Configuration。
+更多内容见 wiki：Notifications。

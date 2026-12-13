@@ -37,7 +37,9 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 - [Load balancing](Load-balancing): several upstream servers behind one host
 - [PHP](PHP): serving PHP with an external or the built-in php-fpm
 - [Monitoring](Monitoring): traffic statistics, GeoIP, active CrowdSec bans and the GoAccess report
+  - Sub pages: [Live log](Monitoring-Live-log), [Live log API](Monitoring-Live-log-API)
 - [Notifications](Notifications): mail alerts, account mails and webhooks
+  - Sub pages: [Mail](Notifications-Mail), [Webhooks](Notifications-Webhooks), [Webhook delivery](Notifications-Webhook-delivery)
 
 ## DNS
 
@@ -48,6 +50,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 ## Data and operations
 
 - [Backup and restore](Backup-and-restore): saving hosts, certificates, users and settings to a file and restoring them, and scheduled backups
+  - Sub pages: [Scheduled backups](Backup-Scheduled-backups), [Restore and merge](Backup-Restore-and-merge)
 - [Database](Database): the database in use and moving between SQLite, MySQL/MariaDB and PostgreSQL
 - [Troubleshooting](Troubleshooting): logs, start problems, Settings and host errors, certificates, HTTP/3, client IPs, rate limits; the symptom table points to the other pages
   - Sub pages: [Instance key problems](Troubleshooting-Instance-key)

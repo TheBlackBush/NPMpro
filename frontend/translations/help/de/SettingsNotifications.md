@@ -52,4 +52,4 @@ Ein Webhook ist eine eigene Adresse, die NPMpro mit einer signierten HTTP-Anfrag
 - Eine fehlgeschlagene Anfrage wird bis zu 8 Mal in etwa 41 Stunden wiederholt. Ein Webhook wird ausgeschaltet, wenn der Empfänger mit 410 Gone antwortet oder wenn er nach 3 Tagen Fehlschlägen ohne Erfolg erneut fehlschlägt. Ein ausgeschalteter Webhook zeigt den Grund; schalten Sie ihn ein, um ihn wieder zu verwenden.
 - Prüfen Sie jede Anfrage mit einer beliebigen Standard-Webhooks-Bibliothek, mit dem unveränderten Body und der `webhook-id` als Schlüssel gegen doppelte Verarbeitung.
 
-Mehr im Wiki: Configuration.
+Mehr im Wiki: Notifications.
