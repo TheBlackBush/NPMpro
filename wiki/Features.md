@@ -13,7 +13,7 @@ What NPMpro offers, grouped by topic. Each line links to the page that explains 
 - the pages visitors see on errors, maintenance, access denials and bans, in 13 languages: [Landing pages](Landing-pages)
 
 ## TLS and certificates
-- hardened TLS by default: a patched nginx built with aws-lc, enforced cipher and curve order, certificate compression and optional encrypted client hello: [Security: Network and TLS](Security-Network-and-TLS)
+- TLS defaults: a patched nginx built with aws-lc, enforced cipher and curve order, certificate compression and optional encrypted client hello: [Security: Network and TLS](Security-Network-and-TLS)
 - short-lived Let's Encrypt certificates by default, and other ACME servers (ZeroSSL, Google Public CA, your own) with OCSP stapling and Must-Staple: [Security: Network and TLS](Security-Network-and-TLS#acme-servers)
 - the DNS challenge with many providers and saved DNS credentials, stored encrypted: [DNS](DNS#dns-challenge), [Instance key](Instance-key)
 - custom certificates, and mTLS with client certificates per host: [Usage: Hosts](Usage-Hosts)
@@ -29,13 +29,13 @@ What NPMpro offers, grouped by topic. Each line links to the page that explains 
 - security headers always sent, fingerprinting headers stripped: [Security](Security)
 - several access lists per host and per location: [Usage: Hosts](Usage-Hosts)
 - geoblocking by country in access lists: [Geoblocking](Security-Geoblocking)
-- a hardened web UI: https, strict CSP, an httpOnly cookie and rate limits: [Security](Security)
+- the web UI over https with a CSP, an httpOnly cookie and rate limits: [Security](Security)
 - no log files on disk unless you turn on Write log files: [Configuration: Settings table](Configuration-Settings-table)
 
 ## Authentication and API
 - sign-in with OIDC for the web UI, with automatic account creation, and two-factor authentication (TOTP): [Authentication](Authentication)
 - password and MFA reset from the command line: [Authentication](Authentication#if-you-are-locked-out)
-- forward authentication (auth_request) built in for Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia and Authentik: [Forward authentication](Forward-Authentication), [Providers](Forward-Authentication-Providers)
+- forward authentication (auth_request) built in for Anubis, Tinyauth, oauth2-proxy, VoidAuth, Authelia and authentik: [Forward authentication](Forward-Authentication), [Providers](Forward-Authentication-Providers)
 - API tokens for scripts, and the API reference inside the web UI: [API tokens and MCP](API-tokens-and-MCP)
 - an MCP server so an AI assistant can manage hosts, certificates and more with a token: [MCP server](MCP-server)
 
