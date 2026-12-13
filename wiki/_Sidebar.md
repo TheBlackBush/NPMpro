@@ -55,6 +55,8 @@
 - [Load balancing](Load-balancing)
 - [PHP](PHP)
 - [Monitoring](Monitoring)
+  - [Live log](Monitoring-Live-log)
+  - [Live log API](Monitoring-Live-log-API)
 - [Notifications](Notifications)
 
 </details>

@@ -37,6 +37,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 - [Load balancing](Load-balancing): several upstream servers behind one host
 - [PHP](PHP): serving PHP with an external or the built-in php-fpm
 - [Monitoring](Monitoring): traffic statistics, GeoIP, active CrowdSec bans and the GoAccess report
+  - Sub pages: [Live log](Monitoring-Live-log), [Live log API](Monitoring-Live-log-API)
 - [Notifications](Notifications): mail alerts, account mails and webhooks
 
 ## DNS
