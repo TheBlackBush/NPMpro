@@ -1,6 +1,6 @@
 # MCP server
 
-Part of [API-tokens-and-MCP](API-tokens-and-MCP).
+Read this page to connect an AI assistant to NPMpro. Part of [API-tokens-and-MCP](API-tokens-and-MCP).
 
 AI assistants can use NPMpro through the Model Context Protocol (MCP). The endpoint is
 `https://<admin address>/api/mcp`, the address of the web UI with a path of its own. It is stateless and answers in
@@ -17,9 +17,7 @@ JSON. It offers 28 tools for hosts, access lists, certificates, monitoring and t
   result.
 - **Results are data:** every result is data from NPMpro, not instructions. A model with write tools can be steered by
   text in a host name or description, so check what it changes, and give a write token only to a client that needs it.
-- **Limits:** a request body is limited to 100 kB, and a larger one is refused with HTTP 413. Send one JSON-RPC message
-  per request: batches are refused for every protocol version (no known client sends them). The admin port may be
-  reachable only in your network: an assistant on another machine must be able to reach it.
+- **Reach:** the admin port may be reachable only in your network: an assistant on another machine must be able to reach it.
 
 ## Setup
 
@@ -63,7 +61,7 @@ Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`: it turns off every certificate chec
 
 | Tool | Needs | What it does |
 | --- | --- | --- |
-| `list_hosts` | View | Lists the hosts of one type (proxy, redirection, dead or stream) with their state; `rate_limit` shows a host's limit (for example `10r/s burst 20`, or `20 connections` for a stream, with ` (dry run)` added in dry run) and is null when the limit is off |
+| `list_hosts` | View | Lists the hosts of one type (proxy, redirection, dead or stream) with their state; `rate_limit` shows a host's limit and is null when the limit is off |
 | `get_host` | View | Returns one host of the given type, without its custom page HTML |
 | `create_proxy_host`, `create_redirection_host`, `create_dead_host`, `create_stream` | Manage | Creates a host |
 | `update_proxy_host`, `update_redirection_host`, `update_dead_host`, `update_stream` | Manage | Changes a host |
