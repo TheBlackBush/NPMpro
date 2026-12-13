@@ -8,6 +8,14 @@ Read this page to put a login (or a bot check) in front of a proxy host whose se
 
 NPMpro has the nginx side built in for six providers, compared in [Forward authentication: Providers](Forward-Authentication-Providers#which-provider). You run the provider in its own container, tell NPMpro where it is, and choose it in the proxy host. No custom or advanced nginx config and no extra custom locations are needed. Set up your provider first ([Forward authentication: Providers](Forward-Authentication-Providers)), then follow this page.
 
+| I want to... | Page |
+| --- | --- |
+| Tell forward authentication from OIDC login | [Forward authentication or OIDC login?](#forward-authentication-or-oidc-login) |
+| Set the default upstream of a provider | [The default upstream](#1-the-default-upstream-settings-forward-authentication) |
+| Protect a proxy host or a location | [Choose the provider in the proxy host](#2-choose-the-provider-in-the-proxy-host) |
+| Compare and set up a provider | [Forward authentication: Providers](Forward-Authentication-Providers) |
+| Fix a login loop or a 500 error | [Troubleshooting](#troubleshooting) |
+
 ## Forward authentication or OIDC login?
 
 They are unrelated:
@@ -38,7 +46,7 @@ With the default `network_mode: host`, NPMpro reaches a provider container throu
 
 **Clearing a default is refused while hosts need it.** If proxy hosts use a provider without their own upstream, emptying its default is refused with the message `<provider>_upstream: still used by proxy hosts without their own upstream: ...` and the list of those hosts. Give those hosts their own upstream or choose another Auth Request first.
 
-**No upstream, no save.** A host or location that uses a provider needs an upstream: its own, or the default in Settings, Forward authentication. A save or enable without one is refused. A host that already has none (from a restore or an older version) shows the error `Forward authentication: no upstream for <Provider>` until an upstream is set. Any save of the forward authentication settings retries the failed hosts whose provider now has a default, and the toast tells how many are online again. See [Usage: Hosts](Usage-Hosts#retry-a-failed-host).
+**No upstream, no save.** A host or location that uses a provider needs an upstream: its own, or the default in Settings, Forward authentication. A save or enable without one is refused. A host that already has none (for example after a restore) shows the error `Forward authentication: no upstream for <Provider> (Settings, Forward authentication)` until an upstream is set. Any save of the forward authentication settings retries the failed hosts whose provider now has a default, and the toast tells how many are online again. See [Usage: Hosts](Usage-Hosts#retry-a-failed-host).
 
 ### 2. Choose the provider in the proxy host
 

@@ -1,6 +1,6 @@
 # Forward authentication: Providers
 
-Read this page to choose a forward authentication provider and run it next to NPMpro. Part of [Forward-Authentication](Forward-Authentication), which covers the upstream settings, the proxy host options and troubleshooting.
+Read this page to choose a forward authentication provider and run it next to NPMpro. Part of [Forward authentication](Forward-Authentication).
 
 ## Which provider
 
@@ -23,7 +23,7 @@ Tinyauth, VoidAuth, Authelia and authentik show their login page on a domain of 
 2. Set the provider's upstream in Settings, Forward authentication (or its variable).
 3. In the proxy host of the service choose the provider in **Auth Request** and save.
 
-The app URL of the provider must match the domain of its proxy host, or the login loops or the cookie is not sent. Tinyauth and Authelia set the login cookie for the parent domain, so the protected hosts must be subdomains of it (`app.example.com`).
+The address you set for the provider (Tinyauth and VoidAuth call it the app URL, Authelia `authelia_url`) must match the domain of its proxy host, or the login loops or the cookie is not sent. Tinyauth and Authelia set the login cookie for the parent domain, so the protected hosts must be subdomains of it (`app.example.com`).
 
 ## Anubis
 
