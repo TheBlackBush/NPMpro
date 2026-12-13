@@ -35,7 +35,7 @@ Only this setting or `TRAFFIC_STATS=true` turns the statistics on. Write log fil
 - **Local network:** private, loopback, link-local and CGNAT client addresses count as Local network. If many outside visitors show up there, a local proxy (the Docker userland proxy, a tunnel) hides their addresses: see [The logs show the wrong client IPs](Troubleshooting#the-logs-show-the-wrong-client-ips).
 - **Top hosts:** a row groups one host with all its domain names and links to the page filtered to that host. Every top list shows at most 10 rows.
 - **Show visitor IPs** (off by default) additionally stores the top visitor IPs. Turning it off deletes all stored IPs.
-- **Count unique visitors** (off by default) shows how many different visitors each host has per day and for the selected range, without storing any IP. A visitor counts once per host and UTC day (IPv6 addresses per /64 network). A host that reaches the visitor limit on a day (100000 by default, 1000 to 1000000) shows "100000+". Turning it off deletes all stored hashes. How the hash is made and what it protects: [Privacy](Privacy#visitor-hashes).
+- **Count unique visitors** (off by default) shows how many different visitors each host has per day and for the selected range, without storing any IP. A visitor counts once per host and UTC day (IPv6 addresses per /64 network). A range starts at the beginning of its first UTC day, so 24 hours can cover two days, and the 1 hour range shows the current UTC day. A host that reaches the visitor limit on a day (100000 by default, 1000 to 1000000) shows "100000+". Turning it off deletes all stored hashes. How the hash is made and what it protects: [Privacy](Privacy#visitor-hashes).
 
 The menu entry is there for every administrator, because the Live log tab always has the backend log. `/monitoring` opens the Traffic tab while traffic statistics are on or the CrowdSec bouncer is configured, else the Live log tab. The dashboard row follows the same rule.
 
@@ -46,7 +46,7 @@ Countries and networks (ASN) are counted whenever GeoIP databases exist. Without
 - **DB-IP Lite** (the default) needs no account. Its Country and ASN databases are on by default and NPMpro checks for a new file every 7 days.
 - **MaxMind GeoLite2** needs a free account: enter the account ID and license key ([create them here](https://www.maxmind.com/en/geolite2/signup)) and choose the editions (`GeoLite2-Country` and `GeoLite2-ASN` by default, `GeoLite2-City` optional). Its databases update every 3 days.
 
-Only one provider is active. Switching keeps the other provider's files, so switching back needs no new download. NPMpro downloads by itself when the provider, the credentials or the databases change and when you use "Update now" (with MaxMind it needs a saved account ID and license key, with DB-IP at least one database). The files are stored in the data folder under `goaccess/geoip`, where GoAccess and the [geoblocking example](Security-Geoblocking#geoblocking) read them. The credit strings each provider requires are in [Privacy](Privacy#geoip-and-map-credits).
+Only one provider is active. `GEOIP_PROVIDER` wins, else the saved provider, else MaxMind when an account ID and license key are set, else DB-IP. Switching keeps the other provider's files, so switching back needs no new download. NPMpro downloads by itself when the provider, the credentials or the databases change and when you use "Update now" (with MaxMind it needs a saved account ID and license key, with DB-IP at least one database). The files are stored in the data folder under `goaccess/geoip`, where GoAccess and the [geoblocking example](Security-Geoblocking#geoblocking) read them. The credit strings each provider requires are in [Privacy](Privacy#geoip-and-map-credits).
 
 ## CrowdSec tab
 
@@ -68,7 +68,7 @@ GoAccess reads the log files, so it turns on Write log files (`LOGROTATE`) at th
 
 - **Log format:** GoAccess reads the format it started with (Settings, Logs & monitoring, Log format), so restart the container after you change it. The traffic statistics read both formats.
 - **Options:** the GoAccess options are fields in the same block, all applied after a restart: keep report data (1 to 366 days, default 30), anonymize visitor IPs (off or level 1 to 3, default level 1), drop query strings (default on), full operating system versions (default on) and resolve host names (default on, this sends DNS queries for visitor IPs). `--agent-list --double-decode` are always used.
-- **Own options:** `GOACLA` replaces these fields with your own GoAccess options and locks them. Its default is in `compose.yaml`.
+- **Own options:** `GOACLA` replaces these fields with your own GoAccess options and locks them. Its default matches the default fields above.
 - **Geo data:** GoAccess uses the GeoIP databases of the active provider from the data folder (see [GeoIP](#geoip)) after a restart, unless `GOACLA` sets its own `--geoip-database`. After a provider switch GoAccess has no geo data until the new download has finished and the container has restarted.
 
 ## Events
