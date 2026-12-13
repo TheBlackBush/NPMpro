@@ -41,6 +41,7 @@
   - [Locked out of the admin UI](CrowdSec-Troubleshooting#locked-out-of-the-admin-ui)
 - [Authentication](Authentication)
 - [API tokens and MCP](API-tokens-and-MCP)
+  - [MCP server](MCP-server)
 - [Forward authentication](Forward-Authentication)
   - [Providers](Forward-Authentication-Providers)
 - [Privacy](Privacy)
