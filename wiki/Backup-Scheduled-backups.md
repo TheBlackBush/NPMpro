@@ -1,6 +1,6 @@
 # Backup: Scheduled backups
 
-For administrators who want backups made without a click. Part of [Backup-and-restore](Backup-and-restore).
+For administrators who want backups made without a click. Part of [Backup and restore](Backup-and-restore).
 
 ## Scheduled backups
 

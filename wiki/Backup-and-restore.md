@@ -7,8 +7,8 @@ NPMpro saves your hosts, certificates, users and settings to one `.npmpro` file 
   <img alt="Settings, Backup and restore" src="images/backup-light.png" width="720">
 </picture>
 
-| I want to | Go to |
-|---|---|
+| I want to... | Page |
+| --- | --- |
 | Know what a backup holds and leaves out | [What a backup holds](#what-a-backup-holds) |
 | Make a backup now | [Creating a backup](#creating-a-backup) |
 | Make backups on a timetable | [Backup: Scheduled backups](Backup-Scheduled-backups) |
@@ -30,7 +30,6 @@ Dynamic DNS records are a backup type of their own, see [DNS](DNS):
 
 - Their history is not backed up. The next check runs again for each restored record: an enabled one starts as Pending, a disabled one stays disabled.
 - A record whose DNS credential is not in the restore, or belongs to another provider or owner, is dropped and the result says so.
-- The updater is paused while a restore or merge runs.
 - The URL of a Custom HTTP record and the account details of the Namecheap, No-IP and Dynu presets travel only in a backup with secrets. Without them the record is disabled and asks again ("Enter the URL again", "Enter the password again").
 - A page export made by a user who is not an administrator holds no custom URL and only the preset account details of that user's own records, so those restore disabled and ask again.
 
@@ -48,7 +47,7 @@ A backup from an older version that holds `crowdsec/crowdsec.conf` restores into
 
 1. Tick the parts you want (all are ticked at first).
 2. Keep **Include secrets** on for a complete backup. Private keys, password hashes, two-factor secrets, DNS credential values, the OIDC client secret, the GeoIP license key, the CrowdSec API key and captcha secret, and the mail password are then included.
-3. Enter a passphrase twice (at least 12 characters). It encrypts the whole file. NPMpro does not store it: write it down, because without it the backup cannot be restored.
+3. Enter a passphrase twice (at least 12 characters). It encrypts the whole file (AES-256-GCM, the key derived with scrypt). NPMpro does not store it: write it down, because without it the backup cannot be restored.
 4. Click **Download** to save the file on your computer, or **Keep on server** to store it in `/data/backups`.
 
 An API token cannot make a backup with secrets: use a signed-in session ([API tokens](API-tokens-and-MCP)).
@@ -57,7 +56,7 @@ With **Include secrets** off the file is not encrypted and leaves the secrets ou
 
 ## Stored backups
 
-The list shows the backups in `/data/backups` with their contents. The menu of a row downloads, restores or deletes a backup. **Upload backup** adds a file from your computer (up to 2 GiB).
+The list shows the backups in `/data/backups` (folder mode 700, files 600) with their contents. The menu of a row downloads, restores or deletes a backup. **Upload backup** adds a file from your computer (up to 2 GiB).
 
 Backups marked **Automatic** are made before every restore, merge, page import and [database move](Database). They are kept in `/data/backups/auto` (the newest 5, and apart from them the newest 5 made before page imports). They are encrypted with this instance's key and need no passphrase, but restore only on this instance (also after a key rotation, see below).
 
@@ -77,5 +76,5 @@ Automatic backups and scheduled backups with the **Instance key** protection are
 - In **Replace**, a reference to something that does not exist after the restore (a certificate, an access list, an mTLS CA or a DNS credential) is cleared, never matched by name. The window lists every reference it will clear.
 - DNS credentials include their domains. A restore drops a domain whose credential is not in the backup. A backup made before domains existed holds none, so **Replace** removes the domains of this instance.
 - The mail password is in a backup only with secrets. Without them a merge keeps the password this instance has, and a restore leaves it empty: enter it in Settings, Notifications.
-- A webhook restored without its URL and secrets (a backup without secrets) comes back off with the reason **Restored without its URL**. Enter the URL, save, and a new secret is shown once. No `webhook.disabled` event or mail is sent for it. **Replace** removes the delivery log of the replaced webhooks; a merge skips a webhook whose name already exists.
+- A webhook restored without its URL and secrets (a backup without secrets, or values this instance could not open when the backup was made) comes back off with the reason **Restored without its URL**. Enter the URL, save, and a new secret is shown once. No `webhook.disabled` event or mail is sent for it. A webhook restored with its URL and secret starts a fresh failing period. **Replace** removes the delivery log of the replaced webhooks; a merge skips a webhook whose name already exists.
 - Restoring or merging the users, OIDC, runtime settings, CrowdSec, Monitoring (GeoIP), Notifications and Webhooks parts needs a signed-in session: an API token is refused.

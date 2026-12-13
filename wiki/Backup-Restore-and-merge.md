@@ -1,6 +1,6 @@
 # Backup: Restore and merge
 
-For administrators who restore a backup or merge it into a running instance, and for users who move single items between instances. Part of [Backup-and-restore](Backup-and-restore).
+For administrators who restore a backup or merge it into a running instance, and for users who move single items between instances. Part of [Backup and restore](Backup-and-restore).
 
 ## Restoring
 
@@ -23,7 +23,7 @@ What happens:
 - Hosts that nginx rejects on their own are taken offline and listed in the result; fix them on their host page.
 - When restored settings only apply at start-up, the result asks you to restart the container.
 
-Certificate renewal and the Dynamic DNS updater pause while a restore or merge runs. A backup made by a newer NPMpro version cannot be restored: update NPMpro first.
+One backup or restore runs at a time. Certificate renewal and the Dynamic DNS updater pause while a restore or merge runs. A backup made by a newer NPMpro version cannot be restored: update NPMpro first.
 
 ## Merging
 
