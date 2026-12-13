@@ -8,6 +8,7 @@ What NPMpro offers, grouped by topic. Each line links to the page that explains 
 - gRPC, proxy protocol, and serving files or PHP directly: [Usage: Hosts](Usage-Hosts), [Host options](Host-options), [PHP](PHP)
 - load balancing over several upstream servers for a proxy host, a custom location or a stream: [Load balancing](Load-balancing)
 - rate limiting per client address for hosts and their locations, and a connection limit for streams: [Rate limiting](Rate-limiting)
+- zstd, brotli and gzip compression of answers, or the upstream's own with a host option: [Host options](Host-options#behaviour)
 - internationalized domain names stored as punycode: [DNS](DNS#domains)
 - the pages visitors see on errors, maintenance, access denials and bans, in 13 languages: [Landing pages](Landing-pages)
 
