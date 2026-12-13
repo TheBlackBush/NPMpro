@@ -74,7 +74,7 @@ export const newLocation = (location = {}) => ({
 	npmproAccessListIds: [],
 	npmproNoindex: false,
 	npmproCrowdsecAppsec: false,
-	npmproProxyResponseBuffering: false,
+	npmproProxyResponseBuffering: "on_auto",
 	npmproProxyRequestBuffering: false,
 	npmproUpstreamCompression: false,
 	npmproFancyindex: false,

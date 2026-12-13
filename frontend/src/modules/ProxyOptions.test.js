@@ -12,6 +12,8 @@ import {
 	optionId,
 	proxyOptionChanges,
 	proxyOptionRows,
+	RESPONSE_BUFFERING_MODES,
+	responseBufferingField,
 	X_FRAME_OPTIONS,
 } from "./ProxyOptions.js";
 
@@ -23,13 +25,13 @@ it("switches off what a forward scheme cannot use, as the host and the location 
 	assert.deepEqual(proxyOptionChanges("forwardScheme", "path"), {
 		forwardScheme: "path",
 		npmproProxyRequestBuffering: false,
-		npmproProxyResponseBuffering: false,
+		npmproProxyResponseBuffering: "on_auto",
 		npmproUpstreamCompression: false,
 	});
 	assert.deepEqual(proxyOptionChanges("forwardScheme", "grpc"), {
 		forwardScheme: "grpc",
 		npmproProxyRequestBuffering: false,
-		npmproProxyResponseBuffering: false,
+		npmproProxyResponseBuffering: "on_auto",
 		npmproFancyindex: false,
 	});
 	assert.deepEqual(proxyOptionChanges("forwardScheme", "empty"), { forwardScheme: "empty" });
@@ -54,12 +56,23 @@ it("links AppSec and request buffering, and empties the auth upstream without an
 });
 
 it("names the enabled options a scheme change switches off (the notice under the scheme)", () => {
-	const values = { npmproProxyRequestBuffering: true, npmproFancyindex: false, npmproUpstreamCompression: true };
+	const values = {
+		npmproProxyRequestBuffering: true,
+		npmproProxyResponseBuffering: "on_auto",
+		npmproFancyindex: false,
+		npmproUpstreamCompression: true,
+	};
 	assert.deepEqual(getOptionsResetByScheme(values, "path"), [
 		"npmproProxyRequestBuffering",
 		"npmproUpstreamCompression",
 	]);
 	assert.deepEqual(getOptionsResetByScheme(values, "empty"), []);
+	// response buffering counts as set only away from its default
+	assert.deepEqual(getOptionsResetByScheme({ npmproProxyResponseBuffering: "on_auto" }, "grpc"), []);
+	assert.deepEqual(getOptionsResetByScheme({ npmproProxyResponseBuffering: "off_auto" }, "grpc"), [
+		"npmproProxyResponseBuffering",
+	]);
+	assert.deepEqual(getOptionsResetByScheme({ npmproProxyResponseBuffering: "ram_only_forced" }, "https"), []);
 });
 
 it("names the servers a scheme change to path clears", () => {
@@ -88,12 +101,6 @@ function developRows({ forwardScheme: scheme, npmproProxyRequestBuffering: reque
 			"npmproProxyRequestBuffering",
 			"host.flags.disable-request-buffering",
 			["host.flags.hint.request-buffering-appsec", schemeHint("npmproProxyRequestBuffering")],
-			httpOnly,
-		],
-		[
-			"npmproProxyResponseBuffering",
-			"host.flags.disable-response-buffering",
-			[schemeHint("npmproProxyResponseBuffering")],
 			httpOnly,
 		],
 		[
@@ -158,4 +165,51 @@ it("has an own upstream only with a provider of its own", () => {
 	assert.equal(effectiveAuthRequest("tinyauth", "authelia"), "authelia");
 	assert.equal(effectiveAuthRequest(undefined, "global"), "none");
 	assert.equal(effectiveAuthRequest("tinyauth", undefined), "none");
+});
+
+it("offers the six response buffering modes in the API's order, each with its label and hint", () => {
+	assert.deepEqual(
+		RESPONSE_BUFFERING_MODES.map((mode) => [mode.value, mode.labelId, mode.hintId]),
+		[
+			["on_auto", "host.flags.response-buffering.on-auto", "host.flags.hint.response-buffering.on-auto"],
+			["on_forced", "host.flags.response-buffering.on-forced", "host.flags.hint.response-buffering.on-forced"],
+			[
+				"ram_only_auto",
+				"host.flags.response-buffering.ram-only-auto",
+				"host.flags.hint.response-buffering.ram-only-auto",
+			],
+			[
+				"ram_only_forced",
+				"host.flags.response-buffering.ram-only-forced",
+				"host.flags.hint.response-buffering.ram-only-forced",
+			],
+			["off_auto", "host.flags.response-buffering.off-auto", "host.flags.hint.response-buffering.off-auto"],
+			["off_forced", "host.flags.response-buffering.off-forced", "host.flags.hint.response-buffering.off-forced"],
+		],
+	);
+	assert.equal(Object.isFrozen(RESPONSE_BUFFERING_MODES), true);
+});
+
+it("shows the chosen mode's hint, and only the http hint with the select disabled for another scheme", () => {
+	for (const scheme of ["http", "https"]) {
+		assert.deepEqual(
+			responseBufferingField({ forwardScheme: scheme, npmproProxyResponseBuffering: "off_forced" }),
+			{
+				name: "npmproProxyResponseBuffering",
+				labelId: "host.flags.response-buffering",
+				hintIds: ["host.flags.hint.response-buffering.off-forced"],
+				disabled: false,
+			},
+		);
+	}
+	for (const scheme of ["path", "empty", "grpc", "grpcs"]) {
+		assert.deepEqual(responseBufferingField({ forwardScheme: scheme, npmproProxyResponseBuffering: "on_auto" }), {
+			name: "npmproProxyResponseBuffering",
+			labelId: "host.flags.response-buffering",
+			hintIds: ["host.flags.hint.http-only"],
+			disabled: true,
+		});
+	}
+	// a value the list does not have shows no hint
+	assert.deepEqual(responseBufferingField({ forwardScheme: "http", npmproProxyResponseBuffering: "x" }).hintIds, []);
 });

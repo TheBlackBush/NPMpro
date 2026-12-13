@@ -16,9 +16,10 @@ Use **Clonar** no menu do host para copiar um host para uma nova janela de adiç
 - **Opções** (todas desativadas por predefinição):
   - **Enviar cabeçalho noindex e bloquear alguns user agents de bots**: pede aos motores de pesquisa que não indexem o site e bloqueia alguns crawlers.
   - **Desativar CrowdSec AppSec**: desativa o CrowdSec AppSec só para este host. Só tem efeito se o AppSec estiver configurado.
-  - **Desativar Buffering de Pedidos** e **Desativar Buffering de Respostas**: para upstreams http e https. Mantenha o buffering ativo, a não ser que faça streaming ou envie ficheiros grandes por uma ligação rápida e estável. Desativar o buffering de pedidos também desativa o AppSec.
+  - **Desativar Buffering de Pedidos**: para upstreams http e https. Mantenha o buffering ativo, a não ser que envie ficheiros grandes por uma ligação rápida e estável. Desativar o buffering de pedidos também desativa o AppSec.
   - **Ativar compressão pelo upstream**: deixa o serviço comprimir as suas próprias respostas. Mantenha desativado, a não ser que o serviço precise. Não para `path` e `empty`.
   - **Ativar fancyindex**: mostra uma lista de ficheiros quando uma pasta não tem ficheiro de índice. Só para `path`.
+- **Buffering de Respostas**: como as respostas do serviço chegam ao cliente, para upstreams http e https. **Ativado (auto)** (predefinição) serve para a maioria dos serviços. **Só RAM** nunca escreve respostas em disco. **Desativado** reencaminha-as à medida que chegam, para streams em direto e eventos enviados pelo servidor. Com **(auto)** o serviço pode alterá-lo para uma resposta com o cabeçalho `X-Accel-Buffering`; **(forçado)** ignora esse cabeçalho. Cada location personalizada tem a sua própria escolha.
 - **X-Frame-Options**: `SAMEORIGIN` (predefinição), `DENY`, `none` (remove o cabeçalho) ou `upstream` (mantém o que o serviço envia).
 - **Auth Request**: coloca um início de sessão ou uma verificação de bots à frente do host (Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia, Authentik). Predefinição `none`. **Upstream do Auth Request** é opcional; vazio usa o valor predefinido de Definições, Autenticação encaminhada.
 - **Listas de Acesso Globais**: **Acesso Público** (predefinição, sem início de sessão) ou **Personalizada**, uma ou mais Listas de Acesso.

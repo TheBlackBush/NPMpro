@@ -16,9 +16,10 @@ Use **Clone** in the host's menu to copy a host into a new Add window. The copy 
 - **Options** (all off by default):
   - **Send noindex header and block some bot user agents**: asks search engines not to index the site and blocks some crawlers.
   - **Disable Crowdsec Appsec**: turns CrowdSec AppSec off for this host only. It has an effect only if AppSec is set up.
-  - **Disable Request Buffering** and **Disable Response Buffering**: for http and https upstreams. Keep buffering on unless you stream or upload big files over a fast, stable link. Turning request buffering off also turns off AppSec.
+  - **Disable Request Buffering**: for http and https upstreams. Keep buffering on unless you upload big files over a fast, stable link. Turning request buffering off also turns off AppSec.
   - **Enable compression by upstream**: lets the service compress its own answers. Keep it off unless the service needs it. Not for `path` and `empty`.
   - **Enable fancyindex**: shows a file listing when a folder has no index file. Only for `path`.
+- **Response buffering**: how the answers of the service reach the client, for http and https upstreams. **On (auto)** (default) fits most services. **RAM only** never writes answers to disk. **Off** passes them on as they arrive, for live streams and server-sent events. With **(auto)** the service can switch it for one answer with the `X-Accel-Buffering` header; **(forced)** ignores that header. Each custom location has its own choice.
 - **X-Frame-Options**: `SAMEORIGIN` (default), `DENY`, `none` (removes the header) or `upstream` (keeps what the service sends).
 - **Auth Request**: puts a login or bot check in front of the host (Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia, Authentik). Default `none`. **Auth Request Upstream** is optional; empty uses the default from Settings, Forward authentication.
 - **Global Access Lists**: **Publicly Accessible** (default, no login) or **Custom**, one or more Access Lists.

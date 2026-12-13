@@ -16,9 +16,10 @@ Gebruik **Dupliceren** in het menu van de host om een host naar een nieuw venste
 - **Opties** (allemaal standaard uit):
   - **Noindex-header versturen en sommige bot user agents blokkeren**: vraagt zoekmachines de site niet te indexeren en blokkeert enkele crawlers.
   - **Crowdsec Appsec uitschakelen**: schakelt CrowdSec AppSec alleen voor deze host uit. Werkt alleen als AppSec is ingesteld.
-  - **Request Buffering uitschakelen** en **Response Buffering uitschakelen**: voor http- en https-upstreams. Laat buffering aan, tenzij u streamt of grote bestanden uploadt over een snelle, stabiele verbinding. Als u request buffering uitschakelt, gaat ook AppSec uit.
+  - **Request Buffering uitschakelen**: voor http- en https-upstreams. Laat buffering aan, tenzij u grote bestanden uploadt over een snelle, stabiele verbinding. Als u request buffering uitschakelt, gaat ook AppSec uit.
   - **Upstream-compressie inschakelen**: laat de dienst zijn eigen antwoorden comprimeren. Laat het uit tenzij de dienst het nodig heeft. Niet voor `path` en `empty`.
   - **Fancyindex inschakelen**: toont een bestandslijst als een map geen indexbestand heeft. Alleen voor `path`.
+- **Response Buffering**: hoe de antwoorden van de dienst bij de client aankomen, voor http- en https-upstreams. **Aan (automatisch)** (standaard) past bij de meeste diensten. **Alleen RAM** schrijft antwoorden nooit naar schijf. **Uit** geeft ze door zodra ze binnenkomen, voor live streams en server-sent events. Bij **(automatisch)** kan de dienst het voor één antwoord omschakelen met de header `X-Accel-Buffering`; **(geforceerd)** negeert die header. Elke eigen location heeft een eigen keuze.
 - **X-Frame-Options**: `SAMEORIGIN` (standaard), `DENY`, `none` (verwijdert de header) of `upstream` (behoudt wat de dienst stuurt).
 - **Auth-verzoeken**: zet een login of botcontrole voor de host (Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia, Authentik). Standaard `none`. **Upstream Auth-verzoeken** is optioneel; leeg gebruikt de standaard uit Instellingen, Forward-authenticatie.
 - **Globale toegangslijst**: **Publiekelijk toegankelijk** (standaard, geen login) of **Aangepast**, een of meer toegangslijsten.

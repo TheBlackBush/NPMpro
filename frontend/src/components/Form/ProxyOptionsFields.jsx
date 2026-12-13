@@ -12,6 +12,8 @@ import {
 	optionId,
 	proxyOptionChanges,
 	proxyOptionRows,
+	RESPONSE_BUFFERING_MODES,
+	responseBufferingField,
 	X_FRAME_OPTIONS,
 } from "src/modules/ProxyOptions";
 import {
@@ -170,7 +172,7 @@ export function ForwardFields({ base = "", idSuffix = "", className }) {
 
 /**
  * The proxy options of a proxy host or of a custom location, one block for both: the option switches (a change
- * sets what it turns off or on, ProxyOptions.js), X-Frame-Options, the auth request and its upstream
+ * sets what it turns off or on, ProxyOptions.js), the response buffering select, X-Frame-Options, the auth request and its upstream
  *
  * @param {Object} props
  * @param {string} [props.base]      the row's path ("locations.2"), "" for the host
@@ -181,9 +183,15 @@ export function ProxyOptionsFields({ base = "", idSuffix = "" }) {
 	const field = (name) => optionField(base, name);
 	const id = (name) => optionId(name, idSuffix);
 	const applyOption = useApplyOption(base);
-	const [forwardScheme, npmproProxyRequestBuffering, npmproAuthRequest] = useWatch({
-		name: [field("forwardScheme"), field("npmproProxyRequestBuffering"), field("npmproAuthRequest")],
+	const [forwardScheme, npmproProxyRequestBuffering, npmproProxyResponseBuffering, npmproAuthRequest] = useWatch({
+		name: [
+			field("forwardScheme"),
+			field("npmproProxyRequestBuffering"),
+			field("npmproProxyResponseBuffering"),
+			field("npmproAuthRequest"),
+		],
 	});
+	const buffering = responseBufferingField({ forwardScheme, npmproProxyResponseBuffering });
 
 	return (
 		<FormSection heading legend={<T id="options" />}>
@@ -207,6 +215,28 @@ export function ProxyOptionsFields({ base = "", idSuffix = "" }) {
 					/>
 				))}
 			</SwitchList>
+			<SelectField
+				name={field(buffering.name)}
+				id={id(buffering.name)}
+				label={<T id={buffering.labelId} />}
+				hint={
+					buffering.hintIds.length > 0
+						? buffering.hintIds.map((hintId) => (
+								<span key={hintId} className="block">
+									<T id={hintId} />
+								</span>
+							))
+						: null
+				}
+				disabled={buffering.disabled}
+				className="mb-0"
+			>
+				{RESPONSE_BUFFERING_MODES.map((mode) => (
+					<option key={mode.value} value={mode.value}>
+						{intl.formatMessage({ id: mode.labelId })}
+					</option>
+				))}
+			</SelectField>
 			{/* two narrow selects side by side from sm up */}
 			<div className="grid items-start gap-3 sm:grid-cols-2">
 				<SelectField
