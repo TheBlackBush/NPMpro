@@ -6,7 +6,7 @@ Part of [Notifications](Notifications).
 
 A webhook is an address of your own that NPMpro calls with a signed HTTP request when something happens: a certificate was renewed, a host was created, a backup failed. Use it to copy a renewed certificate to another machine, to post to a chat or to start a script. You add webhooks under Settings, Notifications, in the card **Webhooks**. The requests follow the [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) signature scheme, so any of its libraries verifies them.
 
-Only administrators see the card. Creating and editing a webhook, and rotating its secret, need a signed-in session; see [Who can change webhooks](Notifications#who-can-change-webhooks).
+Only administrators see the card. Creating and editing a webhook, and rotating its secret, need a signed-in session; see [Who can change webhooks](Notifications-Webhook-delivery#who-can-change-webhooks).
 
 ### Adding a webhook
 

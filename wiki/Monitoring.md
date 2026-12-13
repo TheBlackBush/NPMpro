@@ -1,6 +1,6 @@
 # Monitoring
 
-Administrators get a Monitoring page in the web UI with a Traffic tab (`/monitoring/traffic`), a CrowdSec tab (`/monitoring/crowdsec`) and a Live log tab (`/monitoring/live`, see [Live log](#live-log)), plus a short monitoring row on the dashboard (requests and error rate today, the active bans with the bans added in the last 24 hours and the five most common reasons, and the seven busiest countries today). It is read-only.
+Administrators get a Monitoring page in the web UI with a Traffic tab (`/monitoring/traffic`), a CrowdSec tab (`/monitoring/crowdsec`) and a Live log tab (`/monitoring/live`, see [Live log](Monitoring-Live-log#live-log)), plus a short monitoring row on the dashboard (requests and error rate today, the active bans with the bans added in the last 24 hours and the five most common reasons, and the seven busiest countries today). It is read-only.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/monitoring-traffic-dark.png">
@@ -48,9 +48,9 @@ GoAccess builds a web log report from the access log. Turn on GoAccess report un
 
 ## Events
 
-NPMpro watches for problems and changes and records each one as an event. Mail alerts for these events are set up under [Notifications](Notifications#mail-alerts).
+NPMpro watches for problems and changes and records each one as an event. Mail alerts for these events are set up under [Notifications](Notifications-Mail#mail-alerts).
 
-State events describe a problem that lasts. Each one is sent when it starts or changes and once more when it recovers. While it stays bad, a reminder comes every 24 hours (the interval is a setting, see [Notifications](Notifications#mail-alerts)). A restart repeats nothing. The first time NPMpro sees an object that is healthy, nothing is sent.
+State events describe a problem that lasts. Each one is sent when it starts or changes and once more when it recovers. While it stays bad, a reminder comes every 24 hours (the interval is a setting, see [Notifications](Notifications-Mail#mail-alerts)). A restart repeats nothing. The first time NPMpro sees an object that is healthy, nothing is sent.
 
 Disabling a host, a dynamic DNS record or a backup schedule ends its problems without a recovery message, and no reminders follow. When it is enabled again, NPMpro checks it afresh. A restore that replaces hosts, certificates, dynamic DNS records or backup schedules does the same for them: their states are checked again after the restore.
 
@@ -63,7 +63,7 @@ Disabling a host, a dynamic DNS record or a backup schedule ends its problems wi
 - **Dynamic DNS record failed:** a dynamic DNS record could not be updated.
 - **Dynamic DNS record stopped:** the provider stopped a dynamic DNS record. NPMpro does not try it again until you act.
 
-Action events mark something that was done. They are sent to [webhooks](Notifications#webhooks) only, never mailed, and each happens once:
+Action events mark something that was done. They are sent to [webhooks](Notifications-Webhooks#webhooks) only, never mailed, and each happens once:
 
 - **Host created, updated, enabled, disabled and deleted.**
 - **Certificate issued, renewed and deleted.**

@@ -7,9 +7,10 @@ import { startApi } from "./support/api.js";
 import { newAdmin } from "./support/auth.js";
 import { openSse } from "./support/sse.js";
 
-// /monitoring/logs/sources and /monitoring/logs/stream (schema/paths/monitoring/logs, wiki/Monitoring): who may read
-// the nginx logs, what a bad query answers before the first byte, the opening events, redaction, resuming with
-// Last-Event-ID, the per-user limit and the re-check that ends a stream (short timers through NPMPRO_TEST_LOG_LIMITS).
+// /monitoring/logs/sources and /monitoring/logs/stream (schema/paths/monitoring/logs, wiki/Monitoring-Live-log): who
+// may read the nginx logs, what a bad query answers before the first byte, the opening events, redaction, resuming
+// with Last-Event-ID, the per-user limit and the re-check that ends a stream (short timers through
+// NPMPRO_TEST_LOG_LIMITS).
 
 const SOURCES = "/monitoring/logs/sources";
 const STREAM = "/monitoring/logs/stream";

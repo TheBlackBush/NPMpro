@@ -1,6 +1,6 @@
 # Notifications
 
-NPMpro can send mail through your own SMTP server. Under Settings, Notifications you set the mail server, the public address of your instance, the language of the mails and which problems are mailed to you (see [Mail alerts](#mail-alerts)). Send a test mail to check the setup. The events NPMpro detects are listed under [Monitoring](Monitoring#events).
+NPMpro can send mail through your own SMTP server. Under Settings, Notifications you set the mail server, the public address of your instance, the language of the mails and which problems are mailed to you (see [Mail alerts](Notifications-Mail#mail-alerts)). Send a test mail to check the setup. The events NPMpro detects are listed under [Monitoring](Monitoring#events).
 
 Only administrators see this page. Every setting here can also be set with an environment variable, see [Configuration](Configuration) (a set variable locks its field). A value that is not valid, from a restored backup or an environment variable, is named in a red box at the top of the page; mail may not be sent until it is corrected. A `PUBLIC_URL` is used as its origin (`https://NPM.example.com/` becomes `https://npm.example.com`).
 

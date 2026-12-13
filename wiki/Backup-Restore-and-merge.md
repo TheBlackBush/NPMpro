@@ -4,7 +4,7 @@ Part of [Backup-and-restore](Backup-and-restore).
 
 ## Restoring
 
-The restore window has two modes at the top: **Replace** swaps whole parts of this instance for the ones in the backup, **Merge** adds the backup's items without deleting anything (see [Merging](Backup-and-restore#merging)). A file exported from a list page holds only some items and can only be merged.
+The restore window has two modes at the top: **Replace** swaps whole parts of this instance for the ones in the backup, **Merge** adds the backup's items without deleting anything (see [Merging](#merging)). A file exported from a list page holds only some items and can only be merged.
 
 ### Replace
 
@@ -60,6 +60,6 @@ The Proxy hosts, Redirection hosts, 404 hosts, Streams, Certificates, Access lis
 
 1. Click **Import** and choose a `.npmpro` file (up to 200 MB), then enter its passphrase if it has one.
 2. The merge window opens for the page's kind and its linked items. There is no Replace, and users, settings and custom files are never imported from a page.
-3. Make the choices as in [Merging](Backup-and-restore#merging), tick the confirmation and click **Import**.
+3. Make the choices as in [Merging](#merging), tick the confirmation and click **Import**.
 
 Added items always belong to you, and a replaced host keeps its owner. If you are not an administrator, an import is refused when an item holds settings only administrators may set: advanced nginx config, serving files outside `/var/www`, a unix socket (`unix:`) or a request variable (`$`) as the forward target, or a domain name that is a regular expression (starting with `~`). Every import and every merge under Settings, also by an administrator, is refused when an item holds a value the API would refuse, for example a port that is not a number, a domain containing `;`, or a stream on a port NPMpro listens on itself or with a range wider than 1000 ports (a disabled stream may use such a port, it listens nowhere). The renewal settings of imported Let's Encrypt certificates are rebuilt for this instance: its own paths and ACME account, without hooks. Linked items of a kind you cannot manage are not imported: they are matched with an existing item or their link is cleared (for example hosts imported without their certificate are served without TLS until you choose one). **Replace** is offered only for hosts you may edit, and a host you cannot see still blocks its domain, so the clashing item can only be skipped.

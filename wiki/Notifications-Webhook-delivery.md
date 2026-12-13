@@ -15,7 +15,7 @@ A request succeeds when the receiver answers 2xx. Anything else is a failure and
 - A receiver that is down costs one attempt per pass: when a request gets no answer (a timeout, a connection error, a refused address), or the answer is 5xx, 408 or 429, the webhook's other waiting events wait for that retry too (with a `Retry-After`, until that time). Any other error answer, such as 400, 404 or 422, counts for that one event only: the other events are still sent, and the refused one is retried on its own schedule. At the next try the events that were not tried yet go first. One pass spends at most one minute on one webhook, and a slower receiver gets the rest in the next pass.
 - A delivery fails at once, without a retry, when the stored address or secret cannot be opened (for example after the encryption key changed). Save the webhook again with its URL, or rotate the secret.
 
-When a webhook is turned off by 410 or by repeated failure, NPMpro raises the event `webhook.disabled` and mails the alert if you ticked it under [Mail alerts](Notifications#mail-alerts).
+When a webhook is turned off by 410 or by repeated failure, NPMpro raises the event `webhook.disabled` and mails the alert if you ticked it under [Mail alerts](Notifications-Mail#mail-alerts).
 
 ## Deliveries and redelivery
 

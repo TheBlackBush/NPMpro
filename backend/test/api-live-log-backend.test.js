@@ -7,9 +7,9 @@ import { acmeDirectory, certbotSucceeds, makeCertificate } from "./support/certb
 import { startFakeSmtp } from "./support/fake-smtp.js";
 import { openSse } from "./support/sse.js";
 
-// The backend log as a live source of /monitoring/logs/stream (schema/paths/monitoring/logs, wiki/Monitoring): the
-// source list, the refused parameters, history and live lines, and that no secret reaches the stream, with the real
-// error paths of four features forced through the test support.
+// The backend log as a live source of /monitoring/logs/stream (schema/paths/monitoring/logs,
+// wiki/Monitoring-Live-log): the source list, the refused parameters, history and live lines, and that no secret
+// reaches the stream, with the real error paths of four features forced through the test support.
 
 const SOURCES = "/monitoring/logs/sources";
 const STREAM = "/monitoring/logs/stream";
