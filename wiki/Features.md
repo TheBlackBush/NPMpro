@@ -13,7 +13,7 @@ What NPMpro offers, grouped by topic. Each line links to the page that explains 
 - the pages visitors see on errors, maintenance, access denials and bans, in 13 languages: [Landing pages](Landing-pages)
 
 ## TLS and certificates
-- hardened TLS by default: a patched nginx built with aws-lc, enforced cipher and curve order, certificate compression and optional encrypted client hello: [Security: Network and TLS](Security-Network-and-TLS#encrypted-client-hello-ech)
+- hardened TLS by default: a patched nginx built with aws-lc, enforced cipher and curve order, certificate compression and optional encrypted client hello: [Security: Network and TLS](Security-Network-and-TLS)
 - short-lived Let's Encrypt certificates by default, and other ACME servers (ZeroSSL, Google Public CA, your own) with OCSP stapling and Must-Staple: [Security: Network and TLS](Security-Network-and-TLS#acme-servers)
 - the DNS challenge with many providers and saved DNS credentials, stored encrypted: [DNS](DNS#dns-challenge), [Instance key](Instance-key)
 - custom certificates, and mTLS with client certificates per host: [Usage: Hosts](Usage-Hosts)
@@ -30,7 +30,7 @@ What NPMpro offers, grouped by topic. Each line links to the page that explains 
 - several access lists per host and per location: [Usage: Hosts](Usage-Hosts)
 - geoblocking by country in access lists: [Geoblocking](Security-Geoblocking)
 - a hardened web UI: https, strict CSP, an httpOnly cookie and rate limits: [Security](Security)
-- no log files on disk unless you turn them on: [Monitoring](Monitoring)
+- no log files on disk unless you turn on Write log files: [Configuration: Settings table](Configuration-Settings-table)
 
 ## Authentication and API
 - sign-in with OIDC for the web UI, with automatic account creation, and two-factor authentication (TOTP): [Authentication](Authentication)
@@ -52,5 +52,5 @@ What NPMpro offers, grouped by topic. Each line links to the page that explains 
 - moving between SQLite, MySQL, MariaDB and PostgreSQL, and a database copy before upgrades: [Database](Database)
 - the audit log, and users with permissions per section: [Usage: Settings and users](Usage-Settings-and-users)
 - a light, dark or system theme, a top bar or sidebar layout and a Ctrl+K command palette: [Usage](Usage#appearance-and-navigation)
-- an Alpine based image, much smaller than the upstream one: [Installation](Installation)
+- an Alpine based image: [Installation](Installation)
 - the commented variables of the [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/develop/compose.yaml)
