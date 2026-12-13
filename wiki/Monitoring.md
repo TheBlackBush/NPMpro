@@ -2,7 +2,7 @@
 
 Administrators use the Monitoring page to see how much traffic the hosts get, which IPs CrowdSec has banned and what the logs say right now. It is read-only. A short monitoring row on the dashboard shows the same figures for today.
 
-| I want to | Go to |
+| I want to... | Page |
 | --- | --- |
 | Count requests, bytes and visitors per host | [Traffic](#traffic) |
 | See countries and networks on the map | [GeoIP](#geoip) |
@@ -10,7 +10,7 @@ Administrators use the Monitoring page to see how much traffic the hosts get, wh
 | Read a web log report | [GoAccess](#goaccess) |
 | Follow a log line by line | [Live log](Monitoring-Live-log) |
 | Read a log stream from a script | [Live log API](Monitoring-Live-log-API) |
-| Know which events NPMpro records | [Events](#events) |
+| Know which events NPMpro records | [Notifications: Webhooks](Notifications-Webhooks#events) |
 | See what is stored about visitors | [Privacy](Privacy) |
 
 ## Traffic
@@ -50,11 +50,11 @@ Only one provider is active. `GEOIP_PROVIDER` wins, else the saved provider, els
 
 ## CrowdSec tab
 
-The CrowdSec tab (`/monitoring/crowdsec`) shows the active bans: total, added in the last 24 hours, by reason (the CrowdSec scenario), origin and type, a map and the newest bans. It needs the bouncer enabled in Settings, CrowdSec (see [CrowdSec](CrowdSec)) with an API key or a TLS client certificate. NPMpro reads the bans with those settings, read-only, and asks the CrowdSec LAPI every 60 seconds. Only active bans are shown, no alerts. For alerts, decision management and CrowdSec metrics I recommend the companion project [CrowdSec Web UI](https://github.com/TheDuffman85/crowdsec-web-ui).
+The CrowdSec tab (`/monitoring/crowdsec`) shows the active bans: total, added in the last 24 hours, by reason (the CrowdSec scenario), origin and type, a map and the newest bans. It needs the bouncer enabled in Settings, CrowdSec (see [CrowdSec](CrowdSec)) with an API key or a TLS client certificate. NPMpro reads the bans with those settings (including Verify TLS certificates), read-only, and asks the CrowdSec LAPI every 60 seconds. Only active bans are shown, no alerts. For alerts, decision management and CrowdSec metrics I recommend the companion project [CrowdSec Web UI](https://github.com/TheDuffman85/crowdsec-web-ui).
 
 ## Variables
 
-Every setting on the Logs & monitoring and GeoIP pages has an environment variable that wins over the saved value and locks its field in the UI ("Set by environment"). The list is in [Configuration](Configuration). `TRAFFIC_STATS` (`true` or `false`) is the only variable that sets traffic statistics. The MaxMind account ID and license key can come from files, see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files).
+Every setting on the Logs & monitoring and GeoIP pages has an environment variable that wins over the saved value and locks its field in the UI ("Set by environment"). The variables and their values are in [Configuration: Settings table](Configuration-Settings-table). `TRAFFIC_STATS` (`true` or `false`) is the only variable that sets traffic statistics. The MaxMind account ID and license key can come from files, see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files).
 
 ## GoAccess
 
