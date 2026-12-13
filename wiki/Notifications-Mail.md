@@ -4,27 +4,27 @@ Part of [Notifications](Notifications).
 
 ## Mail alerts
 
-The card **Mail alerts** shows once mail is set up. It mails the problems of the [events](Monitoring#events) you tick, and their recovery.
+The card **Mail alerts** shows once mail is set up. It mails the problems of the [events](Notifications-Webhooks#events) you tick, and their recovery.
 
 - **Send to administrators** (on by default): every enabled administrator with a valid address gets the alerts. A disabled administrator gets none.
 - **Also send to**: more addresses, for example a team list. Up to 20 plain addresses. `ALERT_ADDRESSES` sets the list and locks the field (see [Configuration](Configuration)).
-- **Events**: the problems the mail channel offers, grouped by area: certificates that are about to expire or could not be renewed, hosts whose nginx configuration is refused, failed backups, a GeoIP database download or a CrowdSec connection that fails, dynamic DNS records that fail or are stopped, and a webhook that NPMpro turned off. Ticking an event also sends its recovery. Action events (a host created, a backup succeeded and the like) are never mailed; they go to webhooks only.
+- **Events**: the state events of the [event list](Notifications-Webhooks#events), plus `webhook.disabled`, a webhook that NPMpro turned off. Ticking an event also sends its recovery. All other action events go to webhooks only and are never mailed.
 - **Remind every** (hours, default 24): while a problem stays open, its alert is repeated after this many hours. `0` never repeats it; the maximum is 168.
-- **Send a sample**: sends a sample alert, marked **Sample**, at once to every current recipient. Nothing is wrong in it; it only shows what an alert looks like. The button shares the limit of 5 test mails a minute and runs one sample at a time. A server error stops the sample: the message at the top of the page says how many addresses got it and which one failed, and the rest are not tried.
+- **Send a sample**: sends a sample alert, marked **Sample**, at once to every current recipient, to show what an alert looks like. It shares the limit of 5 test mails a minute. If the server fails, the message at the top of the page says how many addresses got it and which one failed; the rest are not tried.
 
 How the alert mails go out:
 
 - Each recipient gets one mail. Alerts that come within about a minute are grouped into it, so a single mail can say "3 problems, 1 resolved": the subject counts them and the body lists each one, problems first, with the error text where there is one.
 - A reminder says since when the problem is open, and a recovery says when it was resolved.
-- Recipients are chosen when the alert happens and checked again before the mail is sent. An administrator who was disabled, or an address that was removed from the list, gets nothing after that. The same check drops a queued alert whose event was unticked in the meantime, and every queued alert once mail is no longer set up: no mail goes out and nothing is written to the audit log.
+- Recipients are checked again just before the mail is sent: a disabled administrator, a removed address or an unticked event gets nothing.
 - Each recipient gets the mail in their own language: an administrator in the language they chose (see [Public URL and language](Notifications#public-url-and-language)), an address from the list in the default mail language.
-- A group that fails is tried again as a whole, on the schedule described in [How the mail server is reached](Notifications#how-the-mail-server-is-reached).
+- A group that fails is tried again as a whole, on the schedule described in [If sending fails](Notifications#if-sending-fails).
 - Ticking an event sends nothing about the problems that are already open when you tick it. Their recovery and reminders follow the normal rules from then on.
 - Each mail ends with the reason you get it: you are an administrator of NPMpro, or your address is listed for alerts. With a public URL set, the mail has an **Open NPMpro** button.
 
 ## Account mails
 
-Besides the events of [Monitoring](Monitoring#events), NPMpro sends mails about a user's own account, to that user. Two switches under Settings, Notifications, in the card **Mail server**, control them: **Invitations** and **Account notices**. Both are on by default and can be set with `MAIL_INVITATIONS` and `MAIL_ACCOUNT_NOTICES` (see [Configuration](Configuration)).
+Besides the [events](Notifications-Webhooks#events), NPMpro sends mails about a user's own account, to that user. Two switches under Settings, Notifications, in the card **Mail server**, control them: **Invitations** and **Account notices**. Both are on by default and can be set with `MAIL_INVITATIONS` and `MAIL_ACCOUNT_NOTICES` (see [Configuration](Configuration)).
 
 | Mail | To | When | Switch |
 |---|---|---|---|
@@ -38,18 +38,15 @@ Besides the events of [Monitoring](Monitoring#events), NPMpro sends mails about 
 
 Rules for all of them:
 
-- Account mails go to the address of the account and in the user's language (see [Public URL and language](Notifications#public-url-and-language)). A user who is disabled or has no password gets no reset mail.
-- The notices are queued, so a mail server that is down gets the retries described in [How the mail server is reached](Notifications#how-the-mail-server-is-reached). A notice that cannot be queued is logged and never fails the change that caused it.
+- Account mails go to the address of the account. A user who is disabled or has no password gets no reset mail. They are queued and retried like any mail, and a notice that cannot be queued is logged and never fails the change that caused it.
 - No mail holds a password, a code, a token or the name of an administrator. Only the invitation and reset link mails hold a link.
-- Accepting an invitation sends no mail (it is audited as `invitation-accepted`).
-- The password and two-factor reset from the command line (`password-reset.js`) sends no notice. Nobody can be told that way: the command runs on the host.
-- Users created by their first OIDC sign-in, and users restored from a backup, get no notice, because no password is written.
-- Without mail or the switch, nothing is sent and the changes themselves work as before. Invitations also need the public URL.
+- The password and two-factor reset from the command line (`password-reset.js`) sends no notice, and users created by their first OIDC sign-in or restored from a backup get none either.
+- Without mail or the switch, nothing is sent and the changes themselves work. Invitations also need the public URL.
 
 ## What a mail contains
 
-Every mail has a plain text part and an HTML part with the same text. The HTML part has the NPMpro look (the logo, in light and dark mode). The logo is embedded in the mail, so nothing is loaded from the internet and nothing reports back when a mail is opened; there is no tracking.
+Every mail has a plain text part and an HTML part with the same text. The logo is embedded, so nothing is loaded from the internet and there is no tracking.
 
 ## Who can change it
 
-Saving the mail server settings, the public URL and the default mail language needs a signed-in session: an [API token](API-tokens-and-MCP#session-only-settings-and-actions) is refused. A token can still read both cards. The same goes for restoring the Notifications part of a backup, see [Backup and restore](Backup-and-restore#good-to-know). The password is sealed, never returned and only part of a backup made with secrets. See [Security](Security-Feature-notes#outbound-mail).
+Saving the mail server settings, the public URL and the default mail language, and restoring them from a backup, need a signed-in session: an [API token](API-tokens-and-MCP#session-only-settings-and-actions) is refused, but can read both cards. See [Security](Security-Feature-notes#outbound-mail).
