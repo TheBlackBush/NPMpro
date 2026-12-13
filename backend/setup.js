@@ -8,6 +8,7 @@ import internalProxyHost from "./internal/proxy-host.js";
 import { HOST_TYPES, loadEnabledHosts, regenerateAllHosts, regenerateDefaultSite } from "./internal/regenerate.js";
 import internalUser from "./internal/user.js";
 import Access from "./lib/access.js";
+import { aioHost } from "./lib/aio-host.js";
 import { installPlugins } from "./lib/certbot.js";
 import { missingUpstreams } from "./lib/forward-auth.js";
 import { rooted } from "./lib/paths.js";
@@ -167,21 +168,7 @@ const setupAio = async () => {
 	await access.load(true);
 
 	try {
-		await internalProxyHost.create(access, {
-			domain_names: [domain],
-			forward_scheme: "http",
-			forward_host: "127.0.0.1",
-			forward_port: 11000,
-			npmpro_crowdsec_appsec: true,
-			npmpro_proxy_request_buffering: true,
-			npmpro_proxy_response_buffering: "off_auto",
-			npmpro_upstream_compression: true,
-			certificate_id: "new",
-			ssl_forced: true,
-			hsts_enabled: true,
-			hsts_subdomains: true,
-			npmpro_http3_support: true,
-		});
+		await internalProxyHost.create(access, aioHost(domain));
 		logger.info("AIO proxy host created");
 	} catch (err) {
 		logger.error(`AIO proxy host setup failed, create it manually in the NPMpro UI: ${err.message}`);
