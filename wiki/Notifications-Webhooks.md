@@ -1,6 +1,6 @@
 # Notifications: Webhooks
 
-Part of [Notifications](Notifications).
+For administrators and developers who want NPMpro to call their own server. Part of [Notifications](Notifications).
 
 ## Webhooks
 
@@ -16,7 +16,7 @@ Only administrators see the card. Creating and editing a webhook, and rotating i
 - **Verify TLS**: on by default. Turn it off only for a receiver with a self-signed certificate on your own network.
 - **Enabled**.
 
-The URL is checked when you save it (see [Security](Security-Feature-notes#webhooks)), and again before every request. After saving, the **signing secret** is shown once, with a copy button. It starts with `whsec_`. NPMpro keeps it encrypted and cannot show it again: store it where your receiver reads it. If you lose it, rotate it.
+The URL is checked when you save it (see [Security: Feature notes](Security-Feature-notes#webhooks)), and again before every request. After saving, the **signing secret** is shown once, with a copy button. It starts with `whsec_`. NPMpro keeps it encrypted and cannot show it again: store it where your receiver reads it. If you lose it, rotate it.
 
 **Send test** sends a `notification.test` event at once and shows the status code and how long it took, or the error. It is not retried, not recorded in the deliveries and does not change the state of the webhook. At most 5 tests per minute from one IP address. It works for a turned-off webhook too. **All events** never includes `notification.test`.
 
@@ -49,12 +49,16 @@ The request has five headers:
 
 ### Events
 
-This is the one list of events in the wiki; Monitoring and the mail alerts link here. The `type` of a request is the event name. Two groups of fields come back in several events:
+These are all the events NPMpro sends. The `type` of a request is the event name. Two groups of fields come back in several events:
 
 - **Certificate fields:** `id`, `nice_name`, `domain_names`, `provider`, `expires_on`.
 - **Host fields:** `type` (`proxy`, `redirection`, `dead` or `stream`), `id`, `domain_names` (a stream has `incoming_port` instead), `enabled`.
 
-State events describe a problem that lasts. Each is sent when the problem starts or changes, with the same data again in a `.resolved` event once it is over. While the problem stays, a reminder repeats the event every 24 hours by default (**Remind every**, see [Mail alerts](Notifications-Mail#mail-alerts)). A restart repeats nothing, and an object that is healthy the first time NPMpro sees it sends nothing. Disabling a host, a dynamic DNS record or a backup schedule ends its problems without a `.resolved` event or reminders, and enabling it checks it afresh. A restore that replaces hosts, certificates, dynamic DNS records or backup schedules checks their states again.
+State events describe a problem that lasts. Each is sent when the problem starts or changes, with the same data again in a `.resolved` event once it is over. While the problem stays, the event is repeated as a reminder (**Remind every**, see [Mail alerts](Notifications-Mail#mail-alerts)). Beyond that:
+
+- A restart repeats nothing, and an object that is healthy the first time NPMpro sees it sends nothing.
+- Disabling a host, a dynamic DNS record or a backup schedule ends its problems without a `.resolved` event or reminders. Enabling it checks it afresh.
+- A restore that replaces hosts, certificates, dynamic DNS records or backup schedules checks their states again.
 
 | Event (and `.resolved`) | Meaning | Data |
 |---|---|---|

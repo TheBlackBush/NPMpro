@@ -10,7 +10,7 @@ NPMpro tells you about problems and changes by mail and by webhook. Under Settin
 | See every event and its data | [Events](Notifications-Webhooks#events) |
 | Know when a webhook is retried or turned off | [Webhook delivery](Notifications-Webhook-delivery) |
 
-Only administrators see this page. Every setting here can also be set with an environment variable, see [Configuration](Configuration) (a set variable locks its field). A value that is not valid, from a restored backup or an environment variable, is named in a red box at the top of the page; mail may not be sent until it is corrected.
+Only administrators see this page. Every setting here can also be set with an environment variable, see [Configuration](Configuration) (a set variable locks its field). A value that is not valid, from a restored backup or an environment variable, is named in a red box at the top of the page; no mail is sent until you correct and save it.
 
 ## Mail server
 
@@ -34,7 +34,7 @@ When the mail cannot be sent, the window says why, for example an untrusted cert
 
 ## How the mail server is reached
 
-A mail server on your private LAN works. Loopback, link-local (which include the cloud metadata address), unspecified, multicast and reserved addresses are refused, and so is a host name that does not resolve. The check runs before every send. The threat model is in [Security: Outbound mail](Security-Feature-notes#outbound-mail).
+A mail server on your private LAN works. Loopback, link-local (which include the cloud metadata address), unspecified, multicast and reserved addresses are refused, and so is a host name that does not resolve. The check runs before every send. The threat model is in [Security: Feature notes](Security-Feature-notes#outbound-mail).
 
 ## If sending fails
 

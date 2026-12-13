@@ -1,6 +1,6 @@
 # Notifications: Mail
 
-Part of [Notifications](Notifications).
+For administrators who want alert mails, invitations and account mails. Part of [Notifications](Notifications).
 
 ## Mail alerts
 
@@ -17,7 +17,7 @@ How the alert mails go out:
 - Each recipient gets one mail. Alerts that come within about a minute are grouped into it, so a single mail can say "3 problems, 1 resolved": the subject counts them and the body lists each one, problems first, with the error text where there is one.
 - A reminder says since when the problem is open, and a recovery says when it was resolved.
 - Recipients are checked again just before the mail is sent: a disabled administrator, a removed address or an unticked event gets nothing.
-- Each recipient gets the mail in their own language: an administrator in the language they chose (see [Public URL and language](Notifications#public-url-and-language)), an address from the list in the default mail language.
+- Each recipient gets the mail in their own language, see [Public URL and language](Notifications#public-url-and-language).
 - A group that fails is tried again as a whole, on the schedule described in [If sending fails](Notifications#if-sending-fails).
 - Ticking an event sends nothing about the problems that are already open when you tick it. Their recovery and reminders follow the normal rules from then on.
 - Each mail ends with the reason you get it: you are an administrator of NPMpro, or your address is listed for alerts. With a public URL set, the mail has an **Open NPMpro** button.
@@ -38,7 +38,7 @@ Besides the [events](Notifications-Webhooks#events), NPMpro sends mails about a 
 
 Rules for all of them:
 
-- Account mails go to the address of the account. A user who is disabled or has no password gets no reset mail. They are queued and retried like any mail, and a notice that cannot be queued is logged and never fails the change that caused it.
+- Account mails go to the address of the account. A user who is disabled or has no password gets no reset mail. The notices (every mail above except the reset link and the invitation) are queued and retried like any mail, and a notice that cannot be queued is logged and never fails the change that caused it.
 - No mail holds a password, a code, a token or the name of an administrator. Only the invitation and reset link mails hold a link.
 - The password and two-factor reset from the command line (`password-reset.js`) sends no notice, and users created by their first OIDC sign-in or restored from a backup get none either.
 - Without mail or the switch, nothing is sent and the changes themselves work. Invitations also need the public URL.
@@ -49,4 +49,4 @@ Every mail has a plain text part and an HTML part with the same text. The logo i
 
 ## Who can change it
 
-Saving the mail server settings, the public URL and the default mail language, and restoring them from a backup, need a signed-in session: an [API token](API-tokens-and-MCP#session-only-settings-and-actions) is refused, but can read both cards. See [Security](Security-Feature-notes#outbound-mail).
+Saving the mail server settings, the public URL and the default mail language, and restoring them from a backup, need a signed-in session: an [API token](API-tokens-and-MCP#session-only-settings-and-actions) is refused, but can read both cards. See [Security: Feature notes](Security-Feature-notes#outbound-mail).

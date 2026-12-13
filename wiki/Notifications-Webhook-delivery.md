@@ -1,6 +1,6 @@
 # Notifications: Webhook delivery
 
-Part of [Notifications](Notifications).
+For anyone whose receiver misses events or whose webhook was turned off. Part of [Notifications](Notifications).
 
 ## Retries
 
@@ -29,4 +29,4 @@ When a webhook is turned off by 410 or by repeated failure, NPMpro raises the ev
 
 ## Who can change webhooks
 
-Creating a webhook, editing it and rotating its secret need a signed-in session, and an [API token](API-tokens-and-MCP#session-only-settings-and-actions) is refused. What an administrator's token may still do is in [Security](Security-Feature-notes#webhooks).
+Creating a webhook, editing it and rotating its secret need a signed-in session, and an [API token](API-tokens-and-MCP#session-only-settings-and-actions) is refused. What an administrator's token may still do is in [Security: Feature notes](Security-Feature-notes#webhooks).
