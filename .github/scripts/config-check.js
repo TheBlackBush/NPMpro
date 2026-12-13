@@ -192,7 +192,7 @@ const hosts = [
 				},
 			],
 		},
-		{ npmpro_proxy_response_buffering: mode },
+		{ npmpro_proxy_response_buffering: mode, "locations.0.npmpro_proxy_response_buffering": mode },
 	]),
 	[
 		"proxy-hosts",
@@ -582,9 +582,11 @@ for (const [type, label, body, stored] of hosts) {
 	checked += 1;
 	if (row.npmpro_nginx_online !== true) failures.push(`${label}: ${row.npmpro_nginx_err}`);
 	else console.log(`online: ${label}`);
+	// a dotted field ("locations.0.x") reads into the row; one host's answer carries its locations
 	for (const [field, value] of Object.entries(stored ?? {})) {
-		if (JSON.stringify(row[field]) !== JSON.stringify(value)) {
-			failures.push(`${label}: ${field} stored as ${JSON.stringify(row[field])}, not ${JSON.stringify(value)}`);
+		const found = field.split(".").reduce((part, key) => part?.[key], row);
+		if (JSON.stringify(found) !== JSON.stringify(value)) {
+			failures.push(`${label}: ${field} stored as ${JSON.stringify(found)}, not ${JSON.stringify(value)}`);
 		}
 	}
 }
