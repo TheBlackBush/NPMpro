@@ -45,8 +45,8 @@ NPMpro answers `/.well-known/acme-challenge/` itself on every proxy, redirection
 
   - With an auto mode the upstream can switch buffering for one answer with `X-Accel-Buffering: yes` or `no`.
   - With RAM only, a slow client slows the transfer from the upstream instead of filling the disk.
-  - Your own `proxy_buffering` or `proxy_max_temp_file_size` line in the Advanced tab's **Main location** field or in a custom location's config clashes with the line a mode writes, and nginx refuses the host. Keep On (auto) there, which writes neither. A `proxy_ignore_headers` line of your own adds its headers to the mode's.
-  - The same lines in the **Server block** field apply to the whole host; a mode's line in a location takes precedence there.
+  - Your own `proxy_buffering` or `proxy_max_temp_file_size` line in the Advanced tab's **Main location** field or in a custom location's config clashes with the line a mode writes, and nginx refuses the host. Keep On (auto) there, which writes neither. A `proxy_ignore_headers` line of your own in the same field adds its headers to the mode's.
+  - The same lines in the **Server block** field apply to the whole host. A mode's line in a location replaces them there: a forced mode's `proxy_ignore_headers` replaces yours instead of adding to it. On (auto) writes no line, so your Server block lines still apply.
 - **Disable Request Buffering:** keep buffering on in most cases. Turn it off, for example, to upload huge files over a fast and stable connection to the upstream. It affects the connection from NPMpro to the upstream. Turning it on also turns on Disable Crowdsec Appsec, because AppSec needs the buffered request body.
 - **Enable compression by upstream:** lets the upstream compress its answers. Keep it off unless your upstream serves precompressed files, or misbehaves without it (for example Collabora in Nextcloud All-in-One).
 - **Enable fancyindex:** shows a list of the files in a folder when it has no index file. Turn it on only when you need that list.
