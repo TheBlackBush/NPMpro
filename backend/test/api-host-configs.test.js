@@ -206,8 +206,10 @@ it("writes the response buffering lines of each mode in location / and in a cust
 		assert.equal(host.npmpro_proxy_response_buffering, mode);
 		assert.equal(host.locations[0].npmpro_proxy_response_buffering, mode);
 		const config = await configOf(host);
-		assert.deepEqual(bufferingLines(block(config, "location / {")), lines, `${mode} in location /`);
-		assert.deepEqual(bufferingLines(block(config, 'location "/live" {')), lines, `${mode} in /live`);
+		// the directives share one template line, as the old single line did, so on_auto renders byte for byte as before
+		const expected = lines.length > 0 ? [lines.join(" ")] : [];
+		assert.deepEqual(bufferingLines(block(config, "location / {")), expected, `${mode} in location /`);
+		assert.deepEqual(bufferingLines(block(config, 'location "/live" {')), expected, `${mode} in /live`);
 	}
 });
 
