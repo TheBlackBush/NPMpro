@@ -40,7 +40,7 @@ The list shows the backups in `/data/backups` with their contents. Use the menu 
 
 Backups marked **Automatic** are made by NPMpro before every restore, merge, page import and [database move](Database) and are kept in `/data/backups/auto` (the newest 5, and apart from them the newest 5 made before page imports). They are encrypted with this instance's key, need no passphrase and can only be restored on this instance, also after the key was rotated, see [Instance key backups and a rotation](#instance-key-backups-and-a-rotation).
 
-`/data/backups/database` holds the copies of the SQLite database that NPMpro makes before it updates the database. They are not shown in the list; see [Troubleshooting](Troubleshooting#database-backup-and-restore).
+`/data/backups/database` holds the copies of the SQLite database that NPMpro makes before it updates the database. They are not shown in the list; see [Database](Database#database-backup-and-restore).
 
 ## Instance key backups and a rotation
 

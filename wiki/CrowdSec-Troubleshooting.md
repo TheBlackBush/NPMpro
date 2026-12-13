@@ -26,19 +26,11 @@ AppSec fails when CrowdSec is down. With **When AppSec cannot be reached** on **
 
 **What to do:** start CrowdSec again; the admin UI works at once. If that is not possible, set `CROWDSEC_ENABLED=false` on the NPMpro container and recreate it. Then choose **Bans only** or **Left out** for **Admin UI and CrowdSec** (this restores only the admin UI, not your hosts) and set the failure action to **Let the request through**, or fix AppSec. Fix the settings, remove the variable and recreate the container again. Or clear the AppSec URL in Settings, CrowdSec (a locked field: remove `CROWDSEC_APPSEC_URL` first).
 
-### A key CrowdSec refuses
-
-A key CrowdSec refuses never locks anyone out. When the LAPI refuses the key too (HTTP 401 or 403 to NPMpro's decisions poll, a save or **Test connection**), requests pass without bans and without the AppSec check. Settings, CrowdSec shows **API key refused by CrowdSec (HTTP 401)** (or 403), the dashboard shows a warning named **CrowdSec API key refused** (see [Troubleshooting](Troubleshooting#crowdsec-api-key-refused)), and nginx logs one AppSec line per minute.
-
-- NPMpro checks the key again at each poll (once a minute) and the bouncer reads NPMpro's confirmation at most every 5 seconds, so a key fixed in CrowdSec is picked up without a save.
-
-**What to do:** create a new key ([Create the bouncer key](CrowdSec-Install#6-create-the-bouncer-key)), enter it in Settings, CrowdSec and save.
-
 ### AppSec answers 401
 
 AppSec also answers 401 when it cannot check the key with its LAPI (CrowdSec 1.6 after 200 ms, any version on an error answer of the LAPI). While the LAPI itself takes the key, NPMpro does not treat that 401 as a refused key. The request follows **When AppSec cannot be reached** (so **Deny the request** stays closed), Settings, CrowdSec shows **AppSec answered HTTP 401** and nginx logs `AppSec answered 401 without a refusal confirmed by the LAPI` once a minute. The same applies with **TLS client certificate** as the authentication, where the LAPI never sees the key. An AppSec answer 403 still follows the failure action.
 
-**What to do:** check that CrowdSec and its LAPI run and answer quickly (`docker logs crowdsec`), then **Test connection** in Settings, CrowdSec.
+**What to do:** check that CrowdSec and its LAPI run and answer quickly, and that the AppSec URL and the LAPI URL point to the same CrowdSec (`docker logs crowdsec`), then **Test connection** in Settings, CrowdSec.
 
 ## Every host answers with 403
 
@@ -53,7 +45,17 @@ AppSec also answers 401 when it cannot check the key with its LAPI (CrowdSec 1.6
 - The LAPI URL must be reachable from NPMpro. With `network_mode: host` and the compose file of [step 1](CrowdSec-Install#1-add-the-crowdsec-container) that is `http://127.0.0.1:8080`. Test it from the host with `curl http://127.0.0.1:8080/v1/decisions -H "X-Api-Key: <key>"`: a working key returns `null` or a list, a wrong key returns 403.
 - A field that is greyed out is locked by an environment variable (see [Environment variables](CrowdSec-Settings#environment-variables)).
 
-**What to do:** fix what **Test connection** names. For a wrong or deleted key, see [A key CrowdSec refuses](#a-key-crowdsec-refuses). If **Save anyway** is not offered, see [step 7](CrowdSec-Install#7-set-up-the-bouncer-in-npmpro).
+**What to do:** fix what **Test connection** names. For a wrong or deleted key, see [CrowdSec API key refused](#crowdsec-api-key-refused). If **Save anyway** is not offered, see [step 7](CrowdSec-Install#7-set-up-the-bouncer-in-npmpro).
+
+## CrowdSec API key refused
+
+CrowdSec refuses the bouncer's API key, for example after `cscli bouncers delete npmpro`. Settings, CrowdSec shows **API key refused by CrowdSec** with the HTTP status (401 or 403), the dashboard shows a warning of the same name, and nginx logs one line a minute (`AppSec refused the API key (HTTP 401) and the LAPI refuses it too`). Requests pass without bans and without the AppSec check until the key is fixed; nobody is locked out. NPMpro checks the key again once a minute, so a key fixed in CrowdSec is picked up without a save.
+
+If only AppSec answers 401 and the LAPI takes the key, see [AppSec answers 401](#appsec-answers-401).
+
+**What to do:** fix the key where NPMpro reads it.
+- In Settings, CrowdSec: create a key ([Create the bouncer key](CrowdSec-Install#6-create-the-bouncer-key)), enter it under **API key** and save. **Test connection** checks the key without saving.
+- If `CROWDSEC_API_KEY` is set on the NPMpro container, it wins over the field: put the new key in the variable and recreate the container.
 
 ## The CrowdSec tab says "CrowdSec is not configured"
 

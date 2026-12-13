@@ -42,7 +42,7 @@ What NPMpro offers, grouped by topic. Each group links to the page that explains
 ## Authentication
 - [OIDC sign-in](Authentication#oidc-login) for the web UI, with automatic account creation on the first sign-in (optional, limited to allowed email domains), a custom sign-in button and an option to turn off password sign-in
 - built-in forward authentication (auth_request) for Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia and Authentik, no advanced config needed (see [the examples](Forward-Authentication))
-- two-factor authentication (TOTP) for users, password and MFA reset from the command line (SQLite only): `docker exec -it npmpro password-reset.js USER_EMAIL [--disable-mfa]`, the new password is read from stdin
+- two-factor authentication (TOTP) for users, password and MFA reset from the command line (see [Authentication](Authentication#if-you-are-locked-out))
 
 ## Monitoring and logs
 - a [Monitoring](Monitoring) page with traffic statistics per host (requests, bytes, status classes, countries, networks, optional unique visitors and top IPs) and the active CrowdSec bans

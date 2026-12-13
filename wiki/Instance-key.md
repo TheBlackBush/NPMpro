@@ -2,7 +2,7 @@
 
 Who needs this: everyone who backs up or moves NPMpro. The instance key decides whether a copy of your data can open the secrets in it, and losing the key loses those secrets.
 
-Used by [Configuration](Configuration), [Backup and restore](Backup-and-restore#instance-key-backups-and-a-rotation) and [Troubleshooting](Troubleshooting#the-instance-key-is-refused).
+Used by [Configuration](Configuration), [Backup and restore](Backup-and-restore#instance-key-backups-and-a-rotation) and [Troubleshooting: Instance key](Troubleshooting-Instance-key#the-instance-key-is-refused).
 
 ## The instance key
 
@@ -36,7 +36,7 @@ docker exec -it npmpro secret-key.js forget
 
 `SECRET_KEY` is a startup variable without a field in the web UI. Without it the key is the file described above. Set it to keep the key out of `/data`.
 
-- **The value** is standard base64 of exactly 32 bytes: `openssl rand -base64 32`. Any other value stops the start with "The SECRET_KEY variable (or the file SECRET_KEY_FILE names) must be standard base64 of exactly 32 bytes (openssl rand -base64 32)".
+- **The value** is standard base64 of exactly 32 bytes: `openssl rand -base64 32`. Any other value stops the start, see [the messages](Troubleshooting-Instance-key#the-instance-key-is-refused).
 - **`SECRET_KEY_FILE`** reads the value from a file, see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files). Set only one of the two. The file must be outside the data folder, for example a Compose secret.
 - **Which key is used:** `SECRET_KEY` (or the file it names) when it is set, otherwise the key file. A new install with neither creates the key file at its first start. The Environment page shows only whether `SECRET_KEY` is set.
 - **A key file next to `SECRET_KEY`** is ignored. When it holds the same key, the log warns you to delete it.
@@ -66,7 +66,7 @@ At every start NPMpro checks that the key opens the saved secrets, using the che
 
 A rotation that stopped halfway is finished or undone at the next start, and the log says which.
 
-A new install creates the key file (unless `SECRET_KEY` is set) and the check file. While the start is refused the container stays up, so `docker exec` works. The log message names the cause and the way out is in [Troubleshooting](Troubleshooting#the-instance-key-is-refused).
+A new install creates the key file (unless `SECRET_KEY` is set) and the check file. While the start is refused the container stays up, so `docker exec` works. Each log message, its meaning and the way out are in the table of [Troubleshooting: Instance key](Troubleshooting-Instance-key#the-instance-key-is-refused).
 
 ## Rotating the key
 
@@ -82,4 +82,4 @@ openssl rand -base64 32 | tee new-key.txt | docker exec -i npmpro secret-key.js 
 
 With `SECRET_KEY`, instance backups made with the old key no longer restore on this instance after the rotation. `rotate` names them first and asks you to run it again with `--yes`. Passphrase backups and backups without secrets are not affected.
 
-When the process stops halfway (a crash, a power cut), nothing is lost: before the database change the old state stays, after it the next start finishes the rotation. If a rotation went wrong in another way, the JSON backup and the retired key put the old state back, see [Troubleshooting](Troubleshooting#putting-the-old-state-back-after-a-rotation).
+When the process stops halfway (a crash, a power cut), nothing is lost: before the database change the old state stays, after it the next start finishes the rotation. If a rotation went wrong in another way, the JSON backup and the retired key put the old state back, see [Troubleshooting: Instance key](Troubleshooting-Instance-key#putting-the-old-state-back-after-a-rotation).

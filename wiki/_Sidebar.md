@@ -17,7 +17,7 @@
 <details>
 <summary><b>Configuration</b></summary>
 
-- [Configuration](Configuration)
+- [Overview](Configuration)
   - [Settings table](Configuration-Settings-table)
   - [Secrets from files](Configuration-Secrets-from-files)
 - [Instance key](Instance-key)
@@ -31,16 +31,6 @@
   - [Network and TLS](Security-Network-and-TLS)
   - [Geoblocking](Security-Geoblocking)
   - [Feature notes](Security-Feature-notes)
-- [Authentication](Authentication)
-- [API tokens and MCP](API-tokens-and-MCP)
-- [Forward authentication](Forward-Authentication)
-- [Privacy](Privacy)
-
-</details>
-
-<details>
-<summary><b>CrowdSec</b></summary>
-
 - [CrowdSec](CrowdSec)
   - [Install](CrowdSec-Install)
   - [Settings](CrowdSec-Settings)
@@ -49,6 +39,10 @@
   - [AppSec, bots, rate limits](CrowdSec-Protection)
   - [Troubleshooting](CrowdSec-Troubleshooting)
   - [Locked out of the admin UI](CrowdSec-Troubleshooting#locked-out-of-the-admin-ui)
+- [Authentication](Authentication)
+- [API tokens and MCP](API-tokens-and-MCP)
+- [Forward authentication](Forward-Authentication)
+- [Privacy](Privacy)
 
 </details>
 
@@ -68,7 +62,7 @@
 <details>
 <summary><b>DNS</b></summary>
 
-- [DNS](DNS)
+- [Overview](DNS)
   - [Credentials](DNS-Credentials)
   - [Challenge checks](DNS-Challenge-checks)
   - [Host check](DNS-Host-check)
@@ -84,6 +78,7 @@
 - [Backup and restore](Backup-and-restore)
 - [Database](Database)
 - [Troubleshooting](Troubleshooting)
+  - [Instance key problems](Troubleshooting-Instance-key)
 
 </details>
 
