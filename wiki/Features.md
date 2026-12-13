@@ -1,59 +1,56 @@
 # Features
 
-What NPMpro offers, grouped by topic. Each group links to the page that explains it.
+What NPMpro offers, grouped by topic. Each line links to the page that explains it.
 
 ## Proxy and hosts
-- Proxy hosts, redirection hosts, 404 hosts and streams (TCP/UDP), managed in the web UI; Clone in a host's menu opens a new host with its settings (without the domain names, or a stream's incoming port, which must be unique)
-- A stream's incoming port is a port from 1 to 65535 or a range such as `8000-8010` (lowest first). It must be unique per protocol: a second enabled stream cannot use a port (or overlap a range) another enabled stream has for TCP or for UDP, but TCP and UDP may share one port. A disabled stream is checked when you enable it.
-- HTTP/3 (QUIC), needs the https port exposed over udp
-- more ways to serve a host: gRPC, proxy protocol, load balancing over several upstreams from the host form (see [Load Balancing](Load-balancing)), and serving files or PHP directly with fancyindex support
-- rate limiting per client IP for proxy hosts (and their custom locations), redirection hosts and 404 hosts: rate, burst, excess handling, 429 or 503, dry run and exclusions ([Rate limiting](Rate-limiting))
-- zstd and brotli compression in addition to gzip
-- punycode domain support
-- host configs that are missing on startup are regenerated, even when no variable or template changed
+- Proxy hosts, redirection hosts, 404 hosts and streams (TCP and UDP), managed in the web UI: [Usage: Hosts](Usage-Hosts)
+- HTTP/3 (QUIC), which needs the https port exposed over udp: [Installation](Installation)
+- gRPC, proxy protocol, and serving files or PHP directly: [Usage: Hosts](Usage-Hosts), [Host options](Host-options), [PHP](PHP)
+- load balancing over several upstream servers for a proxy host, a custom location or a stream: [Load balancing](Load-balancing)
+- rate limiting per client address for hosts and their locations, and a connection limit for streams: [Rate limiting](Rate-limiting)
+- zstd, brotli and gzip compression of answers, or the upstream's own with a host option: [Host options](Host-options#behaviour)
+- internationalized domain names stored as punycode: [DNS](DNS#domains)
+- the pages visitors see on errors, maintenance, access denials and bans, in 13 languages: [Landing pages](Landing-pages)
 
 ## TLS and certificates
-- hardened TLS by default: patched nginx built with aws-lc compiled from source, enforced cipher and curve order, certificate compression (zlib-ng and brotli), optional encrypted client hello ([ECH](Security-Network-and-TLS#encrypted-client-hello-ech))
-- short-lived Let's Encrypt certificates by default, plus proper support for other ACME servers (ZeroSSL, Google Public CA, your own) with OCSP stapling and Must-Staple
-- DNS challenge with many providers and saved DNS credentials: enter the credentials of a DNS provider once (Certificates, DNS credentials tab) and reuse them; they are stored encrypted with the instance key, the file `/data/npmpro/secret.key` or the variable `SECRET_KEY`. The same key also encrypts the OIDC client secret, the MaxMind license key and the key behind the unique visitor hashes: keep it with your backups (without it saved DNS credentials, the client secret and the license key must be entered again). `secret-key.js` shows, rotates and forgets the key, see [Instance key](Instance-key#the-instance-key)
-- custom certificates can be replaced, and mTLS with client certificates per host
+- TLS defaults: a patched nginx built with aws-lc, enforced cipher and curve order, certificate compression and optional encrypted client hello: [Security: Network and TLS](Security-Network-and-TLS)
+- short-lived Let's Encrypt certificates by default, and other ACME servers (ZeroSSL, Google Public CA, your own) with OCSP stapling and Must-Staple: [Security: Network and TLS](Security-Network-and-TLS#acme-servers)
+- the DNS challenge with many providers and saved DNS credentials, stored encrypted: [DNS](DNS#dns-challenge), [Instance key](Instance-key)
+- custom certificates, and mTLS with client certificates per host: [Usage: Hosts](Usage-Hosts)
 
 ## DNS
-- DNS domains: each saved DNS credential knows the domains (zones) it manages, in the Domains tab of Certificates & DNS and in the credential window ([Domains](DNS#domains))
-- Fetch domains: for Cloudflare, DigitalOcean, Hetzner Cloud, Gandi, OVH, PowerDNS, Linode, Vultr, deSEC, bunny.net, Porkbun, IONOS and GoDaddy credentials Load domains in the credential window lists the provider's zones to tick ([Domains from the provider](DNS-Credentials#domains-from-the-provider))
-- suggestions while you type: Domain Names fields offer names under your domains and the names your hosts and certificates use, and the DNS challenge suggests the credential whose domains cover the names ([Suggestions while you type](DNS#suggestions-while-you-type), [DNS challenge](DNS#dns-challenge))
-- dynamic DNS: the Dynamic DNS tab of Certificates & DNS keeps records that point a name at the public IP of this instance, so a connection with a changing address stays reachable ([Dynamic DNS](DNS-Dynamic-DNS#records))
-- dynamic DNS records: address records (A, AAAA; IPv4, IPv6 or both, with an optional IPv6 suffix for one host) and alias records (CNAME), for example one address record plus a wildcard alias `*.example.com` pointing at it; wildcard names on Cloudflare and DigitalOcean
-- dynamic DNS providers: with a saved DNS credential Cloudflare, DigitalOcean, Hetzner Cloud, Gandi, OVH, deSEC, DuckDNS and Porkbun; with their own account details the presets Namecheap, No-IP and Dynu; for administrators a Custom HTTP updater that calls a URL you set ([Providers](DNS-Dynamic-DNS#providers))
-- Keep updated suggests the host names that a dynamic DNS record could keep updated, on the Dynamic DNS tab and in the proxy host window ([Keep updated](DNS-Dynamic-DNS#keep-updated))
-- dynamic DNS checks on a schedule and writes only when the record at the provider needs it, with Check now, Update now, a history per record and the waits that a provider asks for; a preset whose account is refused stops until you act ([The check](DNS-Dynamic-DNS#the-check), [History and states](DNS-Dynamic-DNS#history-and-states))
-- host records: an opt-in **Create record** box per name on the **DNS** tab of proxy, redirection and 404 hosts creates the A (and AAAA) record of each ticked name at the provider, never overwrites an existing record, pauses with a disabled host and deletes only what it created ([DNS records for a host](DNS-Host-records#dns-records-for-a-host))
-- dynamic DNS settings in Settings, Dynamic DNS or as `DDNS_*` variables ([Configuration](Configuration)); records travel in backups, and passwords and custom URLs only in a backup with secrets ([Backup and restore](Backup-and-restore))
-- the DNS resolver nginx uses for upstream names, in Settings or with the `NGINX_RESOLVER*` variables ([DNS resolver](Configuration-Settings-table#dns-resolver))
+- the domains each DNS credential manages, fetched from the provider, and name suggestions while you type: [DNS](DNS#domains)
+- dynamic DNS that keeps a name pointed at the public address of this instance: [Dynamic DNS](DNS-Dynamic-DNS)
+- DNS records for a host's names, created and removed with the host: [Host records](DNS-Host-records)
 - which provider supports which feature: [DNS providers](DNS-providers)
 
 ## Security
 - [CrowdSec](CrowdSec) support, including AppSec (WAF) and bot detection
-- security headers always sent, fingerprinting headers stripped, based on the OWASP secure headers project
-- several access lists per host and per location
-- a hardened web UI: https, strict CSP, an httpOnly cookie instead of local storage, rate limits and more
-- opt-in logging: no log files on disk unless you turn them on
+- security headers always sent, fingerprinting headers stripped: [Security](Security)
+- several access lists per host and per location: [Usage: Hosts](Usage-Hosts)
+- geoblocking by country in access lists: [Geoblocking](Security-Geoblocking)
+- the web UI over https with a CSP, an httpOnly cookie and rate limits: [Security](Security)
+- no log files on disk unless you turn on Write log files: [Configuration: Settings table](Configuration-Settings-table)
 
-## Authentication
-- [OIDC sign-in](Authentication#oidc-login) for the web UI, with automatic account creation on the first sign-in (optional, limited to allowed email domains), a custom sign-in button and an option to turn off password sign-in
-- built-in forward authentication (auth_request) for Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia and Authentik, no advanced config needed (see [the examples](Forward-Authentication))
-- two-factor authentication (TOTP) for users, password and MFA reset from the command line (see [Authentication](Authentication#if-you-are-locked-out))
+## Authentication and API
+- sign-in with OIDC for the web UI, with automatic account creation, and two-factor authentication (TOTP): [Authentication](Authentication)
+- password and MFA reset from the command line: [Authentication](Authentication#if-you-are-locked-out)
+- forward authentication (auth_request) built in for Anubis, Tinyauth, oauth2-proxy, VoidAuth, Authelia and authentik: [Forward authentication](Forward-Authentication), [Providers](Forward-Authentication-Providers)
+- API tokens for scripts, and the API reference inside the web UI: [API tokens and MCP](API-tokens-and-MCP)
+- an MCP server so an AI assistant can manage hosts, certificates and more with a token: [MCP server](MCP-server)
 
-## Monitoring and logs
-- a [Monitoring](Monitoring) page with traffic statistics per host (requests, bytes, status classes, countries, networks, optional unique visitors and top IPs) and the active CrowdSec bans
-- GeoIP: NPMpro downloads the GeoIP databases itself, from DB-IP Lite (no account, the default) or MaxMind GeoLite2 (Settings, GeoIP)
-- the [GoAccess](Monitoring#goaccess) log report (`/goaccess`) and the API reference (`/api-reference`), both inside
-  the web UI
+## Monitoring and notifications
+- traffic statistics per host and the active CrowdSec bans: [Monitoring](Monitoring)
+- GeoIP databases that NPMpro downloads itself, from DB-IP Lite (the default, no account) or MaxMind GeoLite2: [Monitoring](Monitoring#geoip)
+- the GoAccess log report: [Monitoring](Monitoring#goaccess)
+- a live view of the nginx and backend logs, and an API to read it: [Live log](Monitoring-Live-log), [Live log API](Monitoring-Live-log-API)
+- mail alerts, account mails and webhooks: [Notifications](Notifications)
 
-## Web UI and operations
-- most settings live in the web UI (Settings): certificates and TLS, network, forward authentication, logs and monitoring, GeoIP, authentication, nginx core options (workers, TLS 1.2, curves, modules) and more; an environment variable still wins and locks the field (see [Settings and environment variables](Configuration))
-- an Environment page (Settings, Environment) that lists the startup variables read-only, secrets never shown
-- audit log, users with per-section permissions, a light, dark or system theme (System follows the operating system), a top bar or sidebar layout, dialogs or side sheets for editing, and a Ctrl+K command palette (see [Appearance and navigation](Usage#appearance-and-navigation))
-- database backup before upgrades (SQLite only): before database migrations run, the database is copied to `/data/backups/database` (the newest 5 are kept; a copy holds the secrets the database held at that time, so treat the folder like the database). To go back to the previous image, stop the container, replace `/data/npmpro/database.sqlite` with the backup (remove `database.sqlite-wal` and `database.sqlite-shm` next to it) and start the previous image
-- Alpine based, a much smaller image
-- many other things, see these wiki pages and the [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/develop/compose.yaml)
+## Data and operations
+- most settings in the web UI, with an environment variable winning and locking the field: [Configuration](Configuration)
+- backups of hosts, certificates, users and settings to one file, on a schedule or by hand, and restore or merge: [Backup and restore](Backup-and-restore)
+- moving between SQLite, MySQL, MariaDB and PostgreSQL, and a database copy before upgrades: [Database](Database)
+- the audit log, and users with permissions per section: [Usage: Settings and users](Usage-Settings-and-users)
+- a light, dark or system theme, a top bar or sidebar layout and a Ctrl+K command palette: [Usage](Usage#appearance-and-navigation)
+- an Alpine based image: [Installation](Installation)
+- the commented variables of the [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/develop/compose.yaml)

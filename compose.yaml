@@ -244,7 +244,7 @@ services:
 #      - "/opt/crowdsec/data:/var/lib/crowdsec/data"
 #      - "/opt/npmpro/nginx/logs:/opt/npmpro/nginx/logs:ro"
 
-# See the wiki (https://github.com/TheBlackBush/NPMpro/wiki/Forward-Authentication#anubis) on how to configure your proxy hosts to use anubis and what needs to be changes in the botPolicy to make it work
+# See the wiki (https://github.com/TheBlackBush/NPMpro/wiki/Forward-Authentication-Providers#anubis) on how to configure your proxy hosts to use anubis and what needs to be changed in the botPolicy to make it work
 #  anubis:
 #    container_name: npmpro-anubis
 #    restart: unless-stopped

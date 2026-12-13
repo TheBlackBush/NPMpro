@@ -26,7 +26,9 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
   - Sub pages: [Install](CrowdSec-Install), [Settings](CrowdSec-Settings), [Log format](CrowdSec-Log-format), [TLS handshake log](CrowdSec-TLS-handshake-log), [Protection](CrowdSec-Protection), [Troubleshooting](CrowdSec-Troubleshooting)
 - [Authentication](Authentication): signing in to the web UI, two-factor authentication and OIDC
 - [API tokens and MCP](API-tokens-and-MCP): tokens for scripts and AI clients
+  - Sub pages: [MCP server](MCP-server)
 - [Forward authentication](Forward-Authentication): a login or bot check in front of your services with Anubis, Tinyauth, oauth2-proxy, VoidAuth, Authelia or authentik
+  - Sub pages: [Providers](Forward-Authentication-Providers)
 - [Privacy](Privacy): hints for your privacy policy and the connections the container makes
 
 ## Hosts and traffic

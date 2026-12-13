@@ -66,7 +66,7 @@ below as its release notes.
   container as local items until they are on the CrowdSec hub (`--remove` takes them out again).
 - **Monitoring:** traffic and CrowdSec statistics in the UI, unique visitors (off by default, keyed hashes), traffic
   per host, recent requests and a world map; an off switch that deletes the stored statistics.
-- **Monitoring:** clients on the local network (private, loopback, link-local and CGNAT addresses) show as Local network with a house icon in the Traffic tab, and the dashboard's top countries leave them out (needs a country database).
+- **Monitoring:** clients on the local network (private, loopback, link-local and CGNAT addresses) show as Local network with a house icon in the Traffic tab, and the dashboard's top countries leave them out (needs a country database); traffic rows stored before stay Unknown.
 - **Backup and restore:** encrypted backups with a choice of items, replace and merge restore, single items, page
   import and export, scheduled backups with retention, and database moves between SQLite, MySQL or MariaDB and
   PostgreSQL.
@@ -136,6 +136,21 @@ below as its release notes.
 - **Hosts:** the DNS state and the Create record choice of each name are on their own DNS tab, with a one-line summary on Details.
 - **Hosts:** a host's DNS check result is kept when a save keeps its names and DNS records; the DNS tab shows addresses under the state.
 - **Database:** a database with migrations this version does not know stops the start with a message naming them, before any change.
+- **Hosts:** a host and its locations can no longer set two different upstreams for one forward authentication provider.
+- **Hosts:** a domain name another host already uses is also refused when the names differ only in case on MySQL and MariaDB, only by non-ASCII letter case, or when the other host has it as a regular expression server name.
+- **Streams:** a second enabled stream on the same incoming port (or an overlapping range) and protocol is refused, and the forwarding port must be empty, `$server_port` or 1 to 65535; stored streams stay until changed.
+- **Certificates:** the reachability test of a certificate needs the manage permission for certificates.
+- **CrowdSec:** the API field `admin_ui_excluded` is replaced by `admin_ui` (`checked`, `bans` or `out`).
+- **CrowdSec:** with the LAPI unreachable, live mode lets requests through and remembers that for Cache answers for.
+- **CrowdSec:** with AppSec on, the AppSec sees the client's HTTP version.
+- **CrowdSec:** a saved key that cannot be decrypted is named in the start log, and the admin UI warning no longer shows while the bouncer is off.
+- **DNS credentials:** a move from the old image creates one credential per key, not one per spelling.
+- **Settings:** `TZ` is optional: without it the Time zone setting (Settings, Advanced) is used, and UTC when it was never saved.
+- **Logs:** with Write log files on, `error.log` on disk is written at level `warn` like the docker logs.
+- **Monitoring:** the first start fills an all-hosts total of the stored traffic statistics once; the stored statistics take about twice the space.
+- **Users:** a user without a real picture gets initials on a colour drawn by NPMpro, also with Gravatar on; stored pictures change at the next refresh.
+- **Image:** bash tab completion and Python's `ensurepip` are no longer in the image.
+- **nginx:** nginx is built without debug support, so a `debug_connection` line in `custom_nginx/events.conf` is ignored with a warning.
 
 ### Removed
 
@@ -162,6 +177,7 @@ below as its release notes.
 
 ### Security
 
+- **Hosts:** only administrators can set or change the custom nginx config of a host (Advanced tab, the `location /` block, custom locations and streams); other users see a stored value read-only.
 - Secret variable values are hidden in the backend log, and log lines no longer hold email addresses.
 - **Container:** the Compose file and the Unraid template drop every capability NPMpro does not need, nginx workers
   run as their own user, `PUID` binds ports below 1024 without a host setting, and certbot and every DNS plugin are

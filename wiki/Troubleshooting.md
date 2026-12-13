@@ -36,7 +36,7 @@ When a check fails at startup, the container prints the reason and then waits in
 - **Port already in use:** another service (or a second proxy) listens on 80, 443 or 81. **What to do:** stop it, or change `HTTP_PORT`, `HTTPS_PORT` or `NPM_PORT`.
 - **"/data is not mounted! Check your compose.yaml."** **What to do:** add the `/data` volume.
 - **"TZ is invalid."**: `TZ` is not a known time zone name. **What to do:** use a "TZ identifier" such as `Europe/Berlin`, or remove `TZ` and set the time zone in Settings, Advanced.
-- **"... env is not supported"** or **"... is replaced by ..."**: you set a variable that was removed. **What to do:** remove it from `compose.yaml` and use its replacement, see [Removed variables](Upgrade-notes#removed-variables).
+- **"... env is not supported"** or **"... is replaced by ..."**: you set a variable that was removed. **What to do:** remove it and use its replacement, see [Variables that were removed](Upgrade-notes#variables-that-were-removed).
 - **"... needs to be true or false"**, **"... needs to be a number"** and similar: a variable has an invalid value. **What to do:** use a value `compose.yaml` lists.
 - **"This docker container must be run as root, do not specify a user. Please use PUID/PGID instead."** **What to do:** remove `user:` from the service.
 - **"You need to recreate the NPMpro container after changing the .env file ..."**: you changed `/data/.env`. **What to do:** run `docker compose up -d --force-recreate`.

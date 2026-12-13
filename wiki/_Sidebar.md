@@ -14,7 +14,7 @@
 
 </details>
 
-<details>
+<details open>
 <summary><b>Configuration</b></summary>
 
 - [Overview](Configuration)
@@ -24,7 +24,7 @@
 
 </details>
 
-<details>
+<details open>
 <summary><b>Security and access</b></summary>
 
 - [Security](Security)
@@ -41,12 +41,14 @@
   - [Locked out of the admin UI](CrowdSec-Troubleshooting#locked-out-of-the-admin-ui)
 - [Authentication](Authentication)
 - [API tokens and MCP](API-tokens-and-MCP)
+  - [MCP server](MCP-server)
 - [Forward authentication](Forward-Authentication)
+  - [Providers](Forward-Authentication-Providers)
 - [Privacy](Privacy)
 
 </details>
 
-<details>
+<details open>
 <summary><b>Hosts and traffic</b></summary>
 
 - [Host options](Host-options)
@@ -64,7 +66,7 @@
 
 </details>
 
-<details>
+<details open>
 <summary><b>DNS</b></summary>
 
 - [Overview](DNS)
@@ -77,7 +79,7 @@
 
 </details>
 
-<details>
+<details open>
 <summary><b>Data and operations</b></summary>
 
 - [Backup and restore](Backup-and-restore)
@@ -89,7 +91,7 @@
 
 </details>
 
-<details>
+<details open>
 <summary><b>Upgrading and migrating</b></summary>
 
 - [Upgrade notes](Upgrade-notes)
