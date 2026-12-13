@@ -23,6 +23,8 @@ const body = (overrides = {}) => {
 	};
 };
 const URL = "/nginx/proxy-hosts";
+const RESPONSE_BUFFERING_MESSAGE =
+	"npmpro_proxy_response_buffering must be one of on_auto, on_forced, ram_only_auto, ram_only_forced, off_auto, off_forced. true and false are not accepted: off_auto is the old true, on_auto the old false.";
 const confOf = (id) => `data/nginx/proxy_host/${id}.conf`;
 const PASS_AUTH_CLEARED = /proxy_set_header Authorization "";/u;
 const PHP_REQUEST_ID_DROPPED = /fastcgi_param HTTP_X_NPMPRO_REQUEST_ID "" if_not_empty;/u;
@@ -130,9 +132,10 @@ it("keeps the forward options only where the scheme uses them", async () => {
 	const proxy = await make({
 		npmpro_crowdsec_appsec: true,
 		npmpro_proxy_request_buffering: true,
-		npmpro_proxy_response_buffering: true,
+		npmpro_proxy_response_buffering: "off_auto",
 	});
 	assert.equal(proxy.npmpro_proxy_request_buffering, true);
+	assert.equal(proxy.npmpro_proxy_response_buffering, "off_auto");
 	const config = await configOf(proxy);
 	assert.match(config, /proxy_request_buffering off;/u);
 	assert.match(config, /proxy_buffering off;/u);
@@ -141,9 +144,89 @@ it("keeps the forward options only where the scheme uses them", async () => {
 	const plain = await make({ npmpro_proxy_request_buffering: true, npmpro_fancyindex: true });
 	assert.equal(plain.npmpro_proxy_request_buffering, false);
 	assert.equal(plain.npmpro_fancyindex, false);
+	assert.equal(plain.npmpro_proxy_response_buffering, "on_auto");
 	assert.doesNotMatch(await configOf(plain), /proxy_request_buffering/u);
-	const grpc = await make({ forward_scheme: "grpc", npmpro_proxy_response_buffering: true });
-	assert.equal(grpc.npmpro_proxy_response_buffering, false);
+	// a scheme that cannot use response buffering stores on_auto, on the host and on each location
+	const grpc = await make({
+		forward_scheme: "grpc",
+		npmpro_proxy_response_buffering: "off_forced",
+		locations: [
+			{
+				path: "/rpc",
+				forward_scheme: "grpcs",
+				forward_host: "10.0.4.2",
+				forward_port: 9000,
+				npmpro_proxy_response_buffering: "ram_only_forced",
+			},
+			{
+				path: "/files/",
+				forward_scheme: "path",
+				forward_host: "/var/www/files/",
+				npmpro_proxy_response_buffering: "off_auto",
+			},
+			{
+				path: "/live",
+				forward_scheme: "http",
+				forward_host: "10.0.4.3",
+				forward_port: 8080,
+				npmpro_proxy_response_buffering: "off_auto",
+			},
+		],
+	});
+	assert.equal(grpc.npmpro_proxy_response_buffering, "on_auto");
+	assert.deepEqual(
+		grpc.locations.map((location) => location.npmpro_proxy_response_buffering),
+		["on_auto", "on_auto", "off_auto"],
+	);
+});
+
+const BUFFERING_LINES = {
+	on_auto: [],
+	on_forced: ["proxy_ignore_headers X-Accel-Buffering;"],
+	ram_only_auto: ["proxy_max_temp_file_size 0;"],
+	ram_only_forced: ["proxy_max_temp_file_size 0;", "proxy_ignore_headers X-Accel-Buffering;"],
+	off_auto: ["proxy_buffering off;"],
+	off_forced: ["proxy_buffering off;", "proxy_ignore_headers X-Accel-Buffering;"],
+};
+const BUFFERING_DIRECTIVE = /^(?:proxy_buffering|proxy_max_temp_file_size|proxy_ignore_headers) /u;
+const bufferingLines = (text) =>
+	text
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => BUFFERING_DIRECTIVE.test(line));
+
+it("writes the response buffering lines of each mode in location / and in a custom location", async () => {
+	for (const [mode, lines] of Object.entries(BUFFERING_LINES)) {
+		const host = await make({
+			npmpro_proxy_response_buffering: mode,
+			locations: [
+				{ path: "/live", forward_host: "10.0.4.1", forward_port: 8080, npmpro_proxy_response_buffering: mode },
+			],
+		});
+		assert.equal(host.npmpro_proxy_response_buffering, mode);
+		assert.equal(host.locations[0].npmpro_proxy_response_buffering, mode);
+		const config = await configOf(host);
+		assert.deepEqual(bufferingLines(block(config, "location / {")), lines, `${mode} in location /`);
+		assert.deepEqual(bufferingLines(block(config, 'location "/live" {')), lines, `${mode} in /live`);
+	}
+});
+
+it("refuses true and false for response buffering with a message that names the modes", async () => {
+	for (const [payload, where] of [
+		[{ npmpro_proxy_response_buffering: true }, "the host"],
+		[{ npmpro_proxy_response_buffering: false }, "the host"],
+		[
+			{ locations: [{ path: "/x", forward_host: "10.0.4.9", npmpro_proxy_response_buffering: true }] },
+			"a location",
+		],
+	]) {
+		const answer = await ctx.admin.post(URL, body(payload));
+		assert.equal(answer.status, 400, `${where}: ${answer.text}`);
+		assert.equal(answer.body.error.message, RESPONSE_BUFFERING_MESSAGE, where);
+	}
+	const unknown = await ctx.admin.post(URL, body({ npmpro_proxy_response_buffering: "fast" }));
+	assert.equal(unknown.status, 400);
+	assert.equal(unknown.body.error.message, RESPONSE_BUFFERING_MESSAGE);
 });
 
 it("writes noindex, the X-Frame-Options choice and the upstream compression switch", async () => {
@@ -935,7 +1018,7 @@ for (const provider of FORWARD_AUTH) {
 
 const NO_GRPC_AUTHORIZATION = /grpc_set_header Authorization \$authentik_auth;/u;
 const NO_GRPC_IDENTITY = /grpc_set_header (?:X-|Remote-|Authorization)/u;
-const TV_LINE = /^TV="34"$/mu;
+const TV_LINE = /^TV="35"$/mu;
 const GRPC_HEADERS = {
 	tinyauth: [
 		"grpc_set_header Remote-User $tinyauth_remote_user;",
@@ -1051,7 +1134,7 @@ it("forward auth anubis on a gRPC host and location writes no grpc_set_header id
 	assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_IDENTITY);
 });
 
-it("the template version is 34", async () => {
+it("the template version is 35", async () => {
 	const envs = await readFile(path.join(import.meta.dirname, "../../rootfs/usr/local/bin/envs.sh"), "utf8");
 	assert.match(envs, TV_LINE);
 });

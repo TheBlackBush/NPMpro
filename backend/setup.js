@@ -174,7 +174,7 @@ const setupAio = async () => {
 			forward_port: 11000,
 			npmpro_crowdsec_appsec: true,
 			npmpro_proxy_request_buffering: true,
-			npmpro_proxy_response_buffering: true,
+			npmpro_proxy_response_buffering: "off_auto",
 			npmpro_upstream_compression: true,
 			certificate_id: "new",
 			ssl_forced: true,

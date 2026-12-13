@@ -16,7 +16,6 @@ class ProxyHost extends HostModel {
 		"npmpro_noindex",
 		"npmpro_crowdsec_appsec",
 		"npmpro_proxy_request_buffering",
-		"npmpro_proxy_response_buffering",
 		"npmpro_upstream_compression",
 		"npmpro_fancyindex",
 		"npmpro_lb_backup",
