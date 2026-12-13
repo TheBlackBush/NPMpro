@@ -81,6 +81,8 @@
 <summary><b>Data and operations</b></summary>
 
 - [Backup and restore](Backup-and-restore)
+  - [Scheduled backups](Backup-Scheduled-backups)
+  - [Restore and merge](Backup-Restore-and-merge)
 - [Database](Database)
 - [Troubleshooting](Troubleshooting)
   - [Instance key problems](Troubleshooting-Instance-key)
