@@ -27,6 +27,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 - [Authentication](Authentication): signing in to the web UI, two-factor authentication and OIDC
 - [API tokens and MCP](API-tokens-and-MCP): tokens for scripts and AI clients
 - [Forward authentication](Forward-Authentication): a login or bot check in front of your services with Anubis, Tinyauth, oauth2-proxy, VoidAuth, Authelia or authentik
+  - Sub pages: [Providers](Forward-Authentication-Providers)
 - [Privacy](Privacy): hints for your privacy policy and the connections the container makes
 
 ## Hosts and traffic

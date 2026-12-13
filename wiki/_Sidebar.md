@@ -42,6 +42,7 @@
 - [Authentication](Authentication)
 - [API tokens and MCP](API-tokens-and-MCP)
 - [Forward authentication](Forward-Authentication)
+  - [Providers](Forward-Authentication-Providers)
 - [Privacy](Privacy)
 
 </details>
