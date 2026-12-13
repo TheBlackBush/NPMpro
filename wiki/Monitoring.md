@@ -73,24 +73,4 @@ GoAccess reads the log files, so it turns on Write log files (`LOGROTATE`) at th
 
 ## Events
 
-NPMpro watches for problems and changes and records each one as an event. Mail alerts for these events are set up under [Notifications](Notifications-Mail#mail-alerts).
-
-State events describe a problem that lasts. Each one is sent when it starts or changes and once more when it recovers. While it stays bad, a reminder comes every 24 hours (the interval is a setting, see [Notifications](Notifications-Mail#mail-alerts)). A restart repeats nothing. The first time NPMpro sees an object that is healthy, nothing is sent.
-
-Disabling a host, a dynamic DNS record or a backup schedule ends its problems without a recovery message, and no reminders follow. When it is enabled again, NPMpro checks it afresh. A restore that replaces hosts, certificates, dynamic DNS records or backup schedules does the same for them: their states are checked again after the restore.
-
-- **Certificate expiring:** a certificate is inside its warning window (see [Configuration](Configuration), `CERT_WARNING_DAYS`) or has expired.
-- **Certificate renewal failed:** a renewal run ended with an error for a certificate that is due, or a due certificate expired. One run can cover several certificates, and certbot gives one error text for the whole run, so each of them shows that text.
-- **Host config error:** the nginx config of a host fails the nginx test.
-- **Backup failed:** a backup failed. A scheduled run that was skipped counts as failed, like its last status.
-- **GeoIP update failed:** the GeoIP databases could not be downloaded.
-- **CrowdSec unreachable:** the CrowdSec LAPI has been unreachable for 5 minutes.
-- **Dynamic DNS record failed:** a dynamic DNS record could not be updated.
-- **Dynamic DNS record stopped:** the provider stopped a dynamic DNS record. NPMpro does not try it again until you act.
-
-Action events mark something that was done. They are sent to [webhooks](Notifications-Webhooks#webhooks) only, never mailed, and each happens once:
-
-- **Host created, updated, enabled, disabled and deleted.**
-- **Certificate issued, renewed and deleted.**
-- **Backup succeeded** (a scheduled run) and **backup restored.**
-- **Database moved** and **database move failed.** A move is reported at the first start on the new database.
+Every event NPMpro records, when it is sent and what it carries are listed under [Notifications: Webhooks](Notifications-Webhooks#events).
