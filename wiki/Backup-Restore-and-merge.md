@@ -23,7 +23,7 @@ What happens:
 - Hosts that nginx rejects on their own are taken offline and listed in the result; fix them on their host page.
 - When restored settings only apply at start-up, the result asks you to restart the container.
 
-A backup made by a newer NPMpro version cannot be restored: update NPMpro first.
+Certificate renewal and the Dynamic DNS updater pause while a restore or merge runs. A backup made by a newer NPMpro version cannot be restored: update NPMpro first.
 
 ## Merging
 
