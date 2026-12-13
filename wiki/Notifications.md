@@ -10,7 +10,7 @@ NPMpro tells you about problems and changes by mail and by webhook. Under Settin
 | See every event and its data | [Events](Notifications-Webhooks#events) |
 | Know when a webhook is retried or turned off | [Webhook delivery](Notifications-Webhook-delivery) |
 
-Only administrators see this page. Every setting here can also be set with an environment variable, see [Configuration](Configuration) (a set variable locks its field). A value that is not valid, from a restored backup or an environment variable, is named in a red box at the top of the page; no mail is sent until you correct and save it.
+Only administrators see this page. Every setting here can also be set with an environment variable, see [Configuration](Configuration) (a set variable locks its field). A value that is not valid, from a backup or an environment variable, is named in a red box at the top. While a mail server value is not valid, no mail is sent.
 
 ## Mail server
 
