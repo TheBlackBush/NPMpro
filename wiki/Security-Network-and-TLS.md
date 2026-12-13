@@ -72,7 +72,7 @@ Putting the Cloudflare proxy or a Cloudflare tunnel in front of NPMpro (`users <
 - Set the DNS records of your domain to DNS only. Using Cloudflare only as the name server of your domain is fine.
 - Under an attack you cannot handle, you can switch the proxy on for the time of the attack. It helps only if the attacker does not know your real IP.
 - If you only want to hide your IP and publish http(s) services, use `cloudflared` tunnels that point directly at your upstreams instead of NPMpro.
-- For a web application firewall use [CrowdSec](CrowdSec). To keep scrapers away use [Anubis](Forward-Authentication#anubis).
+- For a web application firewall use [CrowdSec](CrowdSec). To keep scrapers away use [Anubis](Forward-Authentication-Providers#anubis).
 
 ### If you keep the proxy
 

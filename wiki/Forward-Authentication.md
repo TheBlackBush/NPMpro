@@ -6,7 +6,7 @@ Forward authentication puts a login (or a bot check) in front of a service that 
 - the service answers 401: NPMpro sends the visitor to the login page or the challenge of the service instead. With Anubis and Tinyauth a 403 does the same; with the other providers a 403 is shown to the visitor as 403 Forbidden;
 - any other answer, or no answer, ends the request with an error (500).
 
-NPMpro has the nginx side built in for six providers: [Anubis](#anubis), [Tinyauth](#tinyauth), [oauth2-proxy](#oauth2-proxy), [VoidAuth](#voidauth), [Authelia](#authelia) and [authentik](#authentik). You run the provider in its own container, tell NPMpro where it is, and choose it in the proxy host. No custom or advanced nginx config and no extra custom locations are needed.
+NPMpro has the nginx side built in for six providers: [Anubis](Forward-Authentication-Providers#anubis), [Tinyauth](Forward-Authentication-Providers#tinyauth), [oauth2-proxy](Forward-Authentication-Providers#oauth2-proxy), [VoidAuth](Forward-Authentication-Providers#voidauth), [Authelia](Forward-Authentication-Providers#authelia) and [authentik](Forward-Authentication-Providers#authentik). You run the provider in its own container, tell NPMpro where it is, and choose it in the proxy host. No custom or advanced nginx config and no extra custom locations are needed.
 
 ## Forward authentication or OIDC login?
 
@@ -40,7 +40,7 @@ With the default `network_mode: host`, NPMpro reaches a provider container throu
 
 **No upstream, no save.** A host or location that uses a provider needs an upstream: its own, or the default in Settings, Forward authentication. A save or enable without one is refused. A host that already has none (from a restore or an older version) is shown with the error `Forward authentication: no upstream for <Provider>` (Settings, Forward authentication) until an upstream is set; saving the default brings such hosts back. Any save of the forward authentication settings in Settings, not only one that sets a default, tries again the failed proxy hosts that use a provider whose default upstream is now set (hosts that failed for another reason are left alone): the toast tells how many are online again and how many still fail. See [Usage: Hosts](Usage-Hosts#retry-a-failed-host).
 
-The **Anubis** part of the page has the **Custom Anubis images** switch, see [Anubis](#anubis).
+The **Anubis** part of the page has the **Custom Anubis images** switch, see [Anubis](Forward-Authentication-Providers#anubis).
 
 ### 2. Choose the provider in the proxy host
 

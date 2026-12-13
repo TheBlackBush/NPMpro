@@ -2,8 +2,6 @@
 
 Part of [API-tokens-and-MCP](API-tokens-and-MCP).
 
-## MCP server
-
 AI assistants can use NPMpro through the Model Context Protocol (MCP). The endpoint is
 `https://<admin address>/api/mcp`, the address of the web UI with a path of its own. It is stateless and answers in
 JSON. It offers 28 tools for hosts, access lists, certificates, monitoring and the audit log.
@@ -23,7 +21,7 @@ JSON. It offers 28 tools for hosts, access lists, certificates, monitoring and t
   per request: batches are refused for every protocol version (no known client sends them). The admin port may be
   reachable only in your network: an assistant on another machine must be able to reach it.
 
-### Setup
+## Setup
 
 Replace the address with your admin address and `YOUR_TOKEN` with a token from the user menu. Settings, API access shows
 the same setup with your address under **Connect a client**, one tab for **Claude Code** and one for **Claude Desktop
@@ -61,7 +59,7 @@ one, and Node clients such as Claude Code and `mcp-remote` refuse it with a TLS 
 
 Do not set `NODE_TLS_REJECT_UNAUTHORIZED=0`: it turns off every certificate check of that client, not only this one.
 
-### Tools
+## Tools
 
 | Tool | Needs | What it does |
 | --- | --- | --- |
