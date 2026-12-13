@@ -1,6 +1,6 @@
 # MCP server
 
-Read this page to connect an AI assistant to NPMpro. Part of [API-tokens-and-MCP](API-tokens-and-MCP).
+Read this page to connect an AI assistant to NPMpro. Part of [API tokens and MCP](API-tokens-and-MCP).
 
 AI assistants can use NPMpro through the Model Context Protocol (MCP). The endpoint is
 `https://<admin address>/api/mcp`, the address of the web UI with a path of its own. It is stateless and answers in

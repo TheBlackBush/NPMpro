@@ -8,7 +8,7 @@ works whether password login is off, OIDC is the only sign-in, or the user has M
 | Make a token for a script | [Creating a token](#creating-a-token) |
 | Call the API with a token | [Using a token](#using-a-token) |
 | Browse every route and try it | [API reference](#api-reference) |
-| Connect an AI assistant | [MCP-server](MCP-server) |
+| Connect an AI assistant | [MCP server](MCP-server) |
 | See what a token cannot do | [Rules](#rules) |
 
 ## Creating a token
@@ -47,7 +47,7 @@ A token cannot create tokens: scripts need a signed-in session for that.
   replaces parts of a backup (a merge is allowed).
 - Five failed token attempts from one address in five minutes block that address for the rest of the five minutes.
 
-For an AI assistant, see the [MCP-server](MCP-server) page.
+For an AI assistant, see the [MCP server](MCP-server) page.
 
 ## Administrators: Settings, API access
 
