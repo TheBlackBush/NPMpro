@@ -63,6 +63,7 @@ export const createSchema = async (knex) => {
 		t.string("forward_host").notNull().defaultTo("");
 		t.integer("forward_port").notNull().defaultTo(80);
 		t.text("advanced_config").notNull().defaultTo("");
+		t.string("npmpro_proxy_response_buffering").notNull().defaultTo("on_auto");
 	});
 	await hostTable("redirection_host", (t) => t.text("advanced_config").notNull().defaultTo(""));
 	await hostTable("dead_host", (t) => t.text("advanced_config").notNull().defaultTo(""));
@@ -86,6 +87,7 @@ export const createSchema = async (knex) => {
 		t.increments("id");
 		t.integer("proxy_host_id").notNull();
 		t.text("path").notNull();
+		t.string("npmpro_proxy_response_buffering").notNull().defaultTo("on_auto");
 	});
 	await knex.schema.createTable("npmpro_proxy_host_access_list", (t) => {
 		t.integer("proxy_host_id").notNull();

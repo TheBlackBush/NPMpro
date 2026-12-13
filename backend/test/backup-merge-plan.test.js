@@ -465,6 +465,48 @@ it("plans no linked item for a host that is skipped", () => {
 	assert.equal(find(replaced, "certificates:4").action, "add");
 });
 
+it("skips a proxy host whose response buffering or a location's is unknown, and plans nothing for it", () => {
+	const data = {
+		proxy_hosts: {
+			proxy_host: [
+				{
+					id: 1,
+					domain_names: ["one.example.com"],
+					certificate_id: 4,
+					npmpro_proxy_response_buffering: "off_auto",
+				},
+				{ id: 2, domain_names: ["two.example.com"], npmpro_proxy_response_buffering: "fast" },
+				{
+					id: 3,
+					domain_names: ["three.example.com"],
+					certificate_id: 5,
+					npmpro_proxy_response_buffering: "on_auto",
+				},
+			],
+			npmpro_location: [{ id: 9, proxy_host_id: 3, path: "/live", npmpro_proxy_response_buffering: 7 }],
+			npmpro_proxy_host_access_list: [],
+		},
+		certificates: {
+			certificate: [
+				{ id: 4, provider: "other", nice_name: "four", domain_names: ["one.example.com"] },
+				{ id: 5, provider: "other", nice_name: "five", domain_names: ["three.example.com"] },
+			],
+		},
+	};
+	// a choice cannot bring such a host back
+	const result = plan({ data, types: ["proxy_hosts"], choices: { "proxy_hosts:3": "add" } });
+	assert.equal(find(result, "proxy_hosts:1").action, "add");
+	for (const key of ["proxy_hosts:2", "proxy_hosts:3"]) {
+		const item = find(result, key);
+		assert.equal(item.action, "skip", key);
+		assert.equal(item.reason, "buffering-unknown", key);
+		assert.deepEqual(item.choices, ["skip"], key);
+	}
+	assert.ok(find(result, "certificates:4"), "the added host's certificate is planned");
+	assert.equal(find(result, "certificates:5"), undefined, "the skipped host's certificate is not");
+	assert.equal(result.counts.skip, 2);
+});
+
 it("labels a clash target the page user cannot see by its id only", () => {
 	const data = { proxy_hosts: { proxy_host: [{ id: 3, domain_names: ["app.example.com"] }] } };
 	const instance = {

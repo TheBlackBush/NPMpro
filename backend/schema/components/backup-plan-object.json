@@ -58,7 +58,7 @@
 							"string",
 							"null"
 						],
-						"description": "Why the item meets one on this instance: domain-in-use, domain-in-use-several, port-in-use, same-certificate, same-email or same-name; null when it meets none."
+						"description": "Why the item meets one on this instance: domain-in-use, domain-in-use-several, port-in-use, same-certificate, same-email or same-name; or why it is left out: buffering-unknown (a proxy host whose response buffering, or a custom location's, is no known mode). null when it meets none."
 					},
 					"target": {
 						"type": [

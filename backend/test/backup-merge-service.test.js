@@ -699,6 +699,60 @@ it("merges an older backup without the description with an empty one", TIMEOUT, 
 });
 
 it(
+	"a backup with an unknown response buffering: a merge skips that host and takes the rest, a restore refuses it",
+	TIMEOUT,
+	async () => {
+		const { a, b, cleanup } = await twoInstances();
+		try {
+			await a.knex("proxy_host").insert({ id: 2, domain_names: JSON.stringify(["a2.example.com"]) });
+			const source = await backupOf(a, { types: ["proxy_hosts"], secrets: false });
+			const file = await craftBackup(source, path.join(a.base, "unknown.npmpro"), async ({ data, writeData }) => {
+				const hosts = await data("proxy_hosts");
+				hosts.npmpro_location = [
+					{
+						id: 7,
+						proxy_host_id: 1,
+						path: "/live",
+						forward_host: "app",
+						npmpro_proxy_response_buffering: "fast",
+					},
+				];
+				await writeData("proxy_hosts", hosts);
+			});
+			const types = ["proxy_hosts"];
+			const before = await domainsOf(b.knex, "proxy_host");
+			const autoBefore = await autoFiles(b);
+
+			// the restore preview and the restore refuse the whole file, before anything changes
+			const restoring = await openOn(b, file);
+			await assert.rejects(b.service.check(admin, restoring.token, { types }), hasCode("invalid-archive"));
+			const again = await openOn(b, file);
+			await assert.rejects(
+				b.service.restore(admin, again.token, { mode: "replace", types }),
+				hasCode("invalid-archive"),
+			);
+			assert.deepEqual(await domainsOf(b.knex, "proxy_host"), before);
+			assert.deepEqual(await autoFiles(b), autoBefore);
+
+			// the merge plan shows the host as skipped with its reason; the merge adds the other host
+			const merging = await openOn(b, file);
+			const plan = await b.service.plan(admin, merging.token, { mode: "merge", types });
+			const skippedItem = plan.items.find((item) => item.key === "proxy_hosts:1");
+			assert.equal(skippedItem.action, "skip");
+			assert.equal(skippedItem.reason, "buffering-unknown");
+			assert.equal(plan.items.find((item) => item.key === "proxy_hosts:2").action, "add");
+			await b.service.restore(admin, merging.token, { mode: "merge", types, planHash: plan.hash });
+			const names = (await domainsOf(b.knex, "proxy_host")).map(([, name]) => name);
+			assert.ok(names.includes("a2.example.com"), "the other host is merged");
+			assert.equal(names.includes("a.example.com"), false, "the host with the unknown value is not");
+			assert.equal((await b.knex("npmpro_location").where({ path: "/live" })).length, 0);
+		} finally {
+			await cleanup();
+		}
+	},
+);
+
+it(
 	"carries the tags of a host through a merge, and an older backup without them merges with none",
 	TIMEOUT,
 	async () => {

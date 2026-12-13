@@ -4,6 +4,7 @@ import { global as logger } from "../../logger.js";
 import { normalizeDomainName } from "../dns-domain-name.js";
 import { withValidPages } from "../landing-pages/backup-rows.js";
 import { BackupError } from "./format.js";
+import { upgradeResponseBuffering } from "./legacy-values.js";
 import {
 	applyReferences,
 	planReferences,
@@ -143,7 +144,7 @@ const checkTypeData = (typeId, parsed) => {
 	for (const row of main ? out[main] : []) {
 		if (!ITEM_ID.test(key(row.id))) throw invalid(`data/${typeId}.json: ${main} has an invalid id`);
 	}
-	return out;
+	return upgradeResponseBuffering(out);
 };
 
 /**
