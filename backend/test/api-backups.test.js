@@ -6,8 +6,8 @@ import { startApi } from "./support/api.js";
 import { countRows, fileExists } from "./support/hosts.js";
 import { withDatabaseType } from "./support/mmdb.js";
 
-// /backups* (schema/paths/backups, wiki/Backup-and-restore): create, list, inspect, download, delete, upload, the export
-// and import of page items and the restore plan, on backups made in the test.
+// /backups* (schema/paths/backups, wiki/Backup-and-restore, wiki/Backup-Restore-and-merge): create, list, inspect,
+// download, delete, upload, the export and import of page items and the restore plan, on backups made in the test.
 
 const BASE = "/backups";
 const LEAST_CONN = /least_conn;/u;
