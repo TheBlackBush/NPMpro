@@ -1,15 +1,15 @@
 # Backup: Scheduled backups
 
-Part of [Backup-and-restore](Backup-and-restore).
+For administrators who want backups made without a click. Part of [Backup-and-restore](Backup-and-restore).
 
 ## Scheduled backups
 
-The **Scheduled backups** card makes backups on its own and stores them in `/data/backups` with the other stored backups. They protect you against bad changes, not against losing the disk: copy the files to another machine if you need that.
+The **Scheduled backups** card makes backups on its own and stores them in `/data/backups` with the other stored backups. They protect you against bad changes, not against losing the disk: copy the files to another machine for that.
 
 Click **Add schedule** and fill in:
 
 - **Name:** shown on the card and as a badge on the schedule's files.
-- **When:** **Every N hours** (1 to 24), **Daily** at a time, **Weekly** on a weekday at a time, or **Monthly** on a day from 1 to 28 at a time. Times use the time zone of the container (`TZ`, or Time zone in Settings, Advanced); the card names it ("Times in Europe/Berlin") and shows the next run. On the day clocks go forward, a time that does not exist runs at the first minute after it; on the day they go back, a time that occurs twice runs once.
+- **When:** **Every N hours** (1 to 24), **Daily** at a time, **Weekly** on a weekday at a time, or **Monthly** on a day from 1 to 28 at a time. Times use the time zone of the container (`TZ`, or Time zone in Settings, Advanced); the card names it ("Times in Europe/Berlin") and shows the next run.
 - **What to include:** the same parts as a manual backup.
 - **Protection:**
   - **Passphrase:** secrets are included and the file is encrypted with the passphrase. The passphrase is stored encrypted on this instance, so the schedule can use it; the files restore anywhere with it. When you edit the schedule, leave the field empty to keep the stored passphrase.
@@ -41,4 +41,4 @@ When a run fails:
 - The dashboard shows "Scheduled backup failed: <name>" with a link to the backup settings. It goes away after the next successful run, or when you pause or delete the schedule.
 - The Audit Logs list every run as **Backup succeeded** or **Backup failed**.
 
-The schedules themselves are part of Settings in a backup (**Backup schedules**). A backup without secrets leaves their passphrases out, so passphrase schedules come back paused until you enter the passphrase again. After a restore the restoring administrator owns the schedules and their next runs are worked out again. A Replace restore of the schedules turns every scheduled file on the instance into a plain stored backup, so a restored schedule never deletes files it did not make.
+In a backup the schedules are part of Settings (**Backup schedules**). A backup without secrets leaves their passphrases out, so passphrase schedules come back paused until you enter the passphrase again. A **Replace** restore of the schedules turns every scheduled file on the instance into a plain stored backup, so a restored schedule never deletes files it did not make.
