@@ -13,7 +13,7 @@ Read this page to choose a forward authentication provider and run it next to NP
 | [Authelia](#authelia) | Authentication server with two-factor and access rules | Yes | 9091 | `AUTH_REQUEST_AUTHELIA_UPSTREAM` |
 | [authentik](#authentik) | Identity provider with flows and proxy providers | Yes | 9443 (https) | `AUTH_REQUEST_AUTHENTIK_UPSTREAM` |
 
-Tinyauth and VoidAuth both default to port 3000: when you run both, publish one of them on another port. For every provider, publish the port on the host, for example `127.0.0.1:3000:3000`, and use `http://127.0.0.1:<published port>` as the upstream (see [Forward authentication](Forward-Authentication#1-the-default-upstream-settings-forward-authentication)). After the login, NPMpro passes the identity headers named below to your service, gRPC upstreams included.
+Tinyauth and VoidAuth both default to port 3000: when you run both, publish one of them on another port. For every provider, publish the port on the host, for example `127.0.0.1:3000:3000`, and use `http://127.0.0.1:<published port>` as the upstream (`https://` for authentik; see [Forward authentication](Forward-Authentication#1-the-default-upstream-settings-forward-authentication)). After the login, NPMpro passes the identity headers named below to your service, gRPC upstreams included.
 
 ## Providers that need their own domain
 
