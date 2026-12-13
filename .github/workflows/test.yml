@@ -202,7 +202,7 @@ jobs:
       - name: Wiki
         run: |
           sh .github/scripts/wiki-check.test.sh
-          node .github/scripts/wiki-check.js
+          node .github/scripts/wiki-check.js --strict-size
       - name: Update Scripts
         run: sh .github/scripts/update-sources.test.sh
       - name: nginx Config Format
