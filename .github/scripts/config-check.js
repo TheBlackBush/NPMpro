@@ -617,6 +617,7 @@ try {
 // forwarding headers carry NPMpro's values. X-Forwarded-For is never sent: loopback is a real IP source
 // (set_real_ip_from 127.0.0.0/8), so nginx would take it as the client address.
 const authChecks = [];
+const oauth2Checks = [];
 const appsecRequests = [];
 // what the AppSec stand-in answers: 200 allows, 401 refuses the API key, 403 blocks (with a JSON body), 500 fails
 let appsecStatus = 200;
@@ -643,6 +644,13 @@ const echo = createServer((req, res) => {
 			return;
 		}
 		res.writeHead(appsecStatus);
+		res.end();
+		return;
+	}
+	// the oauth2-proxy check of an oauth2-proxy host (location = /oauth2/auth): allows, and keeps the URI it got
+	if (req.url.startsWith("/oauth2/auth")) {
+		oauth2Checks.push(req.url);
+		res.writeHead(202);
 		res.end();
 		return;
 	}
@@ -783,6 +791,60 @@ try {
 		if (Object.hasOwn(check, "remote-user")) failures.push("the client's Remote-User reached the Authelia check");
 	}
 	console.log("checked: forward authentication headers");
+
+	// oauth2-proxy: the auth check gets $npmpro_oauth2proxy_query, set for the whole host (server level) or in one
+	// location; unset, the query is empty
+	const OAUTH2_HOST = "oauth2.check.example.com";
+	const OAUTH2_LOCATION_HOST = "oauth2-location.check.example.com";
+	const echoTarget = { forward_scheme: "http", forward_host: "127.0.0.1", forward_port: echoPort };
+	for (const body of [
+		{
+			...echoTarget,
+			domain_names: [OAUTH2_HOST],
+			npmpro_auth_request: "oauth2proxy",
+			npmpro_auth_request_upstream: `http://127.0.0.1:${echoPort}`,
+			advanced_config: 'set $npmpro_oauth2proxy_query "allowed_groups=admins";',
+		},
+		{
+			...echoTarget,
+			domain_names: [OAUTH2_LOCATION_HOST],
+			npmpro_auth_request: "oauth2proxy",
+			npmpro_auth_request_upstream: `http://127.0.0.1:${echoPort}`,
+			locations: [
+				{
+					...echoTarget,
+					path: "/team",
+					npmpro_auth_request: "global",
+					advanced_config: 'set $npmpro_oauth2proxy_query "allowed_groups=team";',
+				},
+			],
+		},
+	]) {
+		const made = await must("POST", "/nginx/proxy-hosts", body);
+		echoHosts.push(made.id);
+		const state = await stateOf("proxy-hosts", made.id);
+		if (state.npmpro_nginx_online !== true) {
+			failures.push(`oauth2 host ${body.domain_names[0]}: ${state.npmpro_nginx_err}`);
+		}
+	}
+	for (const [host, path, want] of [
+		[OAUTH2_HOST, "/", "/oauth2/auth?allowed_groups=admins"],
+		[OAUTH2_LOCATION_HOST, "/team", "/oauth2/auth?allowed_groups=team"],
+		[OAUTH2_LOCATION_HOST, "/", "/oauth2/auth?"],
+	]) {
+		oauth2Checks.length = 0;
+		let done = await plainGet(host, path);
+		for (let attempt = 1; attempt < 20 && done.status !== 200; attempt += 1) {
+			await sleep(500);
+			oauth2Checks.length = 0;
+			done = await plainGet(host, path);
+		}
+		const got = oauth2Checks.at(-1);
+		if (done.status !== 200 || got !== want) {
+			failures.push(`oauth2 check of http://${host}${path}: ${done.status}, the check got ${got}, not ${want}`);
+		}
+	}
+	console.log("checked: oauth2-proxy query");
 
 	// a trusted proxy keeps its X-Forwarded-Proto (http or https only); the saved list is put back afterwards
 	await must("PUT", "/settings/runtime/network", { trusted_ips: ["127.0.0.1"] });
