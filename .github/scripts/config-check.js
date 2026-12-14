@@ -350,6 +350,46 @@ const hosts = [
 			npmpro_access_list_ids: [countriesAllow.id, countriesDeny.id],
 		},
 	],
+	[
+		"proxy-hosts",
+		"proxy with Force HTTPS and a country list (allow) on the whole host",
+		{
+			...tls,
+			...plainProxy("geo-early"),
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [countriesAllow.id],
+			locations: [{ path: "/app", forward_scheme: "http", forward_host: "127.0.0.1", forward_port: 8081, npmpro_access_list_type: "global" }],
+		},
+	],
+	[
+		"proxy-hosts",
+		"proxy with Force HTTPS and a dropping country list (deny) on the whole host",
+		{
+			...tls,
+			...plainProxy("geo-early-drop"),
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [countriesDeny.id],
+		},
+	],
+	[
+		"proxy-hosts",
+		"proxy with Force HTTPS, a country list and a public location (redirect first)",
+		{
+			...tls,
+			...plainProxy("geo-late"),
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [countriesAllow.id],
+			locations: [
+				{
+					path: "/open",
+					forward_scheme: "http",
+					forward_host: "127.0.0.1",
+					forward_port: 8081,
+					npmpro_access_list_type: "public",
+				},
+			],
+		},
+	],
 	["proxy-hosts", "proxy with the upstream's own errors", { ...plainProxy("own-errors"), npmpro_page_upstream: "upstream" }],
 	["proxy-hosts", "proxy with its own proxy_intercept_errors in the location config", { ...plainProxy("own-intercept"), npmpro_location_config: "proxy_intercept_errors off;" }],
 	["proxy-hosts", "proxy with its own error_page at server level", { ...plainProxy("own-error-page"), advanced_config: "error_page 418 /teapot.html;" }],
@@ -1063,6 +1103,40 @@ for (const host of ["mtls.check.example.com", "redirect.check.example.com", "dea
 	}
 }
 console.log("checked: HTTP-01 on Force HTTPS hosts");
+
+// Country rules before the Force HTTPS redirect: a host whose every location uses the list refuses a blocked visitor on
+// plain http (403 page, or a closed connection for a dropping list); an allowed visitor and the ACME challenge are not
+// refused; a host with a public location redirects first. nginx trusts X-Forwarded-For from 127.0.0.1, and in the test
+// Country database 2.125.160.216 is GB, 89.160.20.112 SE and 216.160.83.56 US.
+const FROM_GB = { "x-forwarded-for": "2.125.160.216" };
+const FROM_SE = { "x-forwarded-for": "89.160.20.112" };
+const FROM_US = { "x-forwarded-for": "216.160.83.56" };
+// the countriesAllow list uses the global denied page, the stock landing page, which carries this marker
+const DENIED_PAGE_MARK = 'id="npmpro-texts"';
+async function answerOf(host, path, headers) {
+	try {
+		const done = await plainGet(host, path, headers);
+		if (done.status === 301) return `301 ${done.location}`;
+		if (done.status === 403) return done.text.includes(DENIED_PAGE_MARK) ? "403 page" : "403 bare";
+		return String(done.status);
+	} catch {
+		return "closed";
+	}
+}
+for (const [host, path, headers, want] of [
+	["geo-early.check.example.com", "/", FROM_SE, "403 page"],
+	["geo-early.check.example.com", "/app", FROM_SE, "403 page"],
+	["geo-early.check.example.com", "/", FROM_GB, "301 https://geo-early.check.example.com/"],
+	["geo-early.check.example.com", "/.well-known/acme-challenge/config-check-missing", FROM_SE, "404"],
+	["geo-early-drop.check.example.com", "/", FROM_US, "closed"],
+	["geo-early-drop.check.example.com", "/", FROM_GB, "301 https://geo-early-drop.check.example.com/"],
+	["geo-late.check.example.com", "/", FROM_SE, "301 https://geo-late.check.example.com/"],
+	["geo-late.check.example.com", "/open", FROM_SE, "301 https://geo-late.check.example.com/open"],
+]) {
+	const got = await answerOf(host, path, headers);
+	if (got !== want) failures.push(`GET http://${host}${path} from ${headers["x-forwarded-for"]}: ${got}, not ${want}`);
+}
+console.log("checked: country rules before the Force HTTPS redirect");
 
 const broken = await must("POST", "/nginx/proxy-hosts", {
 	domain_names: ["broken.check.example.com"],
