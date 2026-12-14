@@ -1019,9 +1019,55 @@ for (const provider of FORWARD_AUTH) {
 	});
 }
 
+const OAUTH2_QUERY_MAP = /^ {2}map \$host \$npmpro_oauth2proxy_query \{\n {4}default "";\n {2}\}$/mu;
+
+it("oauth2-proxy: the auth check sets $args from $npmpro_oauth2proxy_query, the sign-in location does not", async () => {
+	const nginxConf = await readFile(
+		path.join(import.meta.dirname, "../../rootfs/usr/local/nginx/conf/nginx.conf"),
+		"utf8",
+	);
+	assert.match(nginxConf, OAUTH2_QUERY_MAP);
+
+	const host = await make({
+		npmpro_auth_request: "oauth2proxy",
+		npmpro_auth_request_upstream: "http://auth.internal:4180",
+	});
+	const config = await configOf(host);
+	const name = `auth_request_oauth2proxy_${host.id}`;
+	const check = block(config, "location = /oauth2/auth {");
+	assert.ok(check.includes(`proxy_pass http://${name};`), check);
+	assert.ok(check.includes("set $args $npmpro_oauth2proxy_query;"), check);
+	assert.ok(check.indexOf("set $args") < check.indexOf("proxy_pass http://"), check);
+	const signIn = block(config, "location ^~ /oauth2/ {");
+	assert.ok(signIn.includes(`proxy_pass http://${name};`), signIn);
+	assert.equal(config.split("$npmpro_oauth2proxy_query").length - 1, 1);
+	assert.equal(signIn.includes("$args"), false);
+
+	// a cu_ custom upstream group and a location that brings oauth2-proxy to a host without it
+	const custom = await make({ npmpro_auth_request: "oauth2proxy", npmpro_auth_request_upstream: "http://cu_oauth" });
+	assert.ok(block(await configOf(custom), "location = /oauth2/auth {").includes("proxy_pass http://cu_oauth;"));
+	const viaLocation = await make({
+		locations: [
+			{
+				path: "/team",
+				forward_host: "10.9.9.7",
+				npmpro_auth_request: "oauth2proxy",
+				npmpro_auth_request_upstream: "http://auth.internal:4180",
+			},
+		],
+	});
+	assert.ok(
+		block(await configOf(viaLocation), "location = /oauth2/auth {").includes(
+			`proxy_pass http://auth_request_oauth2proxy_${viaLocation.id};`,
+		),
+	);
+	// a host without oauth2-proxy names no query
+	assert.equal((await configOf(await make())).includes("npmpro_oauth2proxy_query"), false);
+});
+
 const NO_GRPC_AUTHORIZATION = /grpc_set_header Authorization \$authentik_auth;/u;
 const NO_GRPC_IDENTITY = /grpc_set_header (?:X-|Remote-|Authorization)/u;
-const TV_LINE = /^TV="35"$/mu;
+const TV_LINE = /^TV="36"$/mu;
 const GRPC_HEADERS = {
 	tinyauth: [
 		"grpc_set_header Remote-User $tinyauth_remote_user;",
@@ -1137,7 +1183,7 @@ it("forward auth anubis on a gRPC host and location writes no grpc_set_header id
 	assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_IDENTITY);
 });
 
-it("the template version is 35", async () => {
+it("the template version is 36", async () => {
 	const envs = await readFile(path.join(import.meta.dirname, "../../rootfs/usr/local/bin/envs.sh"), "utf8");
 	assert.match(envs, TV_LINE);
 });
