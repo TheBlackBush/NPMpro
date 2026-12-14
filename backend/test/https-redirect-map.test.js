@@ -63,3 +63,13 @@ it("never redirects https", () => {
 		assert.equal(lookup(key), "0", key);
 	}
 });
+
+it("lets the internal landing page fetch of an error_page through on plain http, nothing else", () => {
+	for (const key of ["http:/.npmpro-page/denied-1", "http:/.npmpro-page/not-found", "https:/.npmpro-page/x"]) {
+		assert.equal(lookup(key), "0", key);
+	}
+	for (const key of ["http:/.npmpro-geo/x", "http:/x/.npmpro-page/x", "http:/.npmpro-pagex/a", "http:/app"]) {
+		assert.equal(lookup(key), "1", key);
+	}
+	assert.equal(lookup("https:/.npmpro-geo/x"), "0");
+});
