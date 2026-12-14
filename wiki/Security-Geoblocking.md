@@ -27,6 +27,9 @@ How a request is checked:
 - A proxy host or location can use several access lists. The first list that blocks the visitor decides the answer.
 - NPMpro answers the refusal itself, so forward authentication (Tinyauth, Authelia, VoidAuth) and Anubis never see it. An `error_page 403` in the advanced config of a location does not apply to country refusals; one at server level does.
 - Certificate challenges (`/.well-known/acme-challenge/`) are never blocked, also in a custom location of that path with the type empty, `^~` or `=`. A regex location (`~`, `~*`) keeps the country rules, as it can match other paths too.
+- On plain HTTP, a host with Force HTTPS refuses a blocked visitor before the redirect to HTTPS when `location /` and every enabled custom location use the list. The answer is the same as on HTTPS: 403 with the denied page, or 444.
+- If one custom location does not use the list, or the host's custom nginx config adds `location` blocks, the host redirects first and refuses on HTTPS. Locations NPMpro does not see are not checked separately and refuse on plain HTTP with the rest of the host: those in `/data/custom_nginx` files, those your custom nginx config pulls in with `include`, and the sign-in paths of forward authentication.
+- On plain HTTP this refusal also comes before the maintenance page: a blocked visitor sees the denied page there, and the maintenance page on HTTPS.
 
 ### Private and local addresses
 
