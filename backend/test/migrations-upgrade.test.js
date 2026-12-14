@@ -6,6 +6,7 @@ import { after, it } from "node:test";
 import knexFactory from "knex";
 import { knexConfigOf } from "../lib/database/knex-config.js";
 import { runMigrations } from "../lib/database/schema.js";
+import { up as upResponseBuffering } from "../migrations/20261213120000_response_buffering_modes.js";
 import { fillRow, migratedSqlite, tempSqlite } from "./support/database.js";
 import { migrateRest, migrateThrough, migrationNames, schemaSnapshot } from "./support/migrations.js";
 
@@ -1000,4 +1001,77 @@ it("20260906220000_user_permission_meta keeps a meta column that exists without 
 	} finally {
 		await db.cleanup();
 	}
+});
+
+const RESPONSE_BUFFERING = "20261213120000_response_buffering_modes";
+const BUFFERING = "npmpro_proxy_response_buffering";
+const SIX_MODES = ["on_auto", "on_forced", "ram_only_auto", "ram_only_forced", "off_auto", "off_forced"];
+const TEXT_COLUMN = /char/iu;
+const indexNames = (snapshot) =>
+	snapshot
+		.filter((entry) => entry.type === "index")
+		.map((entry) => `${entry.table}.${entry.name}`)
+		.sort();
+
+// a host and a location at each old value; every other column of the rows is compared before and after, so the
+// SQLite table rebuild of proxy_host cannot lose or change a value
+it(`${RESPONSE_BUFFERING} maps the old switch to off_auto and on_auto and keeps every other value`, async () => {
+	await atMigration(RESPONSE_BUFFERING, async (knex, { step }) => {
+		const on = await put(knex, "proxy_host", { forward_port: 81, locations: json([]), [BUFFERING]: 1 });
+		const off = await put(knex, "proxy_host", { forward_port: 82, locations: json([]), [BUFFERING]: 0 });
+		const live = await put(knex, "npmpro_location", { proxy_host_id: off, path: "/live", [BUFFERING]: 1 });
+		const plain = await put(knex, "npmpro_location", { proxy_host_id: on, path: "/plain", [BUFFERING]: 0 });
+		const before = {
+			hosts: await knex("proxy_host").orderBy("id"),
+			locations: await knex("npmpro_location").orderBy("id"),
+			indexes: indexNames(await schemaSnapshot(knex)),
+		};
+		await step();
+		const modes = async (table) =>
+			Object.fromEntries((await knex(table).select("id", BUFFERING)).map((row) => [row.id, row[BUFFERING]]));
+		assert.deepEqual(await modes("proxy_host"), { [on]: "off_auto", [off]: "on_auto" });
+		assert.deepEqual(await modes("npmpro_location"), { [live]: "off_auto", [plain]: "on_auto" });
+		const without = (rows) => rows.map(({ [BUFFERING]: _mode, ...rest }) => rest);
+		assert.deepEqual(without(await knex("proxy_host").orderBy("id")), without(before.hosts));
+		assert.deepEqual(without(await knex("npmpro_location").orderBy("id")), without(before.locations));
+		// the rebuild may rewrite an index's SQL text, never drop or rename one
+		assert.deepEqual(indexNames(await schemaSnapshot(knex)), before.indexes);
+		for (const table of ["proxy_host", "npmpro_location"]) {
+			const info = (await knex(table).columnInfo())[BUFFERING];
+			assert.match(info.type, TEXT_COLUMN, table);
+			assert.equal(info.nullable, false, table);
+			assert.equal(info.defaultValue, "'on_auto'", table);
+			assert.equal(Number(info.maxLength), 255, table);
+		}
+		// a rerun (a start that died after the migration's work but before its row) changes nothing
+		await upResponseBuffering(knex);
+		assert.deepEqual(await modes("proxy_host"), { [on]: "off_auto", [off]: "on_auto" });
+	});
+});
+
+it(`${RESPONSE_BUFFERING} keeps the six modes of a column that already holds text`, async () => {
+	await atMigration(RESPONSE_BUFFERING, async (knex, { step }) => {
+		// what an older develop image database brings: the same column as text with its modes
+		for (const table of ["proxy_host", "npmpro_location"]) {
+			await knex.schema.alterTable(table, (t) =>
+				t.string(BUFFERING, 255).notNullable().defaultTo("on_auto").alter(),
+			);
+		}
+		const ids = [];
+		for (const [index, mode] of SIX_MODES.entries()) {
+			ids.push(
+				await put(knex, "proxy_host", { forward_port: 90 + index, locations: json([]), [BUFFERING]: mode }),
+			);
+		}
+		const location = await put(knex, "npmpro_location", {
+			proxy_host_id: ids[0],
+			path: "/f",
+			[BUFFERING]: "off_forced",
+		});
+		const unknown = await put(knex, "proxy_host", { forward_port: 99, locations: json([]), [BUFFERING]: "x" });
+		await step();
+		assert.deepEqual(await knex("proxy_host").whereIn("id", ids).orderBy("id").pluck(BUFFERING), SIX_MODES);
+		assert.equal((await knex("npmpro_location").where("id", location).first())[BUFFERING], "off_forced");
+		assert.equal((await knex("proxy_host").where("id", unknown).first())[BUFFERING], "on_auto");
+	});
 });

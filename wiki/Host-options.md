@@ -32,7 +32,21 @@ NPMpro answers `/.well-known/acme-challenge/` itself on every proxy, redirection
 - **Custom nginx config** (the Advanced tab, the config of the `location /` block, the config of custom locations and of streams): only administrators can set or change it, because it runs with the rights of nginx. Other users see a stored value read-only and can still save the host as long as they keep it.
 - **Send noindex header and block some user agents:** adds a header to all responses that says the site should not be indexed, and closes the connection of crawlers that are recognised by their user agent.
 - **Disable Crowdsec Appsec:** turns AppSec off for one host or one location. It only has an effect when AppSec is configured.
-- **Disable Response Buffering:** keep buffering on in most cases. Turn it off, for example, to stream videos over a fast and stable connection to the upstream. It affects the connection from the upstream to NPMpro.
+- **Response buffering:** how nginx passes the answer of the upstream to the client. It applies to the http and https schemes only, and each custom location has its own mode.
+
+  | Mode | What nginx does | Use it for |
+  | --- | --- | --- |
+  | On (auto) | Buffers the answer in memory, and on disk when it is large | Most upstreams (the default) |
+  | On (forced) | The same, and ignores the upstream's `X-Accel-Buffering` header | An upstream that switches buffering off where it should not; live answers then arrive late |
+  | RAM only (auto) | Buffers in memory only, about 1 MiB per connection, never on disk | Video streams, or to avoid disk writes |
+  | RAM only (forced) | The same, and ignores `X-Accel-Buffering` | Nextcloud and other upstreams that switch buffering off only to avoid disk writes |
+  | Off (auto) | Passes the answer on as it arrives | Server-sent events, long polling and live streams of an upstream that does not send `X-Accel-Buffering: no` |
+  | Off (forced) | The same, and ignores `X-Accel-Buffering` | An upstream that asks for buffering on live answers |
+
+  - With an auto mode the upstream can switch buffering for one answer with `X-Accel-Buffering: yes` or `no`.
+  - With RAM only, a slow client slows the transfer from the upstream instead of filling the disk.
+  - In the Advanced tab's **Main location** field or in a custom location's config, your own `proxy_buffering` line clashes with an Off mode and your own `proxy_max_temp_file_size` line with a RAM only mode: nginx refuses the host. On (auto) and On (forced) write neither. A `proxy_ignore_headers` line of your own in the same field adds its headers to the mode's.
+  - The same lines in the **Server block** field apply to the whole host. A mode's line in a location replaces them there: a forced mode's `proxy_ignore_headers` replaces yours instead of adding to it. On (auto) writes no line, so your Server block lines still apply.
 - **Disable Request Buffering:** keep buffering on in most cases. Turn it off, for example, to upload huge files over a fast and stable connection to the upstream. It affects the connection from NPMpro to the upstream. Turning it on also turns on Disable Crowdsec Appsec, because AppSec needs the buffered request body.
 - **Enable compression by upstream:** lets the upstream compress its answers. Keep it off unless your upstream serves precompressed files, or misbehaves without it (for example Collabora in Nextcloud All-in-One).
 - **Enable fancyindex:** shows a list of the files in a folder when it has no index file. Turn it on only when you need that list.

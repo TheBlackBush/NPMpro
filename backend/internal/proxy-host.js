@@ -4,6 +4,7 @@ import { locationKey } from "../lib/host-config-guard.js";
 import { PROXY_HOST_EXPAND, PROXY_HOST_GRAPH } from "../lib/host-expand.js";
 import { assertPageFields, keepSavedPages } from "../lib/landing-pages/html.js";
 import { cleanRateLimit, LOCATION_RATE_LIMIT_DEFAULTS } from "../lib/rate-limit.js";
+import { RESPONSE_BUFFERING_DEFAULT } from "../lib/response-buffering.js";
 import { effectiveEnv } from "../lib/runtime-config.js";
 import { assertServerRules, cleanLbFields, LB_DEFAULTS } from "../lib/upstream-servers.js";
 import locationModel from "../models/location.js";
@@ -44,7 +45,7 @@ const cleanForwardOptions = (item) => {
 	if (scheme !== "empty") {
 		if (!["http", "https"].includes(scheme)) {
 			item.npmpro_proxy_request_buffering = false;
-			item.npmpro_proxy_response_buffering = false;
+			item.npmpro_proxy_response_buffering = RESPONSE_BUFFERING_DEFAULT;
 		}
 		if (scheme === "path") {
 			item.npmpro_upstream_compression = false;

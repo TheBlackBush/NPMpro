@@ -16,9 +16,10 @@ Verwenden Sie **Klonen** im Menü des Hosts, um einen Host in ein neues Fenster 
 - **Optionen** (alle standardmäßig aus):
   - **noindex-Header senden und einige Bot-User-Agents blockieren**: bittet Suchmaschinen, die Seite nicht zu indexieren, und blockiert einige Crawler.
   - **Crowdsec Appsec deaktivieren**: schaltet CrowdSec AppSec nur für diesen Host ab. Wirkt nur, wenn AppSec eingerichtet ist.
-  - **Request Buffering deaktivieren** und **Response Buffering deaktivieren**: für http- und https-Upstreams. Lassen Sie das Buffering an, außer Sie streamen oder laden große Dateien über eine schnelle, stabile Verbindung hoch. Wenn Sie das Request Buffering ausschalten, wird auch AppSec ausgeschaltet.
+  - **Request Buffering deaktivieren**: für http- und https-Upstreams. Lassen Sie das Buffering an, außer Sie laden große Dateien über eine schnelle, stabile Verbindung hoch. Wenn Sie das Request Buffering ausschalten, wird auch AppSec ausgeschaltet.
   - **Komprimierung durch Upstream aktivieren**: lässt den Dienst seine Antworten selbst komprimieren. Lassen Sie es aus, außer der Dienst braucht es. Nicht für `path` und `empty`.
   - **fancyindex aktivieren**: zeigt eine Dateiliste, wenn ein Ordner keine Indexdatei hat. Nur für `path`.
+- **Response Buffering**: wie die Antworten des Dienstes beim Client ankommen, für http- und https-Upstreams. **An (automatisch)** (Standard) passt für die meisten Dienste. **Nur RAM** schreibt Antworten nie auf die Festplatte. **Aus** reicht sie weiter, sobald sie ankommen, für Live-Streams und Server-Sent Events. Bei **(automatisch)** kann der Dienst es für eine Antwort mit dem Header `X-Accel-Buffering` umschalten; **(erzwungen)** ignoriert diesen Header. Jede eigene Location hat ihre eigene Auswahl.
 - **X-Frame-Options**: `SAMEORIGIN` (Standard), `DENY`, `none` (entfernt den Header) oder `upstream` (behält, was der Dienst sendet).
 - **Auth Request**: setzt eine Anmeldung oder Bot-Prüfung vor den Host (Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia, Authentik). Standard `none`. **Auth-Request-Upstream** ist optional; leer verwendet den Standard aus Einstellungen, Forward-Authentifizierung.
 - **Globale Zugriffslisten**: **Öffentlich** (Standard, keine Anmeldung) oder **Benutzerdefiniert**, eine oder mehrere Zugriffslisten.

@@ -25,6 +25,48 @@ const schemeDependentOptions = [
 	"npmproFancyindex",
 ];
 
+const RESPONSE_BUFFERING = "npmproProxyResponseBuffering";
+
+// the response buffering modes in the select's order (the API's); the first is the default, nginx's own behaviour
+const RESPONSE_BUFFERING_MODES = Object.freeze([
+	{
+		value: "on_auto",
+		labelId: "host.flags.response-buffering.on-auto",
+		hintId: "host.flags.hint.response-buffering.on-auto",
+	},
+	{
+		value: "on_forced",
+		labelId: "host.flags.response-buffering.on-forced",
+		hintId: "host.flags.hint.response-buffering.on-forced",
+	},
+	{
+		value: "ram_only_auto",
+		labelId: "host.flags.response-buffering.ram-only-auto",
+		hintId: "host.flags.hint.response-buffering.ram-only-auto",
+	},
+	{
+		value: "ram_only_forced",
+		labelId: "host.flags.response-buffering.ram-only-forced",
+		hintId: "host.flags.hint.response-buffering.ram-only-forced",
+	},
+	{
+		value: "off_auto",
+		labelId: "host.flags.response-buffering.off-auto",
+		hintId: "host.flags.hint.response-buffering.off-auto",
+	},
+	{
+		value: "off_forced",
+		labelId: "host.flags.response-buffering.off-forced",
+		hintId: "host.flags.hint.response-buffering.off-forced",
+	},
+]);
+
+// what a scheme that cannot use an option sets it to
+const resetValue = (option) => (option === RESPONSE_BUFFERING ? RESPONSE_BUFFERING_MODES[0].value : false);
+
+// whether an option holds something a scheme change would turn off (a mode counts away from its default)
+const isOptionSet = (option, value) => Boolean(value) && value !== resetValue(option);
+
 /**
  * Returns the enabled options that a change to the forward scheme switches off
  */
@@ -32,14 +74,16 @@ const getOptionsResetByScheme = (values, scheme) => {
 	const options =
 		scheme === "empty"
 			? []
-			: schemeDependentOptions.filter((option) => values[option] && getOptionHintId(option, scheme));
+			: schemeDependentOptions.filter(
+					(option) => isOptionSet(option, values[option]) && getOptionHintId(option, scheme),
+				);
 	return Object.keys(lbResetByScheme(values, scheme)).length > 0 ? [...options, "npmproServers"] : options;
 };
 
 /**
- * The fields a change of a proxy option sets, on a proxy host or a custom location: a
- * scheme switches off the options it cannot use, CrowdSec AppSec off turns request buffering off and request
- * buffering on turns AppSec on, no auth request empties its upstream
+ * The fields a change of a proxy option sets, on a proxy host or a custom location: a scheme sets the options it
+ * cannot use back to their default, CrowdSec AppSec off turns request buffering off and request buffering on turns
+ * AppSec on, no auth request empties its upstream
  *
  * @param   {string} name   the changed field
  * @param   {*}      value
@@ -49,7 +93,7 @@ const proxyOptionChanges = (name, value) => {
 	const changes = { [name]: value };
 	if (name === "forwardScheme" && value !== "empty") {
 		for (const option of schemeDependentOptions) {
-			if (getOptionHintId(option, value)) changes[option] = false;
+			if (getOptionHintId(option, value)) changes[option] = resetValue(option);
 		}
 	}
 	if (name === "npmproCrowdsecAppsec" && value === false) changes.npmproProxyRequestBuffering = false;
@@ -117,7 +161,6 @@ const OPTION_SWITCHES = [
 	["npmproNoindex", "host.flags.send-noindex"],
 	["npmproCrowdsecAppsec", "host.flags.disable-crowdsec-appsec"],
 	["npmproProxyRequestBuffering", "host.flags.disable-request-buffering"],
-	["npmproProxyResponseBuffering", "host.flags.disable-response-buffering"],
 	["npmproUpstreamCompression", "host.flags.upstream-compression"],
 	["npmproFancyindex", "host.flags.fancyindex"],
 ];
@@ -140,6 +183,24 @@ const proxyOptionRows = (values) =>
 		if (schemeHintId) hintIds.push(schemeHintId);
 		return { name, labelId, hintIds, disabled: schemeHintId !== null };
 	});
+
+/**
+ * The response buffering select of a proxy host or of a custom location (ProxyOptionsFields): the hint of the chosen
+ * mode, or why the scheme rules it out (then it is disabled)
+ *
+ * @param   {Object}  values  forwardScheme and npmproProxyResponseBuffering of the host or the row
+ * @returns {{ name: string, labelId: string, hintIds: string[], disabled: boolean }}
+ */
+const responseBufferingField = (values) => {
+	const schemeHintId = getOptionHintId(RESPONSE_BUFFERING, values.forwardScheme);
+	const mode = RESPONSE_BUFFERING_MODES.find((entry) => entry.value === values[RESPONSE_BUFFERING]);
+	return {
+		name: RESPONSE_BUFFERING,
+		labelId: "host.flags.response-buffering",
+		hintIds: schemeHintId ? [schemeHintId] : [mode?.hintId].filter(Boolean),
+		disabled: schemeHintId !== null,
+	};
+};
 
 /**
  * A field of the proxy options under a row's path ("locations.2" -> locations.2.forwardScheme), or of the host
@@ -171,5 +232,7 @@ export {
 	optionId,
 	proxyOptionChanges,
 	proxyOptionRows,
+	RESPONSE_BUFFERING_MODES,
+	responseBufferingField,
 	X_FRAME_OPTIONS,
 };

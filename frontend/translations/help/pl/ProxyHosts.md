@@ -16,9 +16,10 @@ Użyj **Klonuj** w menu hosta, aby skopiować host do nowego okna dodawania. Kop
 - **Opcje** (wszystkie domyślnie wyłączone):
   - **Wysyłaj nagłówek noindex i blokuj niektóre boty (user agent)**: prosi wyszukiwarki o nieindeksowanie witryny i blokuje niektóre roboty.
   - **Wyłącz CrowdSec AppSec**: wyłącza CrowdSec AppSec tylko dla tego hosta. Działa tylko wtedy, gdy AppSec jest skonfigurowany.
-  - **Wyłącz buforowanie żądań** i **Wyłącz buforowanie odpowiedzi**: dla upstreamów http i https. Pozostaw buforowanie włączone, chyba że przesyłasz strumieniowo lub wysyłasz duże pliki szybkim, stabilnym łączem. Wyłączenie buforowania żądań wyłącza też AppSec.
+  - **Wyłącz buforowanie żądań**: dla upstreamów http i https. Pozostaw buforowanie włączone, chyba że wysyłasz duże pliki szybkim, stabilnym łączem. Wyłączenie buforowania żądań wyłącza też AppSec.
   - **Włącz kompresję przez upstream**: pozwala usłudze samej kompresować swoje odpowiedzi. Pozostaw wyłączone, chyba że usługa tego potrzebuje. Nie dla `path` i `empty`.
   - **Włącz fancyindex**: pokazuje listę plików, gdy folder nie ma pliku indeksu. Tylko dla `path`.
+- **Buforowanie odpowiedzi**: jak odpowiedzi usługi docierają do klienta, dla upstreamów http i https. **Włączone (auto)** (domyślnie) pasuje do większości usług. **Tylko RAM** nigdy nie zapisuje odpowiedzi na dysku. **Wyłączone** przekazuje je w miarę nadchodzenia, dla strumieni na żywo i server-sent events. Przy **(auto)** usługa może to przełączyć dla jednej odpowiedzi nagłówkiem `X-Accel-Buffering`; **(wymuszone)** ignoruje ten nagłówek. Każda własna location ma swój wybór.
 - **X-Frame-Options**: `SAMEORIGIN` (domyślnie), `DENY`, `none` (usuwa nagłówek) lub `upstream` (zachowuje to, co wysyła usługa).
 - **Auth Request**: ustawia logowanie lub kontrolę botów przed hostem (Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia, Authentik). Domyślnie `none`. **Upstream Auth Request** jest opcjonalny; puste używa wartości domyślnej z Ustawienia, Uwierzytelnianie przekazywane.
 - **Globalne listy dostępu**: **Publicznie dostępne** (domyślnie, bez logowania) lub **Własna**, jedna lub więcej list dostępu.

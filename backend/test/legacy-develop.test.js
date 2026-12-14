@@ -21,7 +21,8 @@ import { migrateRest, schemaSnapshot, structureOf } from "./support/migrations.j
 
 const EMPTY_STRING_DEFAULT = /''/u;
 const NONE = /none/u;
-const INT = /int/iu;
+const TEXT_COLUMN = /char/iu;
+const SIX_MODES = ["off_auto", "on_auto", "on_forced", "ram_only_auto", "ram_only_forced", "off_forced"];
 const ZERO = /0/u;
 const quiet = { info() {}, warn() {} };
 const recorder = () => {
@@ -285,22 +286,19 @@ it("maps the develop image's $ locations to prefix locations whose path begins w
 	}
 });
 
-it("maps the six buffering modes to on and off and names the hosts that lose their mode", async () => {
+it("keeps the six buffering modes as they are and logs no buffering line", async () => {
 	const db = await converted();
 	try {
 		const hosts = await db.knex("proxy_host").orderBy("id").pluck("npmplus_proxy_response_buffering");
-		assert.deepEqual(hosts.map(Number), [1, 0, 0, 0, 0, 1]);
+		assert.deepEqual(hosts.slice(0, 6), SIX_MODES);
 		const location = await db.knex("npmplus_location").where("id", FIXTURE.locations.off).first();
-		assert.equal(Number(location.npmplus_proxy_response_buffering), 1);
+		assert.equal(location.npmplus_proxy_response_buffering, "off_forced");
 		const info = await db.knex("proxy_host").columnInfo();
-		assert.match(info.npmplus_proxy_response_buffering.type, INT);
-		// one line per table, each written before its values change
-		const warning = db.lines.filter((line) => line.includes("buffering")).join("\n");
-		for (const name of ["b3.develop.test", "b4.develop.test", "b5.develop.test", "b6.develop.test", "/plain"]) {
-			assert.ok(warning?.includes(name), name);
-		}
-		assert.equal(warning.includes("one.develop.test"), false);
-		assert.equal(warning.includes("develop image"), true);
+		assert.match(info.npmplus_proxy_response_buffering.type, TEXT_COLUMN);
+		assert.equal(
+			db.lines.some((line) => line.includes("buffering")),
+			false,
+		);
 	} finally {
 		await db.cleanup();
 	}
@@ -434,6 +432,15 @@ it("a develop database runs NPMpro's whole chain and ends with the schema of a f
 	try {
 		await fullStart(db);
 		assert.deepEqual(await structureOf(db.knex), await structureOf(fresh.knex));
+		assert.deepEqual(
+			(await db.knex("proxy_host").orderBy("id").pluck("npmpro_proxy_response_buffering")).slice(0, 6),
+			SIX_MODES,
+		);
+		assert.equal(
+			(await db.knex("npmpro_location").where("id", FIXTURE.locations.off).first())
+				.npmpro_proxy_response_buffering,
+			"off_forced",
+		);
 		// what NPMpro reads after its own migrations
 		const host = await db.knex("proxy_host").where("id", FIXTURE.hosts.buttons).first();
 		assert.deepEqual(

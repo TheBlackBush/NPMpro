@@ -4,6 +4,7 @@ import { finished } from "node:stream/promises";
 import { extractTo } from "../lib/backup/archive.js";
 import { verifyStage } from "../lib/backup/export.js";
 import { BackupError, FORMAT_VERSION, openBackupFile, readHeader } from "../lib/backup/format.js";
+import { assertKnownResponseBuffering } from "../lib/backup/legacy-values.js";
 import { loadStageData, replaceTypes } from "../lib/backup/restore-db.js";
 import {
 	adminAvatarFiles,
@@ -357,6 +358,7 @@ const createRestore = (
 
 	const runRestore = async ({ access, adminUserId, entry, types }) => {
 		const data = await loadStageData(entry.stageDir, types);
+		assertKnownResponseBuffering(data);
 		const { result, runtimeFailed, offline } = await applyWithRollback({
 			what: "restore",
 			access,

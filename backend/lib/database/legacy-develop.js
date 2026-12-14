@@ -4,7 +4,7 @@ import { engineOf } from "./engine.js";
 import { MIGRATIONS } from "./schema.js";
 
 // Older develop image databases list 13 migrations NPMpro has no file for. They change the schema and data in
-// ways NPMpro's code does not read (admin flag, buffering modes, renamed columns, UTC dates, ...). Before knex runs,
+// ways NPMpro's code does not read (admin flag, renamed columns, UTC dates, ...). Before knex runs,
 // such a database is turned back into the shape NPMpro's own chain has just before 20261023120000_dns_credentials, and
 // its migrations table into the one of a release-image database; knex then runs NPMpro's own migrations on it.
 
@@ -177,46 +177,6 @@ const locationTypes = async (knex, { log }) => {
 	if (changed > 0) log.info(`Database conversion: ${changed} location type(s) written as NPMpro reads them`);
 };
 
-const BUFFERING = "npmplus_proxy_response_buffering";
-const OFF_MODES = ["off_auto", "off_forced"];
-// modes NPMpro has no equivalent for (it only knows on and off)
-const LOSSY_MODES = ["on_forced", "ram_only_auto", "ram_only_forced", "off_forced"];
-const TEXT_TYPE = /char|text/iu;
-const responseBuffering = async (knex, { log }) => {
-	for (const table of ["proxy_host", "npmplus_location"]) {
-		const info = (await knex(table).columnInfo())[BUFFERING];
-		if (!info || !TEXT_TYPE.test(info.type)) continue;
-		const lost = [];
-		if (table === "proxy_host") {
-			for (const row of await knex(table)
-				.whereIn(BUFFERING, LOSSY_MODES)
-				.select("id", "domain_names", BUFFERING)) {
-				lost.push(`proxy host ${row.id} (${(json(row.domain_names) ?? [])[0] ?? ""}): ${row[BUFFERING]}`);
-			}
-		} else {
-			for (const row of await knex(table)
-				.whereIn(BUFFERING, LOSSY_MODES)
-				.select("id", "proxy_host_id", "path", BUFFERING)) {
-				lost.push(`location ${row.path} of proxy host ${row.proxy_host_id}: ${row[BUFFERING]}`);
-			}
-		}
-		// logged before the change, so a crash after it cannot lose the names
-		if (lost.length > 0) {
-			log.warn(
-				`Database conversion: response buffering modes of the older develop image that NPMpro does not have became on or off (off_* is off, the rest on): ${lost.join("; ")}`,
-			);
-		}
-		// in this order, so a rerun after a crash keeps the values it already mapped
-		await knex(table)
-			.whereIn(BUFFERING, OFF_MODES)
-			.update({ [BUFFERING]: "1" });
-		await knex(table)
-			.whereNotIn(BUFFERING, ["0", "1"])
-			.update({ [BUFFERING]: "0" });
-		await knex.schema.alterTable(table, (t) => t.integer(BUFFERING).notNull().unsigned().defaultTo(0).alter());
-	}
-};
-
 const HOST_TABLES = ["proxy_host", "redirection_host", "dead_host", "stream"];
 const placeholders = async (knex) => {
 	for (const table of HOST_TABLES) {
@@ -328,7 +288,6 @@ const CONVERSION_STEPS = [
 	{ name: "default site settings", run: defaultSiteSettings },
 	{ name: "user and setting defaults", run: userAndSettingDefaults },
 	{ name: "location types", run: locationTypes },
-	{ name: "response buffering", run: responseBuffering },
 	{ name: "placeholders", run: placeholders },
 	{ name: "host and location defaults", run: hostAndLocationDefaults },
 	{ name: "certificates", run: certificates },

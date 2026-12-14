@@ -478,7 +478,8 @@
 						"$ref": "#/properties/npmpro_proxy_request_buffering"
 					},
 					"npmpro_proxy_response_buffering": {
-						"$ref": "#/properties/npmpro_proxy_response_buffering"
+						"$ref": "#/properties/npmpro_proxy_response_buffering",
+						"description": "Response buffering of the location, with the same modes as the host's and its own value (a location does not take the host's). New locations default to on_auto."
 					},
 					"npmpro_upstream_compression": {
 						"$ref": "#/properties/npmpro_upstream_compression"

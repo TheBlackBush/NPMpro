@@ -49,7 +49,7 @@ const newHost = {
 	hstsSubdomains: false,
 	npmproNoindex: false,
 	npmproCrowdsecAppsec: false,
-	npmproProxyResponseBuffering: false,
+	npmproProxyResponseBuffering: "on_auto",
 	npmproProxyRequestBuffering: false,
 	npmproUpstreamCompression: false,
 	npmproFancyindex: false,
@@ -88,6 +88,7 @@ const savedHost = {
 
 it("starts a new proxy host with complete values in the window's order", () => {
 	const values = proxyHostDefaults(newHost);
+	assert.equal(newLocation().npmproProxyResponseBuffering, "on_auto");
 	assert.equal(
 		Object.values(values).some((value) => value === undefined),
 		false,

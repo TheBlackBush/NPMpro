@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { hostsWithUnknownResponseBuffering } from "./legacy-values.js";
 import { TABLE as SCHEDULE_TABLE, SCHEDULE_TYPE } from "./schedule-rows.js";
 import { domainsOf, ITEM_TYPES, itemLabel, linkedOf, selectRows } from "./select.js";
 import { CATEGORIES, LEGACY_CROWDSEC_CONF, RESTORE_ORDER, TYPES } from "./types.js";
@@ -513,7 +514,13 @@ const planMerge = ({ data, instance, stageFiles, types, items, choices, scope, s
 		choices: choices ?? {},
 		scope,
 	};
-	const planned = HOST_TYPES.flatMap((typeId) => planRows(typeId, selectedRows(typeId, ctx), ctx));
+	// a proxy host with a response buffering value that is no mode, its own or a custom location's, is left out whole
+	const unknownBuffering = hostsWithUnknownResponseBuffering(ctx.data);
+	const planned = HOST_TYPES.flatMap((typeId) => planRows(typeId, selectedRows(typeId, ctx), ctx)).map((item) =>
+		item.type === "proxy_hosts" && unknownBuffering.has(String(item.id))
+			? skipped(item, "buffering-unknown")
+			: item,
+	);
 	const hostLinks = linkedOf(activeData(planned, ctx.data));
 	planned.push(...planRows("ddns", selectedRows("ddns", ctx), ctx));
 	planned.push(...planRows("webhooks", selectedRows("webhooks", ctx), ctx));

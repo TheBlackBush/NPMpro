@@ -232,6 +232,19 @@ it("checks the values of every merge apart from the admin-only fields", async ()
 			[hosts({ forward_port: [80] }), "forward_port"],
 			[hosts({ domain_names: '["lim7c.example.com;"]' }), "domain_names"],
 			[hosts({ advanced_config: ["return 200;"] }), "advanced_config"],
+			[hosts({ npmpro_proxy_response_buffering: 1 }), "npmpro_proxy_response_buffering"],
+			[
+				hosts({}, [
+					{
+						id: 5,
+						proxy_host_id: 1,
+						path: "/x/",
+						forward_host: "app",
+						npmpro_proxy_response_buffering: true,
+					},
+				]),
+				"npmpro_proxy_response_buffering",
+			],
 			[
 				hosts({}, [
 					{ id: 5, proxy_host_id: 1, path: "/x/", forward_host: "app" },

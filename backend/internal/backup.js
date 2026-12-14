@@ -4,6 +4,7 @@ import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { BackupError, readHeader } from "../lib/backup/format.js";
+import { assertKnownResponseBuffering } from "../lib/backup/legacy-values.js";
 import { loadStageData, previewReplace } from "../lib/backup/restore-db.js";
 import { CATEGORIES, TYPES } from "../lib/backup/types.js";
 import errs from "../lib/error.js";
@@ -394,6 +395,7 @@ const createBackupService = ({
 			const entry = store.takeToken(token, { owner: adminUserId });
 			const chosen = chosenTypes(types, entry.manifest.types);
 			const data = await loadStageData(entry.stageDir, chosen);
+			assertKnownResponseBuffering(data);
 			return previewReplace({
 				knex,
 				data,

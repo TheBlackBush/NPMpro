@@ -52,6 +52,7 @@ const REASON_LOOKS = {
 	"host-name": { variant: "outline", className: TINT.warning },
 	"host-orphan": { variant: "outline", className: TINT.warning },
 	"host-record": { variant: "outline", className: TINT.warning },
+	"buffering-unknown": { variant: "outline", className: TINT.warning },
 	"same-certificate": { variant: "secondary" },
 	"same-name": { variant: "secondary" },
 	"same-email": { variant: "secondary" },

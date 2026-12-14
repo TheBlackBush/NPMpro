@@ -1,5 +1,6 @@
 import Ajv from "ajv/dist/2020.js";
 import errs from "../error.js";
+import { RESPONSE_BUFFERING_MODES } from "../response-buffering.js";
 
 const ajv = new Ajv({
 	verbose: true,
@@ -40,13 +41,21 @@ const untrimmedPaths = new Set([
 	"/pages/captcha/html",
 ]);
 
-// errors that name the value the user sent, by the path of the value
+// errors that name the value the user sent, by the path of the value; anyValue: the message also for a value that is
+// not a string (a boolean is coerced to "true" or "false" before the enum check)
 const TAG_ITEM = /^\/npmpro_tags\/\d+$/u;
+const RESPONSE_BUFFERING_ITEM = /^(?:\/locations\/\d+)?\/npmpro_proxy_response_buffering$/u;
 const valueMessages = [
 	{
 		path: TAG_ITEM,
 		message: (value) =>
 			`The tag "${value}" is not valid: a tag has 1 to 32 letters, digits, spaces, "-", "_" or "." and no space at either end.`,
+	},
+	{
+		path: RESPONSE_BUFFERING_ITEM,
+		anyValue: true,
+		message: () =>
+			`npmpro_proxy_response_buffering must be one of ${RESPONSE_BUFFERING_MODES.join(", ")}. true and false are not accepted: off_auto is the old true, on_auto the old false.`,
 	},
 ];
 
@@ -54,7 +63,9 @@ const valueMessages = [
 const messageOf = (errors) => {
 	const [first] = errors;
 	const named = valueMessages.find(({ path }) => path.test(first.instancePath));
-	return named && typeof first.data === "string" ? named.message(first.data) : ajv.errorsText(errors);
+	return named && (named.anyValue || typeof first.data === "string")
+		? named.message(first.data)
+		: ajv.errorsText(errors);
 };
 
 const trimStrings = (value, path = "", depth = 0) => {

@@ -16,9 +16,10 @@ Usa **Duplica** nel menu dell'host per copiare un host in una nuova finestra di 
 - **Opzioni** (tutte disattivate per impostazione predefinita):
   - **Invia l'header noindex e blocca alcuni user agent di bot**: chiede ai motori di ricerca di non indicizzare il sito e blocca alcuni crawler.
   - **Disattiva CrowdSec AppSec**: disattiva CrowdSec AppSec solo per questo host. Ha effetto solo se AppSec è configurato.
-  - **Disattiva il buffering delle richieste** e **Disattiva il buffering delle risposte**: per gli upstream http e https. Lascia il buffering attivo, a meno che tu non faccia streaming o upload di file grandi su un collegamento veloce e stabile. Disattivare il buffering delle richieste disattiva anche AppSec.
+  - **Disattiva il buffering delle richieste**: per gli upstream http e https. Lascia il buffering attivo, a meno che tu non carichi file grandi su un collegamento veloce e stabile. Disattivare il buffering delle richieste disattiva anche AppSec.
   - **Attiva la compressione da parte dell'upstream**: lascia che il servizio comprima da sé le proprie risposte. Lascia disattivato se il servizio non lo richiede. Non per `path` ed `empty`.
   - **Attiva fancyindex**: mostra l'elenco dei file quando una cartella non ha un file indice. Solo per `path`.
+- **Buffering delle risposte**: come le risposte del servizio arrivano al client, per gli upstream http e https. **Attivo (auto)** (predefinito) va bene per la maggior parte dei servizi. **Solo RAM** non scrive mai le risposte su disco. **Disattivato** le inoltra man mano che arrivano, per flussi in tempo reale ed eventi inviati dal server. Con **(auto)** il servizio può cambiarlo per una risposta con l'header `X-Accel-Buffering`; **(forzato)** ignora quell'header. Ogni location personalizzata ha la propria scelta.
 - **X-Frame-Options**: `SAMEORIGIN` (predefinito), `DENY`, `none` (rimuove l'header) oppure `upstream` (mantiene ciò che invia il servizio).
 - **Auth Request**: mette un login o un controllo anti-bot davanti all'host (Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia, Authentik). Predefinito `none`. **Upstream Auth Request** è facoltativo; se vuoto usa il valore predefinito di Impostazioni, Autenticazione delegata.
 - **Liste di accesso globali**: **Accessibile Pubblicamente** (predefinito, senza login) oppure **Personalizzata**, una o più Access List.

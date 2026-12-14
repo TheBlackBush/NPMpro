@@ -314,10 +314,18 @@
 			"example": false
 		},
 		"npmpro_proxy_response_buffering": {
-			"description": "Disable Response Buffering",
-			"type": "boolean",
-			"default": false,
-			"example": false
+			"description": "Response buffering of the answers from the upstream, for the http and https schemes (any other scheme stores on_auto). on_auto is nginx's default: buffered in memory and, for a large answer, on disk. ram_only_auto and ram_only_forced buffer in memory only, never on disk. off_auto and off_forced pass the answer on as it arrives. With an _auto mode the upstream can switch buffering for one answer with the X-Accel-Buffering header; a _forced mode ignores that header. A boolean is refused: off_auto is the old true, on_auto the old false.",
+			"type": "string",
+			"enum": [
+				"on_auto",
+				"on_forced",
+				"ram_only_auto",
+				"ram_only_forced",
+				"off_auto",
+				"off_forced"
+			],
+			"default": "on_auto",
+			"example": "on_auto"
 		},
 		"npmpro_upstream_compression": {
 			"description": "Enable compression by upstream",

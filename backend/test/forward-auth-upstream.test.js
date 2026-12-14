@@ -31,7 +31,7 @@ const MARK = "Forward authentication: no upstream for Authelia (Settings, Forwar
 
 const TINYAUTH_REFUSAL = /^Forward authentication with Tinyauth has no upstream\./u;
 const ANUBIS_REFUSAL = /^Forward authentication with Anubis has no upstream\./u;
-const TEMPLATE_VERSION = /^TV="34"$/mu;
+const TEMPLATE_VERSION = /^TV="35"$/mu;
 const AUTH_LAN_SERVER = /server auth\.lan:9091 resolve;/u;
 const CU_AUTH_PASS = /proxy_pass http:\/\/cu_auth\//u;
 const EMPTY_SERVER = /server\s+resolve;/u;

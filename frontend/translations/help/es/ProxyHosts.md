@@ -16,9 +16,10 @@ Usa **Clonar** en el menú del host para copiar un host en una nueva ventana de 
 - **Opciones** (todas desactivadas por defecto):
   - **Enviar la cabecera noindex y bloquear algunos user agents de bots**: pide a los buscadores que no indexen el sitio y bloquea algunos rastreadores.
   - **Desactivar CrowdSec AppSec**: desactiva CrowdSec AppSec solo para este host. Solo tiene efecto si AppSec está configurado.
-  - **Desactivar el búfer de solicitudes** y **Desactivar el búfer de respuestas**: para upstreams http y https. Deja el búfer activado salvo que transmitas en streaming o subas archivos grandes por un enlace rápido y estable. Desactivar el búfer de solicitudes también desactiva AppSec.
+  - **Desactivar el búfer de solicitudes**: para upstreams http y https. Deja el búfer activado salvo que subas archivos grandes por un enlace rápido y estable. Desactivar el búfer de solicitudes también desactiva AppSec.
   - **Activar la compresión en el upstream**: deja que el servicio comprima sus propias respuestas. Déjalo desactivado salvo que el servicio lo necesite. No para `path` ni `empty`.
   - **Activar fancyindex**: muestra un listado de archivos cuando una carpeta no tiene archivo de índice. Solo para `path`.
+- **Búfer de respuestas**: cómo llegan al cliente las respuestas del servicio, para upstreams http y https. **Activado (auto)** (por defecto) sirve para la mayoría de los servicios. **Solo RAM** nunca escribe respuestas en disco. **Desactivado** las reenvía según llegan, para flujos en vivo y eventos enviados por el servidor. Con **(auto)** el servicio puede cambiarlo para una respuesta con la cabecera `X-Accel-Buffering`; **(forzado)** ignora esa cabecera. Cada location personalizada tiene su propia opción.
 - **X-Frame-Options**: `SAMEORIGIN` (por defecto), `DENY`, `none` (quita la cabecera) o `upstream` (conserva lo que envía el servicio).
 - **Auth Request**: pone un inicio de sesión o una comprobación de bots delante del host (Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia, Authentik). Por defecto `none`. **Upstream de Auth Request** es opcional; vacío usa el valor por defecto de Configuración, Autenticación delegada.
 - **Listas de acceso globales**: **Accesible Públicamente** (por defecto, sin inicio de sesión) o **Personalizada**, una o varias listas de acceso.
