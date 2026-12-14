@@ -60,7 +60,7 @@ const referencedLists = async () => {
 // a variable a host config still names while its list has no mode (or is gone): every visitor passes, as the list
 // does now; it goes with the next write after the host configs were rewritten
 const passingGeo = (id) =>
-	`\n# access list ${id}: no country rule (any more), named by a host config until it is rewritten\ngeo $npmpro_geo_${id} {\n  default 1;\n}\n`;
+	`\n# access list ${id}: no country rule (any more), named by a host config until it is rewritten\ngeo $npmpro_geo_${id} {\n  default 1;\n}\ngeo $npmpro_geo_early_${id} {\n  default 0;\n}\n`;
 
 /** Replaces the file in one step (temp file + rename), so nginx never reads an empty or partial include */
 const writeAtomic = async (file, content) => {
@@ -125,7 +125,9 @@ const defineNamedLists = async (texts) => {
 	}
 	if (named.size === 0) return false;
 	const defined = (await readOrNull(GEOIP_LISTS_CONF)) ?? "";
-	if ([...named].every((id) => defined.includes(`$npmpro_geo_${id} {`))) return false;
+	// both variables of a list: a file written before the early gate defines only the first
+	const complete = (id) => defined.includes(`$npmpro_geo_${id} {`) && defined.includes(`$npmpro_geo_early_${id} {`);
+	if ([...named].every(complete)) return false;
 	await writeGeoipLists();
 	return true;
 };

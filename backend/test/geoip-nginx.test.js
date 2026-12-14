@@ -19,6 +19,7 @@ const DEFAULT_ON = /default 1;/u;
 const FR_BLOCKED = / {2}"1:0:FR" 0;/u;
 const NAMES_99 = /npmpro_geo_99/u;
 const PASSING_99 = /geo \$npmpro_geo_99 \{\n {2}default 1;\n\}/u;
+const PASSING_EARLY_99 = /geo \$npmpro_geo_early_99 \{\n {2}default 0;\n\}/u;
 
 let api;
 let geo;
@@ -275,12 +276,30 @@ describe("writeGeoipLists", () => {
 			assert.match(text, new RegExp(`\\$npmpro_geo_${id} \\{\\n {2}default 1;`, "u"));
 			assert.match(text, FR_BLOCKED);
 			assert.match(text, PASSING_99);
+			assert.match(text, PASSING_EARLY_99);
+			assert.match(
+				text,
+				new RegExp(`map "\\$npmpro_https_redirect:\\$npmpro_geo_${id}" \\$npmpro_geo_early_${id} \\{`, "u"),
+			);
 			await rm(file("data/nginx/proxy_host/990.conf"));
 			await geo.writeGeoipLists();
 			assert.doesNotMatch(await lists(), NAMES_99);
 		} finally {
 			await rm(file("data/nginx/proxy_host/990.conf"), { force: true });
 		}
+	});
+
+	it("writes the file again when a config names an early variable an older file does not define", async () => {
+		const id = await addList("deny", ["FR"]);
+		await geo.writeGeoipLists();
+		// the file of a version before the early gate: the list's map only
+		const old = (await lists()).replace(/\n# access list \d+ before the Force HTTPS redirect[^}]+\}\n/gu, "\n");
+		await writeFile(file("data/npmpro/nginx/geoip-lists.conf"), old);
+		assert.equal(old.includes("npmpro_geo_early_"), false);
+		const config = `if ($npmpro_geo_early_${id}) { return 444; }\nif ($npmpro_geo_${id} = 0) { return 444; }\n`;
+		assert.equal(await geo.ensureGeoipListsFor([config]), true);
+		assert.ok((await lists()).includes(`$npmpro_geo_early_${id} {`));
+		assert.equal(await geo.ensureGeoipListsFor([config]), false);
 	});
 });
 
