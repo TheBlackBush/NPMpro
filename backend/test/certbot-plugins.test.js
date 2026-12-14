@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { it } from "node:test";
 import renovate from "../../renovate.json" with { type: "json" };
+import dnsFields from "../certbot/dns-fields.json" with { type: "json" };
 import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
 import { assertProviderForNew, CERTBOT_CONSTRAINTS, certbotEnv, pluginInstallArgs } from "../lib/certbot.js";
 
@@ -89,6 +90,20 @@ it("offers ip-projects and the new Baidu and Beget plugins, and keeps the old Be
 	assert.match(dnsPlugins["beget-dns"].credentials, BEGET_DNS_USERNAME);
 	assert.match(dnsPlugins["beget-dns"].credentials, BEGET_DNS_PASSWORD);
 	assert.match(dnsPlugins.beget.credentials, BEGET_OLD_USERNAME);
+});
+
+it("offers Neostrada pinned to 0.1.0, certificate only, sorted after Name.com", () => {
+	assert.deepEqual(dnsPlugins.neostrada, {
+		credentials: "dns_neostrada_api_key = your-api-key",
+		full_plugin_name: "dns-neostrada",
+		name: "Neostrada",
+		package_name: "certbot-dns-neostrada",
+		version: "0.1.0",
+	});
+	// no labelled form, zone listing or Dynamic DNS: the plain INI text box
+	assert.equal(dnsFields.neostrada, undefined);
+	const keys = Object.keys(dnsPlugins);
+	assert.equal(keys.indexOf("neostrada"), keys.indexOf("namecom") + 1);
 });
 
 // certbot's own DNS plugins are released with certbot and pinned to the same version
