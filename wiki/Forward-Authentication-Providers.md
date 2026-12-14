@@ -91,13 +91,12 @@ NPMpro reserves `/oauth2/` on the protected host, so your service cannot use pat
 
 oauth2-proxy can admit only some users on one host. NPMpro passes a query to its auth check, which an administrator sets in the host's custom nginx config:
 
-1. Write `set $npmpro_oauth2proxy_query "allowed_groups=admins,devs";` in the Advanced tab.
-2. Put it in **Custom Nginx Configuration** for the whole host, or in the **Main location** field or a custom location's config for that location only.
-3. Save, then sign in as a user outside the list: oauth2-proxy refuses the page.
+1. Write `set $npmpro_oauth2proxy_query "allowed_groups=admins,devs";` in the Advanced tab: in **Custom Nginx Configuration** for the whole host, or in the **Main location** field for `location /` only. For a custom location, write it in its config on the Locations tab.
+2. Save, then sign in as a user outside the list: oauth2-proxy refuses the page.
 
 - oauth2-proxy accepts `allowed_groups`, `allowed_emails` and `allowed_email_domains`, each a comma-separated list. Join several with `&`, and write the value URL-encoded (a space is `%20`).
 - A value in **Custom Nginx Configuration** also applies inside every location and wins over a location's own value. To give locations different lists, leave it out there and set each location.
-- Without a value the check runs as before, with no query.
+- Without a value, the check gets no query.
 
 ## VoidAuth
 
