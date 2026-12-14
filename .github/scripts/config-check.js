@@ -792,7 +792,7 @@ try {
 	}
 	console.log("checked: forward authentication headers");
 
-	// oauth2-proxy: the auth check gets $npmpro_oauth2proxy_query, set for the whole host (server level) or in one
+	// oauth2-proxy: the auth check gets $npmpro_oauth2proxy_query (as $args), set for the whole host (server level) or in one
 	// location; unset, the query is empty
 	const OAUTH2_HOST = "oauth2.check.example.com";
 	const OAUTH2_LOCATION_HOST = "oauth2-location.check.example.com";
@@ -830,7 +830,7 @@ try {
 	for (const [host, path, want] of [
 		[OAUTH2_HOST, "/", "/oauth2/auth?allowed_groups=admins"],
 		[OAUTH2_LOCATION_HOST, "/team", "/oauth2/auth?allowed_groups=team"],
-		[OAUTH2_LOCATION_HOST, "/", "/oauth2/auth?"],
+		[OAUTH2_LOCATION_HOST, "/", "/oauth2/auth"],
 	]) {
 		oauth2Checks.length = 0;
 		let done = await plainGet(host, path);

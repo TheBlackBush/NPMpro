@@ -1021,7 +1021,7 @@ for (const provider of FORWARD_AUTH) {
 
 const OAUTH2_QUERY_MAP = /^ {2}map \$host \$npmpro_oauth2proxy_query \{\n {4}default "";\n {2}\}$/mu;
 
-it("oauth2-proxy: the auth check passes $npmpro_oauth2proxy_query, the sign-in location does not", async () => {
+it("oauth2-proxy: the auth check sets $args from $npmpro_oauth2proxy_query, the sign-in location does not", async () => {
 	const nginxConf = await readFile(
 		path.join(import.meta.dirname, "../../rootfs/usr/local/nginx/conf/nginx.conf"),
 		"utf8",
@@ -1035,18 +1035,17 @@ it("oauth2-proxy: the auth check passes $npmpro_oauth2proxy_query, the sign-in l
 	const config = await configOf(host);
 	const name = `auth_request_oauth2proxy_${host.id}`;
 	const check = block(config, "location = /oauth2/auth {");
-	assert.ok(check.includes(`proxy_pass http://${name}/oauth2/auth?$npmpro_oauth2proxy_query;`), check);
+	assert.ok(check.includes(`proxy_pass http://${name};`), check);
+	assert.ok(check.includes("set $args $npmpro_oauth2proxy_query;"), check);
+	assert.ok(check.indexOf("set $args") < check.indexOf("proxy_pass http://"), check);
 	const signIn = block(config, "location ^~ /oauth2/ {");
 	assert.ok(signIn.includes(`proxy_pass http://${name};`), signIn);
 	assert.equal(config.split("$npmpro_oauth2proxy_query").length - 1, 1);
+	assert.equal(signIn.includes("$args"), false);
 
 	// a cu_ custom upstream group and a location that brings oauth2-proxy to a host without it
 	const custom = await make({ npmpro_auth_request: "oauth2proxy", npmpro_auth_request_upstream: "http://cu_oauth" });
-	assert.ok(
-		block(await configOf(custom), "location = /oauth2/auth {").includes(
-			"proxy_pass http://cu_oauth/oauth2/auth?$npmpro_oauth2proxy_query;",
-		),
-	);
+	assert.ok(block(await configOf(custom), "location = /oauth2/auth {").includes("proxy_pass http://cu_oauth;"));
 	const viaLocation = await make({
 		locations: [
 			{
@@ -1059,7 +1058,7 @@ it("oauth2-proxy: the auth check passes $npmpro_oauth2proxy_query, the sign-in l
 	});
 	assert.ok(
 		block(await configOf(viaLocation), "location = /oauth2/auth {").includes(
-			`proxy_pass http://auth_request_oauth2proxy_${viaLocation.id}/oauth2/auth?$npmpro_oauth2proxy_query;`,
+			`proxy_pass http://auth_request_oauth2proxy_${viaLocation.id};`,
 		),
 	);
 	// a host without oauth2-proxy names no query
