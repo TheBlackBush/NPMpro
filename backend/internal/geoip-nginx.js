@@ -13,7 +13,8 @@ import { runtimeExclusive } from "./runtime-queue.js";
 const GEOIP_CONF = rooted("/data/npmpro/nginx/geoip.conf");
 const GEOIP_LISTS_CONF = rooted("/data/npmpro/nginx/geoip-lists.conf");
 const PROXY_HOST_DIR = rooted("/data/nginx/proxy_host");
-const GEO_REFERENCE = /\$npmpro_geo_(?<id>\d+)\b/gu;
+// a list gate or its early variable before the Force HTTPS redirect: both are defined per list id
+const GEO_REFERENCE = /\$npmpro_geo_(?:early_)?(?<id>\d+)\b/gu;
 // NPMpro's own geoip_country line, only in the database variant of geoip.conf
 const DATABASE_LINE = /^geoip_country /mu;
 

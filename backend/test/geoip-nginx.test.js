@@ -289,6 +289,18 @@ describe("writeGeoipLists", () => {
 		}
 	});
 
+	it("keeps the passing variables for a list a host config names only by its early variable", async () => {
+		await writeFile(file("data/nginx/proxy_host/989.conf"), "if ($npmpro_geo_early_99) { return 444; }\n");
+		try {
+			await geo.writeGeoipLists();
+			const text = await lists();
+			assert.match(text, PASSING_99);
+			assert.match(text, PASSING_EARLY_99);
+		} finally {
+			await rm(file("data/nginx/proxy_host/989.conf"), { force: true });
+		}
+	});
+
 	it("writes the file again when a config names an early variable an older file does not define", async () => {
 		const id = await addList("deny", ["FR"]);
 		await geo.writeGeoipLists();
