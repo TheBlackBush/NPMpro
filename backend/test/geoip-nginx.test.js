@@ -279,7 +279,10 @@ describe("writeGeoipLists", () => {
 			assert.match(text, PASSING_EARLY_99);
 			assert.match(
 				text,
-				new RegExp(`map "\\$npmpro_https_redirect:\\$npmpro_geo_${id}" \\$npmpro_geo_early_${id} \\{`, "u"),
+				new RegExp(
+					`map "\\$npmpro_https_redirect:\\$npmpro_geo_${id}" \\$npmpro_geo_early_${id} \\{\\n {2}volatile;`,
+					"u",
+				),
 			);
 			await rm(file("data/nginx/proxy_host/990.conf"));
 			await geo.writeGeoipLists();

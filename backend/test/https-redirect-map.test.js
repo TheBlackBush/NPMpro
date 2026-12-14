@@ -16,7 +16,7 @@ const entries = () => {
 	return body
 		.split("\n")
 		.map((line) => line.trim())
-		.filter((line) => line !== "" && !line.startsWith("#"))
+		.filter((line) => line !== "" && line !== "volatile;" && !line.startsWith("#"))
 		.map((line) => {
 			const match = ENTRY.exec(line);
 			if (!match) throw new Error(`map line: ${line}`);
@@ -72,4 +72,8 @@ it("lets the internal landing page fetch of an error_page through on plain http,
 		assert.equal(lookup(key), "1", key);
 	}
 	assert.equal(lookup("https:/.npmpro-geo/x"), "0");
+});
+
+it("marks the redirect map volatile: the internal fetch of a landing page reads its own $uri", () => {
+	assert.ok(NGINX_CONF.includes(`${MAP_HEAD}\n    volatile;\n`));
 });

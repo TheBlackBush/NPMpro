@@ -64,6 +64,7 @@ const renderList = (list) => {
 		"}",
 		`# access list ${list.id} before the Force HTTPS redirect: 1 refuses a blocked visitor on plain http`,
 		`map "$npmpro_https_redirect:${geoVariable(list.id)}" ${geoEarlyVariable(list.id)} {`,
+		"  volatile;",
 		"  default 0;",
 		'  "1:0" 1;',
 		"}",
