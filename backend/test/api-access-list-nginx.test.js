@@ -4,7 +4,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, beforeEach, it } from "node:test";
 import { startApi } from "./support/api.js";
-import { created, fileExists, reloads } from "./support/hosts.js";
+import { addCertificate, created, fileExists, reloads } from "./support/hosts.js";
 import { withDatabaseType } from "./support/mmdb.js";
 
 const LISTS = "/nginx/access-lists";
@@ -53,11 +53,11 @@ before(async () => {
 	api = await startApi();
 	admin = await api.admin();
 });
-after(() => api?.stop());
 beforeEach(async () => {
 	await healthyNginx();
 	await api.outside.clearCalls();
 });
+after(() => api?.stop());
 
 it("tests nginx once for all hosts of a list, and reloads once", async () => {
 	const list = await makeList();
@@ -83,7 +83,7 @@ it("names the broken host after a failed test, keeps the others online and write
 	assert.equal(await nginxTests(), 4, "one for the batch, then one per host");
 	const stored = await row(bad.id);
 	assert.equal(stored.npmpro_nginx_online, 0);
-	assert.match(stored.npmpro_nginx_err, /BADHOST is not valid/u);
+	assert.match(stored.npmpro_nginx_err, BADHOST_ERROR);
 	assert.equal(await fileExists(api, `${config(bad.id)}.err`), true);
 	assert.equal(await fileExists(api, config(bad.id)), false);
 	for (const host of [good, other]) {
@@ -132,14 +132,14 @@ it("rewrites the merged access file of a host in a batch", async () => {
 	const second = await makeList("second-user");
 	const host = await makeHost([first.id, second.id]);
 	const file = path.join(api.root, `data/access/host-${host.id}`);
-	assert.match(await readFile(file, "utf8"), /second-user/u);
+	assert.match(await readFile(file, "utf8"), SECOND_USER);
 	const update = await admin.put(`${LISTS}/${second.id}`, {
 		items: [{ username: "third-user", password: "bobs-password-1" }],
 	});
 	assert.equal(update.status, 200, update.text);
 	const text = await readFile(file, "utf8");
-	assert.match(text, /third-user/u);
-	assert.doesNotMatch(text, /second-user/u);
+	assert.match(text, THIRD_USER);
+	assert.doesNotMatch(text, SECOND_USER);
 });
 
 it("sets a host that was offline online again when the batch passes", async () => {
@@ -188,7 +188,7 @@ if grep -rq BADHOST --include='*.conf' "${dir}"; then echo "BADHOST is not valid
 	const ours = new Set(hosts.map((host) => `${host.id}.conf`));
 	const listings = (await readFile(log, "utf8")).trim().split("\n");
 	assert.equal(listings.length, 4, "one for the batch, then one per host");
-	const all = [...ours].sort().join(" ");
+	const all = [...ours].sort((x, y) => x.localeCompare(y)).join(" ");
 	assert.equal(
 		listings[1]
 			.split(" ")
@@ -198,7 +198,7 @@ if grep -rq BADHOST --include='*.conf' "${dir}"; then echo "BADHOST is not valid
 		all,
 		"all previous configs are there for the first check",
 	);
-	assert.match((await row(hosts[1].id)).npmpro_nginx_err, /BADHOST is not valid/u);
+	assert.match((await row(hosts[1].id)).npmpro_nginx_err, BADHOST_ERROR);
 	for (const host of [hosts[0], hosts[2]]) assert.equal((await row(host.id)).npmpro_nginx_online, 1);
 	await api.db("proxy_host").where({ id: hosts[1].id }).delete();
 	await api.db("npmpro_proxy_host_access_list").where({ proxy_host_id: hosts[1].id }).delete();
@@ -209,12 +209,18 @@ const GEO_GATE = /npmpro_geo_\d+ = 0/u;
 const GEO_GATES = /npmpro_geo_\d+ = 0/gu;
 const GATE_LINE = /if \(\$npmpro_geo_(?<id>\d+) = 0\) \{ (?<answer>[^}]+) \}/gu;
 const PROXY_PASS = /proxy_pass /u;
-const GEO_TARGET = /internal;\s+error_page 403 \/\.npmpro-page\/denied-1;\s+return 403;/u;
+const BADHOST_ERROR = /BADHOST is not valid/u;
+const SECOND_USER = /second-user/u;
+const THIRD_USER = /third-user/u;
+const GEO_TARGET = /internal;\s+error_page 403 @npmpro_geo_denied-1;\s+return 403;/u;
 const GEO_TARGET_HEADER = /location = \/\.npmpro-geo\/denied-1 \{/u;
 const DENIED_PAGE_HEADER = /location = \/\.npmpro-page\/denied-1 \{/u;
 const GEO_REWRITE = /rewrite \^ \/\.npmpro-geo\/denied-1\? last;/u;
 const TINYAUTH_ERROR_PAGE = /error_page 401 403 =302 \$redirection_url;/u;
-const GEO_TARGET_PAGE = /error_page 403 \/\.npmpro-page\/denied-1;/u;
+const GEO_TARGET_PAGE = /error_page 403 @npmpro_geo_denied-1;/u;
+// the named location of a 403 target goes on to the page location without a second server pass (no server rewrite
+// phase: the early country gate, the Force HTTPS redirect and maintenance do not run again)
+const GEO_NAMED = /location @npmpro_geo_denied-1 \{\s+rewrite \^ \/\.npmpro-page\/denied-1\? last;\s+\}/u;
 const NEXT_LOCATION = /\n\s*location /u;
 // a location from its header to the next line that starts a location (or the end)
 const locationBlock = (text, header) => {
@@ -264,6 +270,8 @@ it("renders the country gates of every gated list before the password and IP rul
 	assert.doesNotMatch(acme, GEO_GATE);
 	// the target of the 403 gates answers with the denied page, outside the gated locations
 	assert.match(locationBlock(text, "location = /.npmpro-geo/denied-1 {"), GEO_TARGET);
+	assert.match(text, GEO_NAMED);
+	assert.equal(text.split("location @npmpro_geo_denied-1 {").length, 2);
 });
 
 it("exempts only prefix and exact ACME locations from the gates, a regular expression keeps them", async () => {
@@ -325,6 +333,7 @@ it("a country only list gets the denied page, and forward authentication keeps i
 	assert.match(root, TINYAUTH_ERROR_PAGE);
 	assert.match(locationBlock(tiny, "location = /.npmpro-geo/denied-1 {"), GEO_TARGET_PAGE);
 	assert.match(tiny, DENIED_PAGE_HEADER);
+	assert.match(tiny, GEO_NAMED);
 });
 
 const SATISFY_ANY = /satisfy any;/u;
@@ -421,6 +430,103 @@ it("renders no country line for hosts whose lists have no mode", async () => {
 	const list = await makeList();
 	const host = await makeHost([list.id]);
 	assert.doesNotMatch(await gateConfig(host), GEO_ANY);
+});
+
+const EARLY_GATE = /if \(\$npmpro_geo_early_(?<id>\d+)\) \{ (?<answer>[^}]+) \}/gu;
+const REDIRECT_IF = "if ($npmpro_https_redirect) {";
+const FIRST_LOCATION = /^\s*location /mu;
+const CERTIFICATE_PAGE = /\/\.npmpro-page\/certificate/u;
+const REDIRECT_301 = /if \(\$npmpro_https_redirect\) \{\s+return 301 https:/u;
+const earlyGates = (text) => [...text.matchAll(EARLY_GATE)].map((m) => [Number(m.groups.id), m.groups.answer]);
+const tlsHost = async (ids, overrides = {}) => {
+	counter += 1;
+	const domain = `early${counter}.example.com`;
+	const certificate = await addCertificate(api, { domain });
+	return makeHost(ids, { domain_names: [domain], certificate_id: certificate, ssl_forced: true, ...overrides });
+};
+
+it("answers the country gates every location shares on plain http, before the Force HTTPS redirect", async () => {
+	const a = await makeList();
+	const b = await makeList();
+	const c = await makeList();
+	await setGeo(a.id, "allow");
+	await setGeo(c.id, "deny", 1);
+	const host = await tlsHost([a.id, b.id, c.id], {
+		locations: [
+			{ path: "/inner", forward_host: "10.0.0.2", npmpro_access_list_type: "global" },
+			{
+				path: "/other",
+				forward_host: "10.0.0.4",
+				npmpro_access_list_type: "custom",
+				npmpro_access_list_ids: [a.id, c.id],
+			},
+			{
+				path: "/.well-known/acme-challenge/",
+				location_type: "^~ ",
+				forward_host: "10.0.0.3",
+				npmpro_access_list_type: "public",
+			},
+			{ path: "/off", forward_host: "10.0.0.5", npmpro_access_list_type: "public", npmpro_enabled: false },
+		],
+	});
+	const text = await gateConfig(host);
+	assert.deepEqual(earlyGates(text), [
+		[a.id, "rewrite ^ /.npmpro-geo/denied-1? last;"],
+		[c.id, "return 444;"],
+	]);
+	// at server level: before the redirect and before the first location
+	const first = text.indexOf("if ($npmpro_geo_early_");
+	assert.ok(first < text.indexOf(REDIRECT_IF));
+	assert.ok(first < text.search(FIRST_LOCATION));
+	// HTTPS keeps the gates in the locations, and the rewrite target exists
+	assert.equal([...locationBlock(text, "location / {").matchAll(GEO_GATES)].length, 2);
+	assert.match(locationBlock(text, "location = /.npmpro-geo/denied-1 {"), GEO_TARGET);
+});
+
+it("keeps only the shared gates, and none when a location differs", async () => {
+	const a = await makeList();
+	const c = await makeList();
+	await setGeo(a.id, "allow");
+	await setGeo(c.id, "deny", 1);
+	const partial = await tlsHost([a.id, c.id], {
+		locations: [
+			{ path: "/c", forward_host: "10.0.0.2", npmpro_access_list_type: "custom", npmpro_access_list_ids: [c.id] },
+		],
+	});
+	assert.deepEqual(earlyGates(await gateConfig(partial)), [[c.id, "return 444;"]]);
+	const open = await tlsHost([a.id], {
+		locations: [{ path: "/open", forward_host: "10.0.0.2", npmpro_access_list_type: "public" }],
+	});
+	const openText = await gateConfig(open);
+	assert.deepEqual(earlyGates(openText), []);
+	assert.match(openText, REDIRECT_301);
+	const own = await tlsHost([a.id], { advanced_config: "location /api {\n  return 200;\n}" });
+	assert.deepEqual(earlyGates(await gateConfig(own)), []);
+});
+
+it("renders no early gate without Force HTTPS or without a certificate, and none for a list without countries", async () => {
+	const a = await makeList();
+	const plainList = await makeList();
+	await setGeo(a.id, "deny");
+	const notForced = await tlsHost([a.id], { ssl_forced: false });
+	assert.deepEqual(earlyGates(await gateConfig(notForced)), []);
+	const noCertificate = await makeHost([a.id], { ssl_forced: true });
+	assert.deepEqual(earlyGates(await gateConfig(noCertificate)), []);
+	// a certificate whose key file is gone: plain http answers with the certificate page, no early gate
+	const gone = await addCertificate(api, { domain: "gone.example.com" });
+	await rm(path.join(api.root, `data/tls/custom/npm-${gone}/privkey.pem`));
+	const unusable = await makeHost([a.id], {
+		domain_names: ["gone.example.com"],
+		certificate_id: gone,
+		ssl_forced: true,
+	});
+	const unusableText = await gateConfig(unusable);
+	assert.match(unusableText, CERTIFICATE_PAGE);
+	assert.deepEqual(earlyGates(unusableText), []);
+	const noCountries = await tlsHost([plainList.id]);
+	const text = await gateConfig(noCountries);
+	assert.equal(text.includes("npmpro_geo_early"), false);
+	assert.match(text, REDIRECT_301);
 });
 
 // nginx -t as the real one judges the country variables: a host config that names $npmpro_geo_<id> without a map or geo

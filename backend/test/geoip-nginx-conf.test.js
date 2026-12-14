@@ -132,7 +132,7 @@ describe("renderGeoipLists", () => {
 		const text = renderGeoipLists([list(3, "allow", "auto", ["DE", "FR"])]);
 		assert.ok(
 			text.endsWith(
-				`${privateGeo}\n# access list 3: allow only these countries, unknown blocked\nmap "$npmpro_geo_db:$npmpro_geo_private:$geoip_country_code" $npmpro_geo_3 {\n  default 0;\n  "~^0:" 1;\n  "~^1:1:" 1;\n  "1:0:" 0;\n  "1:0:DE" 1;\n  "1:0:FR" 1;\n}\n`,
+				`${privateGeo}\n# access list 3: allow only these countries, unknown blocked\nmap "$npmpro_geo_db:$npmpro_geo_private:$geoip_country_code" $npmpro_geo_3 {\n  default 0;\n  "~^0:" 1;\n  "~^1:1:" 1;\n  "1:0:" 0;\n  "1:0:DE" 1;\n  "1:0:FR" 1;\n}\n# access list 3 before the Force HTTPS redirect: 1 refuses a blocked visitor on plain http\nmap "$npmpro_https_redirect:$npmpro_geo_3" $npmpro_geo_early_3 {\n  default 0;\n  "1:0" 1;\n}\n`,
 			),
 		);
 	});
@@ -172,5 +172,28 @@ describe("renderGeoipLists", () => {
 	it("writes the lists in id order", () => {
 		const text = renderGeoipLists([list(10, "allow", "auto", []), list(2, "deny", "auto", [])]);
 		assert.ok(text.indexOf("$npmpro_geo_2 {") < text.indexOf("$npmpro_geo_10 {"));
+	});
+
+	// looks a key up in one map of the text the way nginx does for these maps: exact keys, else the default
+	const early = (text, id, key) => {
+		const head = `$npmpro_geo_early_${id} {\n`;
+		const body = text.slice(text.indexOf(head) + head.length, text.indexOf("}", text.indexOf(head)));
+		const lines = body
+			.split("\n")
+			.map((line) => line.trim())
+			.filter(Boolean);
+		const exact = lines.find((line) => line.startsWith(`"${key}" `));
+		return (exact ?? lines.find((line) => line.startsWith("default "))).split(" ")[1].replace(";", "");
+	};
+
+	it("writes the early variable of every list with a mode: 1 only for a redirected request of a blocked visitor", () => {
+		const text = renderGeoipLists([list(4, "deny", "auto", ["RU"]), list(5, "off", "auto", ["DE"])]);
+		assert.ok(text.includes('map "$npmpro_https_redirect:$npmpro_geo_4" $npmpro_geo_early_4 {'));
+		assert.equal(text.includes("npmpro_geo_early_5"), false);
+		// redirect:list -> early; https or ACME (redirect 0) and a passing visitor (list 1) give 0
+		assert.equal(early(text, 4, "1:0"), "1");
+		assert.equal(early(text, 4, "1:1"), "0");
+		assert.equal(early(text, 4, "0:0"), "0");
+		assert.equal(early(text, 4, "0:1"), "0");
 	});
 });

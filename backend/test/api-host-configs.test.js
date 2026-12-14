@@ -1067,7 +1067,7 @@ it("oauth2-proxy: the auth check sets $args from $npmpro_oauth2proxy_query, the 
 
 const NO_GRPC_AUTHORIZATION = /grpc_set_header Authorization \$authentik_auth;/u;
 const NO_GRPC_IDENTITY = /grpc_set_header (?:X-|Remote-|Authorization)/u;
-const TV_LINE = /^TV="36"$/mu;
+const TV_LINE = /^TV="37"$/mu;
 const GRPC_HEADERS = {
 	tinyauth: [
 		"grpc_set_header Remote-User $tinyauth_remote_user;",
@@ -1183,7 +1183,7 @@ it("forward auth anubis on a gRPC host and location writes no grpc_set_header id
 	assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_IDENTITY);
 });
 
-it("the template version is 36", async () => {
+it("the template version is 37", async () => {
 	const envs = await readFile(path.join(import.meta.dirname, "../../rootfs/usr/local/bin/envs.sh"), "utf8");
 	assert.match(envs, TV_LINE);
 });

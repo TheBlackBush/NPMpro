@@ -11,6 +11,7 @@ const PRIVATE_RANGES = [
 ];
 
 const geoVariable = (id) => `$npmpro_geo_${id}`;
+const geoEarlyVariable = (id) => `$npmpro_geo_early_${id}`;
 
 const SAFE_PATH = /^[A-Za-z0-9/._-]+$/u;
 const COUNTRY_CODE = /^[A-Z]{2}$/u;
@@ -61,6 +62,11 @@ const renderList = (list) => {
 		`  "1:0:" ${unknown};`,
 		...countries.map((code) => `  "1:0:${code}" ${allow ? 1 : 0};`),
 		"}",
+		`# access list ${list.id} before the Force HTTPS redirect: 1 refuses a blocked visitor on plain http`,
+		`map "$npmpro_https_redirect:${geoVariable(list.id)}" ${geoEarlyVariable(list.id)} {`,
+		"  default 0;",
+		'  "1:0" 1;',
+		"}",
 	];
 	return `${lines.join("\n")}\n`;
 };
@@ -78,4 +84,4 @@ const renderGeoipLists = (lists) => {
 	return `# the country rules of access lists (written by NPMpro from the access lists)\n${privateGeo()}${used.map((list) => `\n${renderList(list)}`).join("")}`;
 };
 
-export { geoVariable, PRIVATE_RANGES, renderGeoipConf, renderGeoipLists };
+export { geoEarlyVariable, geoVariable, PRIVATE_RANGES, renderGeoipConf, renderGeoipLists };

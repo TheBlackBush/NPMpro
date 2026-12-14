@@ -156,6 +156,7 @@ below as its release notes.
 - **nginx:** nginx is built without debug support, so a `debug_connection` line in `custom_nginx/events.conf` is ignored with a warning.
 - **Nextcloud AIO:** a new AIO proxy host uses response buffering RAM only (forced) instead of buffering off; existing AIO hosts keep their mode.
 - **API:** npmpro_proxy_response_buffering of proxy hosts and locations is one of six modes instead of true or false; a boolean is refused.
+- **Access lists:** on plain HTTP, a Force HTTPS host whose every location uses the same country list refuses a blocked visitor (403 page or 444) instead of redirecting to HTTPS; certificate challenges still pass.
 
 ### Removed
 
