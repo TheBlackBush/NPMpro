@@ -9,6 +9,7 @@ import {
 	PROVIDER_NAMES,
 	usesProvider,
 } from "../lib/forward-auth.js";
+import { earlyGeoGates } from "../lib/geo-early.js";
 import { certificateUnusable } from "../lib/landing-pages/certificate.js";
 import { removePlacePages, writePlacePages } from "../lib/landing-pages/files.js";
 import { pageWiring } from "../lib/landing-pages/wiring.js";
@@ -479,6 +480,10 @@ const internalNginx = {
 		// a custom location that takes /.well-known/acme-challenge/ over: the built-in one in _common.conf is left out
 		// (both would be a duplicate location); disabled locations are not rendered, so they do not count
 		host.custom_acme_challenge_location = (host.locations ?? []).some(overridesAcmeChallenge);
+
+		// the country gates every location of a proxy host shares: answered at server level on plain http, before the
+		// Force HTTPS redirect (_common.conf); before renderLocations turns the locations into text
+		host.npmpro_early_geo_gates = host_type === "proxy_host" ? earlyGeoGates(host) : [];
 
 		// the host's or a location's own upstream; empty: the template uses the Forward authentication default
 		for (const provider of AUTH_REQUEST_PROVIDERS) {

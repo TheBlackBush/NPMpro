@@ -4,7 +4,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, beforeEach, it } from "node:test";
 import { startApi } from "./support/api.js";
-import { created, fileExists, reloads } from "./support/hosts.js";
+import { addCertificate, created, fileExists, reloads } from "./support/hosts.js";
 import { withDatabaseType } from "./support/mmdb.js";
 
 const LISTS = "/nginx/access-lists";
@@ -421,6 +421,91 @@ it("renders no country line for hosts whose lists have no mode", async () => {
 	const list = await makeList();
 	const host = await makeHost([list.id]);
 	assert.doesNotMatch(await gateConfig(host), GEO_ANY);
+});
+
+const EARLY_GATE = /if \(\$npmpro_geo_early_(?<id>\d+)\) \{ (?<answer>[^}]+) \}/gu;
+const REDIRECT_IF = "if ($npmpro_https_redirect) {";
+const FIRST_LOCATION = /^\s*location /mu;
+const REDIRECT_301 = /if \(\$npmpro_https_redirect\) \{\s+return 301 https:/u;
+const earlyGates = (text) => [...text.matchAll(EARLY_GATE)].map((m) => [Number(m.groups.id), m.groups.answer]);
+const tlsHost = async (ids, overrides = {}) => {
+	counter += 1;
+	const domain = `early${counter}.example.com`;
+	const certificate = await addCertificate(api, { domain });
+	return makeHost(ids, { domain_names: [domain], certificate_id: certificate, ssl_forced: true, ...overrides });
+};
+
+it("answers the country gates every location shares on plain http, before the Force HTTPS redirect", async () => {
+	const a = await makeList();
+	const b = await makeList();
+	const c = await makeList();
+	await setGeo(a.id, "allow");
+	await setGeo(c.id, "deny", 1);
+	const host = await tlsHost([a.id, b.id, c.id], {
+		locations: [
+			{ path: "/inner", forward_host: "10.0.0.2", npmpro_access_list_type: "global" },
+			{
+				path: "/other",
+				forward_host: "10.0.0.4",
+				npmpro_access_list_type: "custom",
+				npmpro_access_list_ids: [a.id, c.id],
+			},
+			{
+				path: "/.well-known/acme-challenge/",
+				location_type: "^~ ",
+				forward_host: "10.0.0.3",
+				npmpro_access_list_type: "public",
+			},
+			{ path: "/off", forward_host: "10.0.0.5", npmpro_access_list_type: "public", npmpro_enabled: false },
+		],
+	});
+	const text = await gateConfig(host);
+	assert.deepEqual(earlyGates(text), [
+		[a.id, "rewrite ^ /.npmpro-geo/denied-1? last;"],
+		[c.id, "return 444;"],
+	]);
+	// at server level: before the redirect and before the first location
+	const first = text.indexOf("if ($npmpro_geo_early_");
+	assert.ok(first < text.indexOf(REDIRECT_IF));
+	assert.ok(first < text.search(FIRST_LOCATION));
+	// HTTPS keeps the gates in the locations, and the rewrite target exists
+	assert.equal([...locationBlock(text, "location / {").matchAll(GEO_GATES)].length, 2);
+	assert.match(locationBlock(text, "location = /.npmpro-geo/denied-1 {"), GEO_TARGET);
+});
+
+it("keeps only the shared gates, and none when a location differs", async () => {
+	const a = await makeList();
+	const c = await makeList();
+	await setGeo(a.id, "allow");
+	await setGeo(c.id, "deny", 1);
+	const partial = await tlsHost([a.id, c.id], {
+		locations: [
+			{ path: "/c", forward_host: "10.0.0.2", npmpro_access_list_type: "custom", npmpro_access_list_ids: [c.id] },
+		],
+	});
+	assert.deepEqual(earlyGates(await gateConfig(partial)), [[c.id, "return 444;"]]);
+	const open = await tlsHost([a.id], {
+		locations: [{ path: "/open", forward_host: "10.0.0.2", npmpro_access_list_type: "public" }],
+	});
+	const openText = await gateConfig(open);
+	assert.deepEqual(earlyGates(openText), []);
+	assert.match(openText, REDIRECT_301);
+	const own = await tlsHost([a.id], { advanced_config: "location /api {\n  return 200;\n}" });
+	assert.deepEqual(earlyGates(await gateConfig(own)), []);
+});
+
+it("renders no early gate without Force HTTPS or without a certificate, and none for a list without countries", async () => {
+	const a = await makeList();
+	const plainList = await makeList();
+	await setGeo(a.id, "deny");
+	const notForced = await tlsHost([a.id], { ssl_forced: false });
+	assert.deepEqual(earlyGates(await gateConfig(notForced)), []);
+	const noCertificate = await makeHost([a.id], { ssl_forced: true });
+	assert.deepEqual(earlyGates(await gateConfig(noCertificate)), []);
+	const noCountries = await tlsHost([plainList.id]);
+	const text = await gateConfig(noCountries);
+	assert.equal(text.includes("npmpro_geo_early"), false);
+	assert.match(text, REDIRECT_301);
 });
 
 // nginx -t as the real one judges the country variables: a host config that names $npmpro_geo_<id> without a map or geo
