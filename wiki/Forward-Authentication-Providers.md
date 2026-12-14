@@ -87,6 +87,18 @@ NPMpro reserves `/tinyauth` on the protected host. It passes `Remote-User`, `Rem
 
 NPMpro reserves `/oauth2/` on the protected host, so your service cannot use paths below it. It passes `X-User`, `X-Email` and `X-Access-Token` to your service and forwards the session cookie of oauth2-proxy, also when it is split into several cookies.
 
+### Groups and addresses per host
+
+oauth2-proxy can admit only some users on one host. NPMpro passes a query to its auth check, which an administrator sets in the host's custom nginx config:
+
+1. Write `set $npmpro_oauth2proxy_query "allowed_groups=admins,devs";` in the Advanced tab.
+2. Put it in **Custom Nginx Configuration** for the whole host, or in the **Main location** field or a custom location's config for that location only.
+3. Save, then sign in as a user outside the list: oauth2-proxy refuses the page.
+
+- oauth2-proxy accepts `allowed_groups`, `allowed_emails` and `allowed_email_domains`, each a comma-separated list. Join several with `&`, and write the value URL-encoded (a space is `%20`).
+- A value in **Custom Nginx Configuration** also applies inside every location and wins over a location's own value. To give locations different lists, leave it out there and set each location.
+- Without a value the check runs as before, with no query.
+
 ## VoidAuth
 
 [VoidAuth](https://voidauth.app) is a self-hosted identity provider with forward authentication (proxy auth) and OIDC. Run it as described in its documentation, with its domain as its app URL, and create its proxy host as described in [Providers that need their own domain](#providers-that-need-their-own-domain). Add each protected domain to its proxy auth settings in the VoidAuth admin pages, or access is denied after the login.

@@ -54,6 +54,8 @@ below as its release notes.
 - **Certificates:** saved, reusable DNS credentials, stored encrypted and shared by several certificates.
 - **Certificates:** a clear certificate request progress and the expiry shown on the dashboard and in the list.
 - **Certificates:** the DNS providers ip-projects and the new Beget plugin; certbot 5.10.0.
+- **Certificates:** the DNS provider Neostrada (not tested with a real Neostrada account).
+- **Forward authentication:** oauth2-proxy's auth check takes allowed groups, emails or email domains per host or location from `$npmpro_oauth2proxy_query`, set in the custom nginx config.
 - **Sign-in:** OIDC settings in the UI with automatic accounts, a login button with its own name, colour and icon, and
   a link between a user and one OIDC identity (Sign-in column, unlink).
 - **Settings:** the runtime settings, the nginx core settings and the nginx module switches (njs, LDAP, NTLM, VTS) in
@@ -177,6 +179,7 @@ below as its release notes.
 - **Forward authentication:** an empty upstream no longer breaks the nginx config; a save or enable without an upstream is refused.
 - **OIDC:** a sign-in that starts on another address than the redirect domain is sent to the redirect domain first, so the sign-in cookies are set where the provider returns; a callback without a started sign-in is refused and its log line names the redirect domain.
 - **CrowdSec:** NPMpro's requests to CrowdSec name NPMpro and its version in the User-Agent, so CrowdSec no longer logs `bad user agent 'node'` every minute.
+- **Access lists:** users keep the order in which they are saved; a changed password no longer moves a user to the end of the list and of its password file.
 
 ### Security
 
