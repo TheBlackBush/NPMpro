@@ -160,3 +160,19 @@ it("repeats the country gates in the built-in PHP location (rewrite rules are no
 		"if ($npmpro_geo_4 = 0) { rewrite ^ /.npmpro-geo/denied-1? last; }",
 	]);
 });
+
+it("gives each 403 target of the country gates one named location, and none to nginx's own 403", async () => {
+	const template = await readFile(path.join(import.meta.dirname, "../templates/_npmpro_pages.conf"), "utf8");
+	const text = await utils
+		.getRenderEngine()
+		.parseAndRender(template, { npmpro_page_locations: [], npmpro_geo_targets: ["denied-1", "denied-2", ""] });
+	for (const target of ["denied-1", "denied-2"]) {
+		assert.ok(text.includes(`error_page 403 @npmpro_geo_${target};`), target);
+		assert.ok(text.includes(`location @npmpro_geo_${target} {\n    rewrite ^ /.npmpro-page/${target}? last;\n  }`));
+	}
+	const own = text.slice(text.indexOf("location = /.npmpro-geo/ {"));
+	assert.ok(own.startsWith("location = /.npmpro-geo/ {\n    internal;\n    \n    return 403;\n  }"), own);
+	assert.equal(text.includes("@npmpro_geo_ "), false);
+	assert.equal(text.includes("@npmpro_geo_;"), false);
+	assert.equal(text.split("location @npmpro_geo_").length, 3);
+});
