@@ -30,6 +30,10 @@ case "$dep" in
         h="$(hash_of "https://raw.githubusercontent.com/tomwassenberg/certbot-ocsp-fetcher/$sha/certbot-ocsp-fetcher")" || exit 1
         set_hash 'raw.githubusercontent.com/tomwassenberg' "$h"
         ;;
+    nginx/nginx)
+        # the patches that follow nginx's version, so the nginx bump carries them (the new commit is not needed)
+        bash .github/scripts/update-sources.sh nginx-patches
+        ;;
     crowdsecurity/lua-cs-bouncer)
         curl -sSfL "https://raw.githubusercontent.com/crowdsecurity/lua-cs-bouncer/$sha/config_example.conf" -o rootfs/etc/crowdsec.conf.original
         [ -s rootfs/etc/crowdsec.conf.original ] || { echo "empty bouncer config" >&2; exit 1; }

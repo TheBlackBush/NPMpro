@@ -61,19 +61,24 @@ fi
 dest="$6"
 mkdir -p "$dest"
 dtr=1.2.3 orp=1.2.3 znp=1.2.3
-[ "$FAKE_BAD" = dtr ] && dtr=';touch PWNED;'
-[ "$FAKE_BAD" = orp ] && orp=';touch PWNED|e#'
-[ "$FAKE_BAD" = znp ] && znp=';touch PWNED;'
+# a bad name starts with a digit, so it sorts below the nginx version and is the one picked
+[ "$FAKE_BAD" = dtr ] && dtr='1.0;touch PWNED;'
+[ "$FAKE_BAD" = orp ] && orp='1.0;touch PWNED|e#'
+[ "$FAKE_BAD" = znp ] && znp='1.0;touch PWNED;'
+# each tree also has a version above the Dockerfile's nginx, which must never be picked
 case "$5" in
-    *ngx_http_tls_dyn_size) echo p > "$dest/nginx__dynamic_tls_records_$dtr+.patch" ;;
+    *ngx_http_tls_dyn_size)
+        for v in "$dtr" 999.0.0; do echo p > "$dest/nginx__dynamic_tls_records_$v+.patch"; done ;;
     *openresty/openresty)
-        mkdir -p "$dest/patches/nginx/$orp"
-        for n in resolver_conf_parsing resolver_hosts upstream_pipelining reuseport_close_unused_fds; do
-            echo p > "$dest/patches/nginx/$orp/nginx-$orp-$n.patch"
+        for v in "$orp" 999.0.0; do
+            mkdir -p "$dest/patches/nginx/$v"
+            for n in resolver_conf_parsing resolver_hosts upstream_pipelining reuseport_close_unused_fds; do
+                echo p > "$dest/patches/nginx/$v/nginx-$v-$n.patch"
+            done
         done ;;
     *zlib-ng/patches)
         mkdir -p "$dest/nginx"
-        echo p > "$dest/nginx/$znp-zlib-ng.patch" ;;
+        for v in "$znp" 999.0.0; do echo p > "$dest/nginx/$v-zlib-ng.patch"; done ;;
 esac
 EOF
 chmod +x fakebin/git
@@ -91,13 +96,66 @@ upstream_case() {
         exit 1
     fi
 }
-upstream_case dtr "unexpected characters in the dynamic_tls_records version"
+# a bad dynamic_tls_records name keeps its "nginx__" prefix, sorts above nginx and is never picked
+upstream_case dtr "no version found for dynamic_tls_records"
 upstream_case orp "unexpected characters in the openresty-patches version"
 upstream_case znp "unexpected characters in the zlib-ng-patch version"
 upstream_case nbf "not 40 lowercase hex"
 if ! FAKE_BAD=none PATH="$dir/fakebin:$PATH" SOURCES_BASE_URL="file://$dir/ok.json#" \
     bash .github/scripts/update-sources.sh > /dev/null 2> err; then
     echo "FAIL: a run with plain upstream values stopped:"
+    cat err
+    exit 1
+fi
+for arg in DTR_VER ORP_VER ZNP_VER; do
+    if ! grep -q "^ARG $arg=1.2.3\$" Dockerfile; then
+        echo "FAIL: $arg is not the newest version at or below nginx's: $(grep "^ARG $arg=" Dockerfile)"
+        exit 1
+    fi
+done
+
+# not_above picks the newest version that is not above nginx's, and nothing when every one is
+eval "$(sed -n '/^not_above()/,/^}/p' .github/scripts/update-sources.sh)"
+check_pick() {
+    got="$(printf '%s\n' 1.29.2 1.31.11 1.31.9 1.30.0 | not_above "$1")"
+    if [ "$got" != "$2" ]; then
+        echo "FAIL: not_above $1 gave '$got', not '$2'"
+        exit 1
+    fi
+}
+check_pick 1.31.10 1.31.9
+check_pick 1.31.11 1.31.11
+check_pick 1.31.12 1.31.11
+check_pick 1.29.1 ""
+
+# nginx-patches touches only the patches that follow nginx: no download, so a missing base URL does not stop it
+cp Dockerfile.orig Dockerfile
+if ! FAKE_BAD=none PATH="$dir/fakebin:$PATH" SOURCES_BASE_URL="file://$dir/missing/" \
+    bash .github/scripts/update-sources.sh nginx-patches > /dev/null 2> err; then
+    echo "FAIL: nginx-patches stopped:"
+    cat err
+    exit 1
+fi
+# allowed: the three versions and the hashes of 3.patch to 8.patch (1 and 2 are upstream PRs, refreshed only in a full run)
+changed="$(diff Dockerfile.orig Dockerfile | grep '^>' | grep -v -e '^> ARG \(DTR\|ORP\|ZNP\)_VER=1.2.3$' \
+    -e '  /src/nginx/[3-8].patch" | sha256sum' || true)"
+if [ -n "$changed" ] || ! grep -q '^ARG DTR_VER=1.2.3$' Dockerfile; then
+    echo "FAIL: nginx-patches changed more than the nginx patches:"
+    diff Dockerfile.orig Dockerfile
+    exit 1
+fi
+cp Dockerfile.orig Dockerfile
+
+# an unknown argument, and a nginx pin without its release comment, stop the run before anything changes
+if bash .github/scripts/update-sources.sh other > /dev/null 2> err || ! grep -q usage err; then
+    echo "FAIL: an unknown argument was not refused"
+    exit 1
+fi
+sed -i 's|^\(ARG NGINX_VER=[0-9a-f]*\) #.*|\1|' Dockerfile
+cp Dockerfile Dockerfile.norelease
+if PATH="$dir/fakebin:$PATH" bash .github/scripts/update-sources.sh nginx-patches > /dev/null 2> err \
+    || ! grep -q "no version found for nginx" err || ! cmp -s Dockerfile.norelease Dockerfile; then
+    echo "FAIL: a nginx pin without its release was not refused cleanly:"
     cat err
     exit 1
 fi
