@@ -53,11 +53,11 @@ before(async () => {
 	api = await startApi();
 	admin = await api.admin();
 });
-after(() => api?.stop());
 beforeEach(async () => {
 	await healthyNginx();
 	await api.outside.clearCalls();
 });
+after(() => api?.stop());
 
 it("tests nginx once for all hosts of a list, and reloads once", async () => {
 	const list = await makeList();
@@ -83,7 +83,7 @@ it("names the broken host after a failed test, keeps the others online and write
 	assert.equal(await nginxTests(), 4, "one for the batch, then one per host");
 	const stored = await row(bad.id);
 	assert.equal(stored.npmpro_nginx_online, 0);
-	assert.match(stored.npmpro_nginx_err, /BADHOST is not valid/u);
+	assert.match(stored.npmpro_nginx_err, BADHOST_ERROR);
 	assert.equal(await fileExists(api, `${config(bad.id)}.err`), true);
 	assert.equal(await fileExists(api, config(bad.id)), false);
 	for (const host of [good, other]) {
@@ -132,14 +132,14 @@ it("rewrites the merged access file of a host in a batch", async () => {
 	const second = await makeList("second-user");
 	const host = await makeHost([first.id, second.id]);
 	const file = path.join(api.root, `data/access/host-${host.id}`);
-	assert.match(await readFile(file, "utf8"), /second-user/u);
+	assert.match(await readFile(file, "utf8"), SECOND_USER);
 	const update = await admin.put(`${LISTS}/${second.id}`, {
 		items: [{ username: "third-user", password: "bobs-password-1" }],
 	});
 	assert.equal(update.status, 200, update.text);
 	const text = await readFile(file, "utf8");
-	assert.match(text, /third-user/u);
-	assert.doesNotMatch(text, /second-user/u);
+	assert.match(text, THIRD_USER);
+	assert.doesNotMatch(text, SECOND_USER);
 });
 
 it("sets a host that was offline online again when the batch passes", async () => {
@@ -188,7 +188,7 @@ if grep -rq BADHOST --include='*.conf' "${dir}"; then echo "BADHOST is not valid
 	const ours = new Set(hosts.map((host) => `${host.id}.conf`));
 	const listings = (await readFile(log, "utf8")).trim().split("\n");
 	assert.equal(listings.length, 4, "one for the batch, then one per host");
-	const all = [...ours].sort().join(" ");
+	const all = [...ours].sort((x, y) => x.localeCompare(y)).join(" ");
 	assert.equal(
 		listings[1]
 			.split(" ")
@@ -198,7 +198,7 @@ if grep -rq BADHOST --include='*.conf' "${dir}"; then echo "BADHOST is not valid
 		all,
 		"all previous configs are there for the first check",
 	);
-	assert.match((await row(hosts[1].id)).npmpro_nginx_err, /BADHOST is not valid/u);
+	assert.match((await row(hosts[1].id)).npmpro_nginx_err, BADHOST_ERROR);
 	for (const host of [hosts[0], hosts[2]]) assert.equal((await row(host.id)).npmpro_nginx_online, 1);
 	await api.db("proxy_host").where({ id: hosts[1].id }).delete();
 	await api.db("npmpro_proxy_host_access_list").where({ proxy_host_id: hosts[1].id }).delete();
@@ -209,6 +209,9 @@ const GEO_GATE = /npmpro_geo_\d+ = 0/u;
 const GEO_GATES = /npmpro_geo_\d+ = 0/gu;
 const GATE_LINE = /if \(\$npmpro_geo_(?<id>\d+) = 0\) \{ (?<answer>[^}]+) \}/gu;
 const PROXY_PASS = /proxy_pass /u;
+const BADHOST_ERROR = /BADHOST is not valid/u;
+const SECOND_USER = /second-user/u;
+const THIRD_USER = /third-user/u;
 const GEO_TARGET = /internal;\s+error_page 403 @npmpro_geo_denied-1;\s+return 403;/u;
 const GEO_TARGET_HEADER = /location = \/\.npmpro-geo\/denied-1 \{/u;
 const DENIED_PAGE_HEADER = /location = \/\.npmpro-page\/denied-1 \{/u;
