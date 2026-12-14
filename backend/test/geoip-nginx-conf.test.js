@@ -132,7 +132,7 @@ describe("renderGeoipLists", () => {
 		const text = renderGeoipLists([list(3, "allow", "auto", ["DE", "FR"])]);
 		assert.ok(
 			text.endsWith(
-				`${privateGeo}\n# access list 3: allow only these countries, unknown blocked\nmap "$npmpro_geo_db:$npmpro_geo_private:$geoip_country_code" $npmpro_geo_3 {\n  default 0;\n  "~^0:" 1;\n  "~^1:1:" 1;\n  "1:0:" 0;\n  "1:0:DE" 1;\n  "1:0:FR" 1;\n}\n# access list 3 before the Force HTTPS redirect: 1 refuses a blocked visitor on plain http\nmap "$npmpro_https_redirect:$npmpro_geo_3" $npmpro_geo_early_3 {\n  volatile;\n  default 0;\n  "1:0" 1;\n}\n`,
+				`${privateGeo}\n# access list 3: allow only these countries, unknown blocked\nmap "$npmpro_geo_db:$npmpro_geo_private:$geoip_country_code" $npmpro_geo_3 {\n  default 0;\n  "~^0:" 1;\n  "~^1:1:" 1;\n  "1:0:" 0;\n  "1:0:DE" 1;\n  "1:0:FR" 1;\n}\n# access list 3 before the Force HTTPS redirect: 1 refuses a blocked visitor on plain http\nmap "$npmpro_https_redirect:$npmpro_geo_3" $npmpro_geo_early_3 {\n  default 0;\n  "1:0" 1;\n}\n`,
 			),
 		);
 	});
@@ -190,9 +190,6 @@ describe("renderGeoipLists", () => {
 		const text = renderGeoipLists([list(4, "deny", "auto", ["RU"]), list(5, "off", "auto", ["DE"])]);
 		assert.ok(text.includes('map "$npmpro_https_redirect:$npmpro_geo_4" $npmpro_geo_early_4 {'));
 		assert.equal(text.includes("npmpro_geo_early_5"), false);
-		// the early map is re-read on every use (the internal fetch of the denied page), the list map is not
-		assert.ok(text.includes("$npmpro_geo_early_4 {\n  volatile;\n"));
-		assert.equal(text.includes("$npmpro_geo_4 {\n  volatile;"), false);
 		// redirect:list -> early; https or ACME (redirect 0) and a passing visitor (list 1) give 0
 		assert.equal(early(text, 4, "1:0"), "1");
 		assert.equal(early(text, 4, "1:1"), "0");

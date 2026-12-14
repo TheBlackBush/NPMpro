@@ -280,7 +280,7 @@ describe("writeGeoipLists", () => {
 			assert.match(
 				text,
 				new RegExp(
-					`map "\\$npmpro_https_redirect:\\$npmpro_geo_${id}" \\$npmpro_geo_early_${id} \\{\\n {2}volatile;`,
+					`map "\\$npmpro_https_redirect:\\$npmpro_geo_${id}" \\$npmpro_geo_early_${id} \\{\\n {2}default 0;`,
 					"u",
 				),
 			);

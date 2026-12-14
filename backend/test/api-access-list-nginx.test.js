@@ -209,12 +209,15 @@ const GEO_GATE = /npmpro_geo_\d+ = 0/u;
 const GEO_GATES = /npmpro_geo_\d+ = 0/gu;
 const GATE_LINE = /if \(\$npmpro_geo_(?<id>\d+) = 0\) \{ (?<answer>[^}]+) \}/gu;
 const PROXY_PASS = /proxy_pass /u;
-const GEO_TARGET = /internal;\s+error_page 403 \/\.npmpro-page\/denied-1;\s+return 403;/u;
+const GEO_TARGET = /internal;\s+error_page 403 @npmpro_geo_denied-1;\s+return 403;/u;
 const GEO_TARGET_HEADER = /location = \/\.npmpro-geo\/denied-1 \{/u;
 const DENIED_PAGE_HEADER = /location = \/\.npmpro-page\/denied-1 \{/u;
 const GEO_REWRITE = /rewrite \^ \/\.npmpro-geo\/denied-1\? last;/u;
 const TINYAUTH_ERROR_PAGE = /error_page 401 403 =302 \$redirection_url;/u;
-const GEO_TARGET_PAGE = /error_page 403 \/\.npmpro-page\/denied-1;/u;
+const GEO_TARGET_PAGE = /error_page 403 @npmpro_geo_denied-1;/u;
+// the named location of a 403 target goes on to the page location without a second server pass (no server rewrite
+// phase: the early country gate, the Force HTTPS redirect and maintenance do not run again)
+const GEO_NAMED = /location @npmpro_geo_denied-1 \{\s+rewrite \^ \/\.npmpro-page\/denied-1\? last;\s+\}/u;
 const NEXT_LOCATION = /\n\s*location /u;
 // a location from its header to the next line that starts a location (or the end)
 const locationBlock = (text, header) => {
@@ -264,6 +267,8 @@ it("renders the country gates of every gated list before the password and IP rul
 	assert.doesNotMatch(acme, GEO_GATE);
 	// the target of the 403 gates answers with the denied page, outside the gated locations
 	assert.match(locationBlock(text, "location = /.npmpro-geo/denied-1 {"), GEO_TARGET);
+	assert.match(text, GEO_NAMED);
+	assert.equal(text.split("location @npmpro_geo_denied-1 {").length, 2);
 });
 
 it("exempts only prefix and exact ACME locations from the gates, a regular expression keeps them", async () => {
@@ -325,6 +330,7 @@ it("a country only list gets the denied page, and forward authentication keeps i
 	assert.match(root, TINYAUTH_ERROR_PAGE);
 	assert.match(locationBlock(tiny, "location = /.npmpro-geo/denied-1 {"), GEO_TARGET_PAGE);
 	assert.match(tiny, DENIED_PAGE_HEADER);
+	assert.match(tiny, GEO_NAMED);
 });
 
 const SATISFY_ANY = /satisfy any;/u;
@@ -426,6 +432,7 @@ it("renders no country line for hosts whose lists have no mode", async () => {
 const EARLY_GATE = /if \(\$npmpro_geo_early_(?<id>\d+)\) \{ (?<answer>[^}]+) \}/gu;
 const REDIRECT_IF = "if ($npmpro_https_redirect) {";
 const FIRST_LOCATION = /^\s*location /mu;
+const CERTIFICATE_PAGE = /\/\.npmpro-page\/certificate/u;
 const REDIRECT_301 = /if \(\$npmpro_https_redirect\) \{\s+return 301 https:/u;
 const earlyGates = (text) => [...text.matchAll(EARLY_GATE)].map((m) => [Number(m.groups.id), m.groups.answer]);
 const tlsHost = async (ids, overrides = {}) => {
@@ -502,6 +509,17 @@ it("renders no early gate without Force HTTPS or without a certificate, and none
 	assert.deepEqual(earlyGates(await gateConfig(notForced)), []);
 	const noCertificate = await makeHost([a.id], { ssl_forced: true });
 	assert.deepEqual(earlyGates(await gateConfig(noCertificate)), []);
+	// a certificate whose key file is gone: plain http answers with the certificate page, no early gate
+	const gone = await addCertificate(api, { domain: "gone.example.com" });
+	await rm(path.join(api.root, `data/tls/custom/npm-${gone}/privkey.pem`));
+	const unusable = await makeHost([a.id], {
+		domain_names: ["gone.example.com"],
+		certificate_id: gone,
+		ssl_forced: true,
+	});
+	const unusableText = await gateConfig(unusable);
+	assert.match(unusableText, CERTIFICATE_PAGE);
+	assert.deepEqual(earlyGates(unusableText), []);
 	const noCountries = await tlsHost([plainList.id]);
 	const text = await gateConfig(noCountries);
 	assert.equal(text.includes("npmpro_geo_early"), false);

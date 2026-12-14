@@ -1132,6 +1132,10 @@ for (const [host, path, headers, want] of [
 	["geo-early-drop.check.example.com", "/", FROM_GB, "301 https://geo-early-drop.check.example.com/"],
 	["geo-late.check.example.com", "/", FROM_SE, "301 https://geo-late.check.example.com/"],
 	["geo-late.check.example.com", "/open", FROM_SE, "301 https://geo-late.check.example.com/open"],
+	// a direct request under the landing page prefix is redirected like any other path
+	["geo-early.check.example.com", "/.npmpro-page/xyz", FROM_GB, "301 https://geo-early.check.example.com/.npmpro-page/xyz"],
+	["geo-early.check.example.com", "/.npmpro-page/denied-1", FROM_GB, "301 https://geo-early.check.example.com/.npmpro-page/denied-1"],
+	["geo-late.check.example.com", "/.npmpro-page/xyz", FROM_SE, "301 https://geo-late.check.example.com/.npmpro-page/xyz"],
 ]) {
 	const got = await answerOf(host, path, headers);
 	if (got !== want) failures.push(`GET http://${host}${path} from ${headers["x-forwarded-for"]}: ${got}, not ${want}`);
