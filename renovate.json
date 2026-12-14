@@ -75,6 +75,15 @@
 				"executionMode": "update"
 			}
 		},
+		{
+			"description": "The nginx patches follow nginx's version (update-sources.sh nginx-patches), so the bump and its patches come in one PR",
+			"matchDepNames": ["nginx/nginx"],
+			"postUpgradeTasks": {
+				"commands": ["sh .github/scripts/renovate-post-upgrade.sh {{{depName}}} {{{newDigest}}}"],
+				"fileFilters": ["Dockerfile"],
+				"executionMode": "update"
+			}
+		},
 		{ "groupName": "backend npm non-major", "matchFileNames": ["backend/**"], "matchManagers": ["npm"], "matchUpdateTypes": ["minor", "patch", "pin", "digest"] },
 		{ "groupName": "frontend npm non-major", "matchFileNames": ["frontend/**"], "matchManagers": ["npm"], "matchUpdateTypes": ["minor", "patch", "pin", "digest"] },
 		{ "groupName": "dns plugins", "matchManagers": ["custom.regex"], "matchFileNames": ["backend/certbot/dns-plugins.json"] },

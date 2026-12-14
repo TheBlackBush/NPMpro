@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
 # Refreshes pinned sources that have no version Renovate could track: upstream PR patches, patch folders, the OWASP
 # header list and the CrowdSec bouncer config. Run from the repository root; changes files, the workflow opens the PR.
+# The patches that follow nginx's version take the newest version that is not above NGINX_VER's release, so a nginx
+# bump and its patches move together: Renovate's nginx/nginx update runs this script with the argument nginx-patches
+# (only those patches) through renovate-post-upgrade.sh, and the weekly run never moves them ahead of nginx.
 set -euo pipefail
+
+mode="${1:-all}"
+case "$mode" in
+    all | nginx-patches) ;;
+    *) echo "usage: update-sources.sh [nginx-patches]" >&2; exit 2 ;;
+esac
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -55,15 +64,33 @@ pr_patch() {
     set_hash "pull/$2.patch" "$h"
 }
 
-pr_patch nginx/nginx 689
-pr_patch nginx/nginx 1333
-pr_patch aperezdc/ngx-fancyindex 176
+# Prints the newest of the versions on stdin that is not above $1, the nginx version (nothing when every one is)
+not_above() {
+    sort -V | {
+        best=""
+        while IFS= read -r v; do
+            if [ "$(printf '%s\n%s\n' "$v" "$1" | sort -V | head -1)" = "$v" ]; then
+                best="$v"
+            fi
+        done
+        printf '%s\n' "$best"
+    }
+}
+
+nginx_ver="$(sed -n 's|^ARG NGINX_VER=[0-9a-f]\{40\} # release-\(.*\)$|\1|p' Dockerfile)"
+need_version nginx "$nginx_ver"
+
+if [ "$mode" = all ]; then
+    pr_patch nginx/nginx 689
+    pr_patch nginx/nginx 1333
+    pr_patch aperezdc/ngx-fancyindex 176
+fi
 
 # dynamic_tls_records
 git clone --quiet --depth 1 https://github.com/nginx-modules/ngx_http_tls_dyn_size "$tmp/dtr"
 dtr_ver="$(
     find "$tmp/dtr" -maxdepth 1 -name 'nginx__dynamic_tls_records_*.patch' -printf '%f\n' \
-        | sed 's|nginx__dynamic_tls_records_\([0-9.]\+\)+.patch|\1|' | sort -V | tail -1
+        | sed 's|nginx__dynamic_tls_records_\([0-9.]\+\)+.patch|\1|' | not_above "$nginx_ver"
 )"
 need_version dynamic_tls_records "$dtr_ver"
 dtr_hash="$(hash_of "$tmp/dtr/nginx__dynamic_tls_records_$dtr_ver+.patch")"
@@ -72,7 +99,7 @@ set_hash "dynamic_tls_records" "$dtr_hash"
 
 # OpenResty patches
 git clone --quiet --depth 1 https://github.com/openresty/openresty "$tmp/openresty"
-orp_ver="$(find "$tmp/openresty/patches/nginx" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -1)"
+orp_ver="$(find "$tmp/openresty/patches/nginx" -mindepth 1 -maxdepth 1 -printf '%f\n' | not_above "$nginx_ver")"
 need_version openresty-patches "$orp_ver"
 sed -i "s|ARG ORP_VER=.*|ARG ORP_VER=$orp_ver|" Dockerfile
 for patch in resolver_conf_parsing resolver_hosts upstream_pipelining reuseport_close_unused_fds; do
@@ -84,12 +111,16 @@ done
 git clone --quiet --depth 1 https://github.com/zlib-ng/patches "$tmp/zlib-ng"
 znp_ver="$(
     find "$tmp/zlib-ng/nginx" -maxdepth 1 -name '*-zlib-ng.patch' -printf '%f\n' \
-        | sed 's|\([0-9.]\+\)-zlib-ng.patch|\1|' | sort -V | tail -1
+        | sed 's|\([0-9.]\+\)-zlib-ng.patch|\1|' | not_above "$nginx_ver"
 )"
 need_version zlib-ng-patch "$znp_ver"
 znp_hash="$(hash_of "$tmp/zlib-ng/nginx/$znp_ver-zlib-ng.patch")"
 sed -i "s|ARG ZNP_VER=.*|ARG ZNP_VER=$znp_ver|" Dockerfile
 set_hash "zlib-ng.patch" "$znp_hash"
+
+if [ "$mode" = nginx-patches ]; then
+    exit 0
+fi
 
 # OWASP headers to remove
 fetch https://raw.githubusercontent.com/OWASP/www-project-secure-headers/master/ci/headers_remove.json "$tmp/headers.json"
