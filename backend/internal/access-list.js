@@ -74,6 +74,14 @@ const internalAccessList = {
 		assertAccessListRules(data);
 		assertPageFields("access_list", data, {});
 
+		// hashed first, in parallel; inserted one by one below, so the ids follow the sent order
+		const users = await Promise.all(
+			(data.items ?? []).map(async (item) => ({
+				username: item.username,
+				password: await bcrypt.hash(item.password, 5),
+			})),
+		);
+
 		const row = await accessListModel.transaction(async (trx) => {
 			const insertedRow = await accessListModel.query(trx).insertAndFetch({
 				name: data.name,
@@ -87,15 +95,10 @@ const internalAccessList = {
 				owner_user_id: access.token.getUserId(1),
 			});
 
-			await Promise.all(
-				(data.items ?? []).map(async (item) =>
-					accessListAuthModel.query(trx).insert({
-						access_list_id: insertedRow.id,
-						username: item.username,
-						password: await bcrypt.hash(item.password, 5),
-					}),
-				),
-			);
+			// one by one in the sent order: the ids give the order of the list and of its password files
+			for (const user of users) {
+				await accessListAuthModel.query(trx).insert({ access_list_id: insertedRow.id, ...user });
+			}
 
 			await Promise.all(
 				clientsWithAddress(data.clients).map((client) =>
@@ -173,6 +176,20 @@ const internalAccessList = {
 		assertPageFields("access_list", data, row);
 		keepSavedPages("access_list", data, row);
 
+		// the users in the sent order: a new password is hashed, an empty one keeps the stored hash (the checks above
+		// refused an empty password for a name the list does not hold)
+		const users = data.items
+			? await Promise.all(
+					data.items.map(async (item) => ({
+						access_list_id: data.id,
+						username: item.username,
+						password: item.password
+							? await bcrypt.hash(item.password, 5)
+							: row.items.find(({ username }) => username === item.username).password,
+					})),
+				)
+			: null;
+
 		await accessListModel.transaction(async (trx) => {
 			const columns = {
 				name: data.name,
@@ -186,27 +203,13 @@ const internalAccessList = {
 				await accessListModel.query(trx).where({ id: data.id }).patch(columns);
 			}
 
-			if (data.items) {
-				// Items supplied with an empty password are kept, but their password is left untouched
-				await accessListAuthModel
-					.query(trx)
-					.delete()
-					.where("access_list_id", data.id)
-					.whereNotIn(
-						"username",
-						data.items.filter((item) => !item.password).map((item) => item.username),
-					);
-				await Promise.all(
-					data.items
-						.filter((item) => item.password)
-						.map(async (item) =>
-							accessListAuthModel.query(trx).insert({
-								access_list_id: data.id,
-								username: item.username,
-								password: await bcrypt.hash(item.password, 5),
-							}),
-						),
-				);
+			if (users) {
+				// every row again, one by one in the sent order: the ids give the order of the list and of its password
+				// files; an unchanged user keeps its hash, its row id and created_on are new
+				await accessListAuthModel.query(trx).delete().where("access_list_id", data.id);
+				for (const user of users) {
+					await accessListAuthModel.query(trx).insert(user);
+				}
 			}
 
 			if (data.clients) {

@@ -10,6 +10,7 @@ import { withDatabaseType } from "./support/mmdb.js";
 // a list.
 
 const BASE = "/nginx/access-lists";
+const BCRYPT_HASH = /^\$2[aby]\$/u;
 const HOSTS = "/nginx/proxy-hosts";
 
 let api;
@@ -267,6 +268,86 @@ it("rewrites the users: a user sent without a password keeps its hash, new users
 		(await api.db("access_list_auth").where({ access_list_id: created.id, username: "bob" }).first()).password,
 		bobHash,
 	);
+});
+
+it("keeps the users in the order they are sent, on create and on update, in the answer and the htpasswd file", async () => {
+	const usernames = (items) => items.map((item) => item.username);
+	const rowsOf = (id) => api.db("access_list_auth").where({ access_list_id: id }).orderBy("id");
+	const fileOrder = async (id) =>
+		(await api.read(`data/access/${id}`))
+			.split("\n")
+			.filter(Boolean)
+			.map((line) => line.split(":")[0]);
+
+	const created = await create(
+		list({
+			items: [
+				{ username: "carol", password: "carols-password-1" },
+				{ username: "alice", password: "alices-password-1" },
+				{ username: "bob", password: "bobs-password-1" },
+			],
+		}),
+	);
+	assert.deepEqual(usernames(created.items), ["carol", "alice", "bob"]);
+	assert.deepEqual(usernames(await rowsOf(created.id)), ["carol", "alice", "bob"]);
+	assert.deepEqual(await fileOrder(created.id), ["carol", "alice", "bob"]);
+	const hashes = Object.fromEntries((await rowsOf(created.id)).map((row) => [row.username, row.password]));
+
+	// bob gets a new password and the order changes: before the fix bob went to the end and the order was ignored
+	const done = await admin.put(`${BASE}/${created.id}`, {
+		items: [
+			{ username: "bob", password: "bobs-password-2" },
+			{ username: "carol", password: "" },
+			{ username: "alice", password: "" },
+		],
+	});
+	assert.equal(done.status, 200, done.text);
+	assert.deepEqual(usernames(done.body.items), ["bob", "carol", "alice"]);
+	const rows = await rowsOf(created.id);
+	assert.deepEqual(usernames(rows), ["bob", "carol", "alice"]);
+	assert.deepEqual(await fileOrder(created.id), ["bob", "carol", "alice"]);
+	const after_ = Object.fromEntries(rows.map((row) => [row.username, row.password]));
+	assert.equal(after_.carol, hashes.carol);
+	assert.equal(after_.alice, hashes.alice);
+	assert.notEqual(after_.bob, hashes.bob);
+	assert.match(after_.bob, BCRYPT_HASH);
+	const file = await api.read(`data/access/${created.id}`);
+	assert.ok(file.includes(`carol:${hashes.carol}\n`));
+	assert.ok(file.includes(`alice:${hashes.alice}\n`));
+
+	// a user's password changed in place keeps the user's position
+	const changed = await admin.put(`${BASE}/${created.id}`, {
+		items: [
+			{ username: "bob", password: "" },
+			{ username: "carol", password: "carols-password-2" },
+			{ username: "alice", password: "" },
+		],
+	});
+	assert.equal(changed.status, 200, changed.text);
+	assert.deepEqual(usernames(changed.body.items), ["bob", "carol", "alice"]);
+	assert.deepEqual(await fileOrder(created.id), ["bob", "carol", "alice"]);
+});
+
+it("leaves the user rows alone on a PUT without items, and on a refused PUT", async () => {
+	const created = await create(
+		list({
+			items: [
+				{ username: "dora", password: "doras-password-1" },
+				{ username: "erin", password: "erins-password-1" },
+			],
+		}),
+	);
+	const before_ = await api.db("access_list_auth").where({ access_list_id: created.id }).orderBy("id");
+	assert.equal((await admin.put(`${BASE}/${created.id}`, { name: `${created.name} renamed` })).status, 200);
+	const refused = await admin.put(`${BASE}/${created.id}`, {
+		items: [
+			{ username: "erin", password: "" },
+			{ username: "frank", password: "" },
+		],
+	});
+	assert.equal(refused.status, 400, refused.text);
+	const after_ = await api.db("access_list_auth").where({ access_list_id: created.id }).orderBy("id");
+	assert.deepEqual(after_, before_);
 });
 
 it("replaces the rules on update, and refuses an update that leaves no user and no rule", async () => {
