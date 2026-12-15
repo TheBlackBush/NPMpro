@@ -5,11 +5,11 @@ SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 ARG LUAJIT_INC=/usr/include/luajit-2.1
 ARG LUAJIT_LIB=/usr/lib
 
-ARG AWSLC_VER=4378134b6206a0a0fa62f31367d0729ca0780e4c # v5.15.0
+ARG AWSLC_VER=3368c472b359e47089b28c3d66937eb55bcbe75e # v5.17.0
 
-ARG NGINX_VER=6c42faed5ed3b296074dfe59dea3d9312118702f # release-1.31.10
-ARG DTR_VER=1.29.2
-ARG ORP_VER=1.31.9
+ARG NGINX_VER=e9b917e3736f8088f5e950cd118a9767760cb3b4 # release-1.31.11
+ARG DTR_VER=1.31.11
+ARG ORP_VER=1.31.11
 ARG ZNP_VER=1.30.0
 
 ARG NB_VER=42fd8006b13f8a64f1a4ab8b84435c888cb35318 # master
@@ -21,7 +21,7 @@ ARG HMNM_VER=e30b10e0bb1cfb042d76ba3a865410ff95d65660 # v0.42
 ARG NDK_VER=bd44d16302273052d6005d7bdb55f74e23813de3 # v0.3.4
 ARG LNM_VER=0b5ce7ed53591f212c73378a027dd65e7da3a932 # v0.10.32rc8
 
-ARG NJS_VER=72e6a980b9bf2a28ae2d568bbc3b6830a5d7c39e # 1.0.2
+ARG NJS_VER=d2dc8a98c2ada798a799b4c989f5bbd34a94db0f # 1.0.3
 ARG NAL_VER=c7cc57b2fdec647efa37883f96585058eda4382c # v1.4.0
 ARG VTS_VER=38b8612527ecb003ea15cefe934f302cf1a7c27e # v0.2.7
 ARG NNTLM_VER=3da77b0cb30e517dfee01d7e7f7d649144d24051 # master
@@ -68,7 +68,7 @@ RUN git-clone-commit.sh https://github.com/nginx/nginx "$NGINX_VER" /src/nginx &
     echo "01bf75b130b8f91075ec913a400a8debfab6da0ac609711c7d412ddbe59dd898  /src/nginx/2.patch" | sha256sum -c - && \
     git apply /src/nginx/2.patch && \
     wget -q https://raw.githubusercontent.com/nginx-modules/ngx_http_tls_dyn_size/master/nginx__dynamic_tls_records_"$DTR_VER"%2B.patch -O /src/nginx/3.patch && \
-    echo "0aa9c73e7515dbbd48ecc798f7894412c1a50e96e98aee25847e823059faf821  /src/nginx/3.patch" | sha256sum -c - && \
+    echo "219ce451fa4562611ceb8d53841c5b49d5c259fac57998d7b2b7aaa2d2d8087d  /src/nginx/3.patch" | sha256sum -c - && \
     git apply /src/nginx/3.patch && \
     wget -q https://raw.githubusercontent.com/openresty/openresty/master/patches/nginx/"$ORP_VER"/nginx-"$ORP_VER"-resolver_conf_parsing.patch -O /src/nginx/4.patch && \
     echo "24d6a51349551e65c16709122307a12ce84274cbbaa224adfa5853aa367608b8  /src/nginx/4.patch" | sha256sum -c - && \
