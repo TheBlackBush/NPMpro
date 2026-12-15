@@ -209,7 +209,9 @@ jobs:
           sh .github/scripts/wiki-check.test.sh
           node .github/scripts/wiki-check.js --strict-size
       - name: Update Scripts
-        run: sh .github/scripts/update-sources.test.sh
+        run: |
+          sh .github/scripts/update-sources.test.sh
+          sh .github/scripts/shadcn-drift.test.sh
       - name: nginx Config Format
         run: |
           npx --yes nginxbeautifier@1.0.19 -s 2 -r rootfs/usr/local/nginx/conf

@@ -1,9 +1,15 @@
 #!/usr/bin/env sh
-# Lists the shadcn components in frontend/src/components/ui whose files differ from the shadcn registry today, as a
-# Markdown report on stdout (the Monday workflow puts it in one issue). Read only: `shadcn add --diff` writes nothing,
-# and the script fails if anything under src changed. Exits 1 when no component could be compared.
+# Lists the shadcn components in frontend/src/components/ui that the shadcn registry moved away from, as a Markdown
+# report on stdout (the Monday workflow puts it in one issue). A file without our edits is compared with the registry.
+# A file with an "NPMpro:" comment always differs from it, so the registry's version is compared with the one we last
+# took, stored in .github/shadcn-baseline (outside frontend/, where Tailwind would read its classes). Read only:
+# `shadcn add --diff` and `--view` write nothing, and the script fails if anything under src changed. Exits 1 when no
+# component could be compared.
 # Usage (from frontend/, after pnpm install, with no uncommitted change under src): sh ../.github/scripts/shadcn-drift.sh
+# After taking an upstream change into an edited file: sh ../.github/scripts/shadcn-drift.sh --take <file>...
+# stores the registry's version of those files (src/components/ui/sheet.jsx) as the new baseline.
 set -u
+baseline="$(dirname "$0")/../shadcn-baseline"
 version="$(node -p 'require("./package.json").devDependencies.shadcn')"
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
@@ -13,6 +19,40 @@ total=0
 # the CLI prints one line per file it compared: "├ src/components/ui/button.jsx (overwrite)" when the registry has a
 # different version, "(skip)" when it matches; a component counts as compared only when its own file has such a line
 verdicts() { sed -nE 's/^├ (.*) \((overwrite|skip)\)$/\1 \2/p' "$1"; }
+# registry_copy <file> <target>: writes the registry's version of a file, as `add --overwrite` would. The CLI frames the
+# text and names its number of lines, one more than the file has; another count means the output was cut or changed
+registry_copy() {
+    name="$(basename "${1%.*}")"
+    pnpm exec shadcn add "$name" --view "$1" > "$dir/view" 2>&1
+    lines="$(awk -v own="$1" '$1 == "├" && $2 == own && $NF == "lines" { print $(NF - 1) }' "$dir/view")"
+    sed -n 's/^│ │ \{0,1\}//p' "$dir/view" > "$dir/framed"
+    [ -n "$lines" ] && [ "$(grep -c '' "$dir/framed")" -eq "$lines" ] || return 1
+    sed '$d' "$dir/framed" > "$2"
+}
+edited() { grep -q 'NPMpro:' "$1" 2> /dev/null; }
+
+if [ "${1:-}" = --take ]; then
+    shift
+    if [ $# -eq 0 ]; then
+        echo "Name the files: --take src/components/ui/sheet.jsx" >&2
+        exit 1
+    fi
+    for file in "$@"; do
+        if ! edited "$file"; then
+            echo "$file has no NPMpro: comment (or does not exist), so it needs no baseline." >&2
+            exit 1
+        fi
+        if ! registry_copy "$file" "$dir/copy"; then
+            echo "The shadcn CLI did not print the registry's version of $file." >&2
+            exit 1
+        fi
+        mkdir -p "$baseline"
+        cp "$dir/copy" "$baseline/$(basename "$file")"
+        echo "Stored the registry's version of $file."
+    done
+    exit 0
+fi
+
 for file in src/components/ui/*.jsx; do
     name="$(basename "$file" .jsx)"
     total=$((total + 1))
@@ -34,6 +74,20 @@ for file in src/components/ui/*.jsx; do
         "$dir/verdicts" >> "$dir/files"
 done
 sort -u "$dir/files" -o "$dir/files"
+# an edited file is only reported when its registry version is not the one we last took
+: > "$dir/rows"
+while read -r path; do
+    if ! edited "$path"; then
+        echo "| \`$path\` | none: \`add --overwrite\` |" >> "$dir/rows"
+    elif [ ! -f "$baseline/$(basename "$path")" ]; then
+        echo "| \`$path\` | yes, but no baseline: compare by hand, then \`--take\` |" >> "$dir/rows"
+    elif ! registry_copy "$path" "$dir/copy" < /dev/null; then
+        basename "${path%.*}" >> "$dir/errors"
+    elif ! cmp -s "$dir/copy" "$baseline/$(basename "$path")"; then
+        echo "| \`$path\` | yes: port the upstream change by hand |" >> "$dir/rows"
+    fi
+done < "$dir/files"
+sort -u "$dir/errors" -o "$dir/errors"
 failed="$(grep -c . "$dir/errors")"
 
 echo "Components in \`frontend/src/components/ui\` compared with the shadcn registry, by the \`shadcn\` CLI $version"
@@ -42,24 +96,23 @@ echo
 if [ "$failed" -gt 0 ]; then
     echo "Could not compare $failed components."
 fi
-if [ -s "$dir/files" ]; then
+if [ -s "$dir/rows" ]; then
     [ "$failed" -gt 0 ] && echo
     echo "| File | Our edits |"
     echo "|---|---|"
-    while read -r path; do
-        if grep -q 'NPMpro:' "$path" 2>/dev/null; then edits="yes: port the upstream change by hand"; else edits="none: \`add --overwrite\`"; fi
-        echo "| \`$path\` | $edits |"
-    done < "$dir/files"
+    cat "$dir/rows"
     echo
-    echo "\`pnpm exec shadcn add <name> --diff\` in \`frontend/\` shows the change. Keep the \`// NPMpro:\` lines of our edits."
+    echo "\`pnpm exec shadcn add <name> --diff\` in \`frontend/\` shows the difference. For a file with our edits,"
+    echo "\`sh ../.github/scripts/shadcn-drift.sh --take <file>\` and \`git diff ../.github/shadcn-baseline\` show what the"
+    echo "registry changed: port that and keep the \`NPMpro:\` edits."
 elif [ "$failed" -eq 0 ]; then
-    echo "Every file matches the registry."
+    echo "Every file matches the registry, apart from our marked edits."
 fi
 if [ "$failed" -gt 0 ]; then
     echo
     echo "## Not compared"
     echo
-    echo "The CLI printed no verdict for these components' own files:"
+    echo "The CLI printed no verdict or no complete text for these components' own files:"
     echo
     sed 's/^/- /' "$dir/errors"
 fi
