@@ -254,7 +254,7 @@
 		@apply bg-popover text-popover-foreground;
 	}
 	/* NPMpro: the rules Radix Select injects as a <style> element at runtime (CSP forbids it;
-	   patches/@radix-ui__react-select@2.4.1.patch turns the injection off): its list scrolls without a scrollbar */
+	   patches/@radix-ui__react-select@2.4.4.patch turns the injection off): its list scrolls without a scrollbar */
 	[data-radix-select-viewport] {
 		scrollbar-width: none;
 		-ms-overflow-style: none;
