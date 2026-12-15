@@ -36,6 +36,8 @@ refuse "a lockfile that moved past the patch" pnpm-lock.yaml "s|react-select@$se
 refuse "an update without its lockfile" package.json "s|\"radix-ui\": \"$radix\"|\"radix-ui\": \"9.9.9\"|" \
     "package.json wants radix-ui 9.9.9, the lockfile has $radix"
 refuse "a lockfile without packages" pnpm-lock.yaml "s|^packages:|other:|" "lists no packages"
+refuse "a workspace file without patches" pnpm-workspace.yaml "s|^patchedDependencies:|other:|" "lists no patched packages"
+refuse "a package.json without dependencies" package.json 's|ependencies": {|other": {|' "lists no dependencies"
 
 [ "$failed" = 0 ] && echo "patched-dependencies: all passed"
 exit "$failed"

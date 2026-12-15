@@ -13,6 +13,7 @@ const section = (text, key) => text.split(/^(?=\S)/m).find((part) => part.starts
 const keys = (text) => [...text.matchAll(/^ {2}'?([^\s'][^']*?)'?:(?: |$)/gm)].map((match) => match[1]);
 
 const patched = keys(section(read("pnpm-workspace.yaml"), "patchedDependencies"));
+if (patched.length === 0) throw new Error(`${folder}/pnpm-workspace.yaml lists no patched packages`);
 const lockfile = read("pnpm-lock.yaml");
 const locked = keys(section(lockfile, "packages"));
 if (locked.length === 0) throw new Error(`${folder}/pnpm-lock.yaml lists no packages`);
@@ -33,7 +34,9 @@ const specifiers = new Map(
 	),
 );
 const manifest = JSON.parse(read("package.json"));
-for (const [name, wanted] of Object.entries({ ...manifest.dependencies, ...manifest.devDependencies })) {
+const dependencies = Object.entries({ ...manifest.dependencies, ...manifest.devDependencies });
+if (dependencies.length === 0) throw new Error(`${folder}/package.json lists no dependencies`);
+for (const [name, wanted] of dependencies) {
 	if (specifiers.get(name) !== wanted) {
 		errors.push(`package.json wants ${name} ${wanted}, the lockfile has ${specifiers.get(name) ?? "none"}`);
 	}
