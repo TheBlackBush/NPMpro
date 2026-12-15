@@ -82,6 +82,6 @@ All are welcome to create pull requests for this project, but this does not mean
 
 ## License and credits
 
-NPMpro is licensed under the GNU Affero General Public License version 3 or any later version (see LICENSE), with parts under MIT (see MIT.LICENSE).
+NPMpro is licensed under the GNU Affero General Public License version 3 or any later version (see LICENSE), with parts under MIT (see MIT.LICENSE). The web UI contains components of [shadcn/ui](https://ui.shadcn.com), also under MIT (see SHADCN.LICENSE).
 
 NPMpro is based on [NPMplus](https://github.com/ZoeyVid/NPMplus) by ZoeyVid, which is based on [Nginx Proxy Manager](https://github.com/NginxProxyManager/nginx-proxy-manager) by jc21.
