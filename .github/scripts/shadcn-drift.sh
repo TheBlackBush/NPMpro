@@ -122,7 +122,7 @@ if [ -s "$dir/rows" ]; then
     echo "|---|---|"
     cat "$dir/rows"
     echo
-    echo "\`pnpm exec shadcn add <name> --diff\` in \`frontend/\` shows the difference. For a file with our edits,"
+    echo "\`pnpm exec shadcn add <name> --diff <file>\` in \`frontend/\` shows the difference. For a file with our edits,"
     echo "\`sh ../.github/scripts/shadcn-drift.sh --take <file>\` and \`git diff ../.github/shadcn-baseline\` show what the"
     echo "registry changed: port that and keep the \`NPMpro:\` edits."
 elif [ "$failed" -eq 0 ]; then
