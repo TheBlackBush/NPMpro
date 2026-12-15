@@ -1,4 +1,4 @@
-// NPMpro: the initial state is read synchronously so a phone has no first frame in the desktop variant
+// NPMpro: the initial state is read synchronously so a phone has no first frame in the desktop variant, and it is always a boolean
 import * as React from "react";
 
 const MOBILE_BREAKPOINT = 768;
@@ -16,5 +16,5 @@ export function useIsMobile() {
 		return () => mql.removeEventListener("change", onChange);
 	}, []);
 
-	return !!isMobile;
+	return isMobile;
 }
