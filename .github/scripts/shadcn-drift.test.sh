@@ -13,11 +13,12 @@ cat > "$dir/bin/pnpm" << 'CLI'
 #!/usr/bin/env sh
 name="$4"
 mode="$5"
-[ "$name" = "${BROKEN:-}" ] && { echo "Something went wrong."; exit 1; }
+case " ${BROKEN:-} " in *" $name "*) echo "Something went wrong."; exit 1 ;; esac
+[ -n "${TOUCH:-}" ] && echo change >> "$TOUCH"
 own="src/components/ui/$name.jsx"
 [ "$name" = use-mobile ] && own=src/hooks/use-mobile.js
 files="$own"
-[ "$name" = sidebar ] && files="$own src/hooks/use-mobile.js"
+[ "$name" = sidebar ] && [ -z "${DROP:-}" ] && files="$own src/hooks/use-mobile.js"
 [ -n "${6:-}" ] && files="$6"
 echo "┌ shadcn add $name (dry run)"
 for file in $files; do
@@ -25,7 +26,11 @@ for file in $files; do
     verdict=overwrite
     cmp -s "$file" "$copy" && verdict=skip
     if [ "$mode" = --view ]; then
-        echo "├ $file ($verdict) $(($(grep -c '' "$copy") + 1)) lines"
+        count=$(($(grep -c '' "$copy") + 1))
+        [ "$name" = "${SHORT:-}" ] && count=$((count - 1))
+        announce="$count lines"
+        [ "$name" = "${NOCOUNT:-}" ] && announce=
+        echo "├ $file ($verdict) $announce"
         echo "│ ┌────"
         if [ "$name" = "${CUT:-}" ]; then head -n 1 "$copy"; else cat "$copy"; echo; fi | sed 's/^/│ │ /'
         echo "│ └────"
@@ -63,6 +68,7 @@ fresh() {
 fail() {
     echo "FAIL: $1:"
     cat "$dir/out"
+    cat "$dir/err" 2> /dev/null
     failed=1
 }
 # check <what> <exit status> <text the report must have> [text it must not have]; the changes are committed first, as
@@ -70,10 +76,31 @@ fail() {
 check() {
     git add .. && git -c user.name=test -c user.email=test@example.com commit -q --allow-empty -m change
     status=0
+    : > "$dir/err"
     sh ../.github/scripts/shadcn-drift.sh > "$dir/out" 2>&1 || status=$?
     if [ "$status" -ne "$2" ]; then fail "$1: exit status $status"; return; fi
     grep -F -q -- "$3" "$dir/out" || fail "$1: the report lacks \"$3\""
     if [ -n "${4:-}" ] && grep -F -q -- "$4" "$dir/out"; then fail "$1: the report has \"$4\""; fi
+}
+# err <what> <exit status> <text stderr must have>: stdout and stderr are kept apart
+err() {
+    git add .. && git -c user.name=test -c user.email=test@example.com commit -q --allow-empty -m change
+    status=0
+    sh ../.github/scripts/shadcn-drift.sh > "$dir/out" 2> "$dir/err" || status=$?
+    if [ "$status" -ne "$2" ]; then fail "$1: exit status $status"; return; fi
+    grep -F -q -- "$3" "$dir/err" || fail "$1: stderr lacks \"$3\""
+}
+# take <what> <exit status> <text stderr must have> [file ...]: --take leaves the baseline untouched when it fails
+take() {
+    what="$1"
+    want="$2"
+    text="$3"
+    shift 3
+    status=0
+    sh ../.github/scripts/shadcn-drift.sh --take "$@" > "$dir/out" 2> "$dir/err" || status=$?
+    [ "$status" -eq "$want" ] || fail "$what: exit status $status"
+    grep -F -q -- "$text" "$dir/err" || fail "$what: stderr lacks \"$text\""
+    [ -z "$(git status --porcelain ../.github)" ] || fail "$what: the baseline changed"
 }
 
 fresh
@@ -123,6 +150,64 @@ BROKEN=badge
 export BROKEN
 check "a part the CLI cannot compare" 0 "- badge" "Every file matches"
 unset BROKEN
+
+fresh
+DROP=1
+export DROP
+check "a file outside ui that no run lists" 0 "- use-mobile" "Every file matches"
+unset DROP
+
+fresh
+BROKEN="sheet"
+export BROKEN
+check "a component already in the errors" 0 "- sheet" "Every file matches"
+[ "$(grep -c '^- sheet$' "$dir/out")" -eq 1 ] || fail "a component already in the errors is listed twice"
+unset BROKEN
+
+fresh
+BROKEN="badge sheet sidebar"
+export BROKEN
+err "every component fails" 1 "No component could be compared."
+unset BROKEN
+
+fresh
+TOUCH=src/components/ui/badge.jsx
+export TOUCH
+err "the CLI changes a file under src" 1 "The shadcn CLI changed files under frontend/src:"
+unset TOUCH
+
+fresh
+echo three >> "$REGISTRY/sheet.jsx"
+SHORT=sheet
+export SHORT
+take "a copy with more lines than announced" 1 \
+    "did not print the registry's version of src/components/ui/sheet.jsx" src/components/ui/sheet.jsx
+unset SHORT
+
+fresh
+echo three >> "$REGISTRY/sheet.jsx"
+NOCOUNT=sheet
+export NOCOUNT
+take "an answer without a line count" 1 \
+    "did not print the registry's version of src/components/ui/sheet.jsx" src/components/ui/sheet.jsx
+unset NOCOUNT
+
+fresh
+rm -rf ../.github/shadcn-baseline
+check "a missing baseline folder" 0 "| \`src/components/ui/sheet.jsx\` | yes, but no baseline" "Not compared"
+
+fresh
+rm ../.github/shadcn-baseline/*
+check "an empty baseline folder" 0 "| \`src/components/ui/sheet.jsx\` | yes, but no baseline" "Not compared"
+
+fresh
+take "--take without a file" 1 "Name the files:"
+
+fresh
+status=0
+sh ../.github/scripts/shadcn-drift.sh > "$dir/out" 2> "$dir/err" || status=$?
+[ "$status" -eq 0 ] || fail "a clean run: exit status $status"
+[ ! -s "$dir/err" ] || fail "a clean run wrote to stderr"
 
 [ "$failed" = 0 ] && echo "shadcn-drift: all passed"
 exit "$failed"

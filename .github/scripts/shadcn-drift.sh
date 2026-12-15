@@ -15,7 +15,8 @@ dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
 : > "$dir/files"
 : > "$dir/errors"
-total=0
+: > "$dir/seen"
+compared=0
 # the CLI prints one line per file it compared: "├ src/components/ui/button.jsx (overwrite)" when the registry has a
 # different version, "(skip)" when it matches; a component counts as compared only when its own file has such a line
 verdicts() { sed -nE 's/^├ (.*) \((overwrite|skip)\)$/\1 \2/p' "$1"; }
@@ -55,7 +56,6 @@ fi
 
 for file in src/components/ui/*.jsx; do
     name="$(basename "$file" .jsx)"
-    total=$((total + 1))
     pnpm exec shadcn add "$name" --diff > "$dir/out" 2>&1
     verdicts "$dir/out" > "$dir/verdicts"
     if ! grep -q "^$file " "$dir/verdicts"; then
@@ -63,15 +63,23 @@ for file in src/components/ui/*.jsx; do
         pnpm exec shadcn add "$name" --diff "$file" > "$dir/out" 2>&1
         verdicts "$dir/out" >> "$dir/verdicts"
     fi
+    awk '{ sub(/.*\//, "", $1); print $1 }' "$dir/verdicts" >> "$dir/seen"
     if ! grep -q "^$file " "$dir/verdicts"; then
         echo "$name" >> "$dir/errors"
         continue
     fi
+    compared=$((compared + 1))
     # a component's own run decides for its file: through another component the CLI can give another verdict for the
     # same file (field's run reports separator.jsx as changed, separator's own run as matching); files outside ui
     # (src/hooks/use-mobile.js) are only reached as a dependency
     awk -v own="$file" '$2 == "overwrite" && ($1 == own || $1 !~ /^src\/components\/ui\//) { print $1 }' \
         "$dir/verdicts" >> "$dir/files"
+done
+# a file with a baseline that no run listed was not reached (the CLI cut or changed its answer): it is not compared
+for stored in "$baseline"/*; do
+    [ -f "$stored" ] || continue
+    base="$(basename "$stored")"
+    grep -q -x -F "$base" "$dir/seen" || basename "${base%.*}" >> "$dir/errors"
 done
 sort -u "$dir/files" -o "$dir/files"
 # an edited file is only reported when its registry version is not the one we last took
@@ -94,7 +102,7 @@ echo "Components in \`frontend/src/components/ui\` compared with the shadcn regi
 echo "(\`pnpm exec shadcn add <name> --diff\`), $(date -u +%Y-%m-%d)."
 echo
 if [ "$failed" -gt 0 ]; then
-    echo "Could not compare $failed components."
+    echo "Could not compare $failed files."
 fi
 if [ -s "$dir/rows" ]; then
     [ "$failed" -gt 0 ] && echo
@@ -112,7 +120,7 @@ if [ "$failed" -gt 0 ]; then
     echo
     echo "## Not compared"
     echo
-    echo "The CLI printed no verdict or no complete text for these components' own files:"
+    echo "The CLI printed no verdict or no complete text for these files:"
     echo
     sed 's/^/- /' "$dir/errors"
 fi
@@ -124,7 +132,7 @@ if [ -n "$changed" ]; then
     echo "$changed" >&2
     exit 1
 fi
-if [ "$failed" -eq "$total" ]; then
+if [ "$compared" -eq 0 ]; then
     echo "No component could be compared." >&2
     exit 1
 fi
