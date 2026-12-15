@@ -7,8 +7,10 @@ trap 'rm -rf "$dir"' EXIT
 failed=0
 
 mkdir "$dir/bin"
-# answers `pnpm exec shadcn add <name> --diff [file]` and `--view <file>` the way the CLI does: one line per file with
-# the verdict, the text in a frame. $REGISTRY holds the registry's files; sidebar also brings the hook use-mobile
+# answers `pnpm exec shadcn add <name> --dry-run`, `--diff [file]` and `--view [file]` the way the CLI does: --dry-run
+# lists every file with its verdict, the other two print at most five files unless one is named, and the text in a
+# frame. $REGISTRY holds the registry's files; sidebar also brings the hook use-mobile, and sheet and sidebar bring the
+# files of $EXTRA first
 cat > "$dir/bin/pnpm" << 'CLI'
 #!/usr/bin/env sh
 name="$4"
@@ -18,26 +20,53 @@ case " ${BROKEN:-} " in *" $name "*) echo "Something went wrong."; exit 1 ;; esa
 own="src/components/ui/$name.jsx"
 [ "$name" = use-mobile ] && own=src/hooks/use-mobile.js
 files="$own"
-[ "$name" = sidebar ] && [ -z "${DROP:-}" ] && files="$own src/hooks/use-mobile.js"
+[ "$name" = sidebar ] && [ -z "${DROP:-}" ] && files="src/hooks/use-mobile.js $own"
+case "$name" in sheet | sidebar) files="${EXTRA:-} $files" ;; esac
 [ -n "${6:-}" ] && files="$6"
+verdict() {
+    if [ "$1" = "${UNKNOWN:-}" ]; then echo merge
+    elif [ ! -f "$1" ]; then echo create
+    elif cmp -s "$1" "$REGISTRY/$(basename "$1")"; then echo skip
+    else echo overwrite
+    fi
+}
+total="$(echo "$files" | wc -w)"
 echo "┌ shadcn add $name (dry run)"
+echo "│"
+if [ "$mode" = --dry-run ]; then
+    [ "$name" = "${MISCOUNT:-}" ] && total=$((total + 1))
+    echo "├ Files ($((total))) ~1 overwrite"
+    for file in $files; do
+        case "$(verdict "$file")" in
+            create) echo "│ + $file  create" ;;
+            overwrite) echo "│ ~ $file  overwrite" ;;
+            skip) echo "│ = $file  skip (identical)" ;;
+            *) echo "│ ? $file  merge" ;;
+        esac
+    done
+    printf '│\n├ Dependencies (1)\n│ + cn\n│\n│ Run with --diff to view changes.\n'
+    echo "└ Run without --dry-run to apply."
+    exit 0
+fi
+shown=0
 for file in $files; do
+    shown=$((shown + 1))
+    [ "$shown" -gt 5 ] && break
     copy="$REGISTRY/$(basename "$file")"
-    verdict=overwrite
-    cmp -s "$file" "$copy" && verdict=skip
     if [ "$mode" = --view ]; then
         count=$(($(grep -c '' "$copy") + 1))
         [ "$name" = "${SHORT:-}" ] && count=$((count - 1))
         announce="$count lines"
         [ "$name" = "${NOCOUNT:-}" ] && announce=
-        echo "├ $file ($verdict) $announce"
+        echo "├ $file ($(verdict "$file")) $announce"
         echo "│ ┌────"
         if [ "$name" = "${CUT:-}" ]; then head -n 1 "$copy"; else cat "$copy"; echo; fi | sed 's/^/│ │ /'
         echo "│ └────"
     else
-        echo "├ $file ($verdict)"
+        echo "├ $file ($(verdict "$file"))"
     fi
 done
+[ "$total" -gt 5 ] && echo "  Showing 5 of $((total)) files. Use $mode <path> to view a specific file."
 echo "└ Run without --dry-run to apply."
 CLI
 chmod +x "$dir/bin/pnpm"
@@ -149,6 +178,9 @@ fresh
 BROKEN=badge
 export BROKEN
 check "a part the CLI cannot compare" 0 "- badge" "Every file matches"
+grep -q '^Could not compare 1 file\.$' "$dir/out" || fail "the count of one file"
+BROKEN="badge sheet"
+check "two parts the CLI cannot compare" 0 "Could not compare 2 files." "Every file matches"
 unset BROKEN
 
 fresh
@@ -156,6 +188,58 @@ DROP=1
 export DROP
 check "a file outside ui that no run lists" 0 "- use-mobile" "Every file matches"
 unset DROP
+
+fresh
+echo one > "$REGISTRY/use-new.js"
+EXTRA=src/hooks/use-new.js
+export EXTRA
+check "a new file outside ui" 0 \
+    "| \`src/hooks/use-new.js\` | none, we do not have it: \`sheet\` brings it |" "Every file matches"
+[ "$(grep -c use-new "$dir/out")" -eq 1 ] || fail "a new file that two components bring has two rows"
+
+fresh
+echo one > "$REGISTRY/new.jsx"
+EXTRA=src/components/ui/new.jsx
+check "a new file in ui" 0 \
+    "| \`src/components/ui/new.jsx\` | none, we do not have it: \`sheet\` brings it |" "Every file matches"
+
+# use-mobile.js is the sixth file of sidebar, and its registry version moved
+sixth() {
+    fresh
+    EXTRA=
+    for part in a b c d e; do
+        echo one > "$REGISTRY/$part.jsx"
+        cp "$REGISTRY/$part.jsx" src/components/ui/
+        EXTRA="$EXTRA src/components/ui/$part.jsx"
+    done
+    echo three >> "$REGISTRY/use-mobile.js"
+}
+sixth
+check "a sixth file with a baseline" 0 \
+    "| \`src/hooks/use-mobile.js\` | yes: port the upstream change by hand |" "Not compared"
+sixth
+rm ../.github/shadcn-baseline/use-mobile.js
+check "a sixth file without a baseline" 0 "| \`src/hooks/use-mobile.js\` | yes, but no baseline" "Every file matches"
+sixth
+rm ../.github/shadcn-baseline/use-mobile.js
+echo local > src/hooks/use-mobile.js
+check "a sixth file without a mark or baseline" 0 "| \`src/hooks/use-mobile.js\` | none: \`add --overwrite\` |" \
+    "Every file matches"
+
+fresh
+echo one > "$REGISTRY/use-new.js"
+echo two > src/hooks/use-new.js
+EXTRA=src/hooks/use-new.js
+UNKNOWN=src/hooks/use-new.js
+export UNKNOWN
+check "a verdict the script does not know" 0 "- sidebar" "Every file matches"
+unset UNKNOWN EXTRA
+
+fresh
+MISCOUNT=sidebar
+export MISCOUNT
+check "a file count that does not fit the list" 0 "- sidebar" "Every file matches"
+unset MISCOUNT
 
 fresh
 BROKEN="sheet"
