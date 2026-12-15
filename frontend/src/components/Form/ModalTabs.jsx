@@ -163,7 +163,7 @@ function ModalTabs({ tabs, markers = NO_ENTRIES, disabled = NO_ENTRIES, children
 					// shadcn sets the row to h-8 for horizontal tabs (a group variant that outranks a plain h-auto); the
 					// tabs are h-9, so the scrolling row clipped their active underline
 					className={cn(
-						"h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b p-0 group-data-[orientation=horizontal]/tabs:h-auto",
+						"h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b p-0 group-data-horizontal/tabs:h-auto",
 						// a fade (a mask) at the edge that has more tabs behind it
 						more.end && !more.start && "mask-r-from-85%",
 						more.start && !more.end && "mask-l-from-85%",
