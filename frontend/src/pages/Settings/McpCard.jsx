@@ -20,7 +20,7 @@ function ConnectLine({ endpoint }) {
 			hint={<T id="settings.api-access.mcp.connect.hint" />}
 			control={
 				<Tabs defaultValue="claude-code" className="min-w-0 gap-2" data-mcp-clients="">
-					<TabsList className="w-full group-data-[orientation=horizontal]/tabs:h-auto @lg:w-fit">
+					<TabsList className="w-full group-data-horizontal/tabs:h-auto @lg:w-fit">
 						<TabsTrigger
 							value="claude-code"
 							className="h-auto min-h-7 whitespace-normal @lg:flex-none @lg:px-3 @lg:whitespace-nowrap"

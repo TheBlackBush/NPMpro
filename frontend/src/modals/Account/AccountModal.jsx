@@ -268,7 +268,7 @@ const AccountModal = EasyModal.create(({ part: requested, userId = "me", visible
 												disabled={frame.locked && entry.id !== part}
 												data-account-tab={entry.id}
 												{...(dirty ? { "data-dirty": "" } : {})}
-												className="h-9 w-full flex-none justify-start rounded-md px-2.5 data-[state=active]:bg-background"
+												className="h-9 w-full flex-none justify-start rounded-md px-2.5 data-active:bg-background"
 											>
 												<Icon aria-hidden="true" />
 												<span className="min-w-0 truncate">

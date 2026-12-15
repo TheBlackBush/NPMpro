@@ -12,6 +12,8 @@ function Tabs({
     <TabsPrimitive.Root
       data-slot="tabs"
       data-orientation={orientation}
+      // NPMpro: forward orientation to Radix (the generated wrapper drops it), for the arrow keys of vertical tabs
+      orientation={orientation}
       className={cn(
         "group/tabs flex gap-2 data-horizontal:flex-col",
         className
