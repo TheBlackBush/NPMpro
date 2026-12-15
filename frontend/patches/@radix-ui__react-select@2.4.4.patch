@@ -1,8 +1,8 @@
 diff --git a/dist/index.js b/dist/index.js
-index cbf979150635ccf619d7e74f7681d92b7564eb8b..f6c82ee971ddef206a153e88ddd1d3575b03cd14 100644
+index 5a8fb68c8c1fc049eabb615938bcf20c2ae9f2e8..e59e6e491314d93baf870c1ca47f6f832cffea7b 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -832,15 +832,7 @@ var SelectViewport = /* @__PURE__ */ React.forwardRef(
+@@ -835,15 +835,7 @@ var SelectViewport = /* @__PURE__ */ React.forwardRef(
      const composedRefs = (0, import_react_compose_refs.useComposedRefs)(forwardedRef, contentContext.onViewportChange);
      const prevScrollTopRef = React.useRef(0);
      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
@@ -20,10 +20,10 @@ index cbf979150635ccf619d7e74f7681d92b7564eb8b..f6c82ee971ddef206a153e88ddd1d357
          import_react_primitive.Primitive.div,
          {
 diff --git a/dist/index.mjs b/dist/index.mjs
-index c36cf353eb4fd8b223a19d1ad340341add6ab453..6a0b1bf3873771d963752b23863a0339767c4b7c 100644
+index 99ae66646d3e9b2686cc959b40c44d8c37d0212d..3af341b652db120fd0d0fd23ee826879e45631fb 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -762,15 +762,7 @@ var SelectViewport = /* @__PURE__ */ React.forwardRef(
+@@ -765,15 +765,7 @@ var SelectViewport = /* @__PURE__ */ React.forwardRef(
      const composedRefs = useComposedRefs(forwardedRef, contentContext.onViewportChange);
      const prevScrollTopRef = React.useRef(0);
      return /* @__PURE__ */ jsxs(Fragment2, { children: [

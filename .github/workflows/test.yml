@@ -200,6 +200,10 @@ jobs:
         run: sh .github/scripts/changelog.test.sh
       - name: Set Up Node
         uses: ./.github/actions/setup
+      - name: Patched Dependencies
+        run: |
+          sh .github/scripts/patched-dependencies.test.sh
+          node .github/scripts/patched-dependencies.js
       - name: Wiki
         run: |
           sh .github/scripts/wiki-check.test.sh
