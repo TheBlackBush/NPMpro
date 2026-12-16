@@ -1,4 +1,5 @@
 import { overridesAcmeChallenge } from "../lib/acme-challenge.js";
+import { isReachable } from "../lib/allowed-proxy-hosts.js";
 import { CHANGED_AT_PROVIDER, canDelete, deleteAtProvider, FAMILIES } from "../lib/ddns/provider-delete.js";
 import { providerFetch } from "../lib/ddns/provider-fetch.js";
 import { updaterFor } from "../lib/ddns/providers/index.js";
@@ -472,7 +473,7 @@ const createHostDnsRecords = ({
 	const hostOf = async (access, hostType, hostId) => {
 		access.can(`${hostSection(hostType)}:manage`);
 		const host = await HOST_MODELS[hostType].query().findById(hostId);
-		if (!host || (ownOnly(access) && host.owner_user_id !== userIdOf(access))) {
+		if (!host || !isReachable(access, hostType, host)) {
 			throw new errs.ItemNotFoundError(hostId);
 		}
 		return host;
@@ -971,7 +972,7 @@ const createHostDnsRecords = ({
 			let host = null;
 			if (hostId !== undefined && hostId !== null) {
 				host = await HOST_MODELS[hostType].query().findById(hostId);
-				if (!host || (ownOnly(access) && host.owner_user_id !== userIdOf(access))) {
+				if (!host || !isReachable(access, hostType, host)) {
 					throw new errs.ItemNotFoundError(hostId);
 				}
 			}

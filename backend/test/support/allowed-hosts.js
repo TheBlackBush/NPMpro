@@ -582,6 +582,63 @@ const allowedHostTests = (ctx) => {
 		assert.notEqual(exported.status, 200, exported.text.slice(0, 200));
 	});
 
+	it("DNS check, host DNS plan and the name suggestions follow the list", async () => {
+		const user = await ctx.api.limited(LEVELS);
+		const [one, two] = [await host(), await host()];
+		await allow(user, [one.id]);
+		const body = (id) => ({ hosts: [{ type: "proxy", id }] });
+		assert.equal((await user.post("/nginx/dns-check/hosts", body(one.id))).status, 200);
+		assert.equal((await user.post("/nginx/dns-check/hosts", body(two.id))).status, 404);
+		// a record of the user names the host it belongs to only when the user reaches that host
+		const now = "2026-12-16 10:00:00";
+		const times = { created_on: now, modified_on: now };
+		await ctx.api.db("npmpro_dns_credential").insert({
+			...times,
+			owner_user_id: user.user.id,
+			name: `allowed ${counter}`,
+			provider: "cloudflare",
+			values: "x",
+		});
+		const credentialId = await idOfRow("npmpro_dns_credential", { owner_user_id: user.user.id });
+		await ctx.api.db("npmpro_ddns_record").insert(
+			[one, two].map((row) => ({
+				...times,
+				owner_user_id: user.user.id,
+				dns_credential_id: credentialId,
+				provider: "cloudflare",
+				name: row.domain_names[0],
+				zone: "example.com",
+				host_type: "proxy_host",
+				host_id: row.id,
+				origin: "created",
+			})),
+		);
+		const records = ok(await user.get("/nginx/ddns-records"));
+		assert.deepEqual(records.map((record) => record.host_label).filter(Boolean), one.domain_names);
+		await ctx.api.db("npmpro_ddns_record").where({ dns_credential_id: credentialId }).del();
+		await ctx.api
+			.db("npmpro_dns_domain")
+			.insert({ ...times, dns_credential_id: credentialId, name: "example.com", source: "typed" });
+		const suggested = ok(await user.get("/nginx/ddns/suggestions")).map((entry) => entry.name);
+		assert.deepEqual(suggested, one.domain_names);
+		// a name that is not the host's: 400 for a host the user reaches, 404 for any other
+		const reach = (row) =>
+			user.post("/nginx/dns-check/reach", { host_type: "proxy_host", host_id: row.id, name: "no.example.com" });
+		assert.equal((await reach(one)).status, 400);
+		assert.equal((await reach(two)).status, 404);
+		const plan = (row) =>
+			user.post("/nginx/dns-check/plan", { host_type: "proxy_host", host_id: row.id, names: row.domain_names });
+		assert.equal((await plan(one)).status, 200);
+		assert.equal((await plan(two)).status, 404);
+		const names = JSON.stringify(ok(await user.get("/nginx/dns-domains/suggestions")));
+		assert.equal(names.includes(one.domain_names[0]), true);
+		assert.equal(names.includes(two.domain_names[0]), false);
+		// the kept results of a check go with the host
+		assert.deepEqual(ids(ok(await user.get("/nginx/dns-check/hosts"))), [one.id]);
+		await allow(user, []);
+		assert.deepEqual(ok(await user.get("/nginx/dns-check/hosts")), []);
+	});
+
 	it("drops unknown ids and duplicates, keeps the list without meta, empties it with All Items or Hidden", async () => {
 		const user = await ctx.api.limited(LEVELS);
 		const one = await host();

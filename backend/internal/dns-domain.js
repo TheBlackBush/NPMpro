@@ -1,3 +1,4 @@
+import { whereReachable } from "../lib/allowed-proxy-hosts.js";
 import { ownerLock } from "../lib/dns-domain-lock.js";
 import { nameSearch, normalizeDomainName } from "../lib/dns-domain-name.js";
 import errs from "../lib/error.js";
@@ -198,7 +199,7 @@ const internalDnsDomain = {
 		for (const { table, source, permission } of NAME_SOURCES) {
 			if (!mayView(access, permission)) continue;
 			const query = knex(table).select("domain_names");
-			if (ownOnly(access)) query.where("owner_user_id", access.token.getUserId(1));
+			whereReachable(query, access, table);
 			for (const row of await query) {
 				for (const name of namesOfRow(row.domain_names)) {
 					const normalized = suggestedName(name);
