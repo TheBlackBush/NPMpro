@@ -204,6 +204,8 @@ jobs:
         run: |
           sh .github/scripts/patched-dependencies.test.sh
           node .github/scripts/patched-dependencies.js
+      - name: CrowdSec Explain Check
+        run: node --test .github/scripts/crowdsec-explain-check.test.js
       - name: Wiki
         run: |
           sh .github/scripts/wiki-check.test.sh
