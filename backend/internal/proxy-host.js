@@ -1,3 +1,4 @@
+import { dropFromLists } from "../lib/allowed-proxy-hosts.js";
 import errs from "../lib/error.js";
 import { missingUpstreams, PROVIDER_NAMES, upstreamConflicts } from "../lib/forward-auth.js";
 import { locationKey } from "../lib/host-config-guard.js";
@@ -167,6 +168,7 @@ const internalProxyHost = createHostService({
 				await locationModel.query(trx).where("proxy_host_id", row.id).delete();
 				await deleteServers(trx, "proxy_host", row.id);
 				await proxyHostModel.query(trx).deleteById(row.id);
+				await dropFromLists(trx, row.id);
 			}),
 		removeOptions: (row) => ({ also: () => internalProxyHostAccessList.delete(row) }),
 		allowGraph: PROXY_HOST_GRAPH,

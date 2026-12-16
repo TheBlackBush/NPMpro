@@ -1,3 +1,4 @@
+import { whereReachable } from "../lib/allowed-proxy-hosts.js";
 import { hostCheckCache } from "../lib/dns-check/host-cache.js";
 import errs from "../lib/error.js";
 import { castJsonIfNeed } from "../lib/helpers.js";
@@ -225,9 +226,7 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			const query = model.query().where("id", data.id).allowGraph(flow.allowGraph).first();
 			if (flow.baseGraph) query.withGraphFetched(flow.baseGraph);
 
-			if (access.visibility !== "all") {
-				query.andWhere("owner_user_id", access.token.getUserId(1));
-			}
+			whereReachable(query, access, hostType);
 
 			if (data.expand) query.withGraphFetched(`[${data.expand.join(", ")}]`);
 
@@ -341,9 +340,7 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			if (flow.baseGraph) query.withGraphFetched(flow.baseGraph);
 			flow.applyListOrder(query);
 
-			if (access.visibility !== "all") {
-				query.andWhere("owner_user_id", access.token.getUserId(1));
-			}
+			whereReachable(query, access, hostType);
 
 			if (typeof searchQuery === "string" && searchQuery.length > 0) {
 				flow.applySearch(query, searchQuery);
@@ -377,8 +374,8 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			return withDnsStates(row, states);
 		},
 
-		getCount: (...args) => internalHost.hostCounts(model).getCount(...args),
-		getErrorCount: (...args) => internalHost.hostCounts(model).getErrorCount(...args),
+		getCount: (access) => internalHost.hostCounts(model).getCount(access),
+		getErrorCount: (access) => internalHost.hostCounts(model).getErrorCount(access),
 	};
 
 	return service;

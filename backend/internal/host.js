@@ -1,4 +1,5 @@
 import { domainToASCII } from "node:url";
+import { whereReachable } from "../lib/allowed-proxy-hosts.js";
 import errs from "../lib/error.js";
 import { locationAuthRequest } from "../lib/forward-auth.js";
 import deadHostModel from "../models/dead_host.js";
@@ -149,17 +150,12 @@ const internalHost = {
 	 * @returns {{getCount: Function, getErrorCount: Function}}
 	 */
 	hostCounts: (model) => {
-		const count = (query, user_id, visibility) => {
-			if (visibility !== "all") {
-				query.andWhere("owner_user_id", user_id);
-			}
-			return query.resultSize();
-		};
+		const count = (query, access) => whereReachable(query, access, model.tableName).resultSize();
 		return {
-			getCount: (user_id, visibility) => count(model.query(), user_id, visibility),
+			getCount: (access) => count(model.query(), access),
 			// enabled hosts whose nginx config was rejected
-			getErrorCount: (user_id, visibility) =>
-				count(model.query().where("enabled", 1).andWhere("npmpro_nginx_online", 0), user_id, visibility),
+			getErrorCount: (access) =>
+				count(model.query().where("enabled", 1).andWhere("npmpro_nginx_online", 0), access),
 		};
 	},
 };
