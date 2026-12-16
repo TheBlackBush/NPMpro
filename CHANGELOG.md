@@ -165,6 +165,7 @@ below as its release notes.
 
 ### Fixed
 
+- **Start:** a container whose HTTP or HTTPS port was busy during the first nginx reload starts on its own once the port is free, and the log says that the port is in use (with the process, when it runs in the container).
 - **CrowdSec:** an API key the LAPI refuses no longer makes AppSec block every request when the failure action is deny (an AppSec 401 the LAPI does not confirm still follows the failure action); Settings and the dashboard report the refused key.
 - **Start log:** an ACME email saved in Settings, Certificates is shown as set (with its source) instead of "not set".
 - **Version check:** no error in the log while no release is published (GitHub answers 404).
