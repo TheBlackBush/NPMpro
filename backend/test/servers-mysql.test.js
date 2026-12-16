@@ -16,7 +16,7 @@ describe("new install and host queries on MySQL", { skip: engine.skip, timeout: 
 	});
 	after(() => ctx.api?.stop());
 
-	// first: they need a database without hosts
+	// first: they look at what the first start stored
 	newInstallTests(ctx);
 	hostQueryTests(ctx);
 });

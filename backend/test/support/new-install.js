@@ -2,23 +2,20 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 
 // Which start stores JSON as the log format: only the first one of a new install. Runs through the real start on
-// SQLite (api-new-install.test.js), Postgres and MySQL (servers-*.test.js, before any other test adds a host). Pass
-// the live values through ctx.
+// SQLite (api-new-install.test.js), Postgres and MySQL (servers-*.test.js). Pass the live values through ctx.
 
 const start = async () => {
 	const { prepareApp } = await import("../../startup.js");
 	await prepareApp({ background: false });
 };
-const proxy = (name) => ({ domain_names: [name], forward_scheme: "http", forward_host: "10.0.0.1", forward_port: 80 });
-const HOSTS = [
-	["/nginx/proxy-hosts", proxy("new-install.example.com")],
-	["/nginx/redirection-hosts", { domain_names: ["new-install.example.com"], forward_domain_name: "example.com" }],
-	["/nginx/dead-hosts", { domain_names: ["new-install.example.com"] }],
-	[
-		"/nginx/streams",
-		{ incoming_port: "9100", forwarding_host: "10.0.0.1", forwarding_port: "9100", tcp_forwarding: true },
-	],
-];
+// a row as read back: MySQL and Postgres return JSON columns parsed and take them as text
+const jsonAsText = (row) =>
+	Object.fromEntries(
+		Object.entries(row).map(([key, value]) => [
+			key,
+			value && typeof value === "object" && !(value instanceof Date) ? JSON.stringify(value) : value,
+		]),
+	);
 
 const newInstallTests = (ctx) => {
 	const settings = (...ids) => ctx.api.db("setting").whereIn("id", ids);
@@ -56,30 +53,29 @@ const newInstallTests = (ctx) => {
 		assert.equal(await shown(), "classic");
 	});
 
-	for (const [route, body] of HOSTS) {
-		it(`a database without default settings but with a host stays classic: ${route}`, async () => {
-			const host = await ctx.admin.post(route, body);
-			assert.equal(host.status, 201, host.text);
-			await settings("default-site", "logs").delete();
-			await start();
-			assert.equal(await stored(), null);
-			assert.equal(await shown(), "classic");
-			assert.equal((await ctx.admin.delete(`${route}/${host.body.id}`)).status, 200);
-		});
-	}
+	it("a database with a user but no default settings (an old import) stays classic", async () => {
+		await settings("default-site", "logs").delete();
+		await start();
+		assert.equal(await stored(), null);
+		assert.equal(await shown(), "classic");
+	});
 
 	it("NGINX_LOG_FORMAT on the first start: classic stores nothing, json stores json", async () => {
+		const { storeNewInstallLogFormat } = await import("../../internal/new-install.js");
+		const users = await ctx.api.db("user");
 		try {
-			process.env.NGINX_LOG_FORMAT = "classic";
+			await ctx.api.db("user").delete();
 			await settings("default-site", "logs").delete();
-			await start();
+			process.env.NGINX_LOG_FORMAT = "classic";
+			assert.equal(await storeNewInstallLogFormat(), false);
 			assert.equal(await stored(), null);
 			process.env.NGINX_LOG_FORMAT = "json";
-			await settings("default-site", "logs").delete();
-			await start();
+			assert.equal(await storeNewInstallLogFormat(), true);
 			assert.deepEqual(await stored(), { log_format: "json" });
 		} finally {
 			delete process.env.NGINX_LOG_FORMAT;
+			await ctx.api.db("user").insert(users.map(jsonAsText));
+			await start();
 		}
 	});
 };

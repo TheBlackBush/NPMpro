@@ -2,14 +2,14 @@ import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
 import { global as logger } from "../logger.js";
 import settingModel from "../models/setting.js";
-import { HOST_TYPES } from "./regenerate.js";
+import userModel from "../models/user.js";
 
 const runFile = promisify(execFileCallback);
 
 /**
  * The first start of a new install stores JSON as the log format. The default of the rule stays classic, so every
  * other database (an update, an import, a restore, a database move) keeps classic. New means: the default settings do
- * not exist yet (setup.js creates them later in the same start) and there is no host. NGINX_LOG_FORMAT=classic is the
+ * not exist yet and there is no user (setup.js creates both later in the same start). NGINX_LOG_FORMAT=classic is the
  * user's choice: a stored JSON would only be reported as hidden behind the variable.
  *
  * @returns {Promise<boolean>}  whether JSON was stored
@@ -17,9 +17,7 @@ const runFile = promisify(execFileCallback);
 const storeNewInstallLogFormat = async () => {
 	if (process.env.NGINX_LOG_FORMAT?.trim() === "classic") return false;
 	if (await settingModel.query().whereIn("id", ["default-site", "logs"]).first()) return false;
-	for (const [model] of HOST_TYPES) {
-		if (await model.query().select("id").first()) return false;
-	}
+	if (await userModel.query().select("id").first()) return false;
 	await settingModel
 		.query()
 		.insert({ id: "logs", name: "Logs", description: "Logs", value: "logs", meta: { log_format: "json" } });
