@@ -38,13 +38,12 @@ before(async () => {
 	({ default: internalNginx } = await import("../internal/nginx.js"));
 	({ portHolders, recoverFromFailedReload, removeStaleSocket } = await import("../lib/reload-recovery.js"));
 });
+afterEach(() => {
+	api.outside.control.check = null;
+});
 after(async () => {
 	await api?.stop();
 	await rm(dir, { recursive: true, force: true });
-});
-
-afterEach(() => {
-	api.outside.control.check = null;
 });
 
 it("removes a socket file nobody listens on", async () => {
