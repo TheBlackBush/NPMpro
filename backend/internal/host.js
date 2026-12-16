@@ -112,17 +112,27 @@ const internalHost = {
 	 *
 	 * @param   {Access}  access
 	 * @param   {Object}  data  loses certificate_id when it is "new"
+	 * @param   {Object}  [kept]  { certificate_id, npmpro_mtls_certificate_id } the saved host has: these may stay, also
+	 *                            when they belong to another user
 	 * @returns {Promise<boolean>}  whether a new certificate is wanted
 	 */
-	checkCertificates: async (access, data) => {
+	checkCertificates: async (access, data, kept = {}) => {
 		const createCertificate = data.certificate_id === "new";
 		if (createCertificate) {
 			delete data.certificate_id;
 		} else if (data.certificate_id > 0) {
-			await internalCertificate.get(access, { id: data.certificate_id, mtls: false });
+			await internalCertificate.get(access, {
+				id: data.certificate_id,
+				mtls: false,
+				kept: data.certificate_id === kept.certificate_id,
+			});
 		}
 		if (data.npmpro_mtls_certificate_id > 0) {
-			await internalCertificate.get(access, { id: data.npmpro_mtls_certificate_id, mtls: true });
+			await internalCertificate.get(access, {
+				id: data.npmpro_mtls_certificate_id,
+				mtls: true,
+				kept: data.npmpro_mtls_certificate_id === kept.npmpro_mtls_certificate_id,
+			});
 		}
 		return createCertificate;
 	},

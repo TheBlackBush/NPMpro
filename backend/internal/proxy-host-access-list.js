@@ -219,9 +219,10 @@ const internalProxyHostAccessList = {
 	/**
 	 * @param {Access} access
 	 * @param {*} proxyHost
+	 * @param {number[]} [keptIds]  the access lists the saved host has: they may stay, also another user's
 	 * @returns
 	 */
-	validateAccessLists: async (access, proxyHost) => {
+	validateAccessLists: async (access, proxyHost, keptIds = []) => {
 		if (!proxyHost) {
 			return;
 		}
@@ -257,7 +258,9 @@ const internalProxyHostAccessList = {
 				.select("id");
 
 			if (access.visibility !== "all") {
-				query.andWhere("owner_user_id", access.token.getUserId(1));
+				query.andWhere((either) =>
+					either.where("owner_user_id", access.token.getUserId(1)).orWhereIn("id", keptIds),
+				);
 			}
 
 			if (!aclIds.isSubsetOf(new Set((await query).map((row) => row.id)))) {

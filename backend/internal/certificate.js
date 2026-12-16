@@ -373,6 +373,7 @@ const internalCertificate = {
 	 * @param  {Access}   access
 	 * @param  {Object}   data
 	 * @param  {Number}   data.id
+	 * @param  {Boolean}  [data.kept]  the saved host has this certificate already: it may belong to another user
 	 * @param  {Boolean}  [data.mtls]  a host's certificate: true for its mTLS CA, false for its server certificate
 	 * @return {Promise}
 	 */
@@ -380,7 +381,7 @@ const internalCertificate = {
 		access.can("certificates:view");
 		const query = certificateModel.query().where("id", data.id).first();
 
-		if (access.visibility !== "all") {
+		if (access.visibility !== "all" && data.kept !== true) {
 			query.andWhere("owner_user_id", access.token.getUserId(1));
 		}
 

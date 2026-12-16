@@ -87,15 +87,6 @@ const isReachable = (access, table, row) =>
 	row.owner_user_id === access.token.getUserId(1) ||
 	allowedIds(access, table).includes(row.id);
 
-/**
- * Whether the request reaches the row only through the list
- *
- * @param   {Object}  access
- * @param   {Object}  row
- * @returns {boolean}
- */
-const isOthersHost = (access, row) => access.visibility !== "all" && row.owner_user_id !== access.token.getUserId(1);
-
 /** Takes a deleted proxy host out of every list, in the transaction of the delete */
 const dropFromLists = async (trx, hostId) => {
 	const rows = await trx("user_permission").whereNotNull("meta").select("id", "meta").orderBy("id").forUpdate();
@@ -110,7 +101,6 @@ const dropFromLists = async (trx, hostId) => {
 export {
 	allowedProxyHostsOf,
 	dropFromLists,
-	isOthersHost,
 	isReachable,
 	MAX_HOSTS,
 	metaOfProxyHostIds,

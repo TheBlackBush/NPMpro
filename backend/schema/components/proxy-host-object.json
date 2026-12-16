@@ -568,7 +568,7 @@
 		},
 		"owner": {
 			"$ref": "./user-object.json",
-			"description": "The user who created the host. Only the list answer carries it, and only with `expand=owner`."
+			"description": "The user who created the host. Only the list answer carries it, and only with `expand=owner`. On a host of another user, and for a request that sees only its own items, it holds only id, name and avatar."
 		},
 		"access_lists": {
 			"type": "array",
@@ -576,7 +576,50 @@
 				"$ref": "./proxy-host-access-list-object.json"
 			},
 			"example": [],
-			"description": "The access lists applied to the host itself, in the order they were chosen. Set npmpro_access_list_ids to change them; a request never sends this field."
+			"description": "The access lists applied to the host itself, in the order they were chosen. Set npmpro_access_list_ids to change them; a request never sends this field. A list of another user holds only id and name."
+		},
+		"npmpro_kept_certificates": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"properties": {
+					"id": {
+						"$ref": "../common.json#/properties/id"
+					},
+					"provider": {
+						"type": "string",
+						"description": "The kind of the certificate",
+						"example": "letsencrypt"
+					},
+					"nice_name": {
+						"type": "string",
+						"description": "The name of the certificate",
+						"example": "example.com"
+					},
+					"domain_names": {
+						"$ref": "../common.json#/properties/domain_names"
+					},
+					"expires_on": {
+						"type": [
+							"string",
+							"null"
+						],
+						"description": "When the certificate expires",
+						"example": "2027-01-01T00:00:00.000Z"
+					},
+					"npmpro_valid_from": {
+						"type": [
+							"string",
+							"null"
+						],
+						"description": "When the certificate became valid",
+						"example": "2026-10-01T00:00:00.000Z"
+					}
+				}
+			},
+			"example": [],
+			"description": "Only in the answer for one host read by a user who sees only their own items: its certificate and client certificate CA that belong to another user (always present on an allowed host of another user). The host may keep them, no other host may use them."
 		},
 		"npmpro_dns_records": {
 			"type": "array",

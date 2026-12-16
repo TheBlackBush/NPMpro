@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import {
 	allowedProxyHostsOf,
-	isOthersHost,
 	isReachable,
 	MAX_HOSTS,
 	metaOfProxyHostIds,
@@ -71,10 +70,4 @@ it("the list opens proxy hosts only, and an unknown table name throws", () => {
 	assert.equal(isReachable(accessOf({ allowedProxyHosts: undefined }), "proxy_host", row), false);
 	assert.throws(() => isReachable(accessOf(), "proxy", row), NO_TABLE);
 	assert.throws(() => whereReachable({}, accessOf(), "proxy"), NO_TABLE);
-});
-
-it("a host reached through the list is told from an own one", () => {
-	assert.equal(isOthersHost(accessOf(), { id: 7, owner_user_id: 1 }), true);
-	assert.equal(isOthersHost(accessOf(), { id: 7, owner_user_id: 2 }), false);
-	assert.equal(isOthersHost(accessOf({ visibility: "all" }), { id: 7, owner_user_id: 1 }), false);
 });

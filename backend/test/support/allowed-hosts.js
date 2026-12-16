@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { it } from "node:test";
 import { generateApiToken } from "../../lib/api-token.js";
 import { newAdmin } from "./auth.js";
@@ -7,6 +9,8 @@ import { newAdmin } from "./auth.js";
 // SQLite (api-allowed-hosts.test.js), Postgres and MySQL (servers-*.test.js). Pass the live values through ctx.
 const PROXY = "/nginx/proxy-hosts";
 const LEVELS = { visibility: "user", proxy_hosts: "manage", access_lists: "manage", certificates: "manage" };
+const CERTIFICATE_KEYS = "domain_names,expires_on,id,nice_name,npmpro_valid_from,provider";
+const OWNERS_SECRETS = /secret-user|192\.0\.2\.77|secret-note|admin@example\.com/u;
 const LIST_IN_ANSWER = /proxy_host_ids|"meta"/u;
 let counter = 0;
 
@@ -15,6 +19,10 @@ const ok = (answer) => {
 	if (answer.status >= 300) throw new Error(`answered ${answer.status}: ${answer.text}`);
 	return answer.body;
 };
+const keysOf = (row) =>
+	Object.keys(row)
+		.sort((a, b) => a.localeCompare(b))
+		.join();
 const name = () => {
 	counter += 1;
 	return `allowed${counter}.example.com`;
@@ -27,6 +35,7 @@ const bodyOf = (overrides = {}) => ({
 	...overrides,
 });
 // the fields the window sends: everything the host has and the save schema takes
+const listIds = (item) => (item.access_lists ?? []).map((list) => list.id);
 const ids = (rows) => rows.map((row) => row.id).sort((a, b) => a - b);
 
 const allowedHostTests = (ctx) => {
@@ -37,6 +46,36 @@ const allowedHostTests = (ctx) => {
 		const row = await ctx.api.db("user_permission").where({ user_id: user.user.id }).first();
 		return typeof row.meta === "string" ? JSON.parse(row.meta) : row.meta;
 	};
+	const idOfRow = async (table, where) => (await ctx.api.db(table).where(where).first("id")).id;
+	const certificate = async (nice_name, owner_user_id = 1, provider = "other") => {
+		const now = "2026-12-16 10:00:00";
+		await ctx.api.db("certificate").insert({
+			created_on: now,
+			modified_on: now,
+			owner_user_id,
+			provider,
+			nice_name,
+			domain_names: "[]",
+			expires_on: "2030-01-01 00:00:00",
+			meta: JSON.stringify({ note: "secret-note" }),
+		});
+		const id = await idOfRow("certificate", { nice_name });
+		const file = provider === "mtls" ? `mtls/npm-${id}.pem` : `custom/npm-${id}/fullchain.pem`;
+		for (const one of provider === "mtls" ? [file] : [file, `custom/npm-${id}/privkey.pem`]) {
+			const full = path.join(ctx.api.root, "data/tls", one);
+			await mkdir(path.dirname(full), { recursive: true });
+			await writeFile(full, "test");
+		}
+		return id;
+	};
+	const accessList = async (session, listName) =>
+		ok(
+			await session.post("/nginx/access-lists", {
+				name: listName,
+				items: [{ username: "secret-user", password: "x" }],
+				clients: [{ address: "192.0.2.77", directive: "allow" }],
+			}),
+		).id;
 	const token = async (userId, levels) => {
 		const made = generateApiToken();
 		await ctx.api.db("npmpro_api_token").insert({
@@ -142,6 +181,254 @@ const allowedHostTests = (ctx) => {
 		assert.equal((await user.get(`/nginx/dead-hosts/${dead.id}`)).status, 404);
 		assert.deepEqual((await user.get("/nginx/dead-hosts")).body, []);
 		assert.equal(ok(await user.get("/reports/hosts")).dead, 0);
+	});
+
+	it("saves with the owner's certificate, CA and access lists, and refuses any other foreign id", async () => {
+		const user = await ctx.api.limited(LEVELS);
+		const cert = await certificate(`cert ${name()}`);
+		const ca = await certificate(`ca ${name()}`, 1, "mtls");
+		const otherCert = await certificate(`other ${name()}`);
+		const list = await accessList(ctx.admin, "owner list");
+		const locationList = await accessList(ctx.admin, "owner location list");
+		const otherList = await accessList(ctx.admin, "owner other list");
+		const location = {
+			path: "/a",
+			forward_scheme: "http",
+			forward_host: "10.0.0.2",
+			forward_port: 81,
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [locationList],
+		};
+		const one = await host({
+			certificate_id: cert,
+			npmpro_mtls_certificate_id: ca,
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [list],
+			locations: [location],
+		});
+		const save = (overrides) =>
+			user.put(`${PROXY}/${one.id}`, {
+				certificate_id: cert,
+				npmpro_mtls_certificate_id: ca,
+				npmpro_access_list_type: "custom",
+				npmpro_access_list_ids: [list],
+				locations: [location],
+				...overrides,
+			});
+		// not on the list: the same 404 as today, whatever the body holds
+		assert.equal((await save({})).status, 404);
+		await allow(user, [one.id]);
+		const saved = ok(await save({}));
+		assert.equal(saved.certificate_id, cert);
+		assert.equal(saved.npmpro_mtls_certificate_id, ca);
+		assert.deepEqual(listIds(saved), [list]);
+		assert.deepEqual(listIds(saved.locations[0]), [locationList]);
+		const missing = await save({ certificate_id: 999_999 });
+		const foreign = await save({ certificate_id: otherCert });
+		assert.equal(foreign.status, missing.status);
+		assert.equal(foreign.status, 404);
+		assert.equal(
+			foreign.body.error.message.replace(otherCert, "#"),
+			missing.body.error.message.replace("999999", "#"),
+		);
+		// a CA is not a kept server certificate and the other way round
+		assert.equal((await save({ certificate_id: ca })).status, 404);
+		assert.equal((await save({ npmpro_mtls_certificate_id: cert })).status, 404);
+		const missingList = await save({ npmpro_access_list_ids: [list, 999_999] });
+		const foreignList = await save({ npmpro_access_list_ids: [list, otherList] });
+		assert.equal(foreignList.status, 400);
+		assert.equal(foreignList.body.error.message, missingList.body.error.message);
+		// moved between the host and its location: the same host, so it may stay
+		ok(
+			await save({
+				npmpro_access_list_ids: [locationList],
+				locations: [{ ...location, npmpro_access_list_ids: [list] }],
+			}),
+		);
+		// the ids do not work on an own host of the user
+		const own = ok(await user.post(PROXY, bodyOf()));
+		assert.equal((await user.put(`${PROXY}/${own.id}`, { certificate_id: cert })).status, 404);
+		assert.equal((await user.post(PROXY, bodyOf({ certificate_id: cert }))).status, 404);
+		// the user's own certificate and list stay possible
+		const mine = await certificate(`mine ${name()}`, user.user.id);
+		assert.equal(ok(await save({ certificate_id: mine })).certificate_id, mine);
+	});
+
+	it("shows of the owner only the named fields, in every answer", async () => {
+		const user = await ctx.api.limited(LEVELS);
+		const cert = await certificate(`shown ${name()}`);
+		const ca = await certificate(`shown ca ${name()}`, 1, "mtls");
+		const list = await accessList(ctx.admin, "shown list");
+		const mine = await accessList(user, "my list");
+		const location = {
+			path: "/b",
+			forward_scheme: "http",
+			forward_host: "10.0.0.2",
+			forward_port: 81,
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [list, mine],
+		};
+		const one = await host({
+			certificate_id: cert,
+			npmpro_mtls_certificate_id: ca,
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [list],
+			locations: [location],
+		});
+		await allow(user, [one.id]);
+		const check = (row, what) => {
+			assert.equal(keysOf(row.access_lists[0]), "id,name", what);
+			const [foreign, own] = row.locations[0].access_lists;
+			assert.equal(keysOf(foreign), "id,name", what);
+			assert.equal(own.owner_user_id, user.user.id, what);
+			// an answer without the relation has no keys to check
+			assert.equal(keysOf(row.owner ?? { avatar: 1, id: 1, name: 1 }), "avatar,id,name", what);
+			assert.equal(row.certificate ? keysOf(row.certificate) : CERTIFICATE_KEYS, CERTIFICATE_KEYS, what);
+			assert.equal(OWNERS_SECRETS.test(JSON.stringify(row)), false, what);
+		};
+		const bearer = await token(user.user.id, { proxy_hosts: "manage", access_lists: "view", certificates: "view" });
+		for (const [who, client] of Object.entries({ user, bearer })) {
+			const [row] = ok(await client.get(`${PROXY}?expand=owner,access_lists,certificate,dns_records`));
+			check(row, `${who} list`);
+			assert.ok(row.owner && row.certificate, who);
+			const got = ok(await client.get(`${PROXY}/${one.id}`));
+			check(got, `${who} get`);
+			assert.deepEqual(
+				got.npmpro_kept_certificates.map((item) => [item.id, keysOf(item)]),
+				[
+					[cert, CERTIFICATE_KEYS],
+					[ca, CERTIFICATE_KEYS],
+				],
+			);
+			check(
+				ok(await client.put(`${PROXY}/${one.id}`, { npmpro_description: who, locations: [location] })),
+				`${who} update`,
+			);
+			check(ok(await client.post(`${PROXY}/${one.id}/disable`)), `${who} disable`);
+			check(ok(await client.post(`${PROXY}/${one.id}/enable`)), `${who} enable`);
+			check(ok(await client.post(`${PROXY}/${one.id}/retry`)), `${who} retry`);
+		}
+		// the administrator and the owner see the whole rows, without the extra field
+		const whole = ok(await ctx.admin.get(`${PROXY}/${one.id}`));
+		assert.equal("npmpro_kept_certificates" in whole, false);
+		assert.equal(whole.access_lists[0].owner_user_id, 1);
+		// nothing of the owner joins the user's own lists
+		assert.deepEqual(ids(ok(await user.get("/nginx/access-lists"))), [mine]);
+		assert.deepEqual(ok(await user.get("/nginx/certificates")), []);
+		check(ok(await user.delete(`${PROXY}/${one.id}`)), "delete");
+	});
+
+	it("everything else of the owner stays closed", async () => {
+		const user = await ctx.api.limited(LEVELS);
+		const cert = await certificate("closed certificate");
+		const list = await accessList(ctx.admin, "closed list");
+		const lists = { npmpro_access_list_type: "custom", npmpro_access_list_ids: [list] };
+		const one = await host({ certificate_id: cert, ...lists });
+		await allow(user, [one.id]);
+		for (const url of ["/nginx/certificates", "/nginx/access-lists", "/nginx/dns-credentials"]) {
+			assert.deepEqual(ok(await user.get(url)), [], url);
+		}
+		assert.equal((await user.get(`/nginx/certificates/${cert}`)).status, 404);
+		assert.equal((await user.get(`/nginx/access-lists/${list}`)).status, 404);
+		assert.equal((await user.delete(`/nginx/certificates/${cert}`)).status, 404);
+		for (const url of [
+			"/audit-log",
+			"/monitoring/traffic",
+			"/monitoring/summary",
+			"/monitoring/logs/sources",
+			`/settings/landing-pages/preview/proxy-host/${one.id}/upstream_error`,
+		]) {
+			assert.equal((await user.get(url)).status, 403, url);
+		}
+	});
+
+	it("an owner with Created Items Only keeps the objects an allowed user put on the host, and sees their names only", async () => {
+		const owner = await ctx.api.limited(LEVELS);
+		const guest = await ctx.api.limited(LEVELS);
+		const one = ok(await owner.post(PROXY, bodyOf()));
+		const second = ok(await owner.post(PROXY, bodyOf()));
+		await allow(guest, [one.id]);
+		const cert = await certificate(`guest cert ${name()}`, guest.user.id);
+		const ca = await certificate(`guest ca ${name()}`, guest.user.id, "mtls");
+		const spare = await certificate(`guest spare ${name()}`, guest.user.id);
+		const list = await accessList(guest, "guest list");
+		const locationList = await accessList(guest, "guest location list");
+		const spareList = await accessList(guest, "guest spare list");
+		const location = {
+			path: "/g",
+			forward_scheme: "http",
+			forward_host: "10.0.0.2",
+			forward_port: 81,
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [locationList],
+		};
+		const body = {
+			certificate_id: cert,
+			npmpro_mtls_certificate_id: ca,
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [list],
+			locations: [location],
+		};
+		// an own host without objects of others: the answer holds no extra field
+		assert.equal("npmpro_kept_certificates" in ok(await owner.get(`${PROXY}/${second.id}`)), false);
+		ok(await guest.put(`${PROXY}/${one.id}`, body));
+		const check = (item, what) => {
+			assert.equal(keysOf(item.access_lists[0]), "id,name", what);
+			assert.equal(keysOf(item.locations[0].access_lists[0]), "id,name", what);
+			assert.equal(item.certificate ? keysOf(item.certificate) : CERTIFICATE_KEYS, CERTIFICATE_KEYS, what);
+			assert.equal(OWNERS_SECRETS.test(JSON.stringify(item)), false, what);
+		};
+		const [row] = ok(await owner.get(`${PROXY}?expand=owner,access_lists,certificate`)).filter(
+			(item) => item.id === one.id,
+		);
+		check(row, "list");
+		// the owner object of an own host is not cut
+		assert.equal(row.owner.id, owner.user.id);
+		assert.ok("email" in row.owner);
+		const got = ok(await owner.get(`${PROXY}/${one.id}`));
+		check(got, "get");
+		assert.deepEqual(
+			got.npmpro_kept_certificates.map((item) => [item.id, keysOf(item)]),
+			[
+				[cert, CERTIFICATE_KEYS],
+				[ca, CERTIFICATE_KEYS],
+			],
+		);
+		// the same body with a new description: everything stays
+		const saved = ok(await owner.put(`${PROXY}/${one.id}`, { ...body, npmpro_description: "by the owner" }));
+		check(saved, "update");
+		assert.equal(saved.certificate_id, cert);
+		assert.equal(saved.npmpro_mtls_certificate_id, ca);
+		assert.deepEqual(listIds(saved), [list]);
+		assert.deepEqual(listIds(saved.locations[0]), [locationList]);
+		check(ok(await owner.post(`${PROXY}/${one.id}/disable`)), "disable");
+		check(ok(await owner.post(`${PROXY}/${one.id}/enable`)), "enable");
+		check(ok(await owner.post(`${PROXY}/${one.id}/retry`)), "retry");
+		// another id of the guest that is not on the host is refused like a missing one
+		const missing = await owner.put(`${PROXY}/${one.id}`, { ...body, certificate_id: 999_999 });
+		const foreign = await owner.put(`${PROXY}/${one.id}`, { ...body, certificate_id: spare });
+		assert.equal(foreign.status, 404);
+		assert.equal(foreign.status, missing.status);
+		assert.equal(foreign.body.error.message.replace(spare, "#"), missing.body.error.message.replace("999999", "#"));
+		const missingList = await owner.put(`${PROXY}/${one.id}`, {
+			...body,
+			npmpro_access_list_ids: [list, 999_999],
+		});
+		const foreignList = await owner.put(`${PROXY}/${one.id}`, {
+			...body,
+			npmpro_access_list_ids: [list, spareList],
+		});
+		assert.equal(foreignList.status, 400);
+		assert.equal(foreignList.body.error.message, missingList.body.error.message);
+		// the same ids are refused on another host of the owner
+		assert.equal((await owner.put(`${PROXY}/${second.id}`, { certificate_id: cert })).status, 404);
+		assert.equal((await owner.put(`${PROXY}/${second.id}`, { npmpro_mtls_certificate_id: ca })).status, 404);
+		const onSecond = await owner.put(`${PROXY}/${second.id}`, {
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [list],
+		});
+		assert.equal(onSecond.status, 400);
+		assert.equal("npmpro_kept_certificates" in ok(await owner.get(`${PROXY}/${second.id}`)), false);
 	});
 
 	it("a token reaches the allowed hosts, never above its own level or with it hidden", async () => {

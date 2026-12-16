@@ -465,3 +465,42 @@ it("list_hosts shows the rate limit of a host as a summary, and null without one
 	assert.equal(await summary("stream", limitedStream.id), "20 connections");
 	assert.equal(await summary("stream", dryStream.id), "20 connections (dry run)");
 });
+
+it("a user's token reaches the allowed proxy hosts, and sees the owner's objects by name only", async () => {
+	const owner = await adminToken();
+	const list = await run(owner, "create_access_list", {
+		name: "owner list",
+		clients: [{ address: "192.0.2.77", directive: "allow" }],
+	});
+	const theirs = (name) =>
+		run(owner, "create_proxy_host", {
+			domain_names: [name],
+			forward_host: "10.0.0.1",
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [list.id],
+		});
+	const [shared, other] = [await theirs("shared.example.com"), await theirs("not-shared.example.com")];
+	const user = await api.limited({
+		visibility: "user",
+		proxy_hosts: "manage",
+		access_lists: "view",
+		certificates: "view",
+	});
+	const meta = { proxy_host_ids: [shared.id] };
+	assert.equal((await admin.put(`/users/${user.user.id}/permissions`, { meta })).status, 200);
+	const token = await makeToken({ ...levels("hidden"), visibility: "user", proxy_hosts: "manage" }, user.user.id);
+	const seen = (await run(token, "list_hosts", { type: "proxy" })).items.map((item) => item.id);
+	assert.deepEqual(seen, [shared.id]);
+	assert.equal((await run(token, "get_host", { type: "proxy", id: shared.id })).id, shared.id);
+	const saved = await run(token, "update_proxy_host", { id: shared.id, data: { npmpro_description: "by mcp" } });
+	assert.equal(saved.npmpro_description, "by mcp");
+	assert.equal(saved.owner_user_id, adminId);
+	for (const answer of [saved, await run(token, "get_host", { type: "proxy", id: shared.id })]) {
+		assert.deepEqual(answer.access_lists, [{ id: list.id, name: "owner list" }]);
+		assert.equal(JSON.stringify(answer).includes("admin@example.com"), false);
+	}
+	const refused = await call(token, "get_host", { type: "proxy", id: other.id });
+	assert.equal(refused.result.isError, true);
+	const hidden = await makeToken({ ...levels("hidden"), streams: "view" }, user.user.id);
+	assert.equal((await names(hidden)).includes("update_proxy_host"), false);
+});
