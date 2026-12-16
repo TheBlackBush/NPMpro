@@ -12,13 +12,15 @@ import {
 	normalizedCalls,
 } from "./support/certbot.js";
 
-// Certificates whose DNS provider left the list (CloudXNS, Google Domains, the old DreamHost)
+// Certificates whose DNS provider left the list (CloudXNS, Google Domains, the old DreamHost) or got another plugin
+// under the same key (Oracle Cloud)
 
 const CERTS = "/nginx/certificates";
 const ACME = "https://acme.example.test/directory";
 const CLOUDXNS = /^The DNS provider CloudXNS was removed because the service is closed\./u;
 const GOOGLE = /^The DNS provider Google Domains was removed because the service is closed\./u;
 const DREAMHOST = /^The old DNS provider DreamHost was removed because DreamHost closed the API it used\./u;
+const INI = "/run/npmpro/certbot.ini";
 
 let api;
 let admin;
@@ -144,4 +146,43 @@ it("the start logs one line per certificate of a removed provider, installs the 
 	const pips = await normalizedCalls(api, "pip");
 	assert.equal(pips.length, 1);
 	assert.ok(pips[0].endsWith(" certbot-dns-cloudflare==5.11.0"));
+});
+
+it("renews an Oracle certificate of the old plugin with the new one, by certbot's own arguments", async () => {
+	const id = await oldCertificate("oci", "dns-oci", { npmpro_propagation_seconds: 90 });
+	const switched = `--authenticator dns-oraclecloud --dns-oraclecloud-credentials /tmp/certbot-credentials/credentials-${id} --dns-oraclecloud-propagation-seconds 90`;
+	await api.outside.clearCalls();
+	assert.equal((await admin.post(`${CERTS}/${id}/renew`, {})).status, 200);
+	const renew = `certbot --config ${INI} renew --cert-name npm-${id} --new-key --force-renewal`;
+	assert.equal((await normalizedCalls(api))[0], `${renew} ${switched}`);
+
+	// the timer: a run of its own before the common one
+	await api.outside.clearCalls();
+	await run();
+	assert.deepEqual(await normalizedCalls(api), [
+		`certbot --config ${INI} renew --quiet --cert-name npm-${id} ${switched}`,
+		`certbot --config ${INI} renew --quiet`,
+	]);
+
+	// certbot wrote the new plugin into the conf: an ordinary renewal from then on
+	await writeFile(conf(id), `[renewalparams]\nserver = ${ACME}\nauthenticator = dns-oraclecloud\n`);
+	await api.outside.clearCalls();
+	assert.equal((await admin.post(`${CERTS}/${id}/renew`, {})).status, 200);
+	assert.equal((await normalizedCalls(api))[0], renew);
+	await api.outside.clearCalls();
+	await run();
+	assert.deepEqual(await normalizedCalls(api), [`certbot --config ${INI} renew --quiet`]);
+});
+
+it("a failed switch reports its own text, without a credential value, and the common run still happens", async () => {
+	const id = await oldCertificate("oci", "dns-oci");
+	await due(id);
+	await api.outside.clearCalls();
+	await api.outside.hookCommand(
+		"certbot",
+		"#!/bin/sh\ncase \"$*\" in *dns-oraclecloud*) echo 'OCI said no to OLD-KEY' >&2; exit 1 ;; esac\necho 'the dns-oci plugin is missing' >&2\nexit 1\n",
+	);
+	await run();
+	assert.equal(failure(id), "OCI said no to ***");
+	assert.equal((await normalizedCalls(api)).at(-1), `certbot --config ${INI} renew --quiet`);
 });

@@ -1,3 +1,5 @@
+import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
+
 // DNS providers that left certbot/dns-plugins.json while certificates, DNS credentials, renewal confs and backups may
 // still name them. Their rows and files stay as they are; what fails says why and what to do instead.
 
@@ -42,4 +44,23 @@ const formerAuthenticators = () => [
 	...Object.keys(REPLACED_AUTHENTICATORS),
 ];
 
-export { formerAuthenticators, missingProviderMessage, removedProviderMessage };
+/**
+ * The plugin that renews a certificate whose renewal conf still names the provider's older plugin
+ *
+ * @param   {string}  providerKey
+ * @param   {string}  [authenticator]  of the renewal conf
+ * @returns {?Object}  the provider's entry of dns-plugins.json, null when the conf needs no switch
+ */
+const replacementPlugin = (providerKey, authenticator) =>
+	Object.hasOwn(REPLACED_AUTHENTICATORS, authenticator ?? "") &&
+	REPLACED_AUTHENTICATORS[authenticator] === providerKey
+		? dnsPlugins[providerKey]
+		: null;
+
+export {
+	formerAuthenticators,
+	missingProviderMessage,
+	REPLACED_AUTHENTICATORS,
+	removedProviderMessage,
+	replacementPlugin,
+};
