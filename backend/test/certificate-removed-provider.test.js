@@ -186,3 +186,40 @@ it("a failed switch reports its own text, without a credential value, and the co
 	assert.equal(failure(id), "OCI said no to ***");
 	assert.equal((await normalizedCalls(api)).at(-1), `certbot --config ${INI} renew --quiet`);
 });
+
+it("a stale removed provider key on a certificate of the HTTP challenge changes no failure text", async () => {
+	const id = await oldCertificate("cloudxns", "webroot", { npmpro_dns_challenge: 0 });
+	await due(id);
+	await api.outside.hookCommand("certbot", "#!/bin/sh\necho 'Some http failure' >&2\nexit 1\n");
+	await run();
+	assert.equal(failure(id), "Some http failure");
+});
+
+it("the start logs one line, not two, for a removed provider's certificate without a credential", async () => {
+	const id = await oldCertificate("cloudxns", "dns-cloudxns", { npmpro_dns_credential_id: null });
+	const lines = [];
+	const { warn, error } = setupLogger;
+	setupLogger.warn = (text) => lines.push(text);
+	setupLogger.error = (text) => lines.push(text);
+	try {
+		await (await import("../setup.js")).default();
+	} finally {
+		setupLogger.warn = warn;
+		setupLogger.error = error;
+	}
+	const about = lines.filter((line) => line.startsWith(`Cert #${id}: `));
+	assert.equal(about.length, 1, about.join(" | "));
+	assert.match(about[0].slice(`Cert #${id}: `.length), CLOUDXNS);
+});
+
+it("an Oracle certificate that is not due gets a switch run that cannot force a renewal; an HTTP one gets none", async () => {
+	const id = await oldCertificate("oci", "dns-oci");
+	await oldCertificate("oci", "dns-oci", { npmpro_dns_challenge: 0 });
+	await api.outside.clearCalls();
+	await run();
+	const calls = await normalizedCalls(api);
+	assert.equal(calls.length, 2, calls.join(" | "));
+	assert.ok(calls[0].includes(`--cert-name npm-${id} `) && calls[0].includes("dns-oraclecloud"));
+	assert.equal(calls[0].includes("--force-renewal") || calls[0].includes("--new-key"), false);
+	assert.equal(calls[1], `certbot --config ${INI} renew --quiet`);
+});

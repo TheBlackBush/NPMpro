@@ -265,6 +265,7 @@ const removeLineage = async (id) => {
  * Empty for every other certificate.
  */
 const switchedPluginArgs = (certificate, params) => {
+	if (!certificate.npmpro_dns_challenge) return [];
 	const plugin = replacementPlugin(certificate.npmpro_dns_provider, params.get("authenticator"));
 	return plugin ? dnsPluginArgs(certificate, plugin) : [];
 };

@@ -134,7 +134,7 @@ const reportRenewalRun = ({ rows, due, refreshed, error, errors = new Map() }) =
 						source: {
 							...current,
 							error:
-								removedProviderMessage(row.npmpro_dns_provider) ??
+								(row.npmpro_dns_challenge ? removedProviderMessage(row.npmpro_dns_provider) : null) ??
 								own.get(row.id) ??
 								text ??
 								"The certificate expired and the renewal did not renew it",

@@ -89,14 +89,14 @@ const setupCertbotPlugins = async () => {
 		if (certificate.npmpro_dns_challenge) {
 			if (dnsPlugins[certificate.npmpro_dns_provider]?.package_name === undefined) {
 				logger.warn(`Cert #${certificate.id}: ${missingProviderMessage(certificate.npmpro_dns_provider)}`);
-			} else if (!plugins.includes(certificate.npmpro_dns_provider)) {
-				plugins.push(certificate.npmpro_dns_provider);
-			}
-
-			try {
-				await internalDnsCredential.writeCertificateFile(certificate);
-			} catch (err) {
-				logger.error(`Cert #${certificate.id}: ${err.message}`);
+			} else {
+				if (!plugins.includes(certificate.npmpro_dns_provider)) plugins.push(certificate.npmpro_dns_provider);
+				// a removed provider gets no file: nothing renews with it, and its one log line is the one above
+				try {
+					await internalDnsCredential.writeCertificateFile(certificate);
+				} catch (err) {
+					logger.error(`Cert #${certificate.id}: ${err.message}`);
+				}
 			}
 		}
 	}
