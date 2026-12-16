@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { it } from "node:test";
-import { compare, readExplain } from "./crowdsec-explain-check.js";
+import { compare, readExplain, unreadable } from "./crowdsec-explain-check.js";
 
 const TLS = "2026/11/30 17:01:21 [info] 30#30: *29 handshake rejected while SSL handshaking, client: 203.0.113.9, server: 0.0.0.0:443";
 const JSON_LINE = '{"time_local":"30/Nov/2026:16:44:18 +0000","status":"404"}';
@@ -59,8 +63,29 @@ it("names a wrong field, an unread line and a line without an answer", () => {
 		`tls.log: sub_type is "rejected", expected "closed": ${TLS}`,
 	]);
 	assert.deepEqual(compare([sample(UNREAD, {})], outputs), [`tls.log: no parser reads this line: ${UNREAD}`]);
-	assert.deepEqual(compare([sample("missing", {}), sample(TLS, {}, "error.log")], outputs), [
-		"tls.log: cscli explain printed nothing for: missing",
-		`error.log: cscli explain printed nothing for: ${TLS}`,
-	]);
+	assert.deepEqual(compare([sample("missing", {})], outputs), ["tls.log: cscli explain printed nothing for: missing"]);
+});
+
+it("names an output without any line block as a problem of the tool, not of the parser", () => {
+	const samples = [{ file: "tls.log", line: TLS, want: {} }, { file: "error.log", line: TLS, want: {} }];
+	// a failed cscli (login error, wrong type) and a changed output format
+	const outputs = { "tls.log": "level=fatal msg=\"unable to authenticate\"\n", "error.log": "Parsers: nothing\n" };
+	assert.deepEqual(unreadable(outputs), ["tls.log", "error.log"]);
+	assert.deepEqual(compare(samples, outputs), []);
+	assert.deepEqual(unreadable({ "tls.log": TEXT, "error.log": "" }), ["error.log"]);
+});
+
+it("fails when one of the four log files has no sample", () => {
+	const folder = mkdtempSync(path.join(tmpdir(), "explain-check-"));
+	try {
+		const samples = ["access.log", "stream.log", "error.log"].map((file) => ({ file, line: TLS, want: {} }));
+		writeFileSync(path.join(folder, "samples.json"), JSON.stringify(samples));
+		const run = spawnSync(process.execPath, [new URL("./crowdsec-explain-check.js", import.meta.url).pathname, folder], {
+			encoding: "utf8",
+		});
+		assert.notEqual(run.status, 0);
+		assert.match(run.stderr, /no sample of tls\.log/);
+	} finally {
+		rmSync(folder, { recursive: true });
+	}
 });

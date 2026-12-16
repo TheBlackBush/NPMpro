@@ -13,12 +13,22 @@ download_failed() {
 	exit 1
 }
 
-# $1 names the step, the rest is the command
+# $1 names the step, the rest is the command; a collection the hub does not have is not a download problem
 retry() {
 	step="$1"
 	shift
 	for attempt in 1 2 3; do
-		"$@" && return 0
+		if out="$("$@" 2>&1)"; then
+			echo "$out"
+			return 0
+		fi
+		echo "$out"
+		case "$step:$out" in
+		"cscli collections install:"*"not found"* | "cscli collections install:"*"can't find"*)
+			echo "::error title=CrowdSec collection missing::the hub has no TheBlackBush/npmpro collection (not published or renamed)"
+			exit 1
+			;;
+		esac
 		echo "$step failed (attempt $attempt of 3)"
 		[ "$attempt" -lt 3 ] && sleep "$wait"
 	done
@@ -47,8 +57,11 @@ parse() {
 	docker cp "$folder" "$name:/samples"
 	for file in "$folder"/*.log; do
 		log="$(basename "$file")"
-		# a failure leaves the output without the lines, which the check reports
-		docker exec "$name" cscli explain -v --type npmpro --file "/samples/$log" > "$folder/$log.explain.txt" || cat "$folder/$log.explain.txt"
+		# the check names a failed cscli, not the parser
+		docker exec "$name" cscli explain -v --type npmpro --file "/samples/$log" > "$folder/$log.explain.txt" || {
+			cat "$folder/$log.explain.txt"
+			: > "$folder/$log.explain.failed"
+		}
 	done
 	node "$(dirname "$0")/crowdsec-explain-check.js" "$folder"
 }

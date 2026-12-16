@@ -239,7 +239,11 @@ async function waitForFormat(format) {
 // A request to a 404 host and a malformed one, and the stream line: what CrowdSec must read from them. The values come
 // from what was sent, not from the line; only the client address is the one nginx logged.
 async function sampleFormat(format, host, stream, streamLines) {
-	const client = (line, fields) => fieldsOf(format, line, fields)?.remote_addr;
+	const client = (line, fields) => {
+		const address = fieldsOf(format, line, fields)?.remote_addr;
+		if (!address) throw new Error(`${format}: no client address in: ${line}`);
+		return address;
+	};
 	const line = await waitForLine("access.log", requestHost(SAMPLE_HOST), (text) => text.includes("GET /log-sample HTTP/1.1"));
 	samples.push({
 		file: "access.log",
@@ -304,7 +308,12 @@ async function sampleRateLimit() {
 		});
 		console.log(`rate limit: ${line}`);
 	} finally {
-		await must("DELETE", `/nginx/dead-hosts/${host.id}`);
+		// a failed delete is reported with the failures, it must not replace the error of the try block
+		try {
+			await must("DELETE", `/nginx/dead-hosts/${host.id}`);
+		} catch (err) {
+			failures.push(`could not delete the rate limit host: ${err.message}`);
+		}
 	}
 }
 

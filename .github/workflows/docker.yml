@@ -147,13 +147,14 @@ jobs:
           CHECK_SAMPLES_DIR: ${{ runner.temp }}/log-samples
         run: node .github/scripts/log-sample-check.js https://127.0.0.1:81
       - name: Log Samples for the CrowdSec Job
-        # an artifact problem must not fail this required check; the CrowdSec job then says the samples are missing
+        # an artifact problem must not fail this required check; the CrowdSec job then fails on its own download
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: log-samples
           path: ${{ runner.temp }}/log-samples
           if-no-files-found: error
+          overwrite: true
           retention-days: 7
       - name: Live Log Streams Through nginx
         env:
@@ -188,8 +189,8 @@ jobs:
           sudo ss -ltunp
 
   crowdsec-parser:
-    # the parser published on the CrowdSec hub against the lines the smoke test's nginx wrote; not a required check: the
-    # hub or a registry can fail without a fault here
+    # the parser published on the CrowdSec hub against the lines the smoke test's nginx wrote; pull requests only (it
+    # needs the smoke test); not a required check: the hub or a registry can fail without a fault here
     name: CrowdSec Parser
     needs: smoke-test
     runs-on: ubuntu-latest

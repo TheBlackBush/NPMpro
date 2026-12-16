@@ -38,6 +38,17 @@ export function readExplain(text) {
 }
 
 /**
+ * The files whose explain output has no line block at all: cscli failed or its text format changed.
+ * @param {Object<string, string>} outputs  the explain text per log file
+ * @returns {string[]}
+ */
+export function unreadable(outputs) {
+	return Object.entries(outputs)
+		.filter(([, text]) => readExplain(text).size === 0)
+		.map(([file]) => file);
+}
+
+/**
  * The differences between the samples and the explain outputs, one text per problem.
  * @param {{file: string, line: string, want: Object<string, string>}[]} samples
  * @param {Object<string, string>} outputs  the explain text per log file
@@ -45,8 +56,10 @@ export function readExplain(text) {
  */
 export function compare(samples, outputs) {
 	const problems = [];
+	const skip = unreadable(outputs);
 	const read = Object.fromEntries(Object.entries(outputs).map(([file, text]) => [file, readExplain(text)]));
 	for (const { file, line, want } of samples) {
+		if (skip.includes(file)) continue;
 		const got = read[file]?.get(line.trimEnd());
 		if (got === undefined) {
 			problems.push(`${file}: cscli explain printed nothing for: ${line}`);
@@ -62,17 +75,27 @@ export function compare(samples, outputs) {
 	return problems;
 }
 
+// the text of a workflow command property: % and line breaks would end the annotation early
+const escape = (text) => text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+const FILES = ["access.log", "stream.log", "error.log", "tls.log"];
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
 	const folder = process.argv[2];
 	const samples = JSON.parse(readFileSync(path.join(folder, "samples.json"), "utf8"));
-	if (samples.length === 0) throw new Error("samples.json holds no line");
+	const missing = FILES.filter((file) => !samples.some((sample) => sample.file === file));
+	if (missing.length > 0) throw new Error(`samples.json has no sample of ${missing.join(", ")}`);
 	const outputs = {};
-	for (const file of new Set(samples.map((sample) => sample.file))) {
+	for (const file of FILES) {
 		const output = path.join(folder, `${file}.explain.txt`);
 		outputs[file] = existsSync(output) ? readFileSync(output, "utf8") : "";
 	}
+	const broken = unreadable(outputs);
+	for (const file of broken) {
+		const failed = existsSync(path.join(folder, `${file}.explain.failed`)) ? " (cscli exited with an error)" : "";
+		console.log(`::error title=CrowdSec explain output not understood::${file}: no line block in the output of cscli explain${failed}, check the CrowdSec image version`);
+	}
 	const problems = compare(samples, outputs);
-	for (const problem of problems) console.log(`::error title=CrowdSec parser does not read our logs::${problem}`);
-	if (problems.length > 0) process.exit(1);
+	for (const problem of problems) console.log(`::error title=CrowdSec parser does not read our logs::${escape(problem)}`);
+	if (broken.length + problems.length > 0) process.exit(1);
 	console.log(`the published parser reads all ${samples.length} log lines`);
 }
