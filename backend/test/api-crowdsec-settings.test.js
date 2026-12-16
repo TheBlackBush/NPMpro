@@ -506,7 +506,8 @@ const WORKING = () => ({ enabled: true, api_url: lapiUrl, api_key: KEY, force: t
 // CrowdSec off and Write log files off with the includes on their off lines, whatever the earlier tests left
 const logsOff = async () => {
 	await admin.put("/settings/crowdsec", { enabled: false });
-	await admin.put("/settings/runtime/logs", { write_log_files: true });
+	// a new install stores json; the include lines below are the classic ones
+	await admin.put("/settings/runtime/logs", { write_log_files: true, log_format: "classic" });
 	await admin.put("/settings/runtime/logs", { write_log_files: false });
 };
 

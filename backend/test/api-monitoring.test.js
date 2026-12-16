@@ -88,6 +88,8 @@ before(async () => {
 	});
 	assert.equal(host.status, 201, host.text);
 	hostId = host.body.id;
+	// a new install stores json; the include lines below are the classic ones
+	await admin.put("/settings/runtime/logs", { log_format: "classic" });
 });
 after(() => api?.stop());
 

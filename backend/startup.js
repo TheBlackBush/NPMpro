@@ -25,6 +25,7 @@ import {
 	traffic,
 } from "./internal/monitoring-services.js";
 import { setMonitoringHooks } from "./internal/monitoring-setting.js";
+import { restartGoaccess, storeNewInstallLogFormat } from "./internal/new-install.js";
 import internalNginx from "./internal/nginx.js";
 import { initNotify } from "./internal/notify.js";
 import { proxyHostsUsingDefault, renderRuntimeHosts } from "./internal/runtime-hosts.js";
@@ -119,10 +120,13 @@ const prepareApp = async ({ background = true, logDrift = background } = {}) => 
 	});
 	setRuntimeApply(runtimeApplier.applyGroup);
 	setRuntimeApplyAll(runtimeApplier.applyAll);
+	// before the runtime settings are read, so the first start of a new install already applies it
+	const newInstall = await storeNewInstallLogFormat();
 	// a failed startup apply keeps the files from start.sh, the backend still starts
 	try {
 		await loadRuntimeConfig();
 		await runtimeApplier.applyAll();
+		if (newInstall) await restartGoaccess();
 	} catch (err) {
 		logger.error(`Could not apply the runtime settings at startup: ${err.message}`);
 	}
