@@ -135,3 +135,17 @@ it("suggestionStep moves from one applied credential to another when the names c
 	const out = suggestionStep({ preselect: B, providerId: "ovh", credentialId: 7, applied: A });
 	assert.deepEqual(out, { set: B, clear: false, applied: B });
 });
+
+it("suggests no credential of a provider that is no longer offered, but still checks a hand pick of one", () => {
+	const input = { names: ["a.example.com"], zones: ZONES, userId: 1 };
+	const offered = [{ id: "cloudflare", deprecated: false }];
+	assert.deepEqual(challengeSuggestion({ ...input, providers: offered }).preselect, {
+		provider: "cloudflare",
+		credentialId: 1,
+	});
+	for (const providers of [[], [{ id: "cloudflare", deprecated: true }]]) {
+		assert.deepEqual(challengeSuggestion({ ...input, providers }), { preselect: null, note: null });
+		const picked = challengeSuggestion({ ...input, providers, handPicked: true, credentialId: 1 });
+		assert.deepEqual(picked, { preselect: null, note: null });
+	}
+});

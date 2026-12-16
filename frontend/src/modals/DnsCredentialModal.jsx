@@ -1,5 +1,5 @@
 import { Activity } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useController, useFormContext, useWatch } from "react-hook-form";
 import {
 	ApiErrorContent,
@@ -37,6 +37,7 @@ import { credentialFieldValues, dnsCredentialValidate } from "src/modules/Certif
 import { testAvailability, testStateOf } from "src/modules/DnsCheck";
 import { defaultGroup, keepFetched, toPayload, valuesBody, valuesSignature } from "src/modules/DnsCredentialForms";
 import { dnsDomainNamesRule, takenNames } from "src/modules/DnsDomainForms";
+import { isOffered, providerOptions, withStoredProvider } from "src/modules/DnsProviders";
 import EasyModal from "src/modules/easyModal";
 import { windowTitleId } from "src/modules/HostForms";
 import { CERTIFICATES, MANAGE } from "src/modules/Permissions";
@@ -235,7 +236,8 @@ const DnsCredentialModal = EasyModal.create(
 		// a user who may only view the section gets a View window
 		const readOnly = !useCanManage(CERTIFICATES);
 		const { data, isPending, error } = useDnsCredential(id);
-		const { data: providers, isPending: providersPending } = useDnsProviders();
+		const { data: listed, isPending: providersPending } = useDnsProviders();
+		const providers = useMemo(() => withStoredProvider(listed, data?.provider), [listed, data?.provider]);
 		const { mutateAsync: setDnsCredential } = useSetDnsCredential();
 		const { data: me } = useUser("me");
 		// fresh on every open: the duplicate marks must not name a domain that went with a deleted credential
@@ -245,13 +247,12 @@ const DnsCredentialModal = EasyModal.create(
 		const fetchedRef = useRef(new Set());
 
 		const isNew = id === "new";
-		// deprecated providers are not offered for new credentials, only kept for the one that already uses them
-		const options = providers
-			?.filter((p) => !p.deprecated || p.id === data?.provider)
-			.map((p) => ({ value: p.id, label: p.name }));
+		// deprecated and removed providers are not offered for new credentials, only kept for the one that uses them
+		const options = providerOptions(providers, data?.provider);
 
 		const initialValuesFor = (credential) => {
-			const providerId = credential.provider || presetProvider || "";
+			const preset = presetProvider && isOffered(providers, presetProvider) ? presetProvider : "";
+			const providerId = credential.provider || preset;
 			const provider = providers?.find((p) => p.id === providerId);
 			return {
 				name: credential.name ?? "",

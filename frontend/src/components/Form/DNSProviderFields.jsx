@@ -7,6 +7,7 @@ import { useDnsCredentials, useDnsProviders, useDomainSuggestions, useUser } fro
 import { intl, T } from "src/locale";
 import { MAX_PROPAGATION_SECONDS } from "src/modules/CertificateForms";
 import { challengeSuggestion, suggestionStep } from "src/modules/DnsChallengeSuggestion";
+import { providerOptions, withStoredProvider } from "src/modules/DnsProviders";
 import { NoticeAlert } from "../NoticeAlert";
 import { DnsChallengeNote } from "./DnsChallengeNote";
 import { DnsCredentialSelect } from "./DnsCredentialSelect";
@@ -25,13 +26,8 @@ function ProviderSelect({ providerId, className, onUserChange }) {
 	const recheckCredential = useRecheckDependent("npmproDnsCredentialId");
 	const error = fieldState.error?.message ?? null;
 	const { data: dnsProviders, isPending } = useDnsProviders();
-	// deprecated providers are not offered for new certificates, only kept when already selected
-	const options = dnsProviders
-		?.filter((p) => !p.deprecated || p.id === providerId)
-		.map((p) => ({
-			value: p.id,
-			label: p.name,
-		}));
+	// deprecated and removed providers are not offered for new certificates, only kept when already selected
+	const options = providerOptions(withStoredProvider(dnsProviders, providerId), providerId);
 	return (
 		<FormField
 			id="dnsProvider"
@@ -57,7 +53,7 @@ function ProviderSelect({ providerId, className, onUserChange }) {
 						setValue("npmproDnsCredentialId", null, { shouldDirty: true });
 						recheckCredential();
 					}}
-					options={options ?? []}
+					options={options}
 				/>
 			)}
 		</FormField>
@@ -113,6 +109,7 @@ export function DNSProviderFields({ className }) {
 	const { data: user } = useUser("me");
 	const { data: credentials } = useDnsCredentials();
 	const { data: suggested } = useDomainSuggestions();
+	const { data: providers } = useDnsProviders();
 	// the user chose the provider or the credential, or the form holds a saved credential: a suggestion never
 	// replaces it
 	const [handPicked, setHandPicked] = useState(() => Boolean(credentialId));
@@ -121,6 +118,7 @@ export function DNSProviderFields({ className }) {
 	const { preselect, note } = challengeSuggestion({
 		names: domainNames,
 		zones: suggested?.zones,
+		providers,
 		credentials,
 		userId: user?.id,
 		credentialId,

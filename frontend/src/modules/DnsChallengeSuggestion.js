@@ -1,4 +1,5 @@
 import { bareName, matchNames, uncoveredBy } from "./DnsDomainMatch.js";
+import { isOffered } from "./DnsProviders.js";
 
 // What the DNS challenge box suggests for the names of its window (D3): the credential whose domains cover every
 // name is preselected with a note saying why, until the user picks a provider or credential by hand; a hand pick that
@@ -8,27 +9,37 @@ import { bareName, matchNames, uncoveredBy } from "./DnsDomainMatch.js";
  * @param   {Object}    input
  * @param   {string[]}  input.names         the window's domain names
  * @param   {Object[]}  [input.zones]       suggestion zones (camelCase rows)
+ * @param   {Object[]}  [input.providers]   the provider list: only a credential of an offered provider is suggested
+ *                                          (without it every credential is)
  * @param   {Object[]}  [input.credentials] the DNS credentials the user sees ({ id, name })
  * @param   {number}    [input.userId]      the signed-in user
  * @param   {number|null} [input.credentialId]  the credential field's value
  * @param   {boolean}   [input.handPicked]  the user chose the provider or the credential
  * @returns {{ preselect: Object|null, note: Object|null }}
  */
-export function challengeSuggestion({ names, zones, credentials, userId, credentialId = null, handPicked = false }) {
+export function challengeSuggestion({
+	names,
+	zones,
+	providers,
+	credentials,
+	userId,
+	credentialId = null,
+	handPicked = false,
+}) {
 	const list = (names ?? []).filter((name) => bareName(name) !== "");
 	const none = { preselect: null, note: null };
 	if (list.length === 0) return none;
-	const matchZones = (zones ?? []).map((zone) => ({
+	const toMatch = (zone) => ({
 		name: zone.name,
 		credentialId: zone.dnsCredentialId,
 		ownerUserId: zone.ownerUserId,
-	}));
+	});
 	const zoneOf = (id) => (zones ?? []).find((zone) => zone.dnsCredentialId === id);
 	const nameOf = (id) =>
 		credentials?.find((credential) => credential.id === id)?.name ?? zoneOf(id)?.credentialName ?? `#${id}`;
 
 	if (handPicked && credentialId) {
-		const missing = uncoveredBy(list, credentialId, matchZones);
+		const missing = uncoveredBy(list, credentialId, (zones ?? []).map(toMatch));
 		return {
 			preselect: null,
 			note:
@@ -39,7 +50,8 @@ export function challengeSuggestion({ names, zones, credentials, userId, credent
 	}
 	// a provider picked by hand without a credential: nothing is suggested
 	if (handPicked) return none;
-	const match = matchNames(list, matchZones, userId);
+	const offered = (zones ?? []).filter((zone) => !providers || isOffered(providers, zone.provider));
+	const match = matchNames(list, offered.map(toMatch), userId);
 	switch (match.kind) {
 		case "one":
 			return {
