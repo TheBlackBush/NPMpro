@@ -19,6 +19,7 @@ import { quoteLocation, serverNames } from "../lib/nginx-quote.js";
 import { fetchOcsp, staplingFileReady } from "../lib/ocsp-fetch.js";
 import { rooted } from "../lib/paths.js";
 import { RATE_LIMIT_TYPES, renderRateLimit, renderStreamRateLimit } from "../lib/rate-limit.js";
+import { recoverFromFailedReload } from "../lib/reload-recovery.js";
 import { beautifierOn, effectiveEnv } from "../lib/runtime-config.js";
 import { upstreamBlock } from "../lib/upstream-servers.js";
 import utils from "../lib/utils.js";
@@ -30,6 +31,24 @@ import internalProxyHostAccessList from "./proxy-host-access-list.js";
 import { runtimeExclusive } from "./runtime-queue.js";
 
 const controlApi = new Client("http://localhost", { connect: { socketPath: rooted("/run/nginx-control.sock") } });
+
+const requestReload = async (env) => {
+	const res = await fetch("http://localhost/1/control/config", { method: "PATCH", dispatcher: controlApi });
+	const logs = (await res.json()).logs.join("").trim();
+	if (!res.ok) {
+		await recoverFromFailedReload(env).catch((err) => logger.warn(`Reload recovery failed: ${err.message}`));
+		throw new errs.CommandError(logs || `nginx reload failed with status ${res.status}, see container logs`);
+	}
+	return logs;
+};
+
+let lastReload = Promise.resolve();
+/** One reload at a time, its recovery included: the recovery must not meet the socket of the next reload */
+const reloadInTurn = (env) => {
+	const reload = lastReload.then(() => requestReload(env));
+	lastReload = reload.catch(() => {});
+	return reload;
+};
 
 /**
  * "host/path" in forward_host becomes forward_host and forward_path. A socket or an absolute path stays as it is.
@@ -302,12 +321,7 @@ const internalNginx = {
 		if (env.ACME_OCSP_STAPLING === "true") await internalNginx.fetchOcsp("acme");
 		if (env.CUSTOM_OCSP_STAPLING === "true") await internalNginx.fetchOcsp("custom");
 
-		const res = await fetch("http://localhost/1/control/config", { method: "PATCH", dispatcher: controlApi });
-		const logs = (await res.json()).logs.join("").trim();
-		if (!res.ok) {
-			throw new errs.CommandError(logs || `nginx reload failed with status ${res.status}, see container logs`);
-		}
-		return logs;
+		return reloadInTurn(env);
 	},
 
 	/**

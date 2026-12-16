@@ -172,7 +172,10 @@ jobs:
         run: .github/scripts/puid-low-ports.sh npmpro:test npmpro-puid
       - name: Container Logs
         if: ${{ failure() }}
-        run: docker logs npmpro
+        # the ports too: a process of the runner on 80, 81 or 443 stops nginx (host network)
+        run: |
+          docker logs npmpro || true
+          sudo ss -ltunp
 
   browser-cache:
     # a pull request reads only its own caches and its base branch's: this job writes the smoke test's browser cache in
