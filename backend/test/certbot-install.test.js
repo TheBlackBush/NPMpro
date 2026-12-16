@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
 import { after, before, beforeEach, it } from "node:test";
 import { startApi } from "./support/api.js";
 
@@ -8,6 +9,8 @@ import { startApi } from "./support/api.js";
 let api;
 let certbot;
 const PIP = "pip install --no-cache-dir --constraint /usr/local/share/npmpro/certbot-constraints.txt";
+const NOT_REMOVED = /^The certbot plugin of the DNS provider Hetzner stops certbot and could not be removed: /u;
+const NOT_CHECKED = /^certbot could not be checked after the install of the plugin of the DNS provider Cloudflare/u;
 const BROKEN = "The 'certbot_dns_x.dns_x' plugin errored while loading: No module named 'zope'.";
 
 before(async () => {
@@ -25,7 +28,7 @@ const fakeInstalls = async ({ broken, removable = true }) => {
 	);
 	await api.outside.hookCommand(
 		"python3",
-		`#!/bin/sh\n${removable ? `sed -i "/^$4==/d" "${installed}"` : "exit 1"}\n`,
+		`#!/bin/sh\n${removable ? `sed -i "/^$3==/d" "${installed}"` : "exit 1"}\n`,
 	);
 	await api.outside.hookCommand(
 		"certbot",
@@ -43,13 +46,18 @@ beforeEach(async () => {
 it("checks once after an install that certbot starts", async () => {
 	await fakeInstalls({ broken: "none" });
 	await certbot.installPlugin("cloudflare");
-	assert.deepEqual(await calls(), [`${PIP} certbot-dns-cloudflare==5.11.0`, "certbot --version"]);
+	assert.deepEqual(await calls(), [
+		"certbot --version",
+		`${PIP} certbot-dns-cloudflare==5.11.0`,
+		"certbot --version",
+	]);
 });
 
 it("runs the two steps in order and stops when the first one fails", async () => {
 	await fakeInstalls({ broken: "none" });
 	await certbot.installPlugin("corenetworks");
 	assert.deepEqual(await calls(), [
+		"certbot --version",
 		`${PIP} corenetworks==0.2.1 zope.interface==8.7`,
 		`${PIP} --no-deps certbot-dns-corenetworks==0.2.1`,
 		"certbot --version",
@@ -57,7 +65,7 @@ it("runs the two steps in order and stops when the first one fails", async () =>
 	await api.outside.clearCalls();
 	await api.outside.hookCommand("pip", "#!/bin/sh\necho 'ERROR: no network' >&2\nexit 1\n");
 	await assert.rejects(certbot.installPlugin("corenetworks"), { message: "ERROR: no network" });
-	assert.deepEqual(await calls(), [`${PIP} corenetworks==0.2.1 zope.interface==8.7`]);
+	assert.deepEqual(await calls(), ["certbot --version", `${PIP} corenetworks==0.2.1 zope.interface==8.7`]);
 });
 
 it("removes a plugin that stops certbot, names its provider and installs the next ones", async () => {
@@ -70,17 +78,74 @@ it("removes a plugin that stops certbot, names its provider and installs the nex
 		return true;
 	});
 	const lines = await calls();
-	assert.equal(lines.filter((line) => line === "certbot --version").length, 4);
+	assert.equal(lines.filter((line) => line === "certbot --version").length, 7);
 	assert.equal(lines.filter((line) => line.startsWith("python3 ")).length, 1);
 	assert.equal(lines.at(-2), `${PIP} certbot-dns-gandi==1.6.2`);
 	assert.equal(await certbot.runCertbot(["--version"]), "");
 });
 
-it("says so when certbot does not start without the plugin either", async () => {
+it("says so when the removal itself fails, and does not claim certbot was checked without the plugin", async () => {
 	await fakeInstalls({ broken: "certbot-dns-hetzner", removable: false });
+	await assert.rejects(certbot.installPlugin("hetzner"), (error) => {
+		assert.match(error.message, NOT_REMOVED);
+		assert.ok(error.message.includes(BROKEN));
+		return true;
+	});
+});
+
+it("says so when certbot does not start without the plugin either", async () => {
+	await fakeInstalls({ broken: "certbot-dns-hetzner" });
+	await api.outside.hookCommand("python3", "#!/bin/sh\nexit 0\n");
 	await assert.rejects(certbot.installPlugin("hetzner"), {
 		message: `certbot does not start after the install of the plugin of the DNS provider Hetzner, also without it: ${BROKEN}`,
 	});
+});
+
+it("keeps a plugin when certbot did not start before the install either, and says why", async () => {
+	await fakeInstalls({ broken: "certbot-dns-stale" });
+	await api.outside.hookCommand(
+		"pip",
+		`#!/bin/sh\nfor one in "$@"; do last="$one"; done\necho "$last" >> "${api.root}/fake/installed"\n`,
+	);
+	await writeFile(`${api.root}/fake/installed`, "certbot-dns-stale==1.0\n");
+	await assert.rejects(certbot.installPlugin("cloudflare"), {
+		message: `certbot does not start before the install of the plugin of the DNS provider Cloudflare either: ${BROKEN}`,
+	});
+	assert.deepEqual(await calls(), [
+		"certbot --version",
+		`${PIP} certbot-dns-cloudflare==5.11.0`,
+		"certbot --version",
+	]);
+});
+
+it("keeps a plugin when the check fails without any text", async () => {
+	await fakeInstalls({ broken: "none" });
+	await api.outside.hookCommand(
+		"certbot",
+		`#!/bin/sh\nif grep -q cloudflare "${api.root}/fake/installed"; then exit 1; fi\n`,
+	);
+	await assert.rejects(certbot.installPlugin("cloudflare"), (error) => {
+		assert.match(error.message, NOT_CHECKED);
+		return true;
+	});
+	assert.equal(
+		(await calls()).some((line) => line.startsWith("python3 ")),
+		false,
+	);
+});
+
+it("fails on the second pip step, and runs no check", async () => {
+	await fakeInstalls({ broken: "none" });
+	await api.outside.hookCommand(
+		"pip",
+		`#!/bin/sh\ncase "$*" in *--no-deps*) echo 'ERROR: second step' >&2; exit 1 ;; esac\n`,
+	);
+	await assert.rejects(certbot.installPlugin("corenetworks"), { message: "ERROR: second step" });
+	assert.deepEqual(await calls(), [
+		"certbot --version",
+		`${PIP} corenetworks==0.2.1 zope.interface==8.7`,
+		`${PIP} --no-deps certbot-dns-corenetworks==0.2.1`,
+	]);
 });
 
 it("installs one plugin at a time, so a check sees only its own plugin", async () => {
