@@ -43,9 +43,9 @@ Good to know before you choose one of them:
 
 - **Constellix, Core Networks and DNSPod:** their plugins declare an older certbot than NPMpro has, so NPMpro installs them without that limit. They are tested against a copy of the provider's API, not with a real account.
 - **DreamHost:** needs an API key of the new DreamHost API with the scopes `dns:read` and `dns:write`; a key of the old API does not work. DreamHost applies a change within minutes, so a request usually takes about 5 minutes and can take up to 50. Not tested with a real account.
-- **GoDaddy:** needs a personal access token with the scopes `domains.domain:read` and `domains.dns:update`. Not tested with a real account.
+- **GoDaddy:** needs a personal access token with the scopes `domains.domain:read` and `domains.dns:update`. A token expires after a year at most, and renewals fail from then on: put a new one into the credential before. The new entry has no Load domains and Test. Not tested with a real account.
 - **Hetzner** (`hetzner`): needs a token from the Hetzner Console. A token of the old DNS Console (closed in May 2026) does not work.
-- **Hover and Hosting.nl:** a certificate for a name below a subdomain (`a.b.example.com`) fails, a bug in both plugins.
+- **Hover and Hosting.nl:** a bug in both plugins makes a request for a name such as `app.example.com` fail. Request `example.com` or the wildcard `*.example.com` instead, they work.
 - **Oracle Cloud Infrastructure DNS:** the plugin is young (its author calls it alpha), and NPMpro downloads Oracle's SDK for it, about 480 MB on disk.
 - **Strato, Hover, Hurricane Electric and FreeDNS:** the plugins sign in to the provider's website like a browser, so a change of the website can break them.
 
