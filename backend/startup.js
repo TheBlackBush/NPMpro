@@ -36,7 +36,7 @@ import { recoverStapling, watchOcspResponses } from "./internal/stapling-recover
 import { getMonitoringConfig } from "./lib/monitoring-config.js";
 import { createRuntimeApplier } from "./lib/runtime-apply.js";
 import { getRuntimeConfig, loadRuntimeConfig } from "./lib/runtime-config.js";
-import { applyAccessLog, createAccessLogSwitch } from "./lib/traffic/access-log.js";
+import { accessLogIsJson, applyAccessLog, createAccessLogSwitch } from "./lib/traffic/access-log.js";
 import { createTrafficHooks } from "./lib/traffic/service.js";
 import { global as logger } from "./logger.js";
 import certificateModel from "./models/certificate.js";
@@ -121,12 +121,14 @@ const prepareApp = async ({ background = true, logDrift = background } = {}) => 
 	setRuntimeApply(runtimeApplier.applyGroup);
 	setRuntimeApplyAll(runtimeApplier.applyAll);
 	// before the runtime settings are read, so the first start of a new install already applies it
-	const newInstall = await storeNewInstallLogFormat();
+	await storeNewInstallLogFormat();
+	// the include as the boot script wrote it: the format GoAccess starts with
+	const jsonAtBoot = await accessLogIsJson();
 	// a failed startup apply keeps the files from start.sh, the backend still starts
 	try {
 		await loadRuntimeConfig();
 		await runtimeApplier.applyAll();
-		if (newInstall) await restartGoaccess();
+		if ((await accessLogIsJson()) !== jsonAtBoot) await restartGoaccess();
 	} catch (err) {
 		logger.error(`Could not apply the runtime settings at startup: ${err.message}`);
 	}

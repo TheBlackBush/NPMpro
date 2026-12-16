@@ -25,6 +25,20 @@ const readCurrent = async (file) => {
 };
 
 /**
+ * Whether the include names the JSON format, the check goaccess-run.sh makes at the start of GoAccess
+ *
+ * @param   {string}  [file]
+ * @returns {Promise<boolean>}  false when the file is missing or cannot be read, like the script
+ */
+const accessLogIsJson = async (file = ACCESS_LOG_CONF) => {
+	try {
+		return (await readCurrent(file))?.includes(" ajson;") ?? false;
+	} catch {
+		return false;
+	}
+};
+
+/**
  * Replaces the file in one step (temp file + rename), so nginx never sees an empty or partial include
  *
  * @param {string} file
@@ -153,4 +167,11 @@ const createAccessLogSwitch = ({
 	};
 };
 
-export { ACCESS_LOG_CONF, accessLogDirective, accessLogEnabled, applyAccessLog, createAccessLogSwitch };
+export {
+	ACCESS_LOG_CONF,
+	accessLogDirective,
+	accessLogEnabled,
+	accessLogIsJson,
+	applyAccessLog,
+	createAccessLogSwitch,
+};
