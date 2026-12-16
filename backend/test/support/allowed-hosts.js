@@ -391,6 +391,23 @@ const allowedHostTests = (ctx) => {
 		assert.ok(keysOf(whole.dead_hosts[0]).includes("owner_user_id"));
 	});
 
+	it("the certificate list for All Items and client certificate CAs", async () => {
+		const everything = await ctx.api.limited({ ...LEVELS, visibility: "all" });
+		const cert = await certificate(`all items ${name()}`);
+		const other = await host();
+		await ctx.api.db("proxy_host").where({ id: other.id }).update({ certificate_id: cert });
+		const row = ok(await everything.get("/nginx/certificates?expand=proxy_hosts")).find((item) => item.id === cert);
+		assert.ok(keysOf(row.proxy_hosts.find((item) => item.id === other.id)).includes("forward_host"));
+		// a host the user reaches stays whole under an mtls_ relation
+		const user = await ctx.api.limited(LEVELS);
+		const ca = await certificate(`reached ca ${name()}`, user.user.id, "mtls");
+		const reached = await host();
+		await ctx.api.db("proxy_host").where({ id: reached.id }).update({ npmpro_mtls_certificate_id: ca });
+		await allow(user, [reached.id]);
+		const caRow = ok(await user.get("/nginx/certificates?expand=mtls_proxy_hosts")).find((item) => item.id === ca);
+		assert.ok(keysOf(caRow.mtls_proxy_hosts.find((item) => item.id === reached.id)).includes("forward_host"));
+	});
+
 	it("everything else of the owner stays closed", async () => {
 		const user = await ctx.api.limited(LEVELS);
 		const cert = await certificate("closed certificate");
