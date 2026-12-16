@@ -609,6 +609,8 @@ it("answers 401 without a session and 403 for a user who is not an administrator
 const TLS_OFF = "# no TLS handshake log (Settings, Logs & monitoring)\n";
 
 it("turns the log files on: creates them with mode 0600, writes the includes and reloads nginx", async () => {
+	// a new install stores json; the include lines below are the classic ones
+	await saved("logs", { log_format: "classic" });
 	const calls = reloads(api);
 	const view = await saved("logs", { write_log_files: true });
 	assert.equal(view.write_log_files, true);

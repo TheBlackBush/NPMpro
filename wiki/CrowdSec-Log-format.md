@@ -4,7 +4,7 @@ For administrators who write their own parser, `jq` query or dashboard for the N
 
 ## Log format
 
-NPMpro writes the access log (`access.log`) and the stream log (`stream.log`) with one line per request or stream session. Fields are separated by spaces and text fields are in quotes. A value nginx does not have (for example the upstream status of a request without an upstream) is written as `-`. An empty value is written as nothing: the server port of a request over the internal unix socket, and the server name `""` of a request without a host name. The [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) reads the access log, and the parser `TheBlackBush/npmpro-logs` of the collection reads all fields.
+NPMpro writes the access log (`access.log`) and the stream log (`stream.log`) with one line per request or stream session. New installs write them as JSON, installs from before in the classic format, see [JSON log format](#json-log-format-and-the-npmpro-parser). The tables below show the classic format: fields are separated by spaces and text fields are in quotes. A value nginx does not have (for example the upstream status of a request without an upstream) is written as `-`. An empty value is written as nothing: the server port of a request over the internal unix socket, and the server name `""` of a request without a host name. The [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) reads the access log, and the parser `TheBlackBush/npmpro-logs` of the collection reads all fields.
 
 The access log has these fields, in this order:
 
@@ -52,7 +52,7 @@ The stream id is `-` when the server does not set one.
 
 ### JSON log format and the NPMpro parser
 
-Settings, Logs & monitoring has a Log format setting (`NGINX_LOG_FORMAT`): **Classic** (the default) or **JSON**. Both hold the same fields in the same order. JSON writes one object per line. A key is the nginx variable of the tables above without the `$` and without `npmpro_`: `time_local`, `remote_addr`, `request_time`, `status`, `host_id` (`$npmpro_host_id`), `stream_id` (`$npmpro_stream_id`). The Host field is `host`.
+Settings, Logs & monitoring has a Log format setting (`NGINX_LOG_FORMAT`): **Classic** or **JSON**. New installs start with JSON, installs from before keep Classic until you change it. A tool that reads only classic lines needs `NGINX_LOG_FORMAT=classic`. Both hold the same fields in the same order. JSON writes one object per line. A key is the nginx variable of the tables above without the `$` and without `npmpro_`: `time_local`, `remote_addr`, `request_time`, `status`, `host_id` (`$npmpro_host_id`), `stream_id` (`$npmpro_stream_id`). The Host field is `host`.
 
 Every value is a string, and `""` when empty, including numbers such as `status` and `request_time`: use `tonumber` for comparisons. `host_id` and `stream_id` are `-` when no id is set (for example on a malformed request that nginx refuses itself), so look for `"-"`, not `""`.
 

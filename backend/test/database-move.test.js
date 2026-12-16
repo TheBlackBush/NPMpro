@@ -201,6 +201,10 @@ it("moves SQLite to a new SQLite file, writes the file last and exits", async ()
 			assert.equal(meta.from, `sqlite ${source.file}`);
 			assert.equal(meta.automatic_backup, move.backup);
 			assert.ok(await copy("session_revocation").where("sid", "logged-out").first());
+			// a source without a stored log format leaves the target without one, and the target holds the default
+			// settings, so its first start does not count as a new install and the format stays classic
+			assert.equal(await copy("setting").where("id", "logs").first(), undefined);
+			assert.ok(await copy("setting").where("id", "default-site").first());
 		} finally {
 			await copy.destroy();
 		}

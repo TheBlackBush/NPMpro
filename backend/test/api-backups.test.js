@@ -386,6 +386,50 @@ it("restores the GeoIP provider and the DB-IP editions, and applies the effectiv
 	await api.db("npmpro_notification_state").where({ key: "geoip.failed:geoip" }).delete();
 });
 
+it("a backup without a log format restores to classic, and a merge of it never switches to json", async () => {
+	const LOGS = "/settings/runtime/logs";
+	const TYPES = ["settings_runtime"];
+	const format = async () => (await admin.get(LOGS)).body.log_format;
+	const logsRow = () => api.db("setting").where({ id: "logs" });
+	const json = async () => assert.equal((await admin.put(LOGS, { log_format: "json" })).status, 200);
+	// backups from before the setting: one without a logs row, one whose row names no format
+	await logsRow().delete();
+	const withoutRow = await keep({ types: TYPES });
+	await json();
+	await logsRow().update({ meta: JSON.stringify({ log_rotations: 4 }) });
+	const withoutFormat = await keep({ types: TYPES });
+	await logsRow().update({ meta: JSON.stringify({ log_format: "json" }) });
+	const withJson = await keep({ types: TYPES });
+
+	const restore = async (backup) => {
+		const { token } = await inspect(backup.name);
+		const done = await admin.post(`${BASE}/restore/${token}`, { types: TYPES, confirm: true });
+		assert.equal(done.status, 200, done.text);
+	};
+	for (const backup of [withoutRow, withoutFormat]) {
+		await json();
+		await restore(backup);
+		assert.equal(await format(), "classic");
+	}
+	await restore(withJson);
+	assert.equal(await format(), "json");
+
+	// a merge of a backup without a format leaves a classic instance classic
+	assert.equal((await admin.put(LOGS, { log_format: "classic" })).status, 200);
+	for (const backup of [withoutRow, withoutFormat]) {
+		const { token } = await inspect(backup.name);
+		const plan = await admin.post(`${BASE}/restore/${token}/plan`, { mode: "merge", types: TYPES });
+		assert.equal(plan.status, 200, plan.text);
+		const merged = await admin.post(`${BASE}/restore/${token}`, {
+			mode: "merge",
+			types: TYPES,
+			plan_hash: plan.body.hash,
+		});
+		assert.equal(merged.status, 200, merged.text);
+		assert.equal(await format(), "classic");
+	}
+});
+
 it("a restore of the monitoring settings writes geoip.conf in its own queue job, with the provider's database", async () => {
 	const fixture = await readFile(path.join(import.meta.dirname, "fixtures", "GeoLite2-Country-Test.mmdb"));
 	const database = path.join(api.root, "data/goaccess/geoip/dbip-country-lite.mmdb");

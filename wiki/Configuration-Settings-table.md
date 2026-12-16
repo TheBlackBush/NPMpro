@@ -29,7 +29,7 @@ A set variable always locks its field (see [Configuration](Configuration#three-r
 | Forward authentication | Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia and Authentik upstream | `AUTH_REQUEST_<PROVIDER>_UPSTREAM` (`ANUBIS`, `TINYAUTH`, `OAUTH2PROXY`, `VOIDAUTH`, `AUTHELIA`, `AUTHENTIK`) | on save, with an nginx reload |
 | Forward authentication | Custom Anubis images | `AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES` | on save, with an nginx reload |
 | Logs & monitoring | Write log files | `LOGROTATE` | on save, with an nginx reload |
-| Logs & monitoring | Log format (Classic or JSON; switch to JSON once CrowdSec reads the log with the NPMpro collection, see [CrowdSec](CrowdSec-Log-format#json-log-format-and-the-npmpro-parser)) | `NGINX_LOG_FORMAT` (`classic` or `json`) | on save, with an nginx reload |
+| Logs & monitoring | Log format (Classic or JSON; JSON on new installs, Classic on installs from before: switch those to JSON once CrowdSec reads the log with the NPMpro collection, see [CrowdSec](CrowdSec-Log-format#json-log-format-and-the-npmpro-parser)) | `NGINX_LOG_FORMAT` (`classic` or `json`) | on save, with an nginx reload |
 | Logs & monitoring | TLS handshake log (needs Write log files, off while `LISTEN_PROXY_PROTOCOL_HTTPS` is on, see [CrowdSec](CrowdSec-TLS-handshake-log#tls-handshake-log)) | `NGINX_TLS_HANDSHAKE_LOG` (`true` or `false`) | on save, with an nginx reload |
 | Logs & monitoring | Log rotations kept | `LOGROTATIONS` | immediately |
 | Logs & monitoring | GoAccess report | `GOA` | after a restart |

@@ -1,13 +1,14 @@
 import { after, before, describe } from "node:test";
 import { startApi } from "./support/api.js";
 import { hostQueryTests } from "./support/host-queries.js";
+import { newInstallTests } from "./support/new-install.js";
 import { ENGINES, resetEngine } from "./support/servers.js";
 
 const ctx = {};
 const engine = ENGINES.postgres;
 
 // biome-ignore lint/correctness/usePlaywrightValidDescribeCallback: node:test takes its options as the second argument
-describe("host queries on Postgres", { skip: engine.skip, timeout: 180_000 }, () => {
+describe("new install and host queries on Postgres", { skip: engine.skip, timeout: 180_000 }, () => {
 	before(async () => {
 		await resetEngine("postgres");
 		ctx.api = await startApi({ env: engine.dbEnv() });
@@ -15,5 +16,7 @@ describe("host queries on Postgres", { skip: engine.skip, timeout: 180_000 }, ()
 	});
 	after(() => ctx.api?.stop());
 
+	// first: they look at what the first start stored
+	newInstallTests(ctx);
 	hostQueryTests(ctx);
 });

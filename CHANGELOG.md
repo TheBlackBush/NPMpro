@@ -105,6 +105,7 @@ below as its release notes.
 
 ### Changed
 
+- **Logs:** new installs write the access and stream logs as JSON, the format the NPMpro CrowdSec collection reads best. Existing installs, imports and database moves keep their format, a full restore brings the format of the backup (classic when it has none); `NGINX_LOG_FORMAT` still wins.
 - **CrowdSec:** the bouncer settings file is `/data/npmpro/crowdsec.conf`, written by NPMpro only (the old generated file in `/data/crowdsec` is removed at the first start, a hand-edited one is imported and renamed); the admin UI choice defaults to Bans only on new installs and on installs moved from an old `crowdsec.conf`, installs that already had CrowdSec settings keep theirs.
 - **Sign-in:** without `COOKIE_SECRET` the secret that signs the session cookie is made once and kept in `/data/npmpro/cookie-secret`, so a restart, recreate or upgrade no longer signs everyone out.
 - **Certificates:** the DNS propagation time is 0 to 3600 seconds, and certificate requests wait up to two hours for certbot.

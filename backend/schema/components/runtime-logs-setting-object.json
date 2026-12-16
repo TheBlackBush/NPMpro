@@ -31,7 +31,7 @@
 				"classic",
 				"json"
 			],
-			"description": "Format of the access and stream log files: classic (space separated) or json, one object per line with the same fields (env NGINX_LOG_FORMAT)"
+			"description": "Format of the access and stream log files: classic (space separated) or json, one object per line with the same fields; json on new installs, classic on installs from before (env NGINX_LOG_FORMAT)"
 		},
 		"tls_handshake_log": {
 			"type": "boolean",
