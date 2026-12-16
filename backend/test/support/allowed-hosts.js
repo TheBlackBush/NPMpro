@@ -99,6 +99,18 @@ const allowedHostTests = (ctx) => {
 		}
 	});
 
+	it("more than 10000 ids answer 400, and ids sent with All Items store an empty list", async () => {
+		const user = await ctx.api.limited(LEVELS);
+		const one = await host();
+		const tooMany = Array.from({ length: 10_001 }, (_, i) => i + 1);
+		assert.equal(
+			(await ctx.admin.put(`/users/${user.user.id}/permissions`, { meta: { proxy_host_ids: tooMany } })).status,
+			400,
+		);
+		await allow(user, [one.id], { visibility: "all" });
+		assert.deepEqual(await storedList(user), { proxy_host_ids: [] });
+	});
+
 	it("only administrators see the list", async () => {
 		const user = await ctx.api.limited(LEVELS);
 		const one = await host();
