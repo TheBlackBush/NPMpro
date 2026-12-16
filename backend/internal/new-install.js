@@ -28,6 +28,7 @@ const storeNewInstallLogFormat = async () => {
 /**
  * GoAccess keeps the log format it found at its start (goaccess-run.sh), so it is restarted after the first start of a
  * new install wrote the JSON includes. --system: dinitctl run by the PUID user would look for a user instance.
+ * --no-wait: GoAccess does not stop on its signal, dinit kills it after 10 seconds, and the start must not wait for it.
  *
  * @param   {Object}    [deps]
  * @param   {Object}    [deps.env]
@@ -38,7 +39,7 @@ const storeNewInstallLogFormat = async () => {
 const restartGoaccess = async ({ env = process.env, execFile = runFile, log = logger } = {}) => {
 	if (env.GOA !== "true") return;
 	try {
-		await execFile("dinitctl", ["--system", "restart", "goaccess"]);
+		await execFile("dinitctl", ["--system", "--no-wait", "restart", "goaccess"]);
 	} catch (err) {
 		log.warn(`Could not restart GoAccess, it reads the JSON log after the next container start: ${err.message}`);
 	}

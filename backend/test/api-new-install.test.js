@@ -35,7 +35,7 @@ it("restarts GoAccess through dinit only when it runs, and a failure is one warn
 	await restartGoaccess({ env: { GOA: "false" }, execFile, log });
 	assert.deepEqual(calls, []);
 	await restartGoaccess({ env: { GOA: "true" }, execFile, log });
-	assert.deepEqual(calls, [["dinitctl", ["--system", "restart", "goaccess"]]]);
+	assert.deepEqual(calls, [["dinitctl", ["--system", "--no-wait", "restart", "goaccess"]]]);
 	assert.deepEqual(warnings, []);
 	await restartGoaccess({ env: { GOA: "true" }, execFile: () => Promise.reject(new Error("no dinit")), log });
 	assert.deepEqual(warnings, [
