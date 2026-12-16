@@ -77,9 +77,9 @@ The NPMpro collection also brings four scenarios:
 
 There is no scenario for a flood of connections to a stream. Limit those with the connection limit on the stream's Advanced tab (see [Streams](Rate-limiting#streams)) or with a firewall (see [Firewall bouncer](CrowdSec#firewall-bouncer)).
 
-### Local NPMpro items (without the hub)
+### Local NPMpro items (older CrowdSec)
 
-Use this only when CrowdSec cannot reach the hub. The script installs the parser, the four scenarios and the alert context as local items, plus the hub items they need, and sets `type: npmpro` in the acquisition files. Run it from the Docker host, with the name of your CrowdSec container in place of `crowdsec`, then restart CrowdSec and check that `cscli parsers list` shows `TheBlackBush/npmpro-logs` as a local item. Run the script again to get a newer version of the items.
+Use this only for CrowdSec older than 1.8.2: its version of the hub does not have the collection `TheBlackBush/npmpro`. CrowdSec needs internet access for it. The script installs the parser, the four scenarios and the alert context as local items, plus the hub items they need, and sets `type: npmpro` in the acquisition files. Run it from the Docker host, with the name of your CrowdSec container in place of `crowdsec`, then restart CrowdSec and check that `cscli parsers list` shows `TheBlackBush/npmpro-logs` as a local item. Run the script again to get a newer version of the items.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/TheBlackBush/NPMpro/develop/scripts/crowdsec-npmpro.sh | docker exec -i crowdsec sh

@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 # Runs NPMpro's real log lines through a real CrowdSec with the collection published on the hub (docker.yml, job
 # crowdsec-parser). Two steps, so a failed download and a parser that no longer reads our lines look different.
+# cscli uses the hub branch of its version (master for the newest release), like the users of $CROWDSEC_IMAGE.
 # Usage: crowdsec-parser-check.sh download            start CrowdSec ($CROWDSEC_IMAGE), install the collection
 #        crowdsec-parser-check.sh parse <folder>      explain the lines of the folder log-sample-check.js wrote
 set -eu
