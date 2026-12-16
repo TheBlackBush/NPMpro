@@ -19,8 +19,10 @@ import {
 	providerSwitchReset,
 	recordStateOf,
 	suggestedZone,
+	updaterProviders,
 	zoneFor,
 } from "./DdnsForms.js";
+import { challengeSuggestion } from "./DnsChallengeSuggestion.js";
 
 const PROVIDERS = [
 	{ id: "cloudflare", label: "Cloudflare", credentialProvider: "cloudflare", wildcards: true, minTtl: 60 },
@@ -618,4 +620,21 @@ it("anyUpdating is true only when a record is updating", () => {
 	assert.equal(anyUpdating([{ updating: false }, {}]), false);
 	assert.equal(anyUpdating([{ updating: false }, { updating: true }]), true);
 	assert.equal(FIRST_UPDATE_POLL_MS, 2000);
+});
+
+it("the record window suggests the credential of a provider that updates records, and of no other", () => {
+	const zone = (dnsCredentialId, provider) => ({
+		name: "example.com",
+		dnsCredentialId,
+		ownerUserId: 1,
+		credentialName: provider,
+		provider,
+	});
+	const input = { names: ["home.example.com"], providers: updaterProviders(PROVIDERS), userId: 1 };
+	const gandi = { provider: "gandi", credentialId: 2 };
+	assert.deepEqual(challengeSuggestion({ ...input, zones: [zone(2, "gandi")] }).preselect, gandi);
+	assert.deepEqual(challengeSuggestion({ ...input, zones: [zone(1, "linode"), zone(2, "gandi")] }).preselect, gandi);
+	assert.equal(challengeSuggestion({ ...input, zones: [zone(1, "linode")] }).preselect, null);
+	assert.deepEqual(updaterProviders([{ id: "custom", credentialProvider: null }]), []);
+	assert.equal(updaterProviders(undefined), undefined);
 });
