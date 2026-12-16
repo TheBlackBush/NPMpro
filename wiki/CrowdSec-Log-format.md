@@ -4,7 +4,7 @@ For administrators who write their own parser, `jq` query or dashboard for the N
 
 ## Log format
 
-NPMpro writes the access log (`access.log`) and the stream log (`stream.log`) with one line per request or stream session. Fields are separated by spaces and text fields are in quotes. A value nginx does not have (for example the upstream status of a request without an upstream) is written as `-`. An empty value is written as nothing: the server port of a request over the internal unix socket, and the server name `""` of a request without a host name. The [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) reads the access log, and the parser `TheBlackBush/npmpro-logs` of the collection reads all fields.
+NPMpro writes the access log (`access.log`) and the stream log (`stream.log`) with one line per request or stream session. New installs write them as JSON, installs from before in the classic format, see [JSON log format](#json-log-format-and-the-npmpro-parser). The tables below show the classic format: fields are separated by spaces and text fields are in quotes. A value nginx does not have (for example the upstream status of a request without an upstream) is written as `-`. An empty value is written as nothing: the server port of a request over the internal unix socket, and the server name `""` of a request without a host name. The [acquisition file](CrowdSec-Install#4-create-the-acquisition-file) reads the access log, and the parser `TheBlackBush/npmpro-logs` of the collection reads all fields.
 
 The access log has these fields, in this order:
 
