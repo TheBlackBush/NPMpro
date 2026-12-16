@@ -1,57 +1,59 @@
 #!/usr/bin/env sh
-# Checks that every DNS plugin of backend/certbot/dns-plugins.json installs at its pinned version against the
-# certbot versions of a running NPMpro container (pip --dry-run with the image's constraints, as the backend installs
-# them). Only the plugins in BROKEN may fail: deprecated providers whose package no longer installs at all (they stay
-# listed for what already uses them, which could not renew before either). Any other failure fails the check, a
-# deprecated provider that still renews existing certificates (such as the old Beget plugin) included.
-# Usage: dns-plugins-check.sh <container> [dns-plugins.json]   (needs docker and jq; 8 plugins at a time)
+# Installs every DNS plugin of a running NPMpro container's backend/certbot/dns-plugins.json with the backend's own code
+# (lib/certbot.js installPlugin: the pinned versions, the image's constraints, the check that certbot still starts) and
+# checks that certbot then lists the plugin under its full_plugin_name. Each plugin gets a Python user folder of its
+# own, so none sees the packages of another one, and the container's own packages stay as they are. Nothing may fail.
+# Usage: dns-plugins-check.sh <container> [plugins at a time, default 6]   (needs docker; downloads about 1 GB)
 set -u
-BROKEN="cloudxns constellix corenetworks dnspod googledomains oci"
 if [ "$#" -lt 1 ]; then
-    echo "usage: $0 <container> [dns-plugins.json]" >&2
+    echo "usage: $0 <container> [plugins at a time]" >&2
     exit 2
 fi
 container="$1"
-plugins="${2:-backend/certbot/dns-plugins.json}"
+jobs="${2:-6}"
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
 
-jq -r 'to_entries[] | "\(.key) \(.value.package_name)==\(.value.version) \(.value.deprecated // false)"' "$plugins" \
-    > "$dir/list" || { echo "::error::cannot read $plugins" >&2; exit 1; }
+docker exec "$container" node -e '
+    const plugins = require("/app/certbot/dns-plugins.json");
+    for (const [key, plugin] of Object.entries(plugins)) console.log(key, plugin.full_plugin_name);
+' > "$dir/list" || { echo "::error::cannot read the DNS plugins of $container" >&2; exit 1; }
 
-# one line per plugin in $dir/<key>: "ok", "held <reason>" or "FAIL <reason>"
-# shellcheck disable=SC2016 # the inner script expands its own arguments
-CONTAINER="$container" OUT="$dir" BROKEN="$BROKEN" xargs -P 8 -L 1 sh -c '
-    if err="$(docker exec "$CONTAINER" pip install --dry-run --quiet --no-cache-dir \
-        --constraint /usr/local/share/npmpro/certbot-constraints.txt "$1" 2>&1)"; then
-        echo ok > "$OUT/$0"
-    else
-        reason="$(printf "%s\n" "$err" | grep -m 1 -E "ERROR|error:" || printf "%s\n" "$err" | tail -n 1)"
-        case " $BROKEN " in
-            *" $0 "*) [ "$2" = true ] && held=1 || held=0 ;;
-            *) held=0 ;;
-        esac
-        if [ "$held" = 1 ]; then echo "held $reason" > "$OUT/$0"; else echo "FAIL $reason" > "$OUT/$0"; fi
-    fi
+# one file per plugin, $dir/<key>: empty when it works, else the reason
+# shellcheck disable=SC2016 # the inner scripts expand their own arguments
+CONTAINER="$container" OUT="$dir" xargs -P "$jobs" -L 1 sh -c '
+    docker exec "$CONTAINER" sh -c '\''
+        base="$(mktemp -d)"
+        trap "rm -rf \"$base\"" EXIT
+        export PIP_USER=1 PYTHONUSERBASE="$base" PIP_DISABLE_PIP_VERSION_CHECK=1
+        node --input-type=module -e "
+            const { installPlugin } = await import(\"/app/lib/certbot.js\");
+            await installPlugin(process.argv[1]).catch((err) => {
+                console.error(err.message);
+                process.exit(1);
+            });
+            process.exit(0);
+        " "$0" > "$base/out" 2>&1 || { tail -n 5 "$base/out"; exit 0; }
+        certbot plugins --config-dir "$base/c" --work-dir "$base/w" --logs-dir "$base/l" > "$base/out" 2>&1
+        grep -qxF "* $1" "$base/out" || { echo "certbot does not list the plugin $1"; tail -n 3 "$base/out"; }
+    '\'' "$0" "$1" > "$OUT/$0" 2>&1 || echo "the check of $0 did not run" >> "$OUT/$0"
 ' < "$dir/list"
 
 failed=0
 total=0
-while read -r key package deprecated; do
+while read -r key _; do
     total=$((total + 1))
-    result="$(cat "$dir/$key" 2>/dev/null || echo "FAIL no result")"
-    case "$result" in
-        ok) [ "$deprecated" = true ] && echo "note: the deprecated $key ($package) installs" ;;
-        held*) echo "held: $key ($package), deprecated: ${result#held }" ;;
-        *) echo "::error::$key ($package) does not install: ${result#FAIL }"; failed=$((failed + 1)) ;;
-    esac
+    if [ ! -e "$dir/$key" ] || [ -s "$dir/$key" ]; then
+        echo "::error::$key does not work: $(tr '\n' ' ' < "$dir/$key" 2>/dev/null || echo "no result")"
+        failed=$((failed + 1))
+    fi
 done < "$dir/list"
 if [ "$total" -eq 0 ]; then
-    echo "::error::$plugins lists no DNS plugin" >&2
+    echo "::error::$container lists no DNS plugin" >&2
     exit 1
 fi
 if [ "$failed" -gt 0 ]; then
-    echo "$failed of $total DNS plugins do not install"
+    echo "$failed of $total DNS plugins do not work"
     exit 1
 fi
-echo "every DNS plugin installs except the known broken ones ($total checked)"
+echo "every DNS plugin installs and loads ($total checked)"
