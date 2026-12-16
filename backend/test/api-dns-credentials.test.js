@@ -295,6 +295,36 @@ it("changes the provider of an unused credential and carries no secret over; ref
 	assert.match(removed.body.error.message, REMOVED_KEY);
 });
 
+it("keeps a credential of a removed provider editable, testable and deletable, and lets it move to another provider", async () => {
+	const { defaultSecretBox } = await import("../lib/secret-box.js");
+	const add = async () => {
+		const made = await create();
+		await api
+			.db("npmpro_dns_credential")
+			.where({ id: made.id })
+			.update({ provider: "cloudxns", values: defaultSecretBox.encrypt({ ini: "dns_cloudxns_api_key = OLD" }) });
+		return made.id;
+	};
+	const id = await add();
+	const body = { provider: "cloudxns", name: `removed ${id}`, domains: ["removed.example.com"], ini: "" };
+	const renamed = await admin.put(`${BASE}/${id}`, body);
+	assert.equal(renamed.status, 200, renamed.text);
+	assert.equal(renamed.body.provider, "cloudxns");
+	assert.deepEqual((await stored(id)).values, { ini: "dns_cloudxns_api_key = OLD" });
+	const secret = await admin.put(`${BASE}/${id}`, { ...body, ini: "dns_cloudxns_api_key = NEW" });
+	assert.equal(secret.status, 200, secret.text);
+	assert.deepEqual((await stored(id)).values, { ini: "dns_cloudxns_api_key = NEW" });
+	const tested = await admin.post(`${BASE}/test`, { id, provider: "cloudxns", ini: "" });
+	assert.equal(tested.status, 200, tested.text);
+	assert.equal(tested.body.supported, false);
+	const moved = await admin.put(`${BASE}/${id}`, {
+		provider: "digitalocean",
+		fields: [{ key: "dns_digitalocean_token", value: "DO-TOKEN" }],
+	});
+	assert.equal(moved.status, 200, moved.text);
+	assert.equal((await admin.delete(`${BASE}/${await add()}`)).status, 200);
+});
+
 it("refuses an update that breaks the schema, names a taken name or an unknown credential", async () => {
 	const first = await create();
 	const second = await create();

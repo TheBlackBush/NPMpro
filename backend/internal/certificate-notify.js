@@ -3,6 +3,7 @@ import { certificateFile } from "../lib/certificate-files.js";
 import { scrubSecrets } from "../lib/ddns/errors.js";
 import { credentialFields, secretValuesOf } from "../lib/dns-credential-values.js";
 import { expiryState, toDate } from "../lib/expiry.js";
+import { removedProviderMessage } from "../lib/removed-dns-providers.js";
 import { ssl as logger } from "../logger.js";
 import certificateModel from "../models/certificate.js";
 import dnsCredentialModel from "../models/dns_credential.js";
@@ -125,7 +126,10 @@ const reportRenewalRun = ({ rows, due, refreshed, error }) =>
 						state: "bad",
 						source: {
 							...current,
-							error: text ?? "The certificate expired and the renewal did not renew it",
+							error:
+								removedProviderMessage(row.npmpro_dns_provider) ??
+								text ??
+								"The certificate expired and the renewal did not renew it",
 						},
 					});
 				}

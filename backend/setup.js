@@ -12,6 +12,7 @@ import { aioHost } from "./lib/aio-host.js";
 import { installPlugins } from "./lib/certbot.js";
 import { missingUpstreams } from "./lib/forward-auth.js";
 import { rooted } from "./lib/paths.js";
+import { missingProviderMessage } from "./lib/removed-dns-providers.js";
 import { effectiveEnv } from "./lib/runtime-config.js";
 import { setup as logger } from "./logger.js";
 import certificateModel from "./models/certificate.js";
@@ -87,9 +88,7 @@ const setupCertbotPlugins = async () => {
 	for (const certificate of await certificateModel.query().where("provider", "letsencrypt")) {
 		if (certificate.npmpro_dns_challenge) {
 			if (dnsPlugins[certificate.npmpro_dns_provider]?.package_name === undefined) {
-				logger.warn(
-					`Unknown DNS provider '${certificate.npmpro_dns_provider}' for Cert #${certificate.id}, skipping Certbot plugin installation`,
-				);
+				logger.warn(`Cert #${certificate.id}: ${missingProviderMessage(certificate.npmpro_dns_provider)}`);
 			} else if (!plugins.includes(certificate.npmpro_dns_provider)) {
 				plugins.push(certificate.npmpro_dns_provider);
 			}

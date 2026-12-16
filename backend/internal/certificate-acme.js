@@ -12,6 +12,7 @@ import { cleanCertbotMessage, REQUEST_MAX } from "../lib/certbot-message.js";
 import { liveCertPath } from "../lib/certificate-files.js";
 import errs from "../lib/error.js";
 import { rooted } from "../lib/paths.js";
+import { missingProviderMessage } from "../lib/removed-dns-providers.js";
 import { getRuntimeConfig } from "../lib/runtime-config.js";
 import { ssl as logger } from "../logger.js";
 import pjson from "../package.json" with { type: "json" };
@@ -225,9 +226,7 @@ const runCertonly = async (certificate, access, { extra = [] } = {}) => {
 		return await withAcmeTarget(certificate, access, (target) => certonlyWebroot(certificate, target, extra));
 	}
 	const dnsPlugin = dnsPlugins[certificate.npmpro_dns_provider];
-	if (!dnsPlugin) {
-		throw new errs.ValidationError(`Unknown DNS provider '${certificate.npmpro_dns_provider}'`);
-	}
+	if (!dnsPlugin) throw new errs.ValidationError(missingProviderMessage(certificate.npmpro_dns_provider));
 	// the account first (a failed check installs nothing), under the CA's lock for the whole run
 	return await withAcmeTarget(certificate, access, (target) => certonlyDns(certificate, dnsPlugin, target, extra));
 };
@@ -267,7 +266,7 @@ const certificateAcme = {
 	renewCertbot: async (certificate, access) => {
 		const dnsPlugin = certificate.npmpro_dns_challenge ? dnsPlugins[certificate.npmpro_dns_provider] : null;
 		if (certificate.npmpro_dns_challenge && !dnsPlugin) {
-			throw new errs.ValidationError(`Unknown DNS provider '${certificate.npmpro_dns_provider}'`);
+			throw new errs.ValidationError(missingProviderMessage(certificate.npmpro_dns_provider));
 		}
 
 		logger.info(

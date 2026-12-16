@@ -1,6 +1,7 @@
 import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import dnsPlugins from "../../certbot/dns-plugins.json" with { type: "json" };
+import { formerAuthenticators } from "../removed-dns-providers.js";
 import { BackupError } from "./format.js";
 
 // The renewal conf of an imported Let's Encrypt certificate is rebuilt, never copied: certbot renew runs the *_hook
@@ -34,7 +35,11 @@ const CHECKED = {
 const PROPAGATION = /^\d{1,5}$/u;
 
 const authenticators = () =>
-	new Set(["webroot", ...Object.values(dnsPlugins).map((plugin) => plugin.full_plugin_name)]);
+	new Set([
+		"webroot",
+		...Object.values(dnsPlugins).map((plugin) => plugin.full_plugin_name),
+		...formerAuthenticators(),
+	]);
 
 const refused = (label, reason) =>
 	new BackupError("invalid-item", `The renewal settings of the certificate ${label} cannot be imported: ${reason}`);

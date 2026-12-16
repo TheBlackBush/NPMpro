@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { cp, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { after, before, beforeEach, it } from "node:test";
+import { setup as setupLogger } from "../logger.js";
+import { startApi } from "./support/api.js";
+import {
+	acmeDirectory,
+	certbotSucceeds,
+	makeCertificate,
+	makeExpiredCertificate,
+	normalizedCalls,
+} from "./support/certbot.js";
+
+// Certificates whose DNS provider left the list (CloudXNS, Google Domains, the old DreamHost)
+
+const CERTS = "/nginx/certificates";
+const ACME = "https://acme.example.test/directory";
+const CLOUDXNS = /^The DNS provider CloudXNS was removed because the service is closed\./u;
+const GOOGLE = /^The DNS provider Google Domains was removed because the service is closed\./u;
+const DREAMHOST = /^The old DNS provider DreamHost was removed because DreamHost closed the API it used\./u;
+
+let api;
+let admin;
+let pair;
+let expired;
+let internalCertificate;
+let seen;
+
+const conf = (id) => path.join(api.root, `data/tls/certbot/renewal/npm-${id}.conf`);
+const commands = async () => [...(await normalizedCalls(api)), ...(await normalizedCalls(api, "pip"))];
+const run = async () => {
+	internalCertificate.intervalProcessing = false;
+	await internalCertificate.processExpiringHosts();
+};
+
+// a certificate an older version requested: the row, its files and a renewal conf that names the old plugin
+const oldCertificate = async (provider, authenticator, extra = {}) => {
+	const name = `${provider}-${Math.random().toString(36).slice(2, 8)}.example.com`;
+	const made = await admin.post(CERTS, { provider: "letsencrypt", domain_names: [name] });
+	if (made.status !== 201) throw new Error(made.text);
+	const { id } = made.body;
+	const { defaultSecretBox } = await import("../lib/secret-box.js");
+	const [credential] = await api.db("npmpro_dns_credential").insert({
+		owner_user_id: 1,
+		name,
+		provider,
+		values: defaultSecretBox.encrypt({ ini: "some_key = OLD-KEY" }),
+		created_on: "2026-01-01 00:00:00",
+		modified_on: "2026-01-01 00:00:00",
+	});
+	await api
+		.db("certificate")
+		.where({ id })
+		.update({
+			npmpro_dns_challenge: 1,
+			npmpro_dns_provider: provider,
+			npmpro_dns_credential_id: credential,
+			...extra,
+		});
+	await writeFile(conf(id), `[renewalparams]\nserver = ${ACME}\nauthenticator = ${authenticator}\n`);
+	return id;
+};
+const due = async (id) => {
+	await api.db("certificate").where({ id }).update({ expires_on: "2020-06-01 00:00:00" });
+	await cp(expired.certificate, path.join(api.root, `data/tls/certbot/live/npm-${id}/fullchain.pem`));
+};
+const failure = (id) => seen.find((one) => one.type === "certificate.renewal_failed" && one.data.id === id)?.data.error;
+
+before(async () => {
+	api = await startApi({ env: { ACME_SERVER: ACME, NPMPRO_TEST_OUTBOUND: "mock" } });
+	api.outside.dns.set("acme.example.test", "192.0.2.50");
+	acmeDirectory(api, ACME);
+	admin = await api.admin();
+	pair = await makeCertificate(path.join(api.root, "fake"), "a.example.com");
+	expired = await makeExpiredCertificate(path.join(api.root, "fake"), "old.example.com");
+	internalCertificate = (await import("../internal/certificate.js")).default;
+	const { notify } = await import("../internal/notify.js");
+	notify.registerChannel({
+		id: "fake",
+		accepts: () => true,
+		targets: (envelope) => {
+			seen.push(envelope);
+			return Promise.resolve([]);
+		},
+	});
+});
+beforeEach(async () => {
+	seen = [];
+	await certbotSucceeds(api, pair);
+	await api.db("certificate").delete();
+});
+after(() => api?.stop());
+
+it("refuses a renewal and a new request at once, names the provider and says what to do, without pip or certbot", async () => {
+	for (const [provider, authenticator, message] of [
+		["cloudxns", "dns-cloudxns", CLOUDXNS],
+		["googledomains", "dns-google-domains", GOOGLE],
+		["dreamhost", "dns-dreamhost", DREAMHOST],
+	]) {
+		const id = await oldCertificate(provider, authenticator);
+		await api.outside.clearCalls();
+		const renewed = await admin.post(`${CERTS}/${id}/renew`, {});
+		assert.equal(renewed.status, 400, renewed.text);
+		assert.match(renewed.body.error.message, message);
+		const changed = await admin.put(`${CERTS}/${id}/domains`, { domain_names: ["new.example.com"] });
+		assert.equal(changed.status, 400, changed.text);
+		assert.match(changed.body.error.message, message);
+		assert.deepEqual(await commands(), []);
+	}
+});
+
+it("the failed-renewal message of a timer run says that the provider was removed, another certificate keeps its own text", async () => {
+	const removed = await oldCertificate("cloudxns", "dns-cloudxns");
+	const other = await oldCertificate("cloudflare", "dns-cloudflare");
+	await due(removed);
+	await due(other);
+	await api.outside.hookCommand("certbot", "#!/bin/sh\necho 'Some certbot text' >&2\nexit 1\n");
+	await run();
+	assert.match(failure(removed), CLOUDXNS);
+	assert.equal(failure(other), "Some certbot text");
+});
+
+it("the start logs one line per certificate of a removed provider, installs the others and does not fail", async () => {
+	const first = await oldCertificate("cloudxns", "dns-cloudxns");
+	const second = await oldCertificate("dreamhost", "dns-dreamhost");
+	await oldCertificate("cloudflare", "dns-cloudflare");
+	const lines = [];
+	const { warn } = setupLogger;
+	setupLogger.warn = (text) => lines.push(text);
+	await api.outside.clearCalls();
+	try {
+		await (await import("../setup.js")).default();
+	} finally {
+		setupLogger.warn = warn;
+	}
+	const about = lines.filter((line) => line.startsWith("Cert #"));
+	assert.equal(about.length, 2);
+	assert.match(about.find((line) => line.startsWith(`Cert #${first}: `)).slice(`Cert #${first}: `.length), CLOUDXNS);
+	assert.match(
+		about.find((line) => line.startsWith(`Cert #${second}: `)).slice(`Cert #${second}: `.length),
+		DREAMHOST,
+	);
+	const pips = await normalizedCalls(api, "pip");
+	assert.equal(pips.length, 1);
+	assert.ok(pips[0].endsWith(" certbot-dns-cloudflare==5.11.0"));
+});

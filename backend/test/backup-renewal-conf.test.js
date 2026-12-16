@@ -117,3 +117,20 @@ it("keeps the required profile of a renewal conf", () => {
 	const conf = rebuildRenewalConf(text, options);
 	assert.equal(conf.includes("required_profile = classic"), true);
 });
+
+it("rebuilds the renewal conf of a removed or replaced plugin with its old name, and refuses any other unknown one", () => {
+	for (const name of ["dns-cloudxns", "dns-google-domains", "dns-dreamhost", "dns-oci"]) {
+		const prefix = name.replaceAll("-", "_");
+		const conf = rebuildRenewalConf(
+			`[renewalparams]\nauthenticator = ${name}\n${prefix}_credentials = /etc/x\n${prefix}_propagation_seconds = 60\n`,
+			options,
+		);
+		assert.ok(conf.includes(`authenticator = ${name}\n`), name);
+		assert.ok(conf.includes(`${prefix}_credentials = /tmp/certbot-credentials/credentials-7\n`), name);
+		assert.ok(conf.includes(`${prefix}_propagation_seconds = 60\n`), name);
+	}
+	// biome-ignore lint/security/noSecrets: a renewal conf sample, not a secret
+	assert.throws(() => rebuildRenewalConf("[renewalparams]\nauthenticator = dns-nobody\n", options), {
+		code: "invalid-item",
+	});
+});
