@@ -1,5 +1,6 @@
 import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
 import { certbot as logger } from "../logger.js";
+import { cleanCertbotMessage } from "./certbot-message.js";
 import errs from "./error.js";
 import utils from "./utils.js";
 
@@ -95,7 +96,58 @@ const assertProviderForNew = (pluginKey) => {
 const runPip = (args) => utils.execFile("pip", args, { env: certbotEnv() });
 
 /**
- * Installs a certbot plugin given its key in ../certbot/dns-plugins.json
+ * certbot loads every installed plugin at every start and exits when one of them does not load, whatever it is asked
+ *
+ * @returns {Promise<?string>}  why certbot does not start, null when it does
+ */
+const certbotProblem = async () => {
+	try {
+		await runCertbot(["--version"]);
+		return null;
+	} catch (err) {
+		return cleanCertbotMessage(err.message);
+	}
+};
+
+// Deletes the files of one installed package. pip uninstall does nothing when pip installed for the PUID user: it leaves
+// a package outside the image's Python folder alone.
+const REMOVE_PACKAGE = `import importlib.metadata, sys
+files = [file.locate() for file in importlib.metadata.distribution(sys.argv[1]).files or []]
+for file in files:
+    file.unlink(missing_ok=True)
+for folder in sorted({file.parent for file in files}, reverse=True):
+    try:
+        folder.rmdir()
+    except OSError:
+        pass  # another package has files in it
+`;
+
+/** Takes a plugin that stops certbot out again and throws what happened */
+const removeBrokenPlugin = async (plugin, problem) => {
+	try {
+		await utils.execFile("python3", ["-P", "-c", REMOVE_PACKAGE, plugin.package_name], { env: certbotEnv() });
+	} catch (err) {
+		logger.error(`Uninstalling ${plugin.package_name} failed: ${err.message}`);
+	}
+	const left = await certbotProblem();
+	throw new errs.CommandError(
+		left === null
+			? `The certbot plugin of the DNS provider ${plugin.name} was removed again because certbot does not start with it: ${problem}`
+			: `certbot does not start after the install of the plugin of the DNS provider ${plugin.name}, also without it: ${left}`,
+	);
+};
+
+// one install at a time: the check after it must see only its own plugin
+let lastInstall = Promise.resolve();
+const oneAtATime = (run) => {
+	const result = lastInstall.then(run);
+	lastInstall = result.catch(() => {});
+	return result;
+};
+
+/**
+ * Installs a certbot plugin given its key in ../certbot/dns-plugins.json and checks that certbot still starts; a plugin
+ * that stops certbot is uninstalled again, so the other certificates keep renewing
  *
  * @param   {string}  pluginKey
  * @returns {Promise<string>}  pip's output
@@ -106,13 +158,17 @@ const installPlugin = async (pluginKey) => {
 	}
 
 	const plugin = dnsPlugins[pluginKey];
-	return await counted(async () => {
-		logger.start(`Installing ${pluginKey}...`);
-		const output = [];
-		for (const args of pluginInstallSteps(plugin)) output.push(await runPip(args));
-		logger.complete(`Installed ${pluginKey}`);
-		return output.join("\n");
-	});
+	return await counted(() =>
+		oneAtATime(async () => {
+			logger.start(`Installing ${pluginKey}...`);
+			const output = [];
+			for (const args of pluginInstallSteps(plugin)) output.push(await runPip(args));
+			const problem = await certbotProblem();
+			if (problem !== null) await removeBrokenPlugin(plugin, problem);
+			logger.complete(`Installed ${pluginKey}`);
+			return output.join("\n");
+		}),
+	);
 };
 
 /**

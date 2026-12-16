@@ -39,6 +39,7 @@ it("lowers the count after a failing run too", async () => {
 });
 
 it("counts a plugin install", async () => {
+	await api.outside.hookCommand("certbot", "#!/bin/sh\nexit 0\n");
 	await api.outside.hookCommand("pip", waiting());
 	const install = certbot.installPlugin("cloudflare");
 	assert.equal(certbot.certbotRunning(), 1);
