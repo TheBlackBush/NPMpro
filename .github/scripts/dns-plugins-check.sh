@@ -33,7 +33,7 @@ CONTAINER="$container" OUT="$dir" xargs -P "$jobs" -L 1 sh -c '
                 process.exit(1);
             });
             process.exit(0);
-        " "$0" > "$base/out" 2>&1 || { tail -n 5 "$base/out"; exit 0; }
+        " "$0" > /dev/null 2> "$base/out" || { echo "the install failed"; tail -n 5 "$base/out"; exit 0; }
         certbot plugins --config-dir "$base/c" --work-dir "$base/w" --logs-dir "$base/l" > "$base/out" 2>&1
         grep -qxF "* $1" "$base/out" || { echo "certbot does not list the plugin $1"; tail -n 3 "$base/out"; }
     '\'' "$0" "$1" > "$OUT/$0" 2>&1 || echo "the check of $0 did not run" >> "$OUT/$0"

@@ -171,7 +171,7 @@ jobs:
         id: certbot
         # the PR's merge commit against its first parent, the base it was merged onto (a rerun compares the same pair)
         run: |
-          if git diff --quiet HEAD^1 HEAD -- backend/certbot backend/lib/certbot.js Dockerfile .github/scripts/dns-plugins-check.sh; then
+          if git diff --quiet HEAD^1 HEAD -- backend/certbot backend/lib/certbot* backend/lib/utils.js backend/lib/remove-package.py Dockerfile .github/scripts/dns-plugins-check.sh; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
