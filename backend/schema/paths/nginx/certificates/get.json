@@ -16,7 +16,7 @@
 		{
 			"in": "query",
 			"name": "expand",
-			"description": "Relations to add to each certificate of the answer: one or several of `owner` (the user who created it), `proxy_hosts`, `redirection_hosts`, `dead_hosts` and `streams` (the hosts using it as their certificate) and `mtls_proxy_hosts`, `mtls_redirection_hosts`, `mtls_dead_hosts` and `mtls_streams` (the hosts using it as their client CA), separated by commas.",
+			"description": "Relations to add to each certificate of the answer: one or several of `owner` (the user who created it), `proxy_hosts`, `redirection_hosts`, `dead_hosts` and `streams` (the hosts using it as their certificate) and `mtls_proxy_hosts`, `mtls_redirection_hosts`, `mtls_dead_hosts` and `mtls_streams` (the hosts using it as their client CA), separated by commas. A user who does not see all items gets a host that they cannot open only as `id` and `domain_names` (a stream as `id` and `incoming_port`).",
 			"schema": {
 				"type": "string",
 				"enum": [

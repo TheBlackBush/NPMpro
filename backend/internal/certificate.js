@@ -27,6 +27,7 @@ import redirectionHostModel from "../models/redirection_host.js";
 import streamModel from "../models/stream.js";
 import { getValidationSchema } from "../schema/index.js";
 import { allowedAcmeServers, instanceServer, withAccountLock, withRenewalLocks } from "./acme-account.js";
+import { shownCertificate } from "./allowed-host-view.js";
 import internalAuditLog from "./audit-log.js";
 import certificateAcme, {
 	keyFileOf,
@@ -540,7 +541,10 @@ const internalCertificate = {
 
 		if (expand) query.withGraphFetched(`[${expand.join(", ")}]`);
 		// the expanded hosts without their page HTML (one page can be 1 MiB)
-		query.runAfter((rows) => (Array.isArray(rows) ? rows.map(withoutPageHtml) : rows));
+		// the hosts the user cannot open only by name (the one place of the cut: allowed-host-view.js)
+		query.runAfter((rows) =>
+			Array.isArray(rows) ? rows.map((row) => shownCertificate(access, withoutPageHtml(row))) : rows,
+		);
 
 		return query;
 	},

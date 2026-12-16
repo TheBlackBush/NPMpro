@@ -1,3 +1,4 @@
+import { isReachable } from "../lib/allowed-proxy-hosts.js";
 import certificateModel from "../models/certificate.js";
 
 // What a user sees of other users' objects on a proxy host (the owner of an allowed host, a certificate or access list
@@ -54,4 +55,38 @@ const withKeptCertificates = async (access, row) => {
 	return row;
 };
 
-export { shownHost, withKeptCertificates };
+// the hosts a certificate lists, by relation: the table of the host and the two fields that stay when the user cannot
+// reach it (a stream has no names)
+const NAMES = ["id", "domain_names"];
+const USED_BY = {
+	proxy_hosts: ["proxy_host", NAMES],
+	redirection_hosts: ["redirection_host", NAMES],
+	dead_hosts: ["dead_host", NAMES],
+	streams: ["stream", ["id", "incoming_port"]],
+	mtls_proxy_hosts: ["proxy_host", NAMES],
+	mtls_redirection_hosts: ["redirection_host", NAMES],
+	mtls_dead_hosts: ["dead_host", NAMES],
+	mtls_streams: ["stream", ["id", "incoming_port"]],
+};
+
+/**
+ * Cuts the hosts that use a certificate to their names (a stream to its incoming port) when the request cannot reach
+ * them (in place): a host of another owner that is not on the user's list, also after it left the list. The count of
+ * hosts stays, so "in use" stays right. Only for answers; the rows are changed, so nothing that is written later may
+ * get them.
+ *
+ * @param   {Object}  access
+ * @param   {Object}  row  a certificate with any of its expanded hosts
+ * @returns {Object}  the row
+ */
+const shownCertificate = (access, row) => {
+	if (access.visibility === "all") return row;
+	for (const [relation, [table, fields]] of Object.entries(USED_BY)) {
+		if (Array.isArray(row[relation])) {
+			row[relation] = row[relation].map((host) => (isReachable(access, table, host) ? host : pick(host, fields)));
+		}
+	}
+	return row;
+};
+
+export { shownCertificate, shownHost, withKeptCertificates };

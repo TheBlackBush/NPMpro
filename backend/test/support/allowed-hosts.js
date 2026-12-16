@@ -318,6 +318,79 @@ const allowedHostTests = (ctx) => {
 		check(ok(await user.delete(`${PROXY}/${one.id}`)), "delete");
 	});
 
+	it("the certificate list cuts the hosts the user cannot open to their names", async () => {
+		const user = await ctx.api.limited(LEVELS);
+		const bearer = await token(user.user.id, { proxy_hosts: "manage", certificates: "view" });
+		const cert = await certificate(`in use ${name()}`, user.user.id);
+		const ca = await certificate(`in use ca ${name()}`, user.user.id, "mtls");
+		const reachable = await host();
+		const closed = await host();
+		const dead = ok(await ctx.admin.post("/nginx/dead-hosts", { domain_names: [name()] }));
+		const redirection = ok(
+			await ctx.admin.post("/nginx/redirection-hosts", {
+				domain_names: [name()],
+				forward_scheme: "http",
+				forward_domain_name: "target.example.org",
+				forward_http_code: 301,
+			}),
+		);
+		const stream = ok(
+			await ctx.admin.post("/nginx/streams", {
+				incoming_port: 5400,
+				forwarding_host: "10.0.9.9",
+				forwarding_port: 5000,
+				tcp_forwarding: true,
+			}),
+		);
+		const own = ok(await user.post(PROXY, bodyOf()));
+		for (const row of [reachable, closed, own]) {
+			await ctx.api.db("proxy_host").where({ id: row.id }).update({ certificate_id: cert });
+		}
+		await ctx.api.db("proxy_host").where({ id: closed.id }).update({ npmpro_mtls_certificate_id: ca });
+		await ctx.api.db("dead_host").where({ id: dead.id }).update({ certificate_id: cert });
+		await ctx.api.db("redirection_host").where({ id: redirection.id }).update({ certificate_id: cert });
+		await ctx.api.db("redirection_host").where({ id: redirection.id }).update({ npmpro_mtls_certificate_id: ca });
+		await ctx.api.db("dead_host").where({ id: dead.id }).update({ npmpro_mtls_certificate_id: ca });
+		await ctx.api.db("stream").where({ id: stream.id }).update({ certificate_id: cert });
+		await ctx.api.db("stream").where({ id: stream.id }).update({ npmpro_mtls_certificate_id: ca });
+		await allow(user, [reachable.id]);
+		const EXPAND =
+			"proxy_hosts,redirection_hosts,dead_hosts,streams,mtls_proxy_hosts,mtls_redirection_hosts,mtls_dead_hosts,mtls_streams";
+		const rowOf = async (client, certificateId) =>
+			ok(await client.get(`/nginx/certificates?expand=${EXPAND}`)).find((item) => item.id === certificateId);
+		for (const [who, client] of Object.entries({ user, bearer })) {
+			const row = await rowOf(client, cert);
+			const byId = (list, id) => list.find((item) => item.id === id);
+			// the allowed host and the own host stay whole; every host of another owner is cut
+			assert.ok(keysOf(byId(row.proxy_hosts, reachable.id)).includes("forward_host"), who);
+			assert.ok(keysOf(byId(row.proxy_hosts, own.id)).includes("forward_host"), who);
+			assert.equal(keysOf(byId(row.proxy_hosts, closed.id)), "domain_names,id", who);
+			assert.equal(keysOf(byId(row.dead_hosts, dead.id)), "domain_names,id", who);
+			assert.equal(keysOf(byId(row.redirection_hosts, redirection.id)), "domain_names,id", who);
+			assert.equal(keysOf(byId(row.streams, stream.id)), "id,incoming_port", who);
+			assert.deepEqual(
+				ids(row.proxy_hosts),
+				[reachable.id, closed.id, own.id].sort((a, b) => a - b),
+				who,
+			);
+			const caRow = await rowOf(client, ca);
+			assert.equal(keysOf(caRow.mtls_proxy_hosts[0]), "domain_names,id", who);
+			assert.equal(keysOf(caRow.mtls_dead_hosts[0]), "domain_names,id", who);
+			assert.equal(keysOf(caRow.mtls_redirection_hosts[0]), "domain_names,id", who);
+			assert.equal(keysOf(caRow.mtls_streams[0]), "id,incoming_port", who);
+		}
+		// the list is emptied: the formerly allowed host is cut too, the count stays
+		await allow(user, []);
+		const emptied = await rowOf(user, cert);
+		assert.equal(keysOf(emptied.proxy_hosts.find((item) => item.id === reachable.id)), "domain_names,id");
+		assert.equal(emptied.proxy_hosts.length, 3);
+		assert.ok(keysOf(emptied.proxy_hosts.find((item) => item.id === own.id)).includes("forward_host"));
+		// an administrator sees every row whole
+		const whole = await rowOf(ctx.admin, cert);
+		assert.ok(keysOf(whole.streams[0]).includes("forwarding_host"));
+		assert.ok(keysOf(whole.dead_hosts[0]).includes("owner_user_id"));
+	});
+
 	it("everything else of the owner stays closed", async () => {
 		const user = await ctx.api.limited(LEVELS);
 		const cert = await certificate("closed certificate");
