@@ -1,13 +1,13 @@
 #!/bin/sh
-# Installs the NPMpro parser, scenarios and alert context into a CrowdSec container as local items, until the
-# collection TheBlackBush/npmpro is on the CrowdSec hub. Run it inside the CrowdSec container, for example:
+# Installs the NPMpro parser, scenarios and alert context into a CrowdSec container as local items, for a CrowdSec
+# without the collection TheBlackBush/npmpro of the CrowdSec hub. Run it inside the CrowdSec container, for example:
 #   curl -fsSL https://raw.githubusercontent.com/TheBlackBush/NPMpro/<release tag>/scripts/crowdsec-npmpro.sh | docker exec -i crowdsec sh
 # (before the first release, use develop in place of the tag). Options, after "sh -s --" when piped: --remove deletes
 # the local items again, --help shows the usage.
 # The items are part of this file, so nothing else is downloaded; cscli installs the hub items they need.
 set -eu
 
-ITEMS_COMMIT="fddcd23"
+ITEMS_COMMIT="56fed93"
 CONF="${CROWDSEC_CONFIG_DIR:-/etc/crowdsec}"
 CONF="${CONF%/}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
@@ -170,7 +170,7 @@ switch_acquisition() {
 
 install() {
 	check_container
-	say "Installing the NPMpro items (hub branch commit $ITEMS_COMMIT) into $CONF"
+	say "Installing the NPMpro items (hub commit $ITEMS_COMMIT) into $CONF"
 	say "Hub items they need:"
 	cscli hub update </dev/null >/dev/null || fail "cscli hub update failed: check that the container reaches the internet and run this script again"
 	# shellcheck disable=SC2086 # the lists are space separated on purpose
@@ -205,7 +205,7 @@ install() {
 	say "and SCENARIOS to $HUB_SCENARIOS (in place of ZoeyVid/npmplus)."
 }
 
-# BEGIN ITEMS (generated from the hub branch, do not edit by hand)
+# BEGIN ITEMS (generated from the hub, do not edit by hand)
 write_items() {
 	put parsers/s01-parse/npmpro-logs.yaml <<'NPMPRO_ITEM'
 filter: "evt.Parsed.program startsWith 'npmpro'"
@@ -416,7 +416,7 @@ NPMPRO_ITEM
 type: leaky
 name: TheBlackBush/npmpro-login-bf
 description: "Detect bruteforce on the NPMpro web UI login"
-filter: "evt.Meta.log_type == 'http_access-log' && (evt.Meta.host_id == 'npmpro' || (evt.Meta.host_id == '' && evt.Meta.target_port == '81')) && evt.Meta.http_verb == 'POST' && evt.Meta.http_status in ['401', '403', '429'] && evt.Meta.http_path matches '^/api/tokens(/totp)?([?]|$)'"
+filter: "evt.Parsed.program startsWith 'npmpro' && evt.Meta.log_type == 'http_access-log' && (evt.Meta.host_id == 'npmpro' || (evt.Meta.host_id == '' && evt.Meta.target_port == '81')) && evt.Meta.http_verb == 'POST' && evt.Meta.http_status in ['401', '403', '429'] && evt.Meta.http_path matches '^/api/tokens(/totp)?([?]|$)'"
 groupby: evt.Meta.source_ip
 capacity: 5
 leakspeed: "2m"
@@ -435,7 +435,7 @@ NPMPRO_ITEM
 type: leaky
 name: TheBlackBush/npmpro-bad-requests
 description: "Detect clients that send many bad requests to NPMpro (400 from nginx itself, or 444 from the default site)"
-filter: "evt.Meta.log_type == 'http_access-log' && ((evt.Meta.http_status == '400' && evt.Parsed.upstream_status in ['', '-']) || (evt.Meta.http_status == '444' && evt.Meta.host_id == 'default'))"
+filter: "evt.Parsed.program startsWith 'npmpro' && evt.Meta.log_type == 'http_access-log' && ((evt.Meta.http_status == '400' && evt.Parsed.upstream_status in ['', '-']) || (evt.Meta.http_status == '444' && evt.Meta.host_id == 'default'))"
 groupby: evt.Meta.source_ip
 capacity: 10
 leakspeed: "10s"

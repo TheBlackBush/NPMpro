@@ -1,9 +1,8 @@
 #!/usr/bin/env sh
 # Fails when the old project name appears outside the places that must keep it.
 # Wiki pages that need it: the NPMplus upgrade page (folder and table names) and the pages that link to it (Home,
-# sidebar, Troubleshooting, Upgrade-notes, CrowdSec-Log-format). CrowdSec hub names keep the old spelling: the
-# collection ZoeyVid/npmplus, the bouncer crowdsec-npmplus-bouncer and the log type (`type: npmplus` in acquisition
-# files, which scripts/crowdsec-npmpro.sh switches to npmpro).
+# sidebar, Troubleshooting, Upgrade-notes, CrowdSec-Log-format). The old CrowdSec hub items ZoeyVid/npmplus keep their
+# name, and scripts/crowdsec-npmpro.sh switches acquisition files of the old log type.
 # The converter of older develop image databases (backend/lib/database/legacy-develop.js, its tests and fixtures) reads
 # the old column names, like the migrations.
 set -u
@@ -24,7 +23,7 @@ hits="$(git grep -n -i npmplus -- . \
     ':!backend/test/migrate-data-folder.test.sh' \
     ':!rootfs/usr/local/bin/migrate-data-folder.sh' \
     ':!.github/scripts/check-names.sh' ':!scripts/crowdsec-npmpro.sh' \
-    | grep -v -e 'ZoeyVid/npmplus' -e 'crowdsec-npmplus-bouncer' -e 'type: npmplus')"
+    | grep -v 'ZoeyVid/npmplus')"
 
 # migrations up to the rename may keep the old names, newer ones may not
 for file in $(git grep -l -i npmplus -- backend/migrations); do
