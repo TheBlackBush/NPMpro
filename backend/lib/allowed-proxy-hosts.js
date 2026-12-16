@@ -98,7 +98,7 @@ const isOthersHost = (access, row) => access.visibility !== "all" && row.owner_u
 
 /** Takes a deleted proxy host out of every list, in the transaction of the delete */
 const dropFromLists = async (trx, hostId) => {
-	const rows = await trx("user_permission").whereNotNull("meta").select("id", "meta").forUpdate();
+	const rows = await trx("user_permission").whereNotNull("meta").select("id", "meta").orderBy("id").forUpdate();
 	for (const row of rows) {
 		const ids = proxyHostIdsOf(row.meta);
 		if (!ids.includes(hostId)) continue;
