@@ -59,7 +59,7 @@ Run the two `cscli hub` commands again after pulling a new CrowdSec image, to ge
 
 ## 3. Log files
 
-Nothing to do: NPMpro writes the log files while CrowdSec is set up.
+Nothing to do now: NPMpro writes the log files while its bouncer is enabled ([step 7](#7-set-up-the-bouncer-in-npmpro)).
 
 ## 4. Create the acquisition file
 
@@ -98,17 +98,17 @@ docker restart crowdsec
 docker logs crowdsec
 ```
 
-The log should show that the files of the first part (for example `/opt/npmpro/nginx/logs/access.log`) are read and that the AppSec component listens on `0.0.0.0:7422`. Errors in the acquisition file show up here too.
+The log should show that the AppSec component listens on `0.0.0.0:7422`. Errors in the acquisition file show up here too. `No matching files` for the NPMpro logs is normal on a first setup: the files appear in step 7, and CrowdSec reads them after the restart at its end.
 
 New installs write the logs as JSON. An install from before keeps the classic format, which the collection reads too. Optional there: switch **Settings, Logs & monitoring, Log format** to **JSON** ([why and how](CrowdSec-Log-format#json-log-format-and-the-npmpro-parser)), then restart the NPMpro container once, so GoAccess reads the new format.
 
 ## 6. Create the bouncer key
 
 ```bash
-docker exec crowdsec cscli bouncers add npmpro
+docker exec crowdsec cscli bouncers add npmpro -o raw
 ```
 
-The output contains an API key. Copy it now: it is shown only once. If you lose it, run `docker exec crowdsec cscli bouncers delete npmpro` and add the bouncer again.
+The output is the API key. Copy it now: it is shown only once. If you lose it, run `docker exec crowdsec cscli bouncers delete npmpro` and add the bouncer again.
 
 ## 7. Set up the bouncer in NPMpro
 
@@ -123,6 +123,12 @@ Open **Settings, CrowdSec** in NPMpro:
 
 Saving checks the connection first: a wrong key or an unreachable LAPI or AppSec stops the save with the reason, and **Save anyway** saves all the same (for example while CrowdSec is not running yet). The settings apply at once with an nginx reload; NPMpro does not restart. The docker logs show `[Crowdsec] Initialisation done` after each save.
 
+Now restart CrowdSec once more. On a first setup NPMpro creates the log files with this save, and CrowdSec never reads a file that was missing at its start:
+
+```bash
+docker restart crowdsec
+```
+
 **Save anyway** is refused when it would lock you out: AppSec fails, **When AppSec cannot be reached** is **Deny the request** and the admin UI is on **Checked like every host**. Fix the API key or the AppSec URL, set the failure action to **Let the request through**, or choose **Bans only** or **Left out** for **Admin UI and CrowdSec**. The last choice protects only the admin UI: your hosts stay blocked while AppSec fails with deny, so fix AppSec or the failure action as well.
 
 ## Check that it works
@@ -131,12 +137,12 @@ Saving checks the connection first: a wrong key or an unreachable LAPI or AppSec
    ```bash
    docker exec crowdsec cscli metrics
    ```
-   The acquisition table should list `/opt/npmpro/nginx/logs/access.log` with a growing number of lines read and parsed. "Lines parsed" should be close to "Lines read". If "Lines unparsed" grows instead, the parser is outdated: run the [hub update](#2-update-the-hub) again. If the file is missing from the table or nothing is parsed at all, check the `type` in the acquisition file.
+   The acquisition table should list `/opt/npmpro/nginx/logs/access.log` with a growing number of lines read and parsed. "Lines parsed" should be close to "Lines read". If "Lines unparsed" grows instead, the parser is outdated: run the [hub update](#2-update-the-hub) again. Unparsed lines of `error.log` are normal: the parser reads only its rate-limit lines. If `access.log` is missing from the table, open one of your hosts, then restart CrowdSec as at the end of step 7. If nothing is parsed at all, check the `type` in the acquisition file.
 2. **The bouncer is connected:**
    ```bash
    docker exec crowdsec cscli bouncers list
    ```
-   The `npmpro` bouncer should show a recent last pull. In `live` mode it first appears after a request has reached one of your hosts.
+   The list should show the `npmpro` bouncer as valid.
 3. **A test ban:** find the public IP of a second device, for example a phone on mobile data, and ban it for 5 minutes:
    ```bash
    docker exec crowdsec cscli decisions add --ip 203.0.113.7 --duration 5m --reason "test ban"
