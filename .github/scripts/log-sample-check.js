@@ -1,12 +1,16 @@
 // Part of the image smoke test (.github/workflows/docker.yml): sends real requests to a running NPMpro, once with the
 // classic and once with the JSON log format, reads the lines nginx wrote and fails unless every line matches the field
-// lists and the traffic parser. The Log format and Write log files settings are put back as they were found.
+// lists and the traffic parser. It also provokes a rate limit line in error.log and failed TLS handshakes in tls.log,
+// which the CrowdSec parser of the hub reads. The logs settings are put back as they were found.
 // Usage: CHECK_PASSWORD=... node .github/scripts/log-sample-check.js <base URL>
 // Environment: CHECK_PASSWORD (admin password), CHECK_CONTAINER (container name, default npmpro), CHECK_HTTP_PORT and
-// CHECK_HTTPS_PORT (the proxy ports on the host of the base URL, default 80 and 443), NODE_TLS_REJECT_UNAUTHORIZED=0.
+// CHECK_HTTPS_PORT (the proxy ports on the host of the base URL, default 80 and 443), CHECK_SAMPLES_DIR (a folder for
+// the lines and the values CrowdSec must read from them, see crowdsec-parser-check.sh), NODE_TLS_REJECT_UNAUTHORIZED=0.
 // The instance must already be set up (the CSP check does that). Needs docker, and nc inside the container.
 import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
 import net from "node:net";
+import path from "node:path";
 import process from "node:process";
 import tls from "node:tls";
 import { ACCESS_FIELDS, LOG_FORMATS, STREAM_FIELDS, tokenizeClassic } from "../../backend/lib/log-format.js";
@@ -21,6 +25,30 @@ const proxyHost = new URL(base).hostname;
 const httpPort = Number(process.env.CHECK_HTTP_PORT ?? 80);
 const httpsPort = Number(process.env.CHECK_HTTPS_PORT ?? 443);
 const LOG_DIR = "/data/nginx/logs";
+const SAMPLE_HOST = "log-sample.check.example.com";
+const LIMITED_HOST = "log-sample-limit.check.example.com";
+// what the CrowdSec parser matches: the limit_req line of error.log and three kinds of failed handshakes in tls.log
+const LIMIT_LINE = /^\S+ \S+ \[error\] \d+#\d+: \*\d+ limiting requests, excess: \d+\.\d+ by zone "[^"]*", client: (\S+), server: /;
+// a TLS record with a client hello longer than allowed, and the first bytes of one, after which the client leaves
+const OVERSIZED_HELLO = Buffer.from("160301000401ffffff", "hex");
+const CUT_HELLO = Buffer.from("160301", "hex");
+const TLS_PROBES = [
+	{
+		sub_type: "garbage",
+		line: /^\S+ \S+ \[info\] \d+#\d+: \*\d+ client sent plain HTTP request to HTTPS port while [^,]+, client: (\S+), server: /,
+		send: () => rawRequest(httpsPort, `GET / HTTP/1.1\r\nHost: ${proxyHost}\r\nConnection: close\r\n\r\n`, false),
+	},
+	{
+		sub_type: "garbage",
+		line: /^\S+ \S+ \[info\] \d+#\d+: \*\d+ SSL_do_handshake\(\) failed \(SSL: error:[0-9a-f]+:SSL routines:\w+:EXCESSIVE_MESSAGE_SIZE\) while SSL handshaking, client: (\S+), server: /,
+		send: () => rawRequest(httpsPort, OVERSIZED_HELLO, false),
+	},
+	{
+		sub_type: "closed",
+		line: /^\S+ \S+ \[info\] \d+#\d+: \*\d+ peer closed connection in SSL handshake while SSL handshaking, client: (\S+), server: /,
+		send: () => rawRequest(httpsPort, CUT_HELLO, false, true),
+	},
+];
 // the stream's incoming port: below the Linux ephemeral range (32768 and up), the smoke container shares the runner's
 // network (--network host), so a port in use there makes the reload fail
 const STREAM_PORT_FIRST = 25000;
@@ -34,6 +62,9 @@ const PORT_IN_USE = /in use|already uses the incoming port|NPMpro itself listens
 const JSON_TEXT = /^[[{]/;
 
 let cookie = "";
+
+// the lines for the CrowdSec job: { file, line, want }, want holds the meta fields its parser must set
+const samples = [];
 
 async function call(method, path, body) {
 	const headers = { cookie };
@@ -69,13 +100,13 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // the number of lines a log file has now, 0 before it exists
 const lineCount = (file) => Number(inContainer("sh", "-c", `wc -l < ${file} 2>/dev/null || echo 0`).trim());
 const linesAfter = (file, count) =>
-	inContainer("tail", "-n", `+${count + 1}`, file)
+	inContainer("sh", "-c", `tail -n +${count + 1} ${file} 2>/dev/null || true`)
 		.split("\n")
 		.filter((line) => line !== "");
 
 // one raw request over a plain or TLS socket, the answer is not read; nginx may close or reset the connection (a
-// request it answers with 444, or cannot read) and that is the answer
-function rawRequest(port, text, secure) {
+// request it answers with 444, or cannot read) and that is the answer. leave: close our side after the text
+function rawRequest(port, text, secure, leave = false) {
 	return new Promise((resolve) => {
 		const socket = secure
 			? tls.connect({ host: proxyHost, port, rejectUnauthorized: false })
@@ -83,10 +114,26 @@ function rawRequest(port, text, secure) {
 		socket.setTimeout(5000, () => socket.destroy());
 		socket.on("error", resolve);
 		socket.on("close", resolve);
-		socket.on(secure ? "secureConnect" : "connect", () => socket.write(text));
+		socket.on(secure ? "secureConnect" : "connect", () => (leave ? socket.end(text) : socket.write(text)));
 		socket.on("data", () => {});
 	});
 }
+
+// Sends until the log file has a new line that matches, and returns it: a save answers before the reload is over, so
+// the first requests may still reach the old workers.
+async function waitForLine(file, send, matches) {
+	const before = lineCount(`${LOG_DIR}/${file}`);
+	for (let attempt = 0; attempt < 30; attempt += 1) {
+		await send();
+		await pause(500);
+		const line = linesAfter(`${LOG_DIR}/${file}`, before).find(matches);
+		if (line !== undefined) return line;
+	}
+	throw new Error(`${file}: no expected line after 30 tries, the last ones: ${linesAfter(`${LOG_DIR}/${file}`, before).slice(-3).join("\n")}`);
+}
+
+const requestHost = (host) => () =>
+	rawRequest(httpPort, `GET /log-sample HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`, false);
 
 async function sendRequests() {
 	await fetchRetry(`${base}/api`);
@@ -145,6 +192,7 @@ async function streamRequest(failures) {
 	} finally {
 		await must("DELETE", `/nginx/streams/${stream.id}`);
 	}
+	return stream;
 }
 
 // the field values of a line, or null when it does not have the fields of its format
@@ -188,13 +236,113 @@ async function waitForFormat(format) {
 	throw new Error(`nginx still writes the other format than ${format} after 15 seconds`);
 }
 
-async function checkFormat(format, failures) {
+// A request to a 404 host and a malformed one, and the stream line: what CrowdSec must read from them. The values come
+// from what was sent, not from the line; only the client address is the one nginx logged.
+async function sampleFormat(format, host, stream, streamLines) {
+	const client = (line, fields) => fieldsOf(format, line, fields)?.remote_addr;
+	const line = await waitForLine("access.log", requestHost(SAMPLE_HOST), (text) => text.includes("GET /log-sample HTTP/1.1"));
+	samples.push({
+		file: "access.log",
+		line,
+		want: {
+			log_type: "http_access-log",
+			source_ip: client(line, ACCESS_FIELDS),
+			http_status: "404",
+			target_fqdn: SAMPLE_HOST,
+			host_id: `dead-${host.id}`,
+		},
+	});
+	const garbage = await waitForLine(
+		"access.log",
+		() => rawRequest(httpPort, "GARBAGE\r\n\r\n", false),
+		(text) => text.includes("GARBAGE"),
+	);
+	samples.push({
+		file: "access.log",
+		line: garbage,
+		want: { log_type: "http_access-log", source_ip: client(garbage, ACCESS_FIELDS), http_status: "400" },
+	});
+	const streamLine = streamLines.find((text) => text.includes(`stream-${stream.id}`));
+	if (streamLine === undefined) throw new Error(`${format} stream log: no line of stream-${stream.id}`);
+	samples.push({
+		file: "stream.log",
+		line: streamLine,
+		want: {
+			log_type: "npmpro_stream-log",
+			source_ip: client(streamLine, STREAM_FIELDS),
+			stream_id: `stream-${stream.id}`,
+			target_port: String(stream.incoming_port),
+		},
+	});
+}
+
+// 127.0.0.1 is limited only with npmpro_rate_limit_private; one request a minute and no burst, so the second is refused
+async function sampleRateLimit() {
+	const host = await must("POST", "/nginx/dead-hosts", {
+		domain_names: [LIMITED_HOST],
+		npmpro_rate_limit_enabled: true,
+		npmpro_rate_limit_rate: 1,
+		npmpro_rate_limit_unit: "m",
+		npmpro_rate_limit_burst: 0,
+		npmpro_rate_limit_private: true,
+	});
+	try {
+		const line = await waitForLine(
+			"error.log",
+			requestHost(LIMITED_HOST),
+			(text) => LIMIT_LINE.test(text) && text.includes(`host: "${LIMITED_HOST}"`),
+		);
+		samples.push({
+			file: "error.log",
+			line,
+			want: {
+				log_type: "http_error-log",
+				sub_type: "req_limit_exceeded",
+				source_ip: LIMIT_LINE.exec(line)[1],
+				target_fqdn: LIMITED_HOST,
+			},
+		});
+		console.log(`rate limit: ${line}`);
+	} finally {
+		await must("DELETE", `/nginx/dead-hosts/${host.id}`);
+	}
+}
+
+async function sampleHandshakes() {
+	await must("PUT", "/settings/runtime/logs", { tls_handshake_log: true });
+	for (const probe of TLS_PROBES) {
+		const line = await waitForLine("tls.log", probe.send, (text) => probe.line.test(text));
+		samples.push({
+			file: "tls.log",
+			line,
+			want: {
+				log_type: "npmpro_tls-handshake",
+				sub_type: probe.sub_type,
+				source_ip: probe.line.exec(line)[1],
+				tls_transport: "tcp",
+			},
+		});
+		console.log(`TLS handshake: ${line}`);
+	}
+}
+
+// the lines per log file, as CrowdSec reads them, and samples.json for crowdsec-explain-check.js
+function writeSamples(folder) {
+	mkdirSync(folder, { recursive: true });
+	for (const file of new Set(samples.map((sample) => sample.file))) {
+		const lines = samples.filter((sample) => sample.file === file).map((sample) => sample.line);
+		writeFileSync(path.join(folder, file), `${lines.join("\n")}\n`);
+	}
+	writeFileSync(path.join(folder, "samples.json"), JSON.stringify(samples, null, "\t"));
+}
+
+async function checkFormat(format, host, failures) {
 	await must("PUT", "/settings/runtime/logs", { log_format: format });
 	await waitForFormat(format);
 	const accessBefore = lineCount(`${LOG_DIR}/access.log`);
 	const streamBefore = lineCount(`${LOG_DIR}/stream.log`);
 	await sendRequests();
-	await streamRequest(failures);
+	const sent = await streamRequest(failures);
 	await pause(1000);
 	const access = linesAfter(`${LOG_DIR}/access.log`, accessBefore);
 	const stream = linesAfter(`${LOG_DIR}/stream.log`, streamBefore);
@@ -204,22 +352,34 @@ async function checkFormat(format, failures) {
 	// the request to the admin UI and the one by IP to the HTTPS port are the first two lines
 	console.log(`${format} access: ${access.find((line) => line.includes("GARBAGE")) ?? access[0]}`);
 	console.log(`${format} stream: ${stream[0]}`);
+	await sampleFormat(format, host, sent, stream);
 }
 
 await login();
 const saved = await must("GET", "/settings/runtime/logs");
 const failures = [];
+let sampleHost = null;
 try {
 	await must("PUT", "/settings/runtime/logs", { write_log_files: true });
+	sampleHost = await must("POST", "/nginx/dead-hosts", { domain_names: [SAMPLE_HOST] });
 	await pause(1000);
-	for (const format of LOG_FORMATS) await checkFormat(format, failures);
+	for (const format of LOG_FORMATS) await checkFormat(format, sampleHost, failures);
+	await sampleRateLimit();
+	await sampleHandshakes();
+	if (process.env.CHECK_SAMPLES_DIR) writeSamples(process.env.CHECK_SAMPLES_DIR);
 } catch (error) {
 	failures.push(String(error));
 } finally {
 	// a failed restore is reported with the failures before it, not instead of them
 	try {
+		if (sampleHost) await must("DELETE", `/nginx/dead-hosts/${sampleHost.id}`);
+	} catch (err) {
+		failures.push(`could not delete the sample host: ${err.message}`);
+	}
+	try {
 		await must("PUT", "/settings/runtime/logs", {
 			log_format: saved.log_format,
+			tls_handshake_log: saved.tls_handshake_log,
 			write_log_files: saved.write_log_files,
 		});
 	} catch (err) {
@@ -231,4 +391,4 @@ if (failures.length > 0) {
 	console.error(failures.join("\n"));
 	process.exit(1);
 }
-console.log("the real log lines of both formats match the field lists and the parser");
+console.log("the real log lines of both formats match the field lists and the parser, and the rate limit and TLS lines came");
