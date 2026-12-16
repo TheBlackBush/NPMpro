@@ -489,9 +489,19 @@ it("a user's token reaches the allowed proxy hosts, and sees the owner's objects
 	const meta = { proxy_host_ids: [shared.id] };
 	assert.equal((await admin.put(`/users/${user.user.id}/permissions`, { meta })).status, 200);
 	const token = await makeToken({ ...levels("hidden"), visibility: "user", proxy_hosts: "manage" }, user.user.id);
-	const seen = (await run(token, "list_hosts", { type: "proxy" })).items.map((item) => item.id);
-	assert.deepEqual(seen, [shared.id]);
+	const seenHosts = (await run(token, "list_hosts", { type: "proxy" })).items;
+	assert.deepEqual(
+		seenHosts.map((item) => item.id),
+		[shared.id],
+	);
 	assert.equal((await run(token, "get_host", { type: "proxy", id: shared.id })).id, shared.id);
+	// the list holds no more of the owner's objects than the single host
+	const [inList] = seenHosts;
+	assert.equal(JSON.stringify(inList).includes("admin@example.com"), false);
+	assert.equal(JSON.stringify(inList).includes("192.0.2.77"), false);
+	assert.deepEqual(inList.access_lists ?? [{ id: list.id, name: "owner list" }], [
+		{ id: list.id, name: "owner list" },
+	]);
 	const saved = await run(token, "update_proxy_host", { id: shared.id, data: { npmpro_description: "by mcp" } });
 	assert.equal(saved.npmpro_description, "by mcp");
 	assert.equal(saved.owner_user_id, adminId);

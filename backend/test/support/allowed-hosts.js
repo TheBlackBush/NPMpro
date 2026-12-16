@@ -410,6 +410,28 @@ const allowedHostTests = (ctx) => {
 		assert.equal(foreign.status, 404);
 		assert.equal(foreign.status, missing.status);
 		assert.equal(foreign.body.error.message.replace(spare, "#"), missing.body.error.message.replace("999999", "#"));
+		// a CA and a location list of the guest that are not on the host: refused like a missing id
+		const spareCa = await certificate(`guest spare ca ${name()}`, guest.user.id, "mtls");
+		const spareLocationList = await accessList(guest, "guest spare location list");
+		const missingCa = await owner.put(`${PROXY}/${one.id}`, { ...body, npmpro_mtls_certificate_id: 999_999 });
+		const foreignCa = await owner.put(`${PROXY}/${one.id}`, { ...body, npmpro_mtls_certificate_id: spareCa });
+		assert.equal(foreignCa.status, 404);
+		assert.equal(foreignCa.status, missingCa.status);
+		assert.equal(
+			foreignCa.body.error.message.replace(spareCa, "#"),
+			missingCa.body.error.message.replace("999999", "#"),
+		);
+		const locationOf = (listIdsOf) => [{ ...location, npmpro_access_list_ids: listIdsOf }];
+		const missingLocation = await owner.put(`${PROXY}/${one.id}`, {
+			...body,
+			locations: locationOf([locationList, 999_999]),
+		});
+		const foreignLocation = await owner.put(`${PROXY}/${one.id}`, {
+			...body,
+			locations: locationOf([locationList, spareLocationList]),
+		});
+		assert.equal(foreignLocation.status, missingLocation.status);
+		assert.equal(foreignLocation.body.error.message, missingLocation.body.error.message);
 		const missingList = await owner.put(`${PROXY}/${one.id}`, {
 			...body,
 			npmpro_access_list_ids: [list, 999_999],
@@ -429,6 +451,18 @@ const allowedHostTests = (ctx) => {
 		});
 		assert.equal(onSecond.status, 400);
 		assert.equal("npmpro_kept_certificates" in ok(await owner.get(`${PROXY}/${second.id}`)), false);
+		// the same save with an API token of the owner
+		const ownerToken = await token(owner.user.id, {
+			proxy_hosts: "manage",
+			access_lists: "view",
+			certificates: "view",
+		});
+		const byToken = ok(await ownerToken.put(`${PROXY}/${one.id}`, { ...body, npmpro_description: "by token" }));
+		assert.equal(byToken.certificate_id, cert);
+		assert.equal(byToken.npmpro_mtls_certificate_id, ca);
+		assert.deepEqual(listIds(byToken), [list]);
+		assert.deepEqual(listIds(byToken.locations[0]), [locationList]);
+		assert.equal((await ownerToken.put(`${PROXY}/${one.id}`, { ...body, certificate_id: spare })).status, 404);
 	});
 
 	it("a token reaches the allowed hosts, never above its own level or with it hidden", async () => {
