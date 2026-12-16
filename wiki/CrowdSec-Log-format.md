@@ -52,7 +52,7 @@ The stream id is `-` when the server does not set one.
 
 ### JSON log format and the NPMpro parser
 
-Settings, Logs & monitoring has a Log format setting (`NGINX_LOG_FORMAT`): **Classic** (the default) or **JSON**. Both hold the same fields in the same order. JSON writes one object per line. A key is the nginx variable of the tables above without the `$` and without `npmpro_`: `time_local`, `remote_addr`, `request_time`, `status`, `host_id` (`$npmpro_host_id`), `stream_id` (`$npmpro_stream_id`). The Host field is `host`.
+Settings, Logs & monitoring has a Log format setting (`NGINX_LOG_FORMAT`): **Classic** or **JSON**. New installs start with JSON, installs from before keep Classic until you change it. A tool that reads only classic lines needs `NGINX_LOG_FORMAT=classic`. Both hold the same fields in the same order. JSON writes one object per line. A key is the nginx variable of the tables above without the `$` and without `npmpro_`: `time_local`, `remote_addr`, `request_time`, `status`, `host_id` (`$npmpro_host_id`), `stream_id` (`$npmpro_stream_id`). The Host field is `host`.
 
 Every value is a string, and `""` when empty, including numbers such as `status` and `request_time`: use `tonumber` for comparisons. `host_id` and `stream_id` are `-` when no id is set (for example on a malformed request that nginx refuses itself), so look for `"-"`, not `""`.
 
