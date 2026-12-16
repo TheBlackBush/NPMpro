@@ -32,6 +32,7 @@ import certificateAcme, {
 	keyFileOf,
 	removeLineage,
 	renewalParamsOf,
+	renewSwitchedPlugins,
 	revokeBestEffort,
 	runCertonly,
 } from "./certificate-acme.js";
@@ -128,19 +129,22 @@ const moveOrphans = async () => {
  * to name usable accounts first (prepareRenewals); a failure is logged. The renewal confs of lineages without a certificate
  * row are moved away first (`before`), so they are neither prepared nor renewed.
  *
- * @returns {Promise<{error: ?string}>}  the certbot error text of the run, null when certbot exited 0
+ * @param   {Object[]}  certificates  the Let's Encrypt rows
+ * @returns {Promise<{error: ?string, errors: Map<number, string>}>}  the certbot error text of the run, null when certbot
+ *          exited 0, and the texts of the certificates renewed on their own (renewSwitchedPlugins)
  */
-const renewDue = () =>
+const renewDue = (certificates) =>
 	withRenewalLocks(
 		async () => {
+			const errors = await renewSwitchedPlugins(certificates);
 			try {
 				const result = await runCertbot(["--config", CERTBOT_INI, "renew", "--quiet"]);
 				if (result) logger.info(`Renew Result: ${result}`);
-				return { error: null };
+				return { error: null, errors };
 			} catch (err) {
 				// the text is logged by the renewal report, once credential values are scrubbed from it
 				logger.warn("Certbot completed with errors");
-				return { error: cleanCertbotMessage(err?.message ?? String(err)) };
+				return { error: cleanCertbotMessage(err?.message ?? String(err)), errors };
 			}
 		},
 		{ before: moveOrphans },
@@ -209,7 +213,7 @@ const internalCertificate = {
 
 		try {
 			const before = await snapshotBeforeRenewal();
-			const renewal = await renewDue();
+			const renewal = await renewDue(before.rows);
 
 			try {
 				await internalNginx.reload();
@@ -248,7 +252,7 @@ const internalCertificate = {
 				logger.info("Renew Complete");
 			}
 
-			await reportRenewalRun({ ...before, refreshed, error: renewal.error });
+			await reportRenewalRun({ ...before, refreshed, ...renewal });
 			await internalCertificate.checkCertificateExpiry();
 		} catch (err) {
 			logger.error(err);

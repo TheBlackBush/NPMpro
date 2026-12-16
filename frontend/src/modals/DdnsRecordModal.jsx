@@ -51,6 +51,7 @@ import {
 	normalizeRecordName,
 	providerSwitchReset,
 	suggestedZone,
+	updaterProviders,
 	zoneFor,
 } from "src/modules/DdnsForms";
 import { hostOfRecord, hostOpener, isManagedRecord, isOrphanRecord } from "src/modules/DdnsManaged";
@@ -194,7 +195,7 @@ function NameField({ wildcards, zones, names }) {
 
 // the credential: only providers with an updater; a new record takes the one whose domains cover the name until the
 // user picks one
-function CredentialField({ ownerUserId, canUse, zones, credentials, userId, isNew }) {
+function CredentialField({ ownerUserId, canUse, providers, zones, credentials, userId, isNew }) {
 	const { setValue } = useFormContext();
 	const name = useWatch({ name: "name" });
 	const credentialId = useWatch({ name: "credentialId" });
@@ -205,6 +206,7 @@ function CredentialField({ ownerUserId, canUse, zones, credentials, userId, isNe
 		const { preselect } = challengeSuggestion({
 			names: name ? [name] : [],
 			zones,
+			providers,
 			credentials: usable,
 			userId,
 			credentialId: credentialId ?? null,
@@ -222,7 +224,7 @@ function CredentialField({ ownerUserId, canUse, zones, credentials, userId, isNe
 		applied.current = step.applied;
 		if (step.set) setValue("credentialId", step.set.credentialId, { shouldDirty: false });
 		else if (step.clear) setValue("credentialId", undefined, { shouldDirty: false });
-	}, [name, credentialId, handPicked, zones, credentials, canUse, userId, setValue]);
+	}, [name, credentialId, handPicked, zones, providers, credentials, canUse, userId, setValue]);
 	return (
 		<DnsCredentialSelect
 			name="credentialId"
@@ -496,6 +498,7 @@ function RecordFields({ stored, prefilled, providers, credentials, zones, names,
 	const note = providerNoteOf(provider);
 	const choices = useMemo(() => credentiallessChoices(providers, isAdmin), [providers, isAdmin]);
 	const canUse = useMemo(() => (c) => providers.some((p) => p.credentialProvider === c.provider), [providers]);
+	const updaters = useMemo(() => updaterProviders(providers), [providers]);
 	const { setValue } = useFormContext();
 	const lastProvider = useRef(providerId);
 	// on Add, another provider starts with empty details: one service's password or URL never goes to another (the
@@ -516,6 +519,7 @@ function RecordFields({ stored, prefilled, providers, credentials, zones, names,
 					<CredentialField
 						ownerUserId={ownerUserId}
 						canUse={canUse}
+						providers={updaters}
 						zones={zones.suggestion}
 						credentials={credentials}
 						userId={userId}

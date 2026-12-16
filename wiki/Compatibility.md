@@ -13,6 +13,6 @@ What NPMpro needs to run and how it differs from the upstream project.
 
 - NPMpro does not trust Cloudflare until you turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`); read [this](Security-Network-and-TLS#cloudflare-checklist) first.
 - route53 is not supported as a DNS challenge provider, and Amazon CloudFront IPs cannot be trusted automatically, even with Trust Cloudflare on.
-- These certbot DNS plugins were replaced, so certificates that use one of them do not renew and must be recreated: `certbot-dns-he`, `certbot-dns-dnspod`, `certbot-dns-online`, `certbot-dns-powerdns` and `certbot-dns-do`.
+- These certbot DNS plugins were replaced, so certificates that use one of them do not renew and must be recreated: `certbot-dns-he`, `certbot-dns-dnspod`, `certbot-dns-online`, `certbot-dns-powerdns` and `certbot-dns-do`. The same goes for `certbot-dns-dreamhost`, whose provider has a new API; `certbot-dns-cloudxns` and `certbot-dns-google-domains` were removed without a replacement because the services are gone, see [Upgrade notes](Upgrade-notes#data-and-operations).
 - The nginx config has many changes and improvements. Do not copy custom or advanced nginx config from guides on the internet: NPMpro already sets most of it, and a duplicate directive fails the config check.
 - Many forms behave differently, see [Host options](Host-options).

@@ -3,6 +3,7 @@ import { certificateFile } from "../lib/certificate-files.js";
 import { scrubSecrets } from "../lib/ddns/errors.js";
 import { credentialFields, secretValuesOf } from "../lib/dns-credential-values.js";
 import { expiryState, toDate } from "../lib/expiry.js";
+import { removedProviderMessage } from "../lib/removed-dns-providers.js";
 import { ssl as logger } from "../logger.js";
 import certificateModel from "../models/certificate.js";
 import dnsCredentialModel from "../models/dns_credential.js";
@@ -98,20 +99,27 @@ const secretsOf = async (rows) => {
  * @param {Set}      run.due        ids that were soon or expired before the run
  * @param {Object[]} run.refreshed  { id, expires_on, npmpro_valid_from } of every certificate whose dates were read again
  * @param {?string}  run.error      the certbot text of the run, null when certbot exited 0
+ * @param {Map<number, string>} [run.errors]  the certbot text of a certificate that had a run of its own
  */
-const reportRenewalRun = ({ rows, due, refreshed, error }) =>
+const reportRenewalRun = ({ rows, due, refreshed, error, errors = new Map() }) =>
 	guarded("the renewal report", async () => {
 		const now = new Date();
 		// the run's text holds no account path and no credential value of any certificate of the run; when a credential
 		// cannot be opened the text is generic
 		let text = null;
-		if (error !== null) {
+		const own = new Map();
+		if (error !== null || errors.size > 0) {
 			const secrets = await guarded("the credential values", () => secretsOf(rows));
-			text =
-				secrets === undefined
-					? GENERIC_ERROR
-					: scrubSecrets(String(error).replace(ACCOUNT_PATH, "***"), secrets);
-			logger.warn(`Certbot completed with errors: ${text}`);
+			const shown = (raw) =>
+				secrets === undefined ? GENERIC_ERROR : scrubSecrets(String(raw).replace(ACCOUNT_PATH, "***"), secrets);
+			for (const [id, raw] of errors) {
+				own.set(id, shown(raw));
+				logger.warn(`Cert #${id}: ${own.get(id)}`);
+			}
+			if (error !== null) {
+				text = shown(error);
+				logger.warn(`Certbot completed with errors: ${text}`);
+			}
 		}
 		const dates = new Map(refreshed.map((one) => [one.id, one]));
 		for (const row of rows) {
@@ -120,12 +128,16 @@ const reportRenewalRun = ({ rows, due, refreshed, error }) =>
 			if (due.has(row.id) && after !== "ok") {
 				// certbot exits 0 when it found nothing due (its renewal point can lie after the warning window): a run
 				// without an error fails a certificate only when it expired, else its state is left as it is
-				if (error !== null || after === "expired") {
+				if (error !== null || own.has(row.id) || after === "expired") {
 					await notify.reportState(RENEWAL_FAILED, String(row.id), {
 						state: "bad",
 						source: {
 							...current,
-							error: text ?? "The certificate expired and the renewal did not renew it",
+							error:
+								(row.npmpro_dns_challenge ? removedProviderMessage(row.npmpro_dns_provider) : null) ??
+								own.get(row.id) ??
+								text ??
+								"The certificate expired and the renewal did not renew it",
 						},
 					});
 				}

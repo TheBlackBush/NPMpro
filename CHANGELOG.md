@@ -33,7 +33,7 @@ below as its release notes.
 - **DNS:** Domain Names fields suggest the DNS domains of your credentials and the names hosts and certificates use, and the DNS challenge suggests the credential whose domains cover the names.
 - **DNS:** DNS credentials know the domains (zones) they manage: a Domains tab under Certificates & DNS, a Domains line in the credential window, and domains in backups.
 - **DNS:** fetch the domains of a Cloudflare, DigitalOcean, Hetzner Cloud, Gandi, OVH, PowerDNS, Linode, Vultr, deSEC, bunny.net,
-  Porkbun, IONOS or GoDaddy credential from the provider.
+  Porkbun, IONOS or GoDaddy (old plugin) credential from the provider.
 - **DNS:** Merge DNS credentials: **Merge into...** in the row menu moves the certificates, Dynamic DNS records and domains of a credential to another of the same provider and owner; the list shows which credentials hold the same key.
 - **Certificates:** the ACME account in Settings, Certificates as a connection: a status card (Connected, Waiting, Failed or Not
   connected) with Change, Try again and Connect, and a Connect window for the CA (Let's Encrypt, ZeroSSL, Google Trust
@@ -160,11 +160,14 @@ below as its release notes.
 - **Nextcloud AIO:** a new AIO proxy host uses response buffering RAM only (forced) instead of buffering off; existing AIO hosts keep their mode.
 - **API:** npmpro_proxy_response_buffering of proxy hosts and locations is one of six modes instead of true or false; a boolean is refused.
 - **Access lists:** on plain HTTP, a Force HTTPS host whose every location uses the same country list refuses a blocked visitor (403 page or 444) instead of redirecting to HTTPS; certificate challenges still pass.
+- **DNS:** Oracle Cloud uses the plugin `certbot-dns-oraclecloud`; saved credentials stay valid and certificates move at their next renewal.
+- **DNS:** DreamHost has a new entry for its new API (a new key is needed), and GoDaddy one for personal access tokens; the GoDaddy plugin with key and secret is kept as GoDaddy (old plugin) for what already uses it.
 
 ### Removed
 
 - The optional caddy container that redirected port 80 to HTTPS (the `caddy` folder and its commented service in
   `compose.yaml`). A built-in redirect is planned.
+- **DNS:** the providers CloudXNS and Google Domains (both services are closed) and the plugin for DreamHost's old API, which DreamHost shut down. The failed renewal of a certificate that uses one says what to do.
 
 ### Fixed
 
@@ -185,6 +188,9 @@ below as its release notes.
 - **OIDC:** a sign-in that starts on another address than the redirect domain is sent to the redirect domain first, so the sign-in cookies are set where the provider returns; a callback without a started sign-in is refused and its log line names the redirect domain.
 - **CrowdSec:** NPMpro's requests to CrowdSec name NPMpro and its version in the User-Agent, so CrowdSec no longer logs `bad user agent 'node'` every minute.
 - **Access lists:** users keep the order in which they are saved; a changed password no longer moves a user to the end of the list and of its password file.
+- **DNS:** Constellix, Core Networks and DNSPod install again and are offered for new certificates and credentials.
+- **DNS:** a FreeDNS, Hover, Selectel api v2 or Isset certificate no longer stops certbot for every certificate of the instance. After each plugin install NPMpro checks that certbot still starts and removes a plugin that stops it.
+- **DNS:** a credential whose provider is no longer offered opens with its provider shown instead of an empty field.
 
 ### Security
 

@@ -220,6 +220,7 @@ const certbotFails = (api, output) =>
 	api.outside.hookCommand(
 		"certbot",
 		`#!/bin/sh
+[ "$1" = --version ] && exit 0
 env > "${api.root}/fake/certbot.env"
 echo "${output}" >&2
 exit 1
@@ -301,10 +302,11 @@ const seedAccount = async (api, server, id, { created = "2026-01-01T00:00:00Z" }
 
 const RUN_FOLDER = /acme-register-[^/]+/gu;
 
-// The calls of a fake command, with the test root removed and every run folder shown as acme-register-*
+// The calls of a fake command, with the test root removed and every run folder shown as acme-register-*; without the
+// check after a plugin install whether certbot still starts (test/certbot-install.test.js reads those)
 const normalizedCalls = async (api, command = "certbot") =>
 	(await api.outside.calls())
-		.filter((line) => line.startsWith(`${command} `))
+		.filter((line) => line.startsWith(`${command} `) && line !== "certbot --version")
 		.map((line) => line.replaceAll(api.root, "").replaceAll(RUN_FOLDER, "acme-register-*"));
 
 export {

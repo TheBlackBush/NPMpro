@@ -158,8 +158,11 @@ const internalDnsCredential = {
 	 */
 	formValues: async (access, body) => {
 		access.can("certificates:manage");
-		if (!dnsPlugins[body.provider]) throw new errs.ValidationError(`Unknown DNS provider '${body.provider}'`);
 		const row = body.id ? await internalDnsCredential.get(access, { id: body.id }) : null;
+		// a saved credential keeps working with its own provider, also one that is no longer in the list
+		if (!dnsPlugins[body.provider] && row?.provider !== body.provider) {
+			throw new errs.ValidationError(`Unknown DNS provider '${body.provider}'`);
+		}
 		// secrets of another provider are never carried over; a value that cannot be decrypted is no stored secret
 		const previous = row && row.provider === body.provider ? decryptOrNull(row) : null;
 		const fields = credentialFields(buildValues(body.provider, body, previous));
@@ -192,7 +195,6 @@ const internalDnsCredential = {
 
 	create: async (access, data) => {
 		access.can("certificates:manage");
-		if (!dnsPlugins[data.provider]) throw new errs.ValidationError(`Unknown DNS provider '${data.provider}'`);
 		assertProviderForNew(data.provider);
 		const ownerUserId = access.token.getUserId(1);
 
@@ -225,7 +227,6 @@ const internalDnsCredential = {
 		access.can("certificates:manage");
 		const row = await internalDnsCredential.get(access, { id: data.id });
 		const provider = data.provider ?? row.provider;
-		if (!dnsPlugins[provider]) throw new errs.ValidationError(`Unknown DNS provider '${provider}'`);
 		if (provider !== row.provider) assertProviderForNew(provider);
 		if (provider !== row.provider && data.fields === undefined && data.ini === undefined) {
 			throw new errs.ValidationError("Changing the DNS provider requires entering its credentials");

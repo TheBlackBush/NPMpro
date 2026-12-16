@@ -333,9 +333,12 @@ it("refuses a DNS certificate with a wrong credential, provider or user, before 
 	assert.match(wrongProvider.body.error.message, /belongs to another DNS provider/u);
 	const unknown = await admin.post(CERTS, { ...base, npmpro_dns_credential_id: 9999 });
 	assert.equal(unknown.status, 404);
-	const old = await admin.post(CERTS, { ...base, npmpro_dns_provider: "cloudxns" });
+	const old = await admin.post(CERTS, { ...base, npmpro_dns_provider: "beget" });
 	assert.equal(old.status, 400);
 	assert.match(old.body.error.message, /no longer supported/u);
+	const removed = await admin.post(CERTS, { ...base, npmpro_dns_provider: "cloudxns" });
+	assert.equal(removed.status, 400);
+	assert.equal(removed.body.error.message, "Unknown DNS provider 'cloudxns'");
 	const foreign = await api.limited({ visibility: "user", certificates: "manage" });
 	const notYours = await foreign.post(CERTS, base);
 	assert.equal(notYours.status, 404);

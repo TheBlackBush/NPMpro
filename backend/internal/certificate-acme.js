@@ -12,6 +12,7 @@ import { cleanCertbotMessage, REQUEST_MAX } from "../lib/certbot-message.js";
 import { liveCertPath } from "../lib/certificate-files.js";
 import errs from "../lib/error.js";
 import { rooted } from "../lib/paths.js";
+import { missingProviderMessage, replacementPlugin } from "../lib/removed-dns-providers.js";
 import { getRuntimeConfig } from "../lib/runtime-config.js";
 import { ssl as logger } from "../logger.js";
 import pjson from "../package.json" with { type: "json" };
@@ -171,6 +172,19 @@ const certonlyWebroot = (certificate, target, extra) => {
 	]);
 };
 
+const credentialsFileOf = (id) => rooted(`/tmp/certbot-credentials/credentials-${id}`);
+
+/** The certbot arguments that name a certificate's DNS plugin, its credentials file and the propagation time */
+const dnsPluginArgs = (certificate, { full_plugin_name: name }) => [
+	"--authenticator",
+	name,
+	`--${name}-credentials`,
+	credentialsFileOf(certificate.id),
+	...(certificate.npmpro_propagation_seconds > 0
+		? [`--${name}-propagation-seconds`, certificate.npmpro_propagation_seconds]
+		: []),
+];
+
 /** the certonly of a request through the DNS challenge, run under the CA's lock by runCertonly */
 const certonlyDns = async (certificate, dnsPlugin, target, extra) => {
 	await installPlugin(certificate.npmpro_dns_provider);
@@ -179,7 +193,6 @@ const certonlyDns = async (certificate, dnsPlugin, target, extra) => {
 		`Requesting Certbot certificates via ${dnsPlugin.name} for Cert #${certificate.id}: ${certificate.domain_names.join(", ")}`,
 	);
 
-	const credentialsLocation = rooted(`/tmp/certbot-credentials/credentials-${certificate.id}`);
 	await internalDnsCredential.writeCertificateFile(certificate);
 
 	try {
@@ -193,19 +206,13 @@ const certonlyDns = async (certificate, dnsPlugin, target, extra) => {
 			"--domains",
 			certificate.domain_names.map(domainToASCII).join(","),
 			...(certificate.npmpro_reuse_key ? ["--reuse-key"] : ["--no-reuse-key"]),
-			"--authenticator",
-			dnsPlugin.full_plugin_name,
-			`--${dnsPlugin.full_plugin_name}-credentials`,
-			credentialsLocation,
-			...(certificate.npmpro_propagation_seconds > 0
-				? [`--${dnsPlugin.full_plugin_name}-propagation-seconds`, certificate.npmpro_propagation_seconds]
-				: []),
+			...dnsPluginArgs(certificate, dnsPlugin),
 			...extra,
 		]);
 		logger.info(result);
 		return result;
 	} catch (err) {
-		await rm(credentialsLocation, { force: true });
+		await rm(credentialsFileOf(certificate.id), { force: true });
 		throw err;
 	}
 };
@@ -225,9 +232,7 @@ const runCertonly = async (certificate, access, { extra = [] } = {}) => {
 		return await withAcmeTarget(certificate, access, (target) => certonlyWebroot(certificate, target, extra));
 	}
 	const dnsPlugin = dnsPlugins[certificate.npmpro_dns_provider];
-	if (!dnsPlugin) {
-		throw new errs.ValidationError(`Unknown DNS provider '${certificate.npmpro_dns_provider}'`);
-	}
+	if (!dnsPlugin) throw new errs.ValidationError(missingProviderMessage(certificate.npmpro_dns_provider));
 	// the account first (a failed check installs nothing), under the CA's lock for the whole run
 	return await withAcmeTarget(certificate, access, (target) => certonlyDns(certificate, dnsPlugin, target, extra));
 };
@@ -254,6 +259,46 @@ const removeLineage = async (id) => {
 	return existed;
 };
 
+/**
+ * The arguments that move a renewal to the current plugin of its provider when its renewal conf still names the older
+ * one (a certificate from before the plugin was replaced); certbot writes the new plugin into the conf when it renewed.
+ * Empty for every other certificate.
+ */
+const switchedPluginArgs = (certificate, params) => {
+	if (!certificate.npmpro_dns_challenge) return [];
+	const plugin = replacementPlugin(certificate.npmpro_dns_provider, params.get("authenticator"));
+	return plugin ? dnsPluginArgs(certificate, plugin) : [];
+};
+
+/**
+ * Before the timer's `certbot renew`: each certificate whose renewal conf names the older plugin of its provider gets
+ * a run of its own with the current one, which renews it only when it is due. The caller holds the CA locks.
+ *
+ * @param   {Object[]}  certificates
+ * @returns {Promise<Map<number, string>>}  the certbot error text by certificate id
+ */
+const renewSwitchedPlugins = async (certificates) => {
+	const failed = new Map();
+	for (const certificate of certificates) {
+		const args = switchedPluginArgs(certificate, await renewalParamsOf(certificate.id));
+		if (args.length === 0) continue;
+		try {
+			await runCertbot([
+				"--config",
+				CERTBOT_INI,
+				"renew",
+				"--quiet",
+				"--cert-name",
+				`npm-${certificate.id}`,
+				...args,
+			]);
+		} catch (err) {
+			failed.set(certificate.id, cleanCertbotMessage(err.message));
+		}
+	}
+	return failed;
+};
+
 const certificateAcme = {
 	/** Requests a certificate through the HTTP challenge */
 	requestCertbot: async (certificate, access) => {
@@ -267,7 +312,7 @@ const certificateAcme = {
 	renewCertbot: async (certificate, access) => {
 		const dnsPlugin = certificate.npmpro_dns_challenge ? dnsPlugins[certificate.npmpro_dns_provider] : null;
 		if (certificate.npmpro_dns_challenge && !dnsPlugin) {
-			throw new errs.ValidationError(`Unknown DNS provider '${certificate.npmpro_dns_provider}'`);
+			throw new errs.ValidationError(missingProviderMessage(certificate.npmpro_dns_provider));
 		}
 
 		logger.info(
@@ -289,6 +334,7 @@ const certificateAcme = {
 					`npm-${certificate.id}`,
 					"--new-key",
 					"--force-renewal",
+					...switchedPluginArgs(certificate, params),
 				]);
 				logger.info(renewResult);
 
@@ -338,7 +384,7 @@ const certificateAcme = {
 		}
 
 		await rm(rooted(`/data/tls/certbot/live/npm-${certificate.id}.der`), { force: true });
-		await rm(rooted(`/tmp/certbot-credentials/credentials-${certificate.id}`), { force: true });
+		await rm(credentialsFileOf(certificate.id), { force: true });
 	},
 
 	/** Writes a test challenge file, then asks an outside service to fetch it for each domain */
@@ -432,5 +478,13 @@ const certificateAcme = {
 	},
 };
 
-export { keyFileOf, removeLineage, renewalParamsOf, revokeBestEffort, runCertonly, withAcmeTarget };
+export {
+	keyFileOf,
+	removeLineage,
+	renewalParamsOf,
+	renewSwitchedPlugins,
+	revokeBestEffort,
+	runCertonly,
+	withAcmeTarget,
+};
 export default certificateAcme;

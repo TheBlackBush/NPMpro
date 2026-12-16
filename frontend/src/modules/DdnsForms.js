@@ -102,6 +102,17 @@ const providerOf = (credential, providers) =>
 	(providers ?? []).find((provider) => provider.credentialProvider === credential?.provider) ?? null;
 
 /**
+ * The DNS providers whose credentials can update records, as challengeSuggestion takes its provider list
+ *
+ * @param   {Array<{ credentialProvider: string|null }>|undefined}  providers  GET /nginx/ddns/providers
+ * @returns {Array<{ id: string }>|undefined}
+ */
+const updaterProviders = (providers) =>
+	providers
+		?.filter((provider) => provider.credentialProvider !== null)
+		.map((provider) => ({ id: provider.credentialProvider }));
+
+/**
  * The provider a form is about: the chosen one that takes no credential, else the credential's
  *
  * @param   {Object}  values  { providerId, credentialId }
@@ -561,5 +572,6 @@ export {
 	providerSwitchReset,
 	recordStateOf,
 	suggestedZone,
+	updaterProviders,
 	zoneFor,
 };
