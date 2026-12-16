@@ -71,9 +71,10 @@ jobs:
 
   shadcn-drift:
     name: shadcn Drift Report
-    # The first run of the week compares the generated shadcn components with the registry and keeps one open issue
-    # (found by its label) with the result; the fallback run skips it. It skips with a notice while develop has no drift
-    # script. When the script fails, the issue shows what it printed and the job fails.
+    # The first run of the week compares the generated shadcn components with the registry and keeps one issue (found
+    # by its label) with the result: open while something drifted, closed when nothing did; the fallback run skips it. It
+    # skips with a notice while develop has no drift script. When the script fails, the issue shows what it printed and
+    # the job fails.
     if: github.event.schedule == '17 2 * * 1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -127,19 +128,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TITLE: shadcn drift report
           LABEL: shadcn-drift
+          STATUS: ${{ steps.drift.outputs.status }}
         # the list API by label, not the search index: no lag, and an issue a person opens with the same title stays theirs
         run: |
           gh label create "$LABEL" --repo "$GITHUB_REPOSITORY" --force --color FBCA04 \
             --description "The weekly shadcn drift report"
           issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label "$LABEL" --state all --limit 1 \
             --json number,state --jq '.[0] // empty | "\(.number) \(.state)"')"
+          drift=true
+          if [ "$STATUS" = 0 ] && grep -q '^Every file matches the registry' "$RUNNER_TEMP/drift.md"; then drift=false; fi
           if [ -n "$issue" ]; then
             number="${issue% *}"
-            if [ "${issue#* }" = CLOSED ]; then
-              gh issue reopen "$number" --repo "$GITHUB_REPOSITORY"
-            fi
+            state="${issue#* }"
             gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/drift.md"
-          else
+            if [ "$drift" = true ] && [ "$state" = CLOSED ]; then
+              gh issue reopen "$number" --repo "$GITHUB_REPOSITORY"
+            elif [ "$drift" = false ] && [ "$state" = OPEN ]; then
+              gh issue close "$number" --repo "$GITHUB_REPOSITORY"
+            fi
+          elif [ "$drift" = true ]; then
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --label "$LABEL" \
               --body-file "$RUNNER_TEMP/drift.md"
           fi
