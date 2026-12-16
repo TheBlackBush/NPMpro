@@ -9,8 +9,8 @@ import { isOffered } from "./DnsProviders.js";
  * @param   {Object}    input
  * @param   {string[]}  input.names         the window's domain names
  * @param   {Object[]}  [input.zones]       suggestion zones (camelCase rows)
- * @param   {Object[]}  [input.providers]   the provider list: only a credential of an offered provider is suggested
- *                                          (without it every credential is)
+ * @param   {Object[]}  [input.providers]   the provider list: only a credential of an offered provider is suggested,
+ *                                          none while it is not loaded
  * @param   {Object[]}  [input.credentials] the DNS credentials the user sees ({ id, name })
  * @param   {number}    [input.userId]      the signed-in user
  * @param   {number|null} [input.credentialId]  the credential field's value
@@ -50,7 +50,7 @@ export function challengeSuggestion({
 	}
 	// a provider picked by hand without a credential: nothing is suggested
 	if (handPicked) return none;
-	const offered = (zones ?? []).filter((zone) => !providers || isOffered(providers, zone.provider));
+	const offered = (zones ?? []).filter((zone) => isOffered(providers, zone.provider));
 	const match = matchNames(list, offered.map(toMatch), userId);
 	switch (match.kind) {
 		case "one":
