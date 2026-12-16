@@ -6,6 +6,7 @@ import { after, before, it } from "node:test";
 import { startApi } from "./support/api.js";
 import { countRows, fileExists } from "./support/hosts.js";
 
+const REMOVED_KEY = /Unknown DNS provider 'cloudxns'/u;
 const BASE = "/nginx/dns-credentials";
 const TOKEN = "cf-token-SECRET-1234567890";
 const KEY_FILE = "data/npmpro/secret.key";
@@ -144,7 +145,8 @@ it("refuses a credential that breaks the schema or the provider rules: 400 and n
 		[{ name: name(), provider: "cloudflare", fields: [token], extra: 1 }, /./u],
 		[{ name: name(), provider: "cloudflare", fields: [{ value: "x" }] }, /./u],
 		[{ name: name(), provider: "nobody", fields: [token] }, /Unknown DNS provider/u],
-		[{ name: name(), provider: "cloudxns", ini: "a = b" }, /no longer supported/u],
+		[{ name: name(), provider: "beget", ini: "a = b" }, /no longer supported/u],
+		[{ name: name(), provider: "cloudxns", ini: "a = b" }, REMOVED_KEY],
 		[{ name: name(), provider: "cloudflare", fields: [token], ini: "a = b" }, /either fields or ini/u],
 		[{ name: name(), provider: "cloudflare", fields: [{ key: "dns_unknown", value: "x" }] }, /Unknown field/u],
 		[{ name: name(), provider: "cloudflare", fields: [] }, /Fill in exactly one of/u],
@@ -285,9 +287,12 @@ it("changes the provider of an unused credential and carries no secret over; ref
 	assert.equal(refused.status, 400);
 	assert.match(refused.body.error.message, /cannot change while certificates use/u);
 	assert.equal((await api.db("npmpro_dns_credential").where({ id: used.id }).first()).provider, "cloudflare");
-	const deprecated = await admin.put(`${BASE}/${free.id}`, { provider: "cloudxns", ini: "a = b" });
+	const deprecated = await admin.put(`${BASE}/${free.id}`, { provider: "beget", ini: "a = b" });
 	assert.equal(deprecated.status, 400);
 	assert.match(deprecated.body.error.message, /no longer supported/u);
+	const removed = await admin.put(`${BASE}/${free.id}`, { provider: "cloudxns", ini: "a = b" });
+	assert.equal(removed.status, 400);
+	assert.match(removed.body.error.message, REMOVED_KEY);
 });
 
 it("refuses an update that breaks the schema, names a taken name or an unknown credential", async () => {

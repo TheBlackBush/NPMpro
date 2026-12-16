@@ -84,26 +84,28 @@
     "package_name": "certbot-dns-cloudns",
     "version": "0.7.0"
   },
-  "cloudxns": {
-    "credentials": "dns_cloudxns_api_key = 1234567890abcdef1234567890abcdef\ndns_cloudxns_secret_key = 1122334455667788",
-    "deprecated": true,
-    "full_plugin_name": "dns-cloudxns",
-    "name": "CloudXNS",
-    "package_name": "certbot-dns-cloudxns",
-    "version": "1.32.0"
-  },
   "constellix": {
     "credentials": "dns_constellix_apikey = 5fb4e76f-ac91-43e5-f982458bc595\ndns_constellix_secretkey = 47d99fd0-32e7-4e07-85b46d08e70b\ndns_constellix_endpoint = https://api.dns.constellix.com/v1",
-    "deprecated": true,
     "full_plugin_name": "dns-constellix",
+    "ignore_certbot_limit": true,
     "name": "Constellix",
     "package_name": "certbot-dns-constellix",
     "version": "0.3.1"
   },
   "corenetworks": {
     "credentials": "dns_corenetworks_username = asaHB12r\ndns_corenetworks_password = secure_password",
-    "deprecated": true,
+    "extra_packages": [
+      {
+        "package_name": "corenetworks",
+        "version": "0.2.1"
+      },
+      {
+        "package_name": "zope.interface",
+        "version": "8.7"
+      }
+    ],
     "full_plugin_name": "dns-corenetworks",
+    "ignore_certbot_limit": true,
     "name": "Core Networks",
     "package_name": "certbot-dns-corenetworks",
     "version": "0.2.1"
@@ -159,8 +161,18 @@
   },
   "dnspod": {
     "credentials": "certbot_dnspod_token = <your token>\ncertbot_dnspod_token_id = <your token id>",
-    "deprecated": true,
+    "extra_packages": [
+      {
+        "package_name": "dnspod-sdk",
+        "version": "0.0.2"
+      },
+      {
+        "package_name": "zope.interface",
+        "version": "8.7"
+      }
+    ],
     "full_plugin_name": "certbot-dnspod",
+    "ignore_certbot_limit": true,
     "name": "DNSPod",
     "package_name": "certbot-dnspod",
     "version": "0.1.4"
@@ -179,12 +191,12 @@
     "package_name": "certbot-dns-domeneshop",
     "version": "0.2.9"
   },
-  "dreamhost": {
-    "credentials": "dns_dreamhost_baseurl=API_BASE_URL\ndns_dreamhost_api_key=API_KEY",
-    "full_plugin_name": "dns-dreamhost",
-    "name": "Dreamhost",
-    "package_name": "certbot-dns-dreamhost",
-    "version": "1.0"
+  "dreamhost-api": {
+    "credentials": "dns_dreamhost_api_api_key = your-api-key",
+    "full_plugin_name": "dns-dreamhost-api",
+    "name": "DreamHost",
+    "package_name": "certbot-dns-dreamhost-api",
+    "version": "1.0.0"
   },
   "duckdns": {
     "credentials": "dns_duckdns_token=your-duckdns-token",
@@ -237,6 +249,12 @@
   },
   "freedns": {
     "credentials": "dns_freedns_username = myremoteuser\ndns_freedns_password = verysecureremoteuserpassword",
+    "extra_packages": [
+      {
+        "package_name": "zope.interface",
+        "version": "8.7"
+      }
+    ],
     "full_plugin_name": "dns-freedns",
     "name": "FreeDNS",
     "package_name": "certbot-dns-freedns",
@@ -265,10 +283,18 @@
   },
   "godaddy": {
     "credentials": "dns_godaddy_secret = 0123456789abcdef0123456789abcdef01234567\ndns_godaddy_key = abcdef0123456789abcdef01234567abcdef0123",
+    "deprecated": true,
     "full_plugin_name": "dns-godaddy",
-    "name": "GoDaddy",
+    "name": "GoDaddy (old plugin)",
     "package_name": "certbot-dns-godaddy",
     "version": "2.8.0"
+  },
+  "godaddy-v3": {
+    "credentials": "dns_godaddy_v3_token = your-personal-access-token",
+    "full_plugin_name": "dns-godaddy-v3",
+    "name": "GoDaddy",
+    "package_name": "certbot-dns-godaddy-v3",
+    "version": "3.0.1"
   },
   "google": {
     "credentials": "{\n\"type\": \"service_account\",\n...\n}",
@@ -276,14 +302,6 @@
     "name": "Google",
     "package_name": "certbot-dns-google",
     "version": "5.11.0"
-  },
-  "googledomains": {
-    "credentials": "dns_google_domains_access_token = 0123456789abcdef0123456789abcdef01234567\ndns_google_domains_zone = \"example.com\"",
-    "deprecated": true,
-    "full_plugin_name": "dns-google-domains",
-    "name": "GoogleDomainsDNS",
-    "package_name": "certbot-dns-google-domains",
-    "version": "0.1.11"
   },
   "he": {
     "credentials": "dns_hurricane_electric_user = Me\ndns_hurricane_electric_pass = my HE password",
@@ -336,6 +354,12 @@
   },
   "hover": {
     "credentials": "dns_hover_hoverurl = https://www.hover.com\ndns_hover_username = hover-admin-username\ndns_hover_password = hover-admin-password\ndns_hover_totpsecret = 2fa-totp-secret",
+    "extra_packages": [
+      {
+        "package_name": "zope.interface",
+        "version": "8.7"
+      }
+    ],
     "full_plugin_name": "dns-hover",
     "name": "Hover",
     "package_name": "certbot-dns-hover",
@@ -378,6 +402,12 @@
   },
   "isset": {
     "credentials": "dns_isset_endpoint=\"https://customer.isset.net/api\"\ndns_isset_token=\"<token>\"",
+    "extra_packages": [
+      {
+        "package_name": "tldextract",
+        "version": "5.4.0"
+      }
+    ],
     "full_plugin_name": "dns-isset",
     "name": "Isset",
     "package_name": "certbot-dns-isset",
@@ -497,11 +527,10 @@
   },
   "oci": {
     "credentials": "[DEFAULT]\nuser = ocid1.user.oc1...\nfingerprint = xx:xx:xx:xx:xx:xx:xx:xx:xx:xx:xx:xx:xx\ntenancy = ocid1.tenancy.oc1...\nregion = us-ashburn-1\nkey_file = ~/.oci/oci_api_key.pem",
-    "deprecated": true,
-    "full_plugin_name": "dns-oci",
+    "full_plugin_name": "dns-oraclecloud",
     "name": "Oracle Cloud Infrastructure DNS",
-    "package_name": "certbot-dns-oci",
-    "version": "0.3.6"
+    "package_name": "certbot-dns-oraclecloud",
+    "version": "1.0.1"
   },
   "ovh": {
     "credentials": "dns_ovh_endpoint = ovh-eu\ndns_ovh_application_key = MDAwMDAwMDAwMDAw\ndns_ovh_application_secret = MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAw\ndns_ovh_consumer_key = MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAw",
@@ -568,6 +597,12 @@
   },
   "selectelv2": {
     "credentials": "dns_selectel_api_v2_account_id = your_account_id\ndns_selectel_api_v2_project_name = your_project\ndns_selectel_api_v2_username = your_username\ndns_selectel_api_v2_password = your_password",
+    "extra_packages": [
+      {
+        "package_name": "zope.interface",
+        "version": "8.7"
+      }
+    ],
     "full_plugin_name": "dns-selectel-api-v2",
     "name": "Selectel api v2",
     "package_name": "certbot-dns-selectel-api-v2",

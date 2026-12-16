@@ -58,41 +58,47 @@ const counted = async (run) => {
 const runCertbot = (args, options = {}) =>
 	counted(() => utils.execFile("certbot", args, { env: certbotEnv(), ...options }));
 
+const pinOf = ({ package_name: name, version }) => `${name}==${version}`;
+const pipInstall = (...args) => ["install", "--no-cache-dir", "--constraint", CERTBOT_CONSTRAINTS, ...args];
+
 /**
- * The pip arguments that install a plugin: its pinned version, against the image's certbot versions, never upgrading
- * anything already installed
+ * The pip runs that install a plugin, in order, each against the image's certbot versions and never upgrading anything
+ * already installed: one run with the pinned plugin and the packages it forgets to declare (extra_packages). A plugin
+ * whose declared certbot limit only looks like a conflict (ignore_certbot_limit) takes two: its own dependencies
+ * (extra_packages), then the plugin alone without its declared dependencies.
  *
  * @param   {Object} plugin  an entry of ../certbot/dns-plugins.json
- * @returns {String[]}
+ * @returns {String[][]}
  */
-const pluginInstallArgs = (plugin) => [
-	"install",
-	"--no-cache-dir",
-	"--constraint",
-	CERTBOT_CONSTRAINTS,
-	`${plugin.package_name}==${plugin.version}`,
-];
+const pluginInstallSteps = (plugin) => {
+	const extra = (plugin.extra_packages ?? []).map(pinOf);
+	if (plugin.ignore_certbot_limit !== true) return [pipInstall(pinOf(plugin), ...extra)];
+	return [...(extra.length > 0 ? [pipInstall(...extra)] : []), pipInstall("--no-deps", pinOf(plugin))];
+};
 
 /**
  * A deprecated provider (its service is gone, its plugin needs an older certbot than the image's, or a new plugin with
  * other credential keys replaces it) keeps working for what already uses it, but is not offered for new certificates
- * and DNS credentials
+ * and DNS credentials. A key that is not in the list (a removed provider) is refused as unknown.
  *
  * @param {String} pluginKey
  */
 const assertProviderForNew = (pluginKey) => {
-	if (dnsPlugins[pluginKey]?.deprecated === true) {
+	if (!dnsPlugins[pluginKey]) throw new errs.ValidationError(`Unknown DNS provider '${pluginKey}'`);
+	if (dnsPlugins[pluginKey].deprecated === true) {
 		throw new errs.ValidationError(
 			`The DNS provider ${dnsPlugins[pluginKey].name} is no longer supported for new certificates`,
 		);
 	}
 };
 
+const runPip = (args) => utils.execFile("pip", args, { env: certbotEnv() });
+
 /**
  * Installs a certbot plugin given its key in ../certbot/dns-plugins.json
  *
  * @param   {string}  pluginKey
- * @returns {Object}
+ * @returns {Promise<string>}  pip's output
  */
 const installPlugin = async (pluginKey) => {
 	if (dnsPlugins[pluginKey]?.package_name === undefined) {
@@ -100,12 +106,13 @@ const installPlugin = async (pluginKey) => {
 	}
 
 	const plugin = dnsPlugins[pluginKey];
-	logger.start(`Installing ${pluginKey}...`);
-
-	const result = await counted(() => utils.execFile("pip", pluginInstallArgs(plugin), { env: certbotEnv() }));
-
-	logger.complete(`Installed ${pluginKey}`);
-	return result;
+	return await counted(async () => {
+		logger.start(`Installing ${pluginKey}...`);
+		const output = [];
+		for (const args of pluginInstallSteps(plugin)) output.push(await runPip(args));
+		logger.complete(`Installed ${pluginKey}`);
+		return output.join("\n");
+	});
 };
 
 /**
@@ -133,6 +140,6 @@ export {
 	certbotRunning,
 	installPlugin,
 	installPlugins,
-	pluginInstallArgs,
+	pluginInstallSteps,
 	runCertbot,
 };
