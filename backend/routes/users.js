@@ -6,6 +6,7 @@ import internalToken from "../internal/token.js";
 import internalTotp from "../internal/totp.js";
 import internalUser from "../internal/user.js";
 import Access from "../lib/access.js";
+import { proxyHostIdsOf } from "../lib/allowed-proxy-hosts.js";
 import { bearerOf } from "../lib/api-token.js";
 import errs from "../lib/error.js";
 import { createAuthLimiter } from "../lib/express/auth-limiter.js";
@@ -176,7 +177,12 @@ router
 		});
 		// whether the menu shows Monitoring, only for the requesting user itself (not in internal calls or audit logs)
 		await addMonitoringFlag(user, res.locals.access.token.getUserId(0), monitoringAvailable);
-		res.status(200).send(user);
+		const answer = user.toJSON();
+		// the list of allowed proxy hosts is for administrators only: the model leaves it out of every answer
+		if (res.locals.access.isAdmin && answer.permissions) {
+			answer.permissions.meta = { proxy_host_ids: proxyHostIdsOf(user.permissions.meta) };
+		}
+		res.status(200).send(answer);
 	})
 
 	/** PUT /api/users/123 */

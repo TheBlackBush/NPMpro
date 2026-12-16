@@ -1,4 +1,5 @@
 import { rm, writeFile } from "node:fs/promises";
+import { metaOfProxyHostIds, proxyHostIdsOf } from "../lib/allowed-proxy-hosts.js";
 import { maintenance } from "../lib/database/maintenance.js";
 import errs from "../lib/error.js";
 import { avatarExt, AVATAR_EXTS as avatarExts, fetchGravatar } from "../lib/gravatar.js";
@@ -467,35 +468,41 @@ const internalUser = {
 
 		const user = await internalUser.get(access, { id: data.id });
 
-		let permissions;
+		const { id, meta, ...permissionData } = data;
+		const { row, ids } = await userPermissionModel.transaction(async (trx) => {
+			const existing = await userPermissionModel.query(trx).where("user_id", user.id).forUpdate().first();
+			const merged = {
+				visibility: "user",
+				proxy_hosts: "hidden",
+				redirection_hosts: "hidden",
+				dead_hosts: "hidden",
+				streams: "hidden",
+				access_lists: "hidden",
+				certificates: "hidden",
+				...existing,
+				...permissionData,
+			};
+			const permissionError = validateDefaultPermissions(merged);
+			if (permissionError) {
+				throw new errs.ValidationError(permissionError);
+			}
 
-		const { id, ...permissionData } = data;
-		const existing_auth = await userPermissionModel.query().where("user_id", user.id).first();
-
-		const merged = {
-			visibility: "user",
-			proxy_hosts: "hidden",
-			redirection_hosts: "hidden",
-			dead_hosts: "hidden",
-			streams: "hidden",
-			access_lists: "hidden",
-			certificates: "hidden",
-			...existing_auth,
-			...permissionData,
-		};
-		const permissionError = validateDefaultPermissions(merged);
-		if (permissionError) {
-			throw new errs.ValidationError(permissionError);
-		}
-
-		if (existing_auth) {
-			permissions = await userPermissionModel
-				.query()
-				.where("user_id", user.id)
-				.patchAndFetchById(existing_auth.id, { user_id: user.id, ...permissionData });
-		} else {
-			permissions = await userPermissionModel.query().insertAndFetch({ user_id: user.id, ...merged });
-		}
+			// without meta the stored list stays; with nothing to apply to, it is emptied
+			let hostIds = meta === undefined ? proxyHostIdsOf(existing?.meta) : proxyHostIdsOf(meta);
+			if (merged.visibility === "all" || merged.proxy_hosts === "hidden") hostIds = [];
+			else if (meta !== undefined && hostIds.length > 0) {
+				const known = new Set(await trx("proxy_host").whereIn("id", hostIds).pluck("id"));
+				hostIds = hostIds.filter((hostId) => known.has(hostId));
+			}
+			const values = { user_id: user.id, meta: metaOfProxyHostIds(hostIds) };
+			const query = userPermissionModel.query(trx);
+			return {
+				ids: hostIds,
+				row: await (existing
+					? query.patchAndFetchById(existing.id, { ...permissionData, ...values })
+					: query.insertAndFetch({ ...merged, ...values })),
+			};
+		});
 
 		await internalAuditLog.add(access, {
 			action: "updated",
@@ -503,7 +510,7 @@ const internalUser = {
 			object_id: user.id,
 			meta: {
 				name: user.name,
-				permissions,
+				permissions: { ...row.toJSON(), meta: { proxy_host_ids: ids } },
 			},
 		});
 

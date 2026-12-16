@@ -1,4 +1,5 @@
 import { after, before, describe } from "node:test";
+import { allowedHostTests } from "./support/allowed-hosts.js";
 import { startApi } from "./support/api.js";
 import { hostQueryTests } from "./support/host-queries.js";
 import { newInstallTests } from "./support/new-install.js";
@@ -19,4 +20,5 @@ describe("new install and host queries on MySQL", { skip: engine.skip, timeout: 
 	// first: they look at what the first start stored
 	newInstallTests(ctx);
 	hostQueryTests(ctx);
+	allowedHostTests(ctx);
 });
