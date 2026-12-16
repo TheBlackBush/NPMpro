@@ -53,7 +53,7 @@ below as its release notes.
   per proxy host (Pages tab), per 404 host and per access list, or pasted and uploaded as custom pages.
 - **Certificates:** saved, reusable DNS credentials, stored encrypted and shared by several certificates.
 - **Certificates:** a clear certificate request progress and the expiry shown on the dashboard and in the list.
-- **Certificates:** the DNS providers ip-projects and the new Beget plugin; certbot 5.10.0.
+- **Certificates:** the DNS providers ip-projects and the new Beget plugin; certbot 5.11.0.
 - **Certificates:** the DNS provider Neostrada (not tested with a real Neostrada account).
 - **Forward authentication:** oauth2-proxy's auth check takes allowed groups, emails or email domains per host or location from `$npmpro_oauth2proxy_query`, set in the custom nginx config.
 - **Sign-in:** OIDC settings in the UI with automatic accounts, a login button with its own name, colour and icon, and
