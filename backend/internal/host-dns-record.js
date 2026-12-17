@@ -112,6 +112,8 @@ const hostSection = (hostType) => {
 
 const userIdOf = (access) => access.token.getUserId(1);
 const ownOnly = (access) => access.visibility !== "all";
+// a record row of another owner, whose credential the user cannot see: shown as "Managed by another user", never changed
+const ofOtherOwner = (access, row) => ownOnly(access) && row.owner_user_id !== userIdOf(access);
 const hostKey = (hostType, hostId) => `${hostType}:${hostId}`;
 
 const namesOf = (host) => [
@@ -174,7 +176,7 @@ const rowBase = (row) => ({ origin: row.origin ?? null, record_id: row.id, ipv6:
 const answerOfRow = (row, access) => {
 	const state = stateOfRow(row);
 	const base = rowBase(row);
-	if (ownOnly(access) && row.owner_user_id !== userIdOf(access)) {
+	if (ofOtherOwner(access, row)) {
 		return refused(row.name, state, OTHER_OWNER, base);
 	}
 	if (state === "exists") {
@@ -335,7 +337,7 @@ const createHostDnsRecords = ({
 
 	/** A covering row the user may not see is named to nobody: "covered by another record" */
 	const coveredByRow = (access, row, reason) =>
-		ownOnly(access) && row.owner_user_id !== userIdOf(access)
+		ofOtherOwner(access, row)
 			? { reason: REASONS.coveredByOther, covered_by: null }
 			: { reason, covered_by: row.name };
 
@@ -1087,8 +1089,10 @@ const createHostDnsRecords = ({
 				if (check.refusal === null) last.delete(entry.name);
 				else last.set(entry.name, resultOf(access, check.refusal));
 			}
+			// an untick never reaches a row of another owner (a lost name does: the host's own change)
 			const releasing = rows
 				.filter((row) => !names.includes(row.name) || (ticks !== null && !ticks.has(row.name)))
+				.filter((row) => !names.includes(row.name) || !ofOtherOwner(access, row))
 				.filter((row) => row.meta?.orphan !== true)
 				.map((row) => row.name);
 			const ticking = [...(ticks?.values() ?? [])]
@@ -1100,7 +1104,9 @@ const createHostDnsRecords = ({
 				.map((row) => row.name);
 			const adopting = [...(ticks?.values() ?? [])]
 				.filter((entry) => names.includes(entry.name) && entry.mode === "adopt")
-				.filter((entry) => rows.some((row) => row.name === entry.name && row.meta?.exists))
+				.filter((entry) =>
+					rows.some((row) => row.name === entry.name && row.meta?.exists && !ofOtherOwner(access, row)),
+				)
 				.map((entry) => entry.name);
 			const touched = [...new Set([...releasing, ...ticking, ...resuming, ...adopting])];
 			if (touched.length === 0 && !busy) return await statesOf(access, hostType, hostAfter);
@@ -1113,6 +1119,7 @@ const createHostDnsRecords = ({
 				for (const row of now) {
 					if (row.meta?.orphan === true) continue;
 					if (names.includes(row.name) && (ticks === null || ticks.has(row.name))) continue;
+					if (names.includes(row.name) && ofOtherOwner(access, row)) continue;
 					await release(access, row);
 				}
 				if (ticks === null) return;
@@ -1120,6 +1127,8 @@ const createHostDnsRecords = ({
 				for (const entry of ticks.values()) {
 					if (!names.includes(entry.name)) continue;
 					const row = now.find((one) => one.name === entry.name);
+					// an orphan still goes to jobTick, which refuses it without the credential
+					if (row && row.meta?.orphan !== true && ofOtherOwner(access, row)) continue;
 					if (row && row.meta?.orphan !== true) {
 						resultsOf(key).delete(entry.name);
 						// Convert to own record on a stored name that holds another record: Adopt and update in the save
@@ -1348,6 +1357,7 @@ const createHostDnsRecords = ({
 		/** Leave alone: a name that held another record keeps it; the row goes, nothing is written. Host manage only. */
 		leave: async (access, { id }) => {
 			const { row } = await existsRowOf(access, id);
+			await internalDdnsRecord.rowOf(access, id);
 			await recordLock(id, async () => {
 				const current = await managedRows.get(id);
 				if (!sameLink(current, row)) throw new errs.ItemNotFoundError(id);
