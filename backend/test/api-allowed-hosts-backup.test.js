@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, it } from "node:test";
+import { restoreListTests } from "./support/allowed-hosts-restore.js";
 import { startApi } from "./support/api.js";
 
 // The lists of allowed proxy hosts in a restore, a merge and a rollback: a list never points at another host than the
@@ -9,11 +10,14 @@ const PROXY = "/nginx/proxy-hosts";
 const LEVELS = { visibility: "user", proxy_hosts: "manage", access_lists: "view", certificates: "view" };
 let api;
 let admin;
+const ctx = {};
 let count = 0;
 
 before(async () => {
 	api = await startApi();
 	admin = await api.admin();
+	ctx.api = api;
+	ctx.admin = admin;
 });
 after(() => api?.stop());
 
@@ -149,3 +153,5 @@ it("a failed page import of a user puts the lists of everybody back", async () =
 	assert.notEqual(failed.status, 200, failed.text);
 	assert.deepEqual(await listOf(user.user.id), [one.id]);
 });
+
+restoreListTests(ctx);
