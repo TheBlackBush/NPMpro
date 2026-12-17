@@ -11,6 +11,7 @@ import { renderCertbotIni } from "../lib/certbot-ini.js";
 import { renderDefaultCertConf } from "../lib/default-cert.js";
 import { ownUpstream, proxyHostsForProvider } from "../lib/forward-auth.js";
 import { DEFAULT_AVATAR, fetchGravatar } from "../lib/gravatar.js";
+import { renderHttpsRedirect } from "../lib/https-redirect.js";
 import { createIpRanges, parseCloudflareRanges } from "../lib/ip-ranges.js";
 import { logFilesOn, logIncludes, renderRotations, TLS_LOG_FILE } from "../lib/log-files.js";
 import { NGINX_CORE_FILES, renderNginxCore } from "../lib/nginx-core.js";
@@ -55,6 +56,7 @@ const setup = async ({ crontab = CRONTAB, renewal = {} } = {}) => {
 		streamLogConf: path.join(dir, "stream-log.conf"),
 		accessLogConf: path.join(dir, "access-log.conf"),
 		tlsLogConf: path.join(dir, "tls-log.conf"),
+		httpsRedirectConf: path.join(dir, "https-redirect.conf"),
 		logrotateConf: path.join(dir, "logrotate"),
 		nginxDir: path.join(dir, "nginx"),
 		startupSettings: path.join(dir, "startup-settings.env"),
@@ -64,6 +66,8 @@ const setup = async ({ crontab = CRONTAB, renewal = {} } = {}) => {
 	};
 	await mkdir(path.join(paths.nginxDir, "logs"), { recursive: true });
 	await writeFile(paths.certbotIni, "old ini\n");
+	// what data-setup.sh writes on the first start
+	await writeFile(paths.httpsRedirectConf, renderHttpsRedirect(false));
 	// what start.sh writes without LOGROTATE and TRAFFIC_STATS
 	await writeFile(paths.errorLogConf, logIncludes(false).error);
 	await writeFile(paths.streamLogConf, logIncludes(false).stream);
@@ -853,6 +857,55 @@ it("Cloudflare on fetches the ranges and starts the timer, off stops it and remo
 	assert.equal(n.ipRanges.running(), false);
 	assert.equal(n.clock.timers.size, 0);
 	assert.deepEqual(n.nginx.calls, ["test", "reload", "test", "reload", "test", "reload"]);
+});
+
+it("the redirect of all HTTP writes its own file, and never asks Cloudflare", async () => {
+	const n = await networkSetup({ fetchError: "offline" });
+	// Cloudflare is trusted and its ranges are not known (a start without internet)
+	const off = netValues({ trusted_ips: ["10.0.0.1"], trust_cloudflare: true });
+	const on = { ...off, redirect_http: true };
+	assert.deepEqual(await n.applyGroup("network", on, off), { changed: ["redirect_http"], reloaded: true });
+	assert.equal(await readFile(n.paths.httpsRedirectConf, "utf8"), renderHttpsRedirect(true));
+	await n.applyGroup("network", off, on);
+	assert.equal(await readFile(n.paths.httpsRedirectConf, "utf8"), renderHttpsRedirect(false));
+	assert.deepEqual(n.nginx.calls, ["test", "reload", "test", "reload"]);
+	assert.deepEqual(n.fetches, []);
+	assert.equal(await readFile(n.paths.ipRangesConf, "utf8"), "old ranges\n");
+	assert.equal(n.ipRanges.running(), false);
+});
+
+it("a save of the trusted IPs leaves the redirect file alone", async () => {
+	const n = await networkSetup();
+	await writeFile(n.paths.httpsRedirectConf, "kept\n");
+	const on = netValues({ redirect_http: true });
+	await n.applyGroup("network", { ...on, trusted_ips: ["10.0.0.1"] }, on);
+	assert.equal(await readFile(n.paths.httpsRedirectConf, "utf8"), "kept\n");
+});
+
+it("a failing nginx -t puts the redirect file back, on a save and at startup", async () => {
+	const failing = { nginx: nginxFake({ testError: "nginx: [emerg] refused" }) };
+	const n = await networkSetup(failing);
+	await assert.rejects(n.applyGroup("network", netValues({ redirect_http: true }), netValues()), {
+		name: "ValidationError",
+		message: "nginx: [emerg] refused",
+	});
+	assert.equal(await readFile(n.paths.httpsRedirectConf, "utf8"), renderHttpsRedirect(false));
+
+	const started = await networkSetup({ ...failing, stored: { network: { redirect_http: true } } });
+	await assert.rejects(started.applyGroup("network", (await started.config.getRuntimeConfig("network")).values));
+	assert.equal(await readFile(started.paths.httpsRedirectConf, "utf8"), renderHttpsRedirect(false));
+	assert.ok(
+		started.log.lines.some((line) =>
+			line.startsWith(`Could not write ${started.paths.httpsRedirectConf} at startup`),
+		),
+	);
+});
+
+it("startup without internet writes the stored redirect", async () => {
+	const stored = { network: { trust_cloudflare: true, redirect_http: true } };
+	const n = await networkSetup({ stored, fetchError: "offline" });
+	await n.applyGroup("network", (await n.config.getRuntimeConfig("network")).values);
+	assert.equal(await readFile(n.paths.httpsRedirectConf, "utf8"), renderHttpsRedirect(true));
 });
 
 it("Cloudflare on refuses the save when the ranges cannot be fetched, nothing written", async () => {

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, it } from "node:test";
 import { startApi } from "./support/api.js";
-import { fileExists, reloads } from "./support/hosts.js";
+import { addCertificate, fileExists, reloads } from "./support/hosts.js";
 
 // /settings/runtime/{group} (schema/paths/settings/runtime, wiki/Configuration-Settings-table): six groups whose save is applied
 // (files, nginx -t, reload) before it is stored.
@@ -25,6 +25,8 @@ const BEAUTIFIER_STUB = `module.exports = {
 };
 `;
 const AFFINITY_OUTSIDE = /^cpu_affinity: CPUs 0-3 are not allowed in this container \(allowed: 16-23\)$/u;
+const REDIRECT_ON = /^ {2}1 1;$/mu;
+const NGINX_REFUSED = /refused/u;
 const RESOLVER_BAD_ADDRESS = /resolver_addresses: "dns\.example" is not a DNS server address/u;
 const LISTED_TWICE = /listed twice/u;
 const RESOLVER_VALID_KEY = /resolver_valid/u;
@@ -232,6 +234,36 @@ it("fetches the Cloudflare ranges when Cloudflare is trusted, and refuses the sa
 	await refused("network", { trust_cloudflare: true }, /Cloudflare/u);
 	assert.equal((await get("network")).trust_cloudflare, false);
 	assert.equal((await storedMeta("network")).trust_cloudflare, false);
+});
+
+it("redirects all HTTP to HTTPS with one file: no host config and no host row is written, a refused nginx -t keeps the old state", async () => {
+	const file = "data/npmpro/nginx/https-redirect.conf";
+	const certificate = await addCertificate(api, { domain: "redirect.example.com" });
+	const host = await addProxyHost({ certificate_id: certificate, ssl_forced: false });
+	const config = `data/nginx/proxy_host/${host.id}.conf`;
+	const row = () => api.db("proxy_host").where({ id: host.id }).first();
+	const before_ = [await api.read(config), await row()];
+	const written = (await stat(path.join(api.root, config))).mtimeMs;
+	const calls = reloads(api);
+	assert.equal((await get("network")).redirect_http, false);
+	assert.equal((await saved("network", { redirect_http: true })).redirect_http, true);
+	assert.match(await api.read(file), REDIRECT_ON);
+	assert.equal(reloads(api), calls + 1);
+	assert.equal((await storedMeta("network")).redirect_http, true);
+	assert.deepEqual([await api.read(config), await row()], before_);
+	assert.equal((await stat(path.join(api.root, config))).mtimeMs, written);
+	assert.equal((await saved("network", { redirect_http: false })).redirect_http, false);
+	assert.doesNotMatch(await api.read(file), REDIRECT_ON);
+
+	await refuseWhile(file, "1 1;");
+	try {
+		await refused("network", { redirect_http: true }, NGINX_REFUSED);
+	} finally {
+		await nginxOk();
+	}
+	assert.doesNotMatch(await api.read(file), REDIRECT_ON);
+	assert.equal((await get("network")).redirect_http, false);
+	await refused("network", { redirect_http: "yes" });
 });
 
 it("pins the workers to CPUs: refuses CPUs outside the container, writes the line, keeps a stored list", async () => {

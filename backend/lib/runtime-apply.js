@@ -9,6 +9,7 @@ import { CERTBOT_INI, renderCertbotIni, renewalOptionEdits } from "./certbot-ini
 import { DEFAULT_CERT_CONF, defaultCertificatePaths, renderDefaultCertConf, TLS_DIR } from "./default-cert.js";
 import errs from "./error.js";
 import { AUTH_REQUEST_PROVIDERS } from "./forward-auth.js";
+import { HTTPS_REDIRECT_CONF, renderHttpsRedirect } from "./https-redirect.js";
 import {
 	ERROR_LOG_CONF,
 	LOGROTATE_CONF,
@@ -34,6 +35,7 @@ const PATHS = {
 	defaultCertConf: DEFAULT_CERT_CONF,
 	tlsDir: TLS_DIR,
 	ipRangesConf: rooted("/usr/local/nginx/conf/conf.d/ip_ranges.conf"),
+	httpsRedirectConf: HTTPS_REDIRECT_CONF,
 	errorLogConf: ERROR_LOG_CONF,
 	streamLogConf: STREAM_LOG_CONF,
 	tlsLogConf: TLS_LOG_CONF,
@@ -45,6 +47,8 @@ const PATHS = {
 	nginxCore: NGINX_CORE_FILES,
 };
 
+// the network settings ip_ranges.conf is rendered from
+const IP_RANGE_KEYS = ["trusted_ips", "trust_cloudflare"];
 const CERTBOT_KEYS = ["key_type", "key_size", "server_tls_verify"];
 const DEFAULT_CERT_KEYS = ["default_certificate_id", "ocsp_stapling", "custom_ocsp_stapling"];
 // stapling key, the OCSP fetcher kind and the env var launch.sh fetched with at boot
@@ -181,7 +185,7 @@ const changedKeys = (next, prev) =>
  * @param   {Function}  [deps.fetchDirectory] (server, { verify }) => { reachable, directory, profiles }
  * @param   {Function}  [deps.listCertificates] () => [{ id }]
  * @param   {Object}    [deps.ocsp]          { fetch(kind) }
- * @param   {Object}    [deps.ipRanges]      lib/ip-ranges instance; without it the network settings are only stored
+ * @param   {Object}    [deps.ipRanges]      lib/ip-ranges instance; without it the trusted IP settings are only stored
  * @param   {Function}  [deps.proxyHostsUsingDefault] (provider) => proxy hosts that use it without their own upstream
  * @param   {Function}  [deps.accessLogOn]   (writeLogFiles) => whether the http access log is on
  */
@@ -443,10 +447,21 @@ const createRuntimeApplier = ({
 				: {},
 		"forward-auth": (ctx) => (ctx.startup ? {} : { check: () => checkClearedUpstreams(ctx) }),
 		network: async (ctx) => {
-			if (!ipRanges) return {};
 			const { next, changed } = ctx;
-			const ranges = await cloudflareRanges(ctx);
 			const plan = { files: [], after: [] };
+			if (changed.includes("redirect_http")) {
+				// its own transaction at startup: a failing nginx -t keeps the state of the last start
+				plan.files.push({
+					path: paths.httpsRedirectConf,
+					content: renderHttpsRedirect(next.redirect_http),
+					nginx: true,
+					startupOwn: true,
+					startupFailure: `Could not write ${paths.httpsRedirectConf} at startup (nginx -t failed or the file could not be written), the previous HTTP to HTTPS redirect stays in use`,
+				});
+			}
+			// a save of the redirect alone needs no IP ranges: it never asks Cloudflare and never waits for it
+			if (!ipRanges || !IP_RANGE_KEYS.some((key) => changed.includes(key))) return plan;
+			const ranges = await cloudflareRanges(ctx);
 			if (ranges === null) {
 				log.warn(`No Cloudflare IP ranges known to put back, ${paths.ipRangesConf} is kept as it is`);
 			} else {

@@ -335,6 +335,17 @@ map $host $npmpro_visit_time {
 EOF
 fi
 
+# The HTTP to HTTPS redirect include of nginx.conf ($npmpro_https_redirect_all), written by the backend from Settings,
+# Network. Missing only at the first start of this version (or empty after a full disk): off, as before.
+if [ ! -s /data/npmpro/nginx/https-redirect.conf ]; then
+    cat > /data/npmpro/nginx/https-redirect.conf <<'EOF'
+# redirect all HTTP to HTTPS (Settings, Network): off
+map $npmpro_https_redirect $npmpro_https_redirect_all {
+  default 0;
+}
+EOF
+fi
+
 # The GeoIP includes of nginx.conf (country rules of access lists): the backend rewrites both at start and on every
 # change of Settings, GeoIP or the access lists; here only when missing (first start, upgrade): no database, so every
 # country rule lets visitors pass.
