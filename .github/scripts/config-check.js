@@ -1227,6 +1227,8 @@ try {
 	await expectAnswers("redirect all off again", asBefore);
 	if ((await rows()) !== rowsBefore) failures.push("redirect all: switching it off changed a host row");
 	console.log("checked: the redirect of all HTTP to HTTPS, on and off");
+} catch (err) {
+	failures.push(`redirect all: ${err.message}`);
 } finally {
 	const { trusted_ips, redirect_http } = savedNetwork;
 	await putBack("PUT", networkPath, { trusted_ips, redirect_http });

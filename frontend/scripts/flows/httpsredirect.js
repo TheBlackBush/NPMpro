@@ -18,7 +18,7 @@ import {
 const NOTE = "All HTTP visits are redirected to HTTPS (Settings, Network).";
 const NETWORK = "/settings/runtime/network";
 const SWITCH = "#runtime-redirectHttp";
-// shorter than the 15 seconds between two health checks of the page: only the refresh after the save is this fast
+// shorter than the 15 seconds between two health checks of the page, so that a missing refresh after the save shows
 const NOTE_WAIT = { timeout: 4000 };
 const HOSTS = [
 	["Proxy Host", "/nginx/proxy", "/nginx/proxy-hosts", "flow-https-proxy.example.com"],

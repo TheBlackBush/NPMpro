@@ -35,7 +35,7 @@ The proxies in Trusted proxy IPs (and Cloudflare's ranges with Trust Cloudflare)
 
 ## Redirect all HTTP to HTTPS
 
-One switch for the whole instance: **Redirect all HTTP to HTTPS** in Settings, Network (or `REDIRECT_HTTP_TO_HTTPS=true`). It is off by default. While it is on, every plain http visit of a proxy, redirection or 404 host with a certificate gets a 301 to the same address on https, also where the host's Force HTTPS is off. The port, the path and the query of the request stay.
+One switch for the whole instance: **Redirect all HTTP to HTTPS** in Settings, Network (or `REDIRECT_HTTP_TO_HTTPS=true`). It is off by default. While it is on, every plain http visit of a proxy, redirection or 404 host with a certificate gets a 301 to the same address on https, also where the host's Force HTTPS is off. The port, the path and the query of the request stay, as with Force HTTPS: a visit to `http://host:8080` goes to `https://host:8080`, so the switch helps only where visitors use the standard ports 80 and 443.
 
 - **Force HTTPS** stays a setting of each host, and the switch does not change it. Switched off again, every host behaves as before. While the switch is on, the window of a host with a certificate and Force HTTPS off says so beside Force HTTPS.
 - **HSTS** still needs Force HTTPS on the host. The switch sends no HSTS header.
