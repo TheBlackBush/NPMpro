@@ -150,9 +150,7 @@ async function allowedProxyHostsOf({ browser, base, page, api, viewer, viewerPas
 		const sent = await saveWindowSent(user.page, "Proxy Host", "/nginx/proxy-hosts");
 		if (sent.certificate_id || (sent.npmpro_access_list_ids ?? []).length > 0)
 			throw new Error("the clone was sent with the owner's certificate or access list");
-		const clone = (await api("GET", "/nginx/proxy-hosts")).find((row) =>
-			row.domain_names.includes(CLONE),
-		);
+		const clone = (await api("GET", "/nginx/proxy-hosts")).find((row) => row.domain_names.includes(CLONE));
 		if (!clone) throw new Error("the clone was not stored");
 		if (clone.certificate_id || (clone.access_lists ?? []).length > 0)
 			throw new Error("the stored clone has the owner's certificate or access list");
