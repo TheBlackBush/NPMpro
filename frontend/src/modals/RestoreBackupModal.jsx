@@ -161,6 +161,11 @@ function Result({ result, types, plan, onOpen }) {
 					) : null}
 				</Alert>
 			) : null}
+			{result.changedHostLists > 0 ? (
+				<Alert variant="warning" icon={TriangleAlertIcon}>
+					<T id="settings.backup.restore.changed-host-lists" data={{ count: result.changedHostLists }} />
+				</Alert>
+			) : null}
 			{result.runtimeFailed?.length ? (
 				<Alert variant="warning" icon={TriangleAlertIcon}>
 					<T
