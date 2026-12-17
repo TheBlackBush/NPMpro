@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isOthersObject, keptObjects, withoutKeptObjects } from "./KeptObjects.js";
-import { proxyHostDefaults, proxyHostPayload } from "./ProxyHostForms.js";
+import { isOthersObject, keptObjects, listsOfIds, withKeptCertificates, withoutKeptObjects } from "./KeptObjects.js";
+import { acmeRenewalNotice, newLocation, proxyHostDefaults, proxyHostPayload } from "./ProxyHostForms.js";
 
 const FOREIGN = { id: 7, name: "theirs" };
 const OWN = { id: 8, name: "mine", ownerUserId: 2 };
@@ -103,5 +103,35 @@ describe("kept objects on a host of the user", () => {
 		const cloned = proxyHostPayload(proxyHostDefaults(withoutKeptObjects(OWN_HOST), { isClone: true }));
 		assert.equal("npmproKeptCertificates" in cloned, false);
 		assert.equal(JSON.stringify(cloned).includes("Kept"), false);
+	});
+});
+
+describe("kept objects in the notes of the window", () => {
+	it("the chosen lists in their order, a kept one in its place with only what the server shows of it", () => {
+		const own = [
+			{ id: 8, name: "mine", satisfyAny: true },
+			{ id: 9, name: "other", satisfyAny: false },
+		];
+		const kept = [{ id: 7, name: "theirs" }];
+		assert.deepEqual(listsOfIds([7, 8, 3], own, kept), [kept[0], own[0]]);
+		assert.deepEqual(listsOfIds([8, 9], own, kept), own);
+		assert.deepEqual(listsOfIds([7], undefined, kept), kept);
+		assert.equal(listsOfIds([7, 8], own, kept)[0].satisfyAny, undefined);
+	});
+
+	it("the certificates of the user and the kept ones of the host, each once", () => {
+		const own = [{ id: 1, provider: "letsencrypt" }];
+		const kept = [
+			{ id: 1, provider: "other" },
+			{ id: 5, provider: "letsencrypt" },
+		];
+		assert.deepEqual(withKeptCertificates(own, kept), [own[0], kept[1]]);
+		assert.deepEqual(withKeptCertificates(undefined, kept), kept);
+		const row = newLocation({ path: "/.well-known/acme-challenge/" });
+		assert.equal(acmeRenewalNotice(row, { certificateId: 5, npmproDnsChallenge: false }, own), false);
+		assert.equal(
+			acmeRenewalNotice(row, { certificateId: 5, npmproDnsChallenge: false }, withKeptCertificates(own, kept)),
+			true,
+		);
 	});
 });

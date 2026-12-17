@@ -7,10 +7,12 @@ import { DESTRUCTIVE_TEXT } from "src/components/Button";
 import { TapTooltip } from "src/components/TapTooltip";
 import { Input } from "src/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "src/components/ui/input-group";
+import { useKeptObjects } from "src/context/KeptObjectsContext";
 import { useCertificates, useIsAdmin } from "src/hooks";
 import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
 import { forwardSummary } from "src/modules/Forward";
+import { withKeptCertificates } from "src/modules/KeptObjects";
 import { acmeRenewalNotice, locationAuthNotice, newLocation } from "src/modules/ProxyHostForms";
 import { effectiveAuthRequest } from "src/modules/ProxyOptions";
 import { NoticeAlert } from "../NoticeAlert";
@@ -215,7 +217,9 @@ export function LocationsFields({ name = "locations" }) {
 	const rows = useWatch({ name });
 	const hostAuthRequest = useWatch({ name: "npmproAuthRequest" });
 	const [certificateId, npmproDnsChallenge] = useWatch({ name: ["certificateId", "npmproDnsChallenge"] });
-	const { data: certificates } = useCertificates();
+	const { data: ownCertificates } = useCertificates();
+	const { certificates: keptCertificates } = useKeptObjects();
+	const certificates = withKeptCertificates(ownCertificates, keptCertificates);
 	// the documented controlled field array: the keys of fields with the current values of the rows (useWatch may
 	// still hold the list before an append or a removal)
 	const controlledFields = fields.map((field, index) => ({ ...field, ...rows?.[index] }));

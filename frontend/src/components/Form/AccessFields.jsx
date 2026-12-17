@@ -10,6 +10,7 @@ import { useKeptObjects } from "src/context/KeptObjectsContext";
 import { useAccessLists } from "src/hooks";
 import { formatDateTime, intl, T } from "src/locale";
 import { rowKeysOf } from "src/modules/HookForm";
+import { listsOfIds } from "src/modules/KeptObjects";
 import { NoticeAlert } from "../NoticeAlert";
 import { FieldMessage } from "./FieldMessage";
 import { useReadOnly, useRecheckDependent } from "./HookForm";
@@ -188,14 +189,16 @@ export function AccessFields({ name, typeName, location, authRequest }) {
 		applyUpdatedValues(newValues);
 	};
 
-	const acls = (
+	// a kept list holds only its id and name: its own "satisfy any" is unknown, so the warning claims nothing of it
+	// and never names another list in its place
+	const acls = listsOfIds(
 		{
 			custom: values,
 			global: hostType === "custom" ? hostIds : [],
-		}[aclValue] ?? []
-	)
-		.map((id) => data?.find((acl) => acl.id === id))
-		.filter(Boolean);
+		}[aclValue] ?? [],
+		data,
+		keptLists,
+	);
 
 	return (
 		<div className="flex flex-col gap-3">

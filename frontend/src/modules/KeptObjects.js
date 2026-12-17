@@ -50,3 +50,27 @@ export function withoutKeptObjects(host) {
 	}
 	return clone;
 }
+
+/**
+ * The lists a field holds, in the field's order: the user's own rows (everything the window knows of them) and, for an
+ * id only the host knows, the cut row of another owner (id and name, so nothing else is claimed of it).
+ *
+ * @param   {number[]}   ids
+ * @param   {Object[]}   [own]   the user's access lists
+ * @param   {Object[]}   kept    keptObjects(host).accessLists
+ * @returns {Object[]}
+ */
+export const listsOfIds = (ids, own, kept) =>
+	ids.map((id) => (own ?? []).find((list) => list.id === id) ?? kept.find((list) => list.id === id)).filter(Boolean);
+
+/**
+ * The certificates the window can name: the user's own, then the host's kept ones that are not among them.
+ *
+ * @param   {Object[]} [own]   the user's certificates
+ * @param   {Object[]} kept    keptObjects(host).certificates
+ * @returns {Object[]}
+ */
+export const withKeptCertificates = (own, kept) => [
+	...(own ?? []),
+	...kept.filter((certificate) => !(own ?? []).some((item) => item.id === certificate.id)),
+];
