@@ -101,5 +101,5 @@ These variables are not supported anymore. If one is set, the container prints t
 
 ## Image and variables
 
-- **caddy redirect container:** the optional caddy container (`npmpro-caddy`, for `DISABLE_HTTP=true` setups) is no longer in the repository, so its build URL stops working. A running one keeps working; to drop it, set `DISABLE_HTTP=false` and turn on Force HTTPS on each host.
+- **caddy redirect container:** the optional caddy container (`npmpro-caddy`, for `DISABLE_HTTP=true` setups) is no longer in the repository, so its build URL stops working. A running one keeps working. NPMpro can do the redirect itself: remove `DISABLE_HTTP=true`, publish port 80 of the NPMpro container, turn on Redirect all HTTP to HTTPS (Settings, Network, or `REDIRECT_HTTP_TO_HTTPS=true`) and remove the caddy container. Stop it before NPMpro takes port 80. See [Security: Network and TLS](Security-Network-and-TLS#redirect-all-http-to-https).
 - **`PUID` and host networking:** nginx binds ports 80, 443 and 81 by itself (it keeps only `NET_BIND_SERVICE`), so a host `net.ipv4.ip_unprivileged_port_start` set only for NPMpro can go.
