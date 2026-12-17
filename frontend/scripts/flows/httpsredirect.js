@@ -18,6 +18,8 @@ import {
 const NOTE = "All HTTP visits are redirected to HTTPS (Settings, Network).";
 const NETWORK = "/settings/runtime/network";
 const SWITCH = "#runtime-redirectHttp";
+// shorter than the 15 seconds between two health checks of the page: only the refresh after the save is this fast
+const NOTE_WAIT = { timeout: 4000 };
 const HOSTS = [
 	["Proxy Host", "/nginx/proxy", "/nginx/proxy-hosts", "flow-https-proxy.example.com"],
 	["Redirection Host", "/nginx/redirection", "/nginx/redirection-hosts", "flow-https-redirect.example.com"],
@@ -39,13 +41,12 @@ async function closeWindow(page) {
 }
 
 // the note in the window of a host that is open on its TLS tab
-async function expectNote(dialog, shown, what) {
+async function expectNote(dialog, shown) {
 	await openTab(dialog, "tls");
 	const force = dialog.locator("#sslForced");
 	await force.waitFor();
 	const note = dialog.getByText(NOTE, { exact: true });
-	if (shown) await note.waitFor();
-	else if ((await note.count()) > 0) throw new Error(`${what}: the note shows while nothing redirects`);
+	await note.waitFor({ ...NOTE_WAIT, state: shown ? "visible" : "detached" });
 }
 
 async function setRedirect(page, on) {
@@ -77,7 +78,7 @@ async function httpsRedirect({ admin, browser, base, viewerPassword }) {
 		}
 		await page.goto("/nginx/proxy");
 		await rowAction(page, HOSTS[0][3], "Edit");
-		await expectNote(dialog, false, "before");
+		await expectNote(dialog, false);
 		await closeWindow(page);
 
 		await setRedirect(page, true);
@@ -87,7 +88,7 @@ async function httpsRedirect({ admin, browser, base, viewerPassword }) {
 			await openFromMenu(page, href);
 			await rowAction(page, name, "Edit");
 			await windowTitled(page, `Edit ${object}`);
-			await expectNote(dialog, true, object);
+			await expectNote(dialog, true);
 			// Force HTTPS on: the host's own redirect, no note; back off without saving
 			await dialog.locator("#sslForced").check();
 			await dialog.getByText(NOTE, { exact: true }).waitFor({ state: "detached" });
@@ -100,7 +101,7 @@ async function httpsRedirect({ admin, browser, base, viewerPassword }) {
 		try {
 			await viewer.page.goto("/nginx/proxy");
 			await rowAction(viewer.page, HOSTS[0][3], "View");
-			await expectNote(viewer.page.getByRole("dialog"), true, "the viewer");
+			await expectNote(viewer.page.getByRole("dialog"), true);
 			if (viewer.errors.length > 0) throw new Error(`page error for the viewer: ${viewer.errors[0]}`);
 		} finally {
 			await viewer.context.close();
@@ -109,7 +110,7 @@ async function httpsRedirect({ admin, browser, base, viewerPassword }) {
 		await setRedirect(page, false);
 		await openFromMenu(page, HOSTS[0][1]);
 		await rowAction(page, HOSTS[0][3], "Edit");
-		await expectNote(dialog, false, "after");
+		await expectNote(dialog, false);
 		await closeWindow(page);
 		console.log("https redirect: the note in three host windows and for a viewer, gone when switched off");
 	} finally {
