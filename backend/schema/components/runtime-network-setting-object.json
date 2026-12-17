@@ -32,6 +32,10 @@
 			"type": "boolean",
 			"description": "Redirect every plain HTTP visit of a host with a certificate to HTTPS, also where the host's Force HTTPS is off (env REDIRECT_HTTP_TO_HTTPS)"
 		},
+		"http_disabled": {
+			"type": "boolean",
+			"description": "NPMpro does not listen on HTTP (env DISABLE_HTTP), so redirect_http has no effect (read only)"
+		},
 		"locked": {
 			"type": "array",
 			"items": {

@@ -127,10 +127,12 @@ const updateRuntimeStored = createRuntimeUpdater({
 	serialize: runtimeQueue,
 });
 
-// the advanced view also lists the time zones to pick from, the nginx view the CPU threads
+// the advanced view also lists the time zones to pick from, the nginx view the CPU threads, the network view whether
+// nginx listens on HTTP at all
 const viewOf = async (group, cfg) => {
 	const view = { ...runtimeView(group, cfg), shadowed: await shadowedFor(group, cfg) };
 	if (group === "nginx") return withCpuCount(view);
+	if (group === "network") return { ...view, http_disabled: process.env.DISABLE_HTTP === "true" };
 	return group === "advanced" ? { ...view, time_zones: await listTimeZones() } : view;
 };
 

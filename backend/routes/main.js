@@ -10,6 +10,7 @@ import { warningDays } from "../lib/expiry.js";
 import hostRouter from "../lib/express/host-router.js";
 import requireLogin from "../lib/express/require-login.js";
 import { sessionOnlyFor } from "../lib/express/session-only.js";
+import { redirectsAllHttp } from "../lib/https-redirect.js";
 import { getOidcConfig } from "../lib/oidc-config.js";
 import { OIDC_DEFAULTS } from "../lib/oidc-rules.js";
 import { isSetup } from "../setup.js";
@@ -74,6 +75,8 @@ router.get(["/api", "/api/"], async (_, res /*, next*/) => {
 		// only while a reset by mail is offered: the sign-in page shows the forgot password link on it
 		...((await resetOffered(cfg)) ? { password_reset: true } : {}),
 		cert_warning_days: warningDays(),
+		// the host windows tell about it beside Force HTTPS, also to users who cannot open the settings
+		redirect_http: redirectsAllHttp(),
 		oidc: oidcHealth(cfg),
 		// every page polls this: the banner, and the move window's sign that the new process answers
 		...(maintenance.active() ? { maintenance: "database-move" } : {}),
