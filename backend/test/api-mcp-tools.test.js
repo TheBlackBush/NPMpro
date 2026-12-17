@@ -17,6 +17,7 @@ const now = () => Math.floor(Date.now() / 1000);
 const ACME = "https://acme.test/directory";
 const ALL_TOOLS = 28;
 const ALLOW_DELETE = /Allow delete/u;
+const CANNOT_OPEN = /cannot open/u;
 
 let api;
 let admin;
@@ -513,4 +514,37 @@ it("a user's token reaches the allowed proxy hosts, and sees the owner's objects
 	assert.equal(refused.result.isError, true);
 	const hidden = await makeToken({ ...levels("hidden"), streams: "view" }, user.user.id);
 	assert.equal((await names(hidden)).includes("update_proxy_host"), false);
+});
+
+it("update_access_list and delete_access_list refuse a list on a host the token's user cannot open", async () => {
+	const user = await api.limited({
+		visibility: "user",
+		access_lists: "manage",
+		proxy_hosts: "manage",
+		certificates: "view",
+	});
+	const created = await user.post("/nginx/access-lists", {
+		name: "mcp closed list",
+		items: [{ username: "bob", password: "x" }],
+	});
+	assert.equal(created.status, 201, created.text);
+	const onHost = await admin.post("/nginx/proxy-hosts", {
+		domain_names: ["mcp-closed.example.com"],
+		forward_scheme: "http",
+		forward_host: "10.0.0.1",
+		forward_port: 80,
+		npmpro_access_list_type: "custom",
+		npmpro_access_list_ids: [created.body.id],
+	});
+	assert.equal(onHost.status, 201, onHost.text);
+	const token = await makeToken(
+		{ ...levels("hidden"), visibility: "user", access_lists: "manage", allow_delete: true },
+		user.user.id,
+	);
+	await assert.rejects(
+		run(token, "update_access_list", { id: created.body.id, data: { name: "renamed" } }),
+		CANNOT_OPEN,
+	);
+	await assert.rejects(run(token, "delete_access_list", { id: created.body.id }), CANNOT_OPEN);
+	assert.equal((await api.db("access_list").where({ id: created.body.id }).first()).name, "mcp closed list");
 });

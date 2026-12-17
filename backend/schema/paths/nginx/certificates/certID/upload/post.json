@@ -62,5 +62,5 @@
 			}
 		}
 	},
-	"description": "Stores the files of a custom certificate (certificate and private key) or of an mTLS client CA (certificate only), after the same checks as the validate operation, then reloads nginx. The expiry date and the domain names are read from the certificate. Send multipart form data. A Let's Encrypt certificate answers 400.\n\nNeeds: Certificates manage"
+	"description": "Stores the files of a custom certificate (certificate and private key) or of an mTLS client CA (certificate only), after the same checks as the validate operation, then reloads nginx. A user who sees only created items cannot replace the file of an mTLS client CA that a proxy host, redirection host, 404 host or stream they cannot open uses as its CA (400, `error.ca-on-closed-host`); a server certificate is not limited. The expiry date and the domain names are read from the certificate. Send multipart form data. A Let's Encrypt certificate answers 400.\n\nNeeds: Certificates manage"
 }

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { it } from "node:test";
 import { generateApiToken } from "../../lib/api-token.js";
 import { newAdmin } from "./auth.js";
+import { makeCertificate } from "./certbot.js";
 
 // The allowed proxy hosts of a user (user_permission.meta) through the real API, on each database engine. Runs on
 // SQLite (api-allowed-hosts.test.js), Postgres and MySQL (servers-*.test.js). Pass the live values through ctx.
@@ -12,6 +14,7 @@ const LEVELS = { visibility: "user", proxy_hosts: "manage", access_lists: "manag
 const CERTIFICATE_KEYS = "domain_names,expires_on,id,nice_name,npmpro_valid_from,provider";
 const OWNERS_SECRETS = /secret-user|192\.0\.2\.77|secret-note|admin@example\.com/u;
 const LIST_IN_ANSWER = /proxy_host_ids|"meta"/u;
+const HOST_NAME = /closed|allowed\d/u;
 let counter = 0;
 
 const ok = (answer) => {
@@ -101,6 +104,8 @@ const allowedHostTests = (ctx) => {
 			get: (url) => client.get(url, { headers }),
 			put: (url, body) => client.put(url, body, { headers }),
 			post: (url, body) => client.post(url, body, { headers }),
+			delete: (url) => client.delete(url, { headers }),
+			send: (method, url, options) => client.send(method, url, { ...options, headers }),
 		};
 	};
 
@@ -767,6 +772,117 @@ const allowedHostTests = (ctx) => {
 		assert.deepEqual(await storedList(user), { proxy_host_ids: [one.id] });
 		await ctx.api.db("user").where({ id: user.user.id }).update({ roles: "[]" });
 		assert.deepEqual(ids(ok(await bearer.get(PROXY))), [one.id]);
+	});
+
+	it("an own access list or CA stays as it is while it is on a host the user cannot open", async () => {
+		const user = await ctx.api.limited(LEVELS);
+		const list = await accessList(user, "closed own list");
+		const locationList = await accessList(user, "closed own location list");
+		const ca = await certificate(`closed ca ${name()}`, user.user.id, "mtls");
+		const serverCert = await certificate(`closed server ${name()}`, user.user.id);
+		const location = {
+			path: "/l",
+			forward_scheme: "http",
+			forward_host: "10.0.0.2",
+			forward_port: 81,
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [locationList],
+		};
+		const one = await host({
+			certificate_id: serverCert,
+			npmpro_mtls_certificate_id: ca,
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [list],
+			locations: [location],
+		});
+		const ownerToken = await token(user.user.id, { access_lists: "manage", certificates: "manage" });
+		const rows = async () => ({
+			lists: await ctx.api.db("access_list").whereIn("id", [list, locationList]).orderBy("id"),
+			clients: await ctx.api
+				.db("access_list_client")
+				.whereIn("access_list_id", [list, locationList])
+				.orderBy("id"),
+			links: await ctx.api
+				.db("npmpro_proxy_host_access_list")
+				.where({ proxy_host_id: one.id })
+				.orderBy("access_list_id"),
+			cert: await ctx.api.db("certificate").where({ id: ca }).first(),
+		});
+		const before = JSON.stringify(await rows());
+		const caFile = path.join(ctx.api.root, "data/tls", `mtls/npm-${ca}.pem`);
+		const pair = await makeCertificate(ctx.api.root, "closed.example.com");
+		const upload = (session, id, withKey) => {
+			const form = new FormData();
+			form.append("certificate", new Blob([readFileSync(pair.certificate)]), "certificate.pem");
+			if (withKey) form.append("certificate_key", new Blob([readFileSync(pair.key)]), "certificate_key.pem");
+			return session.send("POST", `/nginx/certificates/${id}/upload`, { form });
+		};
+		const refused = (answer, key) => {
+			assert.equal(answer.status, 400, answer.text);
+			assert.equal(answer.body.error.message_i18n, key);
+			assert.doesNotMatch(answer.body.error.message, HOST_NAME);
+		};
+		const LIST_KEY = "error.access-list-on-closed-host";
+		const CA_KEY = "error.ca-on-closed-host";
+		const changes = { clients: [{ address: "198.51.100.9", directive: "allow" }] };
+		// the user has no list: the host is closed, on the host and on a location, by session and by token
+		for (const id of [list, locationList]) {
+			refused(await user.put(`/nginx/access-lists/${id}`, changes), LIST_KEY);
+			refused(await user.put(`/nginx/access-lists/${id}`, { name: "only the name" }), LIST_KEY);
+			refused(await ownerToken.put(`/nginx/access-lists/${id}`, changes), LIST_KEY);
+			refused(await user.delete(`/nginx/access-lists/${id}`), LIST_KEY);
+		}
+		refused(await upload(user, ca, false), CA_KEY);
+		refused(await upload(ownerToken, ca, false), CA_KEY);
+		// a CA in use cannot be deleted either
+		assert.equal((await user.delete(`/nginx/certificates/${ca}`)).status, 400);
+		assert.equal(JSON.stringify(await rows()), before);
+		assert.equal(readFileSync(caFile, "utf8"), "test");
+		// a list that is on no host, a missing one and a server certificate are as before
+		const free = await accessList(user, "free list");
+		assert.equal((await user.put(`/nginx/access-lists/${free}`, { name: "free renamed" })).status, 200);
+		assert.equal((await user.put("/nginx/access-lists/999999", { name: "x" })).status, 404);
+		assert.equal((await upload(user, serverCert, true)).status, 200);
+		// the host is allowed (View Only counts too): the owner of the list changes it again
+		await allow(user, [one.id], { proxy_hosts: "view" });
+		assert.equal((await user.put(`/nginx/access-lists/${list}`, changes)).status, 200);
+		assert.equal((await user.put(`/nginx/access-lists/${locationList}`, changes)).status, 200);
+		assert.equal((await upload(user, ca, false)).status, 200);
+		await allow(user, [], { proxy_hosts: "manage" });
+		refused(await user.put(`/nginx/access-lists/${list}`, changes), LIST_KEY);
+		// an administrator changes it whatever the host, then takes the list off the host: the owner has it back
+		assert.equal((await ctx.admin.put(`/nginx/access-lists/${list}`, { name: "by admin" })).status, 200);
+		assert.equal((await upload(ctx.admin, ca, false)).status, 200);
+		ok(
+			await ctx.admin.put(`${PROXY}/${one.id}`, {
+				npmpro_access_list_type: "public",
+				npmpro_access_list_ids: [],
+			}),
+		);
+		assert.equal((await user.put(`/nginx/access-lists/${list}`, { name: "back" })).status, 200);
+		refused(await user.put(`/nginx/access-lists/${locationList}`, changes), LIST_KEY);
+		ok(await ctx.admin.put(`${PROXY}/${one.id}`, { npmpro_mtls_certificate_id: 0, locations: [] }));
+		assert.equal((await upload(user, ca, false)).status, 200);
+		assert.equal((await user.delete(`/nginx/access-lists/${list}`)).status, 200);
+		// an own host, and a user with All Items
+		const own = ok(await user.post(PROXY, bodyOf()));
+		const second = await accessList(user, "second own list");
+		ok(
+			await user.put(`${PROXY}/${own.id}`, {
+				npmpro_access_list_type: "custom",
+				npmpro_access_list_ids: [second],
+			}),
+		);
+		assert.equal((await user.put(`/nginx/access-lists/${second}`, { name: "second renamed" })).status, 200);
+		const wide = await ctx.api.limited({ ...LEVELS, visibility: "all" });
+		const third = await accessList(ctx.admin, "third list");
+		ok(
+			await ctx.admin.put(`${PROXY}/${own.id}`, {
+				npmpro_access_list_type: "custom",
+				npmpro_access_list_ids: [third],
+			}),
+		);
+		assert.equal((await wide.put(`/nginx/access-lists/${third}`, { name: "third renamed" })).status, 200);
 	});
 };
 

@@ -47,6 +47,7 @@ import {
 	reportRenewalRun,
 	snapshotBeforeRenewal,
 } from "./certificate-notify.js";
+import { assertCaChangeable } from "./closed-host-use.js";
 import internalDnsCredential from "./dns-credential.js";
 import internalNginx from "./nginx.js";
 import { registerSweepCheck } from "./notify.js";
@@ -607,6 +608,11 @@ const internalCertificate = {
 			throw new errs.ValidationError("Cannot upload certificates for this type of provider");
 		}
 		const isMtls = row.provider === "mtls";
+		// replacing the CA file changes who gets in on the hosts that use it; before the row or a file is written
+		if (isMtls) {
+			access.can("certificates:manage");
+			await assertCaChangeable(access, row.id);
+		}
 
 		const validations = internalCertificate.validate(access, data);
 		if (validations.certificate === undefined) throw new errs.ValidationError("Certificate file was not provided");
