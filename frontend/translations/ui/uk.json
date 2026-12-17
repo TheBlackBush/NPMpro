@@ -1594,6 +1594,7 @@
 	"object.event.test-sent": "Надіслано тест на {object}",
 	"object.event.updated": "{object} оновлено",
 	"object.event.uploaded": "Вивантажено: {object}",
+	"object.other-owner": "Належить іншому користувачеві",
 	"object.view": "Перегляд: {object}",
 	"online": "Онлайн",
 	"options": "Параметри",

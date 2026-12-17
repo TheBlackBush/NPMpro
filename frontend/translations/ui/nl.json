@@ -1594,6 +1594,7 @@
 	"object.event.test-sent": "Test naar {object} verstuurd",
 	"object.event.updated": "{object} is bijgewerkt",
 	"object.event.uploaded": "{object} geüpload",
+	"object.other-owner": "Is van een andere gebruiker",
 	"object.view": "{object} bekijken",
 	"online": "Online",
 	"options": "Opties",

@@ -1594,6 +1594,7 @@
 	"object.event.test-sent": "已向 {object} 发送测试",
 	"object.event.updated": "已更新 {object}",
 	"object.event.uploaded": "已上传 {object}",
+	"object.other-owner": "属于其他用户",
 	"object.view": "查看 {object}",
 	"online": "在线",
 	"options": "选项",

@@ -1594,6 +1594,7 @@
 	"object.event.test-sent": "{object}에 테스트 보냄",
 	"object.event.updated": "{object}이(가) 업데이트됨",
 	"object.event.uploaded": "{object} 업로드함",
+	"object.other-owner": "다른 사용자의 항목",
 	"object.view": "{object} 보기",
 	"online": "온라인",
 	"options": "옵션",

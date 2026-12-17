@@ -15,6 +15,7 @@ import {
 	useResetToSaved,
 } from "src/components";
 import { showRefusedTicks } from "src/components/Form/HostDnsTabParts";
+import { KeptObjectsProvider } from "src/context/KeptObjectsContext";
 import {
 	DirtyTracker,
 	useCanManage,
@@ -30,6 +31,7 @@ import EasyModal from "src/modules/easyModal";
 import { checkWanted, statesAfterStoredError } from "src/modules/HostDnsAfterSave";
 import { ticksOf, withReachChecks } from "src/modules/HostDnsRecords";
 import { windowTitleId } from "src/modules/HostForms";
+import { keptObjects, withoutKeptObjects } from "src/modules/KeptObjects";
 import { MANAGE } from "src/modules/Permissions";
 import { sectionAccent } from "src/modules/SectionAccents";
 import { getNginxConfigError, NginxConfigErrorMsg, showObjectSuccess } from "src/notifications";
@@ -85,7 +87,11 @@ function HostEditorForm({ config, data, isClone, isAdmin, savedId, errorMsg, onC
 // the form, mounted once the host is loaded and the reads of the TLS tab have settled (useTlsQueriesSettled):
 // complete defaultValues from the first render, no reset on a refetch
 function HostEditor({ config, id, isClone, isAdmin, data, save, remove, dirtyRef, readOnly, close }) {
-	const [defaultValues] = useState(() => config.defaults(data, { isClone, isAdmin }));
+	const [defaultValues] = useState(() =>
+		config.defaults(isClone ? withoutKeptObjects(data) : data, { isClone, isAdmin }),
+	);
+	// a clone is a new host: it cannot use what belongs to another user
+	const [kept] = useState(() => keptObjects(isClone ? undefined : data));
 	// a ticked host record name that still needs "I checked from outside" refuses the save on its box
 	const [validate] = useState(() =>
 		withReachChecks(config.validateFor?.(data, { isClone }) ?? config.validate, () =>
@@ -160,16 +166,18 @@ function HostEditor({ config, id, isClone, isAdmin, data, save, remove, dirtyRef
 	return (
 		<HookForm readOnly={readOnly} methods={methods} onSubmit={onSubmit}>
 			<DirtyTracker dirtyRef={dirtyRef} />
-			<HostEditorForm
-				config={config}
-				data={data}
-				isClone={isClone}
-				isAdmin={isAdmin}
-				savedId={savedId}
-				errorMsg={errorMsg}
-				onCloseError={() => setErrorMsg(null)}
-				close={close}
-			/>
+			<KeptObjectsProvider value={kept}>
+				<HostEditorForm
+					config={config}
+					data={data}
+					isClone={isClone}
+					isAdmin={isAdmin}
+					savedId={savedId}
+					errorMsg={errorMsg}
+					onCloseError={() => setErrorMsg(null)}
+					close={close}
+				/>
+			</KeptObjectsProvider>
 		</HookForm>
 	);
 }

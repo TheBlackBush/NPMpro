@@ -1594,6 +1594,7 @@
 	"object.event.test-sent": "{object}にテストを送信済み",
 	"object.event.updated": "{object}を変更済み",
 	"object.event.uploaded": "{object} をアップロードしました",
+	"object.other-owner": "別のユーザーのものです",
 	"object.view": "{object}を表示",
 	"online": "オンライン",
 	"options": "オプション",

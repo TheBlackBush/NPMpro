@@ -1594,6 +1594,7 @@
 	"object.event.test-sent": "Prueba enviada a {object}",
 	"object.event.updated": "{object} Actualizado",
 	"object.event.uploaded": "{object} subido",
+	"object.other-owner": "Pertenece a otro usuario",
 	"object.view": "Ver {object}",
 	"online": "Conectado",
 	"options": "Opciones",

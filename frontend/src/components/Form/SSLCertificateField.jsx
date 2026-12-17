@@ -5,6 +5,7 @@ import { certificateProviderTranslation } from "src/components";
 import { Combobox } from "src/components/Combobox";
 import { ApiErrorContent } from "src/components/ErrorAlert";
 import { Skeleton } from "src/components/ui/skeleton";
+import { useKeptObjects } from "src/context/KeptObjectsContext";
 import { useCertificates, useUser } from "src/hooks";
 import { formatDateTime, intl, T } from "src/locale";
 import { CERTIFICATES, hasPermission, MANAGE } from "src/modules/Permissions";
@@ -33,6 +34,18 @@ const certificateOption = (cert) => ({
 	subLabel: `${intl.formatMessage({ id: certificateProviderTranslation(cert.provider) })} \u2014 ${intl.formatMessage({ id: "expires.on" }, { date: formatDateTime(cert.expiresOn) })}`,
 	icon: <ShieldIcon aria-hidden="true" className="size-3.5 text-success" />,
 });
+
+// the certificates of the user, then those of another owner this host keeps
+const certificateOptions = (own, kept, isWanted) => [
+	...(own ?? []).filter(isWanted).map(certificateOption),
+	...kept
+		.filter((cert) => isWanted(cert) && !(own ?? []).some((item) => item.id === cert.id))
+		.map(certificateOption)
+		.map((option) => ({
+			...option,
+			subLabel: `${option.subLabel} (${intl.formatMessage({ id: "object.other-owner" })})`,
+		})),
+];
 
 const noneOption = (subtitle) => ({
 	value: 0,
@@ -86,6 +99,7 @@ function CertificateSelect({ id, label, hint, field, options, disabled, onChoose
  */
 export function SSLCertificateField({ label, allowNew, forHttp = true }) {
 	const { data } = useCertificates();
+	const { certificates } = useKeptObjects();
 	const { data: user } = useUser("me");
 	const { field } = useController({ name: CERTIFICATE });
 	const udpForwarding = useWatch({ name: "udpForwarding" });
@@ -103,7 +117,7 @@ export function SSLCertificateField({ label, allowNew, forHttp = true }) {
 					},
 				]
 			: []),
-		...(data ?? []).filter((cert) => cert.provider !== "mtls").map(certificateOption),
+		...certificateOptions(data, certificates, (cert) => cert.provider !== "mtls"),
 	];
 
 	return (
@@ -126,13 +140,14 @@ export function SSLCertificateField({ label, allowNew, forHttp = true }) {
  */
 export const MtlsCertificateField = memo(({ forHttp = true, label = "mtls-certificate", reason }) => {
 	const { data } = useCertificates();
+	const { certificates } = useKeptObjects();
 	const { field } = useController({ name: MTLS_CERTIFICATE });
 	const udpForwarding = useWatch({ name: "udpForwarding" });
 	const applyTlsChange = useTlsChange({ forHttp });
 
 	const options = [
 		noneOption("certificate.none.subtitle"),
-		...(data ?? []).filter((cert) => cert.provider === "mtls").map(certificateOption),
+		...certificateOptions(data, certificates, (cert) => cert.provider === "mtls"),
 	];
 
 	return (
