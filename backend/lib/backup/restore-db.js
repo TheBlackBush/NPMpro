@@ -4,6 +4,7 @@ import { global as logger } from "../../logger.js";
 import { normalizeDomainName } from "../dns-domain-name.js";
 import { withValidPages } from "../landing-pages/backup-rows.js";
 import { BackupError } from "./format.js";
+import { settleHostLists, withReadableList, writeHostLists } from "./host-lists.js";
 import { upgradeResponseBuffering } from "./legacy-values.js";
 import {
 	applyReferences,
@@ -447,7 +448,8 @@ const insertUsers = async ({ trx, inserter, rowsByTable, adminUserId, now }) => 
 	for (const table of ["auth", "user_permission"]) {
 		// the admin's rows stay: a backup row with one of their ids gets a new id
 		const keptIds = new Set((await trx(table).where({ user_id: adminUserId }).pluck("id")).map(key));
-		const rows = userRows(rowsByTable[table], restoredIds, split.idMap);
+		const restored = userRows(rowsByTable[table], restoredIds, split.idMap);
+		const rows = table === "user_permission" ? restored.map(withReadableList) : restored;
 		await inserter.insert(
 			table,
 			rows.filter((row) => !keptIds.has(key(row.id))),
@@ -478,12 +480,21 @@ const insertUsers = async ({ trx, inserter, rowsByTable, adminUserId, now }) => 
  * @param   {Object}    options.box           the secret box that seals the secrets
  * @param   {?number}   [options.now]         seconds, npmpro_token_valid_after of the restored users; null keeps the
  *                                            backup's values (the rollback to the automatic backup)
+ * @param   {?Object[]}  [options.hostLists]  readHostLists() from before: written back as they were (the rollback)
  * @returns {Promise<{ references: Array, skippedUsers: Array, counts: Object<string, number>, users: ?Object, revokedTokens: Array }>}
  *          revokedTokens: the { id, name, user_id } of the API tokens a users restore deleted;
  *          users, when users were restored: { ids, moved: { from, to } of the backup user that held the admin's id or
  *          null, skippedIds: the backup ids of the skipped users }
  */
-const replaceTypes = async ({ knex, data, types, adminUserId, box, now = Math.floor(Date.now() / 1000) }) => {
+const replaceTypes = async ({
+	knex,
+	data,
+	types,
+	adminUserId,
+	box,
+	now = Math.floor(Date.now() / 1000),
+	hostLists = null,
+}) => {
 	for (const typeId of types) typeOf(typeId);
 	const chosen = RESTORE_ORDER.filter((typeId) => types.includes(typeId) && TYPES[typeId].tables.length > 0);
 	const prepared = Object.fromEntries(
@@ -564,7 +575,16 @@ const replaceTypes = async ({ knex, data, types, adminUserId, box, now = Math.fl
 		const planned = planReferences({ finalRows, adminUserId });
 		await applyReferences(trx, planned);
 		const references = [...droppedDomains, ...droppedRecords, ...planned];
-		return { references, skippedUsers, counts, users, revokedTokens };
+		let changedHostLists = 0;
+		if (hostLists) await writeHostLists(trx, hostLists);
+		else {
+			changedHostLists = await settleHostLists(trx, {
+				users: chosen.includes("users"),
+				hosts: chosen.includes("proxy_hosts"),
+				adminUserId,
+			});
+		}
+		return { references, skippedUsers, counts, users, revokedTokens, changedHostLists };
 	});
 };
 

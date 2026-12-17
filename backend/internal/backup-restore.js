@@ -4,6 +4,7 @@ import { finished } from "node:stream/promises";
 import { extractTo } from "../lib/backup/archive.js";
 import { verifyStage } from "../lib/backup/export.js";
 import { BackupError, FORMAT_VERSION, openBackupFile, readHeader } from "../lib/backup/format.js";
+import { readHostLists } from "../lib/backup/host-lists.js";
 import { assertKnownResponseBuffering } from "../lib/backup/legacy-values.js";
 import { loadStageData, replaceTypes } from "../lib/backup/restore-db.js";
 import {
@@ -193,7 +194,15 @@ const createRestore = (
 		);
 
 	// puts the instance back from its automatic backup after a restore failed past the database commit
-	const rollBack = async ({ autoName, types, references, swap, certificateIdsBefore, adminUserId }) => {
+	const rollBack = async ({
+		autoName,
+		types,
+		references,
+		swap,
+		certificateIdsBefore,
+		hostListsBefore,
+		adminUserId,
+	}) => {
 		const problems = [];
 		try {
 			await swap?.undo();
@@ -214,6 +223,8 @@ const createRestore = (
 					box,
 					// the users' sessions stay as they were before the failed restore
 					now: null,
+					// and the lists of allowed proxy hosts too, whichever types are put back
+					hostLists: hostListsBefore,
 				}),
 			);
 			await swapStage({ stageDir: auto.stageDir, types, asideDir, adminUserId, users });
@@ -256,6 +267,7 @@ const createRestore = (
 		auditEntry,
 	}) => {
 		const certificateIdsBefore = await knex("certificate").pluck("id");
+		let hostListsBefore = [];
 		let autoName = null;
 		let result = null;
 		let swap = null;
@@ -266,6 +278,7 @@ const createRestore = (
 		try {
 			wereOnline = customFiles ? await onlineHosts() : null;
 			autoName = await automaticBackup(userId, page);
+			hostListsBefore = await readHostLists(knex);
 			// a domain save of any owner waits for the restore or merge, which checks one name per owner on its own
 			result = await withAllOwnerLocks(knex, dbStep);
 		} catch (error) {
@@ -293,6 +306,7 @@ const createRestore = (
 						references: result.references ?? [],
 						swap,
 						certificateIdsBefore,
+						hostListsBefore,
 						adminUserId,
 					});
 				} catch (rollbackError) {
@@ -390,6 +404,7 @@ const createRestore = (
 					types,
 					counts: replaced.counts,
 					references: replaced.references.length,
+					changed_host_lists: replaced.changedHostLists,
 					skipped_users: replaced.skippedUsers.map((user) => user.email),
 					offline_hosts: rejected.length,
 					automatic_backup: autoName,
@@ -424,6 +439,7 @@ const createRestore = (
 			counts: result.counts,
 			references: result.references,
 			skippedUsers: result.skippedUsers,
+			changedHostLists: result.changedHostLists,
 			restartNeeded: needsRestart(types, data),
 			runtimeFailed,
 			offlineHosts: offline,

@@ -50,6 +50,7 @@ export const createSchema = async (knex) => {
 		t.increments("id");
 		t.integer("user_id").notNull();
 		t.string("visibility").notNull();
+		t.json("meta");
 	});
 	await knex.schema.createTable("npmpro_api_token", (t) => {
 		t.increments("id");

@@ -47,6 +47,7 @@ const sqlite = async () => {
 		t.increments("id");
 		t.integer("user_id").notNull();
 		t.string("visibility").notNull();
+		t.json("meta");
 		t.unique("user_id");
 	});
 	await knex.schema.createTable("npmpro_api_token", (t) => {
