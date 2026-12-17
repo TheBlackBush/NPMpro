@@ -884,6 +884,41 @@ const allowedHostTests = (ctx) => {
 		);
 		assert.equal((await wide.put(`/nginx/access-lists/${third}`, { name: "third renamed" })).status, 200);
 	});
+
+	it("a CA on a redirection host, a 404 host and a stream stays as it is", async () => {
+		const user = await ctx.api.limited(LEVELS);
+		const pair = await makeCertificate(ctx.api.root, "types.example.com");
+		const bodies = {
+			redirection_host: [
+				"/nginx/redirection-hosts",
+				{
+					domain_names: [name()],
+					forward_scheme: "http",
+					forward_domain_name: "t.example.org",
+					forward_http_code: 301,
+				},
+			],
+			dead_host: ["/nginx/dead-hosts", { domain_names: [name()] }],
+			stream: [
+				"/nginx/streams",
+				{ incoming_port: 5431, forwarding_host: "10.0.9.9", forwarding_port: 5000, tcp_forwarding: true },
+			],
+		};
+		for (const [table, [url, body]] of Object.entries(bodies)) {
+			const ca = await certificate(`type ca ${table} ${name()}`, user.user.id, "mtls");
+			const made = ok(await ctx.admin.post(url, body));
+			await ctx.api.db(table).where({ id: made.id }).update({ npmpro_mtls_certificate_id: ca });
+			const caFile = path.join(ctx.api.root, "data/tls", `mtls/npm-${ca}.pem`);
+			const rowBefore = JSON.stringify(await ctx.api.db("certificate").where({ id: ca }).first());
+			const form = new FormData();
+			form.append("certificate", new Blob([readFileSync(pair.certificate)]), "certificate.pem");
+			const answer = await user.send("POST", `/nginx/certificates/${ca}/upload`, { form });
+			assert.equal(answer.status, 400, `${table}: ${answer.text}`);
+			assert.equal(answer.body.error.message_i18n, "error.ca-on-closed-host", table);
+			assert.equal(readFileSync(caFile, "utf8"), "test", table);
+			assert.equal(JSON.stringify(await ctx.api.db("certificate").where({ id: ca }).first()), rowBefore, table);
+		}
+	});
 };
 
 export { allowedHostTests };
