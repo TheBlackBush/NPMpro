@@ -14,6 +14,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 import { chromium, webkit } from "playwright";
+import { allowedHostFlows } from "./allowedhosts.js";
 import { appFlows } from "./app.js";
 import { bufferingFlows } from "./buffering.js";
 import { ddnsFlows } from "./ddns.js";
@@ -54,6 +55,7 @@ const flows = [
 	...appFlows,
 	...dnsFlows,
 	...hostDnsFlows,
+	...allowedHostFlows,
 	...ddnsFlows,
 	...notificationsFlows,
 	...webhookFlows,
