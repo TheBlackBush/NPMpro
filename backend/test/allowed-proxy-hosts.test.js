@@ -10,6 +10,7 @@ import {
 } from "../lib/allowed-proxy-hosts.js";
 
 const NO_TABLE = /No table proxy with an owner/u;
+const NO_CERTIFICATE = /No table certificate with an owner/u;
 const accessOf = (over = {}) => ({
 	visibility: "user",
 	allowedProxyHosts: [7],
@@ -62,7 +63,7 @@ it("the list opens proxy hosts only, and an unknown table name throws", () => {
 	const row = { id: 7, owner_user_id: 1 };
 	assert.equal(isReachable(accessOf(), "proxy_host", row), true);
 	assert.equal(isReachable(accessOf(), "proxy_host", { ...row, id: 8 }), false);
-	for (const table of ["redirection_host", "dead_host", "stream", "certificate"]) {
+	for (const table of ["redirection_host", "dead_host", "stream"]) {
 		assert.equal(isReachable(accessOf(), table, row), false, table);
 		assert.equal(isReachable(accessOf(), table, { ...row, owner_user_id: 2 }), true, table);
 	}
@@ -70,4 +71,5 @@ it("the list opens proxy hosts only, and an unknown table name throws", () => {
 	assert.equal(isReachable(accessOf({ allowedProxyHosts: undefined }), "proxy_host", row), false);
 	assert.throws(() => isReachable(accessOf(), "proxy", row), NO_TABLE);
 	assert.throws(() => whereReachable({}, accessOf(), "proxy"), NO_TABLE);
+	assert.throws(() => isReachable(accessOf(), "certificate", row), NO_CERTIFICATE);
 });

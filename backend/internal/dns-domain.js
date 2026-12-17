@@ -359,5 +359,5 @@ const internalDnsDomain = {
 	removeAllLocked: (credentialId, trx) => dnsDomainModel.query(trx).where("dns_credential_id", credentialId).delete(),
 };
 
-export { mayView, namesOfRow, ownOnly, suggestedName };
+export { mayView, namesOfRow, suggestedName };
 export default internalDnsDomain;

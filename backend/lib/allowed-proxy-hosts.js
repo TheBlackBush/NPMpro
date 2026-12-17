@@ -50,7 +50,7 @@ const allowedProxyHostsOf = ({ isAdminUser, stored, effective }) => {
 };
 
 // the tables with an owner that the callers ask for; another name (a type called "proxy") must not end as "own only"
-const TABLES = new Set(["proxy_host", "redirection_host", "dead_host", "stream", "certificate"]);
+const TABLES = new Set(["proxy_host", "redirection_host", "dead_host", "stream"]);
 
 const allowedIds = (access, table) => {
 	if (!TABLES.has(table)) throw new Error(`No table ${table} with an owner`);

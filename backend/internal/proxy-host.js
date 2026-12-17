@@ -111,7 +111,7 @@ const keptCertificates = (access, id) => {
 	if (access.visibility === "all") return;
 	return whereReachable(proxyHostModel.query(), access, "proxy_host")
 		.where({ id })
-		.select("id", "owner_user_id", "certificate_id", "npmpro_mtls_certificate_id")
+		.select("id", "certificate_id", "npmpro_mtls_certificate_id")
 		.first();
 };
 
