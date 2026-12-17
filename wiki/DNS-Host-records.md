@@ -88,4 +88,4 @@ A record made for a host shows **Managed by** the host's name in the Dynamic DNS
 | **Delete at the provider again** and **Forget** | Certificates manage and a credential you can see (not the host's permission) |
 | See the public address of this instance on the **DNS** tab | Certificates manage |
 
-A user limited to their own items uses only their own credentials and hosts. A record of a credential they cannot see shows as **Managed by another user**, without the provider's message.
+A user limited to their own items uses only their own credentials, and the hosts they own or have in their [Allowed Proxy Hosts](Usage-Settings-and-users#allowed-proxy-hosts). A record of a credential they cannot see shows as **Managed by another user**, without the provider's message.

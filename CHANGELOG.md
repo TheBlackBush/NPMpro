@@ -25,6 +25,7 @@ below as its release notes.
 - **Authentication:** password reset by mail, off by default (Settings, Authentication), with a notice mail after every reset.
 - **Users:** invite users by mail, and notice mails when a password, address or two-factor setting changes.
 - **Users:** Allowed Proxy Hosts: a user who sees only created items can get single proxy hosts of other users, with the rights of the Proxy Hosts permission; lists from nginx-proxy-manager 2.17 work after the move.
+- **Users:** a user who sees only created items sees only the domain names of the hosts of other users that use their certificate; a certificate or access list of another user on a host the user can open stays on it and shows only its basic details.
 - **DNS:** test a saved DNS credential, see where each host name points, clean up leftover ACME challenge records, and a CAA warning in the certificate windows and list.
 - **DNS:** dynamic DNS: records under Certificates & DNS, Dynamic DNS keep names pointed at the instance's public IP (address records, or aliases such as a wildcard CNAME to one address record) with the saved Cloudflare, DigitalOcean, Hetzner Cloud and Gandi credentials, with Update now, Check now, history, backups and Settings, Dynamic DNS.
 - **Dynamic DNS:** Keep all updated in the suggestions list adds a record for every suggested host name in one step, with a choice of IPv4, IPv6 or both.
@@ -181,7 +182,6 @@ below as its release notes.
 - **Landing pages:** on an install running as root (no `PUID`), every start closed the landing page, ACME challenge,
   avatar and access list folders to nginx's workers (mode 750 without the workers' group), so a 404 host showed
   nginx's own error page instead of the landing page. The folders are repaired at the next start.
-- **Hosts:** Retry all failed hosts works on PostgreSQL; it answered an internal error.
 - **Database:** data of nginx-proxy-manager 2.17.0 and newer starts NPMpro; it stopped at start with "migration directory is corrupt".
 - **Forward authentication:** tinyauth and authentik pass their user and Authorization headers to gRPC upstreams, and a client can no longer send those headers itself to a gRPC upstream behind them.
 - **Certificates:** a host with Force HTTPS answers the HTTP challenge on plain http, so a host with required mTLS renews its Let's Encrypt certificate again.
