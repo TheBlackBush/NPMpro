@@ -23,6 +23,21 @@ Settings (administrators) has these pages: Landing pages, Authentication, Certif
 
 Under Users an administrator creates users, sets or resets their password, resets their MFA, revokes their sessions and sets their permissions: for each section (proxy hosts, redirection hosts, 404 hosts, streams, access lists, certificates) "Manage", "View Only" or "Hidden", and whether they see all items or only the ones they created.
 
+### Allowed Proxy Hosts
+
+A user with the Item Visibility "Created Items Only" can also get single proxy hosts of other users. The field **Allowed Proxy Hosts** is under the Proxy Hosts choice in the permissions window. It shows only with "Created Items Only" and while proxy hosts are not hidden. Search by domain name and tick the hosts. A change works from the user's next request.
+
+- The Proxy Hosts permission decides what the user may do with them: with "View Only" they look at the host, with "Manage" they change, disable or delete it, like their own hosts. The host keeps its owner.
+- The owner of a host and the allowed user see another user's certificate on it with its name, domain names, kind and dates.
+- They see another user's access list on it by name only. The allowed user also sees the name of the host's owner.
+- Both can keep those objects when saving the host. They cannot use them on another host: a clone starts without them.
+- The certificate list shows only the domain names of a host the user cannot open (a stream: its port).
+- The user's own certificates and access lists can go on an allowed host and stay theirs. When you take the host off the list, replace the user's access list on that host first: the user can still change or delete it, and deleting the only access list makes the host public.
+- Deleting a host, or taking a domain name off it, deletes the DNS records NPMpro created for that name, whoever made them.
+- The list covers proxy hosts only. Monitoring, the live log, the audit log and the export of the list pages do not open with it.
+- It has no effect for an administrator. Saving "All Items" or hidden proxy hosts empties it, and a deleted host leaves every list.
+- The user's [API tokens](API-tokens-and-MCP) reach the same hosts, with the lower of the two permissions.
+
 ### Invitations
 
 Instead of choosing a password for a new user, an administrator can invite them. In the new user window, the option **Send an invitation instead of setting a password** creates the user without a password and mails them a link.

@@ -86,6 +86,9 @@ Secrets are never returned to anyone.
 
 - A token never has more than its owner. Each permission is the lower of the token's and the owner's current one, on
   every request: lowering a user's permissions lowers their tokens at once.
+- A token of a user with [Allowed Proxy Hosts](Usage-Settings-and-users#allowed-proxy-hosts) reaches those hosts too,
+  while the token may see proxy hosts. Only an administrator's session changes the list
+  (`PUT /api/users/<id>/permissions` with `meta.proxy_host_ids`).
 - A token stops working when it is revoked, when it expires, or when its owner is disabled or deleted. A password
   change, an MFA change or "Sign out everywhere" does not end tokens: revoke them for that.
 - The Administrator switch gives the token an administrator's control of the instance (settings, the audit log,
