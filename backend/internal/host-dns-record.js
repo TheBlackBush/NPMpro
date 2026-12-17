@@ -1354,7 +1354,10 @@ const createHostDnsRecords = ({
 			return answerOfRow(await managedRows.get(id), access);
 		},
 
-		/** Leave alone: a name that held another record keeps it; the row goes, nothing is written. Host manage only. */
+		/**
+		 * Leave alone: a name that held another record keeps it; the row goes, nothing is written. Needs the host's
+		 * manage right and the record's credential visible.
+		 */
 		leave: async (access, { id }) => {
 			const { row } = await existsRowOf(access, id);
 			await internalDdnsRecord.rowOf(access, id);
