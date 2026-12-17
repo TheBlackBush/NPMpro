@@ -70,6 +70,17 @@ it("users and proxy hosts together: the lists stay, ids of hosts the backup does
 	assert.equal(done.changedHostLists, 1);
 });
 
+it("users and proxy hosts together: the restoring administrator's own list is emptied", async () => {
+	const one = await host();
+	const adminId = ok(await admin.get("/users/me")).id;
+	const entry = await keep(BOTH);
+	// their kept row belongs to the hosts from before, so the id may mean another host now
+	await setList(adminId, [one.id]);
+	ok(await restore(entry, BOTH));
+	assert.equal((await admin.get(`${PROXY}/${one.id}`)).status, 200);
+	assert.deepEqual(await listOf(adminId), []);
+});
+
 it("only users, or only proxy hosts: the lists are emptied and the result counts the users", async () => {
 	const one = await host();
 	const user = await userWith([one.id]);

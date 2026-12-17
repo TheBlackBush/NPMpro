@@ -34,7 +34,6 @@ const bodyOf = (overrides = {}) => ({
 	forward_port: 80,
 	...overrides,
 });
-// the fields the window sends: everything the host has and the save schema takes
 const listIds = (item) => (item.access_lists ?? []).map((list) => list.id);
 const ids = (rows) => rows.map((row) => row.id).sort((a, b) => a - b);
 
@@ -140,6 +139,16 @@ const allowedHostTests = (ctx) => {
 		);
 		assert.equal((await user.delete(`${PROXY}/${one.id}`)).status, 200);
 		assert.deepEqual(await storedList(user), { proxy_host_ids: [] });
+	});
+
+	it("a deleted host leaves the list of every user, and nothing else does", async () => {
+		const users = [await ctx.api.limited(LEVELS), await ctx.api.limited(LEVELS), await ctx.api.limited(LEVELS)];
+		const [gone, stays] = [await host(), await host()];
+		await allow(users[0], [gone.id, stays.id]);
+		await allow(users[1], [stays.id]);
+		await allow(users[2], [stays.id, gone.id]);
+		ok(await ctx.admin.delete(`${PROXY}/${gone.id}`));
+		for (const user of users) assert.deepEqual(await storedList(user), { proxy_host_ids: [stays.id] });
 	});
 
 	it("a removed host closes with the next request", async () => {
