@@ -576,7 +576,7 @@
 				"$ref": "./proxy-host-access-list-object.json"
 			},
 			"example": [],
-			"description": "The access lists applied to the host itself, in the order they were chosen. Set npmpro_access_list_ids to change them; a request never sends this field. A list of another user holds only id and name."
+			"description": "The access lists applied to the host itself, in the order they were chosen. Set npmpro_access_list_ids to change them; a request never sends this field. For a request that sees only its own items, a list of another user holds only id and name."
 		},
 		"npmpro_kept_certificates": {
 			"type": "array",
