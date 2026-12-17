@@ -1163,12 +1163,21 @@ const networkPath = "/settings/runtime/network";
 const savedNetwork = await must("GET", networkPath);
 const savedSite = await must("GET", "/settings/default-site");
 const redirectHosts = [];
-// the reload is live when the probe answers as wanted (10 s); the checks after it then run once
+// the reload is live when the probe answers as wanted twice in a row (10 s), an old worker may still take one request;
+// the checks after it then run once
 async function redirectLive(want) {
-	let got = "";
-	for (let attempt = 0; attempt < 20 && got !== want; attempt += 1) {
+	let inRow = 0;
+	for (let attempt = 0; attempt < 20 && inRow < 2; attempt += 1) {
 		if (attempt > 0) await sleep(500);
-		got = await answerOf(redirectName("proxy"), "/", {});
+		inRow = (await answerOf(redirectName("proxy"), "/", {})) === want ? inRow + 1 : 0;
+	}
+}
+// a step that fails while the settings are put back is a failure, and the steps after it still run
+async function putBack(method, path, body) {
+	try {
+		await must(method, path, body);
+	} catch (err) {
+		failures.push(`redirect all, putting back: ${err.message}`);
 	}
 }
 async function expectAnswers(label, rows) {
@@ -1216,12 +1225,13 @@ try {
 	await must("PUT", networkPath, { redirect_http: false });
 	await redirectLive("200");
 	await expectAnswers("redirect all off again", asBefore);
+	if ((await rows()) !== rowsBefore) failures.push("redirect all: switching it off changed a host row");
 	console.log("checked: the redirect of all HTTP to HTTPS, on and off");
 } finally {
 	const { trusted_ips, redirect_http } = savedNetwork;
-	await must("PUT", networkPath, { trusted_ips, redirect_http });
-	await must("PUT", "/settings/default-site", { value: savedSite.value, meta: savedSite.meta ?? {} });
-	for (const [type, id] of redirectHosts) await must("DELETE", `/nginx/${type}/${id}`);
+	await putBack("PUT", networkPath, { trusted_ips, redirect_http });
+	await putBack("PUT", "/settings/default-site", { value: savedSite.value, meta: savedSite.meta ?? {} });
+	for (const [type, id] of redirectHosts) await putBack("DELETE", `/nginx/${type}/${id}`);
 	backend.closeAllConnections();
 	backend.close();
 }
