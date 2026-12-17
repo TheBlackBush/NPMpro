@@ -26,6 +26,8 @@ const useSaveRuntimeSettings = (group) => {
 			const keys = [["runtime-settings", group], ["environment"], ["audit-logs"]];
 			// Write log files lives next to the traffic statistics: its lock state feeds the monitoring settings
 			if (group === "logs") keys.push(["monitoring-settings"]);
+			// Redirect all HTTP to HTTPS: the host windows read it from the health check
+			if (group === "network") keys.push(["health"]);
 			return Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 		},
 	});

@@ -1,6 +1,6 @@
 # Security: Network and TLS
 
-For administrators who want to know which headers a client cannot send, set up Encrypted Client Hello, choose an ACME server or decide about Cloudflare. Part of [Security](Security).
+For administrators who want to know which headers a client cannot send, redirect http to https, set up Encrypted Client Hello, choose an ACME server or decide about Cloudflare. Part of [Security](Security).
 
 ## Headers from clients
 
@@ -32,6 +32,20 @@ A name with `*` covers every header that starts with it.
 ### X-Forwarded-Proto behind a proxy
 
 The proxies in Trusted proxy IPs (and Cloudflare's ranges with Trust Cloudflare) are also trusted for `X-Forwarded-Proto` (`http` or `https` only). The upstream gets their value, and Force HTTPS, HSTS and redirection hosts with Scheme "keep" follow it, so a TLS-terminating proxy or tunnel in front of NPMpro does not cause a redirect loop. Other clients keep the connection's own scheme. Loopback and unix peers are not trusted: add a TLS-terminating proxy on the same host (127.0.0.1) to Trusted proxy IPs. With PROXY protocol listeners, trust the load balancer's address (the connection's peer), not the client address from the PROXY header. This is the only forwarding header whose value NPMpro takes from a trusted proxy; `X-Forwarded-For` only gives the client address.
+
+## Redirect all HTTP to HTTPS
+
+One switch for the whole instance: **Redirect all HTTP to HTTPS** in Settings, Network (or `REDIRECT_HTTP_TO_HTTPS=true`). It is off by default. While it is on, every plain http visit of a proxy, redirection or 404 host with a certificate gets a 301 to the same address on https, also where the host's Force HTTPS is off. The port, the path and the query of the request stay, as with Force HTTPS: a visit to `http://host:8080` goes to `https://host:8080`, so the switch helps only where visitors use the standard ports 80 and 443.
+
+- **Force HTTPS** stays a setting of each host, and the switch does not change it. Switched off again, every host behaves as before. While the switch is on, the window of a host with a certificate and Force HTTPS off says so beside Force HTTPS.
+- **HSTS** still needs Force HTTPS on the host. The switch sends no HSTS header.
+- **A host without a certificate** stays on http, because https has nothing to show for it. Streams and the web UI port are not touched.
+- **Certificate challenges** (`/.well-known/acme-challenge/`) still answer on http, so certificates keep renewing.
+- **The default site** for unknown hosts redirects to https with or without the switch. The choice 444 still closes the connection without an answer.
+- **Country rules:** a blocked visitor may get the redirect first and is refused on https.
+- **`DISABLE_HTTP=true`:** nginx does not listen for http, so the switch has no effect.
+
+**Redirect loop:** a proxy or tunnel in front of NPMpro that handles https itself and reaches NPMpro over http must be in Trusted proxy IPs (or covered by Trust Cloudflare) and send `X-Forwarded-Proto: https`. Otherwise NPMpro sees an http visit every time and redirects it again. Trust the proxy first, then turn the switch on. See [X-Forwarded-Proto behind a proxy](#x-forwarded-proto-behind-a-proxy).
 
 ## Encrypted Client Hello (ECH)
 

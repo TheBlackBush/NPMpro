@@ -28,6 +28,11 @@
 			"description": "Days before expiry a certificate counts as expiring soon (the Certificates setting Warning days), at most a third of its lifetime",
 			"example": 14
 		},
+		"redirect_http": {
+			"type": "boolean",
+			"description": "Whether plain HTTP visits of every host with a certificate are redirected to HTTPS (the Network setting Redirect all HTTP to HTTPS); false while NPMpro does not listen on HTTP",
+			"example": false
+		},
 		"maintenance": {
 			"type": "string",
 			"enum": [

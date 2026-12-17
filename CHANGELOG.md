@@ -12,6 +12,7 @@ below as its release notes.
 - **Hosts:** rate limiting per client IP for proxy hosts (with their custom locations), redirection hosts and 404 hosts: rate, burst, excess handling, 429 or 503, dry run, exclusions; refused requests feed the CrowdSec scenario nginx-req-limit-exceeded.
 - **Hosts:** a Rate limit card on the Advanced tab of the proxy, redirection and 404 host windows with presets, a rate limit part per custom location and a list badge.
 - **Hosts:** response buffering with six modes (On, RAM only, Off, each auto or forced) on proxy hosts and on each custom location, in place of the Disable Response Buffering switch; existing hosts keep their behaviour, and backups from before map the switch to the modes (a merge skips a host whose value is no mode, a restore refuses such a file).
+- **Hosts:** Redirect all HTTP to HTTPS (Settings, Network, or `REDIRECT_HTTP_TO_HTTPS`): one switch, off by default, that redirects the HTTP visits of every host with a certificate, also where Force HTTPS is off; certificate challenges still answer on HTTP.
 - **Streams:** a connection limit per client IP (TCP connections and UDP sessions) with a dry run.
 - **Streams:** several servers per stream with round robin, least connections, hash on the client address or random two, and the same server options as proxy hosts.
 - **Access lists:** country rules (allow only some countries or block some countries) checked by nginx before the IP and password rules, with an optional comment per rule; private and local addresses always pass, certificate challenges are never blocked.
@@ -169,7 +170,7 @@ below as its release notes.
 ### Removed
 
 - The optional caddy container that redirected port 80 to HTTPS (the `caddy` folder and its commented service in
-  `compose.yaml`). A built-in redirect is planned.
+  `compose.yaml`); Redirect all HTTP to HTTPS replaces it.
 - **DNS:** the providers CloudXNS and Google Domains (both services are closed) and the plugin for DreamHost's old API, which DreamHost shut down. The failed renewal of a certificate that uses one says what to do.
 
 ### Fixed

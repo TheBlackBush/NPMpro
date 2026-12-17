@@ -5,6 +5,7 @@
 	"required": [
 		"trusted_ips",
 		"trust_cloudflare",
+		"redirect_http",
 		"locked",
 		"locked_by",
 		"shadowed",
@@ -27,13 +28,22 @@
 			"type": "boolean",
 			"description": "Trust the Cloudflare IP ranges (env TRUST_CLOUDFLARE)"
 		},
+		"redirect_http": {
+			"type": "boolean",
+			"description": "Redirect every plain HTTP visit of a host with a certificate to HTTPS, also where the host's Force HTTPS is off (env REDIRECT_HTTP_TO_HTTPS)"
+		},
+		"http_disabled": {
+			"type": "boolean",
+			"description": "NPMpro does not listen on HTTP (env DISABLE_HTTP), so redirect_http has no effect (read only)"
+		},
 		"locked": {
 			"type": "array",
 			"items": {
 				"type": "string",
 				"enum": [
 					"trusted_ips",
-					"trust_cloudflare"
+					"trust_cloudflare",
+					"redirect_http"
 				]
 			},
 			"description": "Fields that cannot be changed because an environment variable sets them, or forces them (see locked_by and locked_reason). A save ignores them (read only)"
@@ -52,6 +62,11 @@
 					"type": "string",
 					"pattern": "^[A-Z][A-Z0-9_]*$",
 					"description": "Name of the variable that locks the trust cloudflare: TRUST_CLOUDFLARE"
+				},
+				"redirect_http": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the redirect: REDIRECT_HTTP_TO_HTTPS"
 				}
 			}
 		},
@@ -74,7 +89,8 @@
 			"additionalProperties": false,
 			"required": [
 				"trusted_ips",
-				"trust_cloudflare"
+				"trust_cloudflare",
+				"redirect_http"
 			],
 			"properties": {
 				"trusted_ips": {
@@ -94,6 +110,15 @@
 						"immediately"
 					],
 					"description": "When a change of the trust cloudflare takes effect: on save, with an nginx reload"
+				},
+				"redirect_http": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the redirect takes effect: on save, with an nginx reload"
 				}
 			}
 		},

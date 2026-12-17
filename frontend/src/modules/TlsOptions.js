@@ -75,3 +75,19 @@ export function tlsDisabledReasons(values, { forHttp = true, forProxyHost = fals
 	if (requested && !forHttp) reasons.npmproDnsChallenge = STREAM_DNS;
 	return reasons;
 }
+
+// shown as it is, not a reason: the control stays enabled
+const REDIRECTS_ALL = Object.freeze({ id: "tls.redirect-all" });
+
+/**
+ * The note beside Force HTTPS of an HTTP host: its visits go to HTTPS although the switch is off (Settings, Network,
+ * Redirect all HTTP to HTTPS). Not without a certificate: that host stays on HTTP.
+ *
+ * @param   {Object}   values        certificateId, sslForced
+ * @param   {boolean}  redirectsAll  whether the setting is on (useRedirectsAllHttp)
+ * @returns {{id: string}|null}  the message for T
+ */
+export function forceHttpsNote(values, redirectsAll) {
+	const certificate = values.certificateId === "new" || values.certificateId > 0;
+	return redirectsAll && certificate && !values.sslForced ? REDIRECTS_ALL : null;
+}

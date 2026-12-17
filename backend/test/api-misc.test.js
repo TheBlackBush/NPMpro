@@ -188,6 +188,33 @@ it("answers the warning days on the health check and follows a runtime save", as
 	assert.equal((await api.client().get("")).body.cert_warning_days, 14);
 });
 
+it("answers on the health check whether all HTTP is redirected, and on the network settings whether HTTP is off", async () => {
+	const network = "/settings/runtime/network";
+	const answer = async () => (await api.client().get("")).body.redirect_http;
+	const disabled = async () => (await admin.get(network)).body.http_disabled;
+	const listens = process.env.DISABLE_HTTP;
+	assert.equal(await answer(), false);
+	assert.equal(await disabled(), false);
+	const saved = await admin.put(network, { redirect_http: true });
+	assert.equal(saved.status, 200, saved.text);
+	assert.equal(saved.body.redirect_http, true);
+	assert.equal(saved.body.http_disabled, false);
+	try {
+		// signed out: what a user who cannot open the settings reads too
+		assert.equal(await answer(), true);
+		process.env.DISABLE_HTTP = "true";
+		assert.equal(await answer(), false);
+		assert.equal(await disabled(), true);
+	} finally {
+		if (listens === undefined) delete process.env.DISABLE_HTTP;
+		else process.env.DISABLE_HTTP = listens;
+		await admin.put(network, { redirect_http: false });
+	}
+	assert.equal(await answer(), false);
+	// read only: a save that sends it is refused
+	assert.equal((await admin.put(network, { http_disabled: true })).status, 400);
+});
+
 it("names the enabled schedules whose last run failed, to administrators only", async () => {
 	const created = await admin.post("/backups/schedules", {
 		name: "Failing",

@@ -54,6 +54,7 @@ NPMpro answers `/.well-known/acme-challenge/` itself on every proxy, redirection
 
 ## TLS
 
+- **Force HTTPS** redirects the host's plain http visits to https. An administrator can do it for every host with a certificate at once: [Redirect all HTTP to HTTPS](Security-Network-and-TLS#redirect-all-http-to-https). While it is on, a host with a certificate and Force HTTPS off says so beside Force HTTPS.
 - **Force HTTPS and the HTTP challenge:** with Force HTTPS, plain http requests are redirected to https, except `/.well-known/acme-challenge/`, which is answered on http. A host with required mTLS (it always has Force HTTPS, and its https side refuses a request without a client certificate) therefore still gets and renews Let's Encrypt certificates over the HTTP challenge. With a custom location that takes the challenge path over, these plain http requests reach that location.
 - **Reuse Key** (a certificate option): scheduled renewals keep the private key of the certificate instead of creating a new one. Keep it off unless you need a fixed key, for example for TLSA records or public key pinning. Renew in the UI always creates a new key.
 

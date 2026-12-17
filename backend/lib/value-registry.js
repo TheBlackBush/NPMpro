@@ -126,7 +126,11 @@ const ENV_VALUES = freezeAll([
 		DEFAULT_CERT_ID: "default_certificate_id",
 		ECH_ROTATION_INTERVAL: "ech_rotation_interval",
 	}),
-	...lockedIn("network", { TRUST_IP: "trusted_ips", TRUST_CLOUDFLARE: "trust_cloudflare" }),
+	...lockedIn("network", {
+		TRUST_IP: "trusted_ips",
+		TRUST_CLOUDFLARE: "trust_cloudflare",
+		REDIRECT_HTTP_TO_HTTPS: "redirect_http",
+	}),
 	...lockedIn("forward-auth", {
 		AUTH_REQUEST_ANUBIS_UPSTREAM: "anubis_upstream",
 		AUTH_REQUEST_TINYAUTH_UPSTREAM: "tinyauth_upstream",

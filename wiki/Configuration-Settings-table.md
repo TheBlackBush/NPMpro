@@ -26,6 +26,7 @@ A set variable always locks its field (see [Configuration](Configuration#three-r
 | Certificates & TLS | ECH key rotation interval | `ECH_ROTATION_INTERVAL` | immediately |
 | Network | Trusted proxy IPs | `TRUST_IP` | on save, with an nginx reload |
 | Network | Trust Cloudflare | `TRUST_CLOUDFLARE` | on save, with an nginx reload |
+| Network | Redirect all HTTP to HTTPS (default off, see [Security: Network and TLS](Security-Network-and-TLS#redirect-all-http-to-https)) | `REDIRECT_HTTP_TO_HTTPS` (`true` or `false`) | on save, with an nginx reload |
 | Forward authentication | Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia and Authentik upstream | `AUTH_REQUEST_<PROVIDER>_UPSTREAM` (`ANUBIS`, `TINYAUTH`, `OAUTH2PROXY`, `VOIDAUTH`, `AUTHELIA`, `AUTHENTIK`) | on save, with an nginx reload |
 | Forward authentication | Custom Anubis images | `AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES` | on save, with an nginx reload |
 | Logs & monitoring | Write log files | `LOGROTATE` | on save, with an nginx reload |
@@ -72,6 +73,16 @@ A set variable always locks its field (see [Configuration](Configuration#three-r
 | Advanced | Time zone | `TZ` | after a restart |
 
 `X-Forwarded-Proto` from a trusted proxy (Trusted proxy IPs, or Trust Cloudflare) is passed on and decides the scheme: see [X-Forwarded-Proto behind a proxy](Security-Network-and-TLS#x-forwarded-proto-behind-a-proxy).
+
+## HTTP and HTTPS ports
+
+These variables have no field in Settings. NPMpro reads them at start: recreate the container after a change.
+
+| Variable | What it does | Default |
+|---|---|---|
+| `HTTP_PORT` | Port nginx listens on for http. With another port than 80 at your public address the HTTP challenge of certificates fails, use the DNS challenge then | `80` |
+| `HTTPS_PORT` | TCP and UDP port nginx listens on for https | `443` |
+| `DISABLE_HTTP` | `true`: nginx does not listen for http, so nothing is redirected and the HTTP challenge does not work | `false` (`true` with `NC_AIO=true`) |
 
 ## Notes on the table
 

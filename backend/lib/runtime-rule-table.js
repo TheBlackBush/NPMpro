@@ -409,6 +409,13 @@ const RUNTIME_RULES = [
 		fallback: false,
 		applies: "reload",
 	}),
+	boolRule({
+		group: "network",
+		key: "redirect_http",
+		env: "REDIRECT_HTTP_TO_HTTPS",
+		fallback: false,
+		applies: "reload",
+	}),
 	upstreamRule("ANUBIS", "anubis_upstream"),
 	upstreamRule("TINYAUTH", "tinyauth_upstream"),
 	upstreamRule("OAUTH2PROXY", "oauth2proxy_upstream"),

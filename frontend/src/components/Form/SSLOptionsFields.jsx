@@ -1,8 +1,9 @@
 import { useController, useWatch } from "react-hook-form";
 import { DNSProviderFields, DomainNamesField, SwitchField } from "src/components";
+import { useRedirectsAllHttp } from "src/hooks";
 import { T } from "src/locale";
 import { domainNamesOptions } from "src/modules/HostForms";
-import { tlsDisabledReasons } from "src/modules/TlsOptions";
+import { forceHttpsNote, tlsDisabledReasons } from "src/modules/TlsOptions";
 import { CaaNote } from "./CaaNote";
 import { FormSection } from "./FormSection";
 import { MtlsCertificateField } from "./SSLCertificateField";
@@ -21,12 +22,13 @@ const TLS_FIELDS = [
 	"locations",
 ];
 
-// why a control is off (a reason of tlsDisabledReasons), as its hint
-const reasonHint = (reason) => (reason ? <T id={reason.id} tData={reason.tData} /> : null);
+// a message of TlsOptions.js (why a control is off, or the note of an enabled one) as the control's hint
+const hintOf = (message) => (message ? <T id={message.id} tData={message.tData} /> : null);
 
 // a switch of the TLS tab: its controller sets the value, then onTlsChange sets what it turns off or on; shown is
-// what the switch displays when that differs from the value. With a reason it is off and its hint says why.
-function TlsSwitch({ name, onTlsChange, shown, reason, ...props }) {
+// what the switch displays when that differs from the value. With a reason it is off and its hint says why;
+// without one the hint is its note, if it has any.
+function TlsSwitch({ name, onTlsChange, shown, reason, note, ...props }) {
 	const { field } = useController({ name });
 	return (
 		<SwitchField
@@ -36,7 +38,7 @@ function TlsSwitch({ name, onTlsChange, shown, reason, ...props }) {
 			ref={field.ref}
 			checked={shown === undefined ? Boolean(field.value) : shown(field.value)}
 			disabled={Boolean(reason)}
-			hint={reasonHint(reason)}
+			hint={hintOf(reason ?? note)}
 			onChange={(e) => {
 				field.onChange(e.target.checked);
 				onTlsChange(name, e.target.checked);
@@ -58,6 +60,7 @@ export function SSLOptionsFields({ forHttp = true, forProxyHost = false }) {
 	const domainNames = useWatch({ name: "domainNames" });
 	const values = Object.fromEntries(TLS_FIELDS.map((name, index) => [name, watched[index]]));
 	const reasons = tlsDisabledReasons(values, { forHttp, forProxyHost });
+	const redirectsAll = useRedirectsAllHttp();
 	const onTlsChange = useTlsChange({ forHttp });
 	const newCertificate = values.certificateId === "new";
 	// the last section ends the tab, without the gap under it
@@ -101,6 +104,7 @@ export function SSLOptionsFields({ forHttp = true, forProxyHost = false }) {
 							label={<T id="domains.force-ssl" />}
 							onTlsChange={onTlsChange}
 							reason={reasons.sslForced}
+							note={forceHttpsNote(values, redirectsAll)}
 						/>
 						<TlsSwitch
 							name="npmproHttp3Support"

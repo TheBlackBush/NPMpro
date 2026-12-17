@@ -315,6 +315,32 @@ it("envs.sh accepts an unset, true or false NGINX_TLS_HANDSHAKE_LOG and refuses 
 	}
 });
 
+it("envs.sh accepts true or false for REDIRECT_HTTP_TO_HTTPS, false when it is unset or empty, and refuses the rest", () => {
+	const text = readFileSync(ENVS_SH, "utf8");
+	const fallback = text.split("\n").find((line) => line.startsWith("export REDIRECT_HTTP_TO_HTTPS="));
+	const start = text.indexOf('case "$REDIRECT_HTTP_TO_HTTPS" in');
+	const block = text.slice(start, text.indexOf("esac", start) + "esac".length).replace("sleep inf", "exit 3");
+	const run = (value) =>
+		spawnSync("sh", ["-c", `${fallback}\n${block}\nprintf %s "$REDIRECT_HTTP_TO_HTTPS"`], {
+			env: { PATH: process.env.PATH, ...(value === undefined ? {} : { REDIRECT_HTTP_TO_HTTPS: value }) },
+			encoding: "utf8",
+		});
+	for (const [value, want] of [
+		[undefined, "false"],
+		["", "false"],
+		["true", "true"],
+		["false", "false"],
+	]) {
+		const out = run(value);
+		assert.deepEqual([out.status, out.stdout], [0, want], String(value));
+	}
+	for (const value of ["TRUE", "yes", "1", "true\nfalse"]) {
+		const out = run(value);
+		assert.equal(out.status, 3, JSON.stringify(value));
+		assert.equal(out.stdout, "REDIRECT_HTTP_TO_HTTPS needs to be true or false.\n");
+	}
+});
+
 it("lists the runtime and environment names once in envs.sh", () => {
 	const text = readFileSync(ENVS_SH, "utf8");
 	const runtime = RUNTIME_LINE.exec(text)?.groups.names.split(" ") ?? [];

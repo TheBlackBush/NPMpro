@@ -90,8 +90,8 @@ it("calls apply with the next and previous values before the save", async () => 
 	await update("network", { trusted_ips: ["10.0.0.0/8"], trust_cloudflare: true });
 	assert.equal(seen.length, 1);
 	assert.equal(seen[0].group, "network");
-	assert.deepEqual(seen[0].next, { trusted_ips: ["10.0.0.0/8"], trust_cloudflare: true });
-	assert.deepEqual(seen[0].prev, { trusted_ips: [], trust_cloudflare: false });
+	assert.deepEqual(seen[0].next, { trusted_ips: ["10.0.0.0/8"], trust_cloudflare: true, redirect_http: false });
+	assert.deepEqual(seen[0].prev, { trusted_ips: [], trust_cloudflare: false, redirect_http: false });
 	assert.deepEqual(seen[0].storedAtApply, { trust_cloudflare: false });
 	assert.deepEqual(store.rows.network, { trusted_ips: ["10.0.0.0/8"], trust_cloudflare: true });
 });

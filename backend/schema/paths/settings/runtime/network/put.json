@@ -40,6 +40,10 @@
 						"trust_cloudflare": {
 							"type": "boolean",
 							"description": "Trust the Cloudflare IP ranges (env TRUST_CLOUDFLARE)"
+						},
+						"redirect_http": {
+							"type": "boolean",
+							"description": "Redirect every plain HTTP visit of a host with a certificate to HTTPS, also where the host's Force HTTPS is off (env REDIRECT_HTTP_TO_HTTPS)"
 						}
 					}
 				},
@@ -48,7 +52,8 @@
 						"10.0.0.5",
 						"192.168.0.0/16"
 					],
-					"trust_cloudflare": false
+					"trust_cloudflare": false,
+					"redirect_http": true
 				}
 			}
 		}
@@ -66,13 +71,16 @@
 									"192.168.0.0/16"
 								],
 								"trust_cloudflare": false,
+								"redirect_http": true,
+								"http_disabled": false,
 								"locked": [],
 								"locked_by": {},
 								"shadowed": [],
 								"locked_reason": {},
 								"applies": {
 									"trusted_ips": "reload",
-									"trust_cloudflare": "reload"
+									"trust_cloudflare": "reload",
+									"redirect_http": "reload"
 								},
 								"restart_pending": []
 							}

@@ -260,8 +260,9 @@ it("writes the certificate, the TLS listeners and the HTTP/3 listener, and no HS
 	assert.match(config, new RegExp(`ssl_certificate /data/tls/custom/npm-${certificate}/fullchain\\.pem;`, "u"));
 	assert.match(config, new RegExp(`ssl_certificate_key /data/tls/custom/npm-${certificate}/privkey\\.pem;`, "u"));
 	assert.match(config, /# Custom TLS/u);
-	// no forced redirect: HTTP stays usable, HSTS is cleared, and HTTP/3 is not announced
-	assert.doesNotMatch(config, /return 301 https:/u);
+	// no forced redirect (only the one of Settings, Network, Redirect all HTTP to HTTPS): HTTP stays usable, HSTS is
+	// cleared, and HTTP/3 is not announced
+	assert.doesNotMatch(config, FORCE_HTTPS_REDIRECT);
 	assert.match(config, /more_clear_headers "Strict-Transport-Security";/u);
 	assert.doesNotMatch(config, /Alt-Svc/u);
 	assert.doesNotMatch(config, /http2/u);
@@ -287,6 +288,10 @@ it("announces HTTP/3 only when the host asks for it", async () => {
 const FORCE_HTTPS_REDIRECT = /if \(\$npmpro_https_redirect\) \{\s+return 301 https:/u;
 const FORCE_HTTPS_REDIRECT_FULL =
 	/if \(\$npmpro_https_redirect\) \{\s+return 301 https:\/\/\$host\$is_request_port\$request_port\$request_uri;/u;
+const REDIRECT_ALL = /\$npmpro_https_redirect_all/u;
+const REDIRECT_ALL_FULL =
+	/if \(\$npmpro_https_redirect_all\) \{\s+return 301 https:\/\/\$host\$is_request_port\$request_port\$request_uri;\s+\}/gu;
+const FIRST_LOCATION = /^\s*location /mu;
 const PROTO_ONLY_REDIRECT = /\$npmpro_forwarded_proto = "http"/u;
 const OLD_PROTO_CHECKS = /\$http_x_forwarded_proto|if \(\$scheme = "http"\)/u;
 
@@ -325,7 +330,43 @@ it("redirects HTTP to HTTPS when SSL is forced, and writes HSTS with or without 
 	assert.equal(off.body.ssl_forced, false);
 	assert.equal(off.body.hsts_enabled, false);
 	assert.equal(off.body.hsts_subdomains, false);
-	assert.doesNotMatch(await configOf(forced), /return 301 https:|more_set_headers "Strict-Transport/u);
+	assert.doesNotMatch(await configOf(forced), FORCE_HTTPS_REDIRECT);
+	assert.doesNotMatch(await configOf(forced), /more_set_headers "Strict-Transport/u);
+});
+
+it("asks the redirect of all HTTP on a host with a certificate and without Force HTTPS, on every HTTP host type", async () => {
+	const types = {
+		"/nginx/proxy-hosts": ["proxy_host", { forward_scheme: "http", forward_host: "10.0.0.1", forward_port: 80 }],
+		"/nginx/redirection-hosts": [
+			"redirection_host",
+			{ forward_scheme: "https", forward_domain_name: "to.example.com", forward_http_code: 308 },
+		],
+		"/nginx/dead-hosts": ["dead_host", {}],
+	};
+	let made = 0;
+	const configFor = async (url, { certificate, forced }) => {
+		made += 1;
+		const domain = `redirect-all-${made}.example.com`;
+		const [folder, fields] = types[url];
+		const response = await ctx.admin.post(url, {
+			domain_names: [domain],
+			...fields,
+			certificate_id: certificate ? await addCertificate(ctx.api, { domain }) : 0,
+			ssl_forced: forced,
+		});
+		const host = await created(response, url);
+		return read(`data/nginx/${folder}/${host.id}.conf`);
+	};
+	for (const url of Object.keys(types)) {
+		const open = await configFor(url, { certificate: true, forced: false });
+		assert.equal(open.match(REDIRECT_ALL_FULL)?.length, 1, url);
+		assert.doesNotMatch(open, FORCE_HTTPS_REDIRECT, url);
+		// the redirect of the whole server: before its first location
+		assert.ok(open.search(REDIRECT_ALL) < open.search(FIRST_LOCATION), url);
+		// Force HTTPS has its own line, a host without a certificate has none: it stays on HTTP
+		assert.doesNotMatch(await configFor(url, { certificate: true, forced: true }), REDIRECT_ALL, url);
+		assert.doesNotMatch(await configFor(url, { certificate: false, forced: false }), REDIRECT_ALL, url);
+	}
 });
 
 it("answers the ACME challenge on plain http on a host with required mTLS and Force HTTPS", async () => {
@@ -1067,7 +1108,7 @@ it("oauth2-proxy: the auth check sets $args from $npmpro_oauth2proxy_query, the 
 
 const NO_GRPC_AUTHORIZATION = /grpc_set_header Authorization \$authentik_auth;/u;
 const NO_GRPC_IDENTITY = /grpc_set_header (?:X-|Remote-|Authorization)/u;
-const TV_LINE = /^TV="37"$/mu;
+const TV_LINE = /^TV="38"$/mu;
 const GRPC_HEADERS = {
 	tinyauth: [
 		"grpc_set_header Remote-User $tinyauth_remote_user;",
@@ -1183,7 +1224,7 @@ it("forward auth anubis on a gRPC host and location writes no grpc_set_header id
 	assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_IDENTITY);
 });
 
-it("the template version is 37", async () => {
+it("the template version is 38", async () => {
 	const envs = await readFile(path.join(import.meta.dirname, "../../rootfs/usr/local/bin/envs.sh"), "utf8");
 	assert.match(envs, TV_LINE);
 });

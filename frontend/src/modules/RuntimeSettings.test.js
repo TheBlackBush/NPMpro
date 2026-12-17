@@ -48,6 +48,12 @@ it("runtimeSettingsPayload drops locked keys, unknown keys and unchanged values"
 			trustCloudflare: true,
 		},
 	);
+	// the redirect alone is saved without the trusted IPs, and not while REDIRECT_HTTP_TO_HTTPS locks it
+	const saved = { trustedIps: ["1.1.1.1"], trustCloudflare: false, redirectHttp: false };
+	assert.deepEqual(runtimeSettingsPayload("network", { ...saved, redirectHttp: true }, [], saved), {
+		redirectHttp: true,
+	});
+	assert.deepEqual(runtimeSettingsPayload("network", { ...saved, redirectHttp: true }, ["redirect_http"], saved), {});
 	assert.deepEqual(runtimeSettingsPayload("forward-auth", { anubisUpstream: "" }, ["anubis_custom_images"]), {
 		anubisUpstream: "",
 	});
@@ -152,6 +158,7 @@ it("GROUP_KEYS match the backend response schemas", () => {
 					"cpus_allowed",
 					"warnings",
 					"retried",
+					"http_disabled",
 				].includes(key),
 		);
 		assert.deepEqual([...GROUP_KEYS[group]].sort(), props.map(camel).sort(), group);
