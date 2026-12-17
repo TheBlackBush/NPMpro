@@ -15,8 +15,9 @@ class UserPermission extends Model {
 	}
 
 	/**
-	 * `meta` holds the allowed proxy hosts of nginx-proxy-manager 2.17 and newer, which NPMpro does not read: it stays in
-	 * the database (and in backups) but never reaches an API answer or an audit log entry.
+	 * `meta` holds the allowed proxy hosts (lib/allowed-proxy-hosts.js reads it). It stays out of every answer and audit
+	 * entry made from this model: the two places that show it to administrators add it by hand. It is not a JSON
+	 * attribute on purpose: a damaged text would then fail every request of the user.
 	 * @param   {Object}  json
 	 * @returns {Object}
 	 */

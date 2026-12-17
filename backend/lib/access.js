@@ -5,8 +5,9 @@
 import internalApiToken from "../internal/api-token.js";
 import TokenModel from "../models/token.js";
 import userModel from "../models/user.js";
+import { allowedProxyHostsOf } from "./allowed-proxy-hosts.js";
 import { authenticateApiToken } from "./api-token-auth.js";
-import { effectivePermissions, tokenIsAdmin } from "./api-token-permissions.js";
+import { effectivePermissions, isAdminUser, tokenIsAdmin } from "./api-token-permissions.js";
 import errs from "./error.js";
 import { isSessionRevoked } from "./session.js";
 
@@ -15,6 +16,7 @@ export default function (tokenString, { apiToken: bearerText = null } = {}) {
 	let initialised = false;
 	let isAdmin = false;
 	let permissions = {};
+	let allowedProxyHosts = [];
 	let apiToken = null;
 	let bearerToken = null;
 
@@ -30,6 +32,11 @@ export default function (tokenString, { apiToken: bearerText = null } = {}) {
 			const { row, user } = await authenticateApiToken(bearerText);
 			isAdmin = tokenIsAdmin(row, user);
 			permissions = effectivePermissions(row, user);
+			allowedProxyHosts = allowedProxyHostsOf({
+				isAdminUser: isAdminUser(user),
+				stored: user.permissions,
+				effective: permissions,
+			});
 			apiToken = {
 				id: row.id,
 				name: row.name,
@@ -78,6 +85,11 @@ export default function (tokenString, { apiToken: bearerText = null } = {}) {
 				}
 				isAdmin = user.roles.includes("admin");
 				permissions = user.permissions ?? {};
+				allowedProxyHosts = allowedProxyHostsOf({
+					isAdminUser: isAdmin,
+					stored: user.permissions,
+					effective: permissions,
+				});
 			} else {
 				throw new errs.PermissionError("User cannot be loaded for Token");
 			}
@@ -103,6 +115,11 @@ export default function (tokenString, { apiToken: bearerText = null } = {}) {
 
 		get visibility() {
 			return permissions.visibility;
+		},
+
+		/** @returns {number[]} proxy hosts of other owners this request may use too; read them through lib/allowed-proxy-hosts.js */
+		get allowedProxyHosts() {
+			return allowedProxyHosts;
 		},
 
 		/**

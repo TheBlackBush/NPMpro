@@ -35,7 +35,7 @@ A proxied Cloudflare record resolves to Cloudflare, not to your address, so DNS 
 - Cloudflare is always read. Other providers are read only when DNS alone does not already show the name here.
 - When the provider cannot be read, or says it gets too many requests, the check goes on with the DNS answer and says so. A check never uses up the rate limit that certificate requests and dynamic DNS share.
 
-The credential must be the only one that covers the name. A user without the Certificates manage permission gets the DNS answer only, so a name behind a Cloudflare proxy reads **Points elsewhere**. A user limited to their own items checks only their own hosts and reads only their own credentials.
+The credential must be the only one that covers the name. A user without the Certificates manage permission gets the DNS answer only, so a name behind a Cloudflare proxy reads **Points elsewhere**. A user limited to their own items checks only the hosts they own or have in their Allowed Proxy Hosts, and reads only their own credentials.
 
 A result is reused for a short time. A change of the host's names or records, enabling, disabling or deleting the host, a restore or a restart forgets it.
 

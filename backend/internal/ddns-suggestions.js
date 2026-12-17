@@ -1,9 +1,10 @@
+import { whereReachable } from "../lib/allowed-proxy-hosts.js";
 import { updaterFor } from "../lib/ddns/providers/index.js";
 import { bareName } from "../lib/dns-domain-match.js";
 import { global as logger } from "../logger.js";
 import dnsDomainModel from "../models/dns_domain.js";
 import internalDdnsRecord from "./ddns-record.js";
-import internalDnsDomain, { mayView, namesOfRow, ownOnly, suggestedName } from "./dns-domain.js";
+import internalDnsDomain, { mayView, namesOfRow, suggestedName } from "./dns-domain.js";
 
 // Host names the user may view that fall under a zone a Dynamic DNS record could update and have no record yet
 
@@ -43,7 +44,7 @@ const hostNames = async (access) => {
 	for (const { table, permission } of HOST_SOURCES) {
 		if (!mayView(access, permission)) continue;
 		const query = dnsDomainModel.knex()(table).select("domain_names");
-		if (ownOnly(access)) query.where("owner_user_id", access.token.getUserId(1));
+		whereReachable(query, access, table);
 		for (const row of await query) {
 			for (const name of namesOfRow(row.domain_names)) {
 				const normalized = suggestedName(name);

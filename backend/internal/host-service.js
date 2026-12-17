@@ -1,3 +1,4 @@
+import { whereReachable } from "../lib/allowed-proxy-hosts.js";
 import { hostCheckCache } from "../lib/dns-check/host-cache.js";
 import errs from "../lib/error.js";
 import { castJsonIfNeed } from "../lib/helpers.js";
@@ -175,7 +176,9 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			const { npmpro_dns_records: wanted, ...data } = input;
 			let existingRow = flow.loadExistingFirst ? await service.get(access, { id: data.id }) : undefined;
 			let thisData = flow.prepareUpdate(withUniqueTags(data), existingRow);
-			const createCertificate = await internalHost.checkCertificates(access, thisData);
+			// before access.can, like the check it belongs to: a host the request does not reach keeps nothing
+			const kept = await flow.keptCertificates?.(access, thisData.id);
+			const createCertificate = await internalHost.checkCertificates(access, thisData, kept);
 
 			access.can(`${permission}:manage`);
 
@@ -225,9 +228,7 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			const query = model.query().where("id", data.id).allowGraph(flow.allowGraph).first();
 			if (flow.baseGraph) query.withGraphFetched(flow.baseGraph);
 
-			if (access.visibility !== "all") {
-				query.andWhere("owner_user_id", access.token.getUserId(1));
-			}
+			whereReachable(query, access, hostType);
 
 			if (data.expand) query.withGraphFetched(`[${data.expand.join(", ")}]`);
 
@@ -341,9 +342,7 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			if (flow.baseGraph) query.withGraphFetched(flow.baseGraph);
 			flow.applyListOrder(query);
 
-			if (access.visibility !== "all") {
-				query.andWhere("owner_user_id", access.token.getUserId(1));
-			}
+			whereReachable(query, access, hostType);
 
 			if (typeof searchQuery === "string" && searchQuery.length > 0) {
 				flow.applySearch(query, searchQuery);
@@ -366,6 +365,12 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 					return rows;
 				});
 			}
+			if (flow.shownRow) {
+				query.runAfter((rows) => {
+					if (Array.isArray(rows)) for (const row of rows) flow.shownRow(access, row);
+					return rows;
+				});
+			}
 
 			return query;
 		},
@@ -377,11 +382,25 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			return withDnsStates(row, states);
 		},
 
-		getCount: (...args) => internalHost.hostCounts(model).getCount(...args),
-		getErrorCount: (...args) => internalHost.hostCounts(model).getErrorCount(...args),
+		getCount: (access) => internalHost.hostCounts(model).getCount(access),
+		getErrorCount: (access) => internalHost.hostCounts(model).getErrorCount(access),
 	};
 
-	return service;
+	if (!flow.shownRow) return service;
+	// the configs and the audit log are written from the whole row; what leaves the service is cut to what the request
+	// may see of another owner
+	const shown = (step) => async (access, data) => flow.shownRow(access, await step(access, data));
+	return {
+		...service,
+		create: shown(service.create),
+		update: shown(service.update),
+		delete: shown(service.delete),
+		enable: shown(service.enable),
+		disable: shown(service.disable),
+		retry: shown(service.retry),
+		get: async (access, data) =>
+			flow.shownRow(access, await flow.withKeptCertificates(access, await service.get(access, data))),
+	};
 };
 
 export default createHostService;

@@ -1,3 +1,4 @@
+import { whereReachable } from "../lib/allowed-proxy-hosts.js";
 import { DdnsProviderError } from "../lib/ddns/errors.js";
 import { providerFetch } from "../lib/ddns/provider-fetch.js";
 import { updaterFor } from "../lib/ddns/providers/index.js";
@@ -243,7 +244,7 @@ const internalDnsCheck = {
 				"id",
 				entries.map((entry) => entry.id),
 			);
-			if (ownOnly(access)) query.andWhere("owner_user_id", access.token.getUserId(1));
+			whereReachable(query, access, HOST_TYPES[type].model.tableName);
 			const ids = new Set((await query.select("id")).map((row) => row.id));
 			visible.push(...entries.filter((entry) => ids.has(entry.id)));
 		}
@@ -272,7 +273,7 @@ const internalDnsCheck = {
 			const ids = wanted.filter((host) => host.type === type).map((host) => host.id);
 			if (ids.length === 0) continue;
 			const query = HOST_TYPES[type].model.query().whereIn("id", ids);
-			if (ownOnly(access)) query.andWhere("owner_user_id", access.token.getUserId(1));
+			whereReachable(query, access, HOST_TYPES[type].model.tableName);
 			for (const row of await query) rows.set(`${type}:${row.id}`, row);
 		}
 		for (const { type, id } of wanted) {

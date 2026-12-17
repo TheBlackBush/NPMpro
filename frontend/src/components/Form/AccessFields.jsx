@@ -6,9 +6,11 @@ import { Combobox } from "src/components/Combobox";
 import { ApiErrorContent } from "src/components/ErrorAlert";
 import { FieldDescription } from "src/components/ui/field";
 import { Skeleton } from "src/components/ui/skeleton";
+import { useKeptObjects } from "src/context/KeptObjectsContext";
 import { useAccessLists } from "src/hooks";
 import { formatDateTime, intl, T } from "src/locale";
 import { rowKeysOf } from "src/modules/HookForm";
+import { listsOfIds } from "src/modules/KeptObjects";
 import { NoticeAlert } from "../NoticeAlert";
 import { FieldMessage } from "./FieldMessage";
 import { useReadOnly, useRecheckDependent } from "./HookForm";
@@ -58,6 +60,8 @@ export function AccessFields({ name, typeName, location, authRequest }) {
 	const aclValue = typeField.value;
 	const { isPending, isError, error, data } = useAccessLists(["owner", "items", "clients"]);
 
+	const { accessLists: keptLists } = useKeptObjects();
+
 	const createDefaultItem = (item) => ({
 		value: item.id,
 		label: item.name,
@@ -97,7 +101,18 @@ export function AccessFields({ name, typeName, location, authRequest }) {
 		};
 	};
 
-	const defaultOptions = data?.map(createDefaultItem) || [];
+	// the user's own lists, then those of another owner this host keeps
+	const defaultOptions = [
+		...(data ?? []).map(createDefaultItem),
+		...keptLists
+			.filter((list) => !(data ?? []).some((own) => own.id === list.id))
+			.map((list) => ({
+				value: list.id,
+				label: list.name,
+				subLabel: intl.formatMessage({ id: "object.other-owner" }),
+				meta: list,
+			})),
+	];
 	const valuesSet = new Set(values);
 	const options = defaultOptions.filter((option) => !valuesSet.has(option.value));
 
@@ -174,14 +189,16 @@ export function AccessFields({ name, typeName, location, authRequest }) {
 		applyUpdatedValues(newValues);
 	};
 
-	const acls = (
+	// a kept list holds only its id and name: its own "satisfy any" is unknown, so the warning claims nothing of it
+	// and never names another list in its place
+	const acls = listsOfIds(
 		{
 			custom: values,
 			global: hostType === "custom" ? hostIds : [],
-		}[aclValue] ?? []
-	)
-		.map((id) => data?.find((acl) => acl.id === id))
-		.filter(Boolean);
+		}[aclValue] ?? [],
+		data,
+		keptLists,
+	);
 
 	return (
 		<div className="flex flex-col gap-3">

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, it } from "node:test";
+import { generateApiToken } from "../lib/api-token.js";
 import { startApi } from "./support/api.js";
 
 // The host record option through the API: a host's ticked names get their record at the provider (Cloudflare through
@@ -1114,4 +1115,169 @@ it("Convert to wildcard for a name whose row belongs to another host is a 400 an
 	assert.equal((await admin.get(hostUrl(second.id))).body.forward_port, 8080);
 	assert.deepEqual(callsOf("DELETE"), []);
 	assert.equal((await rowOf(name)).origin, "created");
+});
+
+// an allowed proxy host: the owner's rows are never changed by the allowed user, who cannot see their credential
+const allowedUser = async (hostId, overrides = {}) => {
+	const levels = {
+		visibility: "user",
+		proxy_hosts: "manage",
+		access_lists: "view",
+		certificates: "manage",
+		...overrides,
+	};
+	const user = await api.limited(levels);
+	const set = await admin.put(`/users/${user.user.id}/permissions`, {
+		...levels,
+		meta: { proxy_host_ids: [hostId] },
+	});
+	if (set.status !== 200) throw new Error(`permissions answered ${set.status}: ${set.text}`);
+	return user;
+};
+const tokenOf = async (userId) => {
+	const made = generateApiToken();
+	await api.db("npmpro_api_token").insert({
+		user_id: userId,
+		name: `dns ${made.lookupId}`,
+		lookup_id: made.lookupId,
+		secret_hash: made.secretHash,
+		created_on: Math.floor(Date.now() / 1000),
+		expires_on: Math.floor(Date.now() / 1000) + 3600,
+		visibility: "user",
+		proxy_hosts: "manage",
+		redirection_hosts: "hidden",
+		dead_hosts: "hidden",
+		streams: "hidden",
+		access_lists: "view",
+		certificates: "manage",
+		is_admin: false,
+		allow_delete: true,
+	});
+	const headers = { authorization: `Bearer ${made.token}` };
+	const client = api.client();
+	return {
+		get: (url) => client.get(url, { headers }),
+		put: (url, body) => client.put(url, body, { headers }),
+		post: (url, body) => client.post(url, body, { headers }),
+	};
+};
+const ownerHost = async (names, existing = []) => {
+	for (const [name, content] of existing) setRecord(name, "A", content);
+	const done = await created(names, { records: names.map((name) => tick(name)) });
+	await settle("proxy_host", done.id);
+	cf.calls.length = 0;
+	return done;
+};
+
+it("an allowed user's untick, by an empty list or while ticking another own name, never touches the owner's rows", async () => {
+	const [one, two] = ["keep-a.host-dns.example", "keep-b.host-dns.example"];
+	const done = await ownerHost([one, two]);
+	const user = await allowedUser(done.id);
+	const emptied = await user.put(hostUrl(done.id), { npmpro_dns_records: [] });
+	assert.equal(emptied.status, 200, emptied.text);
+	await settle("proxy_host", done.id);
+	assert.deepEqual(callsOf("DELETE"), []);
+	assert.ok(await rowOf(one));
+	assert.ok(await rowOf(two));
+	// the user has a credential of their own for another zone and ticks one name of it
+	await withCredential("mine.example", user);
+	const mine = "x.mine.example";
+	const ticked = await user.put(hostUrl(done.id), {
+		domain_names: [one, two, mine],
+		npmpro_dns_records: [tick(mine)],
+	});
+	assert.equal(ticked.status, 200, ticked.text);
+	await settle("proxy_host", done.id);
+	assert.deepEqual(callsOf("DELETE"), []);
+	assert.ok(await rowOf(one));
+	assert.ok(await rowOf(two));
+	assert.ok(await rowOf(mine));
+	// unticking the own name releases it, and still not the owner's
+	const own = await user.put(hostUrl(done.id), { npmpro_dns_records: [] });
+	assert.equal(own.status, 200, own.text);
+	await settle("proxy_host", done.id);
+	assert.deepEqual(
+		callsOf("DELETE").map((call) => call.name),
+		[mine],
+	);
+	assert.ok(await rowOf(one));
+	assert.equal(await rowOf(mine), undefined);
+});
+
+it("an allowed user cannot leave alone, adopt or remove the owner's rows, by session or by token", async () => {
+	const name = "stay.host-dns.example";
+	const done = await ownerHost([name], [[name, "192.0.2.9"]]);
+	const row = await rowOf(name);
+	assert.equal(meta(row).exists !== undefined, true);
+	const user = await allowedUser(done.id);
+	const bearer = await tokenOf(user.user.id);
+	for (const client of [user, bearer]) {
+		for (const action of ["leave", "adopt"]) {
+			assert.equal((await client.post(`/nginx/ddns-records/${row.id}/${action}`)).status, 404, action);
+		}
+	}
+	assert.ok(await rowOf(name));
+	assert.deepEqual(callsOf("DELETE"), []);
+	assert.equal(cf.records.get(`${name}|A`).content, "192.0.2.9");
+});
+
+it("a lost name and a deleted host still release the records NPMpro created, whoever owns them", async () => {
+	const [kept, lost] = ["gone-a.host-dns.example", "gone-b.host-dns.example"];
+	const done = await ownerHost([kept, lost]);
+	const user = await allowedUser(done.id);
+	const dropped = await user.put(hostUrl(done.id), { domain_names: [kept] });
+	assert.equal(dropped.status, 200, dropped.text);
+	await settle("proxy_host", done.id);
+	assert.deepEqual(
+		callsOf("DELETE").map((call) => call.name),
+		[lost],
+	);
+	assert.ok(await rowOf(kept));
+	assert.equal(await rowOf(lost), undefined);
+	assert.equal((await user.delete(hostUrl(done.id))).status, 200);
+	await settle("proxy_host", done.id);
+	assert.equal(callsOf("DELETE").length, 2);
+	assert.equal(await rowOf(kept), undefined);
+});
+
+it("no answer to an allowed user names the owner's credential, records or provider text", async () => {
+	const [ok, exists, failed] = ["see-a.host-dns.example", "see-b.host-dns.example", "del500-see.host-dns.example"];
+	const done = await ownerHost([ok, exists], [[exists, "192.0.2.5"]]);
+	const user = await allowedUser(done.id);
+	const bearer = await tokenOf(user.user.id);
+	const ownerCredential = (await api.db("npmpro_dns_credential").first("name")).name;
+	const rows = await api.db("npmpro_ddns_record").select("id");
+	for (const client of [user, bearer]) {
+		const texts = [
+			await client.get(hostUrl(done.id)),
+			await client.get("/nginx/proxy-hosts?expand=dns_records"),
+			await client.post("/nginx/dns-check/hosts", { hosts: [{ type: "proxy", id: done.id }] }),
+			await client.get("/nginx/dns-check/hosts"),
+			await client.post("/nginx/dns-check/plan", {
+				host_type: "proxy_host",
+				host_id: done.id,
+				names: [ok, exists, failed],
+			}),
+			await client.get("/nginx/ddns-records?expand=credential,owner"),
+			await client.get("/nginx/ddns/suggestions"),
+			await client.get("/nginx/dns-domains"),
+			await client.get("/nginx/dns-credentials"),
+		];
+		for (const text of texts) {
+			assert.equal(text.status < 300, true, text.text);
+			assert.equal(text.text.includes(ownerCredential), false);
+			assert.equal(text.text.includes(TOKEN), false);
+			assert.equal(text.text.includes("192.0.2.5"), false);
+			assert.equal(text.text.includes("admin@example.com"), false);
+		}
+		assert.deepEqual(texts[5].body, []);
+		assert.deepEqual(texts[8].body, []);
+		const states = texts[0].body.npmpro_dns_records;
+		assert.equal(states.length, 2);
+		for (const state of states) {
+			assert.equal(state.reason, "host-dns.other-owner");
+			assert.equal(state.message, "Managed by another user");
+		}
+		for (const { id } of rows) assert.equal((await client.get(`/nginx/ddns-records/${id}`)).status, 404);
+	}
 });

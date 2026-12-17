@@ -17,9 +17,9 @@ Data of nginx-proxy-manager 2.17.0 and newer is taken over like older versions.
 11. Check: sign in, open a host, request one certificate.
 12. Report migration issues: https://github.com/TheBlackBush/NPMpro/issues
 
-## What is not carried over
+## Users and their Allowed Proxy Hosts
 
-The list of proxy hosts a user with the Item Visibility "Created Items Only" may also see (Allowed Proxy Hosts) is not carried over. NPMpro ignores it, so such a user sees only their own items until you change their permissions.
+The list of proxy hosts a user with the Item Visibility "Created Items Only" may use as well (Allowed Proxy Hosts) is carried over and works from the first start. Check it under Users, **Permissions**: see [Allowed Proxy Hosts](Usage-Settings-and-users#allowed-proxy-hosts).
 
 ## Next
 

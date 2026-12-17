@@ -1,3 +1,4 @@
+import { dropFromLists, whereReachable } from "../lib/allowed-proxy-hosts.js";
 import errs from "../lib/error.js";
 import { missingUpstreams, PROVIDER_NAMES, upstreamConflicts } from "../lib/forward-auth.js";
 import { locationKey } from "../lib/host-config-guard.js";
@@ -9,6 +10,7 @@ import { effectiveEnv } from "../lib/runtime-config.js";
 import { assertServerRules, cleanLbFields, LB_DEFAULTS } from "../lib/upstream-servers.js";
 import locationModel from "../models/location.js";
 import proxyHostModel from "../models/proxy_host.js";
+import { shownHost, withKeptCertificates } from "./allowed-host-view.js";
 import internalHost from "./host.js";
 import createHostService from "./host-service.js";
 import internalProxyHostAccessList from "./proxy-host-access-list.js";
@@ -100,6 +102,25 @@ const assertUpstreams = (host, existingRow) => {
 	}
 };
 
+/**
+ * The certificate and the mTLS CA the saved host has: a save may keep them, also when they belong to another user (an
+ * allowed user put them there, or the host is the allowed one). Nothing for All Items, which needs no exception, and for
+ * a host the request does not reach.
+ */
+const keptCertificates = (access, id) => {
+	if (access.visibility === "all") return;
+	return whereReachable(proxyHostModel.query(), access, "proxy_host")
+		.where({ id })
+		.select("id", "certificate_id", "npmpro_mtls_certificate_id")
+		.first();
+};
+
+/** The access lists the saved host and its locations have: they may stay, also another user's */
+const keptAccessLists = (existingRow) =>
+	[existingRow, ...(existingRow?.locations ?? [])].flatMap((item) =>
+		(item?.access_lists ?? []).map((list) => list.id),
+	);
+
 const internalProxyHost = createHostService({
 	type: {
 		hostType: "proxy_host",
@@ -111,6 +132,9 @@ const internalProxyHost = createHostService({
 	model: proxyHostModel,
 	expand: PROXY_HOST_EXPAND,
 	hooks: {
+		keptCertificates,
+		shownRow: shownHost,
+		withKeptCertificates,
 		// the access list check runs here, so it stays before the new certificate is requested
 		cleanData: async (access, createCertificate, data, existingRow) => {
 			assertPageFields("proxy_host", data, existingRow ?? {});
@@ -143,7 +167,7 @@ const internalProxyHost = createHostService({
 				);
 			}
 			assertUpstreams(cleaned, existingRow);
-			await internalProxyHostAccessList.validateAccessLists(access, cleaned);
+			await internalProxyHostAccessList.validateAccessLists(access, cleaned, keptAccessLists(existingRow));
 			return cleaned;
 		},
 		assertOnEnable: (row) => assertUpstreams(row),
@@ -167,6 +191,7 @@ const internalProxyHost = createHostService({
 				await locationModel.query(trx).where("proxy_host_id", row.id).delete();
 				await deleteServers(trx, "proxy_host", row.id);
 				await proxyHostModel.query(trx).deleteById(row.id);
+				await dropFromLists(trx, row.id);
 			}),
 		removeOptions: (row) => ({ also: () => internalProxyHostAccessList.delete(row) }),
 		allowGraph: PROXY_HOST_GRAPH,

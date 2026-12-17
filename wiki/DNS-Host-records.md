@@ -84,8 +84,8 @@ A record made for a host shows **Managed by** the host's name in the Dynamic DNS
 | Action | Needs |
 |---|---|
 | Tick a name, convert a name, or **Adopt and update** | The manage permission of the host's type, Certificates manage and a saved credential you can see |
-| Untick a name, or **Leave alone** | The manage permission of the host's type |
+| Untick a name, or **Leave alone** | The manage permission of the host's type and a record of a credential you can see |
 | **Delete at the provider again** and **Forget** | Certificates manage and a credential you can see (not the host's permission) |
 | See the public address of this instance on the **DNS** tab | Certificates manage |
 
-A user limited to their own items uses only their own credentials and hosts. A record of a credential they cannot see shows as **Managed by another user**, without the provider's message.
+A user limited to their own items uses only their own credentials, and the hosts they own or have in their [Allowed Proxy Hosts](Usage-Settings-and-users#allowed-proxy-hosts). A record of a credential they cannot see shows as **Managed by another user**, without the provider's message, and its box cannot be changed. Taking the name off the host, or deleting the host, still deletes a record NPMpro created.

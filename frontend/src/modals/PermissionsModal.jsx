@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Users } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import { useWatch } from "react-hook-form";
 import { setPermissions } from "src/api/backend";
 import {
 	ApiErrorContent,
@@ -12,9 +13,11 @@ import {
 	Loading,
 	useAppForm,
 } from "src/components";
+import { AllowedProxyHostsField } from "src/components/Form/AllowedProxyHostsField";
 import { PERMISSION_ROWS, PermissionButtons, VisibilityButtons } from "src/components/Form/PermissionButtons";
 import { DirtyTracker, useUnsavedChangesGuard, useUser } from "src/hooks";
 import { T } from "src/locale";
+import { permissionsPayload, takesAllowedHosts } from "src/modules/AllowedProxyHosts";
 import EasyModal from "src/modules/easyModal";
 import { isAdmin } from "src/modules/Permissions";
 import { showObjectSuccess } from "src/notifications";
@@ -28,7 +31,21 @@ const SECTIONS = ["accessLists", "certificates", "deadHosts", "proxyHosts", "red
 const permissionValues = (permissions) => ({
 	visibility: permissions?.visibility ?? "user",
 	...Object.fromEntries(SECTIONS.map((section) => [section, permissions?.[section] ?? "hidden"])),
+	allowedProxyHosts: permissions?.meta?.proxyHostIds ?? [],
 });
+
+// the six sections of a user who is no administrator, the allowed hosts right under the Proxy Hosts choice
+function SectionFields({ roles }) {
+	const [visibility, proxyHosts] = useWatch({ name: ["visibility", "proxyHosts"] });
+	return PERMISSION_ROWS.map(([section, labelId]) => (
+		<Fragment key={section}>
+			<PermissionButtons name={section} legend={<T id={labelId} />} />
+			{section === "proxyHosts" && takesAllowedHosts({ visibility, proxyHosts }, roles) ? (
+				<AllowedProxyHostsField />
+			) : null}
+		</Fragment>
+	));
+}
 
 const PermissionsModal = EasyModal.create(({ id, visible, remove }) => {
 	const { dirtyRef, close } = useUnsavedChangesGuard(remove);
@@ -45,7 +62,7 @@ const PermissionsModal = EasyModal.create(({ id, visible, remove }) => {
 	const onSubmit = async (values) => {
 		setErrorMsg(null);
 		try {
-			await setPermissions(id, values);
+			await setPermissions(id, permissionsPayload(values, data.roles));
 			showObjectSuccess("user", "updated");
 			remove();
 			await Promise.all([
@@ -73,11 +90,7 @@ const PermissionsModal = EasyModal.create(({ id, visible, remove }) => {
 					<AppModal.Body>
 						<ErrorAlert onClose={() => setErrorMsg(null)}>{errorMsg}</ErrorAlert>
 						<VisibilityButtons name="visibility" />
-						{isAdmin(data?.roles)
-							? null
-							: PERMISSION_ROWS.map(([section, labelId]) => (
-									<PermissionButtons key={section} name={section} legend={<T id={labelId} />} />
-								))}
+						{isAdmin(data.roles) ? null : <SectionFields roles={data.roles} />}
 					</AppModal.Body>
 					<AppModal.Footer>
 						<Button variant="ghost" onClick={close} disabled={isSubmitting}>

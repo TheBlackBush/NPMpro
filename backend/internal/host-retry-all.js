@@ -1,3 +1,4 @@
+import { whereReachable } from "../lib/allowed-proxy-hosts.js";
 import errs from "../lib/error.js";
 import { AUTH_REQUEST_PROVIDERS, proxyHostsForProvider } from "../lib/forward-auth.js";
 import { PROXY_HOST_GRAPH, STREAM_GRAPH } from "../lib/host-expand.js";
@@ -23,10 +24,10 @@ const TYPES = {
 	streams: { model: streamModel, hostType: "stream", auditType: "stream", graph: STREAM_GRAPH },
 };
 
-/** Enabled hosts of the type whose config failed, the caller's own when the visibility is "user" */
-const failedRows = (access, { model, graph }) => {
-	const query = model.query().where("enabled", 1).andWhere("npmpro_nginx_online", false).withGraphFetched(graph);
-	if (access.visibility === "user") query.andWhere("owner_user_id", access.token.getUserId(1));
+/** Enabled hosts of the type whose config failed, the ones the caller reaches when the visibility is "user" */
+const failedRows = (access, { model, hostType, graph }) => {
+	const query = model.query().where("enabled", 1).andWhere("npmpro_nginx_online", 0).withGraphFetched(graph);
+	if (access.visibility === "user") whereReachable(query, access, hostType);
 	return query;
 };
 

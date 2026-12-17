@@ -17,7 +17,15 @@ import { showDeleteConfirmModal } from "src/modals";
 import { recordPrefill } from "src/modules/DdnsSuggestions";
 import { checkCounts, checkOfHost } from "src/modules/DnsCheck";
 import { withMode } from "src/modules/HostDnsChoice";
-import { reachBlocked, sameName, ticksOf, withChange, withoutTick, withTick } from "src/modules/HostDnsRecords";
+import {
+	reachBlocked,
+	sameName,
+	ticksOf,
+	withChange,
+	withOthersTicks,
+	withoutTick,
+	withTick,
+} from "src/modules/HostDnsRecords";
 import { DNS_TAB, dropsOnSave, leftOverRows, tabRows } from "src/modules/HostDnsTab";
 import { CERTIFICATES } from "src/modules/Permissions";
 import { STACK_MODES } from "src/modules/TableStack";
@@ -60,7 +68,8 @@ const NAME_CELL = "whitespace-normal align-top max-md:p-0";
  * changes nothing). The form field npmproDnsRecords holds the ticks once the user touched a box
  * (modules/HostDnsRecords.js wantedFromForm sends them); a save writes at the provider after the host is saved. A
  * ticked name whose probe did not show this server reachable refuses the save until its box "I checked from outside" is
- * ticked. The provider reads for the boxes (the plan) load when the tab is first opened, for a user who may tick.
+ * ticked. The box of a record another user manages shows its state and is disabled. The provider reads for the boxes
+ * (the plan) load when the tab is first opened, for a user who may tick.
  *
  * @param {Object} props
  * @param {"proxy"|"redirection"|"dead"} props.type
@@ -95,7 +104,7 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 	const unique = [...new Map(formNames.map((name) => [name.toLowerCase(), name])).values()];
 	const planQuery = useHostDnsPlan(type, hostId, unique, opened && canManage && !readOnly);
 	const plan = planQuery.data;
-	const ticks = entries ?? ticksOf(records, formNames);
+	const ticks = withOthersTicks(entries ?? ticksOf(records, formNames), records);
 	const entry = hostId ? checkOfHost(checks, type, hostId) : undefined;
 	const rows = tabRows({
 		names: unique,
@@ -113,7 +122,7 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 		Boolean(probes[one.name.toLowerCase()]?.result && reachBlocked(probes[one.name.toLowerCase()].result));
 	const hostNames = (host?.domainNames ?? NONE).map((name) => name.toLowerCase());
 	// a stored row whose box is not ticked: Save deletes its record at the provider
-	const dropsRecords = dropsOnSave(records, ticks, readOnly);
+	const dropsRecords = dropsOnSave(records, ticks, formNames, readOnly);
 	// the clock moves on while a reachable answer is shown, so the confirmation box returns when the server forgets it
 	const [now, setNow] = useState(() => Date.now());
 	const watching = Object.values(probes).some((probe) => probe.result?.result === "reachable");
@@ -154,7 +163,8 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 	}, [isActive, submitCount, firstError]);
 
 	// the ticks as the form holds them now (an answer that comes later must not use the ticks of its click)
-	const latest = () => getValues("npmproDnsRecords") ?? ticksOf(records, getValues("domainNames") ?? NONE);
+	const latest = () =>
+		withOthersTicks(getValues("npmproDnsRecords") ?? ticksOf(records, getValues("domainNames") ?? NONE), records);
 	// after a refused save the messages follow each change
 	const store = (next) => setValue("npmproDnsRecords", next, { shouldDirty: true, shouldValidate: isSubmitted });
 	const setProbe = (name, value) => setProbes((current) => ({ ...current, [name.toLowerCase()]: value }));
@@ -321,12 +331,12 @@ export function HostDnsTab({ type, hostId: savedId, onKeepUpdated }) {
 										</TableCell>
 										{canManage ? (
 											<TableCell className={NAME_CELL} role="cell">
-												{plain && (row.tickable || tickEntry) ? (
+												{plain && (row.tickable || row.locked || tickEntry) ? (
 													<TickBox
 														id={id}
 														name={name}
 														checked={Boolean(tickEntry)}
-														disabled={readOnly}
+														disabled={readOnly || row.locked}
 														described={existingNote}
 														onChange={(value) =>
 															value === true ? tick(name) : untick(name)

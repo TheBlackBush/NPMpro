@@ -148,7 +148,7 @@
 	"delete /users/{userID}/oidc": "1ea7c8f7e1e86de357b26d5ff86ac9abc804dd5366536574dd55f956d1eb52ce",
 	"put /users/{userID}/auth": "fc489dbc5aa5dad4f273b1b64d65646820012caebaa32e99e8448a18fa297a2b",
 	"post /users/{userID}/invite": "4e9880f9dac0a138fa6c5bc07612d7c03aee47c5bba42bdc5a2d898c047a3f67",
-	"put /users/{userID}/permissions": "5d38ba9a24ebc9fd7fb44d86cbdc5d31bcc1881c39e19a459053993b1bc37b13",
+	"put /users/{userID}/permissions": "f9fe236b2ce0e70f05e23c00e509f40ccb5f1f4258b088aba7dafeb89bf2ff12",
 	"post /database/test": "b0d0e10c1c9186c27d769d3f417af66a3075011bc034293fc3b4c6d4610f4d2a",
 	"post /database/move": "b0d0e10c1c9186c27d769d3f417af66a3075011bc034293fc3b4c6d4610f4d2a",
 	"post /backups": "9cf277225be8d12ce1595b8303a05ef3db33efb207bd21affdafaf1dfe6f2c1a",

@@ -23,6 +23,19 @@ Settings (administrators) has these pages: Landing pages, Authentication, Certif
 
 Under Users an administrator creates users, sets or resets their password, resets their MFA, revokes their sessions and sets their permissions: for each section (proxy hosts, redirection hosts, 404 hosts, streams, access lists, certificates) "Manage", "View Only" or "Hidden", and whether they see all items or only the ones they created.
 
+### Allowed Proxy Hosts
+
+A user with the Item Visibility "Created Items Only" can also get single proxy hosts of other users. The field **Allowed Proxy Hosts** is under the Proxy Hosts choice in the permissions window. It shows only with "Created Items Only" and while proxy hosts are not hidden. Search by domain name and tick the hosts. A change works from the user's next request.
+
+- The Proxy Hosts permission decides what the user may do with them: with "View Only" they look at the host, with "Manage" they change, disable or delete it, like their own hosts. The host keeps its owner.
+- A certificate or access list of another user may sit on a host the user can open (an own host that an administrator set up, or an allowed host). It stays on the host and the user can keep it when saving. The user sees a certificate with its name, domain names, provider and dates, an access list with its name only, and the owner of an allowed host by name. They cannot put it on another host: a clone starts without it.
+- In the certificate list, a certificate shows the hosts that use it by domain name only (a stream: by port) when the user cannot open the host.
+- The user's own certificates and access lists can go on an allowed host and stay theirs. When you take the host off the list, first replace the user's own objects on it: access lists (also in its locations), the certificate and the client certificate CA. While such an access list or client certificate CA is on a host the user cannot open (the host is not their own and not on their list), the user cannot change or delete the list, or upload another CA file: the answer is "This access list is on a proxy host you cannot open. Ask an administrator to change it or to take it off the host." (and the same for a client certificate CA). An administrator can still change or replace them, and once the list or CA is off that host, or the host is on the user's list again, the owner can change it again. A server certificate is not limited: the user can still upload another one.
+- Deleting a host, or taking a domain name off it, also deletes the DNS records that NPMpro created for that name through the host's DNS tab, whoever made them. A record NPMpro only adopted stays at the provider, and a delete that fails leaves an orphan in the Dynamic DNS list. The user cannot untick a name whose record belongs to another user's DNS credential.
+- The list covers proxy hosts only. Monitoring, the live log, the audit log and the export of the list pages do not open with it.
+- It has no effect for an administrator. Saving "All Items" or hidden proxy hosts empties it, and a deleted host leaves every list.
+- The user's [API tokens](API-tokens-and-MCP) reach the same hosts, with the lower of the two permissions.
+
 ### Invitations
 
 Instead of choosing a password for a new user, an administrator can invite them. In the new user window, the option **Send an invitation instead of setting a password** creates the user without a password and mails them a link.

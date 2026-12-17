@@ -1,3 +1,4 @@
+import { whereReachable } from "../lib/allowed-proxy-hosts.js";
 import { refusalOf, secretsOfUrl } from "../lib/ddns/custom-url.js";
 import { fromDbTime, toDbTime } from "../lib/ddns/db-time.js";
 import { EngineFailure } from "../lib/ddns/engine-failure.js";
@@ -158,7 +159,7 @@ const hostLabelsOf = async (rows, access) => {
 		const ids = [...new Set(rows.filter((row) => row.host_type === hostType).map((row) => row.host_id))];
 		if (ids.length === 0) continue;
 		const hosts = model.query().whereIn("id", ids).select("id", "domain_names");
-		if (access && access.visibility !== "all") hosts.where("owner_user_id", access.token.getUserId(1));
+		if (access) whereReachable(hosts, access, hostType);
 		for (const host of await hosts) {
 			const first = Array.isArray(host.domain_names) ? host.domain_names[0] : null;
 			if (typeof first === "string") labels.set(hostKey(hostType, host.id), first);

@@ -44,17 +44,17 @@ const internalReport = {
 		const zero = Promise.resolve(0);
 
 		const [proxy, redirection, stream, dead, access_list, certificate, errors, expiry] = await Promise.all([
-			internalProxyHost.getCount(userId, access.visibility),
-			internalRedirectionHost.getCount(userId, access.visibility),
-			internalStream.getCount(userId, access.visibility),
-			internalDeadHost.getCount(userId, access.visibility),
+			internalProxyHost.getCount(access),
+			internalRedirectionHost.getCount(access),
+			internalStream.getCount(access),
+			internalDeadHost.getCount(access),
 			internalAccessList.getCount(userId, access.visibility),
 			internalCertificate.getCount(userId, access.visibility),
 			Promise.all([
-				view.proxy ? internalProxyHost.getErrorCount(userId, access.visibility) : zero,
-				view.redirection ? internalRedirectionHost.getErrorCount(userId, access.visibility) : zero,
-				view.dead ? internalDeadHost.getErrorCount(userId, access.visibility) : zero,
-				view.stream ? internalStream.getErrorCount(userId, access.visibility) : zero,
+				view.proxy ? internalProxyHost.getErrorCount(access) : zero,
+				view.redirection ? internalRedirectionHost.getErrorCount(access) : zero,
+				view.dead ? internalDeadHost.getErrorCount(access) : zero,
+				view.stream ? internalStream.getErrorCount(access) : zero,
 			]),
 			view.certificate
 				? internalCertificate.getExpiryCounts(userId, access.visibility)

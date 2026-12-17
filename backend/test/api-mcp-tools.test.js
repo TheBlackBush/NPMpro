@@ -17,6 +17,7 @@ const now = () => Math.floor(Date.now() / 1000);
 const ACME = "https://acme.test/directory";
 const ALL_TOOLS = 28;
 const ALLOW_DELETE = /Allow delete/u;
+const CANNOT_OPEN = /cannot open/u;
 
 let api;
 let admin;
@@ -464,4 +465,86 @@ it("list_hosts shows the rate limit of a host as a summary, and null without one
 	assert.equal(await summary("stream", stream.id), null);
 	assert.equal(await summary("stream", limitedStream.id), "20 connections");
 	assert.equal(await summary("stream", dryStream.id), "20 connections (dry run)");
+});
+
+it("a user's token reaches the allowed proxy hosts, and sees the owner's objects by name only", async () => {
+	const owner = await adminToken();
+	const list = await run(owner, "create_access_list", {
+		name: "owner list",
+		clients: [{ address: "192.0.2.77", directive: "allow" }],
+	});
+	const theirs = (name) =>
+		run(owner, "create_proxy_host", {
+			domain_names: [name],
+			forward_host: "10.0.0.1",
+			npmpro_access_list_type: "custom",
+			npmpro_access_list_ids: [list.id],
+		});
+	const [shared, other] = [await theirs("shared.example.com"), await theirs("not-shared.example.com")];
+	const user = await api.limited({
+		visibility: "user",
+		proxy_hosts: "manage",
+		access_lists: "view",
+		certificates: "view",
+	});
+	const meta = { proxy_host_ids: [shared.id] };
+	assert.equal((await admin.put(`/users/${user.user.id}/permissions`, { meta })).status, 200);
+	const token = await makeToken({ ...levels("hidden"), visibility: "user", proxy_hosts: "manage" }, user.user.id);
+	const seenHosts = (await run(token, "list_hosts", { type: "proxy" })).items;
+	assert.deepEqual(
+		seenHosts.map((item) => item.id),
+		[shared.id],
+	);
+	assert.equal((await run(token, "get_host", { type: "proxy", id: shared.id })).id, shared.id);
+	// the list holds no more of the owner's objects than the single host
+	const [inList] = seenHosts;
+	assert.equal(JSON.stringify(inList).includes("admin@example.com"), false);
+	assert.equal(JSON.stringify(inList).includes("192.0.2.77"), false);
+	assert.deepEqual(inList.access_lists ?? [{ id: list.id, name: "owner list" }], [
+		{ id: list.id, name: "owner list" },
+	]);
+	const saved = await run(token, "update_proxy_host", { id: shared.id, data: { npmpro_description: "by mcp" } });
+	assert.equal(saved.npmpro_description, "by mcp");
+	assert.equal(saved.owner_user_id, adminId);
+	for (const answer of [saved, await run(token, "get_host", { type: "proxy", id: shared.id })]) {
+		assert.deepEqual(answer.access_lists, [{ id: list.id, name: "owner list" }]);
+		assert.equal(JSON.stringify(answer).includes("admin@example.com"), false);
+	}
+	const refused = await call(token, "get_host", { type: "proxy", id: other.id });
+	assert.equal(refused.result.isError, true);
+	const hidden = await makeToken({ ...levels("hidden"), streams: "view" }, user.user.id);
+	assert.equal((await names(hidden)).includes("update_proxy_host"), false);
+});
+
+it("update_access_list and delete_access_list refuse a list on a host the token's user cannot open", async () => {
+	const user = await api.limited({
+		visibility: "user",
+		access_lists: "manage",
+		proxy_hosts: "manage",
+		certificates: "view",
+	});
+	const created = await user.post("/nginx/access-lists", {
+		name: "mcp closed list",
+		items: [{ username: "bob", password: "x" }],
+	});
+	assert.equal(created.status, 201, created.text);
+	const onHost = await admin.post("/nginx/proxy-hosts", {
+		domain_names: ["mcp-closed.example.com"],
+		forward_scheme: "http",
+		forward_host: "10.0.0.1",
+		forward_port: 80,
+		npmpro_access_list_type: "custom",
+		npmpro_access_list_ids: [created.body.id],
+	});
+	assert.equal(onHost.status, 201, onHost.text);
+	const token = await makeToken(
+		{ ...levels("hidden"), visibility: "user", access_lists: "manage", allow_delete: true },
+		user.user.id,
+	);
+	await assert.rejects(
+		run(token, "update_access_list", { id: created.body.id, data: { name: "renamed" } }),
+		CANNOT_OPEN,
+	);
+	await assert.rejects(run(token, "delete_access_list", { id: created.body.id }), CANNOT_OPEN);
+	assert.equal((await api.db("access_list").where({ id: created.body.id }).first()).name, "mcp closed list");
 });

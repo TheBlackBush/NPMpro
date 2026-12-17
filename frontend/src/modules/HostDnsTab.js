@@ -4,7 +4,7 @@
 
 import { cardLines, nameLine, namesChanged, WORST_FIRST } from "./DnsCheck.js";
 import { cellChoice, isTick } from "./HostDnsChoice.js";
-import { deletesOnSave, nameRow, sameName } from "./HostDnsRecords.js";
+import { deletesOnSave, nameRow, ofOtherOwner, sameName } from "./HostDnsRecords.js";
 
 /** The DNS tab of a host window, between Details and the next tab */
 export const DNS_TAB = Object.freeze({ id: "dns", labelId: "host-dns.tab", fields: ["npmproDnsRecords"] });
@@ -87,17 +87,21 @@ export const leftOverRows = (records, names) =>
 
 /**
  * Whether a save deletes records at the provider: a stored record NPMpro created whose name has no tick (unticked, or a
- * name removed from the form, which the server releases too). Never in a View window.
+ * name removed from the form, which the server releases too). A record another user manages goes only when its name
+ * leaves the host. Never in a View window.
  *
  * @param   {Object[]} [records]   the host's stored record rows
  * @param   {Object[]} [ticks]     the field's entries (or ticksOf of the records)
+ * @param   {string[]} [names]     the form's domain names
  * @param   {boolean}  [readOnly]
  * @returns {boolean}
  */
-export const dropsOnSave = (records, ticks, readOnly = false) =>
+export const dropsOnSave = (records, ticks, names, readOnly = false) =>
 	!readOnly &&
 	deletesOnSave(
-		(records ?? []).filter(
-			(record) => !(ticks ?? []).some((one) => isTick(one) && sameName(one.name, record.name)),
+		(records ?? []).filter((record) =>
+			ofOtherOwner(record)
+				? !(names ?? []).some((name) => sameName(name, record.name))
+				: !(ticks ?? []).some((one) => isTick(one) && sameName(one.name, record.name)),
 		),
 	);

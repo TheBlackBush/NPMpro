@@ -1,4 +1,5 @@
 import { domainToASCII } from "node:url";
+import { whereReachable } from "../lib/allowed-proxy-hosts.js";
 import errs from "../lib/error.js";
 import { locationAuthRequest } from "../lib/forward-auth.js";
 import deadHostModel from "../models/dead_host.js";
@@ -111,17 +112,27 @@ const internalHost = {
 	 *
 	 * @param   {Access}  access
 	 * @param   {Object}  data  loses certificate_id when it is "new"
+	 * @param   {Object}  [kept]  { certificate_id, npmpro_mtls_certificate_id } the saved host has: these may stay, also
+	 *                            when they belong to another user
 	 * @returns {Promise<boolean>}  whether a new certificate is wanted
 	 */
-	checkCertificates: async (access, data) => {
+	checkCertificates: async (access, data, kept = {}) => {
 		const createCertificate = data.certificate_id === "new";
 		if (createCertificate) {
 			delete data.certificate_id;
 		} else if (data.certificate_id > 0) {
-			await internalCertificate.get(access, { id: data.certificate_id, mtls: false });
+			await internalCertificate.get(access, {
+				id: data.certificate_id,
+				mtls: false,
+				kept: data.certificate_id === kept.certificate_id,
+			});
 		}
 		if (data.npmpro_mtls_certificate_id > 0) {
-			await internalCertificate.get(access, { id: data.npmpro_mtls_certificate_id, mtls: true });
+			await internalCertificate.get(access, {
+				id: data.npmpro_mtls_certificate_id,
+				mtls: true,
+				kept: data.npmpro_mtls_certificate_id === kept.npmpro_mtls_certificate_id,
+			});
 		}
 		return createCertificate;
 	},
@@ -149,17 +160,12 @@ const internalHost = {
 	 * @returns {{getCount: Function, getErrorCount: Function}}
 	 */
 	hostCounts: (model) => {
-		const count = (query, user_id, visibility) => {
-			if (visibility !== "all") {
-				query.andWhere("owner_user_id", user_id);
-			}
-			return query.resultSize();
-		};
+		const count = (query, access) => whereReachable(query, access, model.tableName).resultSize();
 		return {
-			getCount: (user_id, visibility) => count(model.query(), user_id, visibility),
+			getCount: (access) => count(model.query(), access),
 			// enabled hosts whose nginx config was rejected
-			getErrorCount: (user_id, visibility) =>
-				count(model.query().where("enabled", 1).andWhere("npmpro_nginx_online", 0), user_id, visibility),
+			getErrorCount: (access) =>
+				count(model.query().where("enabled", 1).andWhere("npmpro_nginx_online", 0), access),
 		};
 	},
 };

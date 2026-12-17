@@ -1,7 +1,9 @@
 import { global as logger } from "../../logger.js";
+import { metaOfProxyHostIds, proxyHostIdsOf } from "../allowed-proxy-hosts.js";
 import { withValidPages } from "../landing-pages/backup-rows.js";
 import { RATE_LIMIT_DEFAULTS, STREAM_RATE_LIMIT_DEFAULTS } from "../rate-limit.js";
 import { LB_DEFAULTS } from "../upstream-servers.js";
+import { writeMergedLists } from "./host-lists.js";
 import { freeName } from "./references.js";
 import { clientOf, createInserter, key, movedAvatar, SECRET_TYPES, typeData } from "./restore-db.js";
 import { coerceRow } from "./rows.js";
@@ -178,6 +180,7 @@ const mergeTypes = async ({
 		const certificateMoves = [];
 		const replacedUserIds = [];
 		const avatarMoves = [];
+		const hostLists = [];
 		const cleared = new Set();
 
 		// the instance users by email, read before any user is written
@@ -242,7 +245,13 @@ const mergeTypes = async ({
 			const { auth } = TYPES.users.secrets.seal({ auth: own(prepared.users.auth) }, box);
 			for (const child of auth) await inserter.insertWithNewId("auth", { ...child, user_id: userId });
 			for (const child of own(prepared.users.user_permission)) {
-				await inserter.insertWithNewId("user_permission", { ...child, user_id: userId });
+				// the hosts come after the users: the list is written when their ids are known
+				hostLists.push({ userId, ids: proxyHostIdsOf(child.meta) });
+				await inserter.insertWithNewId("user_permission", {
+					...child,
+					user_id: userId,
+					meta: metaOfProxyHostIds([]),
+				});
 			}
 		};
 
@@ -610,6 +619,7 @@ const mergeTypes = async ({
 			else if (kind === "webhook") await writeWebhook(item);
 			else await writeSetting(item);
 		}
+		await writeMergedLists(trx, hostLists, maps.proxy_host);
 		if (skippedDomains.length > 0) {
 			logger.info(`Merge: ${skippedDomains.length} DNS domain(s) skipped, their owner keeps the name already`);
 		}

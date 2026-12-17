@@ -144,6 +144,28 @@
 				"user_id": {
 					"$ref": "../common.json#/properties/user_id"
 				},
+				"meta": {
+					"type": "object",
+					"description": "Only in answers to an administrator: the proxy hosts of other users this user may use too",
+					"additionalProperties": false,
+					"required": [
+						"proxy_host_ids"
+					],
+					"properties": {
+						"proxy_host_ids": {
+							"type": "array",
+							"description": "The ids of the proxy hosts",
+							"items": {
+								"type": "integer",
+								"minimum": 1
+							},
+							"example": [
+								1,
+								2
+							]
+						}
+					}
+				},
 				"visibility": {
 					"type": "string",
 					"description": "Visibility level",

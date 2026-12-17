@@ -16,6 +16,7 @@ import accessListCountryModel from "../models/access_list_country.js";
 import locationModel from "../models/location.js";
 import proxyHostModel from "../models/proxy_host.js";
 import internalAuditLog from "./audit-log.js";
+import { assertAccessListChangeable } from "./closed-host-use.js";
 import { geoipConfFailsOpen, geoipStatus, syncGeoipConfNow, writeGeoipLists } from "./geoip-nginx.js";
 import internalNginx from "./nginx.js";
 import { runtimeExclusive } from "./runtime-queue.js";
@@ -158,6 +159,8 @@ const internalAccessList = {
 			id: data.id,
 			expand: ["items", "clients", "npmpro_countries"],
 		});
+		// before any hashing or writing; the transaction below asks again
+		await assertAccessListChangeable(access, row.id);
 		if (
 			data.items?.some((item) => !item.password && !row.items.some(({ username }) => username === item.username))
 		) {
@@ -191,6 +194,7 @@ const internalAccessList = {
 			: null;
 
 		await accessListModel.transaction(async (trx) => {
+			await assertAccessListChangeable(access, row.id, trx);
 			const columns = {
 				name: data.name,
 				satisfy_any: data.satisfy_any,
@@ -321,6 +325,7 @@ const internalAccessList = {
 			id: data.id,
 			expand: [`proxy_hosts.${PROXY_HOST_GRAPH}`, "items", "clients", "npmpro_countries"],
 		});
+		await assertAccessListChangeable(access, row.id);
 		// 1. update row to be deleted
 		// 2. update any proxy hosts that were using it (ignoring permissions)
 		// 3. reconfigure those hosts
@@ -352,6 +357,7 @@ const internalAccessList = {
 		const deletedRow = { ...row, proxy_hosts: undefined };
 
 		await accessListModel.transaction(async (trx) => {
+			await assertAccessListChangeable(access, row.id, trx);
 			await trx("npmpro_proxy_host_access_list").where("access_list_id", row.id).delete();
 			await accessListAuthModel.query(trx).where("access_list_id", row.id).delete();
 			await accessListClientModel.query(trx).where("access_list_id", row.id).delete();

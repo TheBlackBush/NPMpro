@@ -35,7 +35,9 @@ const getSectionStream = (items) => {
 			</div>
 			{items.map((stream) => (
 				<div key={stream.id} className="ml-1">
-					{`${stream.forwardingHost}${stream.forwardingPort ? `:${stream.forwardingPort}` : ""}`}
+					{stream.forwardingHost
+						? `${stream.forwardingHost}${stream.forwardingPort ? `:${stream.forwardingPort}` : ""}`
+						: stream.incomingPort}
 				</div>
 			))}
 		</>

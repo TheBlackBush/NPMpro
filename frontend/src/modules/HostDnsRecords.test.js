@@ -18,6 +18,7 @@ import {
 	ttlFor,
 	wantedFromForm,
 	withChange,
+	withOthersTicks,
 	withoutTick,
 	withReachChecks,
 	withTick,
@@ -238,6 +239,23 @@ describe("nameRow of a name with a state", () => {
 			assert.deepEqual(row.actions, [], value);
 		}
 	});
+	it("locks the box of another owner's row, kept or orphan, and promises nothing for it", () => {
+		const other = { reason: "host-dns.other-owner", origin: "created" };
+		for (const value of ["ok", "pending", "failed", "paused", "exists"]) {
+			const row = lineOfState(value, other);
+			assert.deepEqual([row.locked, row.tickable, row.managed], [true, false, true], value);
+		}
+		const orphan = lineOfState("orphan", other);
+		assert.deepEqual([orphan.locked, orphan.tickable, orphan.managed], [true, false, false]);
+		assert.deepEqual([orphan.willCreate, orphan.existing, orphan.showProxied], [null, null, false]);
+		assert.equal(nameRow(undefined, state("ok", other), rights).locked, true);
+		for (const own of [
+			lineOfState("ok", { origin: "created" }),
+			lineOfState("orphan"),
+			nameRow(plan(), null, rights),
+		])
+			assert.deepEqual([own.locked, own.tickable], [false, true]);
+	});
 	it("offers Adopt and update only with Certificates manage, and no button in a View window", () => {
 		const exists = state("exists", { adoptAllowed: true, found: [] });
 		assert.deepEqual(nameRow(plan(), exists, { canTick: false, readOnly: false }).actions, ["leave"]);
@@ -288,6 +306,27 @@ describe("ticks", () => {
 			{ name: "b.example.com", ipv6: false },
 		]);
 		assert.deepEqual(ticksOf(undefined, undefined), []);
+	});
+});
+
+describe("withOthersTicks", () => {
+	const records = [
+		{ name: "a.example.com", state: "ok", ipv6: true, reason: "host-dns.other-owner" },
+		{ name: "b.example.com", state: "ok", reason: null },
+		{ name: "c.example.com", state: "orphan", reason: "host-dns.other-owner" },
+	];
+	it("puts back the tick of another owner's kept row, and of no other row", () => {
+		assert.deepEqual(withOthersTicks([], records), [{ name: "a.example.com", ipv6: true }]);
+		const ticks = [{ name: "A.example.com", ipv6: true }, { name: "new.example.com" }];
+		assert.equal(withOthersTicks(ticks, records), ticks);
+		assert.equal(withOthersTicks(ticks, undefined), ticks);
+	});
+	it("keeps the row in the request when all other boxes are unticked", () => {
+		const domainNames = ["a.example.com", "b.example.com"];
+		const left = withoutTick(withOthersTicks(ticksOf(records, domainNames), records), "b.example.com");
+		assert.deepEqual(wantedFromForm({ domainNames, npmproDnsRecords: left }), [
+			{ name: "a.example.com", ipv6: true },
+		]);
 	});
 });
 
@@ -492,6 +531,11 @@ describe("after a save", () => {
 			{ name: "a.example.com", id: "error.host-dns-adopt-refused", detail: null },
 			{ name: "b.example.com", id: "error.host-dns-convert-refused", detail: null },
 		]);
+	});
+
+	it("names no failed row of another owner: the user did not ask for it", () => {
+		const states = [{ name: "a.example.com", state: "failed", reason: "host-dns.other-owner", message: "x" }];
+		assert.deepEqual(refusedTicks([{ name: "a.example.com" }], states), []);
 	});
 
 	it("says a save that releases rows deletes records only for created records that are kept", () => {

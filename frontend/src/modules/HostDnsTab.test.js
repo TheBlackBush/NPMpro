@@ -267,8 +267,38 @@ describe("dropsOnSave", () => {
 		const records = [created("a.example.com")];
 		assert.equal(dropsOnSave(records, ticksOf(records, ["a.example.com"])), false);
 		assert.equal(dropsOnSave([{ name: "a.example.com", state: "ok", origin: "adopted" }], []), false);
-		assert.equal(dropsOnSave(records, [], true), false);
+		assert.equal(dropsOnSave(records, [], [], true), false);
 		assert.equal(dropsOnSave(undefined, undefined), false);
+	});
+});
+
+describe("a row of another owner", () => {
+	const other = { name: "a.example.com", state: "ok", origin: "created", reason: "host-dns.other-owner" };
+	const names = ["A.example.com"];
+	it("is never said to be deleted while the host has its name, whatever the ticks", () => {
+		assert.equal(dropsOnSave([other], [], names), false);
+		assert.equal(dropsOnSave([other], [{ name: "a.example.com", mode: "wildcard" }], names), false);
+		assert.equal(dropsOnSave([other], ticksOf([other], names), names), false);
+	});
+	it("is deleted when its name leaves the host, also with its tick still in the form", () => {
+		assert.equal(dropsOnSave([other], [], []), true);
+		assert.equal(dropsOnSave([other], [{ name: "a.example.com" }], ["b.example.com"]), true);
+	});
+	it("does not hide the note for an own row", () => {
+		const own = { name: "b.example.com", state: "ok", origin: "created", reason: null };
+		assert.equal(dropsOnSave([other, own], [{ name: "a.example.com" }], [...names, "b.example.com"]), true);
+	});
+	it("is a ticked, locked box without a choice or an action", () => {
+		const [row] = tabRows({
+			names,
+			plan: { names: [plan("a.example.com", { wildcardAbove: "*.example.com" })] },
+			records: [other],
+			ticks: ticksOf([other], names),
+			rights,
+		});
+		assert.equal(row.entry.name, "a.example.com");
+		assert.deepEqual([row.row.locked, row.row.tickable, row.choice], [true, false, null]);
+		assert.deepEqual(row.actions, []);
 	});
 });
 

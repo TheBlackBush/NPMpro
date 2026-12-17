@@ -27,6 +27,7 @@ import redirectionHostModel from "../models/redirection_host.js";
 import streamModel from "../models/stream.js";
 import { getValidationSchema } from "../schema/index.js";
 import { allowedAcmeServers, instanceServer, withAccountLock, withRenewalLocks } from "./acme-account.js";
+import { shownCertificate } from "./allowed-host-view.js";
 import internalAuditLog from "./audit-log.js";
 import certificateAcme, {
 	keyFileOf,
@@ -46,6 +47,7 @@ import {
 	reportRenewalRun,
 	snapshotBeforeRenewal,
 } from "./certificate-notify.js";
+import { assertCaChangeable } from "./closed-host-use.js";
 import internalDnsCredential from "./dns-credential.js";
 import internalNginx from "./nginx.js";
 import { registerSweepCheck } from "./notify.js";
@@ -373,6 +375,7 @@ const internalCertificate = {
 	 * @param  {Access}   access
 	 * @param  {Object}   data
 	 * @param  {Number}   data.id
+	 * @param  {Boolean}  [data.kept]  the saved host has this certificate already: it may belong to another user
 	 * @param  {Boolean}  [data.mtls]  a host's certificate: true for its mTLS CA, false for its server certificate
 	 * @return {Promise}
 	 */
@@ -380,7 +383,7 @@ const internalCertificate = {
 		access.can("certificates:view");
 		const query = certificateModel.query().where("id", data.id).first();
 
-		if (access.visibility !== "all") {
+		if (access.visibility !== "all" && data.kept !== true) {
 			query.andWhere("owner_user_id", access.token.getUserId(1));
 		}
 
@@ -539,7 +542,10 @@ const internalCertificate = {
 
 		if (expand) query.withGraphFetched(`[${expand.join(", ")}]`);
 		// the expanded hosts without their page HTML (one page can be 1 MiB)
-		query.runAfter((rows) => (Array.isArray(rows) ? rows.map(withoutPageHtml) : rows));
+		// the hosts the user cannot open only by name (the one place of the cut: allowed-host-view.js)
+		query.runAfter((rows) =>
+			Array.isArray(rows) ? rows.map((row) => shownCertificate(access, withoutPageHtml(row))) : rows,
+		);
 
 		return query;
 	},
@@ -602,6 +608,11 @@ const internalCertificate = {
 			throw new errs.ValidationError("Cannot upload certificates for this type of provider");
 		}
 		const isMtls = row.provider === "mtls";
+		// replacing the CA file changes who gets in on the hosts that use it; before the row or a file is written
+		if (isMtls) {
+			access.can("certificates:manage");
+			await assertCaChangeable(access, row.id);
+		}
 
 		const validations = internalCertificate.validate(access, data);
 		if (validations.certificate === undefined) throw new errs.ValidationError("Certificate file was not provided");

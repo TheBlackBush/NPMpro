@@ -19,6 +19,7 @@ What happens:
 
 - The chosen parts on this instance are replaced by the ones in the backup, with the same ids. Parts you did not choose stay as they are.
 - You stay signed in with your own account, password and two-factor setup. All other restored users are signed out and sign in again with the password and two-factor setup from the backup. Restored users keep their OIDC links, except a user linked to your own OIDC identity.
+- [Allowed Proxy Hosts](Usage-Settings-and-users#allowed-proxy-hosts) stay when you restore users and proxy hosts together. Restoring only users or only proxy hosts empties the lists that could point at other hosts (only users: those of the restored users; only proxy hosts: every list). The result says how many users lost hosts: set their lists again under Users.
 - NPMpro makes an automatic backup first. If the restore fails (for example because nginx rejects a restored custom nginx file), everything is rolled back and the error shows the nginx message.
 - Hosts that nginx rejects on their own are taken offline and listed in the result; fix them on their host page.
 - When restored settings only apply at start-up, the result asks you to restart the container.
@@ -42,6 +43,8 @@ Choose **Merge** in the restore window to add the items of a backup to this inst
 Linked items: the certificate, mTLS CA, access list and DNS credential that a chosen host or certificate uses come along and show which items need them. Untick one to leave it out: the host then uses the matching item on this instance, or loses the link if there is none. Every link that is cleared is listed before you confirm, and so are the imported items that need their passwords, keys or credentials filled in (a backup without secrets).
 
 Imported items belong to the user with the same email on this instance, otherwise to you.
+
+The Allowed Proxy Hosts of an added or replaced user follow the hosts of the same merge. Hosts that are skipped or left out are dropped from the list.
 
 The merge applies exactly the dry run you confirmed. If the instance changed meanwhile (for example someone added a host with one of the backup's domains), it stops, changes nothing and shows the new dry run. As with Replace, an automatic backup is made first and everything is rolled back if nginx rejects the result.
 

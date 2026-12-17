@@ -243,6 +243,11 @@
 								},
 								"description": "Replace only: backup users that were not restored because they are the restoring administrator."
 							},
+							"changedHostLists": {
+								"type": "integer",
+								"minimum": 0,
+								"description": "Replace only: users whose Allowed Proxy Hosts lost at least one host."
+							},
 							"restartNeeded": {
 								"type": "boolean",
 								"description": "Whether restored settings only apply after the container restarts."
@@ -346,7 +351,7 @@
 								}
 							}
 						},
-						"description": "Replace returns references and skippedUsers; merge returns cleared and needsSecrets"
+						"description": "Replace returns references, skippedUsers and changedHostLists; merge returns cleared and needsSecrets"
 					},
 					"examples": {
 						"default": {
@@ -363,6 +368,7 @@
 										"name": "Jane Doe"
 									}
 								],
+								"changedHostLists": 0,
 								"restartNeeded": false,
 								"runtimeFailed": [],
 								"offlineHosts": []

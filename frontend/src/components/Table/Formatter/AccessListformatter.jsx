@@ -1,6 +1,7 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "src/components/ui/tooltip";
 import { intl } from "src/locale";
 import { showAccessListModal, showProxyHostModal } from "src/modals";
+import { isOthersObject } from "src/modules/KeptObjects";
 
 export function AccessListFormatter({ proxyHostId, access, type, locations }) {
 	const hasLocationAcls = locations.some((loc) => loc.accessLists.length > 0);
@@ -21,7 +22,8 @@ export function AccessListFormatter({ proxyHostId, access, type, locations }) {
 			aria-label={triggerLabel}
 			onClick={(e) => {
 				e.preventDefault();
-				if (access.length === 1) {
+				// another owner's list has no window for this user
+				if (access.length === 1 && !isOthersObject(access[0])) {
 					showAccessListModal(access[0].id);
 				} else {
 					showProxyHostModal(proxyHostId);

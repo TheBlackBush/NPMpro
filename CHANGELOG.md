@@ -24,6 +24,9 @@ below as its release notes.
 - **Notifications:** signed webhooks (Standard Webhooks) for every event, with retries, a test, a delivery log and redelivery.
 - **Authentication:** password reset by mail, off by default (Settings, Authentication), with a notice mail after every reset.
 - **Users:** invite users by mail, and notice mails when a password, address or two-factor setting changes.
+- **Users:** Allowed Proxy Hosts: a user who sees only created items can get single proxy hosts of other users, with the rights of the Proxy Hosts permission; lists from nginx-proxy-manager 2.17 work after the move.
+- **Users:** a user who sees only created items sees only the domain names of the hosts of other users that use their certificate; a certificate or access list of another user on a host the user can open stays on it and shows only its basic details.
+- **Users:** a user cannot change or delete an own access list, or replace an own client certificate CA, while it is on a host the user cannot open; an administrator can, and the owner can again once the list or CA is off that host.
 - **DNS:** test a saved DNS credential, see where each host name points, clean up leftover ACME challenge records, and a CAA warning in the certificate windows and list.
 - **DNS:** dynamic DNS: records under Certificates & DNS, Dynamic DNS keep names pointed at the instance's public IP (address records, or aliases such as a wildcard CNAME to one address record) with the saved Cloudflare, DigitalOcean, Hetzner Cloud and Gandi credentials, with Update now, Check now, history, backups and Settings, Dynamic DNS.
 - **Dynamic DNS:** Keep all updated in the suggestions list adds a record for every suggested host name in one step, with a choice of IPv4, IPv6 or both.

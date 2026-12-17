@@ -1,4 +1,6 @@
 import { after, before, describe } from "node:test";
+import { allowedHostTests } from "./support/allowed-hosts.js";
+import { restoreListTests } from "./support/allowed-hosts-restore.js";
 import { startApi } from "./support/api.js";
 import { hostQueryTests } from "./support/host-queries.js";
 import { newInstallTests } from "./support/new-install.js";
@@ -19,4 +21,7 @@ describe("new install and host queries on Postgres", { skip: engine.skip, timeou
 	// first: they look at what the first start stored
 	newInstallTests(ctx);
 	hostQueryTests(ctx);
+	allowedHostTests(ctx);
+	// replaces users: last
+	restoreListTests(ctx);
 });
