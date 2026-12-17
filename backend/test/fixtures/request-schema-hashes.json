@@ -103,7 +103,7 @@
 	"get /settings/landing-pages/preview/access-list/{id}": "0c7e23a51d5a7ae783eb7cc850ba5b0b7f2ff26796807570fbe43eef4ed897ab",
 	"get /settings/crowdsec/preview/{page}": "199a3fe4b2167c290be67989e84eef2fb7ecbf817dd28bcf5e2368501f75c0b0",
 	"put /settings/runtime/certificates": "9e283f05c4d0eaae042ab474ef9a9bcb4537d3b0827163ad4f0adb1812053bdc",
-	"put /settings/runtime/network": "0bb0e38d226368dd7654447e47799234559d9a47deb7f99084d4fad5d42f53ce",
+	"put /settings/runtime/network": "f6d3b7a1ff4d518af2d7e0c7d9cb0cb1ade1d9269b32d3a866a155bda7957013",
 	"put /settings/runtime/nginx": "33d61a380c8e5e290020bb3cd37bf190f9651995e91d5891ac0ea5692503d64f",
 	"put /settings/runtime/forward-auth": "0ba747efd1836cee2b987c89fb1befb6fa321c67fcacfda1be343b030ca4d7d6",
 	"put /settings/runtime/logs": "bc8c1d32d309c09988b7340d6445c77632e9e9b73dd0b230600b3b2ba98bf8e0",

@@ -17,7 +17,7 @@ const GROUP_KEYS = {
 		"defaultCertificateId",
 		"echRotationInterval",
 	],
-	network: ["trustedIps", "trustCloudflare"],
+	network: ["trustedIps", "trustCloudflare", "redirectHttp"],
 	nginx: [
 		"workerProcesses",
 		"workerConnections",

@@ -37,6 +37,7 @@ const BOOT_ENV = {
 	DEFAULT_CERT_ID: "0",
 	ECH_ROTATION_INTERVAL: "1",
 	TRUST_CLOUDFLARE: "false",
+	REDIRECT_HTTP_TO_HTTPS: "false",
 	LOGROTATE: "false",
 	LOGROTATIONS: "3",
 	GOA: "false",
@@ -79,7 +80,14 @@ it("has the seven groups, every rule in one of them, keys unique", () => {
 });
 
 it("validates booleans", () => {
-	for (const key of ["must_staple", "server_tls_verify", "ocsp_stapling", "trust_cloudflare", "gravatar"]) {
+	for (const key of [
+		"must_staple",
+		"server_tls_verify",
+		"ocsp_stapling",
+		"trust_cloudflare",
+		"redirect_http",
+		"gravatar",
+	]) {
 		assert.equal(rule(key).validate(true), null);
 		assert.equal(rule(key).validate(false), null);
 		assert.notEqual(rule(key).validate("true"), null);
@@ -165,7 +173,11 @@ it("uses the defaults without stored values and with the envs.sh boot defaults",
 		default_certificate_id: 0,
 		ech_rotation_interval: 1,
 	});
-	assert.deepEqual(mergeRuntimeConfig("network", {}, BOOT_ENV).values, { trusted_ips: [], trust_cloudflare: false });
+	assert.deepEqual(mergeRuntimeConfig("network", {}, BOOT_ENV).values, {
+		trusted_ips: [],
+		trust_cloudflare: false,
+		redirect_http: false,
+	});
 	assert.deepEqual(mergeRuntimeConfig("logs", {}, BOOT_ENV).values, {
 		write_log_files: false,
 		log_format: "classic",
@@ -879,4 +891,21 @@ it("refuses a long bad worker_shutdown_timeout without backtracking", () => {
 	assert.notEqual(rule("worker_shutdown_timeout").validate(`${"1h".repeat(15)}x`), null);
 	assert.ok(performance.now() - start < 50);
 	assert.equal(rule("worker_shutdown_timeout").validate("90"), null);
+});
+
+it("the redirect of all HTTP follows the variable, which wins and locks it; an unusable value is ignored", () => {
+	const stored = { redirect_http: true };
+	assert.equal(mergeRuntimeConfig("network", stored, BOOT_ENV).values.redirect_http, true);
+	assert.deepEqual(mergeRuntimeConfig("network", stored, BOOT_ENV).locked, []);
+	const off = mergeRuntimeConfig("network", stored, userEnv({ REDIRECT_HTTP_TO_HTTPS: "false" }));
+	assert.equal(off.values.redirect_http, false);
+	assert.deepEqual(off.locked_by, { redirect_http: "REDIRECT_HTTP_TO_HTTPS" });
+	const on = mergeRuntimeConfig("network", {}, userEnv({ REDIRECT_HTTP_TO_HTTPS: "true" }));
+	assert.equal(on.values.redirect_http, true);
+	const bad = mergeRuntimeConfig("network", stored, userEnv({ REDIRECT_HTTP_TO_HTTPS: "yes" }));
+	assert.equal(bad.values.redirect_http, true);
+	assert.deepEqual(bad.locked, []);
+	assert.deepEqual(bad.invalid, [{ key: "redirect_http", source: "env" }]);
+	const network = mergeRuntimeConfig("network", stored, BOOT_ENV);
+	assert.equal(buildEffectiveEnv(BOOT_ENV, { network }).REDIRECT_HTTP_TO_HTTPS, "true");
 });
