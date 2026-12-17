@@ -901,6 +901,20 @@ it("a failing nginx -t puts the redirect file back, on a save and at startup", a
 	);
 });
 
+it("one save of the redirect and the trusted IPs writes both files together, or puts both back", async () => {
+	const next = netValues({ redirect_http: true, trusted_ips: ["10.0.0.1"] });
+	const n = await networkSetup();
+	await n.applyGroup("network", next, netValues());
+	assert.equal(await readFile(n.paths.httpsRedirectConf, "utf8"), renderHttpsRedirect(true));
+	assert.ok((await readFile(n.paths.ipRangesConf, "utf8")).includes("10.0.0.1"));
+	assert.deepEqual(n.nginx.calls, ["test", "reload"]);
+
+	const refused = await networkSetup({ nginx: nginxFake({ testError: "nginx: [emerg] refused" }) });
+	await assert.rejects(refused.applyGroup("network", next, netValues()), { name: "ValidationError" });
+	assert.equal(await readFile(refused.paths.httpsRedirectConf, "utf8"), renderHttpsRedirect(false));
+	assert.equal(await readFile(refused.paths.ipRangesConf, "utf8"), "old ranges\n");
+});
+
 it("startup without internet writes the stored redirect", async () => {
 	const stored = { network: { trust_cloudflare: true, redirect_http: true } };
 	const n = await networkSetup({ stored, fetchError: "offline" });
