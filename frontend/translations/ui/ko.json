@@ -1614,7 +1614,7 @@
 	"password": "비밀번호",
 	"password.toggle-visibility": "비밀번호 표시 또는 숨기기",
 	"permissions.allowed-proxy-hosts": "허용된 프록시 호스트",
-	"permissions.allowed-proxy-hosts.hint": "이 사용자도 사용할 수 있는 다른 사용자의 프록시 호스트입니다. 자신의 호스트는 항상 표시됩니다. 프록시 호스트 권한이 모두에 적용됩니다.",
+	"permissions.allowed-proxy-hosts.hint": "이 사용자도 사용할 수 있는 다른 사용자의 프록시 호스트입니다. 자신의 호스트는 항상 표시됩니다. 프록시 호스트 권한이 모든 호스트에 적용됩니다.",
 	"permissions.allowed-proxy-hosts.more": "{count, plural, other {호스트 #개가 더 표시되지 않았습니다}}. 이름의 일부를 입력해 찾으세요.",
 	"permissions.allowed-proxy-hosts.placeholder": "도메인 이름으로 검색",
 	"permissions.hidden": "숨김",

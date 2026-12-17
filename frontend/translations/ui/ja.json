@@ -1614,7 +1614,7 @@
 	"password": "パスワード",
 	"password.toggle-visibility": "パスワードの表示/非表示",
 	"permissions.allowed-proxy-hosts": "許可されたプロキシホスト",
-	"permissions.allowed-proxy-hosts.hint": "このユーザーも使用できる、他のユーザーのプロキシホストです。自分のホストは常に表示されます。プロキシホストの権限がすべてに適用されます。",
+	"permissions.allowed-proxy-hosts.hint": "このユーザーも使用できる、他のユーザーのプロキシホストです。自分のホストは常に表示されます。プロキシホストの権限がこれらすべてのホストに適用されます。",
 	"permissions.allowed-proxy-hosts.more": "{count, plural, other {さらに # 件のホストは表示されていません}}。名前の一部を入力すると見つかります。",
 	"permissions.allowed-proxy-hosts.placeholder": "ドメイン名で検索",
 	"permissions.hidden": "非公開",
