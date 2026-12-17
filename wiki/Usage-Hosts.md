@@ -47,4 +47,6 @@ When you save an access list:
 - a rule for `all` can only be the last rule, because nginx stops at the first matching rule and an earlier `allow all` would open the whole list ("An "all" Access Rule can only be the last rule")
 - rule rows without an address are left out
 
+A user who sees only created items cannot save or delete an own access list while it is on a proxy host they cannot open (an administrator put it there): ask an administrator to change it or to take it off the host. See [Allowed Proxy Hosts](Usage-Settings-and-users#allowed-proxy-hosts).
+
 With CrowdSec enabled, banned IPs get the ban page before the access list asks for a password, see [CrowdSec](CrowdSec-Protection#access-lists-and-forward-authentication).
