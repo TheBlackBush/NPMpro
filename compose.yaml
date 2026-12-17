@@ -46,7 +46,7 @@ services:
 #      - "NPM_LISTEN_LOCALHOST=true" # web UI only on localhost (IPv4 and IPv6), overrides NPM_IPV4_BINDING/NPM_IPV6_BINDING, default false
 #      - "HTTP_PORT=8080" # tcp port for http, changing it may break the certbot http challenge, default 80
 #      - "HTTPS_PORT=8443" # tcp and udp port for https, changing it may break the certbot http challenge, default 443
-#      - "DISABLE_HTTP=true" # nginx does not listen on the http port, default false
+#      - "DISABLE_HTTP=true" # nginx does not listen on the http port (REDIRECT_HTTP_TO_HTTPS then has no effect), default false
 #      - "DISABLE_IPV6=true" # no IPv6 listeners and no IPv6 resolver in nginx, overrides IPV6_BINDING/NPM_IPV6_BINDING, default false
 
       # Network and TLS at startup

@@ -170,7 +170,7 @@ below as its release notes.
 ### Removed
 
 - The optional caddy container that redirected port 80 to HTTPS (the `caddy` folder and its commented service in
-  `compose.yaml`).
+  `compose.yaml`); Redirect all HTTP to HTTPS replaces it.
 - **DNS:** the providers CloudXNS and Google Domains (both services are closed) and the plugin for DreamHost's old API, which DreamHost shut down. The failed renewal of a certificate that uses one says what to do.
 
 ### Fixed
