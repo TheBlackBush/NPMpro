@@ -2,8 +2,8 @@
 // running NPMpro, and fails unless nginx accepted each of them. A host with a broken directive must come back offline,
 // which proves the check can see a failure.
 // It also checks the request headers an upstream gets (an echo server started here, on 127.0.0.1: the container runs
-// with the host's network), what a CrowdSec AppSec stand-in gets, and that the ACME HTTP-01 challenge is not
-// redirected on Force HTTPS hosts.
+// with the host's network), what a CrowdSec AppSec stand-in gets, that the ACME HTTP-01 challenge is not redirected on
+// Force HTTPS hosts, and the redirect of all HTTP to HTTPS (Settings, Network), on and off again.
 // Usage: CHECK_PASSWORD=... node .github/scripts/config-check.js <base URL>
 // The instance must already be set up (the CSP check does that). Needs openssl.
 import { execFileSync } from "node:child_process";
@@ -1141,6 +1141,90 @@ for (const [host, path, headers, want] of [
 	if (got !== want) failures.push(`GET http://${host}${path} from ${headers["x-forwarded-for"]}: ${got}, not ${want}`);
 }
 console.log("checked: country rules before the Force HTTPS redirect");
+
+// Settings, Network, Redirect all HTTP to HTTPS: while it is on, a host with a certificate and without Force HTTPS
+// redirects plain http to its https address with path and query; a host without a certificate, the HTTP-01 challenge,
+// a trusted proxy that already has https and the silent default site (444) do not. Off before and after: every host
+// answers itself. The hosts are not saved again by the setting.
+const REDIRECT_HOSTS = {
+	proxy: ["proxy-hosts", { forward_scheme: "http", forward_host: "127.0.0.1" }, "200"],
+	redirection: [
+		"redirection-hosts",
+		{ forward_scheme: "https", forward_domain_name: "target.example.org", forward_http_code: 308 },
+		"308",
+	],
+	dead: ["dead-hosts", {}, "404"],
+	plain: ["proxy-hosts", { forward_scheme: "http", forward_host: "127.0.0.1", certificate_id: 0 }, "200"],
+};
+const redirectName = (name) => `redirect-all-${name}.check.example.com`;
+const QUERY_PATH = "/some/page?a=1&b=%20x";
+const FROM_HTTPS = { "x-forwarded-proto": "https" };
+const networkPath = "/settings/runtime/network";
+const savedNetwork = await must("GET", networkPath);
+const savedSite = await must("GET", "/settings/default-site");
+const redirectHosts = [];
+// the reload is live when the probe answers as wanted (10 s); the checks after it then run once
+async function redirectLive(want) {
+	let got = "";
+	for (let attempt = 0; attempt < 20 && got !== want; attempt += 1) {
+		if (attempt > 0) await sleep(500);
+		got = await answerOf(redirectName("proxy"), "/", {});
+	}
+}
+async function expectAnswers(label, rows) {
+	for (const [host, path, headers, want] of rows) {
+		const got = await answerOf(host, path, headers);
+		if (got !== want) failures.push(`${label}: GET http://${host}${path} ${JSON.stringify(headers)}: ${got}, not ${want}`);
+	}
+}
+const asBefore = Object.entries(REDIRECT_HOSTS).map(([name, [, , own]]) => [redirectName(name), QUERY_PATH, {}, own]);
+const backend = createServer((_, res) => res.end("redirect check"));
+await new Promise((resolve) => backend.listen(0, "127.0.0.1", resolve));
+try {
+	for (const [name, [type, fields]] of Object.entries(REDIRECT_HOSTS)) {
+		const host = await must("POST", `/nginx/${type}`, {
+			domain_names: [redirectName(name)],
+			certificate_id: certificateId,
+			ssl_forced: false,
+			...fields,
+			...(fields.forward_host ? { forward_port: backend.address().port } : {}),
+		});
+		redirectHosts.push([type, host.id]);
+	}
+	const rows = async () => JSON.stringify(await Promise.all(redirectHosts.map(([type, id]) => stateOf(type, id))));
+	const rowsBefore = await rows();
+	await must("PUT", "/settings/default-site", { value: "444", meta: {} });
+	await must("PUT", networkPath, { trusted_ips: ["127.0.0.1"], redirect_http: false });
+	await redirectLive("200");
+	await expectAnswers("redirect all off", asBefore);
+
+	await must("PUT", networkPath, { redirect_http: true });
+	await redirectLive(`301 https://${redirectName("proxy")}/`);
+	const challenge = "/.well-known/acme-challenge/config-check-missing";
+	await expectAnswers("redirect all on", [
+		...["proxy", "redirection", "dead"].flatMap((name) => [
+			[redirectName(name), QUERY_PATH, {}, `301 https://${redirectName(name)}${QUERY_PATH}`],
+			[redirectName(name), challenge, {}, "404"],
+		]),
+		[redirectName("plain"), QUERY_PATH, {}, "200"],
+		[redirectName("proxy"), QUERY_PATH, FROM_HTTPS, "200"],
+		["redirect.check.example.com", "/", {}, "301 https://redirect.check.example.com/"],
+		["unknown.example.org", "/", {}, "closed"],
+	]);
+	if ((await rows()) !== rowsBefore) failures.push("redirect all: the setting changed a host row");
+
+	await must("PUT", networkPath, { redirect_http: false });
+	await redirectLive("200");
+	await expectAnswers("redirect all off again", asBefore);
+	console.log("checked: the redirect of all HTTP to HTTPS, on and off");
+} finally {
+	const { trusted_ips, redirect_http } = savedNetwork;
+	await must("PUT", networkPath, { trusted_ips, redirect_http });
+	await must("PUT", "/settings/default-site", { value: savedSite.value, meta: savedSite.meta ?? {} });
+	for (const [type, id] of redirectHosts) await must("DELETE", `/nginx/${type}/${id}`);
+	backend.closeAllConnections();
+	backend.close();
+}
 
 const broken = await must("POST", "/nginx/proxy-hosts", {
 	domain_names: ["broken.check.example.com"],
