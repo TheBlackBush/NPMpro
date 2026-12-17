@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { createIntl } from "react-intl";
 import en from "../../translations/ui/en.json" with { type: "json" };
-import { mtlsBypassPossible, tlsDisabledReasons } from "./TlsOptions.js";
+import { forceHttpsNote, mtlsBypassPossible, tlsDisabledReasons } from "./TlsOptions.js";
 
 const intl = createIntl({ locale: "en", messages: en });
 // the text T shows for a reason (T translates tData's values)
@@ -172,4 +172,13 @@ it("a Same as host location counts as forward authentication only when the host 
 	const base = { npmproMtlsVerifyClientOptional: true, locations: [{ path: "/g", npmproAuthRequest: "global" }] };
 	assert.equal(mtlsBypassPossible({ ...base, npmproAuthRequest: "none" }), false);
 	assert.equal(mtlsBypassPossible({ ...base, npmproAuthRequest: "authelia" }), true);
+});
+
+it("says beside Force HTTPS that all HTTP is redirected, only where that is so and the switch is off", () => {
+	const note = (overrides, redirectsAll = true) => forceHttpsNote(form(overrides), redirectsAll);
+	assert.equal(text(note({ certificateId: 3 })), "All HTTP visits are redirected to HTTPS (Settings, Network).");
+	assert.deepEqual(note({ certificateId: "new" }), { id: "tls.redirect-all" });
+	assert.equal(note({ certificateId: 3, sslForced: true }), null);
+	assert.equal(note({ certificateId: 0 }), null);
+	assert.equal(note({ certificateId: 3 }, false), null);
 });

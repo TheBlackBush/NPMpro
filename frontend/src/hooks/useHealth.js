@@ -42,4 +42,7 @@ const useHealthState = () => {
 // the days before expiry a certificate shows as expiring soon (the runtime setting), 14 while the health is unknown
 const useWarningDays = () => useHealth().data?.certWarningDays ?? EXPIRY_WARNING_DAYS;
 
-export { useHealth, useHealthState, useWarningDays };
+// Settings, Network, Redirect all HTTP to HTTPS is on and in effect; every signed-in user can read it here
+const useRedirectsAllHttp = () => useHealth().data?.redirectHttp === true;
+
+export { useHealth, useHealthState, useRedirectsAllHttp, useWarningDays };

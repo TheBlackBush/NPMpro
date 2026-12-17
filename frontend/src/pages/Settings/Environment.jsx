@@ -97,6 +97,7 @@ const LABELS = {
 	"ddns/resolver": "settings.dynamic-dns.resolver",
 	"network/trusted_ips": "settings.network.trusted-ips",
 	"network/trust_cloudflare": "settings.network.trust-cloudflare",
+	"network/redirect_http": "settings.network.redirect-http",
 	"nginx/worker_processes": "settings.nginx.workers",
 	"nginx/worker_connections": "settings.nginx.connections",
 	"nginx/worker_shutdown_timeout": "settings.nginx.shutdown-timeout",
