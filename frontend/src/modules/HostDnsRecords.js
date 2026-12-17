@@ -60,6 +60,9 @@ const REACH_IDS = {
 const lower = (name) => String(name ?? "").toLowerCase();
 export const sameName = (a, b) => lower(a) === lower(b);
 
+/** Whether another user manages the record: the server changes it only when its name leaves the host */
+export const ofOtherOwner = (record) => record?.reason === "host-dns.other-owner";
+
 /**
  * The TTL a new record gets: the TTL an existing record keeps, else 300 raised to the provider's lowest TTL
  *
@@ -174,7 +177,7 @@ function reasonLine(reason, message, coveredBy) {
 function lineOf(record) {
 	const state = record.state;
 	// another owner's row keeps its real state, but is shown as "Managed by another user", without values
-	if (record.reason === "host-dns.other-owner") {
+	if (ofOtherOwner(record)) {
 		return { id: "host-dns.other-owner", values: {}, tone: TONES.unavailable, detail: null };
 	}
 	if (state === "ok") {
@@ -205,17 +208,19 @@ function lineOf(record) {
  * @param   {{ canTick: boolean, readOnly: boolean, ipv6?: boolean, ipv6Address?: string|null,
  *            hostDisabled?: boolean, mode?: string }} rights  mode: the entry's request mode; canTick: Certificates
  *          manage; readOnly: a View window; ipv6: the AAAA box is ticked; ipv6Address: the server's public IPv6 (the answer's own)
- * @returns {{ line: Object|null, tickable: boolean, managed: boolean, blocked: Object|null, actions: string[],
- *            showProxied: boolean, showIpv6: boolean, existing: Object|null, willCreate: Object|null,
- *            willReplace: Object|null }}
- *          line: { id, values, tone, detail } of the server's state; actions: adopt, leave, remove;
+ * @returns {{ line: Object|null, tickable: boolean, locked: boolean, managed: boolean, blocked: Object|null,
+ *            actions: string[], showProxied: boolean, showIpv6: boolean, existing: Object|null,
+ *            willCreate: Object|null, willReplace: Object|null }}
+ *          line: { id, values, tone, detail } of the server's state; actions: adopt, leave, remove; locked: another
+ *          user manages the record, so the box shows its state and cannot be changed;
  *          blocked: the line of why a free name cannot be ticked; existing: the line of a record already at the name
  */
 export function nameRow(plan, record, rights) {
 	const has = record && record.state !== "off" ? record : null;
 	const line = has ? lineOf(has) : null;
 	const actions = [];
-	if (has && !rights.readOnly && has.reason !== "host-dns.other-owner") {
+	const locked = ofOtherOwner(has);
+	if (has && !rights.readOnly && !locked) {
 		if (has.state === "exists") {
 			if (has.adoptAllowed === true && rights.canTick) actions.push("adopt");
 			actions.push("leave");
@@ -230,7 +235,7 @@ export function nameRow(plan, record, rights) {
 			blocked = reasonLine(plan.reason, plan.message, plan.coveredBy);
 		}
 	}
-	const free = !managed && Boolean(plan) && blocked === null;
+	const free = !managed && !locked && Boolean(plan) && blocked === null;
 	const adopting = free && rights.mode === MODES.adopt && plan.onTick === "exists" && plan.adoptAllowed === true;
 	const found = free ? foundText(plan.existing) : null;
 	const ipv6Address = rights.ipv6Address ?? plan?.ipv6Address ?? null;
@@ -257,7 +262,8 @@ export function nameRow(plan, record, rights) {
 		: null;
 	return {
 		line,
-		tickable: managed || (free && !rights.readOnly),
+		tickable: !locked && (managed || (free && !rights.readOnly)),
+		locked,
 		managed,
 		blocked,
 		actions,
@@ -296,7 +302,8 @@ export const deletesOnSave = (records) =>
 
 /**
  * The names a save asked a record for that its answer refused or failed, each with its reason: { name, id, detail }
- * (id a translation of the reason, else detail the server's text)
+ * (id a translation of the reason, else detail the server's text). A row another user manages is not named: its tick is
+ * only sent along.
  *
  * @param   {Array<{ name: string }>|undefined} wanted  the request's npmproDnsRecords
  * @param   {Array<Object>|undefined} states  the answer's npmproDnsRecords (camelCase)
@@ -306,12 +313,33 @@ export function refusedTicks(wanted, states) {
 	const asked = new Set((wanted ?? []).map((entry) => lower(entry.name)));
 	return (states ?? [])
 		.filter((state) => asked.has(lower(state.name)) && ["unavailable", "failed"].includes(state.state))
+		.filter((state) => !ofOtherOwner(state))
 		.map((state) => {
 			const id = REASON_IDS[state.reason];
 			if (id) return { name: state.name, id, detail: null };
 			if (state.message) return { name: state.name, id: null, detail: state.message };
 			return { name: state.name, id: STATE_IDS[state.state], detail: null };
 		});
+}
+
+/**
+ * The ticks with those of the records another user manages put back: their boxes cannot be changed, so a name that was
+ * taken off the host and added again must not lose its tick (wantedFromForm leaves out names the host does not have)
+ *
+ * @param   {Array<{ name: string }>} ticks
+ * @param   {Array<Object>|undefined} records  the states of the host (camelCase)
+ * @returns {Array<{ name: string }>}  the same array when nothing is missing
+ */
+export function withOthersTicks(ticks, records) {
+	const missing = (records ?? []).filter(
+		(record) =>
+			ofOtherOwner(record) &&
+			MANAGED_STATES.includes(record.state) &&
+			!ticks.some((entry) => sameName(entry.name, record.name)),
+	);
+	return missing.length === 0
+		? ticks
+		: [...ticks, ...missing.map((record) => ({ name: record.name, ipv6: record.ipv6 === true }))];
 }
 
 /** The ticks with a name added (once) */
