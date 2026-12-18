@@ -407,40 +407,71 @@ const rlimitCases = [
 	["4096", 1024, "unlimited", "worker_rlimit_nofile 8192;"],
 	["512", 800, 800, null],
 ];
-it("worker_rlimit_nofile is twice the connections, capped at the hard limit, only above the soft limit", () => {
-	for (const [connections, soft, hard, line] of rlimitCases) {
+const numeric = (value) => (value === "unlimited" ? Number.POSITIVE_INFINITY : value);
+for (const [connections, soft, hard, line] of rlimitCases) {
+	it(`worker_rlimit_nofile for ${connections} connections, soft ${soft}, hard ${hard}: ${line ?? "no line"}`, () => {
 		const main = shellFiles({ ...ENVS, NGINX_WORKER_CONNECTIONS: connections }, null, { soft, hard }).main;
 		const found = main.split("\n").filter((text) => text.startsWith("worker_rlimit_nofile"));
-		assert.deepEqual(found, line === null ? [] : [line], `${connections} ${soft} ${hard}`);
-		const numeric = (value) => (value === "unlimited" ? Number.POSITIVE_INFINITY : value);
+		assert.deepEqual(found, line === null ? [] : [line]);
 		const rendered = renderNginxCore(
 			{ ...DEFAULTS, worker_connections: Number(connections) },
 			{ cpusAllowed: null, openFiles: { soft, hard: numeric(hard) } },
 		).main;
-		assert.equal(rendered, main, `renderer ${connections} ${soft} ${hard}`);
-	}
+		assert.equal(rendered, main);
+	});
+}
+
+it("the shell twin reads a connections value with a leading zero as decimal", () => {
+	const main = shellFiles({ ...ENVS, NGINX_WORKER_CONNECTIONS: "0900" }, null, { soft: 512, hard: 4096 }).main;
+	assert.ok(main.includes("\nworker_rlimit_nofile 1800;\n"));
 });
 
-it("readOpenFiles reads the limits file and answers null when it cannot", () => {
-	assert.deepEqual(readOpenFiles({ readText: () => limitsText(1024, 524288) }), { soft: 1024, hard: 524288 });
+it("readOpenFiles reads PID 1's limits, not the backend's own (Node raises its soft limit)", () => {
+	const asked = [];
+	const readText = (file) => {
+		asked.push(file);
+		return limitsText(1024, 524288);
+	};
+	assert.deepEqual(readOpenFiles({ readText }), { soft: 1024, hard: 524288 });
+	assert.deepEqual(asked, ["/proc/1/limits"]);
+});
+
+it("readOpenFiles reads unlimited as Infinity", () => {
 	assert.deepEqual(readOpenFiles({ readText: () => limitsText("unlimited", "unlimited") }), {
 		soft: Number.POSITIVE_INFINITY,
 		hard: Number.POSITIVE_INFINITY,
 	});
-	assert.equal(readOpenFiles({ readText: () => null }), null);
-	assert.equal(readOpenFiles({ readText: () => "Max open files x y files\n" }), null);
-	assert.equal(renderNginxCore(DEFAULTS, { cpusAllowed: null, openFiles: null }).main.includes("rlimit"), false);
 });
 
-it("the shell twin writes no worker_rlimit_nofile when the limits file cannot be read", () => {
-	const dir = mkdtempSync(path.join(tmpdir(), "nginx-core-"));
-	execFileSync("sh", [SCRIPT, dir], {
-		env: {
-			PATH: process.env.PATH,
-			NPMPRO_PROC_LIMITS: path.join(dir, "missing"),
-			...ENVS,
-			NGINX_WORKER_CONNECTIONS: "4096",
-		},
-	});
-	assert.equal(readFileSync(path.join(dir, "core-main.conf"), "utf8").includes("rlimit"), false);
+it("readOpenFiles falls back to the hard limit of the backend itself, with soft 0, then to none", () => {
+	const own = (file) => (file === "/proc/self/limits" ? limitsText(524288, 524288) : null);
+	assert.deepEqual(readOpenFiles({ readText: own }), { soft: 0, hard: 524288 });
+	assert.deepEqual(
+		readOpenFiles({ readText: (file) => (file === "/proc/1/limits" ? "Max open files x y files\n" : own(file)) }),
+		{ soft: 0, hard: 524288 },
+	);
+	assert.equal(readOpenFiles({ readText: () => null }), null);
+});
+
+it("the fallback limits write min(2 x connections, hard) and no limits write nothing", () => {
+	const render = (openFiles) =>
+		renderNginxCore({ ...DEFAULTS, worker_connections: 4096 }, { cpusAllowed: null, openFiles });
+	assert.ok(render({ soft: 0, hard: 524288 }).main.includes("\nworker_rlimit_nofile 8192;\n"));
+	assert.ok(render({ soft: 0, hard: 5000 }).main.includes("\nworker_rlimit_nofile 5000;\n"));
+	assert.equal(render(null).main.includes("rlimit"), false);
+});
+
+it("the shell twin writes no worker_rlimit_nofile for a limits file it cannot read", () => {
+	for (const text of [null, "Max open files abc def files\n", "Max open files 1024 12x files\n"]) {
+		const dir = mkdtempSync(path.join(tmpdir(), "nginx-core-"));
+		const limits = path.join(dir, "limits");
+		if (text !== null) writeFileSync(limits, text);
+		const result = spawnSync("sh", [SCRIPT, dir], {
+			env: { PATH: process.env.PATH, NPMPRO_PROC_LIMITS: limits, ...ENVS, NGINX_WORKER_CONNECTIONS: "4096" },
+			encoding: "utf8",
+		});
+		assert.equal(result.status, 0, result.stderr);
+		assert.equal(result.stderr, "", String(text));
+		assert.equal(readFileSync(path.join(dir, "core-main.conf"), "utf8").includes("rlimit"), false, String(text));
+	}
 });

@@ -133,7 +133,13 @@ rlimit_line() {
     [ -n "$limits" ] || return 0
     soft="${limits% *}"
     hard="${limits#* }"
-    wanted=$((NGINX_WORKER_CONNECTIONS * 2))
+    # each is a number or unlimited
+    for limit in "$soft" "$hard"; do
+        case "$limit" in unlimited) ;; *[!0-9]* | "") return 0 ;; esac
+    done
+    # envs.sh allows a leading zero, which $(( )) would read as octal
+    connections="$(echo "$NGINX_WORKER_CONNECTIONS" | sed "s/^0*\(.\)/\1/")"
+    wanted=$((connections * 2))
     if [ "$hard" != "unlimited" ] && [ "$hard" -lt "$wanted" ]; then wanted="$hard"; fi
     if [ "$soft" = "unlimited" ] || [ "$wanted" -le "$soft" ]; then return 0; fi
     echo "worker_rlimit_nofile $wanted;"
