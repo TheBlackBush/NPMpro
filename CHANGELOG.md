@@ -175,8 +175,8 @@ below as its release notes.
 
 ### Fixed
 
-- **Access lists:** a list user without a password (after a restore or merge without secrets) no longer leaves the host open: the host refuses everyone until a password is set, and the restore and merge results name such lists.
-- **Access lists:** a user with a password wins over a locked one of the same name; passwords stored in clear text by older versions are hashed.
+- **Access lists:** a list user without a password (after a restore or merge without secrets) no longer leaves the host open: that user cannot sign in until a password is set, and the restore and merge results name such lists.
+- **Access lists:** passwords stored in clear text (data moved from nginx-proxy-manager) are hashed at the first start after the update, which also writes every access list file again, so those users can sign in.
 - **Users:** saving permissions that hide every section no longer locks user management for everyone.
 - **Hosts:** the hosts report counts only the host types the user may view.
 - **Start:** a container whose HTTP or HTTPS port was busy during the first nginx reload starts on its own once the port is free, and the log says that the port is in use (with the process, when it runs in the container).
