@@ -189,6 +189,10 @@ const certificatesInUse = async () => {
 };
 
 // the files nginx reads from a renewal: the chains in use and every OCSP response
+// the states nginx last loaded: undefined before the first run (the start reload loaded what is on disk), null when
+// unknown (the next run reloads), else a Map; a failed reload leaves it as it was so the next run tries again
+let loadedStates;
+
 const renewalFileStates = async () => {
 	try {
 		return await fileStates([
@@ -251,7 +255,7 @@ const internalCertificate = {
 
 		try {
 			const before = await snapshotBeforeRenewal();
-			const filesBefore = await renewalFileStates();
+			if (loadedStates === undefined) loadedStates = await renewalFileStates();
 			const renewal = await renewDue(before.rows);
 
 			try {
@@ -261,8 +265,10 @@ const internalCertificate = {
 				if (env.ACME_OCSP_STAPLING === "true") await internalNginx.fetchOcsp("acme");
 				if (env.CUSTOM_OCSP_STAPLING === "true") await internalNginx.fetchOcsp("custom");
 				const filesAfter = await renewalFileStates();
-				if (!filesBefore || !filesAfter || changedPaths(filesBefore, filesAfter).length > 0)
+				if (!loadedStates || !filesAfter || changedPaths(loadedStates, filesAfter).length > 0) {
 					await internalNginx.reload();
+					loadedStates = filesAfter;
+				}
 			} catch (err) {
 				logger.error(err);
 			}

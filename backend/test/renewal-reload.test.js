@@ -1,24 +1,48 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { it } from "node:test";
 import { changedPaths, fileStates, fullchainFiles, responseFiles } from "../lib/renewal-reload.js";
 
-const missing = () => Promise.reject(Object.assign(new Error("missing"), { code: "ENOENT" }));
-const fakeFs = (files, dirs = {}) => ({
-	stat: (file) => (file in files ? Promise.resolve({ mtimeMs: files[file][0], size: files[file][1] }) : missing()),
-	readdir: (dir) => (dir in dirs ? Promise.resolve(dirs[dir]) : missing()),
+const failure = (code) => Promise.reject(Object.assign(new Error(code), { code }));
+const fakeFs = (files, dirs = {}, broken = {}) => ({
+	readFile: (file) => {
+		if (file in broken) return failure(broken[file]);
+		return file in files ? Promise.resolve(Buffer.from(files[file])) : failure("ENOENT");
+	},
+	readdir: (dir) => {
+		if (dir in broken) return failure(broken[dir]);
+		return dir in dirs ? Promise.resolve(dirs[dir]) : failure("ENOENT");
+	},
 });
 const CHAIN_4 = /\/data\/tls\/certbot\/live\/npm-4\/fullchain\.pem$/u;
 const CHAIN_7 = /npm-7\/fullchain\.pem$/u;
+const sha = (text) => createHash("sha256").update(text).digest("hex");
 
-it("fileStates holds mtime and size of each file and leaves missing ones out", async () => {
-	const fs = fakeFs({ "/a": [10.5, 3], "/b": [20, 0] });
+it("fileStates holds the sha256 of each file and leaves missing ones out", async () => {
+	const fs = fakeFs({ "/a": "one", "/b": "" });
 	const states = await fileStates(["/a", "/b", "/gone"], { fs });
 	assert.deepEqual(
 		[...states],
 		[
-			["/a", "10.5:3"],
-			["/b", "20:0"],
+			["/a", sha("one")],
+			["/b", sha("")],
 		],
+	);
+});
+
+it("fileStates gives the same state for the same bytes and another for other bytes", async () => {
+	const first = await fileStates(["/a"], { fs: fakeFs({ "/a": "same" }) });
+	assert.deepEqual(changedPaths(first, await fileStates(["/a"], { fs: fakeFs({ "/a": "same" }) })), []);
+	assert.deepEqual(changedPaths(first, await fileStates(["/a"], { fs: fakeFs({ "/a": "other" }) })), ["/a"]);
+});
+
+it("fileStates and responseFiles throw an error that is not a missing file", async () => {
+	await assert.rejects(fileStates(["/a"], { fs: fakeFs({}, {}, { "/a": "EACCES" }) }), { code: "EACCES" });
+	await assert.rejects(
+		responseFiles(["acme"], { fs: fakeFs({}, {}, { "/live": "EACCES" }), dirs: { acme: "/live" } }),
+		{
+			code: "EACCES",
+		},
 	);
 });
 

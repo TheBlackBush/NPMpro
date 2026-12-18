@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, it, mock } from "node:test";
 import { startApi } from "./support/api.js";
@@ -156,6 +156,67 @@ it("an OCSP response file that changed reloads once, one that did not reloads no
 	assert.equal(await reloadsOfRun(), 1);
 	await fetcherWrites([]);
 	assert.equal(await reloadsOfRun(), 0);
+});
+
+it("a reload that failed is tried again at the next run, once", async () => {
+	const id = await letsencrypt();
+	await proxyHost(id);
+	await renewalWrites([chain(id)]);
+	api.outside.control.failNext = "nginx is down";
+	assert.equal(await reloadsOfRun(), 1);
+	await renewalWrites([]);
+	assert.equal(await reloadsOfRun(), 1);
+	assert.equal(await reloadsOfRun(), 0);
+});
+
+it("an OCSP response rewritten with the same bytes reloads nothing", async () => {
+	const id = await letsencrypt();
+	const der = path.join(api.root, `data/tls/certbot/live/npm-${id}.der`);
+	await renewalWrites([]);
+	const rewrite = (text) =>
+		writeFile(path.join(api.root, "bin/certbot-ocsp-fetcher.sh"), `#!/bin/sh\nprintf '${text}' > "${der}"\n`, {
+			mode: 0o755,
+		});
+	await rewrite("first");
+	mock.timers.tick(11 * 60 * 1000);
+	assert.equal(await reloadsOfRun(), 1);
+	await rewrite("first");
+	mock.timers.tick(11 * 60 * 1000);
+	assert.equal(await reloadsOfRun(), 0);
+	await rewrite("second");
+	mock.timers.tick(11 * 60 * 1000);
+	assert.equal(await reloadsOfRun(), 1);
+});
+
+it("a file that cannot be read reloads at every run until it can", { skip: process.getuid?.() === 0 }, async () => {
+	const id = await letsencrypt();
+	await proxyHost(id);
+	await renewalWrites([]);
+	await fetcherWrites([]);
+	assert.equal(await reloadsOfRun(), 1);
+	assert.equal(await reloadsOfRun(), 0);
+	await chmod(chain(id), 0o000);
+	try {
+		assert.equal(await reloadsOfRun(), 1);
+		assert.equal(await reloadsOfRun(), 1);
+	} finally {
+		await chmod(chain(id), 0o644);
+	}
+	assert.equal(await reloadsOfRun(), 1);
+	assert.equal(await reloadsOfRun(), 0);
+});
+
+it("a failed OCSP fetch does not stop the run and the files are still compared", async () => {
+	const id = await letsencrypt();
+	await proxyHost(id);
+	await writeFile(path.join(api.root, "bin/certbot-ocsp-fetcher.sh"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+	mock.timers.tick(11 * 60 * 1000);
+	await renewalWrites([chain(id)]);
+	assert.equal(await reloadsOfRun(), 1);
+	mock.timers.tick(11 * 60 * 1000);
+	await renewalWrites([]);
+	assert.equal(await reloadsOfRun(), 0);
+	assert.equal(internalCertificate.intervalProcessing, false);
 });
 
 it("the first run of the timer adds no reload to the one of the start", async () => {

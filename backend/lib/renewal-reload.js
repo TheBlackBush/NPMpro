@@ -1,10 +1,12 @@
+import { createHash } from "node:crypto";
 import nodeFs from "node:fs/promises";
 import path from "node:path";
 import { liveCertPath } from "./certificate-files.js";
 import { OCSP_DIRS } from "./ocsp-fetch.js";
 
 /**
- * The state of each file as "<mtimeMs>:<size>"; a file that cannot be read is left out
+ * The sha256 of each file's bytes: a rewrite with the same bytes is no change. A file that does not exist is left
+ * out; any other read error is thrown, so an unreadable file is never taken for a missing one.
  *
  * @param   {string[]}  paths
  * @param   {Object}    [options]
@@ -15,9 +17,15 @@ const fileStates = async (paths, { fs = nodeFs } = {}) => {
 	const states = new Map();
 	for (const file of paths) {
 		try {
-			const stat = await fs.stat(file);
-			states.set(file, `${stat.mtimeMs}:${stat.size}`);
-		} catch {}
+			states.set(
+				file,
+				createHash("sha256")
+					.update(await fs.readFile(file))
+					.digest("hex"),
+			);
+		} catch (err) {
+			if (err.code !== "ENOENT") throw err;
+		}
 	}
 	return states;
 };
@@ -46,7 +54,9 @@ const responseFiles = async (kinds, { fs = nodeFs, dirs = OCSP_DIRS } = {}) => {
 			for (const name of await fs.readdir(dirs[kind])) {
 				if (name.endsWith(".der")) files.push(path.join(dirs[kind], name));
 			}
-		} catch {}
+		} catch (err) {
+			if (err.code !== "ENOENT") throw err;
+		}
 	}
 	return files;
 };
