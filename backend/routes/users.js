@@ -8,6 +8,7 @@ import internalUser from "../internal/user.js";
 import Access from "../lib/access.js";
 import { proxyHostIdsOf } from "../lib/allowed-proxy-hosts.js";
 import { bearerOf } from "../lib/api-token.js";
+import { isLocalNetworkAddress } from "../lib/blocked-address.js";
 import errs from "../lib/error.js";
 import { createAuthLimiter } from "../lib/express/auth-limiter.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
@@ -150,6 +151,13 @@ router
 		try {
 			if (await isSetup()) {
 				throw new errs.PermissionError();
+			}
+			// a server on the internet must not give its first administrator to whoever reaches it first
+			if (!isLocalNetworkAddress(req.ip)) {
+				throw new errs.PermissionError(
+					"Create the first administrator from your local network, or set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD.",
+					"error.setup-local-only",
+				);
 			}
 			logger.info("Creating a new user in setup mode");
 

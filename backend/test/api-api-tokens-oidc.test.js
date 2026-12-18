@@ -19,7 +19,7 @@ before(async () => {
 after(() => api?.stop());
 
 it("a token works with password login off, and the password is still refused", async () => {
-	const setup = await api.client().post("/users/setup", {
+	const setup = await api.client("10.0.0.1").post("/users/setup", {
 		name: "Admin",
 		email: "admin@example.com",
 		auth: { type: "password", secret: PASSWORD },

@@ -1057,6 +1057,7 @@
 	"error.required": "Este campo es obligatorio",
 	"error.reset-invalid": "Este enlace no es válido o ha caducado.",
 	"error.reset-needs-public-url": "Primero establezca la URL pública en Ajustes, Notificaciones. El enlace para restablecer la contraseña la necesita.",
+	"error.setup-local-only": "Cree el primer administrador desde su red local, o defina INITIAL_ADMIN_EMAIL y INITIAL_ADMIN_PASSWORD.",
 	"error.stream-port-range-too-wide": "Un rango de puertos puede abarcar como máximo 1000 puertos. Divide un rango mayor en varios streams.",
 	"error.stream-port-reserved": "El puerto {port} ({protocol}) lo usa el propio NPMpro ({setting}). Elige otro puerto de entrada.",
 	"error.stream.new-certificate-dns": "Los certificados nuevos para streams necesitan el desafío DNS",

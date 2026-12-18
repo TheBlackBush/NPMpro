@@ -1057,6 +1057,7 @@
 	"error.required": "Обязательное поле",
 	"error.reset-invalid": "Эта ссылка недействительна или устарела.",
 	"error.reset-needs-public-url": "Сначала задайте публичный URL в разделе «Настройки», «Уведомления». Он нужен для ссылки сброса пароля.",
+	"error.setup-local-only": "Создайте первого администратора из локальной сети или задайте INITIAL_ADMIN_EMAIL и INITIAL_ADMIN_PASSWORD.",
 	"error.stream-port-range-too-wide": "Диапазон портов может включать не более 1000 портов. Разделите больший диапазон на несколько потоков.",
 	"error.stream-port-reserved": "Порт {port} ({protocol}) используется самим NPMpro ({setting}). Выберите другой входящий порт.",
 	"error.stream.new-certificate-dns": "Новым сертификатам для потоков нужна проверка DNS",

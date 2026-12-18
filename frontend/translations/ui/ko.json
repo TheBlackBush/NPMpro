@@ -1057,6 +1057,7 @@
 	"error.required": "필수 항목입니다.",
 	"error.reset-invalid": "이 링크는 올바르지 않거나 만료되었습니다.",
 	"error.reset-needs-public-url": "먼저 설정의 알림에서 공개 URL을 지정하세요. 비밀번호 재설정 링크에 필요합니다.",
+	"error.setup-local-only": "로컬 네트워크에서 첫 번째 관리자를 만들거나 INITIAL_ADMIN_EMAIL과 INITIAL_ADMIN_PASSWORD를 설정하세요.",
 	"error.stream-port-range-too-wide": "포트 범위는 최대 1000개 포트까지 지정할 수 있습니다. 더 큰 범위는 여러 스트림으로 나누세요.",
 	"error.stream-port-reserved": "포트 {port}({protocol})는 NPMpro 자체에서 사용 중입니다({setting}). 다른 수신 포트를 선택하세요.",
 	"error.stream.new-certificate-dns": "스트림의 새 인증서에는 DNS 챌린지가 필요합니다",

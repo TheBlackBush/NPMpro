@@ -2,6 +2,19 @@ import assert from "node:assert/strict";
 import { after, before, it } from "node:test";
 import { PASSWORD, startApi } from "./support/api.js";
 
+const localClients = [
+	"127.0.0.1",
+	"::1",
+	"172.17.0.1",
+	"192.168.1.5",
+	"::ffff:192.168.1.5",
+	"100.64.1.2",
+	"fd00::5",
+	"10.1.2.3",
+	"169.254.1.1",
+	"fe80::1",
+];
+
 const first = { name: "First", email: "First.Admin@Example.com", auth: { type: "password", secret: PASSWORD } };
 
 let api;
@@ -19,6 +32,14 @@ it("says setup is open while no user exists, and no login works", async () => {
 	assert.equal(refused.status, 403);
 });
 
+it("refuses a public address with the translated message and creates no user", async () => {
+	const refused = await api.client("198.51.100.7").post("/users/setup", first);
+	assert.equal(refused.status, 403);
+	assert.equal(refused.body.error.message_i18n, "error.setup-local-only");
+	assert.equal((await api.db("user").count({ n: "*" }).first()).n, 0);
+	assert.equal((await api.client().get("")).body.setup, false);
+});
+
 it("answers 400 for a payload that does not match the schema and creates nothing", async () => {
 	const bodies = [
 		{ email: first.email, auth: first.auth },
@@ -31,10 +52,21 @@ it("answers 400 for a payload that does not match the schema and creates nothing
 		{ name: "First", email: first.email, auth: first.auth, is_disabled: true },
 	];
 	for (const body of bodies) {
-		const refused = await api.client().post("/users/setup", body);
+		const refused = await api.client("10.0.0.1").post("/users/setup", body);
 		assert.equal(refused.status, 400, JSON.stringify(body));
 	}
 	assert.equal((await api.db("user").count({ n: "*" }).first()).n, 0);
+	assert.equal((await api.client().get("")).body.setup, false);
+});
+
+it("accepts the setup from the addresses people use on a local network", async () => {
+	for (const ip of localClients) {
+		const created = await api.client(ip).post("/users/setup", first);
+		assert.equal(created.status, 201, ip);
+		await api.db("auth").delete();
+		await api.db("user_permission").delete();
+		await api.db("user").delete();
+	}
 	assert.equal((await api.client().get("")).body.setup, false);
 });
 
@@ -42,8 +74,8 @@ it("makes the first user an administrator, with all visibility and a hashed pass
 	// two requests at once: one wins, the other is refused, so there is never a second administrator
 	const rival = { name: "Rival", email: "rival@example.com", auth: first.auth };
 	const [one, two] = await Promise.all([
-		api.client().post("/users/setup", first),
-		api.client().post("/users/setup", rival),
+		api.client("10.0.0.1").post("/users/setup", first),
+		api.client("10.0.0.2").post("/users/setup", rival),
 	]);
 	assert.deepEqual([one.status, two.status], [201, 403]);
 	const created = one;
@@ -75,5 +107,5 @@ it("refuses a second setup with 403 and creates no user, whatever the payload", 
 	const same = await api.client().post("/users/setup", first);
 	assert.equal(same.status, 403);
 	// the payload is not looked at once the setup is closed
-	assert.equal((await api.client().post("/users/setup", {})).status, 403);
+	assert.equal((await api.client("10.0.0.1").post("/users/setup", {})).status, 403);
 });

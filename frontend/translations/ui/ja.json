@@ -1057,6 +1057,7 @@
 	"error.required": "必須項目です",
 	"error.reset-invalid": "このリンクは無効か、有効期限が切れています。",
 	"error.reset-needs-public-url": "先に「設定」の「通知」で公開URLを設定してください。パスワード再設定のリンクに必要です。",
+	"error.setup-local-only": "最初の管理者はローカルネットワークから作成するか、INITIAL_ADMIN_EMAIL と INITIAL_ADMIN_PASSWORD を設定してください。",
 	"error.stream-port-range-too-wide": "ポート範囲は最大 1000 ポートまでです。大きな範囲は複数のストリームに分けてください。",
 	"error.stream-port-reserved": "ポート {port}（{protocol}）は NPMpro 自身が使用しています（{setting}）。別の受信ポートを選んでください。",
 	"error.stream.new-certificate-dns": "ストリームの新しい証明書には DNS チャレンジが必要です",

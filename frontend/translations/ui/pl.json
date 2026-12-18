@@ -1057,6 +1057,7 @@
 	"error.required": "To pole jest wymagane",
 	"error.reset-invalid": "Ten link jest nieprawidłowy lub wygasł.",
 	"error.reset-needs-public-url": "Najpierw ustaw publiczny adres URL w Ustawieniach, Powiadomieniach. Link do resetowania hasła go wymaga.",
+	"error.setup-local-only": "Utwórz pierwszego administratora z sieci lokalnej albo ustaw INITIAL_ADMIN_EMAIL i INITIAL_ADMIN_PASSWORD.",
 	"error.stream-port-range-too-wide": "Zakres portów może obejmować najwyżej 1000 portów. Podziel większy zakres na kilka strumieni.",
 	"error.stream-port-reserved": "Port {port} ({protocol}) jest używany przez sam NPMpro ({setting}). Wybierz inny port przychodzący.",
 	"error.stream.new-certificate-dns": "Nowe certyfikaty dla strumieni wymagają weryfikacji DNS",

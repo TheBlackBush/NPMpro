@@ -20,7 +20,7 @@ before(async () => {
 after(() => api?.stop());
 
 it("refuses the password login when only OIDC may be used, even with the right password", async () => {
-	const setup = await api.client().post("/users/setup", {
+	const setup = await api.client("10.0.0.1").post("/users/setup", {
 		name: "Admin",
 		email: "admin@example.com",
 		auth: { type: "password", secret: PASSWORD },
