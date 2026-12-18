@@ -123,6 +123,7 @@ Some writes need a signed-in session, whatever the token's switches. A token tha
 | Webhooks: create, edit, rotate the secret | The request chooses where signed deliveries go, and the signing secret is in the answer only. |
 | A backup or an export with **Include secrets** | The file holds private keys, password hashes and credentials, and comes back in the same request. |
 | The passphrase of a backup schedule (create, or edit with a passphrase) | A passphrase the token chooses would open the secrets of every scheduled backup. |
+| Testing a database move target and starting a move | A test connects to a server the request chooses and sends a password there; a move sends every table, password and token hashes to the target. |
 | Restoring or merging the Users, OIDC, Notifications, Runtime, CrowdSec, Monitoring (GeoIP) and Webhooks parts of a backup | They change who signs in or where a stored secret goes. |
 
 A token may still save the other ACME, Dynamic DNS and nginx fields (a body that repeats the value in use is

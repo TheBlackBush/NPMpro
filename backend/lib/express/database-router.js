@@ -2,6 +2,7 @@ import express from "express";
 import { getValidationSchema } from "../../schema/index.js";
 import errs from "../error.js";
 import apiValidator from "../validator/api.js";
+import { sessionOnlyFor } from "./session-only.js";
 
 // the validator coerces types ("5432" to 5432, 1 to true); a target is taken as sent, so a value whose type changed
 // is refused
@@ -50,7 +51,7 @@ const createDatabaseRouter = ({ service, auth }) => {
 	router
 		.route("/test")
 		.all(auth())
-		.post(async (req, res) => {
+		.post(sessionOnlyFor("POST /database/test"), async (req, res) => {
 			const result = await service.test(res.locals.access, validated("/database/test", req.body));
 			res.status(200).send(result);
 		});
@@ -66,7 +67,7 @@ const createDatabaseRouter = ({ service, auth }) => {
 		})
 
 		/** POST /api/database/move */
-		.post(async (req, res) => {
+		.post(sessionOnlyFor("POST /database/move"), async (req, res) => {
 			const body = validated("/database/move", req.body);
 			const sent = answerSent(res);
 			const result = await service.move(res.locals.access, body, { sent });

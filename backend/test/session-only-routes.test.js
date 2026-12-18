@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { test as it } from "node:test";
+import { after, before, test as it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { SESSION_ONLY, sessionOnlyEntry } from "../lib/value-registry.js";
+import { adminToken } from "./support/admin-token.js";
+import { startApi } from "./support/api.js";
 
 const backendDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const routesDir = join(backendDir, "routes");
@@ -44,6 +46,22 @@ const kindsOf = (entry) => {
 	return kinds;
 };
 
+const REFUSED = "API tokens cannot be used for this request";
+let api;
+let admin;
+let token;
+
+before(async () => {
+	api = await startApi();
+	admin = await api.admin();
+	token = await adminToken(api);
+	// the first use of a token is audited: do it before a test compares the audit rows
+	await token.get("/users/me");
+});
+after(async () => {
+	await api?.stop();
+});
+
 it("no route file calls the bare sessionOnly()", () => {
 	for (const { name, text } of sources) {
 		assert.doesNotMatch(text, BARE_CALL, name);
@@ -74,4 +92,14 @@ it("the middleware file exports no bare sessionOnly", () => {
 	const text = readFileSync(join(backendDir, "lib", "express", "session-only.js"), "utf8");
 	assert.doesNotMatch(text, EXPORT_DEFAULT);
 	assert.match(text, EXPORTS);
+});
+
+it("POST /database/test and POST /database/move refuse an Administrator token before they run", async () => {
+	for (const path of ["/database/test", "/database/move"]) {
+		const res = await token.post(path, {});
+		assert.equal(res.status, 403, `${path}: ${res.text}`);
+		assert.equal(res.body.error.message, REFUSED, path);
+		const passed = await admin.post(path, {});
+		assert.notEqual(passed.status, 403, `${path}: a session gets past the guard`);
+	}
 });

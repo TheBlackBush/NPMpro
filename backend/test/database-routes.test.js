@@ -13,7 +13,8 @@ const router = createDatabaseRouter({ service, auth: () => (_req, _res, next) =>
 
 const call = async (method, path, { body, res: given } = {}) => {
 	const layer = router.stack.find((item) => item.route?.path === path);
-	const handler = layer.route.stack.find((item) => item.method === method);
+	// the session-only middleware comes before the handler of the same method: the handler is the last one
+	const handler = layer.route.stack.findLast((item) => item.method === method);
 	const sent = {};
 	const res = given ?? new EventEmitter();
 	res.locals = { access };
