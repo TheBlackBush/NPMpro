@@ -30,7 +30,7 @@ const credential = async () => {
 		provider: "cloudflare",
 		fields: [{ key: "dns_cloudflare_api_token", value: `cf-token-delete-post-${names}-1234567890` }],
 	});
-	assert.equal(done.status, 201, done.text);
+	if (done.status !== 201) throw new Error(`credential create answered ${done.status}: ${done.text}`);
 	return done.body.id;
 };
 const exists = async (id) => (await api.db("npmpro_dns_credential").where({ id }).first()) !== undefined;
@@ -47,23 +47,39 @@ it("a token without Allow delete cannot merge credentials, the source stays", as
 	assert.equal(await exists(source), false);
 });
 
-it("the other deleting POST routes answer 403 first, before any provider call", async () => {
-	const id = await credential();
-	for (const url of [
-		`/nginx/ddns-records/${id}/remove-at-provider`,
-		`/nginx/dns-credentials/${id}/challenges/delete`,
-	]) {
-		const refused = await plain.post(url, { items: [], into: id });
-		assert.equal(refused.status, 403, url);
-		assert.equal(refused.body.error.message, REFUSED, url);
+// one case per entry of DELETING_POSTS: the path, a body, and what the handler answers when the guard lets it through
+const CASES = [
+	{ path: (id) => `/nginx/dns-credentials/${id}/merge`, body: (id) => ({ into: id }), through: 400 },
+	{ path: (id) => `/nginx/dns-credentials/${id}/challenges/delete`, body: () => ({ items: [] }), through: 400 },
+	{ path: () => "/nginx/ddns-records/999999/remove-at-provider", body: () => ({}), through: 404 },
+	{ path: () => "/nginx/ddns-records/999999/leave", body: () => ({}), through: 404 },
+];
+
+it("every entry of the deleting POST list has a case", async () => {
+	// loaded after startApi: the module reads the paths of the test root
+	const { DELETING_POSTS } = await import("../lib/express/jwt-decode.js");
+	assert.equal(CASES.length, DELETING_POSTS.length);
+	for (const [index, pattern] of DELETING_POSTS.entries()) {
+		assert.match(`/api${CASES[index].path(1)}`, pattern, `case ${index}`);
 	}
 });
 
-it("with the switch these routes reach their handler, and routes that do not delete stay open", async () => {
+it("every deleting POST route: 403 without the switch, the handler answers with it", async () => {
+	const id = await credential();
+	for (const item of CASES) {
+		for (const query of ["", "?x=1"]) {
+			const refused = await plain.post(`${item.path(id)}${query}`, item.body(id));
+			assert.equal(refused.status, 403, item.path(id) + query);
+			assert.equal(refused.body.error.message, REFUSED);
+		}
+		const through = await allowed.post(item.path(id), item.body(id));
+		assert.equal(through.status, item.through, `${item.path(id)}: ${through.text}`);
+	}
+});
+
+it("routes that do not delete stay open to a token without the switch", async () => {
 	const id = await credential();
 	const open = await plain.post(`/nginx/dns-credentials/${id}/test`, {});
 	assert.notEqual(open.status, 403);
-	const reached = await allowed.post("/nginx/ddns-records/999999/remove-at-provider", {});
-	assert.equal(reached.status, 404, reached.text);
 	assert.equal((await plain.get("/nginx/dns-credentials")).status, 200);
 });

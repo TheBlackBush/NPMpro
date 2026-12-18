@@ -12,11 +12,12 @@ const bearerLimiter = createAuthLimiter({
 	requestWasSuccessful: (_, res) => res.statusCode !== 401,
 });
 
-// POST routes whose effect is a delete; matched leniently (case, end slash) so a variant cannot slip past
+// POST routes whose effect is a delete; the routers are strict and case sensitive, so these paths are exact
 const DELETING_POSTS = Object.freeze([
-	/^\/api\/nginx\/dns-credentials\/[^/]+\/merge\/?$/iu,
-	/^\/api\/nginx\/dns-credentials\/[^/]+\/challenges\/delete\/?$/iu,
-	/^\/api\/nginx\/ddns-records\/[^/]+\/remove-at-provider\/?$/iu,
+	/^\/api\/nginx\/dns-credentials\/[^/]+\/merge$/u,
+	/^\/api\/nginx\/dns-credentials\/[^/]+\/challenges\/delete$/u,
+	/^\/api\/nginx\/ddns-records\/[^/]+\/remove-at-provider$/u,
+	/^\/api\/nginx\/ddns-records\/[^/]+\/leave$/u,
 ]);
 const deletes = (req) =>
 	req.method === "DELETE" ||
@@ -74,5 +75,5 @@ const decode = async (req, res, next) => {
 	}
 };
 
-export { COOKIE };
+export { COOKIE, DELETING_POSTS };
 export default () => [bearerLimiter, decode];

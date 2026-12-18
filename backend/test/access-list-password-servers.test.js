@@ -10,6 +10,8 @@ import { migrateRest, migrateThrough, migrationNames } from "./support/migration
 import { ENGINES, resetEngine } from "./support/servers.js";
 
 const MIGRATION = "20261218120000_hash_access_list_passwords.js";
+const BCRYPT_COST_5 = /^\$2[aby]\$05\$/u;
+// biome-ignore lint/security/noSecrets: a bcrypt hash sample
 const EXISTING = "$2b$05$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234";
 
 // 20261218120000_hash_access_list_passwords on the real database servers: the chain runs up to the migration before
@@ -49,7 +51,7 @@ for (const [name, label] of [
 		it("hashes the clear text password and leaves a hash and an empty value alone", async () => {
 			const password = async (id) => (await ctx.knex("access_list_auth").where({ id }).first()).password;
 			const stored = await password(ctx.clear);
-			assert.match(stored, /^\$2[aby]\$05\$/u);
+			assert.match(stored, BCRYPT_COST_5);
 			assert.equal(await bcrypt.compare("bobpass", stored), true);
 			assert.equal(await password(ctx.hashed), EXISTING);
 			assert.equal(await password(ctx.empty), "");

@@ -4,6 +4,8 @@ import path from "node:path";
 import { after, before, it } from "node:test";
 import { startApi } from "./support/api.js";
 
+const HTPASSWD_LINE = /^bob:\$(?:2[aby]?|apr1)\$/u;
+
 let api;
 let admin;
 before(async () => {
@@ -23,5 +25,5 @@ it("DB-1: a list row with a clear text password (as nginx-proxy-manager stores i
 	const saved = await admin.put(`/nginx/access-lists/${list.body.id}`, { name: "npm list renamed" });
 	assert.equal(saved.status, 200, saved.text);
 	const file = await readFile(path.join(api.root, `data/access/${list.body.id}`), "utf8");
-	assert.match(file, /^bob:\$(2[aby]?|apr1)\$/u, `htpasswd line is ${JSON.stringify(file)}`);
+	assert.match(file, HTPASSWD_LINE, `htpasswd line is ${JSON.stringify(file)}`);
 });
