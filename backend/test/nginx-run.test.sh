@@ -1,0 +1,176 @@
+#!/usr/bin/env sh
+# Tests rootfs/usr/local/bin/nginx-run.sh and the master check of healthcheck.sh against a fake /proc and a fake /run.
+# Run from backend/: sh test/nginx-run.test.sh
+set -u
+
+BIN="$(cd "$(dirname "$0")/../.." && pwd)/rootfs/usr/local/bin"
+failures=0
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+check() {
+    if [ "$2" = "0" ]; then
+        echo "ok: $1"
+    else
+        echo "FAIL: $1"
+        failures=$((failures + 1))
+    fi
+}
+
+# fresh fake root: $work/run (with nginx/), $work/proc, a stub nginx that records its arguments, a recording setpriv
+fresh() {
+    rm -rf "${work:?}/run" "${work:?}/proc" "${work:?}/bin" "${work:?}/log"
+    mkdir -p "$work/run/nginx" "$work/proc" "$work/bin"
+    : > "$work/log"
+    printf '#!/bin/sh\necho "nginx $*" >> "%s/log"\n' "$work" > "$work/bin/nginx"
+    printf '#!/bin/sh\necho "setpriv $*" >> "%s/log"\n' "$work" > "$work/bin/setpriv"
+    chmod +x "$work/bin/nginx" "$work/bin/setpriv"
+    : > "$work/run/nginx.sock"
+    : > "$work/run/nginx-control.sock"
+}
+
+# proc <pid> <parent pid> <uid> <title>
+proc() {
+    mkdir -p "$work/proc/$1"
+    printf '%s\0' "$4" > "$work/proc/$1/cmdline"
+    printf 'Name:\tnginx\nUid:\t%s\t%s\t%s\t%s\n' "$3" "$3" "$3" "$3" > "$work/proc/$1/status"
+    printf '%s (nginx) S %s 1 1 0\n' "$1" "$2" > "$work/proc/$1/stat"
+}
+
+# the wrapper in a subshell with the fake paths; kill is a function that records the signal and ends the fake process
+# (a QUIT removes it from the fake /proc), id answers the uid the case runs as
+run_wrapper() {
+    (
+        export NGINX_RUN_DIR="$work/run" NGINX_PROC_DIR="$work/proc" NGINX_BIN="$work/bin/nginx" NGINX_RUN_WAIT=1
+        export PATH="$work/bin:$PATH"
+        # shellcheck disable=SC2329
+        id() { echo "$FAKE_UID"; }
+        # shellcheck disable=SC2329
+        kill() {
+            echo "kill $*" >> "$work/log"
+            if [ "${KILL_FAILS:-}" = "1" ] && [ "$FAKE_UID" = "0" ]; then return 1; fi
+            [ "${KILL_IGNORED:-}" = "1" ] && [ "$1" = "-QUIT" ] && return 0
+            rm -rf "${work:?}/proc/$2"
+        }
+        # shellcheck disable=SC1091
+        . "$BIN/nginx-run.sh"
+    )
+}
+
+# no pid file: both sockets go, nginx starts with the same arguments
+fresh
+FAKE_UID=0 run_wrapper
+grep -q '^nginx -e stderr -l unix:/run/nginx-control.sock' "$work/log"
+a=$?
+[ ! -e "$work/run/nginx.sock" ] && [ ! -e "$work/run/nginx-control.sock" ]
+check "no pid file: the sockets are removed and nginx starts" $((a + $?))
+
+# a pid file naming a dead process is the same
+fresh
+echo 4242 > "$work/run/nginx/nginx.pid"
+FAKE_UID=0 run_wrapper
+[ ! -e "$work/run/nginx.sock" ] && [ ! -e "$work/run/nginx-control.sock" ]
+check "stale pid file: the sockets are removed" $?
+
+# a pid file that names a live process that is not a master (a reused pid) is stale too
+fresh
+echo 77 > "$work/run/nginx/nginx.pid"
+proc 77 1 0 "sleep 1000"
+FAKE_UID=0 run_wrapper
+[ ! -e "$work/run/nginx.sock" ]
+check "pid of an unrelated process: the sockets are removed" $?
+
+# a live master: nothing is removed, nothing is signalled, nginx still gets started (nginx itself refuses a second one)
+fresh
+echo 100 > "$work/run/nginx/nginx.pid"
+proc 100 1 0 "nginx: master process nginx -e stderr"
+proc 101 100 101 "nginx: worker process"
+FAKE_UID=0 run_wrapper
+[ -e "$work/run/nginx.sock" ] && [ -e "$work/run/nginx-control.sock" ] && ! grep -q '^kill' "$work/log"
+check "live master: sockets and workers stay" $?
+
+# a worker whose parent is a live master is never signalled, even with a stale pid file
+fresh
+echo 4242 > "$work/run/nginx/nginx.pid"
+proc 100 1 0 "nginx: master process nginx -e stderr"
+proc 101 100 101 "nginx: worker process"
+proc 102 1 101 "nginx: worker process"
+FAKE_UID=0 run_wrapper
+[ -d "$work/proc/101" ] && [ ! -d "$work/proc/102" ] && ! grep -q 'kill -QUIT 101' "$work/log"
+check "a worker of a live master is left alone, the orphan is ended" $?
+
+# the three uid cases: root with workers as 101, the PUID user, root with workers as root (missing capabilities)
+fresh
+proc 201 1 101 "nginx: worker process"
+proc 202 1 101 "nginx: cache manager process"
+FAKE_UID=0 run_wrapper
+[ ! -d "$work/proc/201" ] && [ ! -d "$work/proc/202" ] && grep -q 'kill -QUIT 201' "$work/log" && ! grep -q '^setpriv' "$work/log"
+check "root ends workers of uid 101 with a plain kill" $?
+
+fresh
+proc 201 1 101 "nginx: worker process"
+KILL_FAILS=1 FAKE_UID=0 run_wrapper
+grep -q 'setpriv --reuid 101 --regid 101 --clear-groups kill -QUIT 201' "$work/log"
+check "root without CAP_KILL signals as uid 101" $?
+
+fresh
+proc 301 1 1000 "nginx: worker process"
+FAKE_UID=1000 run_wrapper
+[ ! -d "$work/proc/301" ] && ! grep -q '^setpriv' "$work/log"
+check "the PUID user ends its own workers" $?
+
+fresh
+proc 401 1 0 "nginx: worker process"
+FAKE_UID=0 run_wrapper
+[ ! -d "$work/proc/401" ] && ! grep -q '^setpriv' "$work/log"
+check "root ends workers that run as root" $?
+
+# a worker that ignores QUIT gets KILL after the wait
+fresh
+proc 501 1 101 "nginx: worker process"
+KILL_IGNORED=1 FAKE_UID=0 run_wrapper
+grep -q 'kill -QUIT 501' "$work/log" && grep -q 'kill -KILL 501' "$work/log" && [ ! -d "$work/proc/501" ]
+check "a worker that ignores QUIT is killed" $?
+
+# other processes are never touched
+fresh
+proc 601 1 0 "node /app/index.js"
+FAKE_UID=0 run_wrapper
+[ -d "$work/proc/601" ] && ! grep -q '^kill' "$work/log"
+check "other processes are not signalled" $?
+
+# healthcheck: the master check
+master_check() (
+    export HEALTHCHECK_SOURCE_ONLY=1 HEALTHCHECK_PID_FILE="$work/run/nginx/nginx.pid" HEALTHCHECK_PROC_DIR="$work/proc"
+    # shellcheck disable=SC1091
+    . "$BIN/healthcheck.sh"
+    nginx_master_alive
+)
+
+fresh
+master_check
+fails=$?
+[ "$fails" -ne 0 ]
+check "healthcheck fails without a pid file" $?
+
+echo 4242 > "$work/run/nginx/nginx.pid"
+master_check
+fails=$?
+[ "$fails" -ne 0 ]
+check "healthcheck fails when the pid file names a dead process" $?
+
+echo 100 > "$work/run/nginx/nginx.pid"
+proc 100 1 0 "nginx: master process nginx -e stderr"
+master_check
+check "healthcheck passes with a live master" $?
+
+proc 100 1 0 "nginx: worker process"
+master_check
+fails=$?
+[ "$fails" -ne 0 ]
+check "healthcheck fails when the pid is not a master" $?
+
+if [ "$failures" -ne 0 ]; then
+    echo "$failures failed"
+    exit 1
+fi

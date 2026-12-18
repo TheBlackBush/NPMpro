@@ -68,6 +68,8 @@ jobs:
         run: sh test/geoip-goaccess-args.test.sh
       - name: GeoIP Launch Check
         run: sh test/geoip-conf-check.test.sh
+      - name: nginx Start Wrapper
+        run: sh test/nginx-run.test.sh
       - name: Real Database Servers
         shell: bash
         env:
