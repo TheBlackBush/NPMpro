@@ -14,7 +14,7 @@ before(async () => {
 });
 after(() => api?.stop());
 
-it("DB-1: a list row with a clear text password (as nginx-proxy-manager stores it) is written as clear text on the next save", async () => {
+it("DB-1: a list row with a clear text password (as nginx-proxy-manager stores it) is written as a hash on the next save", async () => {
 	const list = await admin.post("/nginx/access-lists", {
 		name: "npm list",
 		items: [{ username: "bob", password: "first-pass-1" }],
