@@ -58,10 +58,19 @@ const router = express.Router({
 
 let setupRunning = false;
 
-// a token refused by the user management guard is not a failed sign-in: it does not count toward the limit
+// Only a guess at the caller's own secret counts (a wrong current password or second factor code; a 401): a refusal
+// of someone else's user or of an API token must not lock user management for everyone behind the same address.
 const limiter = createAuthLimiter({
-	requestWasSuccessful: (_req, res) => res.statusCode < 400 || res.locals.apiTokenRefused === true,
+	requestWasSuccessful: (_req, res) =>
+		res.statusCode !== 401 &&
+		(res.statusCode < 400 || res.locals.apiTokenRefused === true || res.locals.secretGuess !== true),
 });
+
+// marks the requests that can verify a secret of the caller: only their own account asks for one
+const markSecretGuess = (req, res, next) => {
+	res.locals.secretGuess = Number(req.params.user_id) === res.locals.access?.token.getUserId(0);
+	next();
+};
 
 router.use(limiter);
 
@@ -209,6 +218,7 @@ router
 	.all(jwtdecode())
 	.all(userIdFromMe)
 	.all(sessionOnlyFor("ALL /users/:user_id/auth"))
+	.all(markSecretGuess)
 
 	/** PUT /api/users/123/auth */
 	.put(async (req, res) => {
@@ -307,6 +317,7 @@ router
 	.all(jwtdecode())
 	.all(userIdFromMe)
 	.all(sessionOnlyFor("ALL /users/:user_id/mfa/totp/enable"))
+	.all(markSecretGuess)
 
 	/** POST /api/users/123/mfa/totp/enable */
 	.post(async (req, res) => {
@@ -328,6 +339,7 @@ router
 	.all(jwtdecode())
 	.all(userIdFromMe)
 	.all(sessionOnlyFor("ALL /users/:user_id/mfa/totp/disable"))
+	.all(markSecretGuess)
 
 	/** POST /api/users/123/mfa/totp/disable */
 	.post(async (req, res) => {
@@ -344,6 +356,7 @@ router
 	.all(jwtdecode())
 	.all(userIdFromMe)
 	.all(sessionOnlyFor("ALL /users/:user_id/mfa/backup-codes"))
+	.all(markSecretGuess)
 
 	/** POST /api/users/123/mfa/backup-codes */
 	.post(async (req, res) => {
