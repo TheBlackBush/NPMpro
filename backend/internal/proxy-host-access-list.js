@@ -8,18 +8,18 @@ import internalAccessList from "./access-list.js";
 const GENERATED_DIR = rooted("/data/access");
 
 const getMergedItems = (accessLists) => {
-	const seen = new Set();
-	const merged = [];
+	const byName = new Map();
 
 	for (const accessList of accessLists || []) {
 		for (const item of accessList.items || []) {
-			if (item.username && !seen.has(item.username)) {
-				seen.add(item.username);
-				merged.push(item);
+			if (!item.username) continue;
+			// a row with a password beats a blank one of the same name, wherever its list sits
+			if (!byName.has(item.username) || (!byName.get(item.username).password && item.password)) {
+				byName.set(item.username, item);
 			}
 		}
 	}
-	return merged;
+	return [...byName.values()];
 };
 
 const getHostFilePrefix = (proxyHost) => `host-${proxyHost.id}`;

@@ -3,12 +3,17 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, it } from "node:test";
 import { startApi } from "./support/api.js";
+import { created } from "./support/hosts.js";
 
 // A backup without secrets blanks the passwords of an access list; the host must stay closed (DB-5).
 
 const BASE = "/backups";
 const TYPES = ["proxy_hosts", "access_lists"];
 const LOCKED_LINE = /^dan:\$2[aby]\$05\$/u;
+const AUTH_FILE = /auth_basic_user_file\s+(?<file>\S+);/gu;
+const AUTH_BASIC = /auth_basic /u;
+const ALLOW_RULE = /allow 10\.0\.0\.0\/8;/u;
+const SATISFY_ANY = /satisfy any;/u;
 let api;
 let admin;
 let counter = 0;
@@ -18,77 +23,64 @@ before(async () => {
 });
 after(() => api?.stop());
 
+const need = (response, status) => {
+	if (response.status !== status) throw new Error(`HTTP ${response.status}: ${response.text}`);
+	return response.body;
+};
 const makeList = async (extra = {}) => {
 	counter += 1;
-	const list = await admin.post("/nginx/access-lists", {
-		name: `pw only ${counter}`,
-		items: [{ username: "dan", password: "secret-pass-1" }],
-		...extra,
-	});
-	assert.equal(list.status, 201, list.text);
-	return list.body;
+	return created(
+		await admin.post("/nginx/access-lists", {
+			name: `pw only ${counter}`,
+			items: [{ username: "dan", password: "secret-pass-1" }],
+			...extra,
+		}),
+		"list",
+	);
 };
-const makeHost = async (domain, body) => {
-	const host = await admin.post("/nginx/proxy-hosts", {
-		domain_names: [domain],
-		forward_scheme: "http",
-		forward_host: "10.0.0.9",
-		forward_port: 8080,
-		...body,
-	});
-	assert.equal(host.status, 201, host.text);
-	return host.body;
-};
+const makeHost = async (domain, body) =>
+	created(
+		await admin.post("/nginx/proxy-hosts", {
+			domain_names: [domain],
+			forward_scheme: "http",
+			forward_host: "10.0.0.9",
+			forward_port: 8080,
+			...body,
+		}),
+		"host",
+	);
 const hostConf = async (domain) => {
 	const hosts = (await admin.get("/nginx/proxy-hosts")).body;
 	const found = hosts.find((h) => h.domain_names.includes(domain));
 	return readFile(path.join(api.root, `data/nginx/proxy_host/${found.id}.conf`), "utf8");
 };
+// every line of every access file the config names
 const authFileLines = async (text) => {
-	const files = [...text.matchAll(/auth_basic_user_file\s+(\S+);/gu)].map((m) => m[1]);
-	assert.ok(files.length > 0, "host is open after the restore");
 	const lines = [];
-	for (const file of files) {
-		const content = await readFile(file, "utf8");
-		lines.push(...content.split("\n").filter(Boolean));
+	for (const match of text.matchAll(AUTH_FILE)) {
+		lines.push(...(await readFile(match.groups.file, "utf8")).split("\n").filter(Boolean));
 	}
 	return lines;
 };
-const assertLocked = async (text) => {
-	for (const line of await authFileLines(text)) assert.match(line, LOCKED_LINE);
-};
 const backup = async () => {
-	const made = await admin.post(BASE, { types: TYPES, secrets: false, keep: true });
-	assert.equal(made.status, 200, made.text);
-	const insp = await admin.post(`${BASE}/${made.body.entry.name}/inspect`, {});
-	assert.equal(insp.status, 200, insp.text);
-	return insp.body.token;
+	const made = need(await admin.post(BASE, { types: TYPES, secrets: false, keep: true }), 200);
+	return need(await admin.post(`${BASE}/${made.entry.name}/inspect`, {}), 200).token;
 };
 const replace = async (token) => {
-	const done = await admin.post(`${BASE}/restore/${token}`, { types: TYPES, confirm: true });
-	assert.equal(done.status, 200, done.text);
+	need(await admin.post(`${BASE}/restore/${token}`, { types: TYPES, confirm: true }), 200);
 };
 const merge = async (token) => {
-	const plan = await admin.post(`${BASE}/restore/${token}/plan`, { mode: "merge", types: TYPES });
-	assert.equal(plan.status, 200, plan.text);
-	const done = await admin.post(`${BASE}/restore/${token}`, {
-		mode: "merge",
-		types: TYPES,
-		plan_hash: plan.body.hash,
-	});
-	assert.equal(done.status, 200, done.text);
-};
-const removeAll = async (host, list) => {
-	assert.equal((await admin.delete(`/nginx/proxy-hosts/${host.id}`)).status, 200);
-	assert.equal((await admin.delete(`/nginx/access-lists/${list.id}`)).status, 200);
+	const plan = need(await admin.post(`${BASE}/restore/${token}/plan`, { mode: "merge", types: TYPES }), 200);
+	need(await admin.post(`${BASE}/restore/${token}`, { mode: "merge", types: TYPES, plan_hash: plan.hash }), 200);
 };
 
 it("DB-5: a Replace restore of a backup without secrets keeps a password-only host closed", async () => {
 	const list = await makeList();
 	await makeHost("closed.example.com", { npmpro_access_list_type: "custom", npmpro_access_list_ids: [list.id] });
-	const token = await backup();
-	await replace(token);
-	await assertLocked(await hostConf("closed.example.com"));
+	await replace(await backup());
+	const lines = await authFileLines(await hostConf("closed.example.com"));
+	assert.equal(lines.length, 1, "host is open after the restore");
+	assert.match(lines[0], LOCKED_LINE);
 });
 
 it("DB-5: a merge of a list without secrets keeps the host closed", async () => {
@@ -98,9 +90,12 @@ it("DB-5: a merge of a list without secrets keeps the host closed", async () => 
 		npmpro_access_list_ids: [list.id],
 	});
 	const token = await backup();
-	await removeAll(host, list);
+	need(await admin.delete(`/nginx/proxy-hosts/${host.id}`), 200);
+	need(await admin.delete(`/nginx/access-lists/${list.id}`), 200);
 	await merge(token);
-	await assertLocked(await hostConf("merged.example.com"));
+	const lines = await authFileLines(await hostConf("merged.example.com"));
+	assert.equal(lines.length, 1, "host is open after the merge");
+	assert.match(lines[0], LOCKED_LINE);
 });
 
 it("DB-5: a list on a custom location only keeps that location closed", async () => {
@@ -117,21 +112,29 @@ it("DB-5: a list on a custom location only keeps that location closed", async ()
 			},
 		],
 	});
-	const token = await backup();
-	await replace(token);
+	await replace(await backup());
 	const text = await hostConf("loc.example.com");
-	assert.match(text, /location "\/inner" \{[^}]*auth_basic /u);
-	await assertLocked(text);
+	// the block of the location: from its line to the next location (or the end)
+	const start = text.indexOf('location "/inner" {');
+	const next = text.indexOf("\n    location ", start + 1);
+	const block = text.slice(start, next > 0 ? next : undefined);
+	assert.ok(start > 0, "the custom location is rendered");
+	assert.match(block, AUTH_BASIC);
+	assert.equal(text.slice(0, start).includes("auth_basic_user_file"), false, "the root location stays open");
+	const lines = await authFileLines(block);
+	assert.equal(lines.length, 1);
+	assert.match(lines[0], LOCKED_LINE);
 });
 
 it("DB-5: satisfy any with an allow rule keeps auth_basic and the rule", async () => {
 	const list = await makeList({ satisfy_any: true, clients: [{ address: "10.0.0.0/8", directive: "allow" }] });
 	await makeHost("any.example.com", { npmpro_access_list_type: "custom", npmpro_access_list_ids: [list.id] });
-	const token = await backup();
-	await replace(token);
+	await replace(await backup());
 	const text = await hostConf("any.example.com");
-	assert.match(text, /auth_basic /u);
-	assert.match(text, /allow 10\.0\.0\.0\/8;/u);
-	assert.match(text, /satisfy any;/u);
-	await assertLocked(text);
+	const lines = await authFileLines(text);
+	assert.match(text, AUTH_BASIC);
+	assert.match(text, ALLOW_RULE);
+	assert.match(text, SATISFY_ANY);
+	assert.equal(lines.length, 1);
+	assert.match(lines[0], LOCKED_LINE);
 });
