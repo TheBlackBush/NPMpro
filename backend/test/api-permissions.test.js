@@ -296,3 +296,62 @@ it("lets /auth through for any signed-in user and /auth/admin only for an admini
 	assert.equal((await admin.put(`/users/${user.user.id}`, { is_disabled: true })).status, 200);
 	assert.equal((await user.get("/auth")).status, 401);
 });
+
+it("counts only what the user may view in the hosts report", async () => {
+	await admin.post("/nginx/proxy-hosts", hostBody());
+	await admin.post("/nginx/dead-hosts", { domain_names: ["rep-d.example.com"] });
+	await admin.post("/nginx/redirection-hosts", {
+		domain_names: ["rep-r.example.com"],
+		forward_domain_name: "t.example.org",
+	});
+	await admin.post("/nginx/streams", { incoming_port: "9701", forwarding_host: "10.0.5.1", tcp_forwarding: true });
+	assert.equal(
+		(
+			await admin.post("/nginx/access-lists", {
+				name: "report list",
+				items: [{ username: "bob", password: "first-pass-1" }],
+			})
+		).status,
+		201,
+	);
+	await api.db("certificate").insert({
+		created_on: "2026-01-01 00:00:00",
+		modified_on: "2026-01-01 00:00:00",
+		owner_user_id: 1,
+		provider: "letsencrypt",
+		nice_name: "report cert",
+		domain_names: JSON.stringify(["rep.example.com"]),
+		expires_on: "2027-01-01 00:00:00",
+		meta: "{}",
+	});
+	const full = (await admin.get("/reports/hosts")).body;
+	for (const key of ["proxy", "redirection", "dead", "stream", "access_list", "certificate"]) {
+		assert.ok(full[key] > 0, key);
+	}
+
+	const none = await api.limited({ visibility: "all", ...allHidden });
+	const hidden = (await none.get("/reports/hosts")).body;
+	for (const key of ["proxy", "redirection", "dead", "stream", "access_list", "certificate"]) {
+		assert.equal(hidden[key], 0, key);
+	}
+
+	// a visible host type needs visible lists and certificates, so only the other three host types are hidden
+	const proxyOnly = await api.limited({
+		visibility: "all",
+		...allHidden,
+		proxy_hosts: "view",
+		access_lists: "view",
+		certificates: "view",
+	});
+	const some = (await proxyOnly.get("/reports/hosts")).body;
+	assert.equal(some.proxy, full.proxy);
+	assert.equal(some.access_list, full.access_list);
+	assert.equal(some.certificate, full.certificate);
+	assert.deepEqual([some.redirection, some.dead, some.stream], [0, 0, 0]);
+
+	const listsOnly = await api.limited({ visibility: "all", ...allHidden, access_lists: "view" });
+	const lists = (await listsOnly.get("/reports/hosts")).body;
+	assert.equal(lists.access_list, full.access_list);
+	assert.equal(lists.certificate, 0);
+	assert.equal(lists.proxy, 0);
+});
