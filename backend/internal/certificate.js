@@ -174,7 +174,7 @@ const certificatesInUse = async () => {
 		const rows = await hostModel
 			.query()
 			.select("certificate_id")
-			.where("enabled", true)
+			.where("enabled", 1)
 			.whereNotNull("certificate_id");
 		for (const row of rows) ids.add(row.certificate_id);
 	}

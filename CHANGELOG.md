@@ -178,7 +178,7 @@ below as its release notes.
 ### Fixed
 
 - **nginx:** nginx starts again by itself after its master process died (the orphaned workers are ended first), and the health check fails while no nginx master runs.
-- **nginx:** temp files are cleared on a container restart (no more rm errors in the log), and the open file limit of nginx is set to twice `NGINX_WORKER_CONNECTIONS` (up to the container's hard limit), so a high connection count no longer warns or runs out of files.
+- **nginx:** temp files are cleared on a container restart (no more rm errors for nginx's temp files in the log), and the open file limit of nginx is set to twice `NGINX_WORKER_CONNECTIONS` (up to the container's hard limit), so a high connection count no longer warns or runs out of files.
 - **Hosts:** an `Upgrade: h2c` request (in any case, also inside a list) is no longer passed to the upstream; websockets pass as before.
 - **Access lists:** a list user without a password (after a restore or merge without secrets) no longer leaves the host open: that user cannot sign in until a password is set, and the restore and merge results name such lists.
 - **Access lists:** passwords stored in clear text (data moved from nginx-proxy-manager) are hashed at the first start after the update, which also writes every access list file again, so those users can sign in.

@@ -32,7 +32,6 @@ NPMpro answers `/.well-known/acme-challenge/` itself on every proxy, redirection
 - **Custom nginx config** (the Advanced tab, the config of the `location /` block, the config of custom locations and of streams): only administrators can set or change it, because it runs with the rights of nginx. Other users see a stored value read-only and can still save the host as long as they keep it.
 - **Send noindex header and block some user agents:** adds a header to all responses that says the site should not be indexed, and closes the connection of crawlers that are recognised by their user agent.
 - **Disable Crowdsec Appsec:** turns AppSec off for one host or one location. It only has an effect when AppSec is configured.
-- **Upgrade headers:** websocket upgrades pass to the upstream. A request with `Upgrade: h2c` is never passed, so a client that sends `websocket, h2c` in one header loses the whole upgrade.
 - **Response buffering:** how nginx passes the answer of the upstream to the client. It applies to the http and https schemes only, and each custom location has its own mode.
 
   | Mode | What nginx does | Use it for |
@@ -52,6 +51,8 @@ NPMpro answers `/.well-known/acme-challenge/` itself on every proxy, redirection
 - **Enable compression by upstream:** lets the upstream compress its answers. Keep it off unless your upstream serves precompressed files, or misbehaves without it (for example Collabora in Nextcloud All-in-One).
 - **Enable fancyindex:** shows a list of the files in a folder when it has no index file. Turn it on only when you need that list.
 - **X-Frame-Options:** `none` removes the header, `SAMEORIGIN` and `DENY` set it to that value, and `upstream` keeps what the upstream sends.
+
+Websocket upgrades always pass to the upstream, there is no option for them. A request with `Upgrade: h2c` is never passed, so a client that sends `websocket, h2c` in one header loses the whole upgrade.
 
 ## TLS
 

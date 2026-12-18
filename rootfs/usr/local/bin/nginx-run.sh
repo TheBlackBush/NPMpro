@@ -2,10 +2,10 @@
 # dinit starts nginx through this. After a master that was killed, its workers keep the ports and the sockets, so every
 # restart would fail with "address in use": end those workers first, drop sockets no live master owns, then start nginx.
 # A worker whose parent is a live master is never touched. Everything the tests need to move is a variable or a function.
-RUN_DIR="${NGINX_RUN_DIR:-/run}"
-PID_FILE="${NGINX_PID_FILE:-$RUN_DIR/nginx/nginx.pid}"
-PROC_DIR="${NGINX_PROC_DIR:-/proc}"
-WAIT_SECONDS="${NGINX_RUN_WAIT:-10}"
+RUN_DIR="${NPMPRO_TEST_NGINX_RUN_DIR:-/run}"
+PID_FILE="${NPMPRO_TEST_NGINX_PID_FILE:-$RUN_DIR/nginx/nginx.pid}"
+PROC_DIR="${NPMPRO_TEST_NGINX_PROC_DIR:-/proc}"
+WAIT_SECONDS="${NPMPRO_TEST_NGINX_RUN_WAIT:-10}"
 
 proc_title() { cat "$PROC_DIR/$1/cmdline" 2> /dev/null | tr '\0' ' '; }
 
@@ -66,7 +66,7 @@ start() {
         end_leftovers
         rm -f "$RUN_DIR/nginx.sock" "$RUN_DIR/nginx-control.sock"
     fi
-    exec "${NGINX_BIN:-nginx}" -e stderr -l unix:/run/nginx-control.sock
+    exec "${NPMPRO_TEST_NGINX_BIN:-nginx}" -e stderr -l unix:/run/nginx-control.sock
 }
 
-[ "${NGINX_RUN_SOURCE_ONLY:-}" = "1" ] || start
+[ "${NPMPRO_TEST_NGINX_RUN_SOURCE_ONLY:-}" = "1" ] || start

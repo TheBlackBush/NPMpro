@@ -39,7 +39,7 @@ When nginx reloads, the old workers keep their open connections (websockets, dow
 
 - **Longer:** websockets survive more host saves, but old workers stay in memory longer.
 - **Shorter:** connections of a disabled host end sooner and old workers go away sooner.
-- **Reloads follow real changes:** a save of a host or setting reloads nginx. The certificate check (every `CERTBOT_RUN_INTERVAL` hours, default 3) reloads it only when a certificate in use or an OCSP response changed. With ECH on, the key rotation reloads it every `ECH_ROTATION_INTERVAL` hours.
+- **Reloads follow real changes:** a save that changes the nginx config reloads nginx. The certificate check (every `CERTBOT_RUN_INTERVAL` hours, default 3) reloads it only when a certificate in use or an OCSP response changed. With ECH on, the key rotation reloads it every `ECH_ROTATION_INTERVAL` hours.
 
 ## COOKIE_SECRET
 

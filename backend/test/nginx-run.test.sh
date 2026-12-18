@@ -41,7 +41,7 @@ proc() {
 # (a QUIT removes it from the fake /proc), id answers the uid the case runs as
 run_wrapper() {
     (
-        export NGINX_RUN_DIR="$work/run" NGINX_PROC_DIR="$work/proc" NGINX_BIN="$work/bin/nginx" NGINX_RUN_WAIT=1
+        export NPMPRO_TEST_NGINX_RUN_DIR="$work/run" NPMPRO_TEST_NGINX_PROC_DIR="$work/proc" NPMPRO_TEST_NGINX_BIN="$work/bin/nginx" NPMPRO_TEST_NGINX_RUN_WAIT=1
         export PATH="$work/bin:$PATH"
         # shellcheck disable=SC2329
         id() { echo "$FAKE_UID"; }
@@ -141,7 +141,7 @@ check "other processes are not signalled" $?
 
 # healthcheck: the master check
 master_check() (
-    export HEALTHCHECK_SOURCE_ONLY=1 HEALTHCHECK_PID_FILE="$work/run/nginx/nginx.pid" HEALTHCHECK_PROC_DIR="$work/proc"
+    export NPMPRO_TEST_HEALTHCHECK_SOURCE_ONLY=1 NPMPRO_TEST_HEALTHCHECK_PID_FILE="$work/run/nginx/nginx.pid" NPMPRO_TEST_HEALTHCHECK_PROC_DIR="$work/proc"
     # shellcheck disable=SC1091
     . "$BIN/healthcheck.sh"
     nginx_master_alive

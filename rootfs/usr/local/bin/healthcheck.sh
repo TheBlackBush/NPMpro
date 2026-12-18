@@ -8,14 +8,14 @@ umask 077
 # a killed master leaves its pid file, and its workers can keep answering on the ports: the API then looks fine
 # while nginx can not be restarted or reloaded
 nginx_master_alive() {
-    pid="$(cat "${HEALTHCHECK_PID_FILE:-/run/nginx/nginx.pid}" 2> /dev/null)"
+    pid="$(cat "${NPMPRO_TEST_HEALTHCHECK_PID_FILE:-/run/nginx/nginx.pid}" 2> /dev/null)"
     case "$pid" in "" | *[!0-9]*) return 1 ;; esac
-    case "$(cat "${HEALTHCHECK_PROC_DIR:-/proc}/$pid/cmdline" 2> /dev/null | tr '\0' ' ')" in
+    case "$(cat "${NPMPRO_TEST_HEALTHCHECK_PROC_DIR:-/proc}/$pid/cmdline" 2> /dev/null | tr '\0' ' ')" in
         "nginx: master process"*) return 0 ;;
     esac
     return 1
 }
-[ "${HEALTHCHECK_SOURCE_ONLY:-}" = "1" ] && return 0
+[ "${NPMPRO_TEST_HEALTHCHECK_SOURCE_ONLY:-}" = "1" ] && return 0
 
 GOA=false
 PHP83=false

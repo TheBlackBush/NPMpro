@@ -127,7 +127,9 @@ affinity_line() {
     echo "worker_cpu_affinity auto $(echo "$cpus" | awk '{ on[$1] = 1; if ($1 > top) top = $1 } END { s = ""; for (c = top; c >= 0; c--) s = s (on[c] ? "1" : "0"); print s }');"
 }
 # worker_rlimit_nofile (backend/lib/nginx-core.js rlimitLines): twice the connections, up to the hard limit of open
-# files (nginx can not raise above it), and only when that is more than the soft limit nginx starts with
+# files (nginx can not raise above it), and only when that is more than the soft limit nginx starts with. When the
+# limits cannot be read this writes no line, while the backend (which only knows its hard limit then, as Node raised
+# its own soft limit) writes min(2 x connections, hard): both safe, the only case where the two differ.
 rlimit_line() {
     limits="$(sed -n "s/^Max open files[[:space:]]\{1,\}\([^[:space:]]\{1,\}\)[[:space:]]\{1,\}\([^[:space:]]\{1,\}\).*/\1 \2/p" "${NPMPRO_PROC_LIMITS:-/proc/self/limits}" 2> /dev/null || true)"
     [ -n "$limits" ] || return 0
