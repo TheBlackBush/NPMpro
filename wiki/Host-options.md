@@ -52,6 +52,8 @@ NPMpro answers `/.well-known/acme-challenge/` itself on every proxy, redirection
 - **Enable fancyindex:** shows a list of the files in a folder when it has no index file. Turn it on only when you need that list.
 - **X-Frame-Options:** `none` removes the header, `SAMEORIGIN` and `DENY` set it to that value, and `upstream` keeps what the upstream sends.
 
+Websocket upgrades always pass to the upstream, there is no option for them. A request with `Upgrade: h2c` is never passed, so a client that sends `websocket, h2c` in one header loses the whole upgrade.
+
 ## TLS
 
 - **Force HTTPS** redirects the host's plain http visits to https. An administrator can do it for every host with a certificate at once: [Redirect all HTTP to HTTPS](Security-Network-and-TLS#redirect-all-http-to-https). While it is on, a host with a certificate and Force HTTPS off says so beside Force HTTPS.

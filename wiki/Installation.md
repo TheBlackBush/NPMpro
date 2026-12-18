@@ -33,6 +33,8 @@ Leave the other variables commented out for now. Most of them are settings in th
 
 Optional: `COOKIE_SECRET` signs the session cookie. Without it NPMpro makes one on the first start and keeps it in the data folder. Set it only when the secret must not live in the data volume, see [Configuration](Configuration#cookie_secret).
 
+The compose file keeps the container log to three files of 10 MB each, because Docker keeps it without limit by default. Change `max-size` and `max-file` under `logging` to keep more.
+
 Images: `docker.io/blackbush/npmpro` or `ghcr.io/theblackbush/npmpro`, tags `latest`, `develop` and version tags such as `1.0.0`.
 
 ## Capabilities

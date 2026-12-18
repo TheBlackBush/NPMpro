@@ -179,6 +179,10 @@ jobs:
       - name: Every DNS Plugin Works
         if: ${{ steps.certbot.outputs.changed == 'true' }}
         run: sh .github/scripts/dns-plugins-check.sh npmpro
+      - name: nginx Starts Again After Its Master Is Killed
+        env:
+          CHECK_PASSWORD: ${{ env.CHECK_PASSWORD }}
+        run: .github/scripts/nginx-restart-check.sh npmpro
       - name: PUID Binds Low Ports
         run: .github/scripts/puid-low-ports.sh npmpro:test npmpro-puid
       - name: Container Logs

@@ -900,6 +900,13 @@ try {
 	}
 	console.log("checked: X-Forwarded-Proto from a trusted proxy");
 
+	// an h2c upgrade request never reaches the upstream: nginx drops the Upgrade and HTTP2-Settings it got (nginx.conf)
+	const h2c = await echoed(ECHO_HOST, { upgrade: "h2c", "http2-settings": "AAMAAABkAARAAAAAAAIAAAAA" });
+	if (h2c.upgrade !== undefined || h2c["http2-settings"] !== undefined) {
+		failures.push(`h2c upgrade reached the upstream as Upgrade ${h2c.upgrade}, HTTP2-Settings ${h2c["http2-settings"]}`);
+	}
+	console.log("checked: h2c upgrade is dropped");
+
 	// CrowdSec AppSec sees the client's own headers (patches/lua-cs-bouncer-appsec-client-headers.patch): the bouncer
 	// on with this echo server as LAPI (no decisions) and AppSec (allows); the admin UI is left out of the bouncer so
 	// this script's own API calls never meet it, and the settings are put back afterwards

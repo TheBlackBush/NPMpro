@@ -54,17 +54,22 @@ When a check fails at startup, the container prints the reason and then waits in
 
 An environment variable hides a value you saved in Settings: the variable wins.
 
-- The start-up line "Saved settings hidden by environment variables" in `docker logs npmpro` names the variable and the setting.
-- The Settings card shows "A saved value is hidden by NAMES."
+- The start-up line "Saved settings hidden by environment variables" in `docker logs npmpro` and the Settings card name the variable.
 
 **What to do:** remove the variable from `compose.yaml`, or change it, then restart the container.
+
+## nginx stopped but the container runs
+
+NPMpro starts nginx again by itself when its master process died, and the health check fails until it runs.
+
+**What to do:** if it keeps dying, read the nginx error log in `docker logs npmpro`.
 
 ## A host shows offline or "Config error"
 
 NPMpro tests the nginx config whenever it writes one. If the test fails, the host gets a red "Config error" status (click it to see the nginx message), and nginx keeps running with the other hosts.
 
 - The usual cause is custom or advanced config of that host (or a custom location).
-- Without a message from nginx, read the nginx error log in the docker logs.
+- Without a message, read the nginx error log in the docker logs.
 - If the formatter fails on non-standard custom config, turn off Format nginx configs in Settings, Advanced.
 - **Forward authentication: no upstream for `<Provider>`:** set the default upstream for that provider in Settings, Forward authentication, or the host's own upstream, see [Forward authentication](Forward-Authentication).
 
@@ -94,37 +99,37 @@ The log shows `Certbot lineage npm-<id> has no certificate and is no longer rene
 
 ## HTTP/3 does not work
 
-**What to do:** check in order.
+**What to do:** check:
 
 - Expose the https port over udp too (443/udp). With `network_mode: host` this is a firewall or router question.
 - Turn on HTTP/3 Support for the host.
 - HTTP/3 is off when `DISABLE_H3_QUIC=true` or when the https listener uses the proxy protocol (`LISTEN_PROXY_PROTOCOL` or `LISTEN_PROXY_PROTOCOL_HTTPS`).
-- Browsers switch to HTTP/3 only after a first connection over HTTP/2, so reload the page once.
+- Browsers use HTTP/3 only after a first HTTP/2 connection: reload once.
 
 ## The logs show the wrong client IPs
 
-If NPMpro sits behind another proxy, load balancer or tunnel, nginx only sees that proxy's IP until you trust it.
+Behind another proxy, load balancer or tunnel, nginx sees only that proxy's IP until you trust it.
 
 **What to do:**
 
 - Add the proxy's IP or range to Trusted proxy IPs in Settings, Network (or `TRUST_IP`).
-- Behind Cloudflare, turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`), but read the [notes on Cloudflare](Security-Network-and-TLS#cloudflare-checklist) first.
+- Behind Cloudflare, turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`) after reading the [notes on Cloudflare](Security-Network-and-TLS#cloudflare-checklist).
 - A proxy that sends the PROXY protocol needs `LISTEN_PROXY_PROTOCOL` (or the `_HTTP` / `_HTTPS` variant).
 
 ## Visitors get 429 Too Many Requests
 
-The host has a rate limit that the visitor exceeded. The zone name in the error log line names the host, for example `npmpro_rl_proxy_5` is proxy host 5, see [Rate limiting](Rate-limiting#names-in-the-log).
+The visitor exceeded the host's rate limit. The zone name in the error log line names the host (`npmpro_rl_proxy_5` is proxy host 5), see [Rate limiting](Rate-limiting#names-in-the-log).
 
 **What to do:**
 
 - Raise the rate or the burst of the host.
-- Add the address to the host's exclusions if one client (a monitor, an office) is allowed more.
-- If everyone is limited at once, the host sees one shared address: set Trusted proxy IPs, see [The logs show the wrong client IPs](#the-logs-show-the-wrong-client-ips).
-- Turn on dry run to see who would be limited without refusing anyone.
+- Add the address to the host's exclusions if one client is allowed more.
+- If everyone is limited at once, set Trusted proxy IPs, see [The logs show the wrong client IPs](#the-logs-show-the-wrong-client-ips).
+- Turn on dry run to see who would be limited.
 
 ## Signed out after every restart
 
-This happens when the data folder is not kept or `cookie-secret` in it cannot be written (the start log says so).
+This happens when the data folder is not kept or `cookie-secret` in it cannot be written.
 
 **What to do:** mount `/data` as a volume that survives a recreate, or set `COOKIE_SECRET` to a long random string in `compose.yaml` and recreate the container. [Configuration](Configuration#cookie_secret) shows how to generate one.
 

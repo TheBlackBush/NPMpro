@@ -28,6 +28,9 @@ const CPU_LIST = /^\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*$/u;
 const CPU_LIST_LINE = /^Cpus_allowed_list:[ \t]*(?<list>\S*)[ \t]*$/mu;
 const MAX_CPUS = 1024;
 const STATUS_FILE = "/proc/self/status";
+const LIMITS_FILE = "/proc/1/limits";
+const SELF_LIMITS_FILE = "/proc/self/limits";
+const OPEN_FILES_LINE = /^Max open files[ \t]+(?<soft>\S+)[ \t]+(?<hard>\S+)/mu;
 
 const onOff = (value) => (value ? "on" : "off");
 
@@ -126,12 +129,59 @@ const affinityOf = (setting, cpusAllowed) => {
 };
 
 /**
+ * The open file limits nginx starts with. Node raises its own soft limit to the hard one at startup, so the backend's
+ * own file would hide the container's soft limit: PID 1 (tini; dinit and every service inherit its limits) is read
+ * instead. When that cannot be read, only the hard limit (which Node keeps) is known: soft 0 asks for the line every
+ * time, so this writes min(2 x connections, hard) where nginx-core-files.sh, whose own soft limit is the container's,
+ * writes no line. Both are safe (nginx never goes above the hard limit), but core-main.conf then differs between them.
+ *
+ * @param   {Object}   [options]
+ * @param   {string}   [options.limitsFile]  NPMPRO_PROC_LIMITS (tests) or /proc/1/limits
+ * @param   {string}   [options.selfFile]    the fallback, /proc/self/limits
+ * @param   {Function} [options.readText]    (file) => text or null
+ * @returns {{soft: number, hard: number}|null}  Infinity for unlimited, null when neither can be read
+ */
+const readOpenFiles = ({
+	limitsFile = process.env.NPMPRO_PROC_LIMITS ?? LIMITS_FILE,
+	selfFile = SELF_LIMITS_FILE,
+	readText = readStatus,
+} = {}) => {
+	const count = (text) => (text === "unlimited" ? Number.POSITIVE_INFINITY : Number(text));
+	const parse = (source) => {
+		const found = readText(source)?.match(OPEN_FILES_LINE)?.groups;
+		if (!found) return null;
+		const soft = count(found.soft);
+		const hard = count(found.hard);
+		return Number.isNaN(soft) || Number.isNaN(hard) ? null : { soft, hard };
+	};
+	const limits = parse(limitsFile);
+	if (limits) return limits;
+	const own = parse(selfFile);
+	return own ? { soft: 0, hard: own.hard } : null;
+};
+
+/**
+ * A proxied connection takes two descriptors: twice the connections, up to the hard limit (a dropped capability can not
+ * raise it), and only when that is more than the soft limit nginx starts with
+ *
+ * @param   {number} connections  worker_connections
+ * @param   {{soft: number, hard: number}|null} openFiles  readOpenFiles()
+ * @returns {string[]}  the worker_rlimit_nofile line, or none
+ */
+const rlimitLines = (connections, openFiles) => {
+	if (!openFiles) return [];
+	const wanted = Math.min(connections * 2, openFiles.hard);
+	return wanted > openFiles.soft ? [`worker_rlimit_nofile ${wanted};`] : [];
+};
+
+/**
  * @param   {Object} values  the merged values of the nginx group (mergeRuntimeConfig("nginx", ...).values)
  * @param   {Object} [options]
  * @param   {string|null} [options.cpusAllowed]  the container's CPU list (default: this process's)
+ * @param   {{soft: number, hard: number}|null} [options.openFiles]  the open file limits (default: readOpenFiles())
  * @returns {{main: string, events: string, http: string, stream: string, affinityNote: string|null}}
  */
-const renderNginxCore = (values, { cpusAllowed = readCpusAllowed() } = {}) => {
+const renderNginxCore = (values, { cpusAllowed = readCpusAllowed(), openFiles = readOpenFiles() } = {}) => {
 	const affinity = affinityOf(values.cpu_affinity ?? "off", cpusAllowed);
 	const modules = Object.entries(CORE_MODULES)
 		.filter(([key]) => values[key])
@@ -145,6 +195,7 @@ const renderNginxCore = (values, { cpusAllowed = readCpusAllowed() } = {}) => {
 			...(values.worker_shutdown_timeout === "0"
 				? []
 				: [`worker_shutdown_timeout ${values.worker_shutdown_timeout};`]),
+			...rlimitLines(values.worker_connections, openFiles),
 			...modules,
 		]),
 		// 512 is nginx's own default and left out, so a custom events.conf may set it
@@ -155,4 +206,13 @@ const renderNginxCore = (values, { cpusAllowed = readCpusAllowed() } = {}) => {
 	};
 };
 
-export { affinityOf, cpuAffinityMask, NGINX_CORE_FILES, parseCpuList, readCpusAllowed, renderNginxCore, resolverLine };
+export {
+	affinityOf,
+	cpuAffinityMask,
+	NGINX_CORE_FILES,
+	parseCpuList,
+	readCpusAllowed,
+	readOpenFiles,
+	renderNginxCore,
+	resolverLine,
+};

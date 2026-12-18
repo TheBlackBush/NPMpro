@@ -5,6 +5,18 @@
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 077
 
+# a killed master leaves its pid file, and its workers can keep answering on the ports: the API then looks fine
+# while nginx can not be restarted or reloaded
+nginx_master_alive() {
+    pid="$(cat "${NPMPRO_TEST_HEALTHCHECK_PID_FILE:-/run/nginx/nginx.pid}" 2> /dev/null)"
+    case "$pid" in "" | *[!0-9]*) return 1 ;; esac
+    case "$(cat "${NPMPRO_TEST_HEALTHCHECK_PROC_DIR:-/proc}/$pid/cmdline" 2> /dev/null | tr '\0' ' ')" in
+        "nginx: master process"*) return 0 ;;
+    esac
+    return 1
+}
+[ "${NPMPRO_TEST_HEALTHCHECK_SOURCE_ONLY:-}" = "1" ] && return 0
+
 GOA=false
 PHP83=false
 PHP84=false
@@ -30,7 +42,7 @@ if [ -f /etc/npmpro/healthcheck.env ] && [ ! -L /etc/npmpro/healthcheck.env ]; t
 fi
 
 # no request while the backend has not created its socket yet: nginx would log a crit line for it
-if (if [ "$GOA" = "true" ]; then [ -f /tmp/goa/index.html ] && [ -S /run/goaccess.sock ]; fi && if [ "$PHP83" = true ]; then cgi-fcgi -bind -connect /run/php83.sock > /dev/null 2>&1; fi && if [ "$PHP84" = true ]; then cgi-fcgi -bind -connect /run/php84.sock > /dev/null 2>&1; fi && if [ "$PHP85" = true ]; then cgi-fcgi -bind -connect /run/php85.sock > /dev/null 2>&1; fi && [ -S /run/npmpro.sock ] && [ "$(curl -A "NPMpro/healthcheck" -sSk https://"$NPM_IPV4_BINDING":"$NPM_PORT"/api | jq --raw-output .status)" = "OK" ]); then
+if (if [ "$GOA" = "true" ]; then [ -f /tmp/goa/index.html ] && [ -S /run/goaccess.sock ]; fi && if [ "$PHP83" = true ]; then cgi-fcgi -bind -connect /run/php83.sock > /dev/null 2>&1; fi && if [ "$PHP84" = true ]; then cgi-fcgi -bind -connect /run/php84.sock > /dev/null 2>&1; fi && if [ "$PHP85" = true ]; then cgi-fcgi -bind -connect /run/php85.sock > /dev/null 2>&1; fi && [ -S /run/npmpro.sock ] && [ "$(curl -A "NPMpro/healthcheck" -sSk https://"$NPM_IPV4_BINDING":"$NPM_PORT"/api | jq --raw-output .status)" = "OK" ] && nginx_master_alive); then
 	echo "OK"
 	exit 0
 else

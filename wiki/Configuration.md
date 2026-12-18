@@ -33,6 +33,14 @@ Every setting and variable is one of three classes. The class decides where a va
 
 The saved value is kept and applies again when you remove the variable and restart. At each start one log line names the variables and setting keys that hide a saved value, never the values: `Saved settings hidden by environment variables (they apply again when the variable is removed): SMTP_PASSWORD (email.password), TZ (advanced.time_zone)`.
 
+## Reloads and long connections
+
+When nginx reloads, the old workers keep their open connections (websockets, downloads, streams) for `NGINX_WORKER_SHUTDOWN_TIMEOUT` (default `1h`). After that time nginx closes them and the clients reconnect.
+
+- **Longer:** websockets survive more host saves, but old workers stay in memory longer.
+- **Shorter:** connections of a disabled host end sooner and old workers go away sooner.
+- **Reloads follow real changes:** a save that changes the nginx config reloads nginx. The certificate check (every `CERTBOT_RUN_INTERVAL` hours, default 3) reloads it only when a certificate in use or an OCSP response changed. With ECH on, the key rotation reloads it every `ECH_ROTATION_INTERVAL` hours.
+
 ## COOKIE_SECRET
 
 You do not need this: NPMpro makes a random secret for the session cookie on the first start and keeps it in `/data/npmpro/cookie-secret`. Users stay signed in across restarts, recreates, upgrades and a [database move](Database) as long as the data volume is kept. The file is not in a [backup](Backup-and-restore): an instance restored on a new data volume makes a new one, and everyone signs in once again.

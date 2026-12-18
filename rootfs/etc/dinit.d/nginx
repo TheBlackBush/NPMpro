@@ -1,5 +1,5 @@
 type = process
-command = nginx -e stderr -l unix:/run/nginx-control.sock
+command = /usr/local/bin/nginx-run.sh
 term-signal = QUIT
 restart = yes
 options = shares-console

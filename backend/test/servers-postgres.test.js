@@ -4,6 +4,7 @@ import { restoreListTests } from "./support/allowed-hosts-restore.js";
 import { startApi } from "./support/api.js";
 import { hostQueryTests } from "./support/host-queries.js";
 import { newInstallTests } from "./support/new-install.js";
+import { renewalReloadTests } from "./support/renewal-reload.js";
 import { ENGINES, resetEngine } from "./support/servers.js";
 
 const ctx = {};
@@ -22,6 +23,7 @@ describe("new install and host queries on Postgres", { skip: engine.skip, timeou
 	newInstallTests(ctx);
 	hostQueryTests(ctx);
 	allowedHostTests(ctx);
+	renewalReloadTests(ctx);
 	// replaces users: last
 	restoreListTests(ctx);
 });

@@ -87,6 +87,7 @@ These variables are not supported anymore. If one is set, the container prints t
 
 ## Data and operations
 
+- **Container log size:** the example compose.yaml and the Unraid template now keep the container logs to three files of 10 MB each (Docker keeps them without limit by default). An existing install keeps its unlimited logs: copy the `logging` block of [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/develop/compose.yaml) into your own, or on Unraid add `--log-opt max-size=10m --log-opt max-file=3` to Extra Parameters (an installed template keeps its old value).
 - **PostgreSQL:** a database move needs PostgreSQL 15 or newer and refuses 13 and 14. An instance already running on 13 or 14 through `DB_POSTGRES_*` still starts; move it, see [Database](Database#moving-postgresql-to-a-new-major-version).
 - **Instance key:** `/data/npmpro/dns-credentials.key` is renamed to `secret.key` at the first start (a copy of /data with the old name still works). Start-up now refuses a key that cannot open the saved secrets instead of creating a new one: see [Troubleshooting: Instance key](Troubleshooting-Instance-key#the-instance-key-is-refused).
 - **Unknown migrations:** a database from a newer version, which lists migrations this version does not have, stops the start with a message that names them, before anything changes. To go back, restore a copy ([Before you upgrade](#before-you-upgrade)).

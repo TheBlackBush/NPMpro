@@ -153,6 +153,8 @@ describe("value registry and the environment reads", () => {
 		"NPMPRO_NGINX_WORKER_GID",
 		// a test seam: the path of the process status file
 		"NPMPRO_PROC_STATUS",
+		// a test seam: the path of the process limits file
+		"NPMPRO_PROC_LIMITS",
 	];
 	const INTERNAL_PREFIXES = ["NPMPRO_TEST_"];
 	const READS = [
