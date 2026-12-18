@@ -83,5 +83,5 @@
 			}
 		}
 	},
-	"description": "A name of a host held another record, so nothing was written. This removes the record row and leaves the name as it is at the provider; the name is no longer ticked.\n\nNeeds: the manage right of the record's host type, the credential visible"
+	"description": "A name of a host held another record, so nothing was written. This removes the record row and leaves the name as it is at the provider; the name is no longer ticked.\n\nNeeds: the manage right of the record's host type, the credential visible and the token's Allow delete switch"
 }

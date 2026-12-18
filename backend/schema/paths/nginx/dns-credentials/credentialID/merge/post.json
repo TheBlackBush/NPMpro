@@ -144,5 +144,5 @@
 			}
 		}
 	},
-	"description": "Moves every certificate, dynamic DNS record and domain of the source to the target and deletes the source. Both need the same DNS provider and the same owner. The target keeps its values; the credentials file of each moved certificate is rewritten with them. A source domain whose name the target already holds is dropped. The audit log gets an updated entry for the target and a deleted entry for the source, without values.\n\nNeeds: Certificates manage"
+	"description": "Moves every certificate, dynamic DNS record and domain of the source to the target and deletes the source. Both need the same DNS provider and the same owner. The target keeps its values; the credentials file of each moved certificate is rewritten with them. A source domain whose name the target already holds is dropped. The audit log gets an updated entry for the target and a deleted entry for the source, without values.\n\nNeeds: Certificates manage and the token's Allow delete switch"
 }
