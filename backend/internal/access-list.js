@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { assertAccessListRules, assertCountryRules, clientsWithAddress } from "../lib/access-list-rules.js";
 import errs from "../lib/error.js";
 import { PROXY_HOST_GRAPH } from "../lib/host-expand.js";
+import { fileHash } from "../lib/htpasswd.js";
 import { removePlacePages, writePlacePages } from "../lib/landing-pages/files.js";
 import { assertPageFields, keepSavedPages } from "../lib/landing-pages/html.js";
 import { auditPageHtml, withoutPageHtml } from "../lib/landing-pages/types.js";
@@ -489,9 +490,13 @@ const internalAccessList = {
 	 * @param {*} items
 	 */
 	writeData: async (htpasswdFile, items) => {
-		const validItems = (items ?? []).filter((item) => item.username?.length > 0 && item.password?.length > 0);
+		const validItems = (items ?? []).filter((item) => item.username?.length > 0);
 		logger.info(`Adding ${validItems.length} user(s) to the access file`);
-		await writeSecretFile(htpasswdFile, validItems.map((item) => `${item.username}:${item.password}\n`).join(""), {
+		// a user without a password gets a locked hash, so the list stays closed instead of dropping the user
+		const lines = await Promise.all(
+			validItems.map(async (item) => `${item.username}:${await fileHash(item.password)}\n`),
+		);
+		await writeSecretFile(htpasswdFile, lines.join(""), {
 			workerReadable: true,
 		});
 	},

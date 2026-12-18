@@ -13,7 +13,7 @@ const getMergedItems = (accessLists) => {
 
 	for (const accessList of accessLists || []) {
 		for (const item of accessList.items || []) {
-			if (item.username && item.password && !seen.has(item.username)) {
+			if (item.username && !seen.has(item.username)) {
 				seen.add(item.username);
 				merged.push(item);
 			}
