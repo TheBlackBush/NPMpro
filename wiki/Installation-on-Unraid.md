@@ -31,6 +31,8 @@ Until the first release the container's icon stays empty: the template points th
 | Appdata | `/mnt/user/appdata/npmpro` | All NPMpro data (database, certificates, configs, logs). |
 | PUID, PGID | 99, 100 | The user and group NPMpro runs as (`nobody` and `users` on Unraid). |
 
+The template limits the container log to three files of 10 MB each with `--log-opt max-size=10m --log-opt max-file=3` in Extra Parameters (advanced view). Change the numbers there to keep more.
+
 Unraid passes the server's time zone to every container as `TZ`, so NPMpro uses it (Settings, Advanced, Time zone then shows it as set by the environment).
 
 Show more settings for the advanced ones: `COOKIE_SECRET` (optional, see [Configuration](Configuration#cookie_secret)), `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` (the first admin without the setup page, first start only), their `_FILE` forms and the Secrets folder (see below). Unraid passes an empty field as an empty variable, and NPMpro treats an empty variable as not set.

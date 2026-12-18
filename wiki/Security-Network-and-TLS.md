@@ -54,7 +54,7 @@ ECH hides the host name of a connection from the network. NPMpro generates and r
 1. Start the container. It creates an empty `/opt/npmpro/tls/ech/cron.sh`; put your script in that file.
 2. In the script, run the built-in `ech.sh <public-name> <identifier> [max-name-length (default 64)]`. It writes the current and the previous key to `/opt/npmpro/tls/ech/` and prints the Base64 ECH config list.
 3. Let the script push that config list to your DNS provider, as the `ech` value of the HTTPS record of your host names. [`ech-cron-cloudflare-example.sh`](https://github.com/TheBlackBush/NPMpro/blob/develop/ech-cron-cloudflare-example.sh) does it for Cloudflare: add your API token, zones and records.
-4. Wait for the next run. While the file is not empty, NPMpro runs it at the start and then every hour, turns on ECH in the nginx config and reloads nginx. Change the interval with ECH key rotation interval in Settings, Certificates & TLS (or `ECH_ROTATION_INTERVAL`, 1 to 24 hours). Then check that the HTTPS record of your host names carries the config.
+4. Wait for the next run. While the file is not empty, NPMpro runs it at the start and then every hour, turns on ECH in the nginx config and reloads nginx (each reload ends long connections after the [worker shutdown timeout](Configuration#reloads-and-long-connections)). Change the interval with ECH key rotation interval in Settings, Certificates & TLS (or `ECH_ROTATION_INTERVAL`, 1 to 24 hours). Then check that the HTTPS record of your host names carries the config.
 
 Good to know:
 

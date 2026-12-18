@@ -110,6 +110,8 @@ below as its release notes.
 
 ### Changed
 
+- **Certificates:** the renewal run reloads nginx only when a certificate in use or an OCSP response changed (before, every run did, and a reload ended long connections such as websockets after `NGINX_WORKER_SHUTDOWN_TIMEOUT`); a failed reload is retried at the next run.
+- **Logs:** the container log is limited to three files of 10 MB in `compose.yaml` and the Unraid template.
 - **CrowdSec:** the bouncer reports itself as `crowdsec-npmpro-bouncer`; its API key and the bans stay.
 - **Logs:** new installs write the access and stream logs as JSON, the format the NPMpro CrowdSec collection reads best. Existing installs, imports and database moves keep their format, a full restore brings the format of the backup (classic when it has none); `NGINX_LOG_FORMAT` still wins.
 - **CrowdSec:** the bouncer settings file is `/data/npmpro/crowdsec.conf`, written by NPMpro only (the old generated file in `/data/crowdsec` is removed at the first start, a hand-edited one is imported and renamed); the admin UI choice defaults to Bans only on new installs and on installs moved from an old `crowdsec.conf`, installs that already had CrowdSec settings keep theirs.
@@ -175,6 +177,9 @@ below as its release notes.
 
 ### Fixed
 
+- **nginx:** nginx starts again by itself after its master process died (the orphaned workers are ended first), and the health check fails while no nginx master runs.
+- **nginx:** temp files are cleared on a container restart (no more rm errors in the log), and the open file limit of nginx is set to twice `NGINX_WORKER_CONNECTIONS` (up to the container's hard limit), so a high connection count no longer warns or runs out of files.
+- **Hosts:** an `Upgrade: h2c` request (in any case, also inside a list) is no longer passed to the upstream; websockets pass as before.
 - **Access lists:** a list user without a password (after a restore or merge without secrets) no longer leaves the host open: that user cannot sign in until a password is set, and the restore and merge results name such lists.
 - **Access lists:** passwords stored in clear text (data moved from nginx-proxy-manager) are hashed at the first start after the update, which also writes every access list file again, so those users can sign in.
 - **Users:** saving permissions that hide every section no longer locks user management for everyone.
