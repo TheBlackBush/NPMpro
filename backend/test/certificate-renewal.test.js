@@ -42,7 +42,7 @@ beforeEach(async () => {
 	internalCertificate.intervalProcessing = false;
 });
 
-it("a renewal run renews, reloads, reads each expiry again and lets the next run start", async () => {
+it("a renewal run renews, reads each expiry again and lets the next run start", async () => {
 	const certificate = await requested("renew.example.com");
 	await api
 		.db("certificate")
@@ -55,7 +55,8 @@ it("a renewal run renews, reloads, reads each expiry again and lets the next run
 	assert.equal(renews.length, 1);
 	assert.ok(renews[0].endsWith(" renew --quiet"));
 	assert.equal(renews[0].includes("--server"), false);
-	assert.equal(api.outside.control.reloads, reloads + 1);
+	// no enabled host uses the certificate and no file nginx reads changed
+	assert.equal(api.outside.control.reloads, reloads);
 	const row = await api.db("certificate").where({ id: certificate.id }).first();
 	assert.notEqual(String(row.expires_on).slice(0, 4), "2000");
 	assert.equal(validFromProblem(row), null);
@@ -87,11 +88,11 @@ it("a renewal run still renews when the renewal confs cannot be listed", async (
 	assert.equal(internalCertificate.intervalProcessing, false);
 });
 
-it("a failed renewal run still reloads and frees the flag", async () => {
+it("a failed renewal run changes nothing nginx reads and frees the flag", async () => {
 	await certbotFails(api, "renew failed");
 	const reloads = api.outside.control.reloads;
 	await internalCertificate.processExpiringHosts();
-	assert.equal(api.outside.control.reloads, reloads + 1);
+	assert.equal(api.outside.control.reloads, reloads);
 	assert.equal(internalCertificate.intervalProcessing, false);
 });
 

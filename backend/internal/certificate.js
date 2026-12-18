@@ -16,8 +16,9 @@ import { expiryState } from "../lib/expiry.js";
 import { pickCertificateFields } from "../lib/helpers.js";
 import { withoutPageHtml } from "../lib/landing-pages/types.js";
 import { rooted } from "../lib/paths.js";
+import { changedPaths, fileStates, fullchainFiles, responseFiles } from "../lib/renewal-reload.js";
 import { createRenewalTimer } from "../lib/renewal-timer.js";
-import { getRuntimeConfig } from "../lib/runtime-config.js";
+import { effectiveEnv, getRuntimeConfig } from "../lib/runtime-config.js";
 import apiValidator from "../lib/validator/api.js";
 import { ssl as logger } from "../logger.js";
 import certificateModel from "../models/certificate.js";
@@ -166,6 +167,41 @@ const validityColumns = (dates) => ({
 	npmpro_valid_from: dayjs.unix(dates.from).format("YYYY-MM-DD HH:mm:ss"),
 });
 
+// the Let's Encrypt certificates an enabled host, an enabled stream or the default host loads
+const certificatesInUse = async () => {
+	const ids = new Set();
+	for (const hostModel of [proxyHostModel, redirectionHostModel, deadHostModel, streamModel]) {
+		const rows = await hostModel
+			.query()
+			.select("certificate_id")
+			.where("enabled", true)
+			.whereNotNull("certificate_id");
+		for (const row of rows) ids.add(row.certificate_id);
+	}
+	const { values } = await getRuntimeConfig("certificates");
+	if (values.default_certificate_id > 0) ids.add(values.default_certificate_id);
+	const letsencrypt = await certificateModel
+		.query()
+		.select("id")
+		.where("provider", "letsencrypt")
+		.whereIn("id", [...ids]);
+	return letsencrypt.map((row) => row.id);
+};
+
+// the files nginx reads from a renewal: the chains in use and every OCSP response
+const renewalFileStates = async () => {
+	try {
+		return await fileStates([
+			...fullchainFiles(await certificatesInUse()),
+			...(await responseFiles(["acme", "custom"])),
+		]);
+	} catch (err) {
+		// not knowing what changed keeps the old behaviour: reload
+		logger.warn(`Certificate files not compared: ${err.message}`);
+		return null;
+	}
+};
+
 const internalCertificate = {
 	...certificateInfo,
 	...certificateAcme,
@@ -215,10 +251,18 @@ const internalCertificate = {
 
 		try {
 			const before = await snapshotBeforeRenewal();
+			const filesBefore = await renewalFileStates();
 			const renewal = await renewDue(before.rows);
 
 			try {
-				await internalNginx.reload();
+				// a reload ends the long connections (WebSockets) of the old workers, so only a change in what nginx
+				// reads is worth it; the fetch is the one reload() makes, bounded to once in 10 minutes
+				const env = effectiveEnv();
+				if (env.ACME_OCSP_STAPLING === "true") await internalNginx.fetchOcsp("acme");
+				if (env.CUSTOM_OCSP_STAPLING === "true") await internalNginx.fetchOcsp("custom");
+				const filesAfter = await renewalFileStates();
+				if (!filesBefore || !filesAfter || changedPaths(filesBefore, filesAfter).length > 0)
+					await internalNginx.reload();
 			} catch (err) {
 				logger.error(err);
 			}
