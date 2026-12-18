@@ -15,6 +15,9 @@ const localClients = [
 	"fe80::1",
 ];
 
+const WARN_LEVEL = /warn/u;
+const ENV_HINT = /INITIAL_ADMIN_\*/u;
+
 const first = { name: "First", email: "First.Admin@Example.com", auth: { type: "password", secret: PASSWORD } };
 
 let api;
@@ -33,9 +36,24 @@ it("says setup is open while no user exists, and no login works", async () => {
 });
 
 it("refuses a public address with the translated message and creates no user", async () => {
-	const refused = await api.client("198.51.100.7").post("/users/setup", first);
+	const lines = [];
+	const quiet = console.log;
+	console.log = (...args) => lines.push(args.join(" "));
+	let refused;
+	try {
+		refused = await api.client("198.51.100.7").post("/users/setup", first);
+	} finally {
+		console.log = quiet;
+	}
 	assert.equal(refused.status, 403);
 	assert.equal(refused.body.error.message_i18n, "error.setup-local-only");
+	const logged = lines.filter((line) => line.includes("198.51.100.7"));
+	assert.equal(logged.length, 1);
+	assert.match(logged[0], WARN_LEVEL);
+	assert.match(logged[0], ENV_HINT);
+	const mapped = await api.client("::ffff:198.51.100.7").post("/users/setup", first);
+	assert.equal(mapped.status, 403);
+	assert.equal(mapped.body.error.message_i18n, "error.setup-local-only");
 	assert.equal((await api.db("user").count({ n: "*" }).first()).n, 0);
 	assert.equal((await api.client().get("")).body.setup, false);
 });

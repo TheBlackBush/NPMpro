@@ -154,6 +154,9 @@ router
 			}
 			// a server on the internet must not give its first administrator to whoever reaches it first
 			if (!isLocalNetworkAddress(req.ip)) {
+				logger.warn(
+					`The first administrator was refused from ${req.ip}: setup is only open to a local address. Use the local network, an SSH tunnel, or the INITIAL_ADMIN_* variables.`,
+				);
 				throw new errs.PermissionError(
 					"Create the first administrator from your local network, or set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD.",
 					"error.setup-local-only",
