@@ -4,6 +4,8 @@
 // the password. The throttle is not limited to startup: knex's connection warnings go through it as long as the process
 // runs. Only the startup calls connected(), so the line for a database that answers again is logged at startup only.
 
+import { withErrorHint } from "./database/error-hint.js";
+
 const REPEAT_MS = 30_000;
 // the first line of knex's own connection warnings, without its prefix: the same text as the startup error's message
 const KNEX_CONNECTION_WARNING = /^(?:Acquire connection error|Connection Error): (?:Error: )?(?<message>.*)$/u;
@@ -37,7 +39,9 @@ const createRetryLog = ({ log, now = Date.now, repeatMs = REPEAT_MS }) => {
 			}
 			if (at - current.shortAt < repeatMs) return "quiet";
 			current.shortAt = at;
-			log.warn(reached ? `Startup still failing: ${key}` : `Still waiting for the database: ${key}`);
+			log.warn(
+				reached ? `Startup still failing: ${key}` : `Still waiting for the database: ${withErrorHint(key)}`,
+			);
 			return "short";
 		},
 		/** The database answers: one line after failures to reach it, and a later failure counts as new */

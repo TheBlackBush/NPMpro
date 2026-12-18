@@ -103,7 +103,7 @@ services:
 #      - "DB_MYSQL_PASSWORD=<password>"
 #      - "DB_MYSQL_PASSWORD_FILE=/run/secrets/db_mysql_password" # DB_MYSQL_PASSWORD from a file instead (a Docker secret, see secrets: below)
 #      - "DB_MYSQL_NAME=npmpro"
-#      - "DB_MYSQL_SSL=true" # TLS to the database, default false
+#      - "DB_MYSQL_SSL=true" # TLS to the database, default false. MySQL 8 (caching_sha2_password users) needs it, or a mysql_native_password user
 #      - "DB_MYSQL_SSL_REJECT_UNAUTHORIZED=false" # with DB_MYSQL_SSL: reject an untrusted server certificate, default true
 #      - "DB_MYSQL_SSL_VERIFY_IDENTITY=false" # with DB_MYSQL_SSL: check the server name in its certificate, default true
 #      - "DB_POSTGRES_HOST=127.0.0.1" # PostgreSQL host, used when DB_POSTGRES_HOST, DB_POSTGRES_USER and DB_POSTGRES_NAME are set (and no MySQL host is)

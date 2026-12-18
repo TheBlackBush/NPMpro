@@ -20,7 +20,7 @@ After a move it also says when and from which engine NPMpro was moved.
 
 | Engine | Minimum |
 |---|---|
-| MySQL | 8.0 |
+| MySQL | 8.0 (8.x users made with `caching_sha2_password` need `DB_MYSQL_SSL=true` or a `mysql_native_password` user) |
 | MariaDB | 10.6 |
 | PostgreSQL | 15 (tested with 19, the version in CI) |
 
