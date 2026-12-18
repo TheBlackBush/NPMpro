@@ -2017,7 +2017,7 @@
 	"settings.backup.restore.count": "{type}: {count}",
 	"settings.backup.restore.done": "Резервная копия восстановлена.",
 	"settings.backup.restore.locked-lists.item": "{name} (пользователи: {users})",
-	"settings.backup.restore.locked-lists.title": "Эти списки доступа никого не пускают, пока вы не зададите пароль ({count})",
+	"settings.backup.restore.locked-lists.title": "В этих списках доступа есть пользователи без пароля: они не смогут войти, пока вы не зададите пароль ({count})",
 	"settings.backup.restore.made-with": "Создана в NPMpro {version} {date}, автор: {name}",
 	"settings.backup.restore.missing-secrets": "Восстановлено без секретов, в резервной копии их нет ({count})",
 	"settings.backup.restore.offline-hosts": "Хосты оставлены офлайн, так как nginx отклонил их конфигурацию ({count})",

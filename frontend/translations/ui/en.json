@@ -2017,7 +2017,7 @@
 	"settings.backup.restore.count": "{type}: {count}",
 	"settings.backup.restore.done": "The backup was restored.",
 	"settings.backup.restore.locked-lists.item": "{name} (users: {users})",
-	"settings.backup.restore.locked-lists.title": "These access lists let nobody in until you set a password ({count})",
+	"settings.backup.restore.locked-lists.title": "These access lists have users without a password: they cannot sign in until you set one ({count})",
 	"settings.backup.restore.made-with": "Made with NPMpro {version} on {date} by {name}",
 	"settings.backup.restore.missing-secrets": "Restored without secrets, the backup holds none ({count})",
 	"settings.backup.restore.offline-hosts": "Hosts left offline because nginx rejected their config ({count})",

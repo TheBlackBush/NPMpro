@@ -2017,7 +2017,7 @@
 	"settings.backup.restore.count": "{type}: {count}",
 	"settings.backup.restore.done": "バックアップを復元しました。",
 	"settings.backup.restore.locked-lists.item": "{name}（ユーザー: {users}）",
-	"settings.backup.restore.locked-lists.title": "パスワードを設定するまで、これらのアクセスリストは誰も通しません（{count}）",
+	"settings.backup.restore.locked-lists.title": "これらのアクセスリストにはパスワードのないユーザーがいます。パスワードを設定するまでサインインできません（{count}）",
 	"settings.backup.restore.made-with": "{date} に {name} が NPMpro {version} で作成",
 	"settings.backup.restore.missing-secrets": "シークレットなしで復元されました。バックアップには含まれていません ({count})",
 	"settings.backup.restore.offline-hosts": "nginx が設定を拒否したためオフラインのままのホスト ({count})",

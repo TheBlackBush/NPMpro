@@ -2017,7 +2017,7 @@
 	"settings.backup.restore.count": "{type}: {count}",
 	"settings.backup.restore.done": "De back-up is hersteld.",
 	"settings.backup.restore.locked-lists.item": "{name} (gebruikers: {users})",
-	"settings.backup.restore.locked-lists.title": "Deze toegangslijsten laten niemand binnen totdat u een wachtwoord instelt ({count})",
+	"settings.backup.restore.locked-lists.title": "Deze toegangslijsten hebben gebruikers zonder wachtwoord: ze kunnen pas inloggen als u er een instelt ({count})",
 	"settings.backup.restore.made-with": "Gemaakt met NPMpro {version} op {date} door {name}",
 	"settings.backup.restore.missing-secrets": "Hersteld zonder geheimen, de back-up bevat er geen ({count})",
 	"settings.backup.restore.offline-hosts": "Hosts die offline blijven omdat nginx hun configuratie heeft geweigerd ({count})",

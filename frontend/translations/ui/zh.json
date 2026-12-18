@@ -2017,7 +2017,7 @@
 	"settings.backup.restore.count": "{type}：{count}",
 	"settings.backup.restore.done": "备份已恢复。",
 	"settings.backup.restore.locked-lists.item": "{name}（用户：{users}）",
-	"settings.backup.restore.locked-lists.title": "在您设置密码之前，这些访问列表不允许任何人进入（{count}）",
+	"settings.backup.restore.locked-lists.title": "这些访问列表中有没有密码的用户：在您设置密码之前，他们无法登录（{count}）",
 	"settings.backup.restore.made-with": "由 {name} 于 {date} 使用 NPMpro {version} 创建",
 	"settings.backup.restore.missing-secrets": "已在没有密钥的情况下恢复，备份中不包含密钥（{count}）",
 	"settings.backup.restore.offline-hosts": "因 nginx 拒绝其配置而保持离线的主机（{count}）",
