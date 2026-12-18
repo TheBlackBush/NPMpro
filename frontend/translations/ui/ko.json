@@ -2015,6 +2015,8 @@
 	"settings.backup.restore.continue": "계속",
 	"settings.backup.restore.count": "{type}: {count}",
 	"settings.backup.restore.done": "백업이 복원되었습니다.",
+	"settings.backup.restore.locked-lists.item": "{name} (사용자: {users})",
+	"settings.backup.restore.locked-lists.title": "비밀번호를 설정하기 전까지 이 접근 목록은 누구도 통과시키지 않습니다 ({count})",
 	"settings.backup.restore.made-with": "{date}에 {name}이(가) NPMpro {version}(으)로 만듦",
 	"settings.backup.restore.missing-secrets": "시크릿 없이 복원되었습니다. 백업에 포함되어 있지 않습니다 ({count})",
 	"settings.backup.restore.offline-hosts": "nginx가 설정을 거부하여 오프라인 상태로 남은 호스트 ({count})",

@@ -62,25 +62,47 @@ const authFileLines = async (text) => {
 	}
 	return lines;
 };
-const backup = async () => {
-	const made = need(await admin.post(BASE, { types: TYPES, secrets: false, keep: true }), 200);
-	return need(await admin.post(`${BASE}/${made.entry.name}/inspect`, {}), 200).token;
+const backup = async (secrets = false) => {
+	const extra = secrets ? { passphrase: "a long passphrase 1" } : {};
+	const made = need(await admin.post(BASE, { types: TYPES, secrets, keep: true, ...extra }), 200);
+	return need(await admin.post(`${BASE}/${made.entry.name}/inspect`, extra), 200).token;
 };
-const replace = async (token) => {
-	need(await admin.post(`${BASE}/restore/${token}`, { types: TYPES, confirm: true }), 200);
-};
+const replace = async (token, extra = {}) =>
+	need(await admin.post(`${BASE}/restore/${token}`, { types: TYPES, confirm: true, ...extra }), 200);
 const merge = async (token) => {
 	const plan = need(await admin.post(`${BASE}/restore/${token}/plan`, { mode: "merge", types: TYPES }), 200);
-	need(await admin.post(`${BASE}/restore/${token}`, { mode: "merge", types: TYPES, plan_hash: plan.hash }), 200);
+	return need(
+		await admin.post(`${BASE}/restore/${token}`, { mode: "merge", types: TYPES, plan_hash: plan.hash }),
+		200,
+	);
 };
 
 it("DB-5: a Replace restore of a backup without secrets keeps a password-only host closed", async () => {
 	const list = await makeList();
 	await makeHost("closed.example.com", { npmpro_access_list_type: "custom", npmpro_access_list_ids: [list.id] });
-	await replace(await backup());
+	const done = await replace(await backup());
 	const lines = await authFileLines(await hostConf("closed.example.com"));
 	assert.equal(lines.length, 1, "host is open after the restore");
 	assert.match(lines[0], LOCKED_LINE);
+	assert.deepEqual(done.lockedAccessLists, [{ id: list.id, name: list.name, users: ["dan"] }]);
+});
+
+it("DB-5: a restore with secrets names no locked list", async () => {
+	// the earlier tests left locked lists: they stay locked in a backup with secrets
+	for (const host of (await admin.get("/nginx/proxy-hosts")).body)
+		need(await admin.delete(`/nginx/proxy-hosts/${host.id}`), 200);
+	for (const list of (await admin.get("/nginx/access-lists")).body)
+		need(await admin.delete(`/nginx/access-lists/${list.id}`), 200);
+	await makeList();
+	const done = await replace(await backup(true));
+	assert.deepEqual(done.lockedAccessLists, []);
+});
+
+it("DB-5: a restore without the access lists part names no locked list", async () => {
+	await makeList();
+	const token = await backup();
+	const done = need(await admin.post(`${BASE}/restore/${token}`, { types: ["proxy_hosts"], confirm: true }), 200);
+	assert.deepEqual(done.lockedAccessLists, []);
 });
 
 it("DB-5: a merge of a list without secrets keeps the host closed", async () => {
@@ -92,10 +114,13 @@ it("DB-5: a merge of a list without secrets keeps the host closed", async () => 
 	const token = await backup();
 	need(await admin.delete(`/nginx/proxy-hosts/${host.id}`), 200);
 	need(await admin.delete(`/nginx/access-lists/${list.id}`), 200);
-	await merge(token);
+	const done = await merge(token);
 	const lines = await authFileLines(await hostConf("merged.example.com"));
 	assert.equal(lines.length, 1, "host is open after the merge");
 	assert.match(lines[0], LOCKED_LINE);
+	const [added] = done.lockedAccessLists;
+	assert.equal(done.lockedAccessLists.length, 1);
+	assert.deepEqual(added, { id: added.id, name: list.name, users: ["dan"] });
 });
 
 it("DB-5: a list on a custom location only keeps that location closed", async () => {

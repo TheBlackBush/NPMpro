@@ -2015,6 +2015,8 @@
 	"settings.backup.restore.continue": "Continuar",
 	"settings.backup.restore.count": "{type}: {count}",
 	"settings.backup.restore.done": "La copia de seguridad se restauró.",
+	"settings.backup.restore.locked-lists.item": "{name} (usuarios: {users})",
+	"settings.backup.restore.locked-lists.title": "Estas listas de acceso no dejan entrar a nadie hasta que establezca una contraseña ({count})",
 	"settings.backup.restore.made-with": "Creada con NPMpro {version} el {date} por {name}",
 	"settings.backup.restore.missing-secrets": "Restaurado sin secretos, la copia de seguridad no contiene ninguno ({count})",
 	"settings.backup.restore.offline-hosts": "Hosts que quedan desconectados porque nginx rechazó su configuración ({count})",

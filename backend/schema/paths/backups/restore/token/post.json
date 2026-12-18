@@ -217,7 +217,8 @@
 							"counts",
 							"restartNeeded",
 							"runtimeFailed",
-							"offlineHosts"
+							"offlineHosts",
+							"lockedAccessLists"
 						],
 						"properties": {
 							"counts": {
@@ -349,6 +350,36 @@
 										}
 									}
 								}
+							},
+							"lockedAccessLists": {
+								"type": "array",
+								"description": "Access lists with a user whose password the backup did not carry (a backup without secrets): the hosts using them answer 401 to everyone until an administrator sets a password. Replace: every list when the access_lists part was restored. Merge: the lists it added. Empty when none.",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"id",
+										"name",
+										"users"
+									],
+									"properties": {
+										"id": {
+											"type": "integer",
+											"description": "The access list's id."
+										},
+										"name": {
+											"type": "string",
+											"description": "The access list's name."
+										},
+										"users": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											},
+											"description": "The usernames that have no password."
+										}
+									}
+								}
 							}
 						},
 						"description": "Replace returns references, skippedUsers and changedHostLists; merge returns cleared and needsSecrets"
@@ -371,7 +402,16 @@
 								"changedHostLists": 0,
 								"restartNeeded": false,
 								"runtimeFailed": [],
-								"offlineHosts": []
+								"offlineHosts": [],
+								"lockedAccessLists": [
+									{
+										"id": 3,
+										"name": "Office",
+										"users": [
+											"dan"
+										]
+									}
+								]
 							}
 						},
 						"merge": {
@@ -386,7 +426,8 @@
 								"skippedRecords": [],
 								"restartNeeded": false,
 								"runtimeFailed": [],
-								"offlineHosts": []
+								"offlineHosts": [],
+								"lockedAccessLists": []
 							}
 						}
 					}

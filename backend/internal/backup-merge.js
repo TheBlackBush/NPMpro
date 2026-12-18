@@ -4,6 +4,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { BackupError } from "../lib/backup/format.js";
 import { checkAdminOnly, checkItemValues } from "../lib/backup/import-checks.js";
+import { lockedAccessLists } from "../lib/backup/locked-lists.js";
 import { mergeTypes } from "../lib/backup/merge-db.js";
 import { placeMergedFiles } from "../lib/backup/merge-files.js";
 import { planMerge, readInstanceRows } from "../lib/backup/merge-plan.js";
@@ -152,6 +153,16 @@ const createMerge = (
 		return { undo };
 	};
 
+	// read after the commit; the apply itself succeeded, so a failed read gives an empty list and a log line
+	const lockedLists = async (ids) => {
+		try {
+			return await lockedAccessLists(knex, ids);
+		} catch (error) {
+			log.error(`Could not read the locked access lists after the merge: ${error.message}`);
+			return [];
+		}
+	};
+
 	// the merge apply, through the same path as a restore
 	const runMerge = async ({ access, userId, entry, scope, plan, data }) => {
 		const taken = plan.items.filter((item) => item.action === "take");
@@ -230,6 +241,11 @@ const createMerge = (
 			skippedDomains: result.skipped_domains,
 			skippedRecords: result.skipped_records,
 			needsSecrets: plan.needs_secrets,
+			lockedAccessLists: await lockedLists(
+				plan.items
+					.filter((item) => item.type === "access_lists" && item.action === "add")
+					.map((item) => result.maps.access_list.get(String(item.id))),
+			),
 			restartNeeded: needsRestart(types, { settings_runtime: { setting: takenRuntime } }),
 			runtimeFailed,
 			offlineHosts: offline,

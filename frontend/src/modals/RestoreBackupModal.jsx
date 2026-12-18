@@ -14,6 +14,7 @@ import { emptyItemType } from "src/modules/BackupMerge";
 import { categoriesOf, PASSPHRASE_MIN_LENGTH, restoreBlockReason, withErrorDetails } from "src/modules/BackupTypes";
 import { formatElapsed } from "src/modules/Duration";
 import EasyModal from "src/modules/easyModal";
+import { lockedListItems } from "src/modules/LockedLists";
 import { kindSection, sectionAccent } from "src/modules/SectionAccents";
 import { sectionIcon } from "src/shell/useNavItems";
 import { importCategories, isTooLarge, MAX_IMPORT, tooLargeError, Uploading } from "./RestoreBackup/ImportFile";
@@ -207,6 +208,33 @@ function Result({ result, types, plan, onOpen }) {
 							);
 						})}
 					</ul>
+				</Alert>
+			) : null}
+			{result.lockedAccessLists?.length ? (
+				<Alert variant="warning" icon={TriangleAlertIcon}>
+					<div className="mb-1 font-bold">
+						<T
+							id="settings.backup.restore.locked-lists.title"
+							data={{ count: result.lockedAccessLists.length }}
+						/>
+					</div>
+					<ul className="mb-0 max-h-64 list-disc overflow-auto pl-5">
+						{lockedListItems(result.lockedAccessLists).map((list) => (
+							<li key={list.key} className="break-words">
+								<T
+									id="settings.backup.restore.locked-lists.item"
+									data={{ name: list.name, users: list.users }}
+								/>
+							</li>
+						))}
+					</ul>
+					<Button
+						variant="link"
+						className="mt-1 h-auto p-0 align-baseline text-inherit underline"
+						onClick={() => onOpen("/access")}
+					>
+						<T id="access-lists" />
+					</Button>
 				</Alert>
 			) : null}
 			<ItemList titleId="settings.backup.restore.references.done" items={referenceItems(result.references)} />

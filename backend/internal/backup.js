@@ -425,7 +425,8 @@ const createBackupService = ({
 		 * instance when the plan is still the one with planHash (spec "Merge rules")
 		 *
 		 * @returns {Promise<Object>}  replace: { counts, references, skippedUsers, restartNeeded, runtimeFailed,
-		 *          offlineHosts }; merge: { counts, cleared, needsSecrets, restartNeeded, runtimeFailed, offlineHosts }
+		 *          offlineHosts, lockedAccessLists };
+		 *          merge: { counts, cleared, needsSecrets, lockedAccessLists, restartNeeded, runtimeFailed, offlineHosts }
 		 */
 		restore: async (access, token, { mode = "replace", types, items, choices, planHash } = {}) => {
 			refuseTokenUsers(access, types);
