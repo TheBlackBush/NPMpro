@@ -181,9 +181,30 @@ def check_configs(template, envs, ports):
             fail(f"{TEMPLATE}: the container ports are {sorted(found_ports)}, expected {sorted(expected)}")
 
 
+def compose_log_opts(compose):
+    """the logging options of compose.yaml's npmpro service, as --log-opt flags"""
+    opts = set()
+    inside = False
+    for line in compose.splitlines():
+        if re.match(r"^    logging:(\s|$)", line):
+            inside = True
+            continue
+        if inside:
+            if re.match(r"^ {0,4}\S", line):
+                break
+            match = re.match(r'^\s+(max-size|max-file): "?([^"\s#]+)"?', line)
+            if match:
+                opts.add(f"--log-opt {match.group(1)}={match.group(2)}")
+    if not opts:
+        fail(f"no logging options in {COMPOSE}")
+    return opts
+
+
 def check_extra_params(template, compose):
     active, puid = compose_caps(compose)
-    params = text(template, "ExtraParams").split()
+    value = text(template, "ExtraParams")
+    logs = set(re.findall(r"--log-opt \S+", value))
+    params = re.sub(r"--log-opt \S+", "", value).split()
     for required in ("--cap-drop=ALL", "--security-opt=no-new-privileges:true"):
         if required not in params:
             fail(f"{TEMPLATE}: ExtraParams has no {required}")
@@ -195,6 +216,9 @@ def check_extra_params(template, compose):
             fail(f"{TEMPLATE}: ExtraParams has {param}, which {COMPOSE} does not set")
     if caps != active | puid:
         fail(f"{TEMPLATE}: ExtraParams adds {sorted(caps)}, {COMPOSE} {sorted(active | puid)} (cap_add and PUID/PGID)")
+    expected = compose_log_opts(compose)
+    if logs != expected:
+        fail(f"{TEMPLATE}: ExtraParams log options are {sorted(logs)}, {COMPOSE} logging gives {sorted(expected)}")
 
 
 def check_template(root, envs, compose):

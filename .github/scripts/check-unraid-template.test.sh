@@ -64,6 +64,9 @@ refuse "a PUID capability missing" unraid-npmpro.xml 's| --cap-add=FOWNER||' "Ex
 refuse "no cap-drop" unraid-npmpro.xml 's|--cap-drop=ALL ||' "ExtraParams has no --cap-drop=ALL"
 refuse "another flag" unraid-npmpro.xml 's|</ExtraParams>| --privileged</ExtraParams>|' "ExtraParams has --privileged"
 refuse "compose cap_add grew" compose.yaml 's|^      - CHOWN|      - CHOWN\n      - NET_RAW|' "ExtraParams adds"
+refuse "log size differs from compose.yaml" unraid-npmpro.xml 's|--log-opt max-size=10m|--log-opt max-size=20m|' "ExtraParams log options are"
+refuse "log count missing from ExtraParams" unraid-npmpro.xml 's| --log-opt max-file=3||' "ExtraParams log options are"
+refuse "log size removed from compose.yaml" compose.yaml '/max-size: "10m"/d' "ExtraParams log options are"
 refuse "host network" unraid-npmpro.xml 's|<Network>bridge|<Network>host|' "Network is not bridge"
 refuse "another image" unraid-npmpro.xml 's|ghcr.io/theblackbush/npmpro:|docker.io/someone/npmpro:|' "Repository is not"
 

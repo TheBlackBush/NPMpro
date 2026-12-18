@@ -21,6 +21,11 @@ services:
 #      - NET_RAW # required if you need the ping command inside the NPMpro container
     security_opt:
       - no-new-privileges:true
+    logging: # keeps the container logs to three files of 10 MB each, Docker keeps them without limit by default
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 #    dns: # only set this if you need/want to override the default DNS server
 #      - 192.168.1.1 # default for unifi/opnsense/pfsense
 #      - 192.168.8.1 # default for glinet
