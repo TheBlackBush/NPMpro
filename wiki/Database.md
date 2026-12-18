@@ -91,7 +91,7 @@ For your hosts, certificates, users and settings use Settings, Backup and restor
 
 1. Make a backup with secrets under Settings, Backup and restore and download it.
 2. Change the variables to the new database (or remove them to use SQLite) and recreate the container.
-3. Sign in on the new database (an empty database starts with the setup page) and restore the backup.
+3. Sign in on the new database (an empty database starts with the setup page, which creates the first administrator only from a local address; otherwise set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD`, see [Quick setup](Quick-setup#3-sign-in-the-first-time)) and restore the backup.
 
 The user names and passwords can come from files instead (`DB_MYSQL_USER_FILE`, `DB_MYSQL_PASSWORD_FILE`, `DB_POSTGRES_USER_FILE`, `DB_POSTGRES_PASSWORD_FILE`), see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files).
 
