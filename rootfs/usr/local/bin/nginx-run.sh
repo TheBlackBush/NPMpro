@@ -45,7 +45,7 @@ send_signal() {
 
 signal_leftovers() {
     leftovers | while read -r pid uid; do
-        send_signal "$1" "$pid" "$uid"
+        send_signal "$1" "$pid" "$uid" || echo "nginx-run: could not send $1 to process $pid (uid $uid)" >&2
     done
 }
 

@@ -7,7 +7,13 @@ name=${1:-npmpro}
 base=${2:-https://127.0.0.1:81}
 : "${CHECK_PASSWORD:?CHECK_PASSWORD is not set}"
 jar=$(mktemp)
-trap 'rm -f "$jar"' EXIT
+host_id=
+# the test host goes on success and on failure
+cleanup() {
+	[ -z "$host_id" ] || curl -sSk -b "$jar" -X DELETE "$base/api/nginx/dead-hosts/$host_id" > /dev/null || true
+	rm -f "$jar"
+}
+trap cleanup EXIT
 
 old=$(docker exec "$name" cat /run/nginx/nginx.pid)
 docker exec "$name" kill -9 "$old"
@@ -33,14 +39,14 @@ if [ -n "$stray" ]; then
 	exit 1
 fi
 
-status=starting
+# Docker's own status stays healthy until its next probe, so the check runs here
+ok=0
 for _ in $(seq 1 24); do
-	status=$(docker inspect -f '{{.State.Health.Status}}' "$name")
-	[ "$status" = healthy ] && break
+	if docker exec "$name" healthcheck.sh > /dev/null 2>&1; then ok=1; break; fi
 	sleep 5
 done
-if [ "$status" != healthy ]; then
-	echo "::error::the container is $status after the nginx master was killed"
+if [ "$ok" != 1 ]; then
+	echo "::error::the health check still fails after the nginx master was killed"
 	exit 1
 fi
 
@@ -50,10 +56,14 @@ curl -sSfk -c "$jar" -H 'content-type: application/json' -d "$login" "$base/api/
 created=$(curl -sSk -b "$jar" -H 'content-type: application/json' -d '{"domain_names":["restart-check.example.com"]}' \
 	-w '\n%{http_code}' "$base/api/nginx/dead-hosts")
 code=$(echo "$created" | tail -n 1)
+body=$(echo "$created" | sed '$d')
+host_id=$(echo "$body" | jq -r '.id // empty' 2> /dev/null || true)
 if [ "$code" != 200 ] && [ "$code" != 201 ]; then
-	echo "::error::saving a host after the restart answered $code: $(echo "$created" | head -n 1)"
+	echo "::error::saving a host after the restart answered $code: $body"
 	exit 1
 fi
-id=$(echo "$created" | head -n 1 | jq -r .id)
-curl -sSfk -b "$jar" -X DELETE "$base/api/nginx/dead-hosts/$id" > /dev/null
+if [ -z "$host_id" ]; then
+	echo "::error::saving a host answered $code without an id: $body"
+	exit 1
+fi
 echo "nginx came back after its master was killed"
