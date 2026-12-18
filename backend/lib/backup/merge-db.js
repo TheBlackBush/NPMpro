@@ -3,6 +3,7 @@ import { metaOfProxyHostIds, proxyHostIdsOf } from "../allowed-proxy-hosts.js";
 import { withValidPages } from "../landing-pages/backup-rows.js";
 import { RATE_LIMIT_DEFAULTS, STREAM_RATE_LIMIT_DEFAULTS } from "../rate-limit.js";
 import { LB_DEFAULTS } from "../upstream-servers.js";
+import { hashedAuthRow } from "./auth-passwords.js";
 import { writeMergedLists } from "./host-lists.js";
 import { freeName } from "./references.js";
 import { clientOf, createInserter, key, movedAvatar, SECRET_TYPES, typeData } from "./restore-db.js";
@@ -333,7 +334,8 @@ const mergeTypes = async ({
 					(other) => key(other[column]) === key(row.id),
 				)) {
 					const blank = table === "access_list_auth" && !secrets ? { password: "" } : {};
-					await inserter.insertWithNewId(table, { ...child, ...blank, [column]: newId });
+					const stored = table === "access_list_auth" ? await hashedAuthRow(child) : child;
+					await inserter.insertWithNewId(table, { ...stored, ...blank, [column]: newId });
 				}
 			}
 			return newId;

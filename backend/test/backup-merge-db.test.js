@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import bcrypt from "bcryptjs";
 import knexFactory from "knex";
 import { mergeTypes } from "../lib/backup/merge-db.js";
 import { planMerge, readInstanceRows } from "../lib/backup/merge-plan.js";
 import { up as upOidcLink } from "../migrations/20261112120000_oidc_identity_link.js";
 import { createSchema } from "./support/backup-schema.js";
 
+// biome-ignore lint/security/noSecrets: a bcrypt hash sample
+const HASH = "$2b$05$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234";
+const BCRYPT = /^\$2[aby]\$05\$/u;
 const box = { encrypt: (value) => `v1:${JSON.stringify(value)}`, decrypt: (value) => JSON.parse(value.slice(3)) };
 const NOW = 1_800_000_000;
 const STAMPS = { created_on: "2026-01-01 00:00:00", modified_on: "2026-01-01 00:00:00" };
@@ -650,6 +654,28 @@ it("clears the OIDC link of an added user, also one that an instance user holds 
 	}
 });
 
+it("hashes a clear text access list password of the backup on a merge", async () => {
+	const knex = await open();
+	try {
+		await knex("user").insert({ id: 2, email: "bob@example.com", name: "Bob", roles: "[]" });
+		const data = {
+			users: { user: [{ id: 1, email: "admin@example.com", name: "Admin", roles: [] }] },
+			proxy_hosts: proxyHosts([host(1, "p.example.com", { owner_user_id: 1, access_list_id: 2 })]),
+			access_lists: {
+				access_list: [{ id: 2, owner_user_id: 1, name: "List" }],
+				access_list_auth: [{ id: 1, access_list_id: 2, username: "u", password: "bobpass" }],
+				access_list_client: [],
+			},
+		};
+		await merge(knex, { data, types: ["proxy_hosts"], importerId: 2, page: true });
+		const { password } = await knex("access_list_auth").first();
+		assert.match(password, BCRYPT);
+		assert.equal(await bcrypt.compare("bobpass", password), true);
+	} finally {
+		await knex.destroy();
+	}
+});
+
 it("gives every added row the importer as owner on a page import", async () => {
 	const knex = await open();
 	try {
@@ -659,7 +685,14 @@ it("gives every added row the importer as owner on a page import", async () => {
 			proxy_hosts: proxyHosts([host(1, "p.example.com", { owner_user_id: 1, access_list_id: 2 })]),
 			access_lists: {
 				access_list: [{ id: 2, owner_user_id: 1, name: "List" }],
-				access_list_auth: [{ id: 1, access_list_id: 2, username: "u", password: "hash" }],
+				access_list_auth: [
+					{
+						id: 1,
+						access_list_id: 2,
+						username: "u",
+						password: HASH,
+					},
+				],
 				access_list_client: [{ id: 1, access_list_id: 2, value: "10.0.0.0/8" }],
 			},
 		};
@@ -673,7 +706,7 @@ it("gives every added row the importer as owner on a page import", async () => {
 				username,
 				password,
 			]),
-			[[listId, "u", "hash"]],
+			[[listId, "u", HASH]],
 		);
 		assert.deepEqual(
 			(await knex("access_list_client")).map(({ access_list_id, value }) => [access_list_id, value]),

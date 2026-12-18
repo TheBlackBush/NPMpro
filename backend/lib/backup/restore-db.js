@@ -3,6 +3,7 @@ import path from "node:path";
 import { global as logger } from "../../logger.js";
 import { normalizeDomainName } from "../dns-domain-name.js";
 import { withValidPages } from "../landing-pages/backup-rows.js";
+import { hashedAuthRows } from "./auth-passwords.js";
 import { BackupError } from "./format.js";
 import { settleHostLists, withReadableList, writeHostLists } from "./host-lists.js";
 import { upgradeResponseBuffering } from "./legacy-values.js";
@@ -563,7 +564,10 @@ const replaceTypes = async ({
 			}
 			for (const { table, where } of type.tables) {
 				if (table === kept.table) continue;
-				await inserter.insert(table, rowsByTable[table]);
+				await inserter.insert(
+					table,
+					table === "access_list_auth" ? await hashedAuthRows(rowsByTable[table]) : rowsByTable[table],
+				);
 				if (where) await checkTypeRows(trx, table, where, rowsByTable[table]);
 			}
 			if (typeId === "dns_credentials") droppedRecords.push(...(await reattachRecords(trx, detachedRecords)));
