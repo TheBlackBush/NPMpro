@@ -157,3 +157,21 @@ describe("buildAclFile geo_gates", () => {
 		assert.deepEqual(build().geo_gates, []);
 	});
 });
+
+describe("buildAclFile merged users", () => {
+	it("a user with a password beats a blank one of the same name in another list", () => {
+		const blank = list(1, [], { items: [{ username: "dan", password: "" }] });
+		const real = list(2, [], {
+			items: [
+				{ username: "dan", password: "$2b$05$realhash" },
+				{ username: "eve", password: "" },
+			],
+		});
+		const built = build(blank, real);
+		assert.deepEqual(built.items, [
+			{ username: "dan", password: "$2b$05$realhash" },
+			{ username: "eve", password: "" },
+		]);
+		assert.deepEqual(build(real, blank).items[0], { username: "dan", password: "$2b$05$realhash" });
+	});
+});

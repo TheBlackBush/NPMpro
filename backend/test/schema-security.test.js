@@ -38,6 +38,9 @@ const SESSION_ONLY = new Set([
 	"put /settings/crowdsec",
 	"post /settings/crowdsec/test",
 	"put /settings/geoip",
+	// a test connects to a server the request chooses; a move sends every table to the target
+	"post /database/test",
+	"post /database/move",
 	// where mail and its login go
 	"put /settings/email",
 	"put /settings/notifications",

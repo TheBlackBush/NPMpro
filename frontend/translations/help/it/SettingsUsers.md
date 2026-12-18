@@ -28,6 +28,8 @@ Per gli altri account:
 
 Per un Utente Standard scegli per ogni sezione (Host proxy, Host di Reindirizzamento, Hosts 404, Stream, Liste di Accesso, Certificati): **Gestisci**, **Sola Lettura** o **Nascosto**. **Visibilità Elementi** decide se l'utente vede **Tutti gli Elementi** o **Solo Elementi Creati**.
 
+Gestisci su Certificati permette anche a un utente di salvare l'endpoint di un provider DNS self-hosted (come PowerDNS): NPMpro chiama quindi per lui indirizzi https della tua rete locale. Concedilo solo a persone di cui ti fidi per la tua rete.
+
 Una scelta attiva anche ciò di cui la sezione ha bisogno: gli Host proxy richiedono Liste di Accesso e Certificati, e Nascosto non è disponibile finché un'altra sezione richiede quella. Gli amministratori hanno accesso a tutto, quindi per loro è offerta solo la visibilità degli elementi.
 
 Altro nel wiki: Usage: Settings and users (Users and permissions) e Authentication.

@@ -36,6 +36,13 @@ const operations = (schema) =>
 	Object.entries(schema.paths).flatMap(([path, methods]) =>
 		Object.entries(methods).map(([method, op]) => ({ key: `${method} ${path}`, path, op })),
 	);
+// the POST routes lib/express/jwt-decode.js refuses to a token without Allow delete
+const DELETING_POSTS = [
+	"post /nginx/dns-credentials/{credentialID}/merge",
+	"post /nginx/dns-credentials/{credentialID}/challenges/delete",
+	"post /nginx/ddns-records/{recordID}/remove-at-provider",
+	"post /nginx/ddns-records/{recordID}/leave",
+];
 const described = (value) => typeof value === "string" && value.trim() !== "";
 
 function fieldGaps(schema, at, out = [], stack = new Set()) {
@@ -124,6 +131,14 @@ it("names Allow delete on every DELETE a token may send, and refuses tokens on t
 			const pattern = bearer ? NEEDS_ALLOW_DELETE : NEEDS_NO_TOKEN;
 			return pattern.test(op.description ?? "") ? [] : [key];
 		});
+	assert.deepEqual(gaps, []);
+});
+
+it("names Allow delete on every POST that deletes", async () => {
+	const schema = await getCompiledSchema();
+	const deleting = operations(schema).filter(({ key }) => DELETING_POSTS.includes(key));
+	assert.equal(deleting.length, DELETING_POSTS.length);
+	const gaps = deleting.filter(({ op }) => !NEEDS_ALLOW_DELETE.test(op.description ?? "")).map(({ key }) => key);
 	assert.deepEqual(gaps, []);
 });
 

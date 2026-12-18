@@ -23,6 +23,8 @@ Settings (administrators) has these pages: Landing pages, Authentication, Certif
 
 Under Users an administrator creates users, sets or resets their password, resets their MFA, revokes their sessions and sets their permissions: for each section (proxy hosts, redirection hosts, 404 hosts, streams, access lists, certificates) "Manage", "View Only" or "Hidden", and whether they see all items or only the ones they created.
 
+Give **Manage** on Certificates only to people you trust with the network of the server: a user who manages certificates can save a self-hosted DNS provider endpoint (such as PowerDNS) and so make NPMpro call https addresses on your local network.
+
 ### Allowed Proxy Hosts
 
 A user with the Item Visibility "Created Items Only" can also get single proxy hosts of other users. The field **Allowed Proxy Hosts** is under the Proxy Hosts choice in the permissions window. It shows only with "Created Items Only" and while proxy hosts are not hidden. Search by domain name and tick the hosts. A change works from the user's next request.

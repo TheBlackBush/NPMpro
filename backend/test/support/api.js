@@ -13,6 +13,8 @@ import { MockAgent, setGlobalDispatcher } from "undici";
 // socket, DNS and outbound HTTP. One startApi per test file: the modules keep their database and paths for the whole process.
 
 const LOCAL_ADDRESS = /^127\.0\.0\.1:/u;
+// the first administrator can only be created from a local address
+const LOCAL_CLIENT = "10.0.0.1";
 const PASSWORD = "correct-horse-battery-9";
 const FAKE_COMMANDS = ["nginx", "certbot", "pip", "python3", "dinitctl"];
 const DIRS = [
@@ -245,9 +247,9 @@ const startApi = async ({ env = {}, files = {} } = {}) => {
 
 		// every client has its own address, so the rate limits of one test do not reach another
 		let clients = 0;
-		const client = () => {
+		const client = (ip) => {
 			clients += 1;
-			return createClient(base, `198.51.100.${clients}`);
+			return createClient(base, ip ?? `198.51.100.${clients}`);
 		};
 		const login = async (email) => {
 			const session = client();
@@ -264,7 +266,7 @@ const startApi = async ({ env = {}, files = {} } = {}) => {
 			if (adminSession) return adminSession;
 			const email = "admin@example.com";
 			assertOk(
-				await client().post("/users/setup", {
+				await client(LOCAL_CLIENT).post("/users/setup", {
 					name: "Admin",
 					email,
 					auth: { type: "password", secret: PASSWORD },

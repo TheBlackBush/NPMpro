@@ -175,6 +175,10 @@ below as its release notes.
 
 ### Fixed
 
+- **Access lists:** a list user without a password (after a restore or merge without secrets) no longer leaves the host open: that user cannot sign in until a password is set, and the restore and merge results name such lists.
+- **Access lists:** passwords stored in clear text (data moved from nginx-proxy-manager) are hashed at the first start after the update, which also writes every access list file again, so those users can sign in.
+- **Users:** saving permissions that hide every section no longer locks user management for everyone.
+- **Hosts:** the hosts report counts only the host types the user may view.
 - **Start:** a container whose HTTP or HTTPS port was busy during the first nginx reload starts on its own once the port is free, and the log says that the port is in use (with the process, when it runs in the container).
 - **CrowdSec:** an API key the LAPI refuses no longer makes AppSec block every request when the failure action is deny (an AppSec 401 the LAPI does not confirm still follows the failure action); Settings and the dashboard report the refused key.
 - **Start log:** an ACME email saved in Settings, Certificates is shown as set (with its source) instead of "not set".
@@ -198,6 +202,9 @@ below as its release notes.
 
 ### Security
 
+- **API tokens:** the four POST routes that delete (DNS credential merge, DNS credential challenges delete, Dynamic DNS record remove-at-provider and leave) need Allow delete, and testing or moving the database needs a signed-in session.
+- **Setup:** the first administrator can be created from the setup page only from a local or private address; on a server reached over the internet use `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` or an SSH tunnel. A refused setup is logged with its address, and an address refused five times waits five minutes.
+- **Users:** a user who manages certificates can make NPMpro call https addresses on the local network through a self-hosted DNS provider endpoint; the permission help says so.
 - **Hosts:** only administrators can set or change the custom nginx config of a host (Advanced tab, the `location /` block, custom locations and streams); other users see a stored value read-only.
 - Secret variable values are hidden in the backend log, and log lines no longer hold email addresses.
 - **Container:** the Compose file and the Unraid template drop every capability NPMpro does not need, nginx workers

@@ -28,6 +28,8 @@ Para as restantes contas:
 
 Para um Utilizador Comum, escolha por secção (Proxy Hosts, Hosts de Redirecionamento, Hosts 404, Streams, Listas de Controlo de Acesso (ACL), Certificados): **Gerir**, **Apenas Visualização** ou **Oculto**. **Visibilidade do Item** decide se o utilizador vê **Todos os Itens** ou **Apenas Itens Criados**.
 
+Gerir em Certificados também permite a um utilizador guardar o ponto de acesso de um fornecedor de DNS alojado por si (como o PowerDNS), e o NPMpro passa a chamar endereços https da sua rede local para esse utilizador. Conceda-o apenas a pessoas em quem confia para a sua rede.
+
 Uma escolha também ativa o que a secção necessita: os Proxy Hosts precisam das Listas de Controlo de Acesso (ACL) e dos Certificados, e Oculto fica indisponível enquanto outra secção precisar dessa. Os administradores têm acesso a tudo, por isso só lhes é oferecida a visibilidade dos itens.
 
 Mais na wiki: Usage: Settings and users (Users and permissions) e Authentication.

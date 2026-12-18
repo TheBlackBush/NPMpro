@@ -5,7 +5,13 @@ import internalDnsCredential from "./internal/dns-credential.js";
 import internalHost from "./internal/host.js";
 import internalNginx from "./internal/nginx.js";
 import internalProxyHost from "./internal/proxy-host.js";
-import { HOST_TYPES, loadEnabledHosts, regenerateAllHosts, regenerateDefaultSite } from "./internal/regenerate.js";
+import {
+	HOST_TYPES,
+	loadEnabledHosts,
+	rebuildAccessListFiles,
+	regenerateAllHosts,
+	regenerateDefaultSite,
+} from "./internal/regenerate.js";
 import internalUser from "./internal/user.js";
 import Access from "./lib/access.js";
 import { aioHost } from "./lib/aio-host.js";
@@ -123,6 +129,12 @@ const regenerateHosts = async () => {
 	const regenerateAll = process.env.REGENERATE_ALL === "true";
 
 	if (regenerateAll) {
+		// host saves only write the merged files: a single-list file may still hold a line an older version wrote
+		try {
+			await rebuildAccessListFiles();
+		} catch (err) {
+			logger.error(`Access list files not rebuilt, save each access list once: ${err.message}`);
+		}
 		const hosts = await loadEnabledHosts();
 		await regenerateAllHosts(hosts);
 		await writeFile(rooted("/data/npmpro/env.sha512sum"), process.env.ENV_SHA512SUM);

@@ -6,6 +6,7 @@ import { verifyStage } from "../lib/backup/export.js";
 import { BackupError, FORMAT_VERSION, openBackupFile, readHeader } from "../lib/backup/format.js";
 import { readHostLists } from "../lib/backup/host-lists.js";
 import { assertKnownResponseBuffering } from "../lib/backup/legacy-values.js";
+import { lockedAccessLists } from "../lib/backup/locked-lists.js";
 import { loadStageData, replaceTypes } from "../lib/backup/restore-db.js";
 import {
 	adminAvatarFiles,
@@ -370,6 +371,16 @@ const createRestore = (
 		}
 	};
 
+	// read after the commit; the apply itself succeeded, so a failed read gives an empty list and a log line
+	const readLocked = async (ids) => {
+		try {
+			return await lockedAccessLists(knex, ids);
+		} catch (error) {
+			log.error(`Could not read the locked access lists after the restore: ${error.message}`);
+			return [];
+		}
+	};
+
 	const runRestore = async ({ access, adminUserId, entry, types }) => {
 		const data = await loadStageData(entry.stageDir, types);
 		assertKnownResponseBuffering(data);
@@ -440,6 +451,7 @@ const createRestore = (
 			references: result.references,
 			skippedUsers: result.skippedUsers,
 			changedHostLists: result.changedHostLists,
+			lockedAccessLists: await readLocked(types.includes("access_lists") ? null : []),
 			restartNeeded: needsRestart(types, data),
 			runtimeFailed,
 			offlineHosts: offline,

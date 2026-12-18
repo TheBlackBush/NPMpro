@@ -5,8 +5,8 @@ const now = () => Math.floor(Date.now() / 1000);
 let tokens = 0;
 
 // an API token of the admin user with the Administrator switch and the highest levels, and a client that sends it
-// (its own address, no session)
-const adminToken = async (api) => {
+// (its own address, no session); allow_delete is off unless asked for
+const adminToken = async (api, { allowDelete = false } = {}) => {
 	const id = (await (await api.admin()).get("/users/me")).body.id;
 	tokens += 1;
 	const made = generateApiToken();
@@ -17,6 +17,7 @@ const adminToken = async (api) => {
 		secret_hash: made.secretHash,
 		visibility: "all",
 		is_admin: true,
+		allow_delete: allowDelete,
 		...Object.fromEntries(SECTIONS.map((s) => [s, "manage"])),
 		created_on: now(),
 		expires_on: now() + 3600,

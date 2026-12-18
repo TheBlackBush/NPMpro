@@ -83,5 +83,5 @@
 			}
 		}
 	},
-	"description": "A record NPMpro made for a host stayed at the provider because its delete failed (an orphan). This tries the delete again for each address left; on success the row is removed. When the provider now holds another value than the one NPMpro wrote, that record is left there and the row stays an orphan with a note.\n\nNeeds: Certificates manage, the credential visible"
+	"description": "A record NPMpro made for a host stayed at the provider because its delete failed (an orphan). This tries the delete again for each address left; on success the row is removed. When the provider now holds another value than the one NPMpro wrote, that record is left there and the row stays an orphan with a note.\n\nNeeds: Certificates manage, the credential visible and the token's Allow delete switch"
 }

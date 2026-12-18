@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { it } from "node:test";
+import bcrypt from "bcryptjs";
 import knexFactory from "knex";
 import { loadStageData, previewReplace, replaceTypes, sequenceResetQuery } from "../lib/backup/restore-db.js";
 import { up as upOidcLink } from "../migrations/20261112120000_oidc_identity_link.js";
@@ -15,6 +16,9 @@ import { createSchema } from "./support/backup-schema.js";
 
 process.env.TZ = "UTC";
 
+// biome-ignore lint/security/noSecrets: a bcrypt hash sample
+const HASH = "$2b$05$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234";
+const BCRYPT = /^\$2[aby]\$05\$/u;
 const box = { encrypt: (value) => `v1:${JSON.stringify(value)}`, decrypt: (value) => JSON.parse(value.slice(3)) };
 const NOW = 1_800_000_000;
 const CONSTRAINT = /UNIQUE|PRIMARY/u;
@@ -777,4 +781,34 @@ it("restores rate limits and exclusions, and a backup from before them leaves th
 	const plainLocation = await knex("npmpro_location").where({ id: 6 }).first();
 	assert.equal(plainLocation.npmpro_rate_limit_mode, "host");
 	await knex.destroy();
+});
+
+it("hashes a clear text access list password of a backup (an nginx-proxy-manager import) on restore", async () => {
+	const knex = knexFactory({
+		client: "better-sqlite3",
+		connection: { filename: ":memory:" },
+		useNullAsDefault: true,
+	});
+	await createSchema(knex);
+	try {
+		const data = {
+			access_lists: {
+				access_list: [{ id: 1, owner_user_id: 1, name: "Old", meta: {} }],
+				access_list_auth: [
+					{ id: 1, access_list_id: 1, username: "bob", password: "bobpass", meta: {} },
+					{ id: 2, access_list_id: 1, username: "amy", password: HASH, meta: {} },
+					{ id: 3, access_list_id: 1, username: "di", password: "", meta: {} },
+				],
+				access_list_client: [],
+			},
+		};
+		await replaceTypes({ knex, data, types: ["access_lists"], adminUserId: 1, box, now: NOW });
+		const rows = await knex("access_list_auth").orderBy("id");
+		assert.match(rows[0].password, BCRYPT);
+		assert.equal(await bcrypt.compare("bobpass", rows[0].password), true);
+		assert.equal(rows[1].password, HASH);
+		assert.equal(rows[2].password, "");
+	} finally {
+		await knex.destroy();
+	}
 });

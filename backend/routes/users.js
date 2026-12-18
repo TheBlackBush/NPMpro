@@ -8,6 +8,7 @@ import internalUser from "../internal/user.js";
 import Access from "../lib/access.js";
 import { proxyHostIdsOf } from "../lib/allowed-proxy-hosts.js";
 import { bearerOf } from "../lib/api-token.js";
+import { isLocalNetworkAddress } from "../lib/blocked-address.js";
 import errs from "../lib/error.js";
 import { createAuthLimiter } from "../lib/express/auth-limiter.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
@@ -58,10 +59,19 @@ const router = express.Router({
 
 let setupRunning = false;
 
-// a token refused by the user management guard is not a failed sign-in: it does not count toward the limit
+// Only a guess at the caller's own secret counts (a wrong current password or second factor code; a 401): a refusal
+// of someone else's user or of an API token must not lock user management for everyone behind the same address.
 const limiter = createAuthLimiter({
-	requestWasSuccessful: (_req, res) => res.statusCode < 400 || res.locals.apiTokenRefused === true,
+	requestWasSuccessful: (_req, res) =>
+		res.statusCode !== 401 &&
+		(res.statusCode < 400 || res.locals.apiTokenRefused === true || res.locals.secretGuess !== true),
 });
+
+// marks the requests that can verify a secret of the caller: only their own account asks for one
+const markSecretGuess = (req, res, next) => {
+	res.locals.secretGuess = Number(req.params.user_id) === res.locals.access?.token.getUserId(0);
+	next();
+};
 
 router.use(limiter);
 
@@ -134,11 +144,27 @@ router
 	 * Create the initial admin User, only possible while no User exists
 	 */
 	.post(async (req, res) => {
+		if (await isSetup()) {
+			throw new errs.PermissionError();
+		}
+		// a server on the internet must not give its first administrator to whoever reaches it first. Checked before
+		// the lock, so a bot never holds it; counted like a guess, so the limiter stops a bot after five tries.
+		if (!isLocalNetworkAddress(req.ip)) {
+			res.locals.secretGuess = true;
+			logger.warn(
+				`The first administrator was refused from ${req.ip}: setup is only open to a local address. Use the local network, an SSH tunnel, or the INITIAL_ADMIN_* variables.`,
+			);
+			throw new errs.PermissionError(
+				"Create the first administrator from your local network, or set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD.",
+				"error.setup-local-only",
+			);
+		}
 		if (setupRunning) {
 			throw new errs.PermissionError();
 		}
 		setupRunning = true;
 		try {
+			// a setup that held the lock may have finished while this request waited for the first check
 			if (await isSetup()) {
 				throw new errs.PermissionError();
 			}
@@ -209,6 +235,7 @@ router
 	.all(jwtdecode())
 	.all(userIdFromMe)
 	.all(sessionOnlyFor("ALL /users/:user_id/auth"))
+	.all(markSecretGuess)
 
 	/** PUT /api/users/123/auth */
 	.put(async (req, res) => {
@@ -307,6 +334,7 @@ router
 	.all(jwtdecode())
 	.all(userIdFromMe)
 	.all(sessionOnlyFor("ALL /users/:user_id/mfa/totp/enable"))
+	.all(markSecretGuess)
 
 	/** POST /api/users/123/mfa/totp/enable */
 	.post(async (req, res) => {
@@ -328,6 +356,7 @@ router
 	.all(jwtdecode())
 	.all(userIdFromMe)
 	.all(sessionOnlyFor("ALL /users/:user_id/mfa/totp/disable"))
+	.all(markSecretGuess)
 
 	/** POST /api/users/123/mfa/totp/disable */
 	.post(async (req, res) => {
@@ -344,6 +373,7 @@ router
 	.all(jwtdecode())
 	.all(userIdFromMe)
 	.all(sessionOnlyFor("ALL /users/:user_id/mfa/backup-codes"))
+	.all(markSecretGuess)
 
 	/** POST /api/users/123/mfa/backup-codes */
 	.post(async (req, res) => {

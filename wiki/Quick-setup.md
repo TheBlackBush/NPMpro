@@ -50,9 +50,13 @@ If the container stops, read `docker logs npmpro`: the first line that names a p
 2. The browser warns about the certificate. NPMpro uses a generated placeholder certificate for its own web interface until you choose another one. Open **Advanced** and continue to the address for now.
 3. The setup page asks for **Full Name**, **Email address** and **New Password**, 8 to 255 characters. Click **Create account**.
 
+The setup page only creates the account for a browser on your local network (a private or local address). From the internet it is refused with "Create the first administrator from your local network", so nobody who finds a new server can claim it first. On a server you reach over the internet, use `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` (below), or open an SSH tunnel to port 81 (`ssh -L 8081:127.0.0.1:81 user@server`) and use `https://127.0.0.1:8081`.
+
 This account is the administrator (there is no default password). You are signed in at once, on the Dashboard.
 
 To skip the setup page in an automated install, set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` together in `compose.yaml` before the first start (they work only then).
+
+The check looks at the address the backend sees. When every visitor reaches it from a private address, it cannot tell them apart: a proxy host of NPMpro in front of its own admin UI must forward to `127.0.0.1:81`, not to a LAN or container address. Some Docker setups (rootless Docker, the userland proxy) show every outside visitor as the gateway address, so the setup page stays open to them. The carrier-grade NAT range `100.64.0.0/10` counts as local too (Tailscale uses it), but a mobile or home carrier may share it with strangers, and some cloud load balancers forward every visitor from a private or `100.64.0.0/10` address. Use `INITIAL_ADMIN_*` in all of these cases. A refused setup is written to the log with the address it came from; after five refusals that address gets "Too many requests" for five minutes.
 
 ## 4. Add the proxy host
 

@@ -12,14 +12,25 @@ const bearerLimiter = createAuthLimiter({
 	requestWasSuccessful: (_, res) => res.statusCode !== 401,
 });
 
+// POST routes whose effect is a delete; the routers are strict and case sensitive, so these paths are exact
+const DELETING_POSTS = Object.freeze([
+	/^\/api\/nginx\/dns-credentials\/[^/]+\/merge$/u,
+	/^\/api\/nginx\/dns-credentials\/[^/]+\/challenges\/delete$/u,
+	/^\/api\/nginx\/ddns-records\/[^/]+\/remove-at-provider$/u,
+	/^\/api\/nginx\/ddns-records\/[^/]+\/leave$/u,
+]);
+const deletes = (req) =>
+	req.method === "DELETE" ||
+	(req.method === "POST" && DELETING_POSTS.some((path) => path.test(`${req.baseUrl}${req.path}`)));
+
 // a bearer acts alone: a session cookie sent with it is ignored
 const decodeBearer = async (bearer, req, res, next) => {
 	req.npmproBearerSeen = true;
 	try {
 		const access = new Access(null, { apiToken: bearer });
 		await access.load();
-		// without the switch no DELETE of a token goes through: the section permission is only asked with it
-		if (req.method === "DELETE" && access.apiToken?.allow_delete !== true) {
+		// without the switch no delete of a token goes through: the section permission is only asked with it
+		if (deletes(req) && access.apiToken?.allow_delete !== true) {
 			return res.status(403).json({ error: { message: "This API token cannot delete: turn on Allow delete" } });
 		}
 		res.locals.access = access;
@@ -64,5 +75,5 @@ const decode = async (req, res, next) => {
 	}
 };
 
-export { COOKIE };
+export { COOKIE, DELETING_POSTS };
 export default () => [bearerLimiter, decode];

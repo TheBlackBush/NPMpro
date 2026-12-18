@@ -27,7 +27,7 @@ On Unraid, install it from the template instead: see [Installation on Unraid](In
    docker logs -f npmpro
    ```
 5. Open `https://<server-ip>:81`. Your browser warns about the certificate: the web UI uses a generated placeholder certificate until you choose a default certificate in Settings, Certificates & TLS.
-6. Create the admin account on the setup page. To create it without the setup page (automated installs), set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` before the first start and remove them afterwards. `INITIAL_ADMIN_EMAIL_FILE` and `INITIAL_ADMIN_PASSWORD_FILE` read them from files instead, see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files).
+6. Create the admin account on the setup page. The page creates the account only for a browser on a local or private address: on a server you reach over the internet, set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` instead, or open an SSH tunnel to port 81 (see [Quick setup](Quick-setup#3-sign-in-the-first-time) for the limits of this check). To create it without the setup page (automated installs), set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` before the first start and remove them afterwards. `INITIAL_ADMIN_EMAIL_FILE` and `INITIAL_ADMIN_PASSWORD_FILE` read them from files instead, see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files).
 
 Leave the other variables commented out for now. Most of them are settings in the web UI, and a variable you set wins over the UI and locks the field. The file lists every supported variable with its default. To keep a secret out of `compose.yaml`, put it in a file and use the `_FILE` form of the variable, see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files).
 

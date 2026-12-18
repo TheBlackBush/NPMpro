@@ -40,16 +40,17 @@ const internalReport = {
 			dead: canView(access, "dead_hosts:view"),
 			stream: canView(access, "streams:view"),
 			certificate: canView(access, "certificates:view"),
+			access_list: canView(access, "access_lists:view"),
 		};
 		const zero = Promise.resolve(0);
 
 		const [proxy, redirection, stream, dead, access_list, certificate, errors, expiry] = await Promise.all([
-			internalProxyHost.getCount(access),
-			internalRedirectionHost.getCount(access),
-			internalStream.getCount(access),
-			internalDeadHost.getCount(access),
-			internalAccessList.getCount(userId, access.visibility),
-			internalCertificate.getCount(userId, access.visibility),
+			view.proxy ? internalProxyHost.getCount(access) : zero,
+			view.redirection ? internalRedirectionHost.getCount(access) : zero,
+			view.stream ? internalStream.getCount(access) : zero,
+			view.dead ? internalDeadHost.getCount(access) : zero,
+			view.access_list ? internalAccessList.getCount(userId, access.visibility) : zero,
+			view.certificate ? internalCertificate.getCount(userId, access.visibility) : zero,
 			Promise.all([
 				view.proxy ? internalProxyHost.getErrorCount(access) : zero,
 				view.redirection ? internalRedirectionHost.getErrorCount(access) : zero,

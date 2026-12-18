@@ -519,6 +519,16 @@ const SESSION_ONLY = freezeAll([
 	),
 	sessionOnlyAt("webhooks.js", "PUT /webhooks/:id", "changes where signed deliveries go"),
 	sessionOnlyAt("webhooks.js", "POST /webhooks/:id/rotate-secret", "the new signing secret is in this answer only"),
+	sessionOnlyAt(
+		"../lib/express/database-router.js",
+		"POST /database/test",
+		"it connects to a server the request chooses and sends a password there",
+	),
+	sessionOnlyAt(
+		"../lib/express/database-router.js",
+		"POST /database/move",
+		"the target receives every table, password and token hashes included",
+	),
 	...[
 		"ALL /users/:user_id/auth",
 		"ALL /users/:user_id/invite",

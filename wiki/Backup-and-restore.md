@@ -52,7 +52,7 @@ A backup from an older version that holds `crowdsec/crowdsec.conf` restores into
 
 An API token cannot make a backup with secrets: use a signed-in session ([API tokens](API-tokens-and-MCP)).
 
-With **Include secrets** off the file is not encrypted and leaves the secrets out. It still holds host names, users, settings and personal data (user email addresses and names, the ACME, alert and sender addresses, the SMTP username, the OIDC client id and the GeoIP account id). Keep it private like a password file. After a restore, enter the passwords, keys and credentials again; the restore lists the parts that came without them. The CrowdSec settings come back without the API key, so the bouncer stays off until you enter it: [TLS client authentication and AppSec](CrowdSec-Settings#tls-client-authentication-and-appsec).
+With **Include secrets** off the file is not encrypted and leaves the secrets out. It still holds host names, users, settings and personal data (user email addresses and names, the ACME, alert and sender addresses, the SMTP username, the OIDC client id and the GeoIP account id). Keep it private like a password file. After a restore, enter the passwords, keys and credentials again; the restore lists the parts that came without them. An access list user whose password did not come along cannot sign in until you set one; the hosts that use the list still ask for a password and do not open. The result window names such lists; set a password for those users so they can sign in again. A merge does the same for the lists it adds. The CrowdSec settings come back without the API key, so the bouncer stays off until you enter it: [TLS client authentication and AppSec](CrowdSec-Settings#tls-client-authentication-and-appsec).
 
 ## Stored backups
 
