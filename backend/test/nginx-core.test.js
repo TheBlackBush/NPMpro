@@ -9,6 +9,7 @@ import {
 	cpuAffinityMask,
 	parseCpuList,
 	readCpusAllowed,
+	readOpenFiles,
 	renderNginxCore,
 	resolverLine,
 } from "../lib/nginx-core.js";
@@ -148,12 +149,17 @@ it("writes the affinity line for auto and custom lists, cut to the allowed CPUs"
 // the shell twin (data-setup.sh at the first start) writes what the backend writes for the same values
 const SCRIPT = path.join(import.meta.dirname, "../../rootfs/usr/local/bin/nginx-core-files.sh");
 // the note goes to stderr; statusText is the status file (none when null)
-const shellRun = (env, statusText = null) => {
+const limitsText = (soft, hard) =>
+	`Limit                     Soft Limit           Hard Limit           Units\nMax open files            ${soft}                 ${hard}                 files\n`;
+const ROOMY = { soft: 1048576, hard: 1048576 };
+const shellRun = (env, statusText = null, limits = ROOMY) => {
 	const dir = mkdtempSync(path.join(tmpdir(), "nginx-core-"));
 	const status = path.join(dir, "status");
+	const limitsFile = path.join(dir, "limits");
 	if (statusText !== null) writeFileSync(status, statusText);
+	writeFileSync(limitsFile, limitsText(limits.soft, limits.hard));
 	const result = spawnSync("sh", [SCRIPT, dir], {
-		env: { PATH: process.env.PATH, NPMPRO_PROC_STATUS: status, ...env },
+		env: { PATH: process.env.PATH, NPMPRO_PROC_STATUS: status, NPMPRO_PROC_LIMITS: limitsFile, ...env },
 		encoding: "utf8",
 	});
 	if (result.status !== 0) throw new Error(result.stderr);
@@ -167,10 +173,10 @@ const shellRun = (env, statusText = null) => {
 	};
 	return { files, note: result.stderr.trim() || null };
 };
-const shellFiles = (env, statusText) => shellRun(env, statusText).files;
+const shellFiles = (env, statusText, limits) => shellRun(env, statusText, limits).files;
 // the renderer's files without the note
 const renderedFiles = (values, options) => {
-	const { affinityNote, ...files } = renderNginxCore(values, options);
+	const { affinityNote, ...files } = renderNginxCore(values, { openFiles: ROOMY, ...options });
 	return files;
 };
 // envs.sh exports (defaults filled in, the force rule applied)
@@ -388,4 +394,53 @@ it("--trim-affinity leaves a missing core-main.conf alone", () => {
 	const dir = mkdtempSync(path.join(tmpdir(), "nginx-core-"));
 	execFileSync("sh", [SCRIPT, "--trim-affinity", dir], { env: { PATH: process.env.PATH, ...ENVS } });
 	assert.equal(existsSync(path.join(dir, "core-main.conf")), false);
+});
+
+// nginx has no worker_rlimit_nofile of its own: a proxied connection takes two descriptors
+const rlimitCases = [
+	// connections, soft, hard, the line (null for none)
+	["512", 512, 4096, "worker_rlimit_nofile 1024;"],
+	["512", 512, 800, "worker_rlimit_nofile 800;"],
+	["512", 2048, 4096, null],
+	["512", 1024, 1048576, null],
+	["4096", 1024, 1048576, "worker_rlimit_nofile 8192;"],
+	["4096", 1024, "unlimited", "worker_rlimit_nofile 8192;"],
+	["512", 800, 800, null],
+];
+it("worker_rlimit_nofile is twice the connections, capped at the hard limit, only above the soft limit", () => {
+	for (const [connections, soft, hard, line] of rlimitCases) {
+		const main = shellFiles({ ...ENVS, NGINX_WORKER_CONNECTIONS: connections }, null, { soft, hard }).main;
+		const found = main.split("\n").filter((text) => text.startsWith("worker_rlimit_nofile"));
+		assert.deepEqual(found, line === null ? [] : [line], `${connections} ${soft} ${hard}`);
+		const numeric = (value) => (value === "unlimited" ? Number.POSITIVE_INFINITY : value);
+		const rendered = renderNginxCore(
+			{ ...DEFAULTS, worker_connections: Number(connections) },
+			{ cpusAllowed: null, openFiles: { soft, hard: numeric(hard) } },
+		).main;
+		assert.equal(rendered, main, `renderer ${connections} ${soft} ${hard}`);
+	}
+});
+
+it("readOpenFiles reads the limits file and answers null when it cannot", () => {
+	assert.deepEqual(readOpenFiles({ readText: () => limitsText(1024, 524288) }), { soft: 1024, hard: 524288 });
+	assert.deepEqual(readOpenFiles({ readText: () => limitsText("unlimited", "unlimited") }), {
+		soft: Number.POSITIVE_INFINITY,
+		hard: Number.POSITIVE_INFINITY,
+	});
+	assert.equal(readOpenFiles({ readText: () => null }), null);
+	assert.equal(readOpenFiles({ readText: () => "Max open files x y files\n" }), null);
+	assert.equal(renderNginxCore(DEFAULTS, { cpusAllowed: null, openFiles: null }).main.includes("rlimit"), false);
+});
+
+it("the shell twin writes no worker_rlimit_nofile when the limits file cannot be read", () => {
+	const dir = mkdtempSync(path.join(tmpdir(), "nginx-core-"));
+	execFileSync("sh", [SCRIPT, dir], {
+		env: {
+			PATH: process.env.PATH,
+			NPMPRO_PROC_LIMITS: path.join(dir, "missing"),
+			...ENVS,
+			NGINX_WORKER_CONNECTIONS: "4096",
+		},
+	});
+	assert.equal(readFileSync(path.join(dir, "core-main.conf"), "utf8").includes("rlimit"), false);
 });

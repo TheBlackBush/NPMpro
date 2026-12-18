@@ -31,6 +31,14 @@ fi
 rm -rf /run/npmpro /run/nginx /run/dinitctl /run/nscd /var/run/nscd
 find /run -maxdepth 1 -type s -delete
 mkdir -p /run/npmpro /run/nginx
+# the temp folders of a container that was restarted belong to the worker or PUID user and root has no DAC_OVERRIDE:
+# the content goes as its owner, the rm below then only removes the empty folder
+if [ -d /tmp/nginx ] && [ ! -L /tmp/nginx ]; then
+    nginx_tmp_owner="$(stat -c "%u %g" /tmp/nginx)"
+    if [ "$nginx_tmp_owner" != "0 0" ]; then
+        setpriv --reuid "${nginx_tmp_owner% *}" --regid "${nginx_tmp_owner#* }" --clear-groups find /tmp/nginx -mindepth 1 -delete
+    fi
+fi
 rm -rf /tmp/npmhome /tmp/goa /tmp/crontabs /tmp/certbot-log /tmp/certbot-work /tmp/certbot-credentials /tmp/certbot-python /tmp/nginx /tmp/env.sha512sum
 mkdir -p /tmp/npmhome /tmp/goa /tmp/crontabs /tmp/certbot-log /tmp/certbot-work /tmp/certbot-credentials /tmp/certbot-python /tmp/nginx
 # nginx opens its compiled-in error log (logs/error.log) before it reads nginx.conf

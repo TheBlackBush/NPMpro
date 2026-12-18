@@ -126,11 +126,24 @@ affinity_line() {
     fi
     echo "worker_cpu_affinity auto $(echo "$cpus" | awk '{ on[$1] = 1; if ($1 > top) top = $1 } END { s = ""; for (c = top; c >= 0; c--) s = s (on[c] ? "1" : "0"); print s }');"
 }
+# worker_rlimit_nofile (backend/lib/nginx-core.js rlimitLines): twice the connections, up to the hard limit of open
+# files (nginx can not raise above it), and only when that is more than the soft limit nginx starts with
+rlimit_line() {
+    limits="$(sed -n "s/^Max open files[[:space:]]\{1,\}\([^[:space:]]\{1,\}\)[[:space:]]\{1,\}\([^[:space:]]\{1,\}\).*/\1 \2/p" "${NPMPRO_PROC_LIMITS:-/proc/self/limits}" 2> /dev/null || true)"
+    [ -n "$limits" ] || return 0
+    soft="${limits% *}"
+    hard="${limits#* }"
+    wanted=$((NGINX_WORKER_CONNECTIONS * 2))
+    if [ "$hard" != "unlimited" ] && [ "$hard" -lt "$wanted" ]; then wanted="$hard"; fi
+    if [ "$soft" = "unlimited" ] || [ "$wanted" -le "$soft" ]; then return 0; fi
+    echo "worker_rlimit_nofile $wanted;"
+}
 {
     echo "$header"
     echo "worker_processes $NGINX_WORKER_PROCESSES;"
     affinity_line
     if [ "$NGINX_WORKER_SHUTDOWN_TIMEOUT" != "0" ]; then echo "worker_shutdown_timeout $NGINX_WORKER_SHUTDOWN_TIMEOUT;"; fi
+    rlimit_line
     if [ "$NGINX_LOAD_NJS_MODULE" = "true" ]; then
         echo "load_module modules/ngx_http_js_module.so;"
         echo "load_module modules/ngx_stream_js_module.so;"
