@@ -28,6 +28,8 @@ For the other accounts:
 
 For a Standard User, choose per section (Proxy Hosts, Redirection Hosts, 404 Hosts, Streams, Access Lists, Certificates): **Manage**, **View Only** or **Hidden**. **Item Visibility** decides whether the user sees **All Items** or **Created Items Only**.
 
+Manage on Certificates also lets a user save the endpoint of a self-hosted DNS provider (such as PowerDNS), so NPMpro then calls https addresses on your local network for that user. Give it only to people you trust with your network.
+
 A choice also turns on what the section needs: Proxy Hosts need Access Lists and Certificates, and Hidden is unavailable while another section needs that one. Administrators have access to everything, so only the item visibility is offered for them.
 
 More in the wiki: Usage: Settings and users (Users and permissions) and Authentication.

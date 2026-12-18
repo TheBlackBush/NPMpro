@@ -28,6 +28,8 @@ Für die anderen Konten:
 
 Für einen Standardbenutzer wählen Sie pro Bereich (Proxy-Hosts, Weiterleitungs-Hosts, 404-Hosts, Streams, Zugriffslisten, Zertifikate): **Verwalten**, **Nur anzeigen** oder **Versteckt**. **Objektsichtbarkeit** legt fest, ob der Benutzer **Alle Elemente** oder **Nur erstellte Elemente** sieht.
 
+Verwalten bei Zertifikaten erlaubt es einem Benutzer auch, den Endpunkt eines selbst betriebenen DNS-Anbieters (etwa PowerDNS) zu speichern; NPMpro ruft dann für diesen Benutzer https-Adressen in Ihrem lokalen Netzwerk auf. Vergeben Sie das nur an Personen, denen Sie Ihr Netzwerk anvertrauen.
+
 Eine Auswahl schaltet auch ein, was der Bereich braucht: Proxy-Hosts brauchen Zugriffslisten und Zertifikate, und Versteckt ist nicht wählbar, solange ein anderer Bereich diesen braucht. Administratoren haben Zugriff auf alles, für sie wird daher nur die Objektsichtbarkeit angeboten.
 
 Mehr im Wiki: Usage: Settings and users (Users and permissions) und Authentication.

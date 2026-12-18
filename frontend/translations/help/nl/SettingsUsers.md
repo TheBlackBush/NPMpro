@@ -28,6 +28,8 @@ Voor de andere accounts:
 
 Kies voor een Standaardgebruiker per onderdeel (Proxyhosts, Omgeleide Hosts, 404-Hosts, Streams, Toegangslijsten, Certificaten): **Beheren**, **Alleen weergeven** of **Verborgen**. **Zichtbaarheid** bepaalt of de gebruiker **Alle items** of **Alleen aangemaakte items** ziet.
 
+Beheren bij Certificaten laat een gebruiker ook het eindpunt van een zelf gehoste DNS-provider (zoals PowerDNS) opslaan, waarna NPMpro voor die gebruiker https-adressen op uw lokale netwerk aanroept. Geef dit alleen aan mensen die u op uw netwerk vertrouwt.
+
 Een keuze schakelt ook in wat het onderdeel nodig heeft: Proxyhosts hebben Toegangslijsten en Certificaten nodig, en Verborgen is niet beschikbaar zolang een ander onderdeel dit nodig heeft. Beheerders hebben overal toegang toe, dus voor hen wordt alleen de zichtbaarheid van items aangeboden.
 
 Meer in de wiki: Usage: Settings and users (Users and permissions) en Authentication.

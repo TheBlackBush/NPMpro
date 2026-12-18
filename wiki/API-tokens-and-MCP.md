@@ -28,8 +28,9 @@ their expiry and last use; **Revoke** on a row stops that token at once.
 5. **Administrator** (only for administrators): the token acts as an administrator for settings, the audit log,
    backups and monitoring, but never for users or the sign-in settings. It is off by default; keep such a token like
    your password.
-6. **Allow delete**: lets the token delete (delete requests, replace restores and the MCP delete tools). It is off by
-   default.
+6. **Allow delete**: lets the token delete (delete requests, replace restores, the MCP delete tools and four POST
+   routes that delete: merging DNS credentials, deleting a DNS credential's challenge records, and removing or leaving
+   a Dynamic DNS record at its provider). It is off by default.
 7. **Create**. The token is shown once, with the note "Copy your token now": copy the token, or the header with the
    token in it, or choose **Copy the Claude Code command**, which copies the command that adds this instance to Claude
    Code with the new token filled in. Then choose **Done**.
@@ -43,8 +44,9 @@ A token cannot create tokens: scripts need a signed-in session for that.
 - Send the token in the `Authorization` header only, never in the address.
 - A request with a token is handled as the token; a session cookie sent with it is ignored. Only a bearer that starts
   with `npmpro_` is a token, so an auth proxy's own `Authorization: Bearer` header is ignored.
-- Without the token's Allow delete switch, every DELETE request with the token is refused, and so is a restore that
-  replaces parts of a backup (a merge is allowed).
+- Without the token's Allow delete switch, every DELETE request with the token is refused, and so are the four POST
+  routes that delete (DNS credential merge, DNS credential challenges delete, Dynamic DNS record remove-at-provider and
+  Dynamic DNS record leave) and a restore that replaces parts of a backup (a merge is allowed).
 - Five failed token attempts from one address in five minutes block that address for the rest of the five minutes.
 
 For an AI assistant, see the [MCP server](MCP-server) page.

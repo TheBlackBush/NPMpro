@@ -28,6 +28,8 @@ Dla pozostałych kont:
 
 Dla Standardowego użytkownika wybierz dla każdej sekcji (Proxy, Przekierowania, 404, Strumienie, Listy dostępu, Certyfikaty): **Zarządzaj**, **Tylko podgląd** lub **Ukryte**. **Widoczność elementów** określa, czy użytkownik widzi **Wszystkie elementy**, czy **Tylko utworzone elementy**.
 
+Zarządzanie certyfikatami pozwala też użytkownikowi zapisać adres punktu końcowego własnego dostawcy DNS (np. PowerDNS), a wtedy NPMpro wywołuje dla niego adresy https w Twojej sieci lokalnej. Nadawaj to tylko osobom, którym ufasz w swojej sieci.
+
 Wybór włącza też to, czego sekcja potrzebuje: Proxy potrzebują Listy dostępu i Certyfikatów, a Ukryte jest niedostępne, dopóki inna sekcja tego potrzebuje. Administratorzy mają dostęp do wszystkiego, więc dla nich dostępna jest tylko widoczność elementów.
 
 Więcej w wiki: Usage: Settings and users (Users and permissions) i Authentication.

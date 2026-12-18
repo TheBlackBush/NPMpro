@@ -28,6 +28,8 @@ Pour les autres comptes :
 
 Pour un Utilisateur standard, choisissez pour chaque section (Hôtes proxy, Hôtes de redirection, Hôtes 404, Streams, Listes d'accès, Certificats) : **Gérer**, **Voir uniquement** ou **Masquer**. **Éléments visibles** détermine si l'utilisateur voit **Tous les éléments** ou **Éléments créés uniquement**.
 
+Gérer sur les Certificats permet aussi à un utilisateur d'enregistrer le point d'accès d'un fournisseur DNS auto-hébergé (comme PowerDNS) : NPMpro appelle alors des adresses https de votre réseau local pour cet utilisateur. Ne l'accordez qu'aux personnes à qui vous confiez votre réseau.
+
 Un choix active aussi ce dont la section a besoin : les Hôtes proxy ont besoin des Listes d'accès et des Certificats, et Masquer est indisponible tant qu'une autre section a besoin de celle-ci. Les administrateurs ont accès à tout, seule la visibilité des éléments leur est donc proposée.
 
 Plus dans le wiki : Usage: Settings and users (Users and permissions) et Authentication.
