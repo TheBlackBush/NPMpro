@@ -144,23 +144,29 @@ router
 	 * Create the initial admin User, only possible while no User exists
 	 */
 	.post(async (req, res) => {
+		if (await isSetup()) {
+			throw new errs.PermissionError();
+		}
+		// a server on the internet must not give its first administrator to whoever reaches it first. Checked before
+		// the lock, so a bot never holds it; counted like a guess, so the limiter stops a bot after five tries.
+		if (!isLocalNetworkAddress(req.ip)) {
+			res.locals.secretGuess = true;
+			logger.warn(
+				`The first administrator was refused from ${req.ip}: setup is only open to a local address. Use the local network, an SSH tunnel, or the INITIAL_ADMIN_* variables.`,
+			);
+			throw new errs.PermissionError(
+				"Create the first administrator from your local network, or set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD.",
+				"error.setup-local-only",
+			);
+		}
 		if (setupRunning) {
 			throw new errs.PermissionError();
 		}
 		setupRunning = true;
 		try {
+			// a setup that held the lock may have finished while this request waited for the first check
 			if (await isSetup()) {
 				throw new errs.PermissionError();
-			}
-			// a server on the internet must not give its first administrator to whoever reaches it first
-			if (!isLocalNetworkAddress(req.ip)) {
-				logger.warn(
-					`The first administrator was refused from ${req.ip}: setup is only open to a local address. Use the local network, an SSH tunnel, or the INITIAL_ADMIN_* variables.`,
-				);
-				throw new errs.PermissionError(
-					"Create the first administrator from your local network, or set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD.",
-					"error.setup-local-only",
-				);
 			}
 			logger.info("Creating a new user in setup mode");
 

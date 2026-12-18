@@ -203,7 +203,7 @@ below as its release notes.
 ### Security
 
 - **API tokens:** the four POST routes that delete (DNS credential merge, DNS credential challenges delete, Dynamic DNS record remove-at-provider and leave) need Allow delete, and testing or moving the database needs a signed-in session.
-- **Setup:** the first administrator can be created from the setup page only from a local or private address; on a server reached over the internet use `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` or an SSH tunnel. A refused setup is logged with its address.
+- **Setup:** the first administrator can be created from the setup page only from a local or private address; on a server reached over the internet use `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` or an SSH tunnel. A refused setup is logged with its address, and an address refused five times waits five minutes.
 - **Users:** a user who manages certificates can make NPMpro call https addresses on the local network through a self-hosted DNS provider endpoint; the permission help says so.
 - **Hosts:** only administrators can set or change the custom nginx config of a host (Advanced tab, the `location /` block, custom locations and streams); other users see a stored value read-only.
 - Secret variable values are hidden in the backend log, and log lines no longer hold email addresses.

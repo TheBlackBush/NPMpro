@@ -77,6 +77,40 @@ it("answers 400 for a payload that does not match the schema and creates nothing
 	assert.equal((await api.client().get("")).body.setup, false);
 });
 
+it("answers 429 to a public address after five refused setups", async () => {
+	const quiet = console.log;
+	console.log = () => undefined;
+	const statuses = [];
+	try {
+		for (let i = 0; i < 6; i++) statuses.push((await api.client("203.0.113.9").post("/users/setup", first)).status);
+	} finally {
+		console.log = quiet;
+	}
+	assert.deepEqual(statuses, [403, 403, 403, 403, 403, 429]);
+	assert.equal((await api.db("user").count({ n: "*" }).first()).n, 0);
+});
+
+it("bots refused at the same time do not block a setup from the local network", async () => {
+	const quiet = console.log;
+	console.log = () => undefined;
+	let answers;
+	try {
+		const bots = Array.from({ length: 20 }, (_, i) => `198.51.100.${20 + i}`);
+		answers = await Promise.all([
+			...bots.map((ip) => api.client(ip).post("/users/setup", first)),
+			api.client("10.0.0.3").post("/users/setup", first),
+		]);
+	} finally {
+		console.log = quiet;
+	}
+	const local = answers.pop();
+	assert.equal(local.status, 201, local.text);
+	for (const bot of answers) assert.equal(bot.status, 403);
+	await api.db("auth").delete();
+	await api.db("user_permission").delete();
+	await api.db("user").delete();
+});
+
 it("accepts the setup from the addresses people use on a local network", async () => {
 	for (const ip of localClients) {
 		const created = await api.client(ip).post("/users/setup", first);
@@ -119,6 +153,8 @@ it("refuses a second setup with 403 and creates no user, whatever the payload", 
 	const second = { name: "Second", email: "second@example.com", auth: first.auth };
 	const refused = await api.client().post("/users/setup", second);
 	assert.equal(refused.status, 403);
+	// once set up the address is not looked at: no setup hint, no log line
+	assert.equal(refused.body.error.message_i18n, undefined);
 	assert.equal((await api.db("user").count({ n: "*" }).first()).n, 1);
 	assert.equal(await api.db("user").where({ email: "second@example.com" }).first(), undefined);
 	// the same address is refused before it is checked as taken
