@@ -120,24 +120,32 @@ if [ "$asroot" = "none" ] || ! command -v setpriv > /dev/null 2>&1; then
     echo "skip: data owned by another user (needs root or passwordless sudo, and setpriv)"
 else
     run_limited() {
-        # shellcheck disable=SC2086 # $asroot is a command prefix
-        MIGRATE_DATA_DIR="$1" $asroot setpriv --bounding-set "$caps" sh "$SCRIPT" > "$1.log" 2>&1
+        # shellcheck disable=SC2086 # $asroot is a command prefix; sudo drops the environment, so env sets the folder
+        $asroot env "MIGRATE_DATA_DIR=$1" setpriv --bounding-set "$caps" sh "$SCRIPT" > "$1.log" 2>&1
         echo $?
     }
-    d="$(new_data)"; make_old "$d"; chmod -R go+rX "$d"
-    $asroot chown -R 1000:1000 "$d"
-    code="$(run_limited "$d")"
-    check "foreign owner exits 0 without DAC_OVERRIDE" "$([ "$code" = 0 ]; echo $?)"
-    check "foreign owner: files are copied" "$([ -f "$d/npmpro/keys-ec.json" ] && [ -f "$d/npmpro/avatar/1.png" ] && [ -f "$d/npmpro/database.sqlite" ]; echo $?)"
-    check "foreign owner: the copy belongs to the running user" "$([ "$(stat -c %u "$d/npmpro/keys-ec.json")" = "$(id -u)" ] && [ "$(stat -c %u "$d/npmpro/avatar")" = "$(id -u)" ]; echo $?)"
-    $asroot rm -rf "$d"
+    owner=4242 # not the user of the test run
+    want="$($asroot id -u)"
+    # the layout of a folder taken over from another proxy manager: the data folder and everything in it belongs to
+    # another user; a closed one (700) hides the old folder from root without DAC_OVERRIDE until it is taken over
+    for mode in 755 700; do
+        d="$(new_data)"; make_old "$d"; chmod -R go+rX "$d"; chmod "$mode" "$d"
+        $asroot chown -R "$owner:$owner" "$d"
+        code="$(run_limited "$d")"
+        check "foreign owner ($mode) exits 0 without DAC_OVERRIDE" "$([ "$code" = 0 ]; echo $?)"
+        check "foreign owner ($mode): files are copied" "$($asroot sh -c "[ -f '$d/npmpro/keys-ec.json' ] && [ -f '$d/npmpro/avatar/1.png' ] && [ -f '$d/npmpro/database.sqlite' ]"; echo $?)"
+        check "foreign owner ($mode): the copy belongs to the user the script ran as" "$([ "$($asroot stat -c %u "$d/npmpro/keys-ec.json")" = "$want" ] && [ "$($asroot stat -c %u "$d/npmpro/avatar")" = "$want" ]; echo $?)"
+        check "foreign owner ($mode): the unwritable note is a warning" "$(grep -q 'could not write the note' "$d.log"; echo $?)"
+        $asroot rm -rf "$d"
+    done
 
     # a file only its owner may read: the copy fails and the message names the cause
-    d="$(new_data)"; make_old "$d"; chmod 600 "$d/npmplus/keys-ec.json"
-    $asroot chown -R 1000:1000 "$d/npmplus"
+    d="$(new_data)"; make_old "$d"; chmod 600 "$d/npmplus/keys-ec.json"; chmod 755 "$d"
+    $asroot chown -R "$owner:$owner" "$d"
     code="$(run_limited "$d")"
     check "unreadable foreign file exits 1" "$([ "$code" = 1 ]; echo $?)"
-    check "unreadable foreign file keeps npmplus and names the owner" "$([ -f "$d/npmplus/keys-ec.json" ] && [ ! -e "$d/npmpro" ] && grep -q 'belong to another user' "$d.log" && grep -q DAC_OVERRIDE "$d.log"; echo $?)"
+    check "unreadable foreign file keeps npmplus" "$($asroot sh -c "[ -f '$d/npmplus/keys-ec.json' ] && [ ! -e '$d/npmpro' ]"; echo $?)"
+    check "unreadable foreign file names the owner and the capabilities" "$(grep -q 'belong to another user' "$d.log" && grep -q DAC_OVERRIDE "$d.log"; echo $?)"
     $asroot rm -rf "$d"
 fi
 

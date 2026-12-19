@@ -52,6 +52,15 @@ EOT
     echo "The old data folder is kept as $backup"
 }
 
+# a data folder owned by another user is taken over first: root without DAC_OVERRIDE can neither see into a closed
+# one (the old folder would look missing) nor write in it
+[ "$(id -u)" = "0" ] && chown -h 0:0 "$DATA" 2> /dev/null
+if [ -d "$DATA" ] && ! ls -A "$DATA" > /dev/null 2>&1; then
+    echo "$DATA can not be read: it belongs to user $(stat -c %u "$DATA") and the container could not take it over."
+    echo "Set PUID and PGID to that user and add the FOWNER and DAC_OVERRIDE capabilities (cap_add in compose.yaml), or run chown root:root on the data folder on the host. See the migration page of the wiki."
+    exit 1
+fi
+
 rm -rf "$TMP"
 
 # the kept old folder still holds what it held then: plaintext DNS credentials and the old signing key
@@ -79,8 +88,6 @@ if [ -d "$NEW" ]; then
     exit 0
 fi
 
-# a data folder owned by another user has to be taken over first: root without DAC_OVERRIDE can not write in it
-[ "$(id -u)" = "0" ] && chown 0:0 "$DATA" 2> /dev/null
 need="$(du -sk "$OLD" | cut -f1)"
 avail="$(df -Pk "$DATA" | awk 'NR == 2 {print $4}')"
 if [ $((avail * 10)) -lt $((need * 11)) ]; then
