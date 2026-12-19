@@ -24,7 +24,7 @@ function ChunkError({ withTitle = true }) {
 
 /**
  * Catches a part that fails to load (a lazy chunk the server no longer has) and offers Reload instead of a blank
- * page; any other error is thrown again. A changed `resetKey` clears a shown error (a navigation), without
+ * page; any other error is thrown again, or shows `fallback` when one is given. A changed `resetKey` clears a shown error (a navigation), without
  * remounting the children otherwise. `window` ({ visible, remove }) puts the message in a window of its own, for a
  * lazy window that has no frame to show it in.
  */
@@ -48,7 +48,10 @@ class ErrorBoundary extends Component {
 		const { error } = this.state;
 		if (!error) return this.props.children;
 		// a bug of a page is not a load failure: it goes on to the next boundary and ends in main.jsx's onUncaughtError
-		if (!isChunkLoadError(error)) throw error;
+		if (!isChunkLoadError(error)) {
+			if (this.props.fallback !== undefined) return this.props.fallback;
+			throw error;
+		}
 		const { window: frame } = this.props;
 		if (!frame) return <ChunkError />;
 		return (
