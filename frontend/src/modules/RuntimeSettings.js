@@ -1,3 +1,4 @@
+import { camel } from "./CaseNames.js";
 import { isIpOrCidr } from "./IpEntry.js";
 
 export { isIPv4, isIPv6 } from "./IpEntry.js";
@@ -84,8 +85,6 @@ const NEWLINE = /\r?\n/u;
 
 // "key_name: message" (backend runtime-update.js / runtime-apply.js validation errors)
 const FIELD_ERROR = /^(?<key>[a-z0-9_]+): (?<message>[\s\S]+)$/u;
-
-const camel = (s) => s.replaceAll(/_(?<c>[a-z])/gu, (...m) => m.at(-1).c.toUpperCase());
 
 /**
  * Trusted IPs from a textarea: one entry per line, blank lines ignored. Each error carries the 1-based line number
