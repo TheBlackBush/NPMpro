@@ -24,8 +24,9 @@ function ChunkError({ withTitle = true }) {
 
 /**
  * Catches a part that fails to load (a lazy chunk the server no longer has) and offers Reload instead of a blank
- * page; any other error is thrown again. Put `key` on it to start over after a navigation. `window` ({ visible, remove }) puts the message in a window of its own, for a lazy window that has no frame
- * to show it in.
+ * page; any other error is thrown again. A changed `resetKey` clears a shown error (a navigation), without
+ * remounting the children otherwise. `window` ({ visible, remove }) puts the message in a window of its own, for a
+ * lazy window that has no frame to show it in.
  */
 class ErrorBoundary extends Component {
 	state = { error: null };
@@ -37,6 +38,10 @@ class ErrorBoundary extends Component {
 	// biome-ignore lint/style/useThisInClassMethods: React calls this lifecycle method on the instance
 	componentDidCatch(error) {
 		console.error(error);
+	}
+
+	componentDidUpdate(previous) {
+		if (this.state.error && previous.resetKey !== this.props.resetKey) this.setState({ error: null });
 	}
 
 	render() {
