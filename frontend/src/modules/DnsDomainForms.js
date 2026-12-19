@@ -5,7 +5,7 @@ import { decodePunycode, isValidAceLabel, toAscii } from "./Punycode.js";
 
 // the most names one save adds to a credential, typed and ticked together (the API's limit); the names the credential
 // already holds do not count
-export const MAX_NAMES = 100;
+const MAX_NAMES = 100;
 const MAX_NAME = 253;
 const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/u;
 const TRAILING_DOT = /\.$/u;

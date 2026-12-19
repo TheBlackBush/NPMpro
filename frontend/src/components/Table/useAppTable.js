@@ -14,7 +14,7 @@ import {
 const sortFns = { alphanumeric: sortFn_alphanumeric, datetime: sortFn_datetime, text: sortFn_text };
 
 // sorting with the three sort functions of the lists
-export const APP_FEATURES = tableFeatures({ rowSortingFeature, sortedRowModel: createSortedRowModel(), sortFns });
+const APP_FEATURES = tableFeatures({ rowSortingFeature, sortedRowModel: createSortedRowModel(), sortFns });
 // the same with pages (the stored backups)
 export const PAGED_FEATURES = tableFeatures({
 	rowSortingFeature,

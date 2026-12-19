@@ -4,7 +4,7 @@
  */
 
 // the backend's limits
-export const TAG_MAX_LENGTH = 32;
+const TAG_MAX_LENGTH = 32;
 export const TAGS_MAX = 10;
 
 const TAG = /^[\p{L}\p{M}\p{N}._-](?:[\p{L}\p{M}\p{N} ._-]*[\p{L}\p{M}\p{N}._-])?$/u;

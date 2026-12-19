@@ -37,4 +37,4 @@ const pageRange = (index, size, total) => {
 /** @returns {boolean} whether a list with this many rows shows its pager bars */
 const showPager = (total) => total > PAGER_MIN_ROWS;
 
-export { clampPage, PAGER_MIN_ROWS, pageCount, pageNumbers, pageRange, showPager };
+export { clampPage, pageCount, pageNumbers, pageRange, showPager };

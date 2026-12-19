@@ -2387,7 +2387,6 @@
 	"settings.crowdsec.status.never": "Nie",
 	"settings.crowdsec.status.no-error": "Keiner",
 	"settings.crowdsec.status.off": "Bouncer aus",
-	"settings.crowdsec.template.hint": "Eine Datei unter /data/crowdsec/. Bearbeiten Sie sie dort; sie wird beim Speichern hier neu geladen.",
 	"settings.crowdsec.test": "Verbindung testen",
 	"settings.crowdsec.test-failed": "Der Verbindungstest ist fehlgeschlagen.",
 	"settings.crowdsec.test.hint": "Testet die Werte im Formular; ein leeres Schlüsselfeld verwendet den gespeicherten Schlüssel.",

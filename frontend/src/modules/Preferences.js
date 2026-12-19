@@ -17,7 +17,7 @@ export const parseCollapsed = (value) => value === "1";
 
 // Rows per page of the lists, remembered per list
 export const PAGE_SIZES = Object.freeze([10, 25, 50, 75, 100]);
-export const DEFAULT_PAGE_SIZE = 25;
+const DEFAULT_PAGE_SIZE = 25;
 const BACKUPS_PAGE_SIZE = 10;
 export const PAGED_LISTS = Object.freeze([
 	"proxy-hosts",
