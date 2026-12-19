@@ -14,21 +14,23 @@ const installed = new Set();
  *
  * @param {Object[]} certificates  Let's Encrypt rows
  * @param {Object}   [options]
- * @param {boolean}  [options.quiet]  a credential that cannot be written (blank, undecryptable) is skipped without a
- *                                    log line: the start already names it, a restore or a timer run would repeat it
+ * @param {boolean}  [options.quiet]  a credential that cannot be written (blank, undecryptable) or a removed provider
+ *                                    is skipped without a log line: the start already names it, a restore or a timer
+ *                                    run would repeat it
  */
 const installCertificatePlugins = async (certificates, { quiet = false } = {}) => {
 	const plugins = [];
 	for (const certificate of certificates) {
 		if (!certificate.npmpro_dns_challenge) continue;
 		if (dnsPlugins[certificate.npmpro_dns_provider]?.package_name === undefined) {
-			logger.warn(`Cert #${certificate.id}: ${missingProviderMessage(certificate.npmpro_dns_provider)}`);
+			if (!quiet)
+				logger.warn(`Cert #${certificate.id}: ${missingProviderMessage(certificate.npmpro_dns_provider)}`);
 			continue;
 		}
 		if (!installed.has(certificate.npmpro_dns_provider) && !plugins.includes(certificate.npmpro_dns_provider)) {
 			plugins.push(certificate.npmpro_dns_provider);
 		}
-		// a removed provider gets no file: nothing renews with it, and its one log line is the one above
+		// a removed provider gets no file: nothing renews with it, and its one log line is the one above (at the start)
 		try {
 			await internalDnsCredential.writeCertificateFile(certificate);
 		} catch (err) {

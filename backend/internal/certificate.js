@@ -140,13 +140,9 @@ const moveOrphans = async () => {
 const renewDue = (certificates) =>
 	withRenewalLocks(
 		async () => {
-			// a restored or merged certificate has no plugin in this container yet; a failure is logged, certbot then reports it
-			await installCertificatePlugins(
-				certificates.filter((row) => expiryState(row, new Date()) !== "ok"),
-				{
-					quiet: true,
-				},
-			);
+			// a restored or merged certificate has no plugin in this container yet; every row, since certbot renews before
+			// NPMpro's warning window (a third of the lifetime, or on ARI advice); a failure is logged, certbot then reports it
+			await installCertificatePlugins(certificates, { quiet: true });
 			const errors = await renewSwitchedPlugins(certificates);
 			try {
 				const result = await runCertbot(["--config", CERTBOT_INI, "renew", "--quiet"]);

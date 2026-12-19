@@ -100,6 +100,37 @@ it("a renewal run installs the plugin of a due DNS certificate before certbot re
 	);
 });
 
+it("a renewal run installs the plugin of a DNS certificate certbot may renew before NPMpro warns about it", async () => {
+	const internalCertificate = (await import("../internal/certificate.js")).default;
+	// 20 days left: outside the 14-day warning window, inside certbot's own renewal window (a third of 90 days)
+	const expires = new Date(Date.now() + 20 * 24 * 3600 * 1000).toISOString().slice(0, 19).replace("T", " ");
+	await insertCertificate("porkbun", expires);
+	await api.outside.clearCalls();
+	internalCertificate.intervalProcessing = false;
+	await internalCertificate.processExpiringHosts();
+	assert.equal(
+		(await installs()).some((line) => line.includes("certbot-dns-porkbun")),
+		true,
+	);
+});
+
+it("a removed provider is warned about at the start only, not on a restore or a renewal run", async () => {
+	const { installCertificatePlugins } = await import("../internal/certificate-plugins.js");
+	const row = { id: 991, npmpro_dns_challenge: 1, npmpro_dns_provider: "cloudxns" };
+	const lines = [];
+	const { warn } = setupLogger;
+	setupLogger.warn = (text) => lines.push(String(text));
+	try {
+		await installCertificatePlugins([row], { quiet: true });
+		assert.deepEqual(lines, []);
+		await installCertificatePlugins([row]);
+	} finally {
+		setupLogger.warn = warn;
+	}
+	assert.equal(lines.length, 1, lines.join("\n"));
+	assert.equal(lines[0].includes("CloudXNS was removed"), true, lines[0]);
+});
+
 it("a failing install is logged and never fails the restore", async () => {
 	const id = await insertCertificate("gandi");
 	const token = await keepAndInspect(["certificates"]);
