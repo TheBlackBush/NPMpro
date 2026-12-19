@@ -106,6 +106,41 @@ else
     echo "skip: unreadable file (running as root)"
 fi
 
+# data owned by another user (taken over from another proxy manager), run as root with only the capabilities of
+# compose.yaml (no DAC_OVERRIDE, no FOWNER): needs root or passwordless sudo, and setpriv to drop the capabilities
+caps="-all,+chown,+setuid,+setgid,+net_bind_service"
+if [ "$(id -u)" = 0 ]; then
+    asroot=""
+elif command -v sudo > /dev/null 2>&1 && sudo -n true 2> /dev/null; then
+    asroot="sudo -n env PATH=$PATH"
+else
+    asroot="none"
+fi
+if [ "$asroot" = "none" ] || ! command -v setpriv > /dev/null 2>&1; then
+    echo "skip: data owned by another user (needs root or passwordless sudo, and setpriv)"
+else
+    run_limited() {
+        # shellcheck disable=SC2086 # $asroot is a command prefix
+        MIGRATE_DATA_DIR="$1" $asroot setpriv --bounding-set "$caps" sh "$SCRIPT" > "$1.log" 2>&1
+        echo $?
+    }
+    d="$(new_data)"; make_old "$d"; chmod -R go+rX "$d"
+    $asroot chown -R 1000:1000 "$d"
+    code="$(run_limited "$d")"
+    check "foreign owner exits 0 without DAC_OVERRIDE" "$([ "$code" = 0 ]; echo $?)"
+    check "foreign owner: files are copied" "$([ -f "$d/npmpro/keys-ec.json" ] && [ -f "$d/npmpro/avatar/1.png" ] && [ -f "$d/npmpro/database.sqlite" ]; echo $?)"
+    check "foreign owner: the copy belongs to the running user" "$([ "$(stat -c %u "$d/npmpro/keys-ec.json")" = "$(id -u)" ] && [ "$(stat -c %u "$d/npmpro/avatar")" = "$(id -u)" ]; echo $?)"
+    $asroot rm -rf "$d"
+
+    # a file only its owner may read: the copy fails and the message names the cause
+    d="$(new_data)"; make_old "$d"; chmod 600 "$d/npmplus/keys-ec.json"
+    $asroot chown -R 1000:1000 "$d/npmplus"
+    code="$(run_limited "$d")"
+    check "unreadable foreign file exits 1" "$([ "$code" = 1 ]; echo $?)"
+    check "unreadable foreign file keeps npmplus and names the owner" "$([ -f "$d/npmplus/keys-ec.json" ] && [ ! -e "$d/npmpro" ] && grep -q 'belong to another user' "$d.log" && grep -q DAC_OVERRIDE "$d.log"; echo $?)"
+    $asroot rm -rf "$d"
+fi
+
 if [ "$failures" != 0 ]; then
     echo "$failures check(s) failed"
     exit 1

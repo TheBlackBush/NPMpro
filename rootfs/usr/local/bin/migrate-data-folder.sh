@@ -10,6 +10,9 @@ TMP="$DATA/npmpro.tmp"
 
 fail() {
     echo "Moving $OLD to $NEW failed: $1"
+    if [ "$(stat -c %u "$OLD")" != "0" ] || find "$OLD" ! -user 0 -print -quit 2> /dev/null | grep -q .; then
+        echo "The files belong to another user: set PUID and PGID to that user and add the FOWNER and DAC_OVERRIDE capabilities (cap_add in compose.yaml), see the migration page of the wiki."
+    fi
     echo "$OLD was not changed. Fix the cause and restart the container, or start the previous image."
     rm -rf "$TMP"
     exit 1
@@ -33,7 +36,8 @@ keep_old() {
     fi
     # a link planted there would be followed by root (no other process runs yet, so removing it first is enough)
     rm -rf "$backup/MOVED-TO-NPMPRO.txt"
-    cat > "$backup/MOVED-TO-NPMPRO.txt" << EOT
+    # the renamed folder can still belong to another user, then root has no write access to it
+    if ! cat 2> /dev/null > "$backup/MOVED-TO-NPMPRO.txt" << EOT; then
 NPMpro moved its data to $NEW on $(date).
 This folder is the data as it was before the upgrade. NPMpro does not use it.
 
@@ -43,6 +47,8 @@ With MySQL/MariaDB or Postgres, also restore the database dump you made before u
 
 You can delete this folder once the upgrade works for you.
 EOT
+        echo "Warning: could not write the note into $backup, it belongs to another user."
+    fi
     echo "The old data folder is kept as $backup"
 }
 
@@ -73,6 +79,8 @@ if [ -d "$NEW" ]; then
     exit 0
 fi
 
+# a data folder owned by another user has to be taken over first: root without DAC_OVERRIDE can not write in it
+[ "$(id -u)" = "0" ] && chown 0:0 "$DATA" 2> /dev/null
 need="$(du -sk "$OLD" | cut -f1)"
 avail="$(df -Pk "$DATA" | awk 'NR == 2 {print $4}')"
 if [ $((avail * 10)) -lt $((need * 11)) ]; then
@@ -80,7 +88,7 @@ if [ $((avail * 10)) -lt $((need * 11)) ]; then
 fi
 
 echo "Moving $OLD to $NEW..."
-cp -a "$OLD" "$TMP" || fail "copy failed"
+cp -a --no-preserve=ownership "$OLD" "$TMP" || fail "copy failed"
 diff -r "$OLD" "$TMP" > /dev/null || fail "the copy differs from the original"
 
 if [ -f "$TMP/database.sqlite" ]; then
