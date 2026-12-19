@@ -45,7 +45,7 @@ When a check fails at startup, the container prints the reason and then waits in
 ### Permission and capability messages
 
 - **"The nginx workers run as root: add the SETUID and CHOWN capabilities ..."**: the container lacks `SETUID`, `SETGID` or `CHOWN`, so the internet-facing nginx workers run as root. **What to do:** add them under `cap_add` and recreate the container.
-- **PUID/PGID:** `PGID` without `PUID` stops the start. **What to do:** set `PUID` too; with a non-root `PUID` uncomment `FOWNER` and `DAC_OVERRIDE` in `cap_add`.
+- **PUID/PGID:** `PGID` without `PUID` stops the start, as does a foreign data folder **What to do:** `chown root:root` it, or set `PUID` and uncomment `FOWNER` and `DAC_OVERRIDE` in `cap_add`.
 - **"/data/.env must be owned by root ..."**: the `.env` file in the data folder is read as root. **What to do:** run `chown root:root /opt/npmpro/.env && chmod 600 /opt/npmpro/.env` on the host (with your data folder) and recreate the container. Or move the variables into `environment:` or `env_file:` in `compose.yaml` and delete the file.
 - **"Skipping the prerun scripts ..."**: the prerun folder and its scripts must be owned by root and not writable by group or others. **What to do:** `chown -R root:root /opt/npmpro/prerun && chmod -R go-w /opt/npmpro/prerun`.
 - **`NGINX_QUIC_BPF=true`** needs more capabilities. **What to do:** add `BPF`, `PERFMON` and `NET_ADMIN` under `cap_add`.
