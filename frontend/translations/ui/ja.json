@@ -1042,6 +1042,7 @@
 	"error.maximum": "最大値は{max}です",
 	"error.min-character-length": "文字数は少なくとも{min}文字です",
 	"error.minimum": "最小値は{min}です",
+	"error.network": "NPMpro に接続できません。接続を確認して、もう一度お試しください。",
 	"error.nginx-reload-after-change": "変更しましたが、nginx を再読み込みできませんでした。変更はそのまま保持されます。下の nginx の出力に原因が表示されます。原因は別のホストやカスタム設定にある場合があります。原因を修正すると、次回の再読み込みで変更が反映されます。",
 	"error.nginx-reload-after-save": "保存しましたが、nginx を再読み込みできませんでした。下の nginx の出力に原因が表示されます。原因は別のホストやカスタム設定にある場合があります。修正してからもう一度保存してください。",
 	"error.notify-event-not-for-mail": "{event} はメールアラートで通知できるイベントではありません。",

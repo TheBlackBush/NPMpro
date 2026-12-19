@@ -1042,6 +1042,7 @@
 	"error.maximum": "Maximum ist {max}",
 	"error.min-character-length": "Die minimale Länge beträgt {min} Zeichen",
 	"error.minimum": "Minimum ist {min}",
+	"error.network": "NPMpro ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
 	"error.nginx-reload-after-change": "Geändert, aber nginx konnte nicht neu geladen werden. Die Änderung bleibt bestehen; die nginx-Ausgabe unten zeigt den Grund: Die Ursache kann ein anderer Host oder eine eigene Konfiguration sein. Beheben Sie die Ursache, das nächste Neuladen übernimmt die Änderung.",
 	"error.nginx-reload-after-save": "Gespeichert, aber nginx konnte nicht neu geladen werden. Die nginx-Ausgabe unten zeigt den Grund: Die Ursache kann ein anderer Host oder eine eigene Konfiguration sein. Beheben Sie sie und speichern Sie erneut.",
 	"error.notify-event-not-for-mail": "{event} ist kein Ereignis, über das Alarmmails berichten können.",

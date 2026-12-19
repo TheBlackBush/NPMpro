@@ -1042,6 +1042,7 @@
 	"error.maximum": "Maximum is {max}",
 	"error.min-character-length": "Minimum length is {min} character{min, plural, one {} other {s}}",
 	"error.minimum": "Minimum is {min}",
+	"error.network": "Cannot reach NPMpro. Check the connection and try again.",
 	"error.nginx-reload-after-change": "Changed, but nginx could not reload. The change is kept; the nginx output below shows why: the cause can be another host or a custom config. Fix the cause, the next reload applies the change.",
 	"error.nginx-reload-after-save": "Saved, but nginx could not reload. The nginx output below shows why: the cause can be another host or a custom config. Fix it and save again.",
 	"error.notify-event-not-for-mail": "{event} is not an event mail alerts can report.",

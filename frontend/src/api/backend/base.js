@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import queryString from "query-string";
+import { networkError } from "src/modules/ApiError";
 import { readPayload } from "src/modules/ApiResponse";
 import AuthStore from "src/modules/AuthStore";
 import { markSessionEnded } from "src/modules/SessionEnded";
@@ -113,7 +114,7 @@ export function upload({ url, params, file, onProgress, reload }, abortControlle
 				reject(err);
 			}
 		});
-		xhr.addEventListener("error", () => reject(new Error("error.request-failed")));
+		xhr.addEventListener("error", () => reject(networkError()));
 		xhr.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
 		abortController?.signal.addEventListener("abort", () => xhr.abort());
 		xhr.send(file);

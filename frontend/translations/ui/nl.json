@@ -1042,6 +1042,7 @@
 	"error.maximum": "Maximaal {max}",
 	"error.min-character-length": "Minimale lengte is {min} teken{min, plural, one {} other {s}}",
 	"error.minimum": "Minimaal {min}",
+	"error.network": "NPMpro is niet bereikbaar. Controleer de verbinding en probeer het opnieuw.",
 	"error.nginx-reload-after-change": "Gewijzigd, maar nginx kon niet opnieuw laden. De wijziging blijft behouden; de nginx-uitvoer hieronder toont waarom: de oorzaak kan een andere host of een eigen configuratie zijn. Los de oorzaak op, de volgende herlaadbeurt past de wijziging toe.",
 	"error.nginx-reload-after-save": "Opgeslagen, maar nginx kon niet opnieuw laden. De nginx-uitvoer hieronder toont waarom: de oorzaak kan een andere host of een eigen configuratie zijn. Los het op en sla opnieuw op.",
 	"error.notify-event-not-for-mail": "{event} is geen gebeurtenis waarover waarschuwingsmails kunnen rapporteren.",

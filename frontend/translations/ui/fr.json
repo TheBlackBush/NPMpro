@@ -1042,6 +1042,7 @@
 	"error.maximum": "Le maximum est {max}",
 	"error.min-character-length": "La longueur minimale est {min} caractère{min, plural, one {} other {s}}",
 	"error.minimum": "Le minimum est {min}",
+	"error.network": "Impossible de joindre NPMpro. Vérifiez la connexion et réessayez.",
 	"error.nginx-reload-after-change": "Modifié, mais nginx n'a pas pu se recharger. La modification est conservée ; la sortie de nginx ci-dessous en indique la raison : la cause peut être un autre hôte ou une configuration personnalisée. Corrigez la cause, le prochain rechargement appliquera la modification.",
 	"error.nginx-reload-after-save": "Enregistré, mais nginx n'a pas pu se recharger. La sortie de nginx ci-dessous en indique la raison : la cause peut être un autre hôte ou une configuration personnalisée. Corrigez-la et enregistrez à nouveau.",
 	"error.notify-event-not-for-mail": "{event} n'est pas un événement que les alertes par e-mail peuvent signaler.",
