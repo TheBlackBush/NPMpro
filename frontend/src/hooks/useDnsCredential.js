@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createDnsCredential, getDnsCredential, testDnsCredentialValues, updateDnsCredential } from "src/api/backend";
+import { certificateInvalidations } from "src/modules/HostTypes";
 
 const fetchDnsCredential = (id) => {
 	if (id === "new") {
@@ -23,7 +24,7 @@ const useSetDnsCredential = () => {
 			await Promise.all([
 				queryClient.invalidateQueries({ queryKey: ["dns-credential", id] }),
 				queryClient.invalidateQueries({ queryKey: ["dns-credentials"] }),
-				queryClient.invalidateQueries({ queryKey: ["certificates"] }),
+				...certificateInvalidations.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
 				queryClient.invalidateQueries({ queryKey: ["dns-domains"] }),
 				queryClient.invalidateQueries({ queryKey: ["dns-domain-suggestions"] }),
 				queryClient.invalidateQueries({ queryKey: ["ddns-suggestions"] }),

@@ -21,6 +21,7 @@ import { T } from "src/locale";
 import { savedOf } from "src/modules/ApiError";
 import { customCertificateValidate } from "src/modules/CertificateForms";
 import EasyModal from "src/modules/easyModal";
+import { certificateInvalidations } from "src/modules/HostTypes";
 import { sectionAccent } from "src/modules/SectionAccents";
 import { validations } from "src/modules/Validations";
 import { showObjectSuccess } from "src/notifications";
@@ -113,7 +114,7 @@ const CustomCertificateModal = EasyModal.create(({ visible, remove, cert, provid
 			setErrorMsg(<ApiErrorContent error={err} />);
 		} finally {
 			// also after a failed upload, as the certificate may already have been created
-			await queryClient.invalidateQueries({ queryKey: ["certificates"] });
+			await Promise.all(certificateInvalidations.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 		}
 	};
 

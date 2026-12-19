@@ -14,6 +14,7 @@ import { DOMAIN_KEYS, useDnsCredentials, useListFilters } from "src/hooks";
 import { T } from "src/locale";
 import { showDeleteConfirmModal, showDnsCredentialModal } from "src/modals";
 import { DNS_CREDENTIAL_LIST_EXPAND } from "src/modules/CertificateTabs";
+import { certificateInvalidations } from "src/modules/HostTypes";
 import { activeFilterCount } from "src/modules/ListFilters";
 import { CERTIFICATES, MANAGE } from "src/modules/Permissions";
 import { showObjectSuccess } from "src/notifications";
@@ -94,7 +95,7 @@ export default function TableWrapper() {
 								showObjectSuccess("dns-credential", "deleted");
 							},
 							// the backend deletes the credential's domains with it
-							invalidations: [...DOMAIN_KEYS, ["certificates"]],
+							invalidations: [...DOMAIN_KEYS, ...certificateInvalidations],
 							children: <T id="object.delete.content" tData={{ object: "dns-credential" }} />,
 							subject: credential?.name,
 						});

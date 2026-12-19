@@ -77,6 +77,14 @@ export const deleteInvalidations = (type, id) => [
 	...ddnsSuggestions(type),
 ];
 
+// a certificate change (issue, renew, edit, replace, delete) also changes what the host lists and the report show of
+// each host's certificate
+export const certificateInvalidations = [
+	["certificates"],
+	...Object.values(HOST_TYPES).map((type) => [type.listKey]),
+	["host-report"],
+];
+
 export const saveInvalidations = (type, id) => [
 	[HOST_TYPES[type].itemKey, id],
 	[HOST_TYPES[type].listKey],
