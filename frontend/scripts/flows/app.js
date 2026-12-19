@@ -1234,6 +1234,14 @@ async function helpSheet({ admin }) {
 	await windowClosed(page);
 }
 
+async function expectTitle(page, title) {
+	await page
+		.waitForFunction((t) => document.title === t, title, { timeout: 5000 })
+		.catch(async () => {
+			throw new Error(`page title is "${await page.title()}", expected "${title}"`);
+		});
+}
+
 async function languageSwitch({ admin }) {
 	const { page } = admin;
 	try {
@@ -1245,6 +1253,7 @@ async function languageSwitch({ admin }) {
 		]);
 		await page.locator("html[lang=de]").waitFor({ state: "attached" });
 		await page.locator("[data-list-heading]").filter({ hasText: de["proxy-hosts"] }).waitFor();
+		await expectTitle(page, `${de["proxy-hosts"]} | NPMpro`);
 		await page.locator("header").getByRole("button", { name: de["aria.select-language"] }).click();
 		await Promise.all([
 			page.waitForEvent("load"),
@@ -1252,6 +1261,9 @@ async function languageSwitch({ admin }) {
 		]);
 		await page.locator("html[lang=en]").waitFor({ state: "attached" });
 		await page.locator("[data-list-heading]").filter({ hasText: "Proxy Hosts" }).waitFor();
+		await expectTitle(page, "Proxy Hosts | NPMpro");
+		await page.goto("/");
+		await expectTitle(page, "Dashboard | NPMpro");
 	} finally {
 		await page.evaluate(() => localStorage.setItem("locale", "en"));
 	}

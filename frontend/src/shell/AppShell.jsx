@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router";
 import { TapTooltip } from "src/components/TapTooltip";
 import { SidebarProvider, SidebarTrigger } from "src/components/ui/sidebar";
 import { usePreferences } from "src/context";
 import { useLanguageSync } from "src/hooks/useLanguageSync";
 import { useMediaQuery } from "src/hooks/useMediaQuery";
 import { intl } from "src/locale";
+import { navItemForPath, pageTitle } from "src/modules/PageTitle";
 import { AUTO_COLLAPSE_BELOW, sidebarOpen, sidebarOpenChange } from "src/modules/SidebarOpen";
 import { AppFooter } from "./AppFooter";
 import { AppSidebar } from "./AppSidebar";
@@ -16,6 +18,7 @@ import { TopBar } from "./TopBar";
 /** The signed-in layout: the top bar or the sidebar (a per-user choice), content area, footer, command palette */
 export default function AppShell({ children }) {
 	useLanguageSync();
+	useDocumentTitle();
 	return (
 		<CommandPaletteProvider>
 			{/* Once for both layouts, so Ctrl+K works on every page */}
@@ -23,6 +26,18 @@ export default function AppShell({ children }) {
 			<Layout>{children}</Layout>
 		</CommandPaletteProvider>
 	);
+}
+
+// The tab title follows the route and uses the menu's own translated label; a route outside the menu keeps "NPMpro"
+function useDocumentTitle() {
+	const { pathname } = useLocation();
+	useEffect(() => {
+		const item = navItemForPath(pathname);
+		document.title = pageTitle(item && intl.formatMessage({ id: item.labelKey }));
+		return () => {
+			document.title = pageTitle();
+		};
+	}, [pathname]);
 }
 
 function Layout({ children }) {
