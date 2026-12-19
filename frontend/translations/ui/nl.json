@@ -1349,6 +1349,7 @@
 	"login.oidc-error.user_disabled": "Dit account is uitgeschakeld.",
 	"login.oidc-error.wrong_address": "Inloggen moet beginnen op het adres dat als redirectdomein is ingesteld. Open NPMpro op dat adres en log opnieuw in.",
 	"login.oidc-sign-in": "Inloggen met {label}",
+	"login.session-ended": "Je sessie is beëindigd. Meld je opnieuw aan.",
 	"login.title": "Log in op je account",
 	"login.totp-backup-description": "Voer een van je back-upcodes in",
 	"login.totp-code": "Verificatiecode",

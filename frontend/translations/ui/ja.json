@@ -1349,6 +1349,7 @@
 	"login.oidc-error.user_disabled": "このアカウントは無効化されています。",
 	"login.oidc-error.wrong_address": "サインインは、リダイレクトドメインとして設定したアドレスで開始する必要があります。そのアドレスで NPMpro を開き、もう一度サインインしてください。",
 	"login.oidc-sign-in": "{label} でサインイン",
+	"login.session-ended": "セッションが終了しました。もう一度サインインしてください。",
 	"login.title": "アカウントにログイン",
 	"login.totp-backup-description": "バックアップコードのいずれかを入力してください",
 	"login.totp-code": "確認コード",

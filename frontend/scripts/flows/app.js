@@ -1043,6 +1043,31 @@ async function usersSignIn({ admin }) {
 	await inviteOption(admin);
 }
 
+// A 401 on a signed-in page ends in the login page, which says the session ended (and only once). The session cookie
+// is deleted in a second context, so the admin session of the other flows stays.
+async function sessionEnded({ base, browser, password }) {
+	const viewer = await signIn(browser, base, ADMIN_EMAIL, password);
+	try {
+		const { page, context } = viewer;
+		await page.goto("/settings/users");
+		await page.getByRole("button", { name: "Add User", exact: true }).filter({ visible: true }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.locator('input[name="email"]').waitFor();
+		await context.clearCookies({ name: "__Host-Http-token" });
+		await dialog.locator('input[name="email"]').fill("flow-session-ended@example.com");
+		await dialog.locator('input[name="name"]').fill("Flow Session Ended");
+		await dialog.getByRole("button", { name: "Save", exact: true }).click();
+		await page.locator("#login-email").waitFor();
+		await page.getByText("Your session ended. Sign in again.", { exact: true }).waitFor();
+		await page.reload();
+		await page.locator("#login-email").waitFor();
+		if ((await page.getByText("Your session ended. Sign in again.", { exact: true }).count()) > 0)
+			throw new Error("the session ended line is shown again after a reload of the login page");
+	} finally {
+		await viewer.context.close();
+	}
+}
+
 // The invite option of the new user window follows what the backend offers: mail configured, Invitations on, a valid
 // public URL and password sign-in on. The smoke test has no PUBLIC_URL, so there the option is absent (logged); an
 // instance with all of them shows it. The flow reads the stored settings and asserts the matching state, and creates
@@ -1725,6 +1750,7 @@ export const appFlows = [
 	{ name: "api token caps", run: apiTokenCaps },
 	{ name: "api access", run: apiAccess },
 	{ name: "users sign-in", run: usersSignIn },
+	{ name: "session ended", run: sessionEnded },
 	{ name: "window focus tooltip", run: windowFocusTooltip },
 	{ name: "help sheet", run: helpSheet },
 	{ name: "list paging", run: listPaging },

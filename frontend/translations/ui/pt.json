@@ -1349,6 +1349,7 @@
 	"login.oidc-error.user_disabled": "Esta conta está desativada.",
 	"login.oidc-error.wrong_address": "O início de sessão tem de começar no endereço definido como domínio de redirecionamento. Abra o NPMpro nesse endereço e inicie sessão novamente.",
 	"login.oidc-sign-in": "Iniciar sessão com {label}",
+	"login.session-ended": "A sua sessão terminou. Inicie sessão novamente.",
 	"login.title": "Iniciar sessão na sua conta",
 	"login.totp-backup-description": "Introduza um dos seus códigos de segurança",
 	"login.totp-code": "Código de Verificação",

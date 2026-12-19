@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import queryString from "query-string";
 import { readPayload } from "src/modules/ApiResponse";
 import AuthStore from "src/modules/AuthStore";
+import { markSessionEnded } from "src/modules/SessionEnded";
 import { camelizeKeys, decamelizeKeys } from "./caseConvert";
 
 export const queryClient = new QueryClient();
@@ -37,6 +38,7 @@ function camelizeResponse(payload, responseUrl) {
 }
 
 function logoutOnUnauthorized(reload) {
+	markSessionEnded(AuthStore.hasStored(), reload);
 	AuthStore.clear();
 	queryClient.clear();
 	if (reload) {

@@ -1349,6 +1349,7 @@
 	"login.oidc-error.user_disabled": "Dieses Konto ist deaktiviert.",
 	"login.oidc-error.wrong_address": "Die Anmeldung muss auf der Adresse beginnen, die als Weiterleitungsdomain eingestellt ist. Öffne NPMpro auf dieser Adresse und melde dich erneut an.",
 	"login.oidc-sign-in": "Mit {label} anmelden",
+	"login.session-ended": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.",
 	"login.title": "Anmelden",
 	"login.totp-backup-description": "Gib einen deiner Backup-Codes ein",
 	"login.totp-code": "Verifizierungscode",

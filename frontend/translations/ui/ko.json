@@ -1349,6 +1349,7 @@
 	"login.oidc-error.user_disabled": "이 계정은 비활성화되었습니다.",
 	"login.oidc-error.wrong_address": "로그인은 리디렉션 도메인으로 설정한 주소에서 시작해야 합니다. 해당 주소에서 NPMpro를 열고 다시 로그인하세요.",
 	"login.oidc-sign-in": "{label}(으)로 로그인",
+	"login.session-ended": "세션이 종료되었습니다. 다시 로그인하세요.",
 	"login.title": "로그인",
 	"login.totp-backup-description": "백업 코드 중 하나를 입력하세요",
 	"login.totp-code": "인증 코드",

@@ -1349,6 +1349,7 @@
 	"login.oidc-error.user_disabled": "Esta cuenta está deshabilitada.",
 	"login.oidc-error.wrong_address": "El inicio de sesión debe comenzar en la dirección configurada como dominio de redirección. Abre NPMpro en esa dirección e inicia sesión de nuevo.",
 	"login.oidc-sign-in": "Iniciar sesión con {label}",
+	"login.session-ended": "Tu sesión ha terminado. Inicia sesión de nuevo.",
 	"login.title": "Inicia sesión en tu cuenta",
 	"login.totp-backup-description": "Introduce uno de tus códigos de respaldo",
 	"login.totp-code": "Código de verificación",

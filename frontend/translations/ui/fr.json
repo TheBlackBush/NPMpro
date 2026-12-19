@@ -1349,6 +1349,7 @@
 	"login.oidc-error.user_disabled": "Ce compte est désactivé.",
 	"login.oidc-error.wrong_address": "La connexion doit commencer sur l'adresse définie comme domaine de redirection. Ouvrez NPMpro sur cette adresse et connectez-vous à nouveau.",
 	"login.oidc-sign-in": "Se connecter avec {label}",
+	"login.session-ended": "Votre session a pris fin. Connectez-vous à nouveau.",
 	"login.title": "Connectez-vous à votre compte",
 	"login.totp-backup-description": "Entrez l'un de vos codes de secours",
 	"login.totp-code": "Code de vérification",

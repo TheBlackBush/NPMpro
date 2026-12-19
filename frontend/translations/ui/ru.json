@@ -1349,6 +1349,7 @@
 	"login.oidc-error.user_disabled": "Эта учётная запись выключена.",
 	"login.oidc-error.wrong_address": "Вход нужно начинать на адресе, указанном как домен перенаправления. Откройте NPMpro по этому адресу и войдите снова.",
 	"login.oidc-sign-in": "Войти через {label}",
+	"login.session-ended": "Ваш сеанс завершён. Войдите снова.",
 	"login.title": "Авторизация",
 	"login.totp-backup-description": "Введите один из резервных кодов",
 	"login.totp-code": "Код проверки",

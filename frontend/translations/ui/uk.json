@@ -1349,6 +1349,7 @@
 	"login.oidc-error.user_disabled": "Цей обліковий запис вимкнено.",
 	"login.oidc-error.wrong_address": "Вхід потрібно починати на адресі, указаній як домен переспрямування. Відкрийте NPMpro за цією адресою та увійдіть знову.",
 	"login.oidc-sign-in": "Увійти через {label}",
+	"login.session-ended": "Ваш сеанс завершено. Увійдіть знову.",
 	"login.title": "Авторизація",
 	"login.totp-backup-description": "Введіть один зі своїх резервних кодів",
 	"login.totp-code": "Код підтвердження",

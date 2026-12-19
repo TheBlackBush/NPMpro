@@ -3,6 +3,7 @@ import { useWatch } from "react-hook-form";
 import { Button, ErrorAlert, HookForm, OidcButton, useAppForm } from "src/components";
 import { CodeEntry, PasswordInput, useRefusedCodeReset } from "src/components/Form";
 import { FieldMessage } from "src/components/Form/FieldMessage";
+import { Alert } from "src/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "src/components/ui/card";
 import { Field, FieldLabel, FieldSeparator } from "src/components/ui/field";
 import { Input } from "src/components/ui/input";
@@ -12,6 +13,7 @@ import { intl, T } from "src/locale";
 import { CODE_VALUES, codeComplete, codeOf } from "src/modules/AccountForms";
 import { deleteCookie, getCookie } from "src/modules/Cookies";
 import { oidcErrorKey, takeOidcError } from "src/modules/Oidc";
+import { takeSessionEnded } from "src/modules/SessionEnded";
 import { validateEmail } from "src/modules/Validations";
 import { AuthLayout } from "src/shell/AuthLayout";
 
@@ -160,7 +162,7 @@ function PasswordFields({ emailRef, onSubmit, resetOffered }) {
 	);
 }
 
-function PasswordForm({ oidcError, noRedirect }) {
+function PasswordForm({ oidcError, noRedirect, sessionEnded }) {
 	const emailRef = useRef(null);
 	const [formErr, setFormErr] = useState(null);
 	const { login } = useAuthState();
@@ -202,6 +204,11 @@ function PasswordForm({ oidcError, noRedirect }) {
 				</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
+				{sessionEnded && (
+					<Alert role="status">
+						<T id="login.session-ended" />
+					</Alert>
+				)}
 				{oidcError !== null && <ErrorAlert error={intl.formatMessage({ id: oidcErrorKey(oidcError) })} />}
 				{formErr && <ErrorAlert error={formErr} />}
 				{oidcActive && (
@@ -228,12 +235,20 @@ export default function Login() {
 	const { totpChallenge } = useAuthState();
 	// Read once: this removes the parameter from the address bar, and the message must survive re-renders
 	const [oidcError] = useState(takeOidcError);
+	// Read once: the line is shown for this load only
+	const [sessionEnded] = useState(takeSessionEnded);
 	// Latched per page load: the form deletes the cookie after the first health answer
 	const [noRedirect] = useState(() => oidcError !== null || getCookie("__Host-npmpro_oidc_no_redirect") === "true");
 
 	return (
 		<AuthLayout>
-			<Card>{totpChallenge ? <TotpForm /> : <PasswordForm oidcError={oidcError} noRedirect={noRedirect} />}</Card>
+			<Card>
+				{totpChallenge ? (
+					<TotpForm />
+				) : (
+					<PasswordForm oidcError={oidcError} noRedirect={noRedirect} sessionEnded={sessionEnded} />
+				)}
+			</Card>
 		</AuthLayout>
 	);
 }
