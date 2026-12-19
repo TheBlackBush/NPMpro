@@ -57,6 +57,12 @@ async function processResponse(response, reload = true) {
 	return camelizeResponse(payload, response.url);
 }
 
+function requestFailed(status, message_i18n) {
+	const error = new Error(`HTTP ${status}`);
+	error.payload = { error: { message_i18n, message: error.message, message_values: { status } } };
+	return error;
+}
+
 /**
  * Parses an XMLHttpRequest response like processResponse. A non-2xx answer that is not JSON (for example the
  * 413 page of nginx) becomes an error with a translation id, so the caller never sees a JSON.parse failure.
@@ -69,7 +75,7 @@ function processXhr(xhr, reload = true) {
 		// not JSON, handled below
 	}
 	if (xhr.status >= 200 && xhr.status < 300) {
-		if (payload === null) throw new Error("error.request-failed");
+		if (payload === null) throw requestFailed(xhr.status, "error.request-failed");
 		return camelizeResponse(payload, xhr.responseURL);
 	}
 	if (xhr.status === 401) logoutOnUnauthorized(reload);
@@ -78,9 +84,7 @@ function processXhr(xhr, reload = true) {
 		error = new Error(payload.error.message_i18n ?? payload.error.message ?? `HTTP ${xhr.status}`);
 		error.payload = payload;
 	} else {
-		error = new Error(`HTTP ${xhr.status}`);
-		const message_i18n = xhr.status === 413 ? "backup.error.too-large" : "error.request-failed";
-		error.payload = { error: { message_i18n, message: error.message } };
+		error = requestFailed(xhr.status, xhr.status === 413 ? "backup.error.too-large" : "error.request-failed");
 	}
 	throw error;
 }

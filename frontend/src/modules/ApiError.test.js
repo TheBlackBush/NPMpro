@@ -76,3 +76,13 @@ it("tells an error whose change is stored although nginx did not reload from a r
 	assert.equal(reloadFailedAfterChange(new Error("HTTP 500")), false);
 	assert.equal(reloadFailedAfterChange(null), false);
 });
+
+it("shows the status of a request the client built an error for", () => {
+	const format = (id, values) => (id === "error.request-failed" ? `Request failed (HTTP ${values.status})` : id);
+	const err = {
+		payload: {
+			error: { message: "HTTP 502", message_i18n: "error.request-failed", message_values: { status: 502 } },
+		},
+	};
+	assert.equal(formatApiError(err, () => true, format).message, "Request failed (HTTP 502)");
+});
