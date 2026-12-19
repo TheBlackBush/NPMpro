@@ -14,6 +14,17 @@ const backup = {
 	log: logger,
 };
 
+// Two first starts on one empty database can each insert knex's lock row; knex then updates two rows, counts two and
+// reports "Migration table is already locked" for good. A lock that is held (is_locked = 1) is never touched.
+const dropDoubledLockRows = async (knex) => {
+	const table = `${migrationConfig.tableName}_lock`;
+	if (!(await knex.schema.hasTable(table))) return;
+	const rows = await knex(table).select("index", "is_locked").orderBy("index");
+	if (rows.length < 2 || rows.some((row) => Number(row.is_locked) !== 0)) return;
+	const removed = await knex(table).where("index", ">", rows[0].index).where("is_locked", 0).del();
+	logger.warn(`Removed ${removed} doubled row(s) from ${table}`);
+};
+
 const migrateUp = async () => {
 	// unknown migrations stop the start before any change; a database of an older develop image is converted first
 	await prepareMigrations(db(), {
@@ -40,6 +51,7 @@ const migrateUp = async () => {
 		}
 	}
 
+	await dropDoubledLockRows(db());
 	const result = await db().migrate.latest(migrationConfig);
 
 	if (isSqlite()) {
@@ -66,4 +78,4 @@ const migrateUp = async () => {
 	return result;
 };
 
-export { migrateUp };
+export { dropDoubledLockRows, migrateUp };
