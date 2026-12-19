@@ -18,9 +18,9 @@ try {
 }
 
 // a page left open across an update asks for chunks that no longer exist: reload once, then the error boundaries offer Reload
-window.addEventListener("vite:preloadError", (event) => {
+window.addEventListener("vite:preloadError", () => {
 	try {
-		handlePreloadError(event);
+		handlePreloadError();
 	} catch {
 		// blocked storage: the error boundaries offer Reload
 	}

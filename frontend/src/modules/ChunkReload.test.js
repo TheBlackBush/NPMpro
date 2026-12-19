@@ -15,24 +15,28 @@ const fakeStorage = (value) => {
 	return { getItem: (key) => data.get(key) ?? null, setItem: (key, v) => data.set(key, v) };
 };
 
-it("the event handler reloads once, stores the time first and keeps the error for the second failure", () => {
+it("the event handler reloads once, stores the time first and never sees (so never prevents) the event", () => {
+	// a prevented event makes Vite resolve the import with undefined, which React's lazy turns into a TypeError
+	// that no boundary knows; left alone, the import rejects with the real load error and the boundary shows Reload
+	assert.equal(handlePreloadError.length, 0);
 	const storage = fakeStorage();
-	let prevented = 0;
 	let reloads = 0;
-	const event = { preventDefault: () => prevented++ };
-	const reload = () => reloads++;
-	assert.equal(handlePreloadError(event, storage, reload, 50_000), true);
+	const reload = () => {
+		assert.equal(storage.getItem(CHUNK_RELOAD_KEY), String(50_000 + reloads * 11_000));
+		reloads++;
+	};
+	assert.equal(handlePreloadError(storage, reload, 50_000), true);
 	assert.equal(storage.getItem(CHUNK_RELOAD_KEY), "50000");
-	assert.deepEqual([prevented, reloads], [1, 1]);
-	assert.equal(handlePreloadError(event, storage, reload, 55_000), false);
-	assert.deepEqual([prevented, reloads], [1, 1]);
-	assert.equal(handlePreloadError(event, storage, reload, 61_000), true);
-	assert.deepEqual([prevented, reloads], [2, 2]);
+	assert.equal(reloads, 1);
+	assert.equal(handlePreloadError(storage, reload, 55_000), false);
+	assert.equal(reloads, 1);
+	assert.equal(handlePreloadError(storage, reload, 61_000), true);
+	assert.equal(reloads, 2);
 });
 
 it("treats a stored value that is not a number as no earlier reload", () => {
 	assert.equal(
-		handlePreloadError({ preventDefault() {} }, fakeStorage("x"), () => {}, 1),
+		handlePreloadError(fakeStorage("x"), () => {}, 1),
 		true,
 	);
 });
