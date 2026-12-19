@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
-import { ErrorNotFound, LoadingPage, Starting, Unhealthy } from "src/components";
+import { ErrorBoundary, ErrorNotFound, LoadingPage, Starting, Unhealthy } from "src/components";
 import { useAuthState } from "src/context";
 import { useHealthState } from "src/hooks";
 import { adminRedirect } from "src/modules/AdminRoutes";
@@ -24,6 +24,12 @@ const ProxyHosts = lazy(() => import("src/pages/Nginx/ProxyHosts"));
 const RedirectionHosts = lazy(() => import("src/pages/Nginx/RedirectionHosts"));
 const DeadHosts = lazy(() => import("src/pages/Nginx/DeadHosts"));
 const Streams = lazy(() => import("src/pages/Nginx/Streams"));
+
+// a failed chunk blocks only its own page: the boundary clears its error on the next navigation
+function PageBoundary({ children }) {
+	const { pathname } = useLocation();
+	return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
+}
 
 // Users and Audit Log are Settings sections now; the old addresses (and their query strings) land there
 function MovedToSettings() {
@@ -50,9 +56,11 @@ function Router() {
 
 	if (!health.data?.setup) {
 		return (
-			<Suspense fallback={<LoadingPage fullScreen />}>
-				<Setup />
-			</Suspense>
+			<ErrorBoundary>
+				<Suspense fallback={<LoadingPage fullScreen />}>
+					<Setup />
+				</Suspense>
+			</ErrorBoundary>
 		);
 	}
 
@@ -62,17 +70,21 @@ function Router() {
 	if (publicPage) {
 		const Page = publicPage === "reset" ? ResetPassword : ForgotPassword;
 		return (
-			<Suspense fallback={<LoadingPage fullScreen />}>
-				<Page />
-			</Suspense>
+			<ErrorBoundary>
+				<Suspense fallback={<LoadingPage fullScreen />}>
+					<Page />
+				</Suspense>
+			</ErrorBoundary>
 		);
 	}
 
 	if (!authenticated) {
 		return (
-			<Suspense fallback={<LoadingPage fullScreen />}>
-				<Login />
-			</Suspense>
+			<ErrorBoundary>
+				<Suspense fallback={<LoadingPage fullScreen />}>
+					<Login />
+				</Suspense>
+			</ErrorBoundary>
 		);
 	}
 
@@ -82,44 +94,48 @@ function Router() {
 				<Route
 					path="/api-reference"
 					element={
-						<Suspense fallback={<LoadingPage fullScreen />}>
-							<ApiReference />
-						</Suspense>
+						<ErrorBoundary>
+							<Suspense fallback={<LoadingPage fullScreen />}>
+								<ApiReference />
+							</Suspense>
+						</ErrorBoundary>
 					}
 				/>
 				<Route
 					path="*"
 					element={
 						<AppShell>
-							<Suspense fallback={<LoadingPage noLogo delay={300} />}>
-								<Routes>
-									<Route path="*" element={<ErrorNotFound />} />
-									<Route path="/certificates" element={<Certificates />} />
-									<Route path="/certificates/dns-credentials" element={<DnsCredentials />} />
-									<Route path="/certificates/domains" element={<Domains />} />
-									<Route path="/certificates/dynamic-dns" element={<DynamicDns />} />
-									<Route path="/access" element={<Access />} />
-									<Route path="/audit-log" element={<MovedToSettings />} />
-									<Route
-										path="/settings"
-										element={<Navigate to="/settings/landing-pages" replace />}
-									/>
-									<Route
-										path="/settings/default-site"
-										element={<Navigate to="/settings/landing-pages" replace />}
-									/>
-									<Route path="/settings/:section" element={<Settings />} />
-									<Route path="/users" element={<MovedToSettings />} />
-									<Route path="/monitoring" element={<Monitoring />} />
-									<Route path="/monitoring/:tab" element={<Monitoring />} />
-									<Route path="/nginx/proxy" element={<ProxyHosts />} />
-									<Route path="/nginx/redirection" element={<RedirectionHosts />} />
-									<Route path="/nginx/404" element={<DeadHosts />} />
-									<Route path="/nginx/stream" element={<Streams />} />
-									<Route path="/login" element={<Navigate to="/" replace />} />
-									<Route path="/" element={<Dashboard />} />
-								</Routes>
-							</Suspense>
+							<PageBoundary>
+								<Suspense fallback={<LoadingPage noLogo delay={300} />}>
+									<Routes>
+										<Route path="*" element={<ErrorNotFound />} />
+										<Route path="/certificates" element={<Certificates />} />
+										<Route path="/certificates/dns-credentials" element={<DnsCredentials />} />
+										<Route path="/certificates/domains" element={<Domains />} />
+										<Route path="/certificates/dynamic-dns" element={<DynamicDns />} />
+										<Route path="/access" element={<Access />} />
+										<Route path="/audit-log" element={<MovedToSettings />} />
+										<Route
+											path="/settings"
+											element={<Navigate to="/settings/landing-pages" replace />}
+										/>
+										<Route
+											path="/settings/default-site"
+											element={<Navigate to="/settings/landing-pages" replace />}
+										/>
+										<Route path="/settings/:section" element={<Settings />} />
+										<Route path="/users" element={<MovedToSettings />} />
+										<Route path="/monitoring" element={<Monitoring />} />
+										<Route path="/monitoring/:tab" element={<Monitoring />} />
+										<Route path="/nginx/proxy" element={<ProxyHosts />} />
+										<Route path="/nginx/redirection" element={<RedirectionHosts />} />
+										<Route path="/nginx/404" element={<DeadHosts />} />
+										<Route path="/nginx/stream" element={<Streams />} />
+										<Route path="/login" element={<Navigate to="/" replace />} />
+										<Route path="/" element={<Dashboard />} />
+									</Routes>
+								</Suspense>
+							</PageBoundary>
 						</AppShell>
 					}
 				/>

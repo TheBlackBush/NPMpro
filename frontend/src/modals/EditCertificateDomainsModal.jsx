@@ -21,6 +21,7 @@ import { T } from "src/locale";
 import { sameNames, uncoveredHosts, uncoveredNames } from "src/modules/CertificateDomains";
 import { acmeDomainsValidate } from "src/modules/CertificateForms";
 import EasyModal from "src/modules/easyModal";
+import { certificateInvalidations } from "src/modules/HostTypes";
 import { sectionAccent } from "src/modules/SectionAccents";
 import { validations } from "src/modules/Validations";
 import { showObjectSuccess } from "src/notifications";
@@ -49,7 +50,7 @@ const EditCertificateDomainsModal = EasyModal.create(({ certificate, visible, re
 
 	const refresh = () =>
 		Promise.all([
-			queryClient.invalidateQueries({ queryKey: ["certificates"] }),
+			...certificateInvalidations.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
 			queryClient.invalidateQueries({ queryKey: ["certificate", certificate.id] }),
 		]);
 

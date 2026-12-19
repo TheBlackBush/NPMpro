@@ -20,6 +20,7 @@ import {
 	showRenewCertificateModal,
 } from "src/modals";
 import { CERTIFICATE_LIST_EXPAND } from "src/modules/CertificateTabs";
+import { certificateInvalidations } from "src/modules/HostTypes";
 import { activeFilterCount, filterCertificates } from "src/modules/ListFilters";
 import { CERTIFICATES } from "src/modules/Permissions";
 import { showApiError, showObjectSuccess } from "src/notifications";
@@ -122,7 +123,7 @@ export default function TableWrapper() {
 								await deleteCertificate(id);
 								showObjectSuccess("certificate", "deleted");
 							},
-							invalidations: [["certificates"], ["certificate", id]],
+							invalidations: [...certificateInvalidations, ["certificate", id]],
 							children: <T id="object.delete.content" tData={{ object: "certificate" }} />,
 							subject: domainNames || certificate?.niceName,
 							details: certificate ? (

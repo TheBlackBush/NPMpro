@@ -1,4 +1,13 @@
 const HTTP_FALLBACK = /^HTTP (?<status>\d+)$/u;
+// what fetch throws when no answer came (Chrome, Firefox, Safari); any other TypeError is a bug and keeps its text
+const FETCH_NETWORK_FAILURE = /^(?:Failed to fetch|NetworkError when attempting to fetch resource\.|Load failed)$/u;
+
+/** The error of a request that got no answer (the upload path has no fetch TypeError to recognise) */
+export function networkError() {
+	const error = new Error("error.network");
+	error.payload = { error: { message_i18n: "error.network", message: error.message } };
+	return error;
+}
 
 /**
  * Message and command output for an error thrown by src/api/backend/base.js
@@ -9,6 +18,9 @@ const HTTP_FALLBACK = /^HTTP (?<status>\d+)$/u;
  * @returns {{ message: string, output: string|null }}
  */
 export function formatApiError(err, hasMessage, formatMessage) {
+	if (err instanceof TypeError && FETCH_NETWORK_FAILURE.test(err.message) && hasMessage("error.network")) {
+		return { message: formatMessage("error.network"), output: null };
+	}
 	const apiError = err?.payload?.error;
 	const output = typeof apiError?.output === "string" && apiError.output !== "" ? apiError.output : null;
 	if (apiError?.message_i18n && hasMessage(apiError.message_i18n)) {

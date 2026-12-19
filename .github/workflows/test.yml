@@ -154,6 +154,8 @@ jobs:
         run: ./translations/check-locale.sh
       - name: Every Translation Key Used
         run: node translations/check-unused.js
+      - name: Translation Placeholders Match
+        run: node translations/check-placeholders.js
       - name: Unit Tests with Coverage Floor
         # the floor covers src/modules, the code with a test harness (measured 98.63, 95.19, 97.34); node's own
         # --test-coverage-* flags read 98.5 as 98, so scripts/coverage-floor.js checks the decimals

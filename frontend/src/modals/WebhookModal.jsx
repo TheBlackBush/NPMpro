@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { ErrorBoundary } from "src/components/ErrorBoundary";
 import EasyModal from "src/modules/easyModal";
 
 // the window and its form load when the first one opens, so the Settings page stays small
@@ -12,9 +13,11 @@ const showWebhookModal = (webhook) => {
 };
 
 const WebhookModal = EasyModal.create(({ webhook, visible, remove }) => (
-	<Suspense fallback={null}>
-		<WebhookWindow webhook={webhook} visible={visible} remove={remove} />
-	</Suspense>
+	<ErrorBoundary window={{ visible, remove }}>
+		<Suspense fallback={null}>
+			<WebhookWindow webhook={webhook} visible={visible} remove={remove} />
+		</Suspense>
+	</ErrorBoundary>
 ));
 
 export { showWebhookModal };

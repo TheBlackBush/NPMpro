@@ -1,4 +1,4 @@
-import { Users } from "lucide-react";
+import { Info, Users } from "lucide-react";
 import { useState } from "react";
 import {
 	ApiErrorContent,
@@ -9,17 +9,18 @@ import {
 	FormSubmit,
 	HookForm,
 	Loading,
+	SettingLineNote,
 	SwitchField,
 	SwitchList,
 	TextField,
 	useAppForm,
 } from "src/components";
-import { DirtyTracker, useInvitationsOffered, useSetUser, useUnsavedChangesGuard, useUser } from "src/hooks";
+import { DirtyTracker, useHealth, useInvitationsOffered, useSetUser, useUnsavedChangesGuard, useUser } from "src/hooks";
 import { intl, T } from "src/locale";
 import { userValidate } from "src/modules/AccountForms";
 import EasyModal from "src/modules/easyModal";
 import { invitationFailureText } from "src/modules/InvitationMessages";
-import { invitationOutcome, inviteOptionShown, userCreatePayload } from "src/modules/Invitations";
+import { invitationOutcome, inviteOptionShown, noPasswordNoteShown, userCreatePayload } from "src/modules/Invitations";
 import { isAdmin } from "src/modules/Permissions";
 import { validations } from "src/modules/Validations";
 import { showError, showObjectSuccess, showSuccess } from "src/notifications";
@@ -47,6 +48,8 @@ const UserModal = EasyModal.create(({ id, visible, remove }) => {
 	const admin = isAdmin(currentUser?.roles) === true;
 	const offered = useInvitationsOffered(admin);
 	const inviteShown = inviteOptionShown({ offered, isAdmin: admin, isNew: id === "new" });
+	const { data: health } = useHealth();
+	const noPasswordNote = noPasswordNoteShown({ isNew: id === "new", isAdmin: admin, offered, health });
 	const methods = useAppForm({
 		defaultValues: emptyUser,
 		values: data
@@ -136,6 +139,15 @@ const UserModal = EasyModal.create(({ id, visible, remove }) => {
 									/>
 								</SwitchList>
 							</FormSection>
+						) : null}
+						{noPasswordNote ? (
+							<SettingLineNote
+								icon={Info}
+								className="mb-3 rounded-md border border-border bg-muted/40"
+								data-testid="no-password-note"
+							>
+								<T id="user.no-password-note" />
+							</SettingLineNote>
 						) : null}
 						{currentUser?.id !== data?.id ? (
 							<FormSection legend={<T id="options" />} className="mb-0">

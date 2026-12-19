@@ -302,6 +302,26 @@ async function closeWithoutErrors({ admin }) {
 		throw new Error("a required error showed while the window closed");
 }
 
+// The help text scrolls with the keyboard: Tab reaches its region and PageDown moves it
+async function helpScrollsWithKeyboard({ admin }) {
+	const { page } = admin;
+	await page.goto("/nginx/proxy");
+	await page.getByRole("button", { name: "Help", exact: true }).first().click();
+	const region = page.locator("[data-slot=sheet-content]").getByRole("region", { name: "Help", exact: true });
+	await region.locator(".prose").getByRole("heading").first().waitFor();
+	await region.focus();
+	const focused = await region.evaluate((element) => element === document.activeElement);
+	if (!focused) throw new Error("the help text cannot take the keyboard focus");
+	await page.keyboard.press("PageDown");
+	await page.waitForFunction(
+		() => document.querySelector("[data-slot=sheet-content] section")?.scrollTop > 0,
+		undefined,
+		{ timeout: 5000 },
+	);
+	await page.keyboard.press("Escape");
+	await windowClosed(page);
+}
+
 const UPSTREAM_PAGE = "<p>flow upstream down</p>";
 
 // The proxy host's Pages tab: maintenance on and a custom upstream error page by upload; the stored host has both,
@@ -703,6 +723,7 @@ export const windowFlows = [
 	{ name: "retry config", run: retryConfig },
 	{ name: "unsaved changes", run: unsavedChangesOfAllWindows },
 	{ name: "close without errors", run: closeWithoutErrors },
+	{ name: "help scrolls with the keyboard", run: helpScrollsWithKeyboard },
 	{ name: "certificate authority", run: certificateAuthority },
 	{ name: "edit certificate domains", run: editCertificateDomains },
 ];

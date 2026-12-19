@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import {
+	certificateInvalidations,
 	deleteInvalidations,
 	dnsRecordInvalidations,
 	HOST_TYPES,
@@ -129,4 +130,16 @@ it("refreshes the host, its list, the checks, the Dynamic DNS records and the au
 		["dns-plan"],
 		["audit-logs"],
 	]);
+});
+
+it("refreshes the certificate list, every host list and the host report after a certificate change", () => {
+	assert.deepEqual(certificateInvalidations, [
+		["certificates"],
+		["dead-hosts"],
+		["redirection-hosts"],
+		["streams"],
+		["proxy-hosts"],
+		["host-report"],
+	]);
+	for (const type of Object.values(HOST_TYPES)) assert.ok(certificateInvalidations.some(([k]) => k === type.listKey));
 });

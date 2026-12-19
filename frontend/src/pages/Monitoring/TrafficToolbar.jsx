@@ -3,6 +3,7 @@ import { ToggleGroup, ToggleGroupItem } from "src/components/ui/toggle-group";
 import { useDeadHosts, useProxyHosts, useRedirectionHosts } from "src/hooks";
 import { intl, T } from "src/locale";
 import { hostFilterFromSelect, hostGroups, hostSelectValue, OTHER_HOST, rangeOptions } from "src/modules/Monitoring";
+import { TOGGLE_ON } from "src/modules/ToggleOn";
 
 export const extraText = (count) => (count > 0 ? intl.formatMessage({ id: "monitoring.host.extra" }, { count }) : "");
 
@@ -48,7 +49,7 @@ export function Toolbar({ range, filter, onRange, onFilter }) {
 				aria-label={intl.formatMessage({ id: "monitoring.range" })}
 			>
 				{rangeOptions.map((option) => (
-					<ToggleGroupItem key={option.value} value={option.value}>
+					<ToggleGroupItem key={option.value} value={option.value} className={TOGGLE_ON}>
 						<T id={option.labelKey} />
 					</ToggleGroupItem>
 				))}

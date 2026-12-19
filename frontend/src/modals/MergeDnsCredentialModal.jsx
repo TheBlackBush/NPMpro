@@ -20,6 +20,7 @@ import { intl, T } from "src/locale";
 import { mergeSummary, sameKeyGroup } from "src/modules/DnsCredentialMerge";
 import EasyModal from "src/modules/easyModal";
 import { fieldsValidate } from "src/modules/HookForm";
+import { certificateInvalidations } from "src/modules/HostTypes";
 import { sectionAccent } from "src/modules/SectionAccents";
 import { validations } from "src/modules/Validations";
 import { showSuccess } from "src/notifications";
@@ -77,7 +78,7 @@ const MergeDnsCredentialModal = EasyModal.create(({ credential, targets, visible
 		try {
 			const answer = await mergeDnsCredential(credential.id, values.into);
 			await Promise.all(
-				[["certificates"], ["certificate"], ...DOMAIN_KEYS, ...DDNS_KEYS].map((queryKey) =>
+				[...certificateInvalidations, ["certificate"], ...DOMAIN_KEYS, ...DDNS_KEYS].map((queryKey) =>
 					queryClient.invalidateQueries({ queryKey }),
 				),
 			);

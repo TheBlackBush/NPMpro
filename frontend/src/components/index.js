@@ -7,6 +7,7 @@ export * from "./Combobox";
 export * from "./CountBadge";
 export * from "./EmptyData";
 export * from "./ErrorAlert";
+export * from "./ErrorBoundary";
 export * from "./ErrorNotFound";
 export * from "./Flag";
 export * from "./Form";

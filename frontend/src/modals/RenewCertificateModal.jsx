@@ -6,6 +6,7 @@ import { useCertificate } from "src/hooks";
 import { cn } from "src/lib/utils";
 import { T } from "src/locale";
 import EasyModal from "src/modules/easyModal";
+import { certificateInvalidations } from "src/modules/HostTypes";
 import { sectionAccent } from "src/modules/SectionAccents";
 import { showObjectSuccess } from "src/notifications";
 import { sectionIcon } from "src/shell/useNavItems";
@@ -33,7 +34,9 @@ const RenewCertificateModal = EasyModal.create(({ id, visible, remove }) => {
 			try {
 				await renewCertificate(id);
 				showObjectSuccess("certificate", "renewed");
-				await queryClient.invalidateQueries({ queryKey: ["certificates"] });
+				await Promise.all(
+					certificateInvalidations.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+				);
 				remove();
 			} catch (err) {
 				setErrorMsg(<ApiErrorContent error={err} />);

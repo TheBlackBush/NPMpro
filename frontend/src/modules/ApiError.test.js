@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { formatApiError, reloadFailedAfterChange, savedOf } from "./ApiError.js";
+import { formatApiError, networkError, reloadFailedAfterChange, savedOf } from "./ApiError.js";
 
 const messages = { "error.known": "Translated text" };
 const has = (id) => id in messages;
@@ -75,4 +75,35 @@ it("tells an error whose change is stored although nginx did not reload from a r
 	assert.equal(reloadFailedAfterChange(answer({ message: "x" })), false);
 	assert.equal(reloadFailedAfterChange(new Error("HTTP 500")), false);
 	assert.equal(reloadFailedAfterChange(null), false);
+});
+
+it("shows the status of a request the client built an error for", () => {
+	const format = (id, values) => (id === "error.request-failed" ? `Request failed (HTTP ${values.status})` : id);
+	const err = {
+		payload: {
+			error: { message: "HTTP 502", message_i18n: "error.request-failed", message_values: { status: 502 } },
+		},
+	};
+	assert.equal(formatApiError(err, () => true, format).message, "Request failed (HTTP 502)");
+});
+
+const netFmt = (id) => (id === "error.network" ? "Cannot reach NPMpro" : id);
+
+it("shows a translated text for a fetch that never reached the server", () => {
+	for (const text of ["Failed to fetch", "NetworkError when attempting to fetch resource.", "Load failed"]) {
+		assert.equal(
+			formatApiError(new TypeError(text), (id) => id === "error.network", netFmt).message,
+			"Cannot reach NPMpro",
+		);
+	}
+});
+
+it("keeps the own text of a TypeError that is a bug", () => {
+	const err = new TypeError("Cannot read properties of undefined (reading 'x')");
+	assert.equal(formatApiError(err, (id) => id === "error.network", netFmt).message, err.message);
+	assert.equal(formatApiError(new Error("Failed to fetch"), () => false, netFmt).message, "Failed to fetch");
+});
+
+it("formats the error of a failed upload as the network text", () => {
+	assert.equal(formatApiError(networkError(), (id) => id === "error.network", netFmt).message, "Cannot reach NPMpro");
 });

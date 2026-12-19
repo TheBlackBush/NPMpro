@@ -1043,6 +1043,31 @@ async function usersSignIn({ admin }) {
 	await inviteOption(admin);
 }
 
+// A 401 on a signed-in page ends in the login page, which says the session ended (and only once). The session cookie
+// is deleted in a second context, so the admin session of the other flows stays.
+async function sessionEnded({ base, browser, password }) {
+	const viewer = await signIn(browser, base, ADMIN_EMAIL, password);
+	try {
+		const { page, context } = viewer;
+		await page.goto("/settings/users");
+		await page.getByRole("button", { name: "Add User", exact: true }).filter({ visible: true }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.locator('input[name="email"]').waitFor();
+		await context.clearCookies({ name: "__Host-Http-token" });
+		await dialog.locator('input[name="email"]').fill("flow-session-ended@example.com");
+		await dialog.locator('input[name="name"]').fill("Flow Session Ended");
+		await dialog.getByRole("button", { name: "Save", exact: true }).click();
+		await page.locator("#login-email").waitFor();
+		await page.getByText("Your session ended. Sign in again.", { exact: true }).waitFor();
+		await page.reload();
+		await page.locator("#login-email").waitFor();
+		if ((await page.getByText("Your session ended. Sign in again.", { exact: true }).count()) > 0)
+			throw new Error("the session ended line is shown again after a reload of the login page");
+	} finally {
+		await viewer.context.close();
+	}
+}
+
 // The invite option of the new user window follows what the backend offers: mail configured, Invitations on, a valid
 // public URL and password sign-in on. The smoke test has no PUBLIC_URL, so there the option is absent (logged); an
 // instance with all of them shows it. The flow reads the stored settings and asserts the matching state, and creates
@@ -1062,11 +1087,24 @@ async function inviteOption({ page, api }) {
 		throw new Error(
 			`the invite option is ${shown ? "shown" : "absent"} but invitations are ${offered ? "" : "not "}offered (mail ${email.configured}, switch ${email.invitations}, public URL ${publicUrl}, password sign-in ${health.password})`,
 		);
+	// the note that a user without an invitation needs a password: only while no invitation is offered and a password
+	// can be set (password sign-in on, OIDC off)
+	const note = "This user cannot sign in until you set a password";
+	const noteWanted = !offered && health.password === true && health.oidc?.active !== true;
+	if ((await dialog.getByText(note).count()) > 0 !== noteWanted)
+		throw new Error(`the no password note is ${noteWanted ? "missing" : "shown"} in Add User`);
 	console.log(
 		offered
 			? "users: the invite option is shown (mail configured, Invitations on, public URL set)"
 			: `users: the invite option is absent (${publicUrl ? "mail, the Invitations switch or password sign-in is off" : "no public URL"})`,
 	);
+	await page.keyboard.press("Escape");
+	await windowClosed(page);
+	// Edit never shows it
+	await page.getByRole("button", { name: "Edit Flow Viewer", exact: true }).filter({ visible: true }).click();
+	await page.getByRole("dialog").locator('input[name="name"]').waitFor();
+	if ((await page.getByRole("dialog").getByText(note).count()) > 0)
+		throw new Error("the no password note is shown in Edit User");
 	await page.keyboard.press("Escape");
 	await windowClosed(page);
 }
@@ -1196,6 +1234,14 @@ async function helpSheet({ admin }) {
 	await windowClosed(page);
 }
 
+async function expectTitle(page, title) {
+	await page
+		.waitForFunction((t) => document.title === t, title, { timeout: 5000 })
+		.catch(async () => {
+			throw new Error(`page title is "${await page.title()}", expected "${title}"`);
+		});
+}
+
 async function languageSwitch({ admin }) {
 	const { page } = admin;
 	try {
@@ -1207,6 +1253,7 @@ async function languageSwitch({ admin }) {
 		]);
 		await page.locator("html[lang=de]").waitFor({ state: "attached" });
 		await page.locator("[data-list-heading]").filter({ hasText: de["proxy-hosts"] }).waitFor();
+		await expectTitle(page, `${de["proxy-hosts"]} | NPMpro`);
 		await page.locator("header").getByRole("button", { name: de["aria.select-language"] }).click();
 		await Promise.all([
 			page.waitForEvent("load"),
@@ -1214,6 +1261,9 @@ async function languageSwitch({ admin }) {
 		]);
 		await page.locator("html[lang=en]").waitFor({ state: "attached" });
 		await page.locator("[data-list-heading]").filter({ hasText: "Proxy Hosts" }).waitFor();
+		await expectTitle(page, "Proxy Hosts | NPMpro");
+		await page.goto("/");
+		await expectTitle(page, "Dashboard | NPMpro");
 	} finally {
 		await page.evaluate(() => localStorage.setItem("locale", "en"));
 	}
@@ -1725,6 +1775,7 @@ export const appFlows = [
 	{ name: "api token caps", run: apiTokenCaps },
 	{ name: "api access", run: apiAccess },
 	{ name: "users sign-in", run: usersSignIn },
+	{ name: "session ended", run: sessionEnded },
 	{ name: "window focus tooltip", run: windowFocusTooltip },
 	{ name: "help sheet", run: helpSheet },
 	{ name: "list paging", run: listPaging },

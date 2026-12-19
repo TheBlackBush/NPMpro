@@ -20,6 +20,7 @@ import { cn } from "src/lib/utils";
 import { T } from "src/locale";
 import { caOptions, isTestCa } from "src/modules/AcmeServers";
 import EasyModal from "src/modules/easyModal";
+import { certificateInvalidations } from "src/modules/HostTypes";
 import { sectionAccent } from "src/modules/SectionAccents";
 import { showObjectSuccess } from "src/notifications";
 import { sectionIcon } from "src/shell/useNavItems";
@@ -48,7 +49,7 @@ const ReissueCertificateModal = EasyModal.create(({ certificate, visible, remove
 			await reissueCertificate(certificate.id, values.npmproAcmeServer);
 			showObjectSuccess("certificate", "updated");
 			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: ["certificates"] }),
+				...certificateInvalidations.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
 				queryClient.invalidateQueries({ queryKey: ["certificate", certificate.id] }),
 			]);
 			remove();

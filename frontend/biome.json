@@ -126,7 +126,7 @@
 			}
 		},
 		{
-			"includes": ["scripts/**"],
+			"includes": ["scripts/**", "translations/*.js"],
 			"linter": {
 				"rules": {
 					"correctness": {

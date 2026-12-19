@@ -1,6 +1,6 @@
 import { CircleHelp } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Button, ErrorAlert, Loading } from "src/components";
+import { Button, ErrorAlert, ErrorBoundary, Loading } from "src/components";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "src/components/ui/sheet";
 import { cn } from "src/lib/utils";
 import { getHelpFile, intl, T } from "src/locale";
@@ -58,17 +58,24 @@ const HelpModal = EasyModal.create(({ section, visible, remove }) => {
 						<T id="help" />
 					</SheetTitle>
 				</SheetHeader>
-				<div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+				<section
+					// biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region needs the focus for keyboard scrolling
+					tabIndex={0}
+					aria-label={intl.formatMessage({ id: "help" })}
+					className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+				>
 					{error ? <ErrorAlert>{error}</ErrorAlert> : null}
 					{markdownText === null && !error ? <Loading noLogo /> : null}
 					{markdownText !== null ? (
-						<Suspense fallback={<Loading noLogo />}>
-							<div className={PROSE}>
-								<HelpMarkdown text={markdownText} />
-							</div>
-						</Suspense>
+						<ErrorBoundary>
+							<Suspense fallback={<Loading noLogo />}>
+								<div className={PROSE}>
+									<HelpMarkdown text={markdownText} />
+								</div>
+							</Suspense>
+						</ErrorBoundary>
 					) : null}
-				</div>
+				</section>
 			</SheetContent>
 		</Sheet>
 	);

@@ -16,6 +16,7 @@ import { cn } from "src/lib/utils";
 import { T } from "src/locale";
 import { changeDnsCredentialValidate } from "src/modules/CertificateForms";
 import EasyModal from "src/modules/easyModal";
+import { certificateInvalidations } from "src/modules/HostTypes";
 import { sectionAccent } from "src/modules/SectionAccents";
 import { validations } from "src/modules/Validations";
 import { showObjectSuccess } from "src/notifications";
@@ -46,7 +47,7 @@ const ChangeDnsCredentialModal = EasyModal.create(({ certificate, visible, remov
 		try {
 			await setCertificateDnsCredential(certificate.id, values.npmproDnsCredentialId);
 			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: ["certificates"] }),
+				...certificateInvalidations.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
 				queryClient.invalidateQueries({ queryKey: ["dns-credentials"] }),
 			]);
 			showObjectSuccess("certificate", "updated");

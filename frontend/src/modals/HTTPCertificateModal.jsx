@@ -23,6 +23,7 @@ import { cn } from "src/lib/utils";
 import { T } from "src/locale";
 import { httpCertificateValidate, reachabilityMessage } from "src/modules/CertificateForms";
 import EasyModal from "src/modules/easyModal";
+import { certificateInvalidations } from "src/modules/HostTypes";
 import { sectionAccent } from "src/modules/SectionAccents";
 import { validations } from "src/modules/Validations";
 import { showObjectSuccess } from "src/notifications";
@@ -57,7 +58,7 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }) => {
 			await createCertificate(values);
 			showObjectSuccess("certificate", "saved");
 			remove();
-			await queryClient.invalidateQueries({ queryKey: ["certificates"] });
+			await Promise.all(certificateInvalidations.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 		} catch (err) {
 			setErrorMsg(<ApiErrorContent error={err} />);
 		}
