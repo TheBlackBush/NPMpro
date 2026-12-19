@@ -6,6 +6,7 @@ import {
 	ApiErrorContent,
 	Button,
 	ErrorAlert,
+	ErrorBoundary,
 	HookForm,
 	Loading,
 	PasswordField,
@@ -611,9 +612,11 @@ function NotificationsForm({ email, notifications }) {
 					refused={refusedAddress}
 				/>
 			) : null}
-			<Suspense fallback={<Loading noLogo />}>
-				<WebhooksCard />
-			</Suspense>
+			<ErrorBoundary>
+				<Suspense fallback={<Loading noLogo />}>
+					<WebhooksCard />
+				</Suspense>
+			</ErrorBoundary>
 			<LinksCard settings={notifications} locks={notificationLocks} />
 			<SaveBar labels={FIELD_LABELS} />
 		</HookForm>

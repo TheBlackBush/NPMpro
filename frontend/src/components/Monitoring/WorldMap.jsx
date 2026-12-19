@@ -1,26 +1,10 @@
-import { Component, lazy, Suspense } from "react";
+import { lazy, Suspense } from "react";
+import { ErrorBoundary } from "src/components/ErrorBoundary";
 import { Skeleton } from "src/components/ui/skeleton";
-import { intl } from "src/locale";
 import { formatCount } from "src/modules/Monitoring";
 
 // the map library and the world shapes load on first use, so only pages with a map download them
 const WorldMapCanvas = lazy(() => import("./WorldMapCanvas").then((m) => ({ default: m.WorldMapCanvas })));
-
-// a failed chunk load (for example after a deploy replaced the hashed file) shows a message in the map area only
-class MapLoadBoundary extends Component {
-	state = { failed: false };
-
-	static getDerivedStateFromError() {
-		return { failed: true };
-	}
-
-	render() {
-		if (this.state.failed) {
-			return <div className="text-muted-foreground">{intl.formatMessage({ id: "monitoring.load-error" })}</div>;
-		}
-		return this.props.children;
-	}
-}
 
 /**
  * World map with countries shaded by a count (log scale, so one big country does not wash out the rest).
@@ -41,7 +25,7 @@ function WorldMap({
 	countMessage = "monitoring.requests",
 }) {
 	return (
-		<MapLoadBoundary>
+		<ErrorBoundary>
 			<Suspense fallback={<Skeleton className="aspect-[800/360] w-full" />}>
 				<WorldMapCanvas
 					countries={countries}
@@ -51,7 +35,7 @@ function WorldMap({
 					countMessage={countMessage}
 				/>
 			</Suspense>
-		</MapLoadBoundary>
+		</ErrorBoundary>
 	);
 }
 

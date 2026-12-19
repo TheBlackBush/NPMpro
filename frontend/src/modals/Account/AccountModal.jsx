@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, CircleUser, KeyRound, Lock, LogIn, ShieldCheck, User, Users } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getMfaStatus } from "src/api/backend";
-import { AppModal, Button, ErrorAlert, Loading } from "src/components";
+import { AppModal, Button, ErrorAlert, ErrorBoundary, Loading } from "src/components";
 import { StatusBadge } from "src/components/StatusBadge";
 import { UserAvatar } from "src/components/UserAvatar";
 import { Button as UiButton } from "src/components/ui/button";
@@ -33,9 +33,11 @@ const ICONS = { profile: User, password: Lock, mfa: ShieldCheck, "api-tokens": K
 const MfaPart = lazy(() => import("./MfaPart"));
 function MfaView() {
 	return (
-		<Suspense fallback={<Loading noLogo />}>
-			<MfaPart />
-		</Suspense>
+		<ErrorBoundary>
+			<Suspense fallback={<Loading noLogo />}>
+				<MfaPart />
+			</Suspense>
+		</ErrorBoundary>
 	);
 }
 const SELF_VIEWS = { profile: ProfilePart, password: PasswordPart, mfa: MfaView, "api-tokens": ApiTokensPart };

@@ -3,6 +3,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "src/App.jsx";
 import { Alert, AlertDescription } from "src/components/ui/alert";
+import { handlePreloadError } from "src/modules/ChunkReload";
 import { resolveTheme, startPreference, THEME_KEY, THEME_RESET_KEY } from "src/modules/Theme";
 
 import "src/styles/globals.css";
@@ -15,6 +16,15 @@ try {
 } catch {
 	// blocked storage: ThemeProvider applies the system theme on first render
 }
+
+// a page left open across an update asks for chunks that no longer exist: reload once, then the error boundaries offer Reload
+window.addEventListener("vite:preloadError", (event) => {
+	try {
+		handlePreloadError(event);
+	} catch {
+		// blocked storage: the error boundaries offer Reload
+	}
+});
 
 const root = ReactDOM.createRoot(document.querySelector("#root"), {
 	onUncaughtError: (error) =>

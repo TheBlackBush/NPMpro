@@ -1,6 +1,6 @@
 import { CircleHelp } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Button, ErrorAlert, Loading } from "src/components";
+import { Button, ErrorAlert, ErrorBoundary, Loading } from "src/components";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "src/components/ui/sheet";
 import { cn } from "src/lib/utils";
 import { getHelpFile, intl, T } from "src/locale";
@@ -62,11 +62,13 @@ const HelpModal = EasyModal.create(({ section, visible, remove }) => {
 					{error ? <ErrorAlert>{error}</ErrorAlert> : null}
 					{markdownText === null && !error ? <Loading noLogo /> : null}
 					{markdownText !== null ? (
-						<Suspense fallback={<Loading noLogo />}>
-							<div className={PROSE}>
-								<HelpMarkdown text={markdownText} />
-							</div>
-						</Suspense>
+						<ErrorBoundary>
+							<Suspense fallback={<Loading noLogo />}>
+								<div className={PROSE}>
+									<HelpMarkdown text={markdownText} />
+								</div>
+							</Suspense>
+						</ErrorBoundary>
 					) : null}
 				</div>
 			</SheetContent>

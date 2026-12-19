@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Loading } from "src/components";
+import { ErrorBoundary, Loading } from "src/components";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "src/components/ui/sheet";
 import { cn } from "src/lib/utils";
 import { T } from "src/locale";
@@ -23,11 +23,13 @@ export const PROSE = cn(
 /** Markdown text (the guide, a group intro, a description) in the help window's prose style */
 export function Prose({ text, className }) {
 	return (
-		<Suspense fallback={null}>
-			<div className={cn(PROSE, className)}>
-				<HelpMarkdown text={text} />
-			</div>
-		</Suspense>
+		<ErrorBoundary>
+			<Suspense fallback={null}>
+				<div className={cn(PROSE, className)}>
+					<HelpMarkdown text={text} />
+				</div>
+			</Suspense>
+		</ErrorBoundary>
 	);
 }
 
