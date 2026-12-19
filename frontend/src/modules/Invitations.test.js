@@ -5,6 +5,7 @@ import {
 	invitationsOffered,
 	inviteOptionShown,
 	listedUsers,
+	noPasswordNoteShown,
 	resendShown,
 	resetWording,
 	signInLabels,
@@ -111,4 +112,17 @@ it("the reset page words an invitation differently", () => {
 		button: "save",
 		done: "reset-password.done",
 	});
+});
+
+it("the no password note shows for a new user only while no invitation can be sent and a password can be set", () => {
+	const base = { isNew: true, isAdmin: true, offered: false, health: { password: true, oidc: { active: false } } };
+	assert.equal(noPasswordNoteShown(base), true);
+	assert.equal(noPasswordNoteShown({ ...base, isNew: false }), false);
+	assert.equal(noPasswordNoteShown({ ...base, isAdmin: false }), false);
+	assert.equal(noPasswordNoteShown({ ...base, offered: true }), false);
+	// OIDC may let the user in without a password, password sign-in off makes a password useless, health not loaded
+	assert.equal(noPasswordNoteShown({ ...base, health: { password: true, oidc: { active: true } } }), false);
+	assert.equal(noPasswordNoteShown({ ...base, health: { password: false, oidc: { active: false } } }), false);
+	assert.equal(noPasswordNoteShown({ ...base, health: undefined }), false);
+	assert.equal(noPasswordNoteShown({ ...base, health: { password: true } }), true);
 });

@@ -3091,6 +3091,7 @@
 	"user.logout": "Ausloggen",
 	"user.logout-everywhere": "Überall ausloggen",
 	"user.new-password": "Neues Password",
+	"user.no-password-note": "Dieser Benutzer kann sich erst anmelden, wenn Sie ein Passwort setzen: öffnen Sie nach dem Speichern das Zeilenmenü und wählen Sie Passwort setzen.",
 	"user.reset-mfa": "MFA zurücksetzen",
 	"user.reset-mfa.content": "Dadurch wird MFA für dieses Konto ohne Wiederherstellungscode deaktiviert. Es kann danach erneut eingerichtet werden. Fortfahren?",
 	"user.revoke-sessions": "Sitzungen widerrufen",

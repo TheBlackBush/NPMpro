@@ -31,6 +31,17 @@ export const invitationsOffered = (email, notifications, health) =>
 export const inviteOptionShown = ({ offered, isAdmin, isNew }) => offered && isAdmin && isNew;
 
 /**
+ * The note of the new user window that a user without an invitation has no password yet: only for an administrator
+ * adding a user while no invitation is offered. Not while OIDC is active (the user may sign in through it) or password
+ * sign-in is off (a password would not help), and not before the health answer is loaded.
+ *
+ * @param   {{ isNew: boolean, isAdmin: boolean, offered: boolean, health: Object|undefined }}  state
+ * @returns {boolean}
+ */
+export const noPasswordNoteShown = ({ isNew, isAdmin, offered, health }) =>
+	isNew && isAdmin && !offered && health?.password === true && health.oidc?.active !== true;
+
+/**
  * "Send invitation again" in a row menu: an invited user, while invitations are offered
  *
  * @param   {Object}   user     a users list item

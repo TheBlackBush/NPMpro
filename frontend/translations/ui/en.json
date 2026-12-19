@@ -3091,6 +3091,7 @@
 	"user.logout": "Logout",
 	"user.logout-everywhere": "Logout everywhere",
 	"user.new-password": "New Password",
+	"user.no-password-note": "This user cannot sign in until you set a password: after saving, choose Set Password in the user's row menu.",
 	"user.reset-mfa": "Reset MFA",
 	"user.reset-mfa.content": "This disables MFA for this user without their recovery code. They can set it up again afterwards. Continue?",
 	"user.revoke-sessions": "Revoke sessions",

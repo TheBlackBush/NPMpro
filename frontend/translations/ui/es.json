@@ -3091,6 +3091,7 @@
 	"user.logout": "Cerrar Sesión",
 	"user.logout-everywhere": "Cerrar sesión en todas partes",
 	"user.new-password": "Nueva Contraseña",
+	"user.no-password-note": "Este usuario no puede iniciar sesión hasta que establezca una contraseña: después de guardar, abra el menú de la fila, Establecer Contraseña.",
 	"user.reset-mfa": "Restablecer MFA",
 	"user.reset-mfa.content": "Esto desactiva la MFA de este usuario sin su código de recuperación. Podrá configurarla de nuevo después. ¿Continuar?",
 	"user.revoke-sessions": "Revocar sesiones",

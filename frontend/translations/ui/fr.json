@@ -3091,6 +3091,7 @@
 	"user.logout": "Déconnexion",
 	"user.logout-everywhere": "Se déconnecter partout",
 	"user.new-password": "Nouveau mot de passe",
+	"user.no-password-note": "Cet utilisateur ne peut pas se connecter tant que vous n'avez pas défini de mot de passe : après l'enregistrement, ouvrez le menu de la ligne, Définir le mot de passe.",
 	"user.reset-mfa": "Réinitialiser la MFA",
 	"user.reset-mfa.content": "Cela désactive la MFA pour cet utilisateur sans son code de récupération. Il pourra la configurer à nouveau ensuite. Continuer ?",
 	"user.revoke-sessions": "Révoquer les sessions",

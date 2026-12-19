@@ -3091,6 +3091,7 @@
 	"user.logout": "Uitloggen",
 	"user.logout-everywhere": "Overal uitloggen",
 	"user.new-password": "Nieuw wachtwoord",
+	"user.no-password-note": "Deze gebruiker kan pas inloggen als u een wachtwoord instelt: open na het opslaan het rijmenu, Wachtwoord instellen.",
 	"user.reset-mfa": "MFA herstellen",
 	"user.reset-mfa.content": "Hierdoor wordt MFA voor deze gebruiker uitgeschakeld zonder herstelcode. Dit kan later weer worden ingesteld. Doorgaan?",
 	"user.revoke-sessions": "Sessies intrekken",

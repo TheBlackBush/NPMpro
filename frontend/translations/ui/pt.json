@@ -3091,6 +3091,7 @@
 	"user.logout": "Terminar Sessão",
 	"user.logout-everywhere": "Terminar sessão em todo o lado",
 	"user.new-password": "Nova Palavra-passe",
+	"user.no-password-note": "Este utilizador não pode iniciar sessão até definir uma palavra-passe: depois de guardar, abra o menu da linha, Definir Palavra-passe.",
 	"user.reset-mfa": "Repor MFA",
 	"user.reset-mfa.content": "Isto desativa a MFA deste utilizador sem o seu código de recuperação. Poderá configurá-la novamente depois. Continuar?",
 	"user.revoke-sessions": "Revogar sessões",

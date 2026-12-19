@@ -1087,11 +1087,24 @@ async function inviteOption({ page, api }) {
 		throw new Error(
 			`the invite option is ${shown ? "shown" : "absent"} but invitations are ${offered ? "" : "not "}offered (mail ${email.configured}, switch ${email.invitations}, public URL ${publicUrl}, password sign-in ${health.password})`,
 		);
+	// the note that a user without an invitation needs a password: only while no invitation is offered and a password
+	// can be set (password sign-in on, OIDC off)
+	const note = "This user cannot sign in until you set a password";
+	const noteWanted = !offered && health.password === true && health.oidc?.active !== true;
+	if ((await dialog.getByText(note).count()) > 0 !== noteWanted)
+		throw new Error(`the no password note is ${noteWanted ? "missing" : "shown"} in Add User`);
 	console.log(
 		offered
 			? "users: the invite option is shown (mail configured, Invitations on, public URL set)"
 			: `users: the invite option is absent (${publicUrl ? "mail, the Invitations switch or password sign-in is off" : "no public URL"})`,
 	);
+	await page.keyboard.press("Escape");
+	await windowClosed(page);
+	// Edit never shows it
+	await page.getByRole("button", { name: "Edit Flow Viewer", exact: true }).filter({ visible: true }).click();
+	await page.getByRole("dialog").locator('input[name="name"]').waitFor();
+	if ((await page.getByRole("dialog").getByText(note).count()) > 0)
+		throw new Error("the no password note is shown in Edit User");
 	await page.keyboard.press("Escape");
 	await windowClosed(page);
 }

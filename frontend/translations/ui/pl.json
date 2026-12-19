@@ -3091,6 +3091,7 @@
 	"user.logout": "Wyloguj",
 	"user.logout-everywhere": "Wyloguj wszędzie",
 	"user.new-password": "Nowe hasło",
+	"user.no-password-note": "Ten użytkownik nie może się zalogować, dopóki nie ustawisz hasła: po zapisaniu otwórz menu wiersza, Ustaw hasło.",
 	"user.reset-mfa": "Resetuj MFA",
 	"user.reset-mfa.content": "Spowoduje to wyłączenie MFA dla tego użytkownika bez jego kodu odzyskiwania. Będzie mógł później skonfigurować je ponownie. Kontynuować?",
 	"user.revoke-sessions": "Unieważnij sesje",
