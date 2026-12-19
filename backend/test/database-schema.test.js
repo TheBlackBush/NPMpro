@@ -11,6 +11,7 @@ import {
 	tableOrder,
 } from "../lib/database/schema.js";
 import errs from "../lib/error.js";
+import { up } from "../migrations/20261218130000_drop_leftover_knex_tables.js";
 import { migratedSqlite, pgConnection, pgSkip, resetPg } from "./support/database.js";
 
 const isMoveError = (code) => (error) => error instanceof errs.DatabaseMoveError && error.code === code;
@@ -162,6 +163,23 @@ it("builds the same tables and columns on Postgres", { skip: pgSkip, timeout: 12
 		await resetPg(pg);
 		await pg.destroy();
 		await lite.cleanup();
+	}
+});
+
+it("drops the leftover knex_migrations tables on Postgres", { skip: pgSkip, timeout: 120_000 }, async () => {
+	const pg = knexFactory(knexConfigOf(pgConnection));
+	try {
+		await resetPg(pg);
+		await runMigrations(pg);
+		await pg.schema.createTable("knex_migrations", (t) => t.increments());
+		await pg.schema.createTable("knex_migrations_lock", (t) => t.increments("index"));
+		await up(pg);
+		assert.equal(await pg.schema.hasTable("knex_migrations"), false);
+		assert.equal(await pg.schema.hasTable("knex_migrations_lock"), false);
+		assert.equal(await pg.schema.hasTable("migrations"), true);
+	} finally {
+		await resetPg(pg);
+		await pg.destroy();
 	}
 });
 
