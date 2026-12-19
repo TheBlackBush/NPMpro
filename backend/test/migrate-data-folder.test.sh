@@ -119,10 +119,22 @@ fi
 if [ "$asroot" = "none" ] || ! command -v setpriv > /dev/null 2>&1; then
     echo "skip: data owned by another user (needs root or passwordless sudo, and setpriv)"
 else
+    # root without DAC_OVERRIDE cannot open the script inside a closed home folder (the CI checkout), so it runs a copy
+    limited_dir="$(mktemp -d)"
+    cp "$SCRIPT" "$limited_dir/migrate-data-folder.sh"
+    chmod 755 "$limited_dir" "$limited_dir/migrate-data-folder.sh"
     run_limited() {
         # shellcheck disable=SC2086 # $asroot is a command prefix; sudo drops the environment, so env sets the folder
-        $asroot env "MIGRATE_DATA_DIR=$1" setpriv --bounding-set "$caps" sh "$SCRIPT" > "$1.log" 2>&1
+        $asroot env "MIGRATE_DATA_DIR=$1" setpriv --bounding-set "$caps" sh "$limited_dir/migrate-data-folder.sh" > "$1.log" 2>&1
         echo $?
+    }
+    # a failed case prints what the script said, the cause is otherwise invisible in CI
+    show_log_on_failure() {
+        if [ "$failures" != "$1" ]; then
+            echo "--- output of the script for $2:"
+            cat "$2.log"
+        fi
+        rm -f "$2.log"
     }
     owner=4242 # not the user of the test run
     want="$($asroot id -u)"
@@ -131,22 +143,27 @@ else
     for mode in 755 700; do
         d="$(new_data)"; make_old "$d"; chmod -R go+rX "$d"; chmod "$mode" "$d"
         $asroot chown -R "$owner:$owner" "$d"
+        before="$failures"
         code="$(run_limited "$d")"
         check "foreign owner ($mode) exits 0 without DAC_OVERRIDE" "$([ "$code" = 0 ]; echo $?)"
         check "foreign owner ($mode): files are copied" "$($asroot sh -c "[ -f '$d/npmpro/keys-ec.json' ] && [ -f '$d/npmpro/avatar/1.png' ] && [ -f '$d/npmpro/database.sqlite' ]"; echo $?)"
         check "foreign owner ($mode): the copy belongs to the user the script ran as" "$([ "$($asroot stat -c %u "$d/npmpro/keys-ec.json")" = "$want" ] && [ "$($asroot stat -c %u "$d/npmpro/avatar")" = "$want" ]; echo $?)"
         check "foreign owner ($mode): the unwritable note is a warning" "$(grep -q 'could not write the note' "$d.log"; echo $?)"
+        show_log_on_failure "$before" "$d"
         $asroot rm -rf "$d"
     done
 
     # a file only its owner may read: the copy fails and the message names the cause
     d="$(new_data)"; make_old "$d"; chmod 600 "$d/npmplus/keys-ec.json"; chmod 755 "$d"
     $asroot chown -R "$owner:$owner" "$d"
+    before="$failures"
     code="$(run_limited "$d")"
     check "unreadable foreign file exits 1" "$([ "$code" = 1 ]; echo $?)"
     check "unreadable foreign file keeps npmplus" "$($asroot sh -c "[ -f '$d/npmplus/keys-ec.json' ] && [ ! -e '$d/npmpro' ]"; echo $?)"
     check "unreadable foreign file names the owner and the capabilities" "$(grep -q 'belong to another user' "$d.log" && grep -q DAC_OVERRIDE "$d.log"; echo $?)"
+    show_log_on_failure "$before" "$d"
     $asroot rm -rf "$d"
+    rm -rf "$limited_dir"
 fi
 
 if [ "$failures" != 0 ]; then
