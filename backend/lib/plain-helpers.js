@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-// Small helpers that several files used to carry their own identical copy of. A leaf: it imports no app module.
+// Small helpers shared by several files. A leaf: it imports no app module, so any file can use it without an import cycle.
 
 /** A string is parsed as JSON; a string that is not JSON and every other value come back as they are. */
 export const parseJson = (value) => {
