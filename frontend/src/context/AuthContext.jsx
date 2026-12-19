@@ -4,6 +4,7 @@ import { deleteToken, getToken, refreshToken, revokeSessions, verifyTotp } from 
 import AuthStore from "src/modules/AuthStore";
 import { deleteCookie, getCookie } from "src/modules/Cookies";
 import { clearOidcError } from "src/modules/Oidc";
+import { signingOut } from "src/modules/SessionEnded";
 
 const AuthContext = createContext(null);
 
@@ -40,21 +41,19 @@ function AuthProvider({ children, tokenRefreshInterval = 5 * 60 * 1000 }) {
 		setTotpChallenge(false);
 	};
 
-	const logout = async () => {
-		await deleteToken();
-		clearOidcError();
-		AuthStore.clear();
-		setAuthenticated(false);
-		queryClient.clear();
-	};
+	// signingOut: a request in flight that meets the deleted session does not show "Your session ended" after a sign-out
+	const signOut = (request) =>
+		signingOut(async () => {
+			await request();
+			clearOidcError();
+			AuthStore.clear();
+			setAuthenticated(false);
+			queryClient.clear();
+		});
 
-	const logoutEverywhere = async () => {
-		await revokeSessions("me");
-		clearOidcError();
-		AuthStore.clear();
-		setAuthenticated(false);
-		queryClient.clear();
-	};
+	const logout = () => signOut(() => deleteToken());
+
+	const logoutEverywhere = () => signOut(() => revokeSessions("me"));
 
 	const refresh = async (reload = true) => {
 		try {

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { markSessionEnded, SESSION_ENDED_KEY, takeSessionEnded } from "./SessionEnded.js";
+import { markSessionEnded, SESSION_ENDED_KEY, signingOut, takeSessionEnded } from "./SessionEnded.js";
+
+const OFFLINE = /offline/u;
 
 const fakeStorage = () => {
 	const data = new Map();
@@ -28,6 +30,30 @@ describe("SessionEnded", () => {
 		const storage = fakeStorage();
 		assert.equal(markSessionEnded(true, false, storage), false);
 		assert.equal(storage.getItem(SESSION_ENDED_KEY), null);
+	});
+
+	it("does not set it for a 401 that comes while the user signs out", async () => {
+		const storage = fakeStorage();
+		let release;
+		const request = new Promise((resolve) => {
+			release = resolve;
+		});
+		const done = signingOut(() => request);
+		// a request already in flight answers 401 after the server deleted the session, before the store is cleared
+		assert.equal(markSessionEnded(true, true, storage), false);
+		assert.equal(storage.getItem(SESSION_ENDED_KEY), null);
+		release("ok");
+		assert.equal(await done, "ok");
+		assert.equal(markSessionEnded(true, true, storage), true);
+	});
+
+	it("ends the sign-out when its request fails", async () => {
+		const storage = fakeStorage();
+		await assert.rejects(
+			signingOut(() => Promise.reject(new Error("offline"))),
+			OFFLINE,
+		);
+		assert.equal(markSessionEnded(true, true, storage), true);
 	});
 
 	it("takes the flag once", () => {
