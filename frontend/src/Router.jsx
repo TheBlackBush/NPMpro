@@ -25,6 +25,12 @@ const RedirectionHosts = lazy(() => import("src/pages/Nginx/RedirectionHosts"));
 const DeadHosts = lazy(() => import("src/pages/Nginx/DeadHosts"));
 const Streams = lazy(() => import("src/pages/Nginx/Streams"));
 
+// the boundary of the signed-in pages starts over on every navigation, so one failed chunk blocks only its own page
+function PageBoundary({ children }) {
+	const { pathname } = useLocation();
+	return <ErrorBoundary key={pathname}>{children}</ErrorBoundary>;
+}
+
 // Users and Audit Log are Settings sections now; the old addresses (and their query strings) land there
 function MovedToSettings() {
 	const { pathname, search } = useLocation();
@@ -99,7 +105,7 @@ function Router() {
 					path="*"
 					element={
 						<AppShell>
-							<ErrorBoundary>
+							<PageBoundary>
 								<Suspense fallback={<LoadingPage noLogo delay={300} />}>
 									<Routes>
 										<Route path="*" element={<ErrorNotFound />} />
@@ -129,7 +135,7 @@ function Router() {
 										<Route path="/" element={<Dashboard />} />
 									</Routes>
 								</Suspense>
-							</ErrorBoundary>
+							</PageBoundary>
 						</AppShell>
 					}
 				/>

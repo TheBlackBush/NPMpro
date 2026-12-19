@@ -2,13 +2,16 @@ import { Component } from "react";
 import { AppModal } from "src/components/AppModal";
 import { Button } from "src/components/ui/button";
 import { T } from "src/locale";
+import { isChunkLoadError } from "src/modules/ChunkReload";
 
-function ChunkError() {
+function ChunkError({ withTitle = true }) {
 	return (
 		<div role="alert" data-chunk-error className="flex flex-col items-center gap-3 p-6 text-center">
-			<p className="m-0 font-semibold text-lg">
-				<T id="error.chunk.title" />
-			</p>
+			{withTitle ? (
+				<p className="m-0 font-semibold text-lg">
+					<T id="error.chunk.title" />
+				</p>
+			) : null}
 			<p className="m-0 max-w-md text-muted-foreground text-sm">
 				<T id="error.chunk.text" />
 			</p>
@@ -21,14 +24,14 @@ function ChunkError() {
 
 /**
  * Catches a part that fails to load (a lazy chunk the server no longer has) and offers Reload instead of a blank
- * page. `window` ({ visible, remove }) puts the message in a window of its own, for a lazy window that has no frame
+ * page; any other error is thrown again. Put `key` on it to start over after a navigation. `window` ({ visible, remove }) puts the message in a window of its own, for a lazy window that has no frame
  * to show it in.
  */
 class ErrorBoundary extends Component {
-	state = { failed: false };
+	state = { error: null };
 
-	static getDerivedStateFromError() {
-		return { failed: true };
+	static getDerivedStateFromError(error) {
+		return { error };
 	}
 
 	// biome-ignore lint/style/useThisInClassMethods: React calls this lifecycle method on the instance
@@ -37,7 +40,10 @@ class ErrorBoundary extends Component {
 	}
 
 	render() {
-		if (!this.state.failed) return this.props.children;
+		const { error } = this.state;
+		if (!error) return this.props.children;
+		// a bug of a page is not a load failure: it goes on to the next boundary and ends in main.jsx's onUncaughtError
+		if (!isChunkLoadError(error)) throw error;
 		const { window: frame } = this.props;
 		if (!frame) return <ChunkError />;
 		return (
@@ -48,7 +54,7 @@ class ErrorBoundary extends Component {
 					</AppModal.Title>
 				</AppModal.Header>
 				<AppModal.Body>
-					<ChunkError />
+					<ChunkError withTitle={false} />
 				</AppModal.Body>
 			</AppModal>
 		);

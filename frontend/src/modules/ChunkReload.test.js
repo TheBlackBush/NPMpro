@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { CHUNK_RELOAD_KEY, handlePreloadError, shouldReload } from "./ChunkReload.js";
+import { CHUNK_RELOAD_KEY, handlePreloadError, isChunkLoadError, shouldReload } from "./ChunkReload.js";
 
 it("reloads when there was no reload before, or the last one is 10 s old or older", () => {
 	assert.equal(shouldReload(100_000, null), true);
@@ -35,4 +35,26 @@ it("treats a stored value that is not a number as no earlier reload", () => {
 		handlePreloadError({ preventDefault() {} }, fakeStorage("x"), () => {}, 1),
 		true,
 	);
+});
+
+it("knows a failed dynamic import in Chrome, Firefox and Safari, and a ChunkLoadError", () => {
+	assert.equal(
+		isChunkLoadError(new TypeError("Failed to fetch dynamically imported module: https://x/assets/A.js")),
+		true,
+	);
+	assert.equal(
+		isChunkLoadError(new TypeError("error loading dynamically imported module: https://x/assets/A.js")),
+		true,
+	);
+	assert.equal(isChunkLoadError(new TypeError("Importing a module script failed.")), true);
+	assert.equal(isChunkLoadError(new Error("Unable to preload CSS for /assets/a.css")), true);
+	assert.equal(isChunkLoadError(Object.assign(new Error("x"), { name: "ChunkLoadError" })), true);
+});
+
+it("does not take a bug of a page for a load failure", () => {
+	assert.equal(isChunkLoadError(new TypeError("Cannot read properties of undefined (reading 'map')")), false);
+	assert.equal(isChunkLoadError(new Error("Failed to fetch")), false);
+	assert.equal(isChunkLoadError(new Error("boom")), false);
+	assert.equal(isChunkLoadError(null), false);
+	assert.equal(isChunkLoadError(undefined), false);
 });

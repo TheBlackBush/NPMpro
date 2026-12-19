@@ -25,6 +25,9 @@ async function failedChunk({ admin, base, browser }) {
 		if (FAILED_IMPORT.test(text)) throw new Error("the page shows the browser's failed-import text");
 		if (!(await page.locator("[data-chunk-error]").first().isVisible()))
 			throw new Error("no chunk error note is shown");
+		// the boundary starts over on a navigation: a page whose chunk loads opens again
+		await openFromMenu(page, "/");
+		await page.locator("[data-chunk-error]").waitFor({ state: "detached", timeout: 10_000 });
 		console.log("failed chunk: one automatic reload, then the Reload button");
 	} finally {
 		await context.close();

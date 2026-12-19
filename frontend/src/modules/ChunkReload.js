@@ -11,6 +11,14 @@ function shouldReload(now, last, windowMs = 10000) {
 	return last === null || now - last >= windowMs;
 }
 
+// the messages of a failed dynamic import: Chrome, Firefox and Safari, and the name webpack-style loaders give
+const LOAD_FAILURE = /dynamically imported module|Importing a module script failed|Unable to preload CSS/iu;
+
+/** Whether an error is a chunk that could not be loaded (and not a bug of a page, which keeps its own error path) */
+function isChunkLoadError(error) {
+	return error?.name === "ChunkLoadError" || LOAD_FAILURE.test(String(error?.message ?? ""));
+}
+
 const CHUNK_RELOAD_KEY = "npmpro-chunk-reload";
 
 /**
@@ -26,4 +34,4 @@ function handlePreloadError(event, storage = sessionStorage, reload = () => loca
 	return true;
 }
 
-export { CHUNK_RELOAD_KEY, handlePreloadError, shouldReload };
+export { CHUNK_RELOAD_KEY, handlePreloadError, isChunkLoadError, shouldReload };
