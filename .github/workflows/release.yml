@@ -18,6 +18,7 @@ on:
       - .github/actions/build-image/**
       - .github/actions/build-args/**
       - .github/scripts/release-version.sh
+      - .github/scripts/verify-signature.sh
       - .github/scripts/changelog-section.sh
 permissions: {}
 concurrency:

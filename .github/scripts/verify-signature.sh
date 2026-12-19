@@ -2,7 +2,9 @@
 # Usage: verify-signature.sh <image@digest> <strict|warn> [max seconds, default 360]
 # Retries cosign verify until it succeeds or the planned waits add up to the limit. Docker Hub can list a new
 # signature minutes late. strict exits 1 on a timeout, warn prints a warning and exits 0.
-# VERIFY_SIGNATURE_SLEEP overrides the seconds slept between tries (the tests use 0); the limit counts planned waits.
+# Only cosign's "no signatures found" is retried; any other failure (wrong identity, bad signature, bad reference) fails
+# at once in both modes. VERIFY_SIGNATURE_SLEEP overrides the sleep between tries (tests use 0); the limit counts the
+# larger of the real time and the planned waits.
 set -u
 image="${1:-}"
 mode="${2:-}"
@@ -20,6 +22,7 @@ esac
 
 echo "waiting up to ${max}s for a verifiable signature of $image (mode $mode)"
 planned=0
+start=$SECONDS
 attempt=0
 out=""
 delay=0
@@ -33,6 +36,15 @@ while :; do
 		exit 0
 	fi
 	echo "attempt $attempt after ${planned}s: ${out##*$'\n'}"
+	case "$out" in
+	*"no signatures found"*) ;;
+	*)
+		echo "::error::the signature of $image is present but does not verify: ${out##*$'\n'}"
+		exit 1
+		;;
+	esac
+	spent=$((SECONDS - start))
+	[ "$spent" -gt "$planned" ] && planned="$spent"
 	next=$((delay < 60 ? delay + 10 : 60))
 	[ "$delay" -eq 0 ] && next=10
 	if [ $((planned + next)) -gt "$max" ]; then

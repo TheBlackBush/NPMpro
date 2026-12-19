@@ -13,7 +13,7 @@ n="$(cat "$STUB_DIR/count" 2> /dev/null || echo 0)"
 n=$((n + 1))
 echo "$n" > "$STUB_DIR/count"
 if [ "$n" -gt "$STUB_PASS_AFTER" ]; then exit 0; fi
-echo "Error: no signatures found" >&2
+echo "${STUB_MSG:-Error: no signatures found}" >&2
 exit 1
 STUB
 chmod +x "$dir/bin/cosign"
@@ -62,6 +62,17 @@ hasnot "::error::" "never signed, warn"
 run 2 warn 600
 expect 0 "late signature, warn"
 hasnot "::warning::" "late signature, warn"
+
+STUB_MSG='Error: no matching attestations: failed to verify certificate identity: none of the expected identities matched'
+export STUB_MSG
+run 1000 warn 600
+expect 1 "wrong identity, warn"
+has "::error::" "wrong identity, warn"
+hasnot "::warning::" "wrong identity, warn"
+[ "$(cat "$dir/count")" = 1 ] || { echo "FAIL: wrong identity was retried"; failed=1; }
+run 1000 strict 600
+expect 1 "wrong identity, strict"
+unset STUB_MSG
 
 run 0 bogus 30
 expect 2 "bad mode"
