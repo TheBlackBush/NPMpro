@@ -488,7 +488,4 @@ const checkItemValues = ({ plan, data }) => checkWrittenRows({ plan, data, value
  */
 const checkAdminOnly = ({ knex, plan, data }) => checkWrittenRows({ knex, plan, data, adminOnly: true });
 
-// both, item by item: what a non-admin page import must pass
-const checkPageImport = ({ knex, plan, data }) => checkWrittenRows({ knex, plan, data, values: true, adminOnly: true });
-
-export { checkAdminOnly, checkItemValues, checkPageImport };
+export { checkAdminOnly, checkItemValues };

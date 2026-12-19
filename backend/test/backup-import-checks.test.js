@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import knexFactory from "knex";
-import { checkAdminOnly, checkItemValues, checkPageImport } from "../lib/backup/import-checks.js";
+import { checkAdminOnly, checkItemValues } from "../lib/backup/import-checks.js";
 import { createSchema } from "./support/backup-schema.js";
+import { checkPageImport } from "./support/page-import-check.js";
 
 const database = async () => {
 	const knex = knexFactory({
