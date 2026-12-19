@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -12,6 +12,8 @@ import { EMAIL, runReset, secretOf, seedUser, stillOld } from "./support/passwor
 const RE_RESET_SQLITE = /Password for user locked@example\.com has been reset \(SQLite\)\./u;
 const RE_MFA = /MFA for user locked@example\.com has been disabled \(SQLite\)\./u;
 const RE_NO_USER = /No user found with email nobody@example\.com/u;
+const RE_MISSING = /Cannot connect to the sqlite database .*database\.sqlite: the file does not exist/u;
+const RE_FAILED = /^Password reset failed: /u;
 const NEW_PASSWORD = "brand-new-password-9";
 const MOVED = "database-20261201-000000.sqlite";
 
@@ -72,5 +74,30 @@ describe("password-reset.js", () => {
 		const out = runReset({ root: ctx.root, args: ["nobody@example.com"], input: `${NEW_PASSWORD}\n` });
 		assert.equal(out.status, 1);
 		assert.match(out.stdout, RE_NO_USER);
+	});
+
+	it("refuses a missing SQLite file and does not create it", async () => {
+		const root = await mkdtemp(path.join(tmpdir(), "password-reset-empty-"));
+		await mkdir(path.join(root, "data", "npmpro"), { recursive: true });
+		const out = runReset({ root, input: `${NEW_PASSWORD}\n` });
+		assert.equal(out.status, 1);
+		assert.match(out.stderr, RE_MISSING);
+		await assert.rejects(access(path.join(root, "data", "npmpro", "database.sqlite")));
+		await rm(root, { recursive: true, force: true });
+	});
+
+	it("prints one line and exits 1 when the database cannot be reached", () => {
+		const env = {
+			DB_POSTGRES_HOST: "127.0.0.1",
+			DB_POSTGRES_PORT: "1",
+			DB_POSTGRES_USER: "u",
+			DB_POSTGRES_PASSWORD: "p",
+			DB_POSTGRES_NAME: "n",
+		};
+		const out = runReset({ root: ctx.root, env, input: `${NEW_PASSWORD}\n` });
+		assert.equal(out.status, 1);
+		const lines = out.stderr.split("\n").filter(Boolean);
+		assert.equal(lines.length, 1, out.stderr);
+		assert.match(lines[0], RE_FAILED);
 	});
 });

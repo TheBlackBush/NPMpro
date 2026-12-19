@@ -2,6 +2,7 @@
 
 // based on: https://github.com/jlesage/docker-nginx-proxy-manager/blob/796734a3f9a87e0b1561b47fd418f82216359634/rootfs/opt/nginx-proxy-manager/bin/reset-password
 
+import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { parseArgs } from "node:util";
@@ -65,9 +66,15 @@ if (PASSWORD && (PASSWORD.length < 8 || PASSWORD.length > 255)) {
 }
 
 // the database the backend opens: DB_* variables, then database.json, then the default SQLite file
+const { connection } = configGet("database");
+// knex would create an empty SQLite file and end in "no such table"
+if (connection.engine === "sqlite" && !existsSync(connection.file)) {
+	console.error(`ERROR: Cannot connect to the sqlite database ${connection.file}: the file does not exist.`);
+	process.exit(1);
+}
 const knex = db();
-const engine = ENGINE_NAMES[configGet("database").connection.engine] ?? "the database";
-const now = knex.raw(configGet("database").connection.engine === "sqlite" ? "datetime('now','localtime')" : "NOW()");
+const engine = ENGINE_NAMES[connection.engine] ?? "the database";
+const now = knex.raw(connection.engine === "sqlite" ? "datetime('now','localtime')" : "NOW()");
 
 try {
 	const user = await knex("user").where({ email: EMAIL }).first("id");
@@ -110,7 +117,7 @@ try {
 		process.exitCode = 1;
 	}
 } catch (error) {
-	console.error(error);
+	console.error(`Password reset failed: ${String(error.message).split("\n")[0]}`);
 	process.exitCode = 1;
 } finally {
 	await knex.destroy();
