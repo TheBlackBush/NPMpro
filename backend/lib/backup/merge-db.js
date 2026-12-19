@@ -1,6 +1,7 @@
 import { global as logger } from "../../logger.js";
 import { metaOfProxyHostIds, proxyHostIdsOf } from "../allowed-proxy-hosts.js";
 import { withValidPages } from "../landing-pages/backup-rows.js";
+import { parseJson } from "../plain-helpers.js";
 import { RATE_LIMIT_DEFAULTS, STREAM_RATE_LIMIT_DEFAULTS } from "../rate-limit.js";
 import { LB_DEFAULTS } from "../upstream-servers.js";
 import { hashedAuthRow } from "./auth-passwords.js";
@@ -63,15 +64,6 @@ const LINKS = {
 	[`${LINK_TABLE}.access_list_id`]: ["access_list", null],
 };
 const HOST_LINKS = ["certificate_id", "npmpro_mtls_certificate_id", "access_list_id"];
-
-const parseJson = (value) => {
-	if (typeof value !== "string") return value;
-	try {
-		return JSON.parse(value);
-	} catch {
-		return value;
-	}
-};
 
 const lower = (value) => String(value ?? "").toLowerCase();
 const isLink = (value) => Number(value) > 0;

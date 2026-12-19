@@ -1,3 +1,4 @@
+import { safeText } from "../plain-helpers.js";
 import { createNotify } from "./index.js";
 import { createQueue } from "./queue.js";
 import { createStateStore } from "./state-store.js";
@@ -13,8 +14,6 @@ const HOST_TABLES = [
 	["dead_host", "dead_host"],
 	["stream", "stream"],
 ];
-
-const safeText = (error) => String(error?.message ?? error).slice(0, 200);
 
 // the states of a restored type: [event, object id prefix] (no prefix: every state of the event)
 const REPLACED_STATES = {

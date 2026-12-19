@@ -4,6 +4,7 @@ import { renderGeoipConf, renderGeoipLists } from "../lib/geoip/nginx-conf.js";
 import { countryDatabase, hasCustomDirective } from "../lib/geoip/usable.js";
 import { getGeoipConfig } from "../lib/monitoring-config.js";
 import { rooted } from "../lib/paths.js";
+import { readTextOrNull } from "../lib/plain-helpers.js";
 import { nginx as logger } from "../logger.js";
 import accessListModel from "../models/access_list.js";
 import { reportGeoipState } from "./geoip-state.js";
@@ -17,8 +18,6 @@ const PROXY_HOST_DIR = rooted("/data/nginx/proxy_host");
 const GEO_REFERENCE = /\$npmpro_geo_(?:early_)?(?<id>\d+)\b/gu;
 // NPMpro's own geoip_country line, only in the database variant of geoip.conf
 const DATABASE_LINE = /^geoip_country /mu;
-
-const readOrNull = (file) => readFile(file, "utf8").catch(() => null);
 
 /**
  * Whether country rules can work (rule 12): a custom geoip_country directive wins, else the Country file of the active
@@ -113,7 +112,7 @@ const writePassingLists = async () => {
  * @returns {Promise<void>}
  */
 const ensureGeoipConf = async () => {
-	if (!DATABASE_LINE.test((await readOrNull(GEOIP_CONF)) ?? "")) return;
+	if (!DATABASE_LINE.test((await readTextOrNull(GEOIP_CONF)) ?? "")) return;
 	await syncGeoipConfNow({ reload: false, report: false });
 };
 
@@ -125,7 +124,7 @@ const defineNamedLists = async (texts) => {
 		for (const match of (text ?? "").matchAll(GEO_REFERENCE)) named.add(match.groups.id);
 	}
 	if (named.size === 0) return false;
-	const defined = (await readOrNull(GEOIP_LISTS_CONF)) ?? "";
+	const defined = (await readTextOrNull(GEOIP_LISTS_CONF)) ?? "";
 	// both variables of a list: a file written before the early gate defines only the first
 	const complete = (id) => defined.includes(`$npmpro_geo_${id} {`) && defined.includes(`$npmpro_geo_early_${id} {`);
 	if ([...named].every(complete)) return false;
@@ -145,7 +144,7 @@ const ensureGeoipLists = async (files) => {
 	if (files.length === 0) return false;
 	// an own geoip_country added or removed since the last sync: the right variant before this save's nginx -t
 	await syncGeoipConfNow({ reload: false, report: false });
-	return defineNamedLists(await Promise.all(files.map(readOrNull)));
+	return defineNamedLists(await Promise.all(files.map(readTextOrNull)));
 };
 
 /**
@@ -190,7 +189,7 @@ const geoipRefusal = () => refusal;
 const syncGeoipConfNow = async ({ reload = true, force = false, report = true, log = logger } = {}) => {
 	const status = await geoipStatus();
 	const wanted = renderGeoipConf(status);
-	const before = await readOrNull(GEOIP_CONF);
+	const before = await readTextOrNull(GEOIP_CONF);
 	let variant = status.variant;
 	let text = wanted;
 	// nginx -t fails because of another file: a reload would fail the same way
@@ -256,7 +255,7 @@ const syncGeoipConf = (options) => runtimeExclusive(() => syncGeoipConfNow(optio
 
 /** @returns {Promise<boolean>}  geoip.conf on disk lets every visitor pass (the off variant, or no file) */
 const geoipConfFailsOpen = async () => {
-	const text = await readOrNull(GEOIP_CONF);
+	const text = await readTextOrNull(GEOIP_CONF);
 	return text === null || text === renderGeoipConf({ variant: "off" });
 };
 

@@ -21,6 +21,7 @@ import {
 	locationKey,
 } from "../host-config-guard.js";
 import { PAGE_HTML_FIELDS } from "../landing-pages/types.js";
+import { isPlainObject } from "../plain-helpers.js";
 import { rateLimitProblem } from "../rate-limit.js";
 import { effectiveEnv } from "../runtime-config.js";
 import { assertIncomingPort, reservedPortClash } from "../stream-rules.js";
@@ -125,7 +126,6 @@ const parseList = (value) => {
 };
 
 const INTEGER_TEXT = /^-?\d+$/u;
-const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
 // whether the value has a JSON type the rule allows; a database export holds booleans as 0/1, JSON columns as values
 // or text and big integers as text

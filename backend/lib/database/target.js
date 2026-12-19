@@ -1,4 +1,5 @@
 import errs from "../error.js";
+import { isPlainObject } from "../plain-helpers.js";
 import { ENGINES, serverFieldError } from "./connection-file.js";
 import { listTables, serverVersion } from "./engine.js";
 import { knexConfigOf } from "./knex-config.js";
@@ -14,8 +15,6 @@ const KEYS = ["engine", "host", "port", "user", "name", "password", "ssl"];
 const SSL_KEYS = { mysql: ["enabled", "reject_unauthorized", "verify_identity"], postgres: ["enabled"] };
 
 const invalid = (reason) => new errs.DatabaseMoveError("invalid-target", reason);
-
-const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
 const sslOf = (engine, ssl = {}) => {
 	if (!isPlainObject(ssl)) throw invalid("ssl must be an object");

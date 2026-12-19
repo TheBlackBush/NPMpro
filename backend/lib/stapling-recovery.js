@@ -8,18 +8,10 @@ import {
 	staplingFileOf,
 	TLS_DIR,
 } from "./default-cert.js";
+import { readOrNull } from "./plain-helpers.js";
 import { testAndReload, withFiles } from "./runtime-apply.js";
 
 const STAPLING_LINE = "ssl_stapling_file";
-
-const readOrNull = async (fs, file) => {
-	try {
-		return await fs.readFile(file, "utf8");
-	} catch (err) {
-		if (err.code === "ENOENT") return null;
-		throw err;
-	}
-};
 
 /**
  * Turns OCSP stapling on for configs written while their OCSP response (.der file) did not exist yet. A host and the
