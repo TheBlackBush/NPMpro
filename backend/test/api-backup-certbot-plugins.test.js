@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, it } from "node:test";
+import { setup as setupLogger } from "../logger.js";
 import { startApi } from "./support/api.js";
 
 // A DNS challenge plugin lives in the image's venv, not in /data: after a restore, a merge or on a timer run it may
@@ -104,14 +105,45 @@ it("a failing install is logged and never fails the restore", async () => {
 	const token = await keepAndInspect(["certificates"]);
 	await api.db("certificate").where({ id }).delete();
 	await api.outside.failCommand("pip", "ERROR: no matching distribution");
+	const lines = [];
+	const { error } = setupLogger;
+	setupLogger.error = (text) => lines.push(String(text));
 	try {
 		const done = await admin.post(`${BASE}/restore/${token}`, { types: ["certificates"], confirm: true });
 		assert.equal(done.status, 200, done.text);
 	} finally {
+		setupLogger.error = error;
 		await api.outside.passCommand("pip");
 	}
 	assert.equal(
 		(await installs()).some((line) => line.includes("certbot-dns-gandi")),
+		true,
+	);
+	assert.equal(
+		lines.some((line) => line.includes("Some plugins failed to install")),
+		true,
+		lines.join("\n"),
+	);
+});
+
+it("a database error while reading the certificates is logged and not thrown", async () => {
+	const { installStoredCertificatePlugins } = await import("../internal/certificate-plugins.js");
+	const certificateModel = (await import("../models/certificate.js")).default;
+	const lines = [];
+	const { error } = setupLogger;
+	const { query } = certificateModel;
+	setupLogger.error = (text) => lines.push(String(text));
+	certificateModel.query = () => {
+		throw new Error("database is busy");
+	};
+	try {
+		await installStoredCertificatePlugins();
+	} finally {
+		certificateModel.query = query;
+		setupLogger.error = error;
+	}
+	assert.equal(
+		lines.some((line) => line.includes("database is busy")),
 		true,
 	);
 });
