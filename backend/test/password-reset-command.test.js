@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import knexFactory from "knex";
+import { verify } from "../lib/argon2.js";
+import { knexConfigOf } from "../lib/database/knex-config.js";
+import { migratedSqlite } from "./support/database.js";
+import { EMAIL, runReset, secretOf, seedUser, stillOld } from "./support/password-reset-run.js";
+
+const RE_RESET_SQLITE = /Password for user locked@example\.com has been reset \(SQLite\)\./u;
+const RE_MFA = /MFA for user locked@example\.com has been disabled \(SQLite\)\./u;
+const RE_NO_USER = /No user found with email nobody@example\.com/u;
+const NEW_PASSWORD = "brand-new-password-9";
+const MOVED = "database-20261201-000000.sqlite";
+
+// the tool must write to the database the backend opens: here the one database.json names, not database.sqlite
+describe("password-reset.js", () => {
+	const ctx = {};
+	before(async () => {
+		ctx.root = await mkdtemp(path.join(tmpdir(), "password-reset-"));
+		const data = path.join(ctx.root, "data", "npmpro");
+		await mkdir(data, { recursive: true });
+		ctx.dbs = {};
+		for (const name of ["database.sqlite", MOVED]) {
+			const template = await migratedSqlite(name);
+			await template.knex.destroy();
+			await copyFile(template.file, path.join(data, name));
+			await template.cleanup();
+			const knex = knexFactory(knexConfigOf({ engine: "sqlite", file: path.join(data, name) }));
+			await seedUser(knex);
+			ctx.dbs[name] = knex;
+		}
+		await writeFile(
+			path.join(data, "database.json"),
+			JSON.stringify({ version: 1, engine: "sqlite", file: path.join(data, MOVED) }),
+		);
+	});
+	after(async () => {
+		for (const knex of Object.values(ctx.dbs)) await knex.destroy();
+		await rm(ctx.root, { recursive: true, force: true });
+	});
+
+	it("sets the password in the database database.json names and leaves database.sqlite alone", async () => {
+		const out = runReset({ root: ctx.root, input: `${NEW_PASSWORD}\n` });
+		assert.equal(out.status, 0, out.stdout + out.stderr);
+		assert.match(out.stdout, RE_RESET_SQLITE);
+		assert.equal(await verify(NEW_PASSWORD, await secretOf(ctx.dbs[MOVED])), true);
+		assert.equal(await stillOld(ctx.dbs["database.sqlite"]), true);
+	});
+
+	it("turns off two-factor authentication there", async () => {
+		const knex = ctx.dbs[MOVED];
+		const { id } = await knex("user").where({ email: EMAIL }).first();
+		const stamp = "2026-10-29 10:00:00";
+		await knex("auth").insert({
+			user_id: id,
+			type: "totp",
+			secret: "x",
+			meta: "{}",
+			created_on: stamp,
+			modified_on: stamp,
+		});
+		const out = runReset({ root: ctx.root, args: [EMAIL, "--disable-mfa"], input: "\n" });
+		assert.equal(out.status, 0, out.stdout + out.stderr);
+		assert.match(out.stdout, RE_MFA);
+		assert.equal((await knex("auth").where({ user_id: id, type: "totp" })).length, 0);
+	});
+
+	it("says so and exits 1 for an unknown user", () => {
+		const out = runReset({ root: ctx.root, args: ["nobody@example.com"], input: `${NEW_PASSWORD}\n` });
+		assert.equal(out.status, 1);
+		assert.match(out.stdout, RE_NO_USER);
+	});
+});

@@ -6,6 +6,7 @@ import path from "node:path";
 import { it } from "node:test";
 
 const WRAPPER = new URL("../../rootfs/usr/local/bin/secret-key.sh", import.meta.url).pathname;
+const PASSWORD_RESET = new URL("../../rootfs/usr/local/bin/password-reset.sh", import.meta.url).pathname;
 const MARK = "s3cret-MARK";
 const RE_ABSOLUTE = /COOKIE_SECRET_FILE must be an absolute path/u;
 const REFUSED_ENV_FILE = /\/data\/\.env must be/u;
@@ -145,7 +146,9 @@ it("stops when envs.sh names no secret variable, instead of running without the 
 	const bin = path.join(work, "wrapper");
 	await mkdir(bin);
 	await copyFile(WRAPPER, path.join(bin, "secret-key.sh"));
-	await copyFile(path.join(path.dirname(WRAPPER), "secret-files.sh"), path.join(bin, "secret-files.sh"));
+	for (const file of ["secret-files.sh", "backend-env.sh"]) {
+		await copyFile(path.join(path.dirname(WRAPPER), file), path.join(bin, file));
+	}
 	await writeFile(path.join(bin, "envs.sh"), '#!/usr/bin/env sh\nexport TV="1"\n');
 	const key = path.join(work, "secrets", "key");
 	await writeFile(key, "a-key-text\n");
@@ -153,4 +156,33 @@ it("stops when envs.sh names no secret variable, instead of running without the 
 	assert.equal(out.status, 1);
 	assert.match(out.stderr, RE_NO_SECRET_LIST);
 	assert.equal(out.given.length, 0);
+});
+
+it("gives password-reset.js the environment of the backend: DB_POSTGRES_PASSWORD_FILE and SECRET_KEY_FILE, its arguments", async () => {
+	const work = await workDir();
+	const password = path.join(work, "secrets", "password");
+	const key = path.join(work, "secrets", "key");
+	await writeFile(password, `${MARK}-pass\n`);
+	await writeFile(key, "a-key-text\n");
+	const out = await run(
+		work,
+		["a@b.c", "--disable-mfa"],
+		{ DB_POSTGRES_PASSWORD_FILE: password, SECRET_KEY_FILE: key },
+		PASSWORD_RESET,
+	);
+	assert.equal(out.status, 0, out.stdout + out.stderr);
+	assert.equal(out.vars.DB_POSTGRES_PASSWORD, `${MARK}-pass`);
+	assert.equal(out.vars.SECRET_KEY, "a-key-text");
+	assert.equal(Object.hasOwn(out.vars, "DB_POSTGRES_PASSWORD_FILE"), false);
+	assert.deepEqual(out.given, ["/app/password-reset.js", "a@b.c", "--disable-mfa"]);
+});
+
+it("password-reset.js refuses a /data/.env that others can write, as secret-key.js does", async () => {
+	const work = await workDir();
+	await writeFile(path.join(work, "data", ".env"), "DB_POSTGRES_HOST=evil\n", { mode: 0o666 });
+	await chmod(path.join(work, "data", ".env"), 0o666);
+	const out = await run(work, ["a@b.c"], {}, PASSWORD_RESET);
+	assert.equal(out.status, 1);
+	assert.match(out.stderr, REFUSED_ENV_FILE);
+	assert.equal(out.vars.DB_POSTGRES_HOST, undefined);
 });
