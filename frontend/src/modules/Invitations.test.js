@@ -3,6 +3,7 @@ import { it } from "node:test";
 import {
 	invitationOutcome,
 	invitationsOffered,
+	invitationsOfferedState,
 	inviteOptionShown,
 	listedUsers,
 	noPasswordNoteShown,
@@ -125,4 +126,25 @@ it("the no password note shows for a new user only while no invitation can be se
 	assert.equal(noPasswordNoteShown({ ...base, health: { password: false, oidc: { active: false } } }), false);
 	assert.equal(noPasswordNoteShown({ ...base, health: undefined }), false);
 	assert.equal(noPasswordNoteShown({ ...base, health: { password: true } }), true);
+	// the settings that decide "offered" are not known yet (loading) or could not be read
+	assert.equal(noPasswordNoteShown({ ...base, offered: undefined }), false);
+});
+
+it("whether invitations are offered is unknown until both settings are read", () => {
+	const done = (data) => ({ isSuccess: true, data });
+	const loading = { isSuccess: false, data: undefined };
+	const failed = { isSuccess: false, isError: true, data: undefined };
+	assert.equal(invitationsOfferedState(true, done(email), done(notifications), health), true);
+	assert.equal(
+		invitationsOfferedState(true, done({ ...email, invitations: false }), done(notifications), health),
+		false,
+	);
+	assert.equal(invitationsOfferedState(true, loading, done(notifications), health), undefined);
+	assert.equal(invitationsOfferedState(true, done(email), loading, health), undefined);
+	assert.equal(invitationsOfferedState(true, failed, done(notifications), health), undefined);
+	assert.equal(invitationsOfferedState(true, done(email), failed, health), undefined);
+	// not an administrator: no request is made and nothing is offered
+	assert.equal(invitationsOfferedState(false, loading, loading, health), false);
+	// the option is never shown while unknown
+	assert.equal(inviteOptionShown({ offered: undefined, isAdmin: true, isNew: true }), false);
 });

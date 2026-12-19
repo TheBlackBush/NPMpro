@@ -22,24 +22,41 @@ export const invitationsOffered = (email, notifications, health) =>
 	normalizePublicUrl(String(notifications?.publicUrl ?? "").trim()) !== null;
 
 /**
+ * invitationsOffered() for the hook: false for a caller that may not read the settings (no request is made), unknown
+ * (undefined) until both settings are read, so a loading or failed read neither offers invitations nor says they are not
+ *
+ * @param   {boolean}  enabled                       the caller is an administrator
+ * @param   {{ isSuccess: boolean, data?: Object }}  email          the query of GET /settings/email
+ * @param   {{ isSuccess: boolean, data?: Object }}  notifications  the query of GET /settings/notifications
+ * @param   {Object|undefined}                       health         GET /api
+ * @returns {boolean|undefined}
+ */
+export const invitationsOfferedState = (enabled, email, notifications, health) => {
+	if (!enabled) return false;
+	if (!(email.isSuccess && notifications.isSuccess)) return;
+	return invitationsOffered(email.data, notifications.data, health);
+};
+
+/**
  * The invite option of the new user window: only for an administrator, only for a new user, only while invitations
  * are offered
  *
- * @param   {{ offered: boolean, isAdmin: boolean, isNew: boolean }}  state
+ * @param   {{ offered: boolean|undefined, isAdmin: boolean, isNew: boolean }}  state
  * @returns {boolean}
  */
-export const inviteOptionShown = ({ offered, isAdmin, isNew }) => offered && isAdmin && isNew;
+export const inviteOptionShown = ({ offered, isAdmin, isNew }) => offered === true && isAdmin && isNew;
 
 /**
  * The note of the new user window that a user without an invitation has no password yet: only for an administrator
  * adding a user while no invitation is offered. Not while OIDC is active (the user may sign in through it) or password
- * sign-in is off (a password would not help), and not before the health answer is loaded.
+ * sign-in is off (a password would not help), and not before the health answer and the settings are loaded (offered
+ * undefined: loading or failed).
  *
- * @param   {{ isNew: boolean, isAdmin: boolean, offered: boolean, health: Object|undefined }}  state
+ * @param   {{ isNew: boolean, isAdmin: boolean, offered: boolean|undefined, health: Object|undefined }}  state
  * @returns {boolean}
  */
 export const noPasswordNoteShown = ({ isNew, isAdmin, offered, health }) =>
-	isNew && isAdmin && !offered && health?.password === true && health.oidc?.active !== true;
+	isNew && isAdmin && offered === false && health?.password === true && health.oidc?.active !== true;
 
 /**
  * "Send invitation again" in a row menu: an invited user, while invitations are offered
