@@ -7,12 +7,14 @@ import { rooted } from "../lib/paths.js";
 import { loadRuntimeConfig } from "../lib/runtime-config.js";
 import { defaultSecretBox } from "../lib/secret-box.js";
 import { global as logger } from "../logger.js";
+import certificateModel from "../models/certificate.js";
 import pjson from "../package.json" with { type: "json" };
 import { loadAcmeServer, reloadAcmeAfterRestore } from "./acme-account.js";
 import internalAuditLog from "./audit-log.js";
 import { createBackupService } from "./backup.js";
 import { createScheduleService } from "./backup-schedules.js";
 import internalCertificate from "./certificate.js";
+import { installCertificatePlugins } from "./certificate-plugins.js";
 import { reloadCrowdsecAfterRestore } from "./crowdsec-setting.js";
 import { pauseDdns, resumeDdns } from "./ddns.js";
 import internalDnsCredential from "./dns-credential.js";
@@ -78,6 +80,8 @@ const internalBackup = createBackupService({
 		crowdsec: reloadCrowdsecAfterRestore,
 		acmeServer: loadAcmeServer,
 		acme: reloadAcmeAfterRestore,
+		certificatePlugins: async () =>
+			await installCertificatePlugins(await certificateModel.query().where("provider", "letsencrypt")),
 	},
 	dnsCredentials: {
 		write: (certificate) => internalDnsCredential.writeCertificateFile(certificate),

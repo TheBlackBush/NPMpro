@@ -177,6 +177,8 @@ const createRestore = (
 		// after the runtime config is loaded and applied: the accounts, the renewal options and the startup settings
 		// from what the restore brought
 		if (acme) await reloadSettings.acme?.();
+		// the plugin of a restored or merged DNS certificate is not in this container yet
+		if (types.includes("certificates")) await reloadSettings.certificatePlugins?.();
 		for (const [group, error] of Object.entries(failed ?? {})) {
 			log.error(`Could not apply the ${group} runtime settings after the restore: ${error.message}`);
 		}
