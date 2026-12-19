@@ -361,6 +361,7 @@ export {
 	DEVELOP_ONLY,
 	finishConversion,
 	inspectMigrations,
+	leftoverTables,
 	prepareMigrations,
 	RESTORED_OLD,
 };

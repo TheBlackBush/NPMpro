@@ -13,6 +13,7 @@ import internalAuditLog from "./audit-log.js";
 import { createBackupService } from "./backup.js";
 import { createScheduleService } from "./backup-schedules.js";
 import internalCertificate from "./certificate.js";
+import { installStoredCertificatePlugins } from "./certificate-plugins.js";
 import { reloadCrowdsecAfterRestore } from "./crowdsec-setting.js";
 import { pauseDdns, resumeDdns } from "./ddns.js";
 import internalDnsCredential from "./dns-credential.js";
@@ -78,6 +79,7 @@ const internalBackup = createBackupService({
 		crowdsec: reloadCrowdsecAfterRestore,
 		acmeServer: loadAcmeServer,
 		acme: reloadAcmeAfterRestore,
+		certificatePlugins: installStoredCertificatePlugins,
 	},
 	dnsCredentials: {
 		write: (certificate) => internalDnsCredential.writeCertificateFile(certificate),

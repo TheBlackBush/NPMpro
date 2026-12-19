@@ -384,13 +384,13 @@ else
     log-includes.sh /data/npmpro/nginx /data/crowdsec/crowdsec.conf
 fi
 if grep -q "^access_log /" /data/npmpro/nginx/access-log.conf; then
-    if [ ! -L /data/nginx/access.log ] && [ ! -f /data/nginx/logs/access.log ]; then mv -vn /data/nginx/access.log* /data/nginx/logs; fi
+    if [ ! -L /data/nginx/access.log ] && [ ! -f /data/nginx/logs/access.log ] && ls /data/nginx/access.log* > /dev/null 2>&1; then mv -vn /data/nginx/access.log* /data/nginx/logs; fi
     touch /data/nginx/logs/access.log
     if [ ! -L /data/nginx/access.log ]; then rm -f /data/nginx/access.log; ln -rs /data/nginx/logs/access.log /data/nginx/access.log; fi
 fi
 if grep -q "^error_log /" /data/npmpro/nginx/error-log.conf; then
-    if [ ! -L /data/nginx/stream.log ] && [ ! -f /data/nginx/logs/stream.log ]; then mv -vn /data/nginx/stream.log* /data/nginx/logs; fi
-    if [ ! -L /data/nginx/error.log ] && [ ! -f /data/nginx/logs/error.log ]; then mv -vn /data/nginx/error.log* /data/nginx/logs; fi
+    if [ ! -L /data/nginx/stream.log ] && [ ! -f /data/nginx/logs/stream.log ] && ls /data/nginx/stream.log* > /dev/null 2>&1; then mv -vn /data/nginx/stream.log* /data/nginx/logs; fi
+    if [ ! -L /data/nginx/error.log ] && [ ! -f /data/nginx/logs/error.log ] && ls /data/nginx/error.log* > /dev/null 2>&1; then mv -vn /data/nginx/error.log* /data/nginx/logs; fi
 
     touch /data/nginx/logs/stream.log \
           /data/nginx/logs/error.log

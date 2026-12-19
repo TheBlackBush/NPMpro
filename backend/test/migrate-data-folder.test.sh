@@ -106,6 +106,79 @@ else
     echo "skip: unreadable file (running as root)"
 fi
 
+# data owned by another user (taken over from another proxy manager), run as root with only the capabilities of
+# compose.yaml (no DAC_OVERRIDE, no FOWNER): needs root or passwordless sudo, and setpriv to drop the capabilities
+caps="-all,+chown,+setuid,+setgid,+net_bind_service"
+if [ "$(id -u)" = 0 ]; then
+    asroot=""
+elif command -v sudo > /dev/null 2>&1 && sudo -n true 2> /dev/null; then
+    asroot="sudo -n env PATH=$PATH"
+else
+    asroot="none"
+fi
+if [ "$asroot" = "none" ] || ! command -v setpriv > /dev/null 2>&1; then
+    echo "skip: data owned by another user (needs root or passwordless sudo, and setpriv)"
+else
+    # root without DAC_OVERRIDE cannot open the script inside a closed home folder (the CI checkout), so it runs a copy
+    limited_dir="$(mktemp -d)"
+    cp "$SCRIPT" "$limited_dir/migrate-data-folder.sh"
+    chmod 755 "$limited_dir" "$limited_dir/migrate-data-folder.sh"
+    # the image runs GNU chown; the uutils chown (Ubuntu 26.04, the CI runner) exits 0 without taking over a closed
+    # folder, so the script gets GNU chown when the host has it, else the closed case is skipped
+    mkdir -m 755 "$limited_dir/bin"
+    modes="755 700"
+    if chown --version 2> /dev/null | grep -q uutils; then
+        if [ -x /usr/bin/gnuchown ]; then
+            ln -s /usr/bin/gnuchown "$limited_dir/bin/chown"
+        else
+            modes="755"
+            echo "skip: foreign owner (700) (the uutils chown cannot take over a closed folder, and GNU chown is missing)"
+        fi
+    fi
+    run_limited() {
+        # shellcheck disable=SC2086 # $asroot is a command prefix; sudo drops the environment, so env sets the folder
+        $asroot env "MIGRATE_DATA_DIR=$1" "PATH=$limited_dir/bin:$PATH" setpriv --bounding-set "$caps" \
+            sh "$limited_dir/migrate-data-folder.sh" > "$1.log" 2>&1
+        echo $?
+    }
+    # a failed case prints what the script said, the cause is otherwise invisible in CI
+    show_log_on_failure() {
+        if [ "$failures" != "$1" ]; then
+            echo "--- output of the script for $2:"
+            cat "$2.log"
+        fi
+        rm -f "$2.log"
+    }
+    owner=4242 # not the user of the test run
+    want="$($asroot id -u)"
+    # the layout of a folder taken over from another proxy manager: the data folder and everything in it belongs to
+    # another user; a closed one (700) hides the old folder from root without DAC_OVERRIDE until it is taken over
+    for mode in $modes; do
+        d="$(new_data)"; make_old "$d"; chmod -R go+rX "$d"; chmod "$mode" "$d"
+        $asroot chown -R "$owner:$owner" "$d"
+        before="$failures"
+        code="$(run_limited "$d")"
+        check "foreign owner ($mode) exits 0 without DAC_OVERRIDE" "$([ "$code" = 0 ]; echo $?)"
+        check "foreign owner ($mode): files are copied" "$($asroot sh -c "[ -f '$d/npmpro/keys-ec.json' ] && [ -f '$d/npmpro/avatar/1.png' ] && [ -f '$d/npmpro/database.sqlite' ]"; echo $?)"
+        check "foreign owner ($mode): the copy belongs to the user the script ran as" "$([ "$($asroot stat -c %u "$d/npmpro/keys-ec.json")" = "$want" ] && [ "$($asroot stat -c %u "$d/npmpro/avatar")" = "$want" ]; echo $?)"
+        check "foreign owner ($mode): the unwritable note is a warning" "$(grep -q 'could not write the note' "$d.log"; echo $?)"
+        show_log_on_failure "$before" "$d"
+        $asroot rm -rf "$d"
+    done
+
+    # a file only its owner may read: the copy fails and the message names the cause
+    d="$(new_data)"; make_old "$d"; chmod 600 "$d/npmplus/keys-ec.json"; chmod 755 "$d"
+    $asroot chown -R "$owner:$owner" "$d"
+    before="$failures"
+    code="$(run_limited "$d")"
+    check "unreadable foreign file exits 1" "$([ "$code" = 1 ]; echo $?)"
+    check "unreadable foreign file keeps npmplus" "$($asroot sh -c "[ -f '$d/npmplus/keys-ec.json' ] && [ ! -e '$d/npmpro' ]"; echo $?)"
+    check "unreadable foreign file names the owner and the capabilities" "$(grep -q 'belong to another user' "$d.log" && grep -q DAC_OVERRIDE "$d.log"; echo $?)"
+    show_log_on_failure "$before" "$d"
+    $asroot rm -rf "$d"
+    rm -rf "$limited_dir"
+fi
+
 if [ "$failures" != 0 ]; then
     echo "$failures check(s) failed"
     exit 1

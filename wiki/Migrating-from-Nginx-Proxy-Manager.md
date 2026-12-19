@@ -5,9 +5,9 @@
 Data of nginx-proxy-manager 2.17.0 and newer is taken over like older versions.
 
 1. Read [Compatibility](Compatibility) first: some DNS plugins were replaced (certificates using them must be recreated), route53 is not supported, and the web UI uses https.
-2. Make a backup of your data and letsencrypt folders (a copy with `cp -a` is enough).
+2. Make a backup of your data and letsencrypt folders (a copy with `cp -a` is enough). With a MySQL or PostgreSQL database, dump it first.
 3. Download the latest [compose.yaml](https://raw.githubusercontent.com/TheBlackBush/NPMpro/refs/heads/develop/compose.yaml) of NPMpro.
-4. Set the paths of `/data` and `/etc/letsencrypt` to the ones you used with nginx-proxy-manager (uncomment the letsencrypt volume line for this).
+4. Set the paths of `/data` and `/etc/letsencrypt` to the ones you used with nginx-proxy-manager (uncomment the letsencrypt volume line for this). If those folders belong to a non-root user, set `PUID` and `PGID` to it and uncomment `FOWNER` and `DAC_OVERRIDE` in `cap_add`; without them the container takes the folders over, or stops with a message naming this fix ("/data/.env could not be created: /data belongs to user ...", "/data can not be read: it belongs to user ..." or, while `/etc/letsencrypt` is copied, "The files belong to another user: set PUID and PGID to that user and add the FOWNER and DAC_OVERRIDE capabilities ...").
 5. Optional: set `TZ`. Most other options can be set later in the web UI.
 6. Stop nginx-proxy-manager.
 7. Deploy the NPMpro compose.yaml.

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { global as logger } from "../logger.js";
 import { chooseDatabase, DATABASE_FILE, unsealWith } from "./database/connection-file.js";
+import { withErrorHint } from "./database/error-hint.js";
 import { failingKnexConfig, knexConfigOf } from "./database/knex-config.js";
 import { defaultInstanceKey } from "./instance-key.js";
 import { rooted } from "./paths.js";
@@ -79,7 +80,7 @@ const configure = () => {
 			...chosen,
 			knex: knexConfigOf(connection, {
 				note: (line) => logger.warn(line),
-				log: knexLogOf(startupRetryLog, (message) => logger.warn(message)),
+				log: knexLogOf(startupRetryLog, (message) => logger.warn(withErrorHint(message))),
 			}),
 		},
 		keys: getKeys(),

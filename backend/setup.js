@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import dnsPlugins from "./certbot/dns-plugins.json" with { type: "json" };
-import internalDnsCredential from "./internal/dns-credential.js";
+import { installCertificatePlugins } from "./internal/certificate-plugins.js";
 import internalHost from "./internal/host.js";
 import internalNginx from "./internal/nginx.js";
 import internalProxyHost from "./internal/proxy-host.js";
@@ -15,10 +14,8 @@ import {
 import internalUser from "./internal/user.js";
 import Access from "./lib/access.js";
 import { aioHost } from "./lib/aio-host.js";
-import { installPlugins } from "./lib/certbot.js";
 import { missingUpstreams } from "./lib/forward-auth.js";
 import { rooted } from "./lib/paths.js";
-import { missingProviderMessage } from "./lib/removed-dns-providers.js";
 import { effectiveEnv } from "./lib/runtime-config.js";
 import { setup as logger } from "./logger.js";
 import certificateModel from "./models/certificate.js";
@@ -89,34 +86,7 @@ const setupDefaultSettings = async () => {
  * @returns {Promise}
  */
 const setupCertbotPlugins = async () => {
-	const plugins = [];
-
-	for (const certificate of await certificateModel.query().where("provider", "letsencrypt")) {
-		if (certificate.npmpro_dns_challenge) {
-			if (dnsPlugins[certificate.npmpro_dns_provider]?.package_name === undefined) {
-				logger.warn(`Cert #${certificate.id}: ${missingProviderMessage(certificate.npmpro_dns_provider)}`);
-			} else {
-				if (!plugins.includes(certificate.npmpro_dns_provider)) plugins.push(certificate.npmpro_dns_provider);
-				// a removed provider gets no file: nothing renews with it, and its one log line is the one above
-				try {
-					await internalDnsCredential.writeCertificateFile(certificate);
-				} catch (err) {
-					logger.error(`Cert #${certificate.id}: ${err.message}`);
-				}
-			}
-		}
-	}
-
-	try {
-		await installPlugins(plugins);
-	} catch (err) {
-		logger.error(err.message);
-		return;
-	}
-
-	if (plugins.length > 0) {
-		logger.info(`Added Certbot plugins ${plugins.join(", ")}`);
-	}
+	await installCertificatePlugins(await certificateModel.query().where("provider", "letsencrypt"));
 };
 
 /**

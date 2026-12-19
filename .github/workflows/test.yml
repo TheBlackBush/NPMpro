@@ -106,6 +106,7 @@ jobs:
             test/load-balancing-servers.test.js \
             test/notify-servers.test.js \
             test/oidc-identity-servers.test.js \
+            test/password-reset-servers.test.js \
             test/rate-limit-servers.test.js \
             test/rename-migration-servers.test.js \
             test/response-buffering-servers.test.js \

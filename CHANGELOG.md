@@ -177,6 +177,12 @@ below as its release notes.
 
 ### Fixed
 
+- **Database:** MySQL 8 without TLS is named in the startup log (set `DB_MYSQL_SSL=true`); a full disk answers 507 "The data folder is full" and a busy database 503 instead of Internal Error.
+- **DNS:** challenge plugins are installed after a backup restore or merge and before a renewal, so no restart is needed; a failed install is logged.
+- **Database:** empty leftover `knex_migrations` tables of older installs no longer stop the database move.
+- **Start:** a first start on a data folder owned by another user takes it over, and when it cannot (closed folder, private keys) stops with a message naming the fix (`PUID`/`PGID` with `FOWNER` and `DAC_OVERRIDE`, or `chown` on the host).
+- **Start:** two first starts on one database no longer block each other, and a new install no longer prints an mv error for missing old logs.
+- **Users:** `password-reset.js` changes the database NPMpro uses (SQLite, MySQL, PostgreSQL, also after a move), names the engine, and refuses a missing SQLite file with one line.
 - **nginx:** nginx starts again by itself after its master process died (the orphaned workers are ended first), and the health check fails while no nginx master runs.
 - **nginx:** temp files are cleared on a container restart (no more rm errors for nginx's temp files in the log), and the open file limit of nginx is set to twice `NGINX_WORKER_CONNECTIONS` (up to the container's hard limit), so a high connection count no longer warns or runs out of files.
 - **Hosts:** an `Upgrade: h2c` request (in any case, also inside a list) is no longer passed to the upstream; websockets pass as before.

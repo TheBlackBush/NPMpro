@@ -48,6 +48,7 @@ import {
 	reportRenewalRun,
 	snapshotBeforeRenewal,
 } from "./certificate-notify.js";
+import { installCertificatePlugins } from "./certificate-plugins.js";
 import { assertCaChangeable } from "./closed-host-use.js";
 import internalDnsCredential from "./dns-credential.js";
 import internalNginx from "./nginx.js";
@@ -139,6 +140,9 @@ const moveOrphans = async () => {
 const renewDue = (certificates) =>
 	withRenewalLocks(
 		async () => {
+			// a restored or merged certificate has no plugin in this container yet; every row, since certbot renews before
+			// NPMpro's warning window (a third of the lifetime, or on ARI advice); a failure is logged, certbot then reports it
+			await installCertificatePlugins(certificates, { quiet: true });
 			const errors = await renewSwitchedPlugins(certificates);
 			try {
 				const result = await runCertbot(["--config", CERTBOT_INI, "renew", "--quiet"]);

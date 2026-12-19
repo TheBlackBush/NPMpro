@@ -43,9 +43,20 @@ if [ -L /data/.env ] || { [ -e /data/.env ] && [ ! -f /data/.env ]; }; then
     echo "/data/.env must be a regular file, not a link or a folder. Replace it and recreate the container."
     sleep inf
 fi
+# a folder taken over from another proxy manager belongs to its user, and root without DAC_OVERRIDE can not write in it
+chown -h 0:0 /data 2> /dev/null
 if [ ! -s /data/.env ]; then
     rm -f /data/.env
     (umask 077 && : > /data/.env)
+fi
+if [ ! -e /data/.env ]; then
+    echo "-----------------------------------------------------------------------------------------------------------"
+    echo "/data/.env could not be created: /data belongs to user $(stat -c %u /data) and the container could not take it over, or /data is mounted read-only."
+    echo "Run this once on the host (with the path of your data folder), then recreate the container:"
+    echo "  chown root:root /path/to/data"
+    echo "Or set PUID and PGID to that user and add the FOWNER and DAC_OVERRIDE capabilities (see compose.yaml)."
+    echo "-----------------------------------------------------------------------------------------------------------"
+    sleep inf
 fi
 if [ "$(stat -c %u /data/.env)" != "0" ] || [ "$(stat -c %h /data/.env)" != "1" ] || [ -n "$(find /data/.env -perm /022)" ]; then
     echo "-----------------------------------------------------------------------------------------------------------"

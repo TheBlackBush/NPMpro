@@ -93,7 +93,9 @@ const assertProviderForNew = (pluginKey) => {
 	}
 };
 
-const runPip = (args) => utils.execFile("pip", args, { env: certbotEnv() });
+// a stalled download must not hold a restore or a renewal run for ever
+const PIP_TIMEOUT = 300_000;
+const runPip = (args) => utils.execFile("pip", args, { env: certbotEnv(), timeout: PIP_TIMEOUT });
 
 // a run of `certbot --version` normally takes 0.2 to 0.5 s; a hang must not hold the install queue
 const CHECK_TIMEOUT = 60_000;

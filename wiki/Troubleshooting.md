@@ -31,11 +31,11 @@ Find your symptom in the table, then read that section or page.
 
 ## The container stops at start
 
-When a check fails at startup, the container prints the reason and then waits instead of starting. Read `docker logs npmpro`. The common messages:
+When a startup check fails, the container prints the reason (`docker logs npmpro`) and waits instead of starting. Common messages:
 
 - **Port already in use:** another service (or a second proxy) listens on 80, 443 or 81. **What to do:** stop it, or change `HTTP_PORT`, `HTTPS_PORT` or `NPM_PORT`.
 - **"/data is not mounted! Check your compose.yaml."** **What to do:** add the `/data` volume.
-- **"TZ is invalid."**: `TZ` is not a known time zone name. **What to do:** use a "TZ identifier" such as `Europe/Berlin`, or remove `TZ` and set the time zone in Settings, Advanced.
+- **"TZ is invalid."**: `TZ` is not a known time zone name. **What to do:** use a "TZ identifier" such as `Europe/Berlin`, or remove `TZ` and set it in Settings, Advanced.
 - **"... env is not supported"** or **"... is replaced by ..."**: you set a variable that was removed. **What to do:** remove it and use its replacement, see [Variables that were removed](Upgrade-notes#variables-that-were-removed).
 - **"... needs to be true or false"**, **"... needs to be a number"** and similar: a variable has an invalid value. **What to do:** use a value `compose.yaml` lists.
 - **"This docker container must be run as root, do not specify a user. Please use PUID/PGID instead."** **What to do:** remove `user:` from the service.
@@ -44,23 +44,24 @@ When a check fails at startup, the container prints the reason and then waits in
 
 ### Permission and capability messages
 
-- **"The nginx workers run as root: add the SETUID and CHOWN capabilities ..."**: the container lacks `SETUID`, `SETGID` or `CHOWN`, so the internet-facing nginx workers run as root. **What to do:** add them under `cap_add` and recreate the container.
-- **PUID/PGID:** `PGID` without `PUID` stops the start. **What to do:** set `PUID` too; with a non-root `PUID` uncomment `FOWNER` and `DAC_OVERRIDE` in `cap_add`.
+- **"The nginx workers run as root: add the SETUID and CHOWN capabilities ..."**: the container lacks `SETUID`, `SETGID` or `CHOWN`. **What to do:** add them under `cap_add` and recreate the container.
+- **Database and foreign data folder messages:** [Database](Database#error-messages), [NPMplus](Upgrading-from-NPMplus), [Nginx Proxy Manager](Migrating-from-Nginx-Proxy-Manager).
+- **PUID/PGID:** `PGID` without `PUID` stops the start. A foreign data folder is taken over by default; the start stops only when it cannot be. **What to do:** `chown root:root` it, or set `PUID` and uncomment `FOWNER` and `DAC_OVERRIDE` in `cap_add`.
 - **"/data/.env must be owned by root ..."**: the `.env` file in the data folder is read as root. **What to do:** run `chown root:root /opt/npmpro/.env && chmod 600 /opt/npmpro/.env` on the host (with your data folder) and recreate the container. Or move the variables into `environment:` or `env_file:` in `compose.yaml` and delete the file.
 - **"Skipping the prerun scripts ..."**: the prerun folder and its scripts must be owned by root and not writable by group or others. **What to do:** `chown -R root:root /opt/npmpro/prerun && chmod -R go-w /opt/npmpro/prerun`.
 - **`NGINX_QUIC_BPF=true`** needs more capabilities. **What to do:** add `BPF`, `PERFMON` and `NET_ADMIN` under `cap_add`.
 
 ## A Settings change has no effect
 
-An environment variable hides a value you saved in Settings: the variable wins.
+An environment variable overrides a value saved in Settings.
 
 - The start-up line "Saved settings hidden by environment variables" in `docker logs npmpro` and the Settings card name the variable.
 
-**What to do:** remove the variable from `compose.yaml`, or change it, then restart the container.
+**What to do:** remove or change the variable in `compose.yaml`, then restart.
 
 ## nginx stopped but the container runs
 
-NPMpro starts nginx again by itself when its master process died, and the health check fails until it runs.
+NPMpro restarts nginx by itself when its master process died; the health check fails until it runs.
 
 **What to do:** if it keeps dying, read the nginx error log in `docker logs npmpro`.
 

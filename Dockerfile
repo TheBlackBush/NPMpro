@@ -307,7 +307,7 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     chmod +x /usr/local/bin/* && \
     \
     ln -s /usr/local/nginx/sbin/nginx /usr/local/bin/nginx && \
-    ln -s /app/password-reset.js /usr/local/bin/password-reset.js && \
+    ln -s /usr/local/bin/password-reset.sh /usr/local/bin/password-reset.js && \
     ln -s /usr/local/bin/secret-key.sh /usr/local/bin/secret-key.js && \
     ln -s /app/index.js /usr/local/bin/index.js && \
     \

@@ -12,6 +12,7 @@ import { stopMonitoringServices } from "./internal/monitoring-services.js";
 import { pauseNotify, resumeNotify } from "./internal/notify.js";
 import { createBackupScheduler } from "./lib/backup/scheduler.js";
 import { startupRetryLog } from "./lib/config.js";
+import { withErrorHint } from "./lib/database/error-hint.js";
 import errs from "./lib/error.js";
 import { keepGlobalFetchOnHttp1 } from "./lib/global-fetch.js";
 import { defaultInstanceKey } from "./lib/instance-key.js";
@@ -96,7 +97,7 @@ async function appStart() {
 		// the first failure in full, then a short line every 30 s while it repeats (lib/retry-log.js)
 		// a refused database answered, so the retry log must not say it is still waiting for the database
 		const answered = reached || err instanceof errs.UnknownMigrationsError;
-		startupRetryLog.failed(err.message, () => logger.error(`Startup Error: ${err.message}`, err), {
+		startupRetryLog.failed(err.message, () => logger.error(`Startup Error: ${withErrorHint(err.message)}`, err), {
 			reached: answered,
 		});
 		setTimeout(appStart, 1000);

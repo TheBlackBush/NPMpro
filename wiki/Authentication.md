@@ -27,7 +27,7 @@ docker exec -it npmpro password-reset.js USER_EMAIL [--disable-mfa]
 - The new password (8 to 255 characters) is read from stdin. Leave it empty to keep the current one.
 - `--disable-mfa` turns off two-factor authentication and deletes the backup codes of the user.
 - A new password ends the user's sessions and voids reset links that are still out.
-- It works only with the default SQLite file `/data/npmpro/database.sqlite`. After a [database move](Database) it would change that old file, not the database in use.
+- It changes the database NPMpro uses: the MySQL, MariaDB or PostgreSQL server of the `DB_*` variables, the connection a [database move](Database) saved, or the default SQLite file. It reads the same environment as NPMpro (`/data/.env`, `_FILE` secrets, the instance key) and names the engine in its answer, for example `Password for user a@b.c has been reset (PostgreSQL).`
 - If OIDC turned password sign-in off, turn it back on first, see [OIDC login](#oidc-login).
 
 ## Password reset by mail

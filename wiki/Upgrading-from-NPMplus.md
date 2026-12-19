@@ -6,6 +6,7 @@ NPMpro can take over an existing NPMplus data volume. Paths like `/data/...` are
 
 - Make a backup of the data folder (`cp -a` of the stopped container's folder is enough).
 - With an external database (MySQL/MariaDB via `DB_MYSQL_*`, Postgres via `DB_POSTGRES_*`), dump the database. It is renamed in place and is not part of the data folder backup. For this upgrade an external database needs MySQL 8.0, MariaDB 10.5.2 or any supported PostgreSQL version. A move in Settings, Database needs MariaDB 10.6 (see [Database](Database#requirements-for-a-move)).
+- With a non-root `PUID`, set `PUID` and `PGID` to the owner of the data folder and uncomment `FOWNER` and `DAC_OVERRIDE` in `cap_add`. Otherwise the container takes the folder over (`chown root`) and, when it cannot, stops with a message naming this fix, see [Troubleshooting](Troubleshooting#permission-and-capability-messages). The messages: **"/data/.env could not be created: /data belongs to user ... and the container could not take it over"** and **"/data can not be read: it belongs to user ... and the container could not take it over."**
 - Take the [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/develop/compose.yaml) of NPMpro and keep your volume path and variables. A variable NPMpro does not support stops the container with a message, see [Variables that were removed](Upgrade-notes#variables-that-were-removed).
 
 ## What happens on the first start

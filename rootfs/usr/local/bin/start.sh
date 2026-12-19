@@ -128,8 +128,11 @@ mkdir -p /data/npmpro /data/backups /data/tls /data/public /data/access /data/cr
 # every file was copied.
 if mountpoint -q /etc/letsencrypt; then
     mkdir -p /data/tls/certbot
-    if [ -n "$(ls -A /etc/letsencrypt 2> /dev/null)" ] && ! cp -van /etc/letsencrypt/. /data/tls/certbot/; then
+    if [ -n "$(ls -A /etc/letsencrypt 2> /dev/null)" ] && ! cp -van --no-preserve=ownership /etc/letsencrypt/. /data/tls/certbot/; then
         echo "Copying /etc/letsencrypt to /data/tls/certbot failed (see above). Keep the mount, fix the cause and restart the container."
+        if find /etc/letsencrypt ! -user 0 -print -quit 2> /dev/null | grep -q . || [ "$(stat -c %u /etc/letsencrypt)" != "0" ]; then
+            echo "The files belong to another user: set PUID and PGID to that user and add the FOWNER and DAC_OVERRIDE capabilities (cap_add in compose.yaml), see the migration page of the wiki."
+        fi
         sleep inf
     fi
     echo "All certbot certs have been copied, please remove the /etc/letsencrypt mountpoint and redeploy to continue the migration!"

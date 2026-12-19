@@ -2,6 +2,7 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import multer from "multer";
 import { cookieSecret } from "./lib/cookie-secret.js";
+import { databaseErrorHint } from "./lib/database/error-hint.js";
 import { maintenance } from "./lib/database/maintenance.js";
 import errs from "./lib/error.js";
 import { jsonReplacer } from "./lib/helpers.js";
@@ -65,16 +66,17 @@ const COMMAND_OUTPUT_MAX = 8000;
 
 // error handler: no stack traces reach the client
 app.use((err, req, res, _) => {
-	const status = err.status || 500;
-	const exposed = err.public || err.expose;
-	const payload = {
-		error: {
-			code: status,
-			message: exposed ? err.message : "Internal Error",
-		},
-	};
+	const hint = err.status || err.public || err.expose ? null : databaseErrorHint(err);
+	const status = hint?.status ?? (err.status || 500);
+	const exposed = hint || err.public || err.expose;
+	let message = "Internal Error";
+	if (hint) message = hint.message;
+	else if (exposed) message = err.message;
+	const payload = { error: { code: status, message } };
 
-	if (err.message_i18n) {
+	if (hint) {
+		payload.error.message_i18n = hint.i18n;
+	} else if (err.message_i18n) {
 		payload.error.message_i18n = err.message_i18n;
 	}
 	if (err.message_values) payload.error.message_values = err.message_values;
@@ -107,7 +109,7 @@ app.use((err, req, res, _) => {
 	}
 
 	// errors that are not exposed are logged
-	if (err.stack && !exposed) logger.warn(`${req.method} ${req.originalUrl}: ${err}`);
+	if (err.stack && (!exposed || hint)) logger.warn(`${req.method} ${req.originalUrl}: ${err}`);
 
 	res.status(status).send(payload);
 });

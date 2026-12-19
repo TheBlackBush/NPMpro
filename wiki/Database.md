@@ -20,7 +20,7 @@ After a move it also says when and from which engine NPMpro was moved.
 
 | Engine | Minimum |
 |---|---|
-| MySQL | 8.0 |
+| MySQL | 8.0 (8.x users made with `caching_sha2_password` need `DB_MYSQL_SSL=true` or a `mysql_native_password` user) |
 | MariaDB | 10.6 |
 | PostgreSQL | 15 (tested with 19, the version in CI) |
 
@@ -94,6 +94,12 @@ For your hosts, certificates, users and settings use Settings, Backup and restor
 3. Sign in on the new database (an empty database starts with the setup page, which creates the first administrator only from a local address; otherwise set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD`, see [Quick setup](Quick-setup#3-sign-in-the-first-time)) and restore the backup.
 
 The user names and passwords can come from files instead (`DB_MYSQL_USER_FILE`, `DB_MYSQL_PASSWORD_FILE`, `DB_POSTGRES_USER_FILE`, `DB_POSTGRES_PASSWORD_FILE`), see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files).
+
+## Error messages
+
+- **"MySQL refused the sign-in over an unencrypted connection: set DB_MYSQL_SSL=true (and DB_MYSQL_SSL_REJECT_UNAUTHORIZED=false for its own certificate)"** (startup retry log, HTTP 503): MySQL 8 with a `caching_sha2_password` user and no TLS. **What to do:** set `DB_MYSQL_SSL=true` (add `DB_MYSQL_SSL_REJECT_UNAUTHORIZED=false` when the server uses its own certificate), or use a `mysql_native_password` user.
+- **"The data folder is full: free space and try again"** (HTTP 507): the disk under `/data` is full. **What to do:** free space.
+- **"The database is busy: try again"** (HTTP 503): SQLite is locked by another writer. **What to do:** try again in a moment.
 
 ## Moving PostgreSQL to a new major version
 
