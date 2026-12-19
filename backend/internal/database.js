@@ -19,6 +19,7 @@ import {
 import { scrub, testTarget, validateTarget } from "../lib/database/target.js";
 import { columnKinds } from "../lib/database/values.js";
 import errs from "../lib/error.js";
+import { pad } from "../lib/plain-helpers.js";
 
 // The Database settings section and the move between databases (spec 2026-10-29-database-move-design). Everything
 // outside is injected (createDatabaseService); internal/database-service.js wires the instance.
@@ -33,7 +34,6 @@ import errs from "../lib/error.js";
 
 const REVOCATION_CHUNK = 200;
 
-const pad = (value) => String(value).padStart(2, "0");
 const stamp = (date) =>
 	`${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 

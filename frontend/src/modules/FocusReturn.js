@@ -121,12 +121,10 @@ function restoreWindowFocus(captured) {
 }
 
 export {
-	FOCUS_RETURN_ATTR,
 	FOCUS_TARGET_ATTR,
 	findRowActions,
 	focusLost,
 	pickOpener,
-	ROW_ACTIONS_ATTR,
 	ROW_EDIT_ATTR,
 	restoreRowFocus,
 	restoreWindowFocus,

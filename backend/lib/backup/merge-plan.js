@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { parseJson } from "../plain-helpers.js";
 import { hostsWithUnknownResponseBuffering } from "./legacy-values.js";
 import { TABLE as SCHEDULE_TABLE, SCHEDULE_TYPE } from "./schedule-rows.js";
 import { domainsOf, ITEM_TYPES, itemLabel, linkedOf, selectRows } from "./select.js";
@@ -74,15 +75,6 @@ const domainKey = (row) => [...new Set(domainsOf(row).map(lower))].sort(compareT
 const tableOf = (typeId) => ITEM_TYPES[typeId]?.table ?? (typeId === SCHEDULE_TYPE ? SCHEDULE_TABLE : "setting");
 const tableRows = (data, typeId) => sortedRows(data[typeId]?.[tableOf(typeId)]);
 const instanceRows = (instance, typeId) => sortedRows(instance[ITEM_TYPES[typeId].table]);
-
-const parseJson = (value) => {
-	if (typeof value !== "string") return value;
-	try {
-		return JSON.parse(value);
-	} catch {
-		return value;
-	}
-};
 
 const canonical = (value) => {
 	if (Array.isArray(value)) return value.map(canonical);

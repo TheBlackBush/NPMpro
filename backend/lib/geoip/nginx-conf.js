@@ -84,4 +84,4 @@ const renderGeoipLists = (lists) => {
 	return `# the country rules of access lists (written by NPMpro from the access lists)\n${privateGeo()}${used.map((list) => `\n${renderList(list)}`).join("")}`;
 };
 
-export { geoEarlyVariable, geoVariable, PRIVATE_RANGES, renderGeoipConf, renderGeoipLists };
+export { PRIVATE_RANGES, renderGeoipConf, renderGeoipLists };

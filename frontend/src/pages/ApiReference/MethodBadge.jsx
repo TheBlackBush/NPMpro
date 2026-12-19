@@ -16,9 +16,6 @@ const METHOD_BG = {
 	DELETE: "bg-method-delete-bg",
 };
 
-/** The text colour class of an HTTP method (PATCH shares the PUT colour) */
-export const methodClass = (method) => METHOD_CLASS[method];
-
 /** The method of a route in its colour; `filled` adds the tinted background of the route heading */
 export function MethodBadge({ method, className, filled = false }) {
 	return (

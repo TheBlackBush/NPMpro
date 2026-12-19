@@ -3,7 +3,6 @@ import {
 	applyDdnsSuggestions,
 	checkDdnsNow,
 	createDdnsRecord,
-	deleteDdnsRecord,
 	getDdnsHistory,
 	getDdnsProviders,
 	getDdnsRecord,
@@ -98,20 +97,6 @@ const useDdnsMutation = (mutationFn) => {
 	});
 };
 
-// a credential cannot be deleted while a record uses it, so the credentials lists follow a record's delete too
-const useDeleteDdnsRecord = () => {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: deleteDdnsRecord,
-		onSuccess: () =>
-			Promise.all(
-				[...DDNS_KEYS, ["dns-credentials"], ["dns-credential"]].map((queryKey) =>
-					queryClient.invalidateQueries({ queryKey }),
-				),
-			),
-	});
-};
-
 const useSetDdnsRecord = () =>
 	useDdnsMutation((values) => (values.id ? updateDdnsRecord(values) : createDdnsRecord(values)));
 const useApplyDdnsSuggestions = () => useDdnsMutation(applyDdnsSuggestions);
@@ -128,7 +113,6 @@ export {
 	useDdnsRecords,
 	useDdnsStatus,
 	useDdnsSuggestions,
-	useDeleteDdnsRecord,
 	useSetDdnsRecord,
 	useUpdateDdnsRecordNow,
 };

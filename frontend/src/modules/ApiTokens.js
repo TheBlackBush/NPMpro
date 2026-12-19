@@ -14,7 +14,7 @@ export const authHeader = (token = TOKEN_PLACEHOLDER) =>
 	`Authorization: Bearer ${typeof token === "string" && TOKEN_TEXT.test(token) ? token : TOKEN_PLACEHOLDER}`;
 
 export const EXPIRY_CHOICES = ["30", "90", "365", "date", "never"];
-export const DEFAULT_EXPIRY = "90";
+const DEFAULT_EXPIRY = "90";
 
 const DAY = 86_400_000;
 

@@ -22,6 +22,7 @@ import {
 } from "./log-files.js";
 import { NGINX_CORE_FILES, renderNginxCore } from "./nginx-core.js";
 import { rooted } from "./paths.js";
+import { readOrNull } from "./plain-helpers.js";
 import { effectiveEnv as defaultEffectiveEnv, getRuntimeConfig as defaultGetRuntimeConfig } from "./runtime-config.js";
 import { describeHosts } from "./runtime-hosts.js";
 import { ddnsTimeMs } from "./runtime-rule-table.js";
@@ -57,15 +58,6 @@ const OCSP_KINDS = [
 	{ key: "custom_ocsp_stapling", kind: "custom", env: "CUSTOM_OCSP_STAPLING" },
 ];
 const ECH_LINE = /^\S+ \S+ \S+ \S+ \S+ cron-ech\.sh$/u;
-
-const readOrNull = async (fs, file) => {
-	try {
-		return await fs.readFile(file, "utf8");
-	} catch (err) {
-		if (err.code === "ENOENT") return null;
-		throw err;
-	}
-};
 
 const modeOf = async (fs, file) => {
 	try {

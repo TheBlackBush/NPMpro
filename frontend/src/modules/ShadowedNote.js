@@ -1,4 +1,4 @@
-const camel = (s) => s.replaceAll(/_(?<c>[a-z])/gu, (...m) => m.at(-1).c.toUpperCase());
+import { camel } from "./CaseNames.js";
 
 /**
  * The names of the environment variables that hide a saved value in one card: the shadowed keys of the settings

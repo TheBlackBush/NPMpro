@@ -1,3 +1,5 @@
+import { camel } from "./CaseNames.js";
+
 const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"];
 
 /**
@@ -367,8 +369,6 @@ const rangeOptions = [
 
 /** The lines the Live log tab shows when it opens (0: only new lines) */
 const LIVE_LOG_HISTORY = { min: 0, max: 1000 };
-
-const camel = (s) => s.replaceAll(/_(?<c>[a-z])/gu, (...m) => m.at(-1).c.toUpperCase());
 
 const MONITORING_KEYS = [
 	"trafficEnabled",

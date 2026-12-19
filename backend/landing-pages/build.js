@@ -123,4 +123,4 @@ if (process.argv[1] === import.meta.filename) {
 	}
 }
 
-export { buildAll, LANGUAGES, loadTexts, OUT_DIR, pageScript, renderPage, scriptHash };
+export { buildAll, LANGUAGES, loadTexts, OUT_DIR, scriptHash };

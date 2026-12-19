@@ -1,3 +1,4 @@
+import { pad } from "../plain-helpers.js";
 // The server-side include (SSI) commands a landing page may hold (built-in or custom), and how they are filled. nginx
 // fills them where it serves a page (ssi on); the CrowdSec bouncer's ban and captcha pages are filled with the same
 // rules by rootfs/usr/local/share/lua/5.1/npmpro_pages.lua, and the preview by fillPlaceholders. Allowed: echo of the
@@ -63,8 +64,6 @@ export const ssiProblems = (html) => {
 	}
 	return [...new Set(problems)];
 };
-
-const pad = (number) => String(number).padStart(2, "0");
 
 // strftime for the specifiers ssiProblems allows, in UTC (the preview shows date_local in UTC too)
 const formatTime = (format, date) =>

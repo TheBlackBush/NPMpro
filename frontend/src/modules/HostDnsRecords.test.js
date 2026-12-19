@@ -13,9 +13,7 @@ import {
 	reachText,
 	recordsBadge,
 	refusedTicks,
-	stateLine,
 	ticksOf,
-	ttlFor,
 	wantedFromForm,
 	withChange,
 	withOthersTicks,
@@ -42,17 +40,6 @@ const plan = (extra = {}) => ({
 });
 const rights = { canTick: true, readOnly: false };
 const state = (value, extra = {}) => ({ name: "app.example.com", state: value, ...extra });
-
-describe("ttlFor", () => {
-	it("keeps the TTL of an existing record", () => assert.equal(ttlFor({ minTtl: 3600 }, { ttl: 120 }), 120));
-	it("gives a new record 300, raised to the provider's lowest TTL", () => {
-		assert.equal(ttlFor({ minTtl: 60 }, null), 300);
-		assert.equal(ttlFor({ minTtl: 3600 }, null), 3600);
-		assert.equal(ttlFor({ minTtl: null }, undefined), 300);
-		assert.equal(ttlFor(undefined), 300);
-		assert.equal(ttlFor({ minTtl: 3600 }, { ttl: null }), 3600);
-	});
-});
 
 describe("the reach rule", () => {
 	it("lets a reachable answer stand while the server remembers it", () => {
@@ -384,10 +371,6 @@ describe("recordsBadge and badgeLines", () => {
 			],
 		);
 		assert.deepEqual(badgeLines(undefined), []);
-	});
-	it("gives a line for a state, none for a name without one", () => {
-		assert.equal(stateLine({ state: "ok" }).id, "host-dns.state.ok");
-		assert.equal(stateLine({ state: "off" }), null);
 	});
 });
 

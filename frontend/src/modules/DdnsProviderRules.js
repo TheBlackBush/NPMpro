@@ -103,7 +103,6 @@ export {
 	credentiallessChoices,
 	isCustom,
 	isPreset,
-	PRESET_FIELDS,
 	providerFieldsOf,
 	providerIdOf,
 	providerNoteOf,

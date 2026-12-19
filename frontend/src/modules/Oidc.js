@@ -1,3 +1,5 @@
+import { camel } from "./CaseNames.js";
+
 const OIDC_ERROR_CODES = [
 	"not_configured",
 	"provider_error",
@@ -39,8 +41,6 @@ const EDITABLE_KEYS = [
 	"autoCreate",
 	"button",
 ];
-
-const camel = (s) => s.replaceAll(/_(?<c>[a-z])/gu, (...m) => m.at(-1).c.toUpperCase());
 
 /**
  * Black or white, whichever has the higher WCAG contrast against the hex background
@@ -151,7 +151,6 @@ const parseDomains = (text) => [
 const isOidcDomain = (domain) => DOMAIN_PATTERN.test(domain);
 
 export {
-	camel,
 	clearOidcError,
 	contrastText,
 	DEFAULT_OIDC_COLOR,

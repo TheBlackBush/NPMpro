@@ -5,13 +5,13 @@ import path from "node:path";
 import { it } from "node:test";
 import knexFactory from "knex";
 import { exportStage } from "../lib/backup/export.js";
-import { checkPageImport } from "../lib/backup/import-checks.js";
 import { mergeTypes } from "../lib/backup/merge-db.js";
 import { planMerge, readInstanceRows } from "../lib/backup/merge-plan.js";
 import { previewReplace, replaceTypes } from "../lib/backup/restore-db.js";
 import { itemLabel, linkedOf, selectRows } from "../lib/backup/select.js";
 import { CATEGORIES, RESTORE_ORDER, TYPES } from "../lib/backup/types.js";
 import { createSchema } from "./support/backup-schema.js";
+import { checkPageImport } from "./support/page-import-check.js";
 
 process.env.TZ = "UTC";
 

@@ -354,5 +354,5 @@ const reloadLandingPagesAfterRestore = async (types = []) => {
 	await writeGlobalPages(stored);
 };
 
-export { reloadLandingPagesAfterRestore, startLandingPages, writeGlobalPages };
+export { reloadLandingPagesAfterRestore, startLandingPages };
 export default internalLandingPages;

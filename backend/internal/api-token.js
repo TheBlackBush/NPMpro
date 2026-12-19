@@ -209,8 +209,13 @@ const internalApiToken = {
 	},
 };
 
+let sweepStarted = false;
+
 /** Audits expired tokens now and every hour (unref: never keeps the process alive) */
 const startExpirySweep = () => {
+	// prepareApp runs again after a failed start; one sweep is enough
+	if (sweepStarted) return;
+	sweepStarted = true;
 	const sweep = () =>
 		internalApiToken
 			.auditExpired()
@@ -219,5 +224,10 @@ const startExpirySweep = () => {
 	setInterval(sweep, SWEEP_EVERY).unref();
 };
 
-export { nowSeconds, startExpirySweep, toPublic };
+// Tests only: forgets the sweep started earlier in the same test process
+const testResetExpirySweep = () => {
+	sweepStarted = false;
+};
+
+export { nowSeconds, startExpirySweep, testResetExpirySweep, toPublic };
 export default internalApiToken;

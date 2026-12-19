@@ -568,7 +568,6 @@ export {
 	minTtlOf,
 	missingDetailsOf,
 	normalizeRecordName,
-	providerOf,
 	providerSwitchReset,
 	recordStateOf,
 	suggestedZone,

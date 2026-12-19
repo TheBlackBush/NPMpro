@@ -1,4 +1,5 @@
 import { canonicalIpList } from "../ip-entry.js";
+import { pad, parseJson } from "../plain-helpers.js";
 
 // Rows independent of the database engine: JSON columns as values, dates as ISO strings with an offset (written by
 // exportRows(), turned back by coerceRow()). The app stores local time (SQLite datetime('now','localtime'), MySQL NOW()
@@ -36,15 +37,6 @@ const DATE_TYPE = /date|time/iu;
 const BOOL_TYPE = /bool/iu;
 const SQLITE_CLIENTS = new Set(["sqlite3", "better-sqlite3"]);
 
-const parseJson = (value) => {
-	if (typeof value !== "string") return value;
-	try {
-		return JSON.parse(value);
-	} catch {
-		return value;
-	}
-};
-
 /**
  * All rows of a table, read with raw knex (the models hide columns).
  *
@@ -76,8 +68,6 @@ const exportRows = async (knex, table, where) => {
 		return out;
 	});
 };
-
-const pad = (value) => String(value).padStart(2, "0");
 
 const localToIso = (value) => {
 	const match = NAIVE_DATE.exec(value);

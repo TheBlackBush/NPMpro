@@ -8,7 +8,7 @@ import { caOptions, caOptionTexts, defaultCa, showCaSelect } from "src/modules/A
 import { FormField } from "./FormField";
 
 /** The option of one CA for the select (caOptionTexts with the UI language) */
-export const caSelectOption = (option) => caOptionTexts(option, (id, values) => intl.formatMessage({ id }, values));
+const caSelectOption = (option) => caOptionTexts(option, (id, values) => intl.formatMessage({ id }, values));
 
 /**
  * The CA of a certificate request: a select of the instance CA and the CAs an administrator set up, the instance CA

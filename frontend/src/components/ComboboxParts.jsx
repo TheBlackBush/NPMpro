@@ -13,7 +13,7 @@ export const defaultValue = (option) => option?.value;
 export const defaultNormalize = (entry) => String(entry).trim().toLowerCase();
 
 // a text prop that may depend on the query: a string, or (query) => string
-export const textFor = (text, query) => (typeof text === "function" ? text(query) : text);
+const textFor = (text, query) => (typeof text === "function" ? text(query) : text);
 
 // The window around a combobox (a Radix Dialog or Sheet) locks scrolling outside itself, and the list is portalled out
 // of it: wheel and touch scrolling of the list must not reach the window's document listener, or it is cancelled

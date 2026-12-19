@@ -61,4 +61,4 @@ const createLiveScrub = (env) => {
 	return hide;
 };
 
-export { createLiveScrub, createValueScrub, HIDDEN, MIN_LENGTH, secretEnvValues, setInstanceKeySource };
+export { createLiveScrub, createValueScrub, HIDDEN, secretEnvValues, setInstanceKeySource };

@@ -6,6 +6,7 @@ import { createNotifyService } from "../lib/notify/service.js";
 import { MOVED_WATERMARK_KEY } from "../lib/notify/state-store.js";
 import { createWebhookChannel, createWebhookStore } from "../lib/notify/webhook-channel.js";
 import { createGuardedAgent } from "../lib/outbound-guard.js";
+import { safeText } from "../lib/plain-helpers.js";
 import { defaultSecretBox } from "../lib/secret-box.js";
 import { global as logger } from "../logger.js";
 import { renderMail } from "../mail/render.js";
@@ -88,8 +89,6 @@ const HOST_TYPES = {
 	stream: "stream",
 };
 const HOST_ACTIONS = new Set(["created", "updated", "deleted", "enabled", "disabled"]);
-
-const safeText = (error) => String(error?.message ?? error).slice(0, 200);
 
 // the event of an audit row, or nothing for a row that has none
 const eventOf = (entry) => {

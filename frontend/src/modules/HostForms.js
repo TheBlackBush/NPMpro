@@ -509,7 +509,7 @@ export const STREAM_TABS = Object.freeze([
 ]);
 
 // the backend's cap (lib/stream-rules.js): a range opens one socket per port
-export const STREAM_PORT_RANGE_MAX = 1000;
+const STREAM_PORT_RANGE_MAX = 1000;
 
 /**
  * Stream: the incoming port (a port or a range of at most 1000 ports; a saved range, savedIncomingPort, keeps

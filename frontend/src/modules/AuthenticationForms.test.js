@@ -10,8 +10,8 @@ import {
 	passwordResetPayload,
 	passwordResetState,
 } from "./AuthenticationForms.js";
+import { camel } from "./CaseNames.js";
 import { fieldPaths } from "./HookForm.js";
-import { camel } from "./Oidc.js";
 import { createValidations } from "./ValidationRules.js";
 
 const rules = createValidations(createIntl({ locale: "en", messages: en }));

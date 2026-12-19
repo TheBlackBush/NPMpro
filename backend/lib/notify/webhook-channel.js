@@ -513,12 +513,10 @@ const createWebhookChannel = ({
 };
 
 export {
-	CALL_BUDGET_MS,
 	createWebhookChannel,
 	createWebhookStore,
 	FAILING_AFTER_MS,
 	MAX_BODY_BYTES,
-	MAX_RESPONSE_BYTES,
 	RETRY_DELAYS,
 	retryAfterOf,
 	TIMEOUT_MS,

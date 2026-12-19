@@ -258,7 +258,6 @@ const writeFileAtomic = async (file, content, { fs = nodeFs, mode = 0o644 } = {}
 };
 
 export {
-	ACCOUNTS_DIR,
 	accountConfigText,
 	accountDirsOf,
 	accountExists,

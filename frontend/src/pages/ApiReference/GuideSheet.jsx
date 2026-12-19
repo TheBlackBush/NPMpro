@@ -21,7 +21,7 @@ export const PROSE = cn(
 );
 
 /** Markdown text (the guide, a group intro, a description) in the help window's prose style */
-export function Prose({ text, className }) {
+function Prose({ text, className }) {
 	return (
 		<ErrorBoundary>
 			<Suspense fallback={null}>

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import knexFactory from "knex";
-import { checkPageImport } from "../lib/backup/import-checks.js";
 import { mergeTypes } from "../lib/backup/merge-db.js";
 import { planMerge, readInstanceRows } from "../lib/backup/merge-plan.js";
 import { planReferences } from "../lib/backup/references.js";
@@ -9,6 +8,7 @@ import { previewReplace, replaceTypes } from "../lib/backup/restore-db.js";
 import { selectRows } from "../lib/backup/select.js";
 import { TYPES } from "../lib/backup/types.js";
 import { createSchema } from "./support/backup-schema.js";
+import { checkPageImport } from "./support/page-import-check.js";
 
 process.env.TZ = "UTC";
 

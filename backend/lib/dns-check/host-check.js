@@ -131,4 +131,4 @@ const checkName = async (options) => {
 	}
 };
 
-export { canonical, checkName, hasAddress, unknownAnswer };
+export { canonical, checkName, unknownAnswer };
