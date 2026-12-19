@@ -44,9 +44,11 @@ Every published image (`ghcr.io/theblackbush/npmpro` and `blackbush/npmpro`, eve
 
 ```sh
 cosign verify ghcr.io/theblackbush/npmpro:latest \
-  --certificate-identity-regexp '^https://github.com/TheBlackBush/NPMpro/' \
+  --certificate-identity-regexp '^https://github.com/TheBlackBush/NPMpro/\.github/workflows/build\.yml@refs/(heads/develop|tags/v.+)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
+
+The check accepts only images built by the project's build workflow from `develop` or a release tag.
 
 Every image also carries a list of its packages (an SBOM, in SPDX format) and its build provenance. Show the list:
 

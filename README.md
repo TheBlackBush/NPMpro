@@ -78,7 +78,7 @@ The documentation is in the [wiki](https://github.com/TheBlackBush/NPMpro/wiki).
 All are welcome to create pull requests for this project, but this does not mean that they will be merged, so better ask if your PR would be merged before creating one (via an issue), typos and translations are excluded from this.
 
 ## Getting Help
-[Support, questions and bug reports](https://github.com/TheBlackBush/NPMpro/issues): please open an issue only for questions, feature requests and reproducible bugs.
+Ask questions in [Discussions](https://github.com/TheBlackBush/NPMpro/discussions). Open an [issue](https://github.com/TheBlackBush/NPMpro/issues) only for feature requests and reproducible bugs. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in an issue.
 
 ## License and credits
 

@@ -30,6 +30,7 @@ jobs:
   build-x86_64:
     name: Build amd64
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -53,6 +54,7 @@ jobs:
   build-aarch64:
     name: Build arm64
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -78,12 +80,18 @@ jobs:
     if: ${{ inputs.push }}
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       packages: write
       id-token: write
     needs: [build-x86_64, build-aarch64]
+    timeout-minutes: 40
     env:
       HAS_DOCKERHUB: ${{ secrets.DOCKER_USERNAME != '' && secrets.DOCKER_TOKEN != '' }}
     steps:
+      - name: Check Out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set Up Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Log In to GHCR
@@ -134,20 +142,11 @@ jobs:
           fi
           for image in "$@"; do
             cosign sign --yes "$image"
-            # Docker Hub can take minutes to list a new signature (11 s to over 60 s seen), so the check waits up to
-            # about 6 minutes and prints cosign's last error line
-            attempt=0
-            for wait in 0 10 20 30 45 60 90 105; do
-              attempt=$((attempt + 1))
-              sleep "$wait"
-              if out="$(cosign verify "$image" \
-                --certificate-identity-regexp '^https://github.com/TheBlackBush/NPMpro/' \
-                --certificate-oidc-issuer https://token.actions.githubusercontent.com 2>&1 > /dev/null)"; then
-                echo "signed and verified: $image"
-                continue 2
-              fi
-              echo "attempt $attempt of 8: ${out##*$'\n'}"
-            done
-            echo "::error::the signature of $image could not be verified: ${out##*$'\n'}"
-            exit 1
           done
+          printf '%s\n' "$GHCR_IMAGE@$digest" > "$RUNNER_TEMP/ghcr-image"
+          printf '%s\n' "$DOCKER_IMAGE@$digest" > "$RUNNER_TEMP/docker-image"
+      - name: Verify GHCR Signature
+        run: bash .github/scripts/verify-signature.sh "$(cat "$RUNNER_TEMP/ghcr-image")" strict
+      - name: Verify Docker Hub Signature
+        if: ${{ env.HAS_DOCKERHUB == 'true' }}
+        run: bash .github/scripts/verify-signature.sh "$(cat "$RUNNER_TEMP/docker-image")" warn 900

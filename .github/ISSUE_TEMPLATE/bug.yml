@@ -1,0 +1,72 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Questions belong in [Discussions](https://github.com/TheBlackBush/NPMpro/discussions), vulnerabilities in the [private report form](https://github.com/TheBlackBush/NPMpro/security/advisories/new).
+  - type: input
+    id: version
+    attributes:
+      label: NPMpro version and image tag
+      description: The version is shown in the footer of every page. Add the image tag you run (for example latest or 1.0.0).
+      placeholder: "1.0.0, blackbush/npmpro:latest"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install method
+      options:
+        - docker compose
+        - Unraid
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options:
+        - SQLite
+        - MySQL/MariaDB
+        - PostgreSQL
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant container logs or browser console output.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the existing issues.
+          required: true
+        - label: I removed secrets (passwords, tokens, keys) from the logs.
+          required: true
