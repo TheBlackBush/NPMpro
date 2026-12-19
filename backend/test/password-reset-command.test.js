@@ -14,6 +14,11 @@ const RE_MFA = /MFA for user locked@example\.com has been disabled \(SQLite\)\./
 const RE_NO_USER = /No user found with email nobody@example\.com/u;
 const RE_MISSING = /Cannot connect to the sqlite database .*database\.sqlite: the file does not exist/u;
 const RE_FAILED = /^Password reset failed: /u;
+const RE_PROMPT = /New password/u;
+// the stored hash (argon2 parameters, nonce and tag)
+const RE_HASH = /nonce|"tag"|argon2/u;
+const RE_SQL = /update|secret/iu;
+const RE_TRIGGER_FAILED = /^Password reset failed: SQLITE_CONSTRAINT_TRIGGER: blocked by a test trigger$/u;
 const NEW_PASSWORD = "brand-new-password-9";
 const MOVED = "database-20261201-000000.sqlite";
 
@@ -82,8 +87,28 @@ describe("password-reset.js", () => {
 		const out = runReset({ root, input: `${NEW_PASSWORD}\n` });
 		assert.equal(out.status, 1);
 		assert.match(out.stderr, RE_MISSING);
+		// refused before the password is asked for
+		assert.doesNotMatch(out.stdout, RE_PROMPT);
 		await assert.rejects(access(path.join(root, "data", "npmpro", "database.sqlite")));
 		await rm(root, { recursive: true, force: true });
+	});
+
+	it("prints the driver code and message, never the SQL or its values", async () => {
+		const knex = ctx.dbs[MOVED];
+		await knex.raw(
+			"CREATE TRIGGER block_reset BEFORE UPDATE ON auth BEGIN SELECT RAISE(ABORT, 'blocked by a test trigger'); END",
+		);
+		try {
+			const out = runReset({ root: ctx.root, input: `${NEW_PASSWORD}\n` });
+			assert.equal(out.status, 1);
+			const lines = out.stderr.split("\n").filter(Boolean);
+			assert.equal(lines.length, 1, out.stderr);
+			assert.match(lines[0], RE_TRIGGER_FAILED);
+			assert.doesNotMatch(lines[0], RE_HASH);
+			assert.doesNotMatch(lines[0], RE_SQL);
+		} finally {
+			await knex.raw("DROP TRIGGER block_reset");
+		}
 	});
 
 	it("prints one line and exits 1 when the database cannot be reached", () => {

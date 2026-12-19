@@ -12,6 +12,14 @@ import { configGet } from "./lib/config.js";
 
 const ENGINE_NAMES = { sqlite: "SQLite", mysql: "MySQL or MariaDB", postgres: "PostgreSQL" };
 
+// knex puts the query with its bound values (the new hash) before the driver's text: "<sql> - <driver text>"
+const driverError = (error) => {
+	const message = String(error?.message ?? error);
+	const at = message.lastIndexOf(" - ");
+	const text = (at === -1 ? message : message.slice(at + 3)).split("\n")[0].slice(0, 200);
+	return error?.code ? `${error.code}: ${text}` : text;
+};
+
 function usage() {
 	console.log(`usage: ${process.argv[1]} USER_EMAIL [--disable-mfa]
 
@@ -44,6 +52,14 @@ if (!EMAIL || rest.length > 0) {
 	usage();
 }
 
+// the database the backend opens: DB_* variables, then database.json, then the default SQLite file
+const { connection } = configGet("database");
+// checked before the prompt; knex would create an empty SQLite file and end in "no such table"
+if (connection.engine === "sqlite" && !existsSync(connection.file)) {
+	console.error(`ERROR: Cannot connect to the sqlite database ${connection.file}: the file does not exist.`);
+	process.exit(1);
+}
+
 process.stdout.write("New password: ");
 const rl = createInterface({
 	input: process.stdin,
@@ -65,13 +81,6 @@ if (PASSWORD && (PASSWORD.length < 8 || PASSWORD.length > 255)) {
 	process.exit(1);
 }
 
-// the database the backend opens: DB_* variables, then database.json, then the default SQLite file
-const { connection } = configGet("database");
-// knex would create an empty SQLite file and end in "no such table"
-if (connection.engine === "sqlite" && !existsSync(connection.file)) {
-	console.error(`ERROR: Cannot connect to the sqlite database ${connection.file}: the file does not exist.`);
-	process.exit(1);
-}
 const knex = db();
 const engine = ENGINE_NAMES[connection.engine] ?? "the database";
 const now = knex.raw(connection.engine === "sqlite" ? "datetime('now','localtime')" : "NOW()");
@@ -117,7 +126,7 @@ try {
 		process.exitCode = 1;
 	}
 } catch (error) {
-	console.error(`Password reset failed: ${String(error.message).split("\n")[0]}`);
+	console.error(`Password reset failed: ${driverError(error)}`);
 	process.exitCode = 1;
 } finally {
 	await knex.destroy();
