@@ -87,12 +87,12 @@ services:
 #      - "NGINX_LOAD_NTLM_MODULE=true" # loads the ntlm module, needs your own configuration, default false. Also a setting (Settings > nginx), setting it here locks the field
 #      - "NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE=true" # loads the virtual host traffic status module, needs your own configuration, default false. Also a setting (Settings > nginx), setting it here locks the field
 #      - "PHP83=true" # starts the built-in php-fpm 8.3, default false, supported but not recommended: prefer a separate php-fpm container
-#      - "PHP83_APKS=php83-curl php83-openssl" # php 8.3 extensions to install (https://pkgs.alpinelinux.org/packages?branch=v3.24&repo=community&arch=x86_64&name=php83-*), also turns on PHP83, default none
+#      - "PHP83_APKS=php83-curl php83-openssl" # php 8.3 extensions to install (https://pkgs.alpinelinux.org/packages?branch=v3.25&repo=community&arch=x86_64&name=php83-*), also turns on PHP83, default none
 #      - "PHP84=true" # starts the built-in php-fpm 8.4, default false, supported but not recommended: prefer a separate php-fpm container
-#      - "PHP84_APKS=php84-curl php84-openssl" # php 8.4 extensions to install (https://pkgs.alpinelinux.org/packages?branch=v3.24&repo=community&arch=x86_64&name=php84-*), also turns on PHP84, default none
+#      - "PHP84_APKS=php84-curl php84-openssl" # php 8.4 extensions to install (https://pkgs.alpinelinux.org/packages?branch=v3.25&repo=community&arch=x86_64&name=php84-*), also turns on PHP84, default none
 #      - "PHP85=true" # starts the built-in php-fpm 8.5, default false, supported but not recommended: prefer a separate php-fpm container
-#      - "PHP85_APKS=php85-curl php85-openssl" # php 8.5 extensions to install (https://pkgs.alpinelinux.org/packages?branch=v3.24&repo=community&arch=x86_64&name=php85-*), also turns on PHP85, default none
-#      - "PHP_APKS=php-pecl-apcu php-pecl-redis" # extra php- packages (names must start with php-, https://pkgs.alpinelinux.org/packages?branch=v3.24&repo=community&arch=x86_64&name=php-*), needs PHP83, PHP84 or PHP85, not recommended: use PHP83_APKS, PHP84_APKS or PHP85_APKS, default none
+#      - "PHP85_APKS=php85-curl php85-openssl" # php 8.5 extensions to install (https://pkgs.alpinelinux.org/packages?branch=v3.25&repo=community&arch=x86_64&name=php85-*), also turns on PHP85, default none
+#      - "PHP_APKS=php-pecl-apcu php-pecl-redis" # extra php- packages (names must start with php-, https://pkgs.alpinelinux.org/packages?branch=v3.25&repo=community&arch=x86_64&name=php-*), needs PHP83, PHP84 or PHP85, not recommended: use PHP83_APKS, PHP84_APKS or PHP85_APKS, default none
 
       # Database and first start
       # MariaDB/MySQL and PostgreSQL may work but are unsupported, have no advantage over SQLite and are not recommended; Settings > Database moves between SQLite, MariaDB/MySQL and PostgreSQL (env vars lock that section). Without these variables NPMpro uses SQLite in /data/npmpro/database.sqlite

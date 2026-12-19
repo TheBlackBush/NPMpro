@@ -4,6 +4,7 @@
 # LIVE_LOG_HISTORY, PUBLIC_URL, MAIL_LANGUAGE, PASSWORD_RESET, MAIL_INVITATIONS, MAIL_ACCOUNT_NOTICES and ALERT_ADDRESSES the backend reads and COOKIE_SECRET. The loop over NAME_FILE lines skips NPMPRO_SECRET_KEY_FILE (a path setting, not a secret file form). Refused: the names envs.sh stops on with "not supported" or "replaced by".
 # Every NPMPRO_SECRET_ENVS name the service lists also needs its commented NAME_FILE=/run/secrets/ line, and a
 # NAME_FILE line must belong to one of them.
+# The pkgs.alpinelinux.org links in compose.yaml must name the Alpine branch of the image (the last FROM alpine: of the Dockerfile).
 # POSIX sh, sed, awk and grep -E -q only.
 set -u
 
@@ -104,6 +105,20 @@ for name in $(printf '%s\n' "$service" | sed -n 's/.*"\([A-Z0-9_]*\)_FILE=.*/\1/
             failed=1
             ;;
     esac
+done
+
+# the Alpine branch (v3.NN) of the final stage against the branch= of every package link
+alpine="$(sed -n 's/^FROM .*alpine:\([0-9][0-9]*\.[0-9][0-9]*\)[.@].*/v\1/p' Dockerfile | tail -n 1)"
+if [ -z "$alpine" ]; then
+    echo "Could not read the Alpine version from the Dockerfile"
+    exit 1
+fi
+branches="$(sed -n 's/.*pkgs\.alpinelinux\.org[^ ]*[?&]branch=\(v[0-9][0-9.]*\).*/\1/p' "$COMPOSE" | sort -u)"
+for branch in $branches; do
+    if [ "$branch" != "$alpine" ]; then
+        echo "$COMPOSE links the Alpine package list of branch $branch, but the Dockerfile image is Alpine $alpine"
+        failed=1
+    fi
 done
 
 if [ "$failed" -ne 0 ]; then
