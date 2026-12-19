@@ -9,6 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from "src/components/ui/toggle-group";
 import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
 import { closedMessageId, fixedHostOptions, STATUS_CLASSES, sourceUses } from "src/modules/LiveLog";
+import { TOGGLE_ON } from "src/modules/ToggleOn";
 import { extraText } from "./TrafficToolbar";
 
 const SOURCE_IDS = ["access", "error", "stream", "tls", "backend"];
@@ -138,7 +139,7 @@ function LiveLogToolbar({
 							aria-label={intl.formatMessage({ id: "monitoring.live.status" })}
 						>
 							{STATUS_CLASSES.map((name) => (
-								<ToggleGroupItem key={name} value={name}>
+								<ToggleGroupItem key={name} value={name} className={TOGGLE_ON}>
 									{name === "other" ? <T id="monitoring.live.status.other" /> : name}
 								</ToggleGroupItem>
 							))}
