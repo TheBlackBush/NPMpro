@@ -123,9 +123,22 @@ else
     limited_dir="$(mktemp -d)"
     cp "$SCRIPT" "$limited_dir/migrate-data-folder.sh"
     chmod 755 "$limited_dir" "$limited_dir/migrate-data-folder.sh"
+    # the image runs GNU chown; the uutils chown (Ubuntu 26.04, the CI runner) exits 0 without taking over a closed
+    # folder, so the script gets GNU chown when the host has it, else the closed case is skipped
+    mkdir -m 755 "$limited_dir/bin"
+    modes="755 700"
+    if chown --version 2> /dev/null | grep -q uutils; then
+        if [ -x /usr/bin/gnuchown ]; then
+            ln -s /usr/bin/gnuchown "$limited_dir/bin/chown"
+        else
+            modes="755"
+            echo "skip: foreign owner (700) (the uutils chown cannot take over a closed folder, and GNU chown is missing)"
+        fi
+    fi
     run_limited() {
         # shellcheck disable=SC2086 # $asroot is a command prefix; sudo drops the environment, so env sets the folder
-        $asroot env "MIGRATE_DATA_DIR=$1" setpriv --bounding-set "$caps" sh "$limited_dir/migrate-data-folder.sh" > "$1.log" 2>&1
+        $asroot env "MIGRATE_DATA_DIR=$1" "PATH=$limited_dir/bin:$PATH" setpriv --bounding-set "$caps" \
+            sh "$limited_dir/migrate-data-folder.sh" > "$1.log" 2>&1
         echo $?
     }
     # a failed case prints what the script said, the cause is otherwise invisible in CI
@@ -140,7 +153,7 @@ else
     want="$($asroot id -u)"
     # the layout of a folder taken over from another proxy manager: the data folder and everything in it belongs to
     # another user; a closed one (700) hides the old folder from root without DAC_OVERRIDE until it is taken over
-    for mode in 755 700; do
+    for mode in $modes; do
         d="$(new_data)"; make_old "$d"; chmod -R go+rX "$d"; chmod "$mode" "$d"
         $asroot chown -R "$owner:$owner" "$d"
         before="$failures"
