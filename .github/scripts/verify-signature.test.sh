@@ -39,7 +39,7 @@ run 0 strict 60
 expect 0 "first try"
 has "signed and verified: ghcr.io/x/y@sha256:abc" "first try"
 [ "$(cat "$dir/count")" = 1 ] || { echo "FAIL: first try used more than one call"; failed=1; }
-grep -q -- '--certificate-identity-regexp ^https://github.com/TheBlackBush/NPMpro/ ' "$dir/args" || { echo "FAIL: identity not passed"; failed=1; }
+grep -qF -- '--certificate-identity-regexp ^https://github.com/TheBlackBush/NPMpro/\.github/workflows/build\.yml@refs/(heads/develop|tags/v.+)$ ' "$dir/args" || { echo "FAIL: identity not passed"; failed=1; }
 grep -q -- '--certificate-oidc-issuer https://token.actions.githubusercontent.com' "$dir/args" || { echo "FAIL: issuer not passed"; failed=1; }
 
 run 3 strict 600

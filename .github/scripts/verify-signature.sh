@@ -30,7 +30,7 @@ while :; do
 	attempt=$((attempt + 1))
 	sleep "${VERIFY_SIGNATURE_SLEEP:-$delay}"
 	if out="$(cosign verify "$image" \
-		--certificate-identity-regexp '^https://github.com/TheBlackBush/NPMpro/' \
+		--certificate-identity-regexp '^https://github.com/TheBlackBush/NPMpro/\.github/workflows/build\.yml@refs/(heads/develop|tags/v.+)$' \
 		--certificate-oidc-issuer https://token.actions.githubusercontent.com 2>&1 > /dev/null)"; then
 		echo "signed and verified: $image (attempt $attempt)"
 		exit 0
