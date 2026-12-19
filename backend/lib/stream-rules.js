@@ -1,6 +1,6 @@
 import errs from "./error.js";
 
-const PORT_PATTERN = /^(\d{1,5})(?:-(\d{1,5}))?$/u;
+const PORT_PATTERN = /^(?<start>\d{1,5})(?:-(?<end>\d{1,5}))?$/u;
 
 /**
  * Reads an incoming port: a single port or a range `start-end`, each part from 1 to 65535, start not above end.
@@ -81,12 +81,14 @@ const reservedPortClash = (stream, env) => {
 	);
 };
 
+const PORT_DIGITS = /^\d{1,5}$/u;
+
 /**
  * @param {*} value  the forwarding port of a stream: empty (the incoming port is used), `$server_port` or 1 to 65535
  */
 const assertForwardingPort = (value) => {
 	if (value === "" || value === "$server_port") return;
-	const port = /^\d{1,5}$/u.test(String(value)) ? Number(value) : 0;
+	const port = PORT_DIGITS.test(String(value)) ? Number(value) : 0;
 	if (port < 1 || port > 65535) {
 		throw new errs.ValidationError(
 			"The forwarding port must be a port from 1 to 65535, $server_port or empty (the incoming port is used)",

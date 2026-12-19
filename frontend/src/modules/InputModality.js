@@ -11,15 +11,13 @@ export function modalityAfter(current, eventType) {
 	return current;
 }
 
+const remember = (event) => {
+	last = modalityAfter(last, event.type);
+};
+
 if (typeof document !== "undefined") {
 	for (const type of ["keydown", "pointerdown"]) {
-		document.addEventListener(
-			type,
-			(event) => {
-				last = modalityAfter(last, event.type);
-			},
-			{ capture: true, passive: true },
-		);
+		document.addEventListener(type, remember, { capture: true, passive: true });
 	}
 }
 
