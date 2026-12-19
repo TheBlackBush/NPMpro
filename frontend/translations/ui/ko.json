@@ -3092,7 +3092,7 @@
 	"user.logout": "로그아웃",
 	"user.logout-everywhere": "모든 기기에서 로그아웃",
 	"user.new-password": "새 비밀번호",
-	"user.no-password-note": "비밀번호를 설정하기 전에는 이 사용자가 로그인할 수 없습니다. 저장한 후 행 메뉴를 열어 비밀번호 설정을 선택하세요.",
+	"user.no-password-note": "비밀번호를 설정하기 전에는 이 사용자가 로그인할 수 없습니다. 저장한 후 사용자 행 메뉴에서 “비밀번호 설정”을 선택하세요.",
 	"user.reset-mfa": "다단계 인증 초기화",
 	"user.reset-mfa.content": "복구 코드 없이 이 사용자의 다단계 인증을 비활성화합니다. 사용자는 나중에 다시 설정할 수 있습니다. 계속하시겠습니까?",
 	"user.revoke-sessions": "세션 취소",

@@ -3092,7 +3092,7 @@
 	"user.logout": "退出登录",
 	"user.logout-everywhere": "在所有设备上退出登录",
 	"user.new-password": "新密码",
-	"user.no-password-note": "在您设置密码之前，该用户无法登录：保存后，打开该行的菜单，选择“设置密码”。",
+	"user.no-password-note": "在您设置密码之前，该用户无法登录：保存后，在该用户所在行的菜单中选择“设置密码”。",
 	"user.reset-mfa": "重置 MFA",
 	"user.reset-mfa.content": "这将在无需该用户恢复码的情况下为其禁用 MFA，之后该用户可以重新设置。是否继续？",
 	"user.revoke-sessions": "撤销会话",

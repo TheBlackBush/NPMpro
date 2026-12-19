@@ -3092,7 +3092,7 @@
 	"user.logout": "Disconnetti",
 	"user.logout-everywhere": "Esci ovunque",
 	"user.new-password": "Nuova Password",
-	"user.no-password-note": "Questo utente non può accedere finché non imposti una password: dopo il salvataggio apri il menu della riga, Imposta Password.",
+	"user.no-password-note": "Questo utente non può accedere finché non imposti una password: dopo il salvataggio scegli «Imposta Password» nel menu della riga dell'utente.",
 	"user.reset-mfa": "Reimposta MFA",
 	"user.reset-mfa.content": "Questo disattiva la MFA per questo utente senza il suo codice di recupero. Potrà configurarla di nuovo in seguito. Continuare?",
 	"user.revoke-sessions": "Revoca sessioni",
