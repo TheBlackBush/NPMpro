@@ -213,6 +213,8 @@ below as its release notes.
 
 ### Security
 
+- **Project:** a security policy (`SECURITY.md`): vulnerabilities are reported privately through GitHub; issue forms for bugs and features, questions go to Discussions.
+- **Images:** the documented signature check and the release check accept only images signed by the project's build workflow from `develop` or a release tag; a release fails when its GHCR image has no valid signature.
 - **API tokens:** the four POST routes that delete (DNS credential merge, DNS credential challenges delete, Dynamic DNS record remove-at-provider and leave) need Allow delete, and testing or moving the database needs a signed-in session.
 - **Setup:** the first administrator can be created from the setup page only from a local or private address; on a server reached over the internet use `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` or an SSH tunnel. A refused setup is logged with its address, and an address refused five times waits five minutes.
 - **Users:** a user who manages certificates can make NPMpro call https addresses on the local network through a self-hosted DNS provider endpoint; the permission help says so.
