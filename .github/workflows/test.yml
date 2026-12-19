@@ -14,6 +14,7 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:19-alpine@sha256:13bce259ad07db8cc889c7b393bcaef807dd1a3d0d858dfcbbd22d42ac12f357
@@ -126,6 +127,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-slim
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
@@ -172,6 +174,7 @@ jobs:
 
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check Out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

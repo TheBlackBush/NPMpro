@@ -29,6 +29,7 @@ jobs:
     name: Version
     if: ${{ github.repository_owner == 'TheBlackBush' }}
     runs-on: ubuntu-slim
+    timeout-minutes: 15
     permissions:
       contents: read
     outputs:
@@ -112,6 +113,7 @@ jobs:
     if: ${{ github.event_name == 'push' }}
     needs: [version, publish]
     runs-on: ubuntu-slim
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
