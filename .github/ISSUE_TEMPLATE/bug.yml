@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: NPMpro version and image tag
-      description: The version is shown in Settings and in the footer. Add the image tag you run (for example latest or 1.0.0).
+      description: The version is shown in the footer of every page. Add the image tag you run (for example latest or 1.0.0).
       placeholder: "1.0.0, blackbush/npmpro:latest"
     validations:
       required: true

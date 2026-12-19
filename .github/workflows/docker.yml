@@ -258,7 +258,7 @@ jobs:
 
   publish:
     name: Publish
-    if: ${{ github.event_name != 'pull_request' && github.repository_owner == 'TheBlackBush' }}
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' && github.repository_owner == 'TheBlackBush' }}
     permissions:
       contents: read
       packages: write
