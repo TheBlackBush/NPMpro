@@ -6,7 +6,7 @@ import { rooted } from "../paths.js";
 // not do, and a file it cannot parse stops nginx. The same rule as launch.sh (openssl x509 and openssl pkey with
 // -inform PEM): the certificate must be a PEM certificate, the key an unencrypted PEM private key.
 
-export const TLS_FILE_KEYS = ["tls_client_cert", "tls_client_key"];
+const TLS_FILE_KEYS = ["tls_client_cert", "tls_client_key"];
 const CERT_PEM = /-----BEGIN (?:TRUSTED )?CERTIFICATE-----/u;
 
 /**

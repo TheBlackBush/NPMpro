@@ -76,7 +76,6 @@ export {
 	countryFileOf,
 	DBIP_EDITIONS,
 	effectiveProvider,
-	MAXMIND_EDITIONS,
 	normalizeProvider,
 	PROVIDER_IDS,
 	PROVIDERS,

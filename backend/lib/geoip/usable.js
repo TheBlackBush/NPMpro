@@ -69,4 +69,4 @@ const countryDatabase = async ({ dir = rooted("/data/goaccess/geoip"), provider,
 	return { usable, file };
 };
 
-export { CUSTOM_HTTP_FILES, countryDatabase, hasCustomDirective };
+export { countryDatabase, hasCustomDirective };

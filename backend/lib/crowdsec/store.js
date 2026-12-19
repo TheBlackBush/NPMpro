@@ -63,4 +63,4 @@ const getCrowdsecConfig = async () => {
 	return { ...effectiveCrowdsec(stored), stored };
 };
 
-export { CROWDSEC_ID, effectiveCrowdsec, getCrowdsecConfig, hasStoredCrowdsec, readStoredCrowdsec, saveStoredCrowdsec };
+export { effectiveCrowdsec, getCrowdsecConfig, hasStoredCrowdsec, readStoredCrowdsec, saveStoredCrowdsec };

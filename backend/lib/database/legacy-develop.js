@@ -356,7 +356,6 @@ export {
 	BACKUP_REASON,
 	CONVERSION_STEPS,
 	convertDevelopDatabase,
-	DATE_COLUMNS,
 	DEVELOP_KNOWN,
 	DEVELOP_ONLY,
 	finishConversion,

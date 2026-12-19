@@ -31,4 +31,4 @@ const resolverAddressList = (list) => {
 	return duplicate === undefined ? null : `"${duplicate}" is listed twice`;
 };
 
-export { isResolverAddress, MAX_ADDRESSES, resolverAddressList };
+export { isResolverAddress, resolverAddressList };

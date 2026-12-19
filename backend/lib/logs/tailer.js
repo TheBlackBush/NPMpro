@@ -216,4 +216,4 @@ export const createTailerPool = ({
 	};
 };
 
-export { LINGER_MS, MAX_CHUNK, POLL_MS };
+export { POLL_MS };

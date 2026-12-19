@@ -182,7 +182,6 @@ const requestOptionsFor = (server, instance, values) =>
 export {
 	ACME_PRESETS,
 	acmeEnvSet,
-	CAA_FALLBACK,
 	caaFallbackOf,
 	GOOGLE_SERVER,
 	isDirectoryUrl,

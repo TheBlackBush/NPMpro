@@ -36,4 +36,4 @@ class StreamServer extends UpstreamServer {
 	static tableName = "npmpro_stream_server";
 }
 
-export { LocationServer, ProxyHostServer, StreamServer, UpstreamServer };
+export { LocationServer, ProxyHostServer, StreamServer };

@@ -291,8 +291,6 @@ export {
 	ensureGeoipConf,
 	ensureGeoipLists,
 	ensureGeoipListsFor,
-	GEOIP_CONF,
-	GEOIP_LISTS_CONF,
 	geoipConfFailsOpen,
 	geoipRefusal,
 	geoipStatus,

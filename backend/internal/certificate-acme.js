@@ -478,13 +478,5 @@ const certificateAcme = {
 	},
 };
 
-export {
-	keyFileOf,
-	removeLineage,
-	renewalParamsOf,
-	renewSwitchedPlugins,
-	revokeBestEffort,
-	runCertonly,
-	withAcmeTarget,
-};
+export { keyFileOf, removeLineage, renewalParamsOf, renewSwitchedPlugins, revokeBestEffort, runCertonly };
 export default certificateAcme;
