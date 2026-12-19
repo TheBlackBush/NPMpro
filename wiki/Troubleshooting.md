@@ -44,9 +44,9 @@ When a startup check fails, the container prints the reason (`docker logs npmpro
 
 ### Permission and capability messages
 
-- **"The nginx workers run as root: add the SETUID and CHOWN capabilities ..."**: the container lacks `SETUID`, `SETGID` or `CHOWN`, so the internet-facing nginx workers run as root. **What to do:** add them under `cap_add` and recreate the container.
+- **"The nginx workers run as root: add the SETUID and CHOWN capabilities ..."**: the container lacks `SETUID`, `SETGID` or `CHOWN`. **What to do:** add them under `cap_add` and recreate the container.
 - **Database and foreign data folder messages:** [Database](Database#error-messages), [NPMplus](Upgrading-from-NPMplus), [Nginx Proxy Manager](Migrating-from-Nginx-Proxy-Manager).
-- **PUID/PGID:** `PGID` without `PUID` stops the start, as does a foreign data folder **What to do:** `chown root:root` it, or set `PUID` and uncomment `FOWNER` and `DAC_OVERRIDE` in `cap_add`.
+- **PUID/PGID:** `PGID` without `PUID` stops the start. A foreign data folder is taken over by default; the start stops only when it cannot be. **What to do:** `chown root:root` it, or set `PUID` and uncomment `FOWNER` and `DAC_OVERRIDE` in `cap_add`.
 - **"/data/.env must be owned by root ..."**: the `.env` file in the data folder is read as root. **What to do:** run `chown root:root /opt/npmpro/.env && chmod 600 /opt/npmpro/.env` on the host (with your data folder) and recreate the container. Or move the variables into `environment:` or `env_file:` in `compose.yaml` and delete the file.
 - **"Skipping the prerun scripts ..."**: the prerun folder and its scripts must be owned by root and not writable by group or others. **What to do:** `chown -R root:root /opt/npmpro/prerun && chmod -R go-w /opt/npmpro/prerun`.
 - **`NGINX_QUIC_BPF=true`** needs more capabilities. **What to do:** add `BPF`, `PERFMON` and `NET_ADMIN` under `cap_add`.

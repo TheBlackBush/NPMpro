@@ -29,7 +29,7 @@ it("maps a full disk and a busy database", () => {
 	assert.equal(databaseErrorHint(Object.assign(new Error("x"), { code: "ENOSPC" })).i18n, "error.data-full");
 	assert.deepEqual(databaseErrorHint(Object.assign(new Error("locked"), { code: "SQLITE_BUSY" })), {
 		status: 503,
-		message: "The database is busy, try again",
+		message: "The database is busy: try again",
 		i18n: "error.database-busy",
 	});
 });

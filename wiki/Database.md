@@ -99,7 +99,7 @@ The user names and passwords can come from files instead (`DB_MYSQL_USER_FILE`, 
 
 - **"MySQL refused the sign-in over an unencrypted connection: set DB_MYSQL_SSL=true (and DB_MYSQL_SSL_REJECT_UNAUTHORIZED=false for its own certificate)"** (startup retry log, HTTP 503): MySQL 8 with a `caching_sha2_password` user and no TLS. **What to do:** set `DB_MYSQL_SSL=true` (add `DB_MYSQL_SSL_REJECT_UNAUTHORIZED=false` when the server uses its own certificate), or use a `mysql_native_password` user.
 - **"The data folder is full: free space and try again"** (HTTP 507): the disk under `/data` is full. **What to do:** free space.
-- **"The database is busy, try again"** (HTTP 503): SQLite is locked by another writer. **What to do:** try again in a moment.
+- **"The database is busy: try again"** (HTTP 503): SQLite is locked by another writer. **What to do:** try again in a moment.
 
 ## Moving PostgreSQL to a new major version
 

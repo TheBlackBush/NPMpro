@@ -15,7 +15,7 @@ const DATA_FULL = {
 	message: "The data folder is full: free space and try again",
 	i18n: "error.data-full",
 };
-const DATABASE_BUSY = { status: 503, message: "The database is busy, try again", i18n: "error.database-busy" };
+const DATABASE_BUSY = { status: 503, message: "The database is busy: try again", i18n: "error.database-busy" };
 
 /**
  * @param   {*}  err  an error thrown by a database call
