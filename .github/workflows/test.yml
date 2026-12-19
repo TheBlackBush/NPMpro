@@ -199,7 +199,9 @@ jobs:
           python3 -I .github/scripts/check-unraid-template.py
           sh .github/scripts/check-unraid-template.test.sh
       - name: Release Version Script
-        run: sh .github/scripts/release-version.test.sh
+        run: |
+          sh .github/scripts/release-version.test.sh
+          sh .github/scripts/verify-signature.test.sh
       - name: Changelog
         run: sh .github/scripts/changelog.test.sh
       - name: Set Up Node
