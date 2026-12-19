@@ -48,6 +48,7 @@ Instead of choosing a password for a new user, an administrator can invite them.
 - **If the mail is lost or the link ran out,** choose **Send invitation again** in the row menu. The new link replaces the old one. It is offered only for an invited user: one who has no password and is not linked to OIDC.
 - **A link ends** when you turn **Invitations** off (it does not come back when you turn it on again: send the invitations again), when the user is disabled, deleted, gets a new email address or gets a password set by an administrator. `MAIL_INVITATIONS=false` ends the links at the next start, and so does a restore of the notification settings with Invitations off. While OIDC turns password sign-in off, the links already sent do not work.
 - **When the mail server fails,** the user is still created and the window says so; use **Send invitation again** later.
+- **Without an invitation,** a user has no password, so cannot sign in yet. Choose **Set Password** in the user's row menu to set one. When invitations are not offered, the new user window shows a note saying so, except while OIDC sign-in is on or password sign-in is off.
 
 ## Audit Logs
 

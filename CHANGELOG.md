@@ -168,6 +168,12 @@ below as its release notes.
 - **Access lists:** on plain HTTP, a Force HTTPS host whose every location uses the same country list refuses a blocked visitor (403 page or 444) instead of redirecting to HTTPS; certificate challenges still pass.
 - **DNS:** Oracle Cloud uses the plugin `certbot-dns-oraclecloud`; saved credentials stay valid and certificates move at their next renewal.
 - **DNS:** DreamHost has a new entry for its new API (a new key is needed), and GoDaddy one for personal access tokens; the GoDaddy plugin with key and secret is kept as GoDaddy (old plugin) for what already uses it.
+- **Users:** Add User shows a note when invitations are not offered: the user cannot sign in until a password is set, with Set Password in the row menu; hidden while OIDC sign-in is on or password sign-in is off.
+- **Monitoring:** the selected time range and the status filters are filled with the brand colour.
+- **Interface:** help windows and the API guide scroll with the keyboard.
+- **Interface:** grey secondary text meets the contrast minimum in the light theme.
+- **Interface:** every page has its own browser tab title, such as "Proxy Hosts | NPMpro".
+- **Sign-in:** after a session ends, the sign-in page says "Your session ended. Sign in again."
 
 ### Removed
 
@@ -210,6 +216,9 @@ below as its release notes.
 - **DNS:** Constellix, Core Networks and DNSPod install again and are offered for new certificates and credentials.
 - **DNS:** a FreeDNS, Hover, Selectel api v2 or Isset certificate no longer stops certbot for every certificate of the instance. After each plugin install NPMpro checks that certbot still starts and removes a plugin that stops it.
 - **DNS:** a credential whose provider is no longer offered opens with its provider shown instead of an empty field.
+- **Interface:** a part of the page that fails to load after an update reloads the page once; if it fails again, the page shows a Reload button instead of going blank.
+- **Interface:** error texts no longer show raw placeholders, and a lost connection shows "Cannot reach NPMpro. Check the connection and try again."
+- **Hosts:** the host lists show a changed certificate at once after a certificate change.
 
 ### Security
 
