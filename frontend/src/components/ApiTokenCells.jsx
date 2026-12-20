@@ -156,7 +156,7 @@ function PermissionsDetails({ token }) {
 }
 
 // each part stays whole on its line and carries its leading dot, so a narrow column never leaves a dot at a line end;
-// the text reads "Manage 1 \u00b7 View 2 \u00b7 3 hidden" as before
+// the text reads "Manage 1 \u00b7 View 2 \u00b7 3 hidden"
 function SummaryText({ token }) {
 	return permissionSummary(token.permissions).map(([key, count], index) => {
 		const text = intl.formatMessage({ id: `api-tokens.summary.${key}` }, { count });
