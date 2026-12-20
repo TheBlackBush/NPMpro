@@ -125,7 +125,7 @@ const top = (rows, limit) => rows.slice(0, limit);
  * @param   {Object}  knex  knex instance
  * @returns {Object}  store functions
  */
-export const createStore = (knex) => {
+const createStore = (knex) => {
 	// host: one key, a list of keys (an empty list matches nothing), or empty for all hosts: their total rows
 	const hostFilter = (query, host) => {
 		if (Array.isArray(host)) {
@@ -435,13 +435,26 @@ const lazy =
 		return instance[name](...args);
 	};
 
-export const flush = lazy("flush");
+const flush = lazy("flush");
 // biome-ignore lint/security/noSecrets: a function name, not a secret
-export const rollUpAndPrune = lazy("rollUpAndPrune");
-export const deleteIps = lazy("deleteIps");
-export const deleteVisitors = lazy("deleteVisitors");
-export const deleteAll = lazy("deleteAll");
-export const countVisitors = lazy("countVisitors");
-export const visitorDayHashes = lazy("visitorDayHashes");
-export const queryTraffic = lazy("queryTraffic");
-export const summary = lazy("summary");
+const rollUpAndPrune = lazy("rollUpAndPrune");
+const deleteIps = lazy("deleteIps");
+const deleteVisitors = lazy("deleteVisitors");
+const deleteAll = lazy("deleteAll");
+const countVisitors = lazy("countVisitors");
+const visitorDayHashes = lazy("visitorDayHashes");
+const queryTraffic = lazy("queryTraffic");
+const summary = lazy("summary");
+
+export {
+	countVisitors,
+	createStore,
+	deleteAll,
+	deleteIps,
+	deleteVisitors,
+	flush,
+	queryTraffic,
+	rollUpAndPrune,
+	summary,
+	visitorDayHashes,
+};

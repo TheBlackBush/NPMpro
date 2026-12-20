@@ -20,7 +20,7 @@ const PATH_END = /[;?#]/u;
 // absolute-form target ("GET http://user:pass@host/path"): scheme and authority, the userinfo is removed
 const ABSOLUTE = /^(?<scheme>[A-Za-z][A-Za-z0-9+.-]*:\/\/)(?<authority>[^/?#]*)/u;
 const MAX_PATH = 200;
-const RAW_PORT = /:(\d+)$/u;
+const RAW_PORT = /:(?<port>\d+)$/u;
 const HEALTHCHECK_UA = "NPMpro/healthcheck";
 // the time of a JSON line ($time_local without the brackets) and its status and bytes fields
 const JSON_TIME = new RegExp(`^${TIME}$`, "u");
@@ -194,7 +194,7 @@ export const isOwnRecord = (record, adminPort, bindAddresses = []) => {
 		}
 		return health && (LOOPBACK.has(ip) || bindAddresses.includes(ip));
 	}
-	return health || (adminOnOwnPort && RAW_PORT.exec(rawHost)?.[1] === port);
+	return health || (adminOnOwnPort && RAW_PORT.exec(rawHost)?.groups.port === port);
 };
 
 export { TIME, toTime, withoutUserinfo };

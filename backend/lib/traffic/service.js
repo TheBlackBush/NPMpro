@@ -4,7 +4,7 @@ import { waitWithin } from "../database/pause.js";
 import { createSerializer } from "../serializer.js";
 import { createAggregator } from "./aggregator.js";
 import { createCounter } from "./counter.js";
-import { createHostList, createHostMapper } from "./host-list.js";
+import { createHostList } from "./host-list.js";
 import { createHostResolver } from "./host-resolver.js";
 import { createLogReader } from "./log-reader.js";
 import { ACCESS_LOG, createTrafficReader } from "./reader.js";
@@ -446,4 +446,4 @@ const createTrafficHooks = ({ applyAccessLog, traffic, clearCaches = () => {} })
 	onUniqueVisitorsOn: () => traffic.uniqueVisitorsOn(),
 });
 
-export { createHostMapper, createStateMeta, createTrafficHooks, createTrafficService };
+export { createStateMeta, createTrafficHooks, createTrafficService };
