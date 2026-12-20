@@ -141,17 +141,16 @@ const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  *
  * @param   {string}    group
  * @param   {Object}    values   form values (camelCase)
- * @param   {string[]}  locked   locked keys as the API returns them (snake_case)
+ * @param   {string[]}  [locked]  locked keys as the API returns them (snake_case)
  * @param   {Object}    [initial]
  * @returns {Object}
  */
-const runtimeSettingsPayload = (group, values, locked = [], initial) => {
+const runtimeSettingsPayload = (group, values, locked, initial) => {
 	const lockedKeys = new Set((locked ?? []).map(camel));
 	const payload = {};
 	for (const key of GROUP_KEYS[group] ?? []) {
-		if (lockedKeys.has(key) || values?.[key] === undefined) continue;
-		if (initial && sameValue(initial[key], values[key])) continue;
-		payload[key] = values[key];
+		const keep = !lockedKeys.has(key) && values?.[key] !== undefined;
+		if (keep && !(initial && sameValue(initial[key], values[key]))) payload[key] = values[key];
 	}
 	return payload;
 };

@@ -134,7 +134,7 @@ export const certificatesValidate = (rules) => (values) => {
 
 // the backend's rules (lib/runtime-rules.js)
 const TIME_VALUE = /^[0-9]+(?:ms|s|m|h|d|w|M|y)?(?:[0-9]+(?:ms|s|m|h|d|w|M|y))*$/u;
-const TIME_TOKEN = /([0-9]+)(ms|s|m|h|d|w|M|y)?/gu;
+const TIME_TOKEN = /[0-9]+(?<unit>ms|s|m|h|d|w|M|y)?/gu;
 const TIME_UNITS = ["y", "M", "w", "d", "h", "m", "s", "ms"];
 
 /**
@@ -149,7 +149,8 @@ export const isNginxTime = (value) => {
 	if (value === "0") return true;
 	const tokens = [...value.matchAll(TIME_TOKEN)];
 	let last = -1;
-	for (const [, , unit] of tokens) {
+	for (const { groups } of tokens) {
+		const { unit } = groups;
 		if (unit === undefined) return tokens.length === 1;
 		const index = TIME_UNITS.indexOf(unit);
 		if (index <= last) return false;

@@ -69,7 +69,10 @@ it("scales countries on a log scale and skips unknown codes", () => {
 		{ country: null, requests: 500 },
 		{ country: "US", requests: 0 },
 	]);
-	assert.deepEqual(Object.keys(scale).sort(), ["DE", "FR"]);
+	assert.deepEqual(
+		Object.keys(scale).sort((a, b) => a.localeCompare(b)),
+		["DE", "FR"],
+	);
 	assert.equal(scale.DE, 1);
 	assert.ok(scale.FR > 0 && scale.FR < 1);
 	assert.ok(Math.abs(scale.FR - Math.log1p(10) / Math.log1p(1000)) < 1e-12);

@@ -193,6 +193,7 @@ export const resolveMoveEnd = async ({
 	while (now() - start < limitMs) {
 		let health = null;
 		try {
+			// biome-ignore lint/performance/noAwaitInLoops: a poll, each check waits for the answer before the next
 			health = await fetchHealth();
 		} catch {
 			// nginx answers 502 while the backend restarts
