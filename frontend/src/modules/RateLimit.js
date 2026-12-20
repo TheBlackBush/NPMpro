@@ -114,7 +114,7 @@ export const rateLimitDefaults = (data) => ({
 });
 
 /**
- * The API values of the form; the exclusions are sent canonical, as the backend stores them (R12). The delay is
+ * The API values of the form; the exclusions are sent canonical, as the backend stores them. The delay is
  * hidden unless Excess is Delay after: an invalid one is replaced by 0 (the schema refuses it in every state)
  */
 export const rateLimitPayload = (values) => ({
@@ -270,7 +270,7 @@ const excludeError = (rules, text) => {
 };
 
 /**
- * The refused fields of the host values: the exclusions whatever the limit state (D24), the rest only while on
+ * The refused fields of the host values: the exclusions whatever the limit state, the rest only while on
  *
  * @returns {Object}  field name to message
  */

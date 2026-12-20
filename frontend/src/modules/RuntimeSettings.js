@@ -66,8 +66,7 @@ const GROUP_KEYS = {
 // applies values with a hint line; "restart" fields get the Restart required badge instead (isRestartField)
 const APPLIES = new Set(["next-certificate", "reload", "immediately"]);
 
-// the label of each restart setting (applies "restart"), for the "Restart the container to apply" notice; the same
-// text as the field label
+// the field label of each restart setting (applies "restart"), for the "Restart the container to apply" notice
 const RESTART_LABELS = {
 	timeZone: "settings.advanced.time-zone",
 	goaccess: "settings.logs.goaccess",
@@ -83,7 +82,7 @@ const DEFAULT_KEY_SIZE = { ecdsa: "secp384r1", rsa: "4096" };
 
 const NEWLINE = /\r?\n/u;
 
-// "key_name: message" (backend runtime-update.js / runtime-apply.js validation errors)
+// "key_name: message", the form of the backend's validation errors (runtime-update.js, runtime-apply.js)
 const FIELD_ERROR = /^(?<key>[a-z0-9_]+): (?<message>[\s\S]+)$/u;
 
 /**
@@ -112,9 +111,8 @@ const parseTrustedIps = (text) => {
 };
 
 /**
- * The entries of the trusted IPs textarea, one per non-blank line, valid or not: a request is only built from values
- * that passed validation, so the list of typed text compares with the saved one (typed text counts as a change, and
- * Save is not disabled for text the validation still refuses)
+ * The entries of the trusted IPs textarea, one per non-blank line, valid or not: a typed entry that validation still
+ * refuses counts as a change, so Save is not disabled for it (a request is built only from values that passed)
  *
  * @param   {string}  text
  * @returns {string[]}
@@ -143,17 +141,16 @@ const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  *
  * @param   {string}    group
  * @param   {Object}    values   form values (camelCase)
- * @param   {string[]}  locked   locked keys as the API returns them (snake_case)
+ * @param   {string[]}  [locked]  locked keys as the API returns them (snake_case)
  * @param   {Object}    [initial]
  * @returns {Object}
  */
-const runtimeSettingsPayload = (group, values, locked = [], initial) => {
+const runtimeSettingsPayload = (group, values, locked, initial) => {
 	const lockedKeys = new Set((locked ?? []).map(camel));
 	const payload = {};
 	for (const key of GROUP_KEYS[group] ?? []) {
-		if (lockedKeys.has(key) || values?.[key] === undefined) continue;
-		if (initial && sameValue(initial[key], values[key])) continue;
-		payload[key] = values[key];
+		const keep = !lockedKeys.has(key) && values?.[key] !== undefined;
+		if (keep && !(initial && sameValue(initial[key], values[key]))) payload[key] = values[key];
 	}
 	return payload;
 };
@@ -246,8 +243,8 @@ const fieldOfApiError = (group, apiError, text) => {
 };
 
 /**
- * Whether a certificate can be the default certificate, as the backend checks on save (lib/default-cert.js): not an
- * mTLS CA (no key to serve) and with certificate files. A custom certificate gets its domain names with its upload,
+ * Whether a certificate can be the default certificate, as the backend checks on save (runtime-update.js refuses an
+ * mTLS CA, runtime-apply.js a certificate without files): a custom certificate gets its domain names with its upload,
  * so one without domain names has no files yet; certbot certificates always have domain names.
  *
  * @param   {Object}  cert  certificate from the API (camelCase)
@@ -257,8 +254,8 @@ const isServableCertificate = (cert) =>
 	cert?.provider !== "mtls" && Array.isArray(cert?.domainNames) && cert.domainNames.length > 0;
 
 /**
- * The warnings of a save answer as { key (camelCase), text }: each carries a translation key and its values (here the
- * address); one whose key is not known is dropped
+ * The warnings of a save answer as { key (camelCase), text }: each carries a translation key (messageI18n) and its
+ * values (the address); one whose translation key is unknown is dropped
  *
  * @param   {Object}    answer
  * @param   {Function}  hasMessage      (id) => whether the id is translated

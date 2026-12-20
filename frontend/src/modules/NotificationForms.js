@@ -8,7 +8,8 @@ import { lockedIn } from "./SettingsForms.js";
 export const MAIL_LANGUAGES = ["en", "de", "zh", "fr", "es", "pt", "ru", "it", "nl", "pl", "ja", "ko", "uk"];
 const SECURITY_MODES = ["starttls", "tls", "none"];
 
-// the backend's limits and patterns (lib/mail/settings-rules.js)
+// the patterns and limits of lib/mail/settings-rules.js; HOST_MAX and PUBLIC_URL_MAX are the API schema's
+// (schema/paths/settings/email and notifications)
 const ADDRESS_PATTERN = /^[^\s@<>()",;:\\]+@[^\s@<>()",;:\\]+$/u;
 const ASCII_PRINTABLE_PATTERN = /^[\x21-\x7e]+$/u;
 const HTTPS_PREFIX_PATTERN = /^https:\/\//iu;
@@ -29,7 +30,8 @@ export const REMINDER_HOURS_MAX = 168;
 export const PASSWORD_ENV = "SMTP_PASSWORD";
 
 /**
- * One plain address: printable ASCII, no CR, LF or NUL, no backslash, no encoded word, no display name or list
+ * One plain address: printable ASCII, no CR, LF or NUL, no backslash, no encoded word, no display name or list. The
+ * backend also runs its address parser on it, which the strict pattern already covers.
  *
  * @param   {*}  value
  * @returns {boolean}
@@ -462,7 +464,7 @@ export const sampleFailureOf = (err) => {
  * The address a refused save marked, while it is still in the list: removing it (or a new save) ends the mark
  *
  * @param   {string|null}  refused    refusedAddressOf of the last refused save
- * @param   {string[]}     addresses  the list now
+ * @param   {string[]}     addresses  the list shown now
  * @returns {string|null}
  */
 export const stillRefused = (refused, addresses) =>

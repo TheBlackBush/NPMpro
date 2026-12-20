@@ -17,7 +17,8 @@ try {
 	// blocked storage: ThemeProvider applies the system theme on first render
 }
 
-// a page left open across an update asks for chunks that no longer exist: reload once, then the error boundaries offer Reload
+// a page left open across an update asks for chunks that no longer exist: reload once, then the error boundaries
+// offer Reload
 window.addEventListener("vite:preloadError", () => {
 	try {
 		handlePreloadError();

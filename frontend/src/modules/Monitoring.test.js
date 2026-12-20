@@ -69,7 +69,10 @@ it("scales countries on a log scale and skips unknown codes", () => {
 		{ country: null, requests: 500 },
 		{ country: "US", requests: 0 },
 	]);
-	assert.deepEqual(Object.keys(scale).sort(), ["DE", "FR"]);
+	assert.deepEqual(
+		Object.keys(scale).sort((a, b) => a.localeCompare(b)),
+		["DE", "FR"],
+	);
 	assert.equal(scale.DE, 1);
 	assert.ok(scale.FR > 0 && scale.FR < 1);
 	assert.ok(Math.abs(scale.FR - Math.log1p(10) / Math.log1p(1000)) < 1e-12);
@@ -301,9 +304,9 @@ it("reads and writes the host filter in the URL", () => {
 	assert.deepEqual(from("host_type=proxy&host_id=12"), { hostType: "proxy", hostId: 12 });
 	assert.deepEqual(from("host_type=dead&host_id=3&range=7d"), { hostType: "dead", hostId: 3 });
 	assert.deepEqual(from("host=_other"), { host: "_other" });
-	// old single form, read only
+	// the single value form is read, never written
 	assert.deepEqual(from("host=proxy:12"), { hostType: "proxy", hostId: 12 });
-	// old plain key
+	// any other value is a plain host key
 	assert.deepEqual(from("host=a.example.com"), { host: "a.example.com" });
 	assert.deepEqual(from("host=*.example.com"), { host: "*.example.com" });
 	for (const bad of [

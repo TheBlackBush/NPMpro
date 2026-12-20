@@ -29,7 +29,7 @@ const accent = sectionAccent("dnsCredentials");
 const Icon = sectionIcon("certificates");
 const EXPAND = ["credential"];
 
-/** The Edit window of one DNS domain: it moves to another credential of the same owner (a View window without manage) */
+/** The Edit window of one DNS domain: it moves to another credential of the same owner (View without manage) */
 const showDnsDomainModal = (id) => {
 	EasyModal.show(DnsDomainModal, { id });
 };

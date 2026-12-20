@@ -236,8 +236,8 @@ const providerlessErrors = (values, { providers, stored }) => {
  * The errors of a record form, by field. A field without an entry passes.
  *
  * @param   {Object}  values  { name, providerId (a provider without a DNS credential; empty: the credential's),
- *                             credentialId, url, username, password, domain (the account fields), kind ("address" | "alias"), target, ipVersion, ipv6Suffix, ttl,
- *                             zone (typed, optional) }
+ *                             credentialId, url, username, password, domain (the account fields),
+ *                             kind ("address" | "alias"), target, ipVersion, ipv6Suffix, ttl, zone (typed, optional) }
  * @param   {Object}  context { providers, credentials: [{ id, name, provider, ownerUserId }], zones, stored }
  *                            stored: the saved record (camelCase) on an edit, else null
  * @returns {Object}  { [field]: { id, values? } } with i18n ids (the backend's error.ddns-* keys)
@@ -376,8 +376,8 @@ const minTtlOf = (provider) =>
 
 /**
  * What the rules of ddnsRecordValidate see: a field the window hides never blocks a save (an address has no target,
- * an alias no IP version or suffix, IPv4 no suffix, a provider without aliases or TTL none of those, one without IPv6
- * or without IPv6 alone an IP version it takes)
+ * an alias no IP version or suffix, IPv4 no suffix; a provider without aliases keeps every record an address, one
+ * without a TTL has none, and an IP version the provider does not take becomes its first)
  *
  * @param   {Object}  values  the form values
  * @param   {Object | null}  [provider]  the chosen provider (GET /nginx/ddns/providers), when known
@@ -471,7 +471,7 @@ const isStoppedRecord = (record) => Boolean(record?.enabled) && record.state ===
  */
 const providerSwitchReset = () => ({ username: "", password: "", domain: "", url: "", expect: "", method: "GET" });
 
-// how often the list asks again while a record's first update runs (D7); otherwise the 30 second poll applies
+// how often the list asks again while a record's first update runs (the usual poll is slower)
 const FIRST_UPDATE_POLL_MS = 2000;
 
 /**

@@ -69,7 +69,7 @@ export default function Setup() {
 			}
 			try {
 				await login(user.email, password);
-				// the health data now says a user exists
+				// refetched so the health data says a user exists
 				await queryClient.refetchQueries({ queryKey: ["health"] });
 			} catch (err) {
 				setErrorMsg(<ApiErrorContent error={err} />);

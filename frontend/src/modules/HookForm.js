@@ -1,7 +1,7 @@
 /**
  * Rules of the forms on React Hook Form: a resolver around the existing validate functions (objects of translated
- * messages), and the field order that names and focuses the first error. Pure, so
- * node --test checks them without a DOM.
+ * messages), and the field order that names and focuses the first error. Pure, so node --test checks them without a
+ * DOM.
  */
 import { valueAt } from "./FormFields.js";
 

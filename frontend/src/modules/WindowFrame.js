@@ -1,4 +1,4 @@
-// Which kind of window an AppModal renders, and when it may close. Pure, so the rules are unit tested.
+// Which kind of window an AppModal renders, and when it may close.
 
 /** "fullscreen" on phones, "dialog" for small windows, else the user's preference ("sheet" or "dialog") */
 function windowMode({ editorStyle, size, isPhone }) {

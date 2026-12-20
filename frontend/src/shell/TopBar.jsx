@@ -8,7 +8,10 @@ import { NavLinks } from "./NavLinks";
 import { ThemeMenu } from "./ThemeMenu";
 import { UserMenu } from "./UserMenu";
 
-/** Sticky top bar: logo, language, theme and user menus, request progress; the main links in their own row below from lg up (the phone menu below lg) */
+/**
+ * Sticky top bar: logo, language, theme and user menus, request progress; the main links in a row below it from lg up
+ * (the phone menu below lg)
+ */
 export function TopBar() {
 	return (
 		<header className="sticky top-0 z-40 border-b bg-background supports-[backdrop-filter]:bg-background/97 supports-[backdrop-filter]:backdrop-blur">
@@ -23,7 +26,8 @@ export function TopBar() {
 					<UserMenu variant="topbar" />
 				</div>
 			</div>
-			{/* the separating line spans the whole width, like the header's bottom border; the links stay in the page width */}
+			{/* the separating line spans the whole width like the header's bottom border; the links keep the page
+			    width */}
 			<div className="hidden border-t lg:block">
 				<div className="mx-auto max-w-screen-2xl px-5 py-1.5">
 					<NavLinks orientation="row" />

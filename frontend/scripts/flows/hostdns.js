@@ -1,4 +1,4 @@
-// The host record option on the DNS tab of a host window (item 46): a new host (Details says to save first, the tab
+// The host record option on the DNS tab of a host window: a new host (Details says to save first, the tab
 // lists the names, the plan loads when the tab is first opened), a Save refused until the reach is confirmed (the tab
 // opens, carries the error count and the box has the focus) and the request body of a tick, the summary line on
 // Details and Check again, the buttons of a name that already holds a record, an orphan of a removed name, the same
@@ -56,7 +56,7 @@ const SECOND_CHECK = "2026-11-30T12:34:56.000Z";
 
 const json = (body, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
-// the facts the plan gives about the wildcard and the record a name holds (item 46 PR 4): none by default
+// the facts the plan gives about the wildcard and the record a name holds: none by default
 const PLAN_DEFAULTS = { own_allowed: false, on_tick: "create", adopt_allowed: null, wildcard_above: null };
 
 // what the plan route answers for a name
@@ -319,7 +319,7 @@ async function newHost({ admin }, saved) {
 		await addDomain(dialog, NAME_B);
 		await dialog.locator("input[name=forwardHost]").fill("127.0.0.1");
 		await dialog.locator("input[name=forwardPort]").fill("8080");
-		// Details: the summary says to save first, there is no host switch any more
+		// Details: the summary says to save first
 		await summaryOf(dialog).locator("[data-dns-save-first]").filter({ hasText: SAVE_FIRST }).waitFor();
 		if ((await dialog.getByRole("switch", { name: "Create DNS records for this host" }).count()) !== 0)
 			throw new Error("the host record switch is still on Details");
@@ -389,7 +389,7 @@ async function newHost({ admin }, saved) {
 }
 
 // 2: a saved host: a Save without the confirmation is refused, the DNS tab opens with its error count and the box has
-// the focus, nothing is sent; the confirmed save sends the same body the card era's window sent for these ticks
+// the focus, nothing is sent; the confirmed save sends the ticks
 async function tickAndSave({ admin }, hostId) {
 	const { page, api } = admin;
 	const plan = await routePlan(page);
@@ -499,7 +499,7 @@ async function tickAndSave({ admin }, hostId) {
 		} finally {
 			await page.unroute(putRoute, putHandler);
 		}
-		// the card era's body for the same ticks (name A ticked, the reach confirmed, no options)
+		// the body holds only name A, ticked with the reach confirmed and no options
 		if (JSON.stringify(body?.npmpro_dns_records) !== JSON.stringify([{ name: NAME_A, reach_confirmed: true }]))
 			throw new Error(`the save asked for ${JSON.stringify(body?.npmpro_dns_records)}`);
 		console.log("host dns record: a save without the confirmation was refused in the window");
@@ -914,7 +914,7 @@ async function ddnsList({ admin }, hostId) {
 	}
 }
 
-// ---- item 46 PR 4: the wildcard choice, convert, the check after save and the state layout -------------------------
+// ---- the wildcard choice, convert, the check after save and the state layout -------------------------
 
 const OWN_NAME = "flow-own.example.com";
 const FREE_NAME = "flow-free.example.com";

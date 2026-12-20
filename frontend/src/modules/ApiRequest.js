@@ -11,7 +11,8 @@ const DIGIT_START = /^-?\d/u;
 // The Node snippet reads the token from the environment through a template string.
 const NODE_TOKEN = ["Bearer $", "{process.env.NPMPRO_TOKEN}"].join("");
 
-// "." and ".." are dot segments: the browser resolves them, even percent-encoded, so the request would reach another route
+// "." and ".." are dot segments: the browser resolves them, even percent-encoded, so the request would go to
+// another route
 const isDotSegment = (value) => value === "." || value === "..";
 
 export const fillPath = (path, values) =>

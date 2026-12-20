@@ -1,8 +1,8 @@
 /**
  * react-style-singleton on constructed stylesheets (document.adoptedStyleSheets) instead of <style> elements. Radix's
  * scroll lock (react-remove-scroll, used by menus, dialogs and sheets) adds its styles through that package, and the
- * CSP (style-src-elem 'self' plus two hashes) refuses an inline <style>: the lock would fail and log a violation each
- * time a menu opens. A constructed stylesheet is no element, so the CSP allows it. vite.config.js points the
+ * CSP (style-src-elem 'self') refuses an inline <style>: the lock would fail and log a violation each time a menu
+ * opens. A constructed stylesheet is no element, so the CSP allows it. vite.config.js points the
  * package's imports here; the exports and their behaviour are the package's: the first add() of a singleton adds its
  * styles, the last remove() takes them away.
  */

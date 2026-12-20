@@ -1,4 +1,4 @@
-// The shadowed notes of PR 3 (item 44): on an instance where no environment variable stands over a saved value, no
+// The shadowed notes: on an instance where no environment variable stands over a saved value, no
 // Settings card shows the note "A saved value is hidden by ..." and the Environment page's list of locked settings
 // has no "saved value hidden" badge. Each page must have loaded (its heading is on screen), so a blank page cannot pass.
 const NOTE = /A saved value is hidden by/u;

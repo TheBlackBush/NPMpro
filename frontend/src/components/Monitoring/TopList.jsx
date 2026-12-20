@@ -39,7 +39,7 @@ function FullText({ text, linked, children }) {
  *        (`ariaLabel` names that link; its share bar is then hidden from assistive technology)
  * @param {number} [props.total]        the 100 % for the share bar and percentage, default the sum of the values
  * @param {(n: number) => string} [props.formatValue]  count text, default formatCount
- * @param {"primary"|"destructive"} [props.tone]  colour of the share bars, default "primary" (CrowdSec uses "destructive")
+ * @param {"primary"|"destructive"} [props.tone]  colour of the share bars, default "primary" (CrowdSec: "destructive")
  * @param {import("react").ReactNode} [props.empty]   text when there are no rows
  * @param {import("react").ReactNode} [props.footer]  a note under the rows (such as a data credit)
  * @param {string} [props.className]    classes for the card, which sizes it in the caller's grid

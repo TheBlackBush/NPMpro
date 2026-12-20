@@ -31,7 +31,7 @@ it("change password: the same errors as the Formik fields and validate", () => {
 		new: "Minimum length is 8 characters",
 		confirm: "Minimum length is 8 characters",
 	});
-	// the form's own rule wins over the repeat's length rule, as Formik merged them
+	// the form's own rule wins over the repeat's length rule
 	assert.deepEqual(validate({ current: "x", new: "long enough", confirm: "abc" }), {
 		confirm: "Passwords must match",
 	});

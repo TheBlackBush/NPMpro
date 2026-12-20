@@ -164,7 +164,7 @@ export function useColumns() {
 				header: intl.formatMessage({ id: "column.name" }),
 				cell: (info) => {
 					const value = info.row.original;
-					// Hack to reuse domains formatter
+					// the name with its creation date, in the formatter of the host lists' domains
 					return (
 						<ValueWithDateFormatter
 							value={value.name}

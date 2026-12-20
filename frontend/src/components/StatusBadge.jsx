@@ -36,8 +36,8 @@ const tones = {
 const toneText = (tone) => (tones[tone] || tones.muted).text;
 
 /**
- * A state label with a coloured dot: tone is success, info, warning, destructive or muted. pulse animates the dot (for a
- * live state, not under prefers-reduced-motion); dot={false} leaves the dot out (a pure label).
+ * A state label with a coloured dot: tone is success, info, warning, destructive or muted. pulse animates the dot (a
+ * live state; not under prefers-reduced-motion); dot={false} leaves the dot out (a pure label).
  */
 export function StatusBadge({ tone = "muted", children, pulse, dot = true, className, ...rest }) {
 	const t = tones[tone] || tones.muted;

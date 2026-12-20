@@ -3,10 +3,10 @@ import { focusBack } from "./InputModality.js";
 // Where keyboard focus goes back to after a row action or a window, when the element that had it is gone.
 //
 // A row's action menu button carries data-row-actions="<key>" (for instance proxy-host-12), and the row's edit (or
-// view) button next to it data-row-edit="<key>". The row may re-render,
-// move after a re-sort or exist twice (the phone and the desktop copy, one hidden), so the button is found again by
-// its key: the first visible match. A control that may itself go away (a bar that is gone once its last item is
-// done) names another one: data-focus-return="<key>" on it, data-focus-target="<key>" on the control to fall back to.
+// view) button next to it data-row-edit="<key>". The row may re-render, move after a re-sort or exist twice (the
+// phone and the desktop copy, one hidden), so the button is found again by its key: the first visible match. A
+// control that may itself go away (a bar that is gone once its last item is done) names another one:
+// data-focus-return="<key>" on it, data-focus-target="<key>" on the control to fall back to.
 // The list page heading (data-list-heading, tabIndex -1) is the last fallback.
 
 const ROW_ACTIONS_ATTR = "data-row-actions";
@@ -40,14 +40,14 @@ function focusLost(doc) {
 	return !active || active === doc.body || Boolean(active.closest?.(CLOSED_WINDOW));
 }
 
-/**
- * The element a window should give focus back to. Safari (and Firefox on macOS) do not focus a button on click, so
- * document.activeElement is the body when a window opens from a click. The last pressed control (lastPressed) is the
- * opener then.
- */
 // older presses are not the opener of a window opened by something else (a timer, a route)
 const PRESS_MAX_AGE = 2000;
 
+/**
+ * The element a window should give focus back to. Safari (and Firefox on macOS) do not focus a button on click, so
+ * document.activeElement is the body when a window opens from a click. The last pressed control (lastPressed) is the
+ * opener then, when it is still in the page and was pressed less than PRESS_MAX_AGE ago.
+ */
 function pickOpener(doc, lastPressed, now = Date.now()) {
 	const active = doc.activeElement;
 	if (active && active !== doc.body) return active;

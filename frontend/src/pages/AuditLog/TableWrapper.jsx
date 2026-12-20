@@ -12,7 +12,8 @@ import { SettingsHeading } from "../Settings/SettingsHeading";
 import { SettingsLead } from "../Settings/SettingsLead";
 import Table from "./Table";
 
-// two filters per row on phones (half the row minus half the gap-2; a lone last one grows to the full row), their own width from md
+// two filters per row on phones (half the row minus half the gap-2; a lone last one fills the row), a fixed
+// width from md
 const FILTER_CLASS = "w-auto min-w-[calc(50%-0.25rem)] max-w-full flex-1 md:min-w-0 md:max-w-56 md:flex-none";
 
 // the empty string means "all" in the query; the select needs a non-empty value for it

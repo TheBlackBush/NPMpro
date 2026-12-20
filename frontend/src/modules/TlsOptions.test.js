@@ -28,7 +28,7 @@ const form = (overrides) => ({
 	...overrides,
 });
 
-// the disabled conditions as SSLOptionsFields and SSLCertificateField had them on develop
+// the disabled conditions written out as plain conditions, the reference the rules are compared with
 function developDisabled(v, { forHttp = true, forProxyHost = false } = {}) {
 	const newCertificate = v.certificateId === "new";
 	const hasCertificate = newCertificate || v.certificateId > 0;

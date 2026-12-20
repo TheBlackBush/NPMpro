@@ -228,7 +228,8 @@ function HostEditorWindow({ config, id, isClone, visible, remove }) {
  * @param {Function} config.useSave      () => the save mutation
  * @param {Function} config.defaults     (data, { isClone, isAdmin }) => the form's values
  * @param {Function} config.validate     (values) => errors
- * @param {Function} [config.validateFor] (data, { isClone }) => validate, for rules that keep a saved value (used instead of validate)
+ * @param {Function} [config.validateFor] (data, { isClone }) => validate, for rules that keep a saved value (used
+ *                                         instead of validate)
  * @param {Function} config.payload      (values) => the request body
  * @param {Function} config.Fields       ({ isAdmin, hostId }) => the type's tabs
  * @param {Object}   [config.fieldLabels]       field name -> label id for the note next to Save

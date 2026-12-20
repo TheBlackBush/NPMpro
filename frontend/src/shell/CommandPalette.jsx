@@ -112,7 +112,8 @@ export function CommandPalette() {
 								{group.items.map((item) => {
 									const label = intl.formatMessage({ id: item.labelKey });
 									return (
-										// The id keeps equal labels in different groups apart; the label is what the search matches
+										// the id keeps equal labels in different groups apart; the label is what the
+										// search matches
 										<CommandItem
 											key={item.id}
 											value={`${group.id}:${item.id}`}

@@ -21,6 +21,10 @@ const endpointOf = (origin) => `${origin}/api/mcp`;
 const claudeCodeCommand = (endpoint, token) =>
 	`claude mcp add --transport http npmpro "${endpoint}" --header "${authHeader(token)}"`;
 
+// mcp-remote expands this reference to the AUTH_HEADER variable of env itself: the literal text, built from two parts
+// so it is not taken for a template string mistake
+const AUTH_HEADER_REF = ["$", "{AUTH_HEADER}"].join("");
+
 /**
  * The client configuration for Claude Desktop and other clients that start a local command (mcp-remote); the token is a
  * placeholder
@@ -28,10 +32,6 @@ const claudeCodeCommand = (endpoint, token) =>
  * @param {string} endpoint
  * @returns {string} JSON
  */
-// mcp-remote expands this reference to the AUTH_HEADER variable of env itself: the literal text, built from two parts
-// so it is not taken for a template string mistake
-const AUTH_HEADER_REF = ["$", "{AUTH_HEADER}"].join("");
-
 const desktopConfig = (endpoint) =>
 	JSON.stringify(
 		{

@@ -3,7 +3,8 @@ import { camel } from "./CaseNames.js";
 /**
  * The names of the environment variables that hide a saved value in one card: the shadowed keys of the settings
  * answer (API `shadowed`, snake_case entries) mapped through `locked_by` (camelCase keys, variable names as values),
- * limited to the keys of the card when it names them. Sorted, each name once; a key without a variable name is left out.
+ * limited to the keys of the card when it names them. Sorted, each name once; a key without a variable name is
+ * left out.
  *
  * @param   {string[]}  shadowed  the saved keys a variable hides
  * @param   {Object}    lockedBy  key to the variable that locks it

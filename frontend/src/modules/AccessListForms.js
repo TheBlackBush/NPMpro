@@ -118,7 +118,7 @@ export const switchForMode = (prevMode, nextMode, switchOn, { touched, savedUnkn
 };
 
 /**
- * What the Countries tab allows. Without a country database (rule 6 of the backend) a save may keep or remove
+ * What the Countries tab allows. Without a country database (the backend refuses otherwise) a save may keep or remove
  * countries or turn the mode off, but not turn a mode on, change it or add a country.
  *
  * @param   {Object}  saved      the saved list (its npmproGeoMode; a new list has none)

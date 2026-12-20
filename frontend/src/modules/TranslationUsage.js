@@ -3,7 +3,7 @@
  * counts as used when the code holds it as a whole string ("settings.nginx", 'x', `x`), or when a template literal
  * can build it: `settings.default-site.${value}` covers every key that starts with settings.default-site. and
  * `${key}.confirm` every key that ends in .confirm. Templates whose fixed text is not a key's (a path, a CSS size)
- * cover nothing. Pure, so node --test checks it.
+ * cover nothing.
  */
 
 // a quoted string on one line: "...", '...' (no escapes needed for keys)
@@ -11,7 +11,8 @@ const QUOTED = /"(?<double>[^"\\\n]*)"|'(?<single>[^'\\\n]*)'/gu;
 // a template literal, and its ${...} parts
 const TEMPLATE = /`(?<body>[^`]*)`/gu;
 const SUBSTITUTION = /\$\{[^}]*\}/gu;
-// the fixed text of a template that may build a key: key characters only, at least one dot, three letters or more
+// the fixed text of a template that may build a key: key characters only, at least one dot, and three characters
+// or more besides . _ -
 const KEY_TEXT = /^[a-z0-9._-]*$/u;
 const SEPARATORS = /[._-]/gu;
 const SPECIAL = /[.*+?^${}()|[\]\\]/gu;

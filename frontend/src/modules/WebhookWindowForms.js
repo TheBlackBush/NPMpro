@@ -1,7 +1,7 @@
 /**
  * The rules of the webhook window: the starting values, the checks (the twin of backend/lib/notify/webhook-url.js), the
- * request and the event choices. Pure, so node --test checks them without a DOM. The list's own rules (status, events
- * column, last delivery, test) are in WebhookForms.js, which the page loads at startup; this module loads with the window.
+ * request and the event choices. The list's own rules (status, events column, last delivery, test) are in
+ * WebhookForms.js, which the page loads at startup; this module loads with the window.
  */
 import { ALL_EVENTS, needsUrl } from "./WebhookForms.js";
 
@@ -13,7 +13,7 @@ const EMPTY_USERINFO = /^[a-z]+:\/\/[^/?#]*@/iu;
 const PLAIN_HTTP = /^\s*http:\/\//iu;
 
 // the areas of the event chooser in their order, as { id, title }; every id is written out whole (check-unused reads
-// them). The first six titles are the ones of the Mail alerts card.
+// them). Every title but the database one is the title of the Mail alerts card.
 const AREAS = [
 	{ id: "certificates", title: "settings.notifications.alerts.area.certificates" },
 	{ id: "hosts", title: "settings.notifications.alerts.area.hosts" },

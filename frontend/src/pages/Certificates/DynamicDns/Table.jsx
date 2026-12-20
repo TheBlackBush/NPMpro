@@ -140,7 +140,7 @@ function RecordState({ record, updating }) {
 	const state = recordStateOf(record, Date.now());
 	// a row kept by a failed delete shows the delete's error like a failed update
 	const message = state.kind === "failed" || state.kind === "delete-failed" ? ddnsErrorText(record) : null;
-	// why a restored record is disabled ("Enter the URL again"), and a note of the engine on a record that is up to date
+	// why a restored record is disabled ("Enter the URL again"), and the engine's note on an up-to-date record
 	const missing = state.kind === "disabled" ? missingDetailsOf(record) : null;
 	const note = state.kind === "ok" || state.kind === "updated" ? record.noteI18n : null;
 	const age = state.kind === "ok" ? ageOf(state.at, Date.now()) : null;

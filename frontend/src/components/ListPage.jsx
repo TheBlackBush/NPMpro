@@ -10,8 +10,8 @@ import { sectionIcon } from "src/shell/useNavItems";
  *
  * @param {Object}      props
  * @param {React.ReactNode} props.title     the page title
- * @param {string}      [props.section]     a key of SECTIONS (SectionAccents.js): shows its menu icon before the title and
- *   tints the count badge in its accent colour
+ * @param {string}      [props.section]     a key of SECTIONS (SectionAccents.js): its menu icon shows before the title
+ *   and its accent colour tints the count badge
  * @param {number}      [props.count]       number of items, shown as a muted badge after the title
  * @param {string}      [props.help]        help document name for the HelpButton
  * @param {React.ReactNode} [props.actions] page actions (import/export, add), right aligned

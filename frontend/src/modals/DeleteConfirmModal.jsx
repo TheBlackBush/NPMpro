@@ -22,8 +22,8 @@ const showDeleteConfirmModal = (props) => {
 
 /**
  * A confirmation of a destructive action (delete, disable, reset): title, text, the item (subject, details), an
- * optional warning under them and the red confirm button (confirmVariant "default": the primary button and a
- * neutral icon, for a question that is not destructive)
+ * optional warning under them and the red confirm button (confirmVariant "default": the primary button and icon, for
+ * a question that is not destructive)
  */
 const DeleteConfirmModal = EasyModal.create(
 	({

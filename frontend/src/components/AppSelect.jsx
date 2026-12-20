@@ -119,8 +119,8 @@ function AppSelect({
 }
 
 /**
- * AppSelect bound to a react-hook-form field. registerOptions keeps the register() options callers used with a native
- * select: valueAsNumber stores numbers, onChange runs after the value changed with a change-event-like object
+ * AppSelect bound to a react-hook-form field. registerOptions takes the register() options of a native select:
+ * valueAsNumber stores numbers, onChange runs after the value changed with a change-event-like object
  * ({ target: { name, value } }, value as a string like a native select's)
  *
  * @param {Object} props

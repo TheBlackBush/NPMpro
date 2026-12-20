@@ -1,6 +1,6 @@
 /**
  * The load balancing rules of the proxy host, location and stream windows: the extra servers of an owner (its first
- * server stays in the forward fields), the method, the hash key and the first server's options. Pure: the same rules as
+ * server stays in the forward fields), the method, the hash key and the first server's options. The same rules as
  * backend/lib/upstream-servers.js, with every error on the field the user fixes.
  */
 
@@ -345,9 +345,12 @@ const lbResetAll = (values) => ({
 	...firstServerReset(values),
 });
 
-/** what a scheme change resets: the extra servers and the method, when the new scheme cannot take servers */
+/**
+ * what a scheme change resets: the extra servers, the method and the first server's options, when the new scheme
+ * cannot take servers
+ */
 export const lbResetByScheme = (values, scheme) =>
 	serversBlocked({ scheme, host: "", port: "" }, "http") ? lbResetAll(values) : {};
 
-/** what a stream's forward port change resets: the same as a scheme change, for $server_port */
+/** what a stream's forward port change resets: the same as a scheme change, when the port is $server_port */
 export const lbResetByPort = (values, port) => (serversBlocked({ host: "", port }, "stream") ? lbResetAll(values) : {});

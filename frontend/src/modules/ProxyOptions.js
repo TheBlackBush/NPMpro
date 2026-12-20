@@ -81,9 +81,9 @@ const getOptionsResetByScheme = (values, scheme) => {
 };
 
 /**
- * The fields a change of a proxy option sets, on a proxy host or a custom location: a scheme sets the options it
- * cannot use back to their default, CrowdSec AppSec off turns request buffering off and request buffering on turns
- * AppSec on, no auth request empties its upstream
+ * The fields a change of a proxy option sets, on a proxy host or a custom location: a scheme (not "empty") sets the
+ * options it cannot use back to their default, CrowdSec AppSec off turns request buffering off and request buffering
+ * on turns AppSec on, no auth request empties its upstream
  *
  * @param   {string} name   the changed field
  * @param   {*}      value

@@ -24,9 +24,9 @@ function ChunkError({ withTitle = true }) {
 
 /**
  * Catches a part that fails to load (a lazy chunk the server no longer has) and offers Reload instead of a blank
- * page; any other error is thrown again, or shows `fallback` when one is given. A changed `resetKey` clears a shown error (a navigation), without
- * remounting the children otherwise. `window` ({ visible, remove }) puts the message in a window of its own, for a
- * lazy window that has no frame to show it in.
+ * page; any other error is thrown again, or shows `fallback` when one is given. A changed `resetKey` clears a shown
+ * error (a navigation), without remounting the children otherwise. `window` ({ visible, remove }) puts the message
+ * in a window of its own, for a lazy window that has no frame to show it in.
  */
 class ErrorBoundary extends Component {
 	state = { error: null };

@@ -2,7 +2,7 @@ import { toAscii } from "./Punycode.js";
 
 // Which saved DNS credential covers which names: a zone covers itself and every name below it (a.example.com and
 // *.example.com are under example.com), and the longest covering zone wins. A zone on two credentials (two owners
-// listed the same domain) is settled by the user's own credential, else it is a conflict, never a guess (D3).
+// listed the same domain) is settled by the user's own credential, else it is a conflict, never a guess.
 // Pure. backend/lib/dns-domain-match.js is its twin: both tests run backend/test/fixtures/dns-domain-cases.json.
 // A zone is { name, credentialId, ownerUserId }; callers map their rows to that form.
 

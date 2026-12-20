@@ -2,7 +2,8 @@ import { visibleNavItems } from "./Navigation.js";
 import { isAdmin } from "./Permissions.js";
 
 /**
- * What the command palette offers: the pages the user may open, then (admins) every Settings section, Users and Audit Log among them
+ * What the command palette offers: the pages the user may open, then (admins) every Settings section, Users and
+ * Audit Log among them
  *
  * @param   {Object|undefined} user
  * @param   {Array<{ id: string, labelKey: string }>} settingsSections

@@ -1,7 +1,7 @@
 /**
  * The rules of the Settings sections on React Hook Form (Default site, the runtime sections, GeoIP, Logs & monitoring):
  * starting values in the order the section shows its fields, validate functions (through createValidations' message)
- * and the requests. Pure, so node --test checks them without a DOM.
+ * and the requests.
  */
 import { LIVE_LOG_HISTORY } from "./Monitoring.js";
 import { isEmptyPayload, parseTrustedIps, runtimeSettingsPayload } from "./RuntimeSettings.js";
@@ -132,9 +132,9 @@ export const certificatesValidate = (rules) => (values) => {
 
 // nginx
 
-// the backend's rules (lib/runtime-rules.js)
+// the backend's rules (lib/runtime-rule-table.js)
 const TIME_VALUE = /^[0-9]+(?:ms|s|m|h|d|w|M|y)?(?:[0-9]+(?:ms|s|m|h|d|w|M|y))*$/u;
-const TIME_TOKEN = /([0-9]+)(ms|s|m|h|d|w|M|y)?/gu;
+const TIME_TOKEN = /[0-9]+(?<unit>ms|s|m|h|d|w|M|y)?/gu;
 const TIME_UNITS = ["y", "M", "w", "d", "h", "m", "s", "ms"];
 
 /**
@@ -149,7 +149,8 @@ export const isNginxTime = (value) => {
 	if (value === "0") return true;
 	const tokens = [...value.matchAll(TIME_TOKEN)];
 	let last = -1;
-	for (const [, , unit] of tokens) {
+	for (const { groups } of tokens) {
+		const { unit } = groups;
 		if (unit === undefined) return tokens.length === 1;
 		const index = TIME_UNITS.indexOf(unit);
 		if (index <= last) return false;
@@ -212,7 +213,7 @@ export const nginxToApi = ({ cpuAffinityMode, cpuAffinityList, ...values }) => (
 	cpuAffinity: cpuAffinityMode === "custom" ? String(cpuAffinityList ?? "").trim() : cpuAffinityMode,
 });
 
-// data: the loaded group (the CPUs the container may use, the saved list, the keys an env var locks)
+// data: the loaded group (cpusAllowed, the saved cpuAffinity, the keys an env var locks)
 export const nginxValidate = (rules) => (values, data) => {
 	const errors = {};
 	const connections = Number(values.workerConnections);
@@ -502,7 +503,8 @@ export const monitoringValidate = (rules, logsLocked) => (values) => {
 const logsApi = (values) => ({
 	writeLogFiles: values.writeLogFiles,
 	logFormat: values.logFormat,
-	// only with Write log files on in the same form: the switch shows off without them, and the API refuses turning it on
+	// only with Write log files on in the same form: the switch shows off without them,
+	// and the API refuses to turn it on
 	tlsHandshakeLog: values.writeLogFiles ? values.tlsHandshakeLog : undefined,
 	logRotations: Number(values.logRotations),
 	goaccess: values.goaccess,

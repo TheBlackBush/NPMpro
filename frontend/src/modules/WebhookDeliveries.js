@@ -1,6 +1,6 @@
 /**
  * The rules of the deliveries window: the badge of a state, the Redeliver button of a row, the detail of a row and the
- * time. Pure, so node --test checks them without a DOM.
+ * time.
  */
 
 // the state of a row: the badge tone and the text id; a row waiting for its next try (a deferred one) is pending

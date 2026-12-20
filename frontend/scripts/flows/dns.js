@@ -79,7 +79,8 @@ async function dnsDomains({ admin, browser, base, viewerPassword }) {
 		await rowShows(page, DOMAIN_A, NAME_A);
 		await rowShows(page, DOMAIN_B, NAME_A);
 
-		// 3. Add domains (the menu, then the credential's window): a name the owner keeps on another credential is marked and refused, nothing is stored
+		// 3. Add domains (the menu, then the credential's window): a name the owner keeps on another credential is
+		// marked and refused, nothing is stored
 		const second = await api("POST", "/nginx/dns-credentials", {
 			name: NAME_B,
 			provider: "cloudflare",
@@ -705,7 +706,7 @@ async function fetchDomains({ admin }) {
 		await ZONES_DIALOG(page).getByText("The provider lists no domains.", { exact: true }).waitFor();
 		await cancel();
 
-		// 7. a provider added with PR 7 (Porkbun): a refusal shows its own hint
+		// 7. a newer provider (Porkbun): a refusal shows its own hint
 		await api("POST", "/nginx/dns-credentials", {
 			name: "flow-fetch-pork",
 			provider: "porkbun",
@@ -737,7 +738,7 @@ async function fetchDomains({ admin }) {
 	}
 }
 
-// The DNS check and the challenge cleanup (PR 8a): the credential Test, the cleanup window, the host DNS tab and list,
+// The DNS check and the challenge cleanup: the credential Test, the cleanup window, the host DNS tab and list,
 // the CAA notes. CI calls no provider and no outside name: the cleanup list and the CAA answers are made by page.route,
 // the Test of PowerDNS meets the blocked address 127.0.0.1, the host names are under .example.
 const CHECK_HOST = "check.flow-check.example";

@@ -1,4 +1,5 @@
-// NPMpro: the initial state is read synchronously so a phone has no first frame in the desktop variant, and it is always a boolean
+// NPMpro: the initial state is read synchronously (a phone has no first frame in the desktop variant) and is always a
+// boolean
 import * as React from "react";
 
 const MOBILE_BREAKPOINT = 768;

@@ -73,8 +73,9 @@ const useDeleteDnsChallenges = (id) => {
 const HOST_TYPE_IDS = { proxy: "proxy_host", redirection: "redirection_host", dead: "dead_host" };
 const HOST_GETTERS = { proxy: getProxyHost, redirection: getRedirectionHost, dead: getDeadHost };
 
-// the saved host with its DNS record states (npmproDnsRecords; the host's own query, so a save and the actions refresh it): while a name is
-// pending the job still runs after the save, so the states are read again every few seconds, at most 10 times
+// the saved host with its DNS record states (npmproDnsRecords; the host's own query, so a save and the actions
+// refresh it): while a name is pending the job still runs after the save, so the states are read again every few
+// seconds, at most 10 times
 const useHostDnsRecords = (type, hostId) => {
 	const poller = useRef(null);
 	poller.current ??= createPoller();
@@ -111,8 +112,8 @@ const useCheckAfterSave = () => {
 
 const PLAN_DELAY_MS = 600;
 
-// the plan of the names of a host window (what each can get at the provider and the public addresses): read when the host window's DNS tab is first opened
-// and again, after a pause in typing, when the names change; it writes nothing
+// the plan of the names of a host window (what each can get at the provider and the public addresses): read when the
+// DNS tab is first opened and again, after a pause in typing, when the names change; it writes nothing
 const useHostDnsPlan = (type, hostId, names, enabled) => {
 	const key = JSON.stringify(
 		[...new Set(names.map((name) => name.toLowerCase()))].sort((a, b) => a.localeCompare(b)),

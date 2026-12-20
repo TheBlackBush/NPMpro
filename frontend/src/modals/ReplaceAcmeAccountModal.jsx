@@ -90,7 +90,7 @@ const ReplaceAcmeAccountModal = EasyModal.create(({ server, account, data, visib
 	});
 	const methods = useAppForm({ defaultValues: replaceDefaults(account, data), validate: replaceValidate(showEab) });
 	const { isSubmitting } = methods.formState;
-	// ACME_EMAIL wins (D5): shown read-only, and sent, since the backend registers without an email when none is sent
+	// ACME_EMAIL wins: shown read-only, and sent, since the backend registers without an email when none is sent
 	const emailLocked = lockedSet(data?.locked).has("email");
 	const emailEnv = data?.lockedBy?.email;
 	// a set ACME_EAB_* pair is not used here: the first registration used it, and a CA takes a pair only once

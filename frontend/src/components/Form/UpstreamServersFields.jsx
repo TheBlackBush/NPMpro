@@ -21,13 +21,13 @@ import { SelectField, TextField } from "./FormField";
 import { useFieldError, useListRecheck, useReadOnly, useRecheckDependent } from "./HookForm";
 import { ServerOptionsMenu, useServerOptionError } from "./ServerOptionsMenu";
 
-// the columns of the forward row and of every server row (scheme, host, port, buttons): one fixed last column that
-// holds the menu and the remove button, so host and port line up in both
+// the columns of the forward row and of every server row (scheme, host, port, buttons): the fixed last column holds
+// the menu and the remove button, so host and port line up in both
 export const SERVER_GRID = "grid items-start gap-3 sm:grid-cols-[8rem_1fr_7rem_4.5rem]";
 // a stream's forward row has no scheme: host, port, buttons (its server rows start at the left edge)
 export const STREAM_SERVER_GRID = "grid items-start gap-3 sm:grid-cols-[1fr_7rem_4.5rem]";
-// a server row's field: its label only for screen readers from sm up (the forward row's labels name the columns),
-// taken out of the flow so the input sits level with the row's buttons
+// a server row's field: its label only for screen readers from sm up (the forward row's labels name the columns), so
+// the input sits level with the row's buttons
 const ROW_FIELD = "mb-0 sm:[&>[data-slot=field-label]]:sr-only";
 // the example in the host field of the forward row and of every server row: a name and an IP address
 export const HOST_EXAMPLE = "example.com, 192.168.1.10";
@@ -138,8 +138,8 @@ function ServerRow({ path, index, idSuffix, kind, onRemove, onActiveChange, rech
 	const optionError = useServerOptionError(names);
 	// the port is part of the duplicate check, whose message sits on the host
 	const recheckHost = useRecheckDependent(`${path}.host`);
-	// a stream row's port message ("needs a port") can show before the port was typed: typing clears it at once, so
-	// the row does not shrink under a click when the port is left
+	// a stream row's port message ("needs a port") can show before the port is typed: typing clears it at once, so the
+	// row does not shrink under a click when the port is left
 	const recheckPort = useRecheckDependent(`${path}.port`);
 	const suffix = `${idSuffix ? `${idSuffix}-` : ""}${index}`;
 	const errorId = optionErrorId(suffix);
@@ -207,9 +207,10 @@ function ServerRow({ path, index, idSuffix, kind, onRemove, onActiveChange, rech
 }
 
 /**
- * The extra servers of a proxy host or location (the first server stays in the forward row) and, with one or more,
- * the balancing method, the hash key and the passive health note. Add server is hidden when the owner cannot take
- * servers (serversBlocked), in a view-only window and at the limit.
+ * The extra servers of a proxy host, location or stream (the first server stays in the forward row), the balancing
+ * method (shown without servers only to take back a non-default one or to show its error), the hash key (HTTP, method
+ * hash) and the passive health note. Add server is hidden when the owner cannot take servers (serversBlocked), in a
+ * view-only window and at the limit.
  *
  * @param {Object} props
  * @param {string} [props.base]      the owner's path ("locations.2"), "" for the host

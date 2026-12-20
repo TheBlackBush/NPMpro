@@ -1,4 +1,4 @@
-// Monitoring, Traffic and the dashboard with clients from the local network (item 56): requests made from the runner
+// Monitoring, Traffic and the dashboard with clients from the local network: requests made from the runner
 // (a private address) are counted under the country "~L", which Traffic shows as "Local network" with a house icon and
 // the dashboard's Top countries today card leaves out. The flow turns traffic statistics on, sends requests to a 404
 // host over plain HTTP, waits for the counted row through the API and puts the settings back. It needs a country

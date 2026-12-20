@@ -1,7 +1,7 @@
 import { bareName, matchNames, uncoveredBy } from "./DnsDomainMatch.js";
 import { isOffered } from "./DnsProviders.js";
 
-// What the DNS challenge box suggests for the names of its window (D3): the credential whose domains cover every
+// What the DNS challenge box suggests for the names of its window: the credential whose domains cover every
 // name is preselected with a note saying why, until the user picks a provider or credential by hand; a hand pick that
 // does not cover every name gets a warning, never a change. Spread names and ties are shown, not guessed. Pure.
 

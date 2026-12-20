@@ -1,5 +1,6 @@
 // What the Dynamic DNS record window shows for a provider: which fields, which choices, which note. The twin of the
-// provider flags of GET /nginx/ddns/providers (zoneless, preset, aliases, wildcards, ipv6, minTtl, adminOnly). Pure.
+// provider flags of GET /nginx/ddns/providers (zoneless, preset, aliases, wildcards, ipv6, ipv6Alone, minTtl,
+// adminOnly). Pure.
 
 const IP_VERSION_ALL = Object.freeze(["ipv4", "ipv6", "both"]);
 const CUSTOM = "custom";
@@ -53,7 +54,8 @@ const providerIdOf = (stored, providers) => {
 };
 
 /**
- * What the window shows for a provider (null: no provider chosen yet, everything a credential provider may take)
+ * What the window shows for a provider (null: no provider chosen yet, so every field of a credential provider but the
+ * wildcard)
  *
  * @param   {Object | null | undefined}  provider  an entry of GET /nginx/ddns/providers
  * @returns {{ alias: boolean, ttl: boolean, zone: boolean, wildcard: boolean, ipVersions: string[],

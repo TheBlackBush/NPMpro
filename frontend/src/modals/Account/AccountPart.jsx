@@ -7,7 +7,8 @@ import { otherDirtyPart } from "src/modules/AccountWindow";
 
 /**
  * What the Account frame gives its parts: report(id, state), close() (asks with unsaved changes), the frame state
- * (dirtyParts, locked, busy, closable), the window's parts, and the part whose heading starts the window (startHeading, or null)
+ * (dirtyParts, locked, busy, closable), the window's parts, and the part whose heading starts the window
+ * (startHeading, or null)
  */
 export const AccountContext = createContext(null);
 

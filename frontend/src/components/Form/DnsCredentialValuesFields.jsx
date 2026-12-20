@@ -43,7 +43,7 @@ function IniInput({ provider, credential }) {
 	);
 }
 
-// Fields or INI text, for a provider with field definitions; the hidden side's messages go
+// Fields or INI text, for a provider with field definitions; a switch clears the messages of the side it hides
 function EntryChoice() {
 	const { clearErrors } = useFormContext();
 	const { field } = useController({ name: "useIni" });

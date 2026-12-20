@@ -144,10 +144,10 @@ export function tlsRules(rules, values, { forHttp = true } = {}) {
 }
 
 /**
- * The fields a change on the TLS tab sets: the changed field, plus what it turns off or on. No certificate: no mTLS
- * and (HTTP hosts) no HTTPS options; another certificate than a requested one: no request fields; a stream's
- * requested certificate uses the DNS challenge; the DNS challenge off empties its box; HTTPS off turns HSTS off; an
- * mTLS certificate without optional verification forces HTTPS (HTTP hosts).
+ * The fields a change on the TLS tab sets: the changed field, plus what it turns off or on. No saved certificate
+ * (none or a requested one): no mTLS CA; no certificate at all: (HTTP hosts) no HTTPS options; a certificate other
+ * than a requested one: no request fields; a stream's requested certificate uses the DNS challenge; the DNS challenge
+ * off empties its box; HTTPS off turns HSTS off; an mTLS CA without optional verification forces HTTPS (HTTP hosts).
  *
  * @param   {Object}  values   the form's values (getValues() once the changed field is set; the changes are laid
  *                             over them)
@@ -550,7 +550,8 @@ export const streamValidate = (rules, { savedIncomingPort } = {}) =>
 	);
 
 /**
- * Without a certificate "TLS to upstream" would downgrade the stream to plain text
+ * Whether "TLS to upstream" can be on: not with UDP, and not without a certificate (it would downgrade the stream to
+ * plain text)
  *
  * @param   {Object} values
  * @returns {boolean}

@@ -64,7 +64,7 @@ export function deleteFailure(error) {
 
 /**
  * The buttons of the delete question after a failure, besides Cancel: Remove only NPMpro's row always, Try again only
- * when the provider failed (another value at the provider stays the same on every try)
+ * when the provider failed (a value changed at the provider stays changed on every try)
  *
  * @param   {{ kind: "changed"|"failed" }|null}  failure
  * @returns {Array<"forget"|"retry">}

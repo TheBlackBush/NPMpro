@@ -21,7 +21,7 @@ const WIDTH = 120;
 const HEIGHT = 32;
 
 /**
- * 24 hourly request counts as a small area chart; colour follows the text colour of the parent.
+ * 24 hourly request counts as a small area chart in the primary colour.
  */
 function Sparkline({ series }) {
 	const values = series.map((s) => s.requests);

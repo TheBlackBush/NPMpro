@@ -163,13 +163,13 @@ export function acmeAccountPayload(values, account) {
 	}
 	const kid = values.eabKid.trim();
 	const hmac = values.eabHmacKey.trim();
-	// an add sends the pair whole; an update sends each typed key (D6)
+	// an add sends the pair whole; an update sends each typed key
 	if (account === null ? kid !== "" && hmac !== "" : kid !== "") out.eabKid = kid;
 	if (account === null ? kid !== "" && hmac !== "" : hmac !== "") out.eabHmacKey = hmac;
 	return out;
 }
 
-/** What Connect does for another CA: add (no row yet), save (values changed), register (a row not registered) or nothing */
+/** What Connect does for another CA: add (no row), save (changed values), register (row not registered) or nothing */
 export function otherPlan(values, account) {
 	if (account === null) return "add";
 	if (Object.keys(acmeAccountPayload(values, account)).length > 0) return "save";
@@ -304,7 +304,7 @@ export function replacePayload(server, values) {
 	return out;
 }
 
-/** The card's checks, only on values that differ from the saved ones (rule 2) */
+/** The card's checks, only on values that differ from the saved ones */
 export const acmeFormValidate = (rules, data) => (values) => {
 	const errors = {};
 	const url = values.customUrl.trim();
@@ -360,7 +360,7 @@ export function saveFailureOf(raw, message, { eabSent = false } = {}) {
 	return { message: fromMessage ? fromMessage.groups.text : message, field: field ?? (aboutEab ? "eabKid" : null) };
 }
 
-/** The CA's own sentence of a refusal (error.acme-refused, message_values.message) for the refused box, else the shown message */
+/** The CA's own sentence of a refusal (error.acme-refused, message_values.message), else the shown message */
 export const refusalText = (apiError, shown) => {
 	const own = apiError?.message_i18n === "error.acme-refused" ? apiError.message_values?.message : undefined;
 	return typeof own === "string" && own !== "" ? own : shown;
