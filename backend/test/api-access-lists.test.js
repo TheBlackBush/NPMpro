@@ -84,6 +84,7 @@ it("creates a list: 201, hashed passwords, a htpasswd file only the owner reads,
 	const file = await api.read(`data/access/${created.id}`);
 	assert.equal(file, `bob:${row.password}\n`);
 	assert.equal(file.includes("bobs-password-1"), false);
+	// biome-ignore lint/suspicious/noBitwiseOperators: masks the permission bits of a file mode
 	assert.equal((await stat(path.join(api.root, `data/access/${created.id}`))).mode & 0o077, 0);
 
 	const audit = await api.db("audit_log").where({ object_type: "access-list", object_id: created.id }).first();

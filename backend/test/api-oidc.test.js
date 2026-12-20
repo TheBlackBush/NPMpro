@@ -344,9 +344,12 @@ it("stores an uploaded icon, serves it publicly and shows its URL on the sign-in
 it("refuses icons that are the wrong type, too large, unsafe or missing", async () => {
 	const stored = await storedMeta();
 	const unsafe = [
+		// biome-ignore lint/security/noSecrets: an unsafe SVG sample, not a secret
 		'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+		// biome-ignore lint/security/noSecrets: an unsafe SVG sample, not a secret
 		'<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>',
 		'<svg xmlns="http://www.w3.org/2000/svg"><image href="https://evil.example.com/x.png"/></svg>',
+		// biome-ignore lint/security/noSecrets: an unsafe SVG sample, not a secret
 		'<svg xmlns="http://www.w3.org/2000/svg"><foreignObject/></svg>',
 	];
 	for (const text of unsafe) {

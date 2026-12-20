@@ -111,8 +111,8 @@ before(async () => {
 	assert.equal(credential.status, 201, credential.text);
 	credentialId = credential.body.id;
 });
-after(() => api?.stop());
 beforeEach(() => api.outside.clearCalls());
+after(() => api?.stop());
 
 for (const type of TYPES) {
 	it(`${type.label}: a failing configure on create still leaves the row and the audit entry`, async () => {

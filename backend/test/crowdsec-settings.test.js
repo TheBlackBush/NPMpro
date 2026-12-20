@@ -104,6 +104,7 @@ it("writes the ban response as the bouncer reads it", () => {
 });
 
 it("refuses to write a value with a line break", () => {
+	// biome-ignore lint/security/noSecrets: an API key with a line break, not a secret
 	assert.throws(() => renderCrowdsecConf(on({ api_key: "a\nENABLED=false" })), /API_KEY/u);
 });
 

@@ -565,7 +565,7 @@ it("merges two access lists into one file for the host and removes the file with
 	}
 	const host = await make({ npmpro_access_list_type: "custom", npmpro_access_list_ids: lists });
 	const config = await configOf(host);
-	const file = config.match(/auth_basic_user_file\s+(\S+);/u)[1];
+	const file = config.match(/auth_basic_user_file\s+(?<file>\S+);/u).groups.file;
 	assert.match(file, /^\/data\/access\//u);
 	const merged = await read(file.slice(1));
 	assert.match(merged, /^first:/mu);

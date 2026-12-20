@@ -160,6 +160,7 @@ it("writes atomically with mode 600 and leaves no temporary file", async () => {
 		await writeFile(file, "old");
 		await writeConnectionFile(file, { version: 1 });
 		assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { version: 1 });
+		// biome-ignore lint/suspicious/noBitwiseOperators: masks the permission bits of a file mode
 		assert.equal((await stat(file)).mode & 0o777, 0o600);
 		assert.deepEqual(await readdir(dir), ["database.json"]);
 		await assert.rejects(writeConnectionFile(path.join(dir, "missing", "database.json"), { version: 1 }));

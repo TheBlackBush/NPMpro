@@ -102,6 +102,7 @@ it("renders each setting", () => {
 	assert.ok(out.stream.includes("js_engine qjs;"));
 });
 
+// biome-ignore lint/security/noSecrets: a key exchange group name, not a secret
 it("post-quantum only offers X25519MLKEM768", () => {
 	const out = renderNginxCore({ ...DEFAULTS, force_mlkem: true, tls12: false, secp_curves: false });
 	assert.ok(out.http.includes("ssl_ecdh_curve X25519MLKEM768;"));

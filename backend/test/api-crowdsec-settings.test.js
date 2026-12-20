@@ -277,6 +277,7 @@ it("refuses invalid bodies and keeps the settings", async () => {
 		"URL with a space": { api_url: "http://a b:8080" },
 		"URL with a user": { api_url: "http://user:pw@lapi:8080" },
 		"value with #": { scenarios_containing: "http-#" },
+		// biome-ignore lint/security/noSecrets: a captcha key with a line break, not a secret
 		"value with a line break": { captcha_site_key: "a\nENABLED=true" },
 		"page outside /data/crowdsec": { ban_template_path: "/etc/passwd" },
 		"page with ..": { ban_template_path: "/data/crowdsec/../npmpro/database.sqlite" },
