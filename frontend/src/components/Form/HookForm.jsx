@@ -462,7 +462,6 @@ export {
 	useFieldOrder,
 	useFocusFirstError,
 	useFocusTarget,
-	useFocusTargets,
 	useFormTabs,
 	useListRecheck,
 	usePendingEntries,

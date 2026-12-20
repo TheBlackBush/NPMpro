@@ -18,6 +18,7 @@ import { beautify } from "../lib/nginx-beautify.js";
 import { quoteLocation, serverNames } from "../lib/nginx-quote.js";
 import { fetchOcsp, staplingFileReady } from "../lib/ocsp-fetch.js";
 import { rooted } from "../lib/paths.js";
+import { readTextOrNull } from "../lib/plain-helpers.js";
 import { RATE_LIMIT_TYPES, renderRateLimit, renderStreamRateLimit } from "../lib/rate-limit.js";
 import { recoverFromFailedReload } from "../lib/reload-recovery.js";
 import { beautifierOn, effectiveEnv } from "../lib/runtime-config.js";
@@ -80,14 +81,12 @@ const setUpstreamName = (item, ownName) => {
 	return !isCustom;
 };
 
-const readOrNull = (file) => readFile(file, "utf8").catch(() => null);
-
 // the config (and .err) of each host as it is on disk, null where there is none
 const readConfigs = (entries) =>
 	Promise.all(
 		entries.map(async ({ hostType, host }) => {
 			const file = internalNginx.getConfigName(hostType, host.id);
-			return { file, conf: await readOrNull(file), err: await readOrNull(`${file}.err`) };
+			return { file, conf: await readTextOrNull(file), err: await readTextOrNull(`${file}.err`) };
 		}),
 	);
 

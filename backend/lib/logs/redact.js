@@ -213,4 +213,4 @@ const redactLine = (source, text, { redact }) => {
 	return cutLine(cut ? `${out}${MARK}` : out);
 };
 
-export { HIDDEN, redactLine, redactTarget, TARGET_MAX };
+export { HIDDEN, redactLine, redactTarget };

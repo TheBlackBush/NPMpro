@@ -178,7 +178,6 @@ const sanitizeGeoipMeta = (meta) => {
 
 export {
 	GEOIP_ENV_KEYS,
-	LIVE_LOG_HISTORY_MAX,
 	MONITORING_ENV_KEYS,
 	mergeGeoipConfig,
 	mergeMonitoringConfig,

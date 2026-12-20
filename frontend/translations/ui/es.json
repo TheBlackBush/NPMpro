@@ -2387,7 +2387,6 @@
 	"settings.crowdsec.status.never": "Nunca",
 	"settings.crowdsec.status.no-error": "Ninguno",
 	"settings.crowdsec.status.off": "Bouncer desactivado",
-	"settings.crowdsec.template.hint": "Un archivo en /data/crowdsec/. Edítelo allí; se vuelve a cargar al guardar aquí.",
 	"settings.crowdsec.test": "Probar conexión",
 	"settings.crowdsec.test-failed": "La prueba de conexión ha fallado.",
 	"settings.crowdsec.test.hint": "Prueba los valores del formulario; un campo de clave vacío usa la clave guardada.",

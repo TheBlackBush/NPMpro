@@ -2,14 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { it } from "node:test";
-import {
-	ACCESS_FIELDS,
-	LOG_FORMATS,
-	renderClassic,
-	renderJson,
-	STREAM_FIELDS,
-	tokenizeClassic,
-} from "../lib/log-format.js";
+import { ACCESS_FIELDS, LOG_FORMATS, STREAM_FIELDS, tokenizeClassic } from "../lib/log-format.js";
+import { renderClassic, renderJson } from "./support/log-format-oracle.js";
 
 const NGINX_CONF = readFileSync(path.join(import.meta.dirname, "../../rootfs/usr/local/nginx/conf/nginx.conf"), "utf8");
 const HOST_ID_MAP = /map \$host \$npmpro_host_id \{\s*default "-";\s*\}/u;

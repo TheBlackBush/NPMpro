@@ -5,7 +5,7 @@ const ID = "certificates.caa";
 /** How long the names and the CA stay unchanged before a window asks (it asks while the user types) */
 export const CAA_DEBOUNCE_MS = 800;
 /** The most names one request checks */
-export const CAA_MAX_NAMES = 100;
+const CAA_MAX_NAMES = 100;
 /** The most name lines a note or a tooltip shows; the rest is counted */
 export const CAA_MAX_LINES = 5;
 

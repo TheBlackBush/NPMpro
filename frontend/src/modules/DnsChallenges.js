@@ -138,7 +138,7 @@ export function resultCounts(results) {
 }
 
 /** The most records one delete request takes (the route's limit) */
-export const BATCH_LIMIT = 100;
+const BATCH_LIMIT = 100;
 
 /** The body items cut into requests of at most BATCH_LIMIT, in order */
 export function batchesOf(body) {

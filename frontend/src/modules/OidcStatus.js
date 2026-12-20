@@ -37,4 +37,4 @@ function oidcMissingFields(data) {
 	return CONNECTION_FIELDS.filter((field) => !set[field]);
 }
 
-export { CONNECTION_FIELDS, oidcCallbackUrl, oidcMissingFields };
+export { oidcCallbackUrl, oidcMissingFields };

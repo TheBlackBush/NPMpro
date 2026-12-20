@@ -290,7 +290,6 @@ export {
 	defaultSource,
 	droppedCount,
 	emptyMessageId,
-	FOLLOW_SLACK_PX,
 	fixedHostOptions,
 	HIDDEN_CLOSE_MS,
 	initialState,

@@ -425,4 +425,4 @@ export const createLogHub = ({
 	};
 };
 
-export { closeAtOnce, DEFAULT_LIMITS };
+export { closeAtOnce };

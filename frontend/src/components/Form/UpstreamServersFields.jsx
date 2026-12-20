@@ -83,7 +83,7 @@ const rowNames = (path) => ({
  * @param {Object} props
  * @param {Object} props.server  the server's current values (weight, maxFails, failTimeout, backup, down)
  */
-export function ServerBadges({ server }) {
+function ServerBadges({ server }) {
 	const badges = serverBadges(server);
 	if (badges.length === 0) return null;
 	return (

@@ -57,10 +57,4 @@ const replacementPlugin = (providerKey, authenticator) =>
 		? dnsPlugins[providerKey]
 		: null;
 
-export {
-	formerAuthenticators,
-	missingProviderMessage,
-	REPLACED_AUTHENTICATORS,
-	removedProviderMessage,
-	replacementPlugin,
-};
+export { formerAuthenticators, missingProviderMessage, removedProviderMessage, replacementPlugin };

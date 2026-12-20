@@ -144,4 +144,4 @@ const updateDbip = async ({ editions, dir, fetch, now = () => new Date(), maxByt
 	return { ok: true, updated };
 };
 
-export { DBIP_MAX_BYTES, DBIP_URL, dbipUrl, monthOf, previousMonth, updateDbip };
+export { dbipUrl, monthOf, previousMonth, updateDbip };

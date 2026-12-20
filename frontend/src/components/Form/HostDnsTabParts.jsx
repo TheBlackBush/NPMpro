@@ -58,7 +58,7 @@ export function showRefusedTicks(wanted, states) {
 }
 
 // the text of a probe: checking, its answer, or that it could not run; null before a probe
-export function ProbeText({ probe }) {
+function ProbeText({ probe }) {
 	if (probe?.status === "checking") {
 		return (
 			<T id={probe.address ? "host-dns.checking" : "host-dns.checking-plain"} data={{ address: probe.address }} />

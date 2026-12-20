@@ -7,6 +7,7 @@ import { usePendingEntries } from "src/components/Form/HookForm";
 import { useRuntimeSettings, useSaveRuntimeSettings } from "src/hooks";
 import { intl, T } from "src/locale";
 import { formatApiError } from "src/modules/ApiError";
+import { camel } from "src/modules/CaseNames";
 import { listPathOf } from "src/modules/HostRetry";
 import {
 	appliesMessageId,
@@ -30,7 +31,6 @@ import { SettingsLead } from "../SettingsLead";
 import { ShadowedNote } from "../ShadowedNote";
 import { StatusAlert } from "../StatusAlert";
 
-const camel = (s) => s.replaceAll(/_(?<c>[a-z])/gu, (...m) => m.at(-1).c.toUpperCase());
 const hasMessage = (id) => Boolean(intl.messages[id]);
 const formatMessage = (id, values) => intl.formatMessage({ id }, values);
 

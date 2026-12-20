@@ -75,8 +75,6 @@ const setupDefaultSettings = async () => {
 		logger.info("Default settings added");
 	}
 
-	await settingModel.query().deleteById("oidc-config");
-
 	await regenerateDefaultSite();
 };
 

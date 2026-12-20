@@ -1,3 +1,5 @@
+import { pad } from "../plain-helpers.js";
+
 const sqlitePragmas = (conn, done) => {
 	conn.pragma("synchronous = NORMAL");
 	// deleted rows (old secrets) are overwritten, not left in free pages
@@ -25,7 +27,6 @@ const processZone = () =>
 const utcOffsetOf = (date) => {
 	const minutes = -date.getTimezoneOffset();
 	const abs = Math.abs(minutes);
-	const pad = (value) => String(value).padStart(2, "0");
 	return `${minutes < 0 ? "-" : "+"}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 };
 

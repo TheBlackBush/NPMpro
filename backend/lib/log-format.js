@@ -8,12 +8,6 @@
 
 const field = (name, classic = "plain", variable = `$${name}`) => ({ classic, name, variable });
 
-const WRAP = {
-	bracket: (text) => `[${text}]`,
-	plain: (text) => text,
-	quoted: (text) => `"${text}"`,
-};
-
 const PATTERNS = {
 	bracket: String.raw`\[([^\]]*)\]`,
 	plain: String.raw`(\S*)`,
@@ -72,21 +66,6 @@ export const STREAM_FIELDS = [
 	field("session_time"),
 	field("stream_id", "plain", "$npmpro_stream_id"),
 ];
-
-/**
- * The text of a nginx `log_format` for a field list.
- * @param {LogField[]} fields
- * @returns {string}
- */
-export const renderClassic = (fields) => fields.map((item) => WRAP[item.classic](item.variable)).join(" ");
-
-/**
- * The text of a nginx `log_format escape=json` for a field list: one object per line, every value quoted (nginx
- * writes a variable that is not found as an empty string, so the line is always valid JSON), keys in field order.
- * @param {LogField[]} fields
- * @returns {string}
- */
-export const renderJson = (fields) => `{${fields.map((item) => `"${item.name}":"${item.variable}"`).join(",")}}`;
 
 /**
  * Splits a classic log line into its fields, or null when the whole line does not match.

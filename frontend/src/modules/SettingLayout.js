@@ -7,7 +7,7 @@ import { cn } from "../lib/utils.js";
 import { errorPaths } from "./HookForm.js";
 
 /** inline: control on the right; block: field under the name; switch: always a row; value: a read-only value */
-export const LINE_LAYOUTS = Object.freeze(["inline", "block", "switch", "value"]);
+const LINE_LAYOUTS = Object.freeze(["inline", "block", "switch", "value"]);
 
 const TITLE = "text-sm font-semibold";
 const HINT = "mt-0.5 text-[0.8rem] text-muted-foreground";

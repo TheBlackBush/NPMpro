@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { it } from "node:test";
+import { camel } from "./CaseNames.js";
 import {
 	appliesMessageId,
 	defaultKeySize,
@@ -141,7 +142,6 @@ it("certificates payload carries the warning days", () => {
 });
 
 it("GROUP_KEYS match the backend response schemas", () => {
-	const camel = (s) => s.replaceAll(/_(?<c>[a-z])/gu, (...m) => m.at(-1).c.toUpperCase());
 	for (const group of Object.keys(GROUP_KEYS)) {
 		const url = new URL(`../../../backend/schema/components/runtime-${group}-setting-object.json`, import.meta.url);
 		const props = Object.keys(JSON.parse(readFileSync(url, "utf8")).properties).filter(
@@ -258,7 +258,6 @@ it("sends the restart settings like the others", () => {
 
 it("has a label for every restart setting of the backend, in en.json", async () => {
 	const { RUNTIME_RULES } = await import("../../../backend/lib/runtime-rule-table.js");
-	const camel = (s) => s.replaceAll(/_(?<c>[a-z])/gu, (...m) => m.at(-1).c.toUpperCase());
 	const en = JSON.parse(readFileSync(new URL("../../translations/ui/en.json", import.meta.url), "utf8"));
 	const restart = RUNTIME_RULES.filter((rule) => rule.applies === "restart").map((rule) => camel(rule.key));
 	assert.ok(restart.length > 0);

@@ -221,7 +221,6 @@ export {
 	HASH_KEYS,
 	HTTP_METHODS,
 	LB_DEFAULTS,
-	MAX_SERVERS,
 	normalizeServer,
 	normalizeServers,
 	STREAM_METHODS,

@@ -11,15 +11,13 @@ export function modalityAfter(current, eventType) {
 	return current;
 }
 
+const remember = (event) => {
+	last = modalityAfter(last, event.type);
+};
+
 if (typeof document !== "undefined") {
 	for (const type of ["keydown", "pointerdown"]) {
-		document.addEventListener(
-			type,
-			(event) => {
-				last = modalityAfter(last, event.type);
-			},
-			{ capture: true, passive: true },
-		);
+		document.addEventListener(type, remember, { capture: true, passive: true });
 	}
 }
 
@@ -40,7 +38,7 @@ export function returnFocusOnlyForKeyboard(event) {
 
 // set on an element that got the focus back after a pointer close: the stylesheet hides its focus ring until a key is
 // pressed or the focus moves on
-export const QUIET_FOCUS_ATTRIBUTE = "data-focus-quiet";
+const QUIET_FOCUS_ATTRIBUTE = "data-focus-quiet";
 
 /** Pure: whether a focus given back after a window closed should hide its ring */
 export function quietFocus(input) {

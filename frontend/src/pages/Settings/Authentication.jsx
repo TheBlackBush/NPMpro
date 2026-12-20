@@ -18,7 +18,8 @@ import {
 	passwordResetPayload,
 	passwordResetState,
 } from "src/modules/AuthenticationForms";
-import { camel, parseDomains } from "src/modules/Oidc";
+import { camel } from "src/modules/CaseNames";
+import { parseDomains } from "src/modules/Oidc";
 import { oidcMissingFields } from "src/modules/OidcStatus";
 import { ruleShadowedNames } from "src/modules/ShadowedNote";
 import { validations } from "src/modules/Validations";

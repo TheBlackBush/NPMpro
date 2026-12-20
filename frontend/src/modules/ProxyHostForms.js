@@ -165,7 +165,7 @@ export const hostRecheckOnScheme = (previous, scheme) => scheme === "empty" || p
  * @param   {Object[]} [savedRows]  the saved locations
  * @returns {boolean}  true when the row breaks the rule
  */
-export const aliasPrefixError = (row, savedRows = []) => {
+const aliasPrefixError = (row, savedRows = []) => {
 	const folder = String(row.forwardHost ?? "");
 	if (row.forwardScheme !== "path" || !folder.endsWith("/")) return false;
 	if (!["", "^~ "].includes(row.locationType ?? "")) return false;

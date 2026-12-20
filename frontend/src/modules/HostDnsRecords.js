@@ -64,19 +64,6 @@ export const sameName = (a, b) => lower(a) === lower(b);
 export const ofOtherOwner = (record) => record?.reason === "host-dns.other-owner";
 
 /**
- * The TTL a new record gets: the TTL an existing record keeps, else 300 raised to the provider's lowest TTL
- *
- * @param   {{ minTtl?: number|null }|null|undefined} provider  an entry of GET /nginx/ddns/providers
- * @param   {{ ttl?: number|null }|null} [existing]  the record already at the name
- * @returns {number}
- */
-export function ttlFor(provider, existing) {
-	if (Number.isInteger(existing?.ttl) && existing.ttl > 0) return existing.ttl;
-	const floor = Number.isInteger(provider?.minTtl) ? provider.minTtl : 0;
-	return Math.max(300, floor);
-}
-
-/**
  * Whether the user must say "I checked from outside": every probe answer but a reachable one that the server still
  * remembers, and a probe that did not run (the check is soft, never a refusal from inside). No public address is a
  * block, not a confirmation (reachBlocked).
@@ -445,6 +432,3 @@ export function createPoller(now = Date.now) {
 		return delay;
 	};
 }
-
-/** The line of a name's state for a list tooltip: { id, values, tone, detail }, null for a name without one */
-export const stateLine = (record) => lineOf(record);

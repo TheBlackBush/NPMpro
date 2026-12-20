@@ -114,7 +114,7 @@ export function hostCheckBadge(results) {
 }
 
 /** The wildcard name that answered for a name: `*.` and the name without its first label */
-export const wildcardOf = (name) => `*.${String(name).split(".").slice(1).join(".")}`;
+const wildcardOf = (name) => `*.${String(name).split(".").slice(1).join(".")}`;
 
 /**
  * What one name's line shows

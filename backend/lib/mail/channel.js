@@ -244,4 +244,4 @@ const createMailChannel = ({ settings, admins, send, render, audit, log, clock =
 	};
 };
 
-export { createMailChannel, GROUP_DELAY_MS, RETRY_DELAYS };
+export { createMailChannel, RETRY_DELAYS };

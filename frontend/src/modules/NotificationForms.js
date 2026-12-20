@@ -6,7 +6,7 @@
 import { lockedIn } from "./SettingsForms.js";
 
 export const MAIL_LANGUAGES = ["en", "de", "zh", "fr", "es", "pt", "ru", "it", "nl", "pl", "ja", "ko", "uk"];
-export const SECURITY_MODES = ["starttls", "tls", "none"];
+const SECURITY_MODES = ["starttls", "tls", "none"];
 
 // the backend's limits and patterns (lib/mail/settings-rules.js)
 const ADDRESS_PATTERN = /^[^\s@<>()",;:\\]+@[^\s@<>()",;:\\]+$/u;

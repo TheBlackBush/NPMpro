@@ -1,23 +1,25 @@
+import { pad } from "../plain-helpers.js";
+
 // The server-side include (SSI) commands a landing page may hold (built-in or custom), and how they are filled. nginx
 // fills them where it serves a page (ssi on); the CrowdSec bouncer's ban and captcha pages are filled with the same
 // rules by rootfs/usr/local/share/lua/5.1/npmpro_pages.lua, and the preview by fillPlaceholders. Allowed: echo of the
 // six variables below (HTML-escaped, nginx's default encoding) and config timefmt. Anything else (include, set, if,
 // other variables) would give the author of a custom page server-side reach, so a save refuses it.
 
-export const ECHO_VARS = ["remote_addr", "date_gmt", "date_local", "status", "host", "npmpro_visit_time"];
-// nginx's default timefmt
-export const DEFAULT_TIMEFMT = "%A, %d-%b-%Y %H:%M:%S %Z";
-
-const COMMAND = /<!--#\s*([a-z]+)((?:\s+[a-z]+="[^"]*")*)\s*-->/gu;
-const ATTRIBUTE = /([a-z]+)="([^"]*)"/gu;
+const COMMAND = /<!--#\s*(?<command>[a-z]+)(?<attributes>(?:\s+[a-z]+="[^"]*")*)\s*-->/gu;
+const ATTRIBUTE = /(?<name>[a-z]+)="(?<value>[^"]*)"/gu;
 const OPENER = /<!--#/gu;
-const SPECIFIER = /%(.)/gsu;
+const SPECIFIER = /%(?<letter>.)/gsu;
 const TIME_LETTERS = new Set(["Y", "m", "d", "H", "M", "S", "Z", "A", "b", "%"]);
 const ECHO_ATTRIBUTES = new Set(["var", "default", "encoding"]);
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const SPECIAL = /[&<>"']/gu;
+
+const ECHO_VARS = ["remote_addr", "date_gmt", "date_local", "status", "host", "npmpro_visit_time"];
+// nginx's default timefmt
+const DEFAULT_TIMEFMT = "%A, %d-%b-%Y %H:%M:%S %Z";
 
 const attributesOf = (text) =>
 	Object.fromEntries([...text.matchAll(ATTRIBUTE)].map(([, name, value]) => [name, value]));
@@ -26,7 +28,7 @@ const attributesOf = (text) =>
  * @param   {string} text
  * @returns {string}  text with & < > " ' as entities
  */
-export const escapeHtml = (text) => String(text).replace(SPECIAL, (char) => ESCAPES[char]);
+const escapeHtml = (text) => String(text).replace(SPECIAL, (char) => ESCAPES[char]);
 
 /**
  * What is wrong with the SSI commands of a page, as English sentences for the API error
@@ -34,7 +36,7 @@ export const escapeHtml = (text) => String(text).replace(SPECIAL, (char) => ESCA
  * @param   {string} html
  * @returns {string[]}  empty when every command is allowed
  */
-export const ssiProblems = (html) => {
+const ssiProblems = (html) => {
 	const problems = [];
 	const commands = [...html.matchAll(COMMAND)];
 	if (commands.length !== [...html.matchAll(OPENER)].length) {
@@ -63,8 +65,6 @@ export const ssiProblems = (html) => {
 	}
 	return [...new Set(problems)];
 };
-
-const pad = (number) => String(number).padStart(2, "0");
 
 // strftime for the specifiers ssiProblems allows, in UTC (the preview shows date_local in UTC too)
 const formatTime = (format, date) =>
@@ -103,7 +103,7 @@ const formatTime = (format, date) =>
  * @param   {{ remote_addr?: string, status?: number|string, host?: string, npmpro_visit_time?: string, now?: Date }} values
  * @returns {string}
  */
-export const fillPlaceholders = (html, values) => {
+const fillPlaceholders = (html, values) => {
 	let timefmt = DEFAULT_TIMEFMT;
 	const now = values.now ?? new Date();
 	return html.replace(COMMAND, (_, command, rawAttributes) => {
@@ -118,3 +118,5 @@ export const fillPlaceholders = (html, values) => {
 		return escapeHtml(value === "" ? (attributes.default ?? "") : value);
 	});
 };
+
+export { DEFAULT_TIMEFMT, ECHO_VARS, escapeHtml, fillPlaceholders, ssiProblems };

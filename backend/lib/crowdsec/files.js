@@ -141,7 +141,6 @@ export {
 	ADMIN_INCLUDES,
 	ADMIN_OUT,
 	applyCrowdsecFiles,
-	BOUNCER_INCLUDE,
 	bouncerLoaded,
 	captchaCsp,
 	crowdsecFiles,
