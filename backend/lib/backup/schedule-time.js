@@ -1,5 +1,5 @@
-// When a backup schedule is due. Pure: the zone is passed in; the backend uses the process time zone
-// (TZ), the frontend copy (src/modules/ScheduleTime.js) the server's zone through Intl.
+// When a backup schedule is due. Pure: the zone is passed in; the backend uses the process time zone (TZ), the
+// frontend copy (src/modules/ScheduleTime.js) the server's zone through Intl. Both files must change together.
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -60,9 +60,10 @@ const nextRun = (schedule, after, zone = localZone) => {
 	for (let offset = 0; offset <= MAX_DAYS; offset++) {
 		// noon is never in a gap, so it names the calendar day
 		const day = zone.parts(zone.instant(start.year, start.month, start.day + offset, 12, 0));
-		if (!isRunDay(schedule, day)) continue;
-		const at = wallTime(zone, day, Number(hours), Number(minutes));
-		if (at.getTime() > afterMs) return at;
+		if (isRunDay(schedule, day)) {
+			const at = wallTime(zone, day, Number(hours), Number(minutes));
+			if (at.getTime() > afterMs) return at;
+		}
 	}
 	throw new Error(`No run time for the schedule within ${MAX_DAYS} days`);
 };
