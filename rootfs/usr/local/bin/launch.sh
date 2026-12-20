@@ -108,7 +108,7 @@ if grep -qxF "include /usr/local/nginx/conf/crowdsec-bouncer.conf;" /data/npmpro
     fi
     crowdsec_message=""
     if [ ! -f /data/npmpro/crowdsec.conf ] && [ -f /data/crowdsec/crowdsec.conf ]; then
-        # the first start after the move: the backend writes the new file from the imported settings and reloads
+        # only the old file exists: the backend writes the new one from the imported settings and reloads
         crowdsec_message="CrowdSec: the bouncer settings move to /data/npmpro/crowdsec.conf, the bouncer starts after the backend wrote them"
     elif [ -n "$crowdsec_unusable" ]; then
         crowdsec_message="CrowdSec: $crowdsec_unusable $crowdsec_reason, the bouncer stays off until it is fixed (Settings, CrowdSec)"
@@ -128,8 +128,8 @@ fi
 geoip-conf-check.sh
 
 # A full regeneration (REGENERATE_ALL) keeps the previous host configs, so the sites keep working until the backend
-# has written the new ones and reloads once. Only when nginx rejects them (an update changed what nginx accepts) they
-# are moved aside and nginx starts without them; the backend removes the moved files after the regeneration.
+# has written the new ones and reloads once. They are moved aside only when nginx rejects them (an update changed what
+# nginx accepts), and nginx then starts without them; the backend removes the moved files after the regeneration.
 if ! nginx -tq; then
     # The country database line of geoip.conf can be what nginx rejects (a file the check above passed but nginx cannot
     # read): the off variant lets every visitor pass. It stays while the fallbacks below run, so each tests its own

@@ -83,7 +83,7 @@ write_resolver() {
 }
 if [ "$1" = "--if-missing" ]; then
     dir="$2"
-    # resolver.conf is new in this version: an upgrade has the four files but not this one, and nginx.conf includes it
+    # an install from before resolver.conf has the four files but not this one, and nginx.conf includes it
     [ -f "$dir/resolver.conf" ] || write_resolver
     if [ -f "$dir/core-main.conf" ] && [ -f "$dir/core-events.conf" ] && [ -f "$dir/core-http.conf" ] && [ -f "$dir/core-stream.conf" ]; then
         exit 0

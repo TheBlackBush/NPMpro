@@ -1,8 +1,8 @@
 #!/usr/bin/env sh
 # The --geoip-database arguments for GoAccess: the files of the provider the backend wrote into <dir>/provider
-# (Settings, GeoIP). Without that file, or with a value that is not a provider id (the first start of this version),
-# the GeoLite2 files when any exists, as before, else the DB-IP files; never both sets. The file names are fixed here,
-# nothing from the marker reaches the output. Usage: geoip-goaccess-args.sh [dir]
+# (Settings, GeoIP). Without that file, or with a value that is not a provider id, the GeoLite2 files when any exists,
+# else the DB-IP files; never both sets. The file names are fixed here, nothing from the provider file reaches the
+# output. Usage: geoip-goaccess-args.sh [dir]
 set -u
 dir="${1:-/data/goaccess/geoip}"
 provider="$(head -n 1 "$dir/provider" 2> /dev/null | tr -d ' \r')"

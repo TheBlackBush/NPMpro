@@ -107,7 +107,7 @@ chown -R 0:0 /usr/local/nginx/conf/conf.d
 
 # As root, the nginx workers run as npmpro-worker (uid/gid 101) when the container has the capabilities for it:
 # SETUID and SETGID (start the workers as another user) and CHOWN (give them read access). Without them the workers
-# stay root, as before, and the log says what to add.
+# stay root, and the log says what to add.
 if [ "$PUID" = "0" ]; then
     capeff="$(awk '/^CapEff:/ {print $2}' /proc/self/status)"
     if [ $((0x$capeff & 0xC1)) -eq $((0xC1)) ]; then
@@ -247,7 +247,7 @@ else
         for dir in /data/public/acme-challenge /data/access /data/public/avatar /data/public/gravatar /data/public/pages; do
             [ -d "$dir" ] || continue
             # -links 1 is for files only (a hard link could point outside); a folder has a link count above 1 on most
-            # file systems, so with it the folders kept their group and the 750 locked the workers out
+            # file systems, so it would skip the folders and the 750 would lock the workers out
             find "$dir" -type d -exec chgrp -h 101 {} +
             find "$dir" -type f -links 1 -exec chgrp -h 101 {} +
             find "$dir" -type d -exec chmod 750 {} +
