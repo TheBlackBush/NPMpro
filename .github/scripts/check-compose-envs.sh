@@ -3,7 +3,7 @@
 # refuses. Supported: NPMPRO_RUNTIME_ENVS and NPMPRO_STARTUP_ENVS in envs.sh, COOKIE_SECRET and the names the backend
 # rule files read (OIDC_*, TRAFFIC_*, GEOIP_* and SMTP_*, LIVE_LOG_HISTORY, PUBLIC_URL, MAIL_LANGUAGE, PASSWORD_RESET,
 # MAIL_INVITATIONS, MAIL_ACCOUNT_NOTICES, ALERT_ADDRESSES). Refused: the names envs.sh stops on with "not supported" or
-# "replaced by".
+# "replaced by ACME_SERVER".
 # Every NPMPRO_SECRET_ENVS name the service lists also needs its commented NAME_FILE=/run/secrets/ line, and a
 # NAME_FILE line must belong to one of them (NPMPRO_SECRET_KEY_FILE is a path setting, not the file form of a secret).
 # The pkgs.alpinelinux.org links in compose.yaml must name the Alpine branch of the image (the last FROM alpine: of the

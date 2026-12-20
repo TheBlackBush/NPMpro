@@ -272,13 +272,15 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     # request to the AppSec, never the upstream; git apply fails the build when upstream changes the file under it
     cd /src/lua-cs-bouncer && \
     git apply /tmp/lua-cs-bouncer-appsec-request-id.patch && \
-    # live mode remembers a failed LAPI answer for the cache period (patches/lua-cs-bouncer-live-failure-cache.patch),
-    # so an unreachable LAPI delays a client once per period, not on every request
+    # live mode remembers a failed LAPI answer for CACHE_EXPIRATION seconds (Settings, CrowdSec: Cache answers for;
+    # patches/lua-cs-bouncer-live-failure-cache.patch), so an unreachable LAPI delays a client once per period, not on
+    # every request
     git apply /tmp/lua-cs-bouncer-live-failure-cache.patch && \
     # the AppSec request starts from the headers the client sent (patches/lua-cs-bouncer-appsec-client-headers.patch),
     # kept by crowdsec-bouncer.conf before nginx rewrites or removes them for the upstream
     git apply /tmp/lua-cs-bouncer-appsec-client-headers.patch && \
-    # an AppSec that answers 401 (key refused) lets the request pass and logs one error line a minute
+    # an AppSec 401 (key refused) lets the request pass only while the backend has confirmed the refusal with its LAPI
+    # (/run/npmpro/crowdsec-key-refused); any other 401 keeps the failure action; one error line a minute
     # (patches/lua-cs-bouncer-appsec-key-refused.patch)
     git apply /tmp/lua-cs-bouncer-appsec-key-refused.patch && \
     cd /app && \

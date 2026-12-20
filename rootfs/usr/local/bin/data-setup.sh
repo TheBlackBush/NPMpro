@@ -404,7 +404,8 @@ if grep -q "^error_log /data/nginx/logs/tls.log " /data/npmpro/nginx/tls-log.con
 fi
 
 # secrets live here: TLS keys, htpasswd files, the database and keys, logs, the CrowdSec API key and custom nginx
-# snippets (often with tokens); nginx runs as the same user, so 700/600 keeps them readable for it
+# snippets (often with tokens); 700/600 keeps them readable for nginx (the PUID user, or root's master), and start.sh
+# opens /data/access to the npmpro-worker workers
 find /data/tls \
      /data/access \
      /data/npmpro \

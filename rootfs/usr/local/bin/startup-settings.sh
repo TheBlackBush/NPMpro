@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
-# Sourced by envs.sh and healthcheck.sh. Reads the startup settings the backend writes when one is saved in the UI (TZ,
-# GOA, the GoAccess options, the instance CA; backend/lib/runtime-rules.js renderStartupSettings). The file is data: it is never sourced or evaluated, each
-# line is matched against a strict pattern and anything else is ignored.
+# Sourced by envs.sh. Reads the startup settings the backend writes when one is saved in the UI (TZ, GOA, the
+# GoAccess options, the instance CA; backend/lib/runtime-rules.js renderStartupSettings). The file is data: it is
+# never sourced or evaluated, each line is matched against a strict pattern and anything else is ignored.
 #   GOA=true or GOA=false
 #   goaccess_keep_days=1 to 366, goaccess_anonymize=off|1|2|3, goaccess_drop_query_strings, goaccess_real_os and
 #   goaccess_resolve_hosts =true|false (GoAccess options: envs.sh turns them into fixed GOACLA flags)
@@ -29,8 +29,8 @@ startup_settings_readable() {
     return 0
 }
 
-# prints the name of the setting the line $1 sets (GOA, TZ, ACME_SERVER or a goaccess_ option) when the line is valid,
-# nothing otherwise; $2 is the zoneinfo folder
+# prints the name of the setting the line $1 sets (GOA, TZ, ACME_SERVER, ACME_EMAIL_STORED or a goaccess_ option) when
+# the line is valid, nothing otherwise; $2 is the zoneinfo folder
 startup_setting_name() {
     case "$1" in
         GOA=true | GOA=false)
@@ -78,8 +78,9 @@ startup_setting_name() {
     esac
 }
 
-# prints the value of the setting $2 (GOA, TZ, ACME_SERVER or a goaccess_ option) from the file $1, the last valid line
-# wins; nothing when the file does not set it. $3: the zoneinfo folder, /usr/share/zoneinfo by default
+# prints the value of the setting $2 (GOA, TZ, ACME_SERVER, ACME_EMAIL_STORED or a goaccess_ option) from the file $1,
+# the last valid line wins; nothing when the file does not set it.
+# $3: the zoneinfo folder, /usr/share/zoneinfo by default
 startup_setting() {
     startup_settings_readable "$1" || return 0
     startup_setting_value=""

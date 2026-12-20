@@ -43,7 +43,7 @@ const PATHS = {
 	accessLogConf: ACCESS_LOG_CONF,
 	logrotateConf: LOGROTATE_CONF,
 	nginxDir: rooted("/data/nginx"),
-	// TZ and GOA saved in the UI, read by envs.sh and healthcheck.sh (startup-settings.sh)
+	// TZ and GOA saved in the UI, read by envs.sh (startup-settings.sh)
 	startupSettings: rooted("/data/npmpro/startup-settings.env"),
 	nginxCore: NGINX_CORE_FILES,
 };
