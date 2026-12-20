@@ -11,9 +11,8 @@ const FLUSH_MS = 500;
  * keeps its stack), cut, scrubbed of secrets while it still has its line breaks (a credentials line is hidden to its
  * end), cleaned of control characters and only then stored, so nothing readable from the ring holds a secret.
  *
- * A listener gets what the nginx tailer's listeners get: `{ type: "lines", entries }`, once per FLUSH_MS tick that
- * had new lines. The timer starts with the first line after a flush, only while a listener exists, and never keeps
- * the process alive. A listener that throws affects neither the others nor the logging.
+ * A listener gets what the nginx tailer's listeners get, `{ type: "lines", entries }`, once per FLUSH_MS tick with new
+ * lines. The timer never keeps the process alive; a listener that throws affects neither the others nor the logging.
  *
  * @param   {object}   [options]
  * @param   {number}   [options.size]

@@ -12,8 +12,8 @@ import { hintPath } from "./webhook-url.js";
 
 // The webhook channel of the notification worker. A row is one delivery to one webhook (target_id); its payload is the
 // event envelope. Every attempt goes through a guarded agent made at that moment from the stored URL's scheme
-// (https: any public host, http: private LAN addresses only), never follows a redirect, sends at most 20 KB and reads at
-// most 2 KB of the answer. The URL and the secrets are stored sealed and are opened for the attempt only; they never
+// (https: any public host, http: private LAN addresses only), never follows a redirect, sends at most 20 KB and keeps
+// at most 2 KB of the answer. The URL and the secrets are stored sealed and are opened for the attempt only; they never
 // reach an error text, a log line, a delivery row or an audit row.
 
 const RETRY_DELAYS = [5e3, 300e3, 1_800e3, 7_200e3, 18_000e3, 36_000e3, 86_400e3];

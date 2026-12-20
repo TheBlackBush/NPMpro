@@ -201,8 +201,8 @@ const MAIL_EVENT_IDS = selectableEvents()
 
 /**
  * What is wrong with an alert setting, or null: the i18n key (and the placeholders of its text) of the refusal. A list
- * of addresses names the index (from 0) and, when it is text, the value of the first bad one; an event the mail channel does not offer (an action event,
- * "*", an unknown id) has its own message.
+ * of addresses names the index (from 0) and, when it is text, the value of the first bad one; an event the mail
+ * channel does not offer (an action event, "*", an unknown id) has its own message.
  *
  * @param   {string}  key
  * @param   {*}       value
@@ -295,8 +295,8 @@ const alertProblemOf = (patch, current) => {
 
 /**
  * The same rules over the merged values (mergeEmail: stored and env). A value from env or a legacy stored value that a
- * save kept is not checked anywhere else, so the sender (Tasks 2a.3 and 2a.5) calls this before every send and refuses
- * with a config error when it returns errors, and the GET answers the errors.
+ * save kept is not checked anywhere else, so the sender calls this before every send and refuses with a config error
+ * when it returns errors, and the GET answers the errors.
  *
  * @param   {Object}  values  the values of mergeEmail
  * @returns {{errors: Object<string, string>}}

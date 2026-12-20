@@ -8,10 +8,10 @@ const toLine = (bytes) => {
 };
 
 /**
- * The last `count` complete lines of a file that `accept` keeps, oldest first. It reads backwards in `step`
- * chunks and stops at `count` matches, the start of the file, or after `maxBytes`. Lines are split on the newline
- * byte before decoding, so a multi-byte character across a chunk boundary stays whole. A trailing line without a
- * newline is left out (the tailer sends it once it is complete). A missing file gives an empty list.
+ * The last `count` complete lines of a file that `accept` keeps, oldest first. It reads backwards in `step` chunks
+ * and stops at `count` matches, the start of the file, or after `maxBytes`. Lines are split on the newline byte before
+ * decoding, so a multi-byte character across a chunk boundary stays whole. A trailing line without a newline is left
+ * out (the tailer sends it once complete). A missing file gives an empty list.
  *
  * @param   {string}   path
  * @param   {object}   options

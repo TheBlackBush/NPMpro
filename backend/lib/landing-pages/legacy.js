@@ -35,7 +35,7 @@ const underData = (value) =>
 
 /**
  * @param   {Object} sources
- * @param   {Object|null} sources.stored  the item 30 crowdsec row's meta (null without a row)
+ * @param   {Object|null} sources.stored  the crowdsec row's meta (null without a row)
  * @param   {Record<string, string>|null} sources.lines  the old crowdsec.conf (parseConfLines)
  * @returns {{ ban: string, captcha: string }}  each page's file; anything not a plain path under /data/ is the default
  */
@@ -148,7 +148,7 @@ const importLegacyPage = async (type, file, deps) => {
 };
 
 /**
- * The one import at the first start: the old paths from the item 30 row or the old crowdsec.conf. The pages are read
+ * The one import at the first start: the old paths from the crowdsec row or the old crowdsec.conf. The pages are read
  * first, save(meta) stores the row, and only then the old files are removed or renamed to .before-pages.
  *
  * @param   {Object} deps

@@ -10,9 +10,9 @@ const MAX_CHUNK = 8388608;
 const isMissing = (err) => err.code === "ENOENT" || err.code === "ENOTDIR";
 
 /**
- * One shared reader per log source. The first subscriber starts a polling timer, every later one shares it, and the
- * reader stops LINGER_MS after the last subscriber left (the ring is dropped with it, so the next start has a new
- * epoch). The reader starts at the end of the file, keeps no state on disk and never touches the traffic state.
+ * One shared reader per log source: the first subscriber starts a polling timer, later ones share it, and the reader
+ * stops LINGER_MS after the last one left (the ring is dropped, so the next start has a new epoch). It starts at the
+ * end of the file, keeps no state on disk and never touches the traffic state.
  *
  * A listener is a function called with one of:
  * - `{ type: "lines", entries: Array<{ id, seq, raw }> }`: once per tick that read new lines; the entries are already

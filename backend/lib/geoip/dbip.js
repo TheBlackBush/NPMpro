@@ -9,7 +9,7 @@ import { providerOf } from "./providers.js";
 
 const DBIP_URL = "https://download.db-ip.com/free";
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DBIP_MAX_BYTES = 100 * 1024 * 1024; // packed and unpacked (R8)
+const DBIP_MAX_BYTES = 100 * 1024 * 1024; // packed and unpacked
 
 /** UTC "YYYY-MM" */
 const monthOf = (date) => date.toISOString().slice(0, 7);

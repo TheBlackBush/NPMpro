@@ -38,11 +38,10 @@ const createGuardedFetch =
 const guardedFetch = createGuardedFetch();
 
 /**
- * Updates the databases of the active provider, records the outcome and reloads the readers when any file was replaced
- * (`ok` means every requested edition succeeded, `updated` can be non-empty without it; MaxMind without credentials is
- * answered, not recorded). Runs of either provider never overlap: a call while a run is in progress queues one
- * follow-up run (shared by all such calls) that reads the configuration when it starts, so newly saved credentials and
- * a switched provider are always used.
+ * Updates the databases of the active provider, records the outcome and reloads the readers when a file was replaced
+ * (`ok`: every requested edition succeeded, `updated` can be non-empty without it; MaxMind without credentials is
+ * answered, not recorded). Runs never overlap: calls during a run share one queued follow-up that reads the
+ * configuration when it starts, so newly saved credentials and a switched provider are used.
  *
  * @param   {Object}    options
  * @param   {Object}    options.geoip           createGeoip() instance

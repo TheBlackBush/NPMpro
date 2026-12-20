@@ -125,7 +125,7 @@ const top = (rows, limit) => rows.slice(0, limit);
  * @param   {Object}  knex  knex instance
  * @returns {Object}  store functions
  */
-export const createStore = (knex) => {
+const createStore = (knex) => {
 	// host: one key, a list of keys (an empty list matches nothing), or empty for all hosts: their total rows
 	const hostFilter = (query, host) => {
 		if (Array.isArray(host)) {
@@ -147,7 +147,10 @@ export const createStore = (knex) => {
 			}
 		});
 
-	/** Rolls minute rows older than 24 hours into traffic_hour, then deletes hour rows past the retention. */
+	/**
+	 * Rolls minute rows older than 24 hours into traffic_hour, then deletes the hour, top list and visitor rows past the
+	 * retention.
+	 */
 	const rollUpAndPrune = async ({ now, retentionDays }) => {
 		const { minuteBefore, hourBefore } = cutoffs({ now, retentionDays });
 		await knex.transaction(async (trx) => {
@@ -373,16 +376,16 @@ export const createStore = (knex) => {
 		};
 	};
 
+	// the requests of one status class ("4xx", "5xx") in hour rows
+	const countClass = (rows, statusClass) =>
+		rows.reduce((n, r) => (r.status_class === statusClass ? n + Number(r.requests) : n), 0);
+
 	/**
 	 * Numbers for the dashboard. "Today" is the UTC day so far (since 00:00 UTC).
 	 *
 	 * @returns {Promise<{requests_today: Number, series_24h: Array, error_rate_today: Number,
 	 *   client_errors_today: Number, server_errors_today: Number, top_country_today: String|null, top_countries_today: Array<{country: String, requests: Number}>}>}
 	 */
-	// the requests of one status class ("4xx", "5xx") in hour rows
-	const countClass = (rows, statusClass) =>
-		rows.reduce((n, r) => (r.status_class === statusClass ? n + Number(r.requests) : n), 0);
-
 	const summary = async ({ now = Date.now() } = {}) => {
 		const currentHour = Math.floor(now / HOUR);
 		const startHour = currentHour - 23;
@@ -435,12 +438,26 @@ const lazy =
 		return instance[name](...args);
 	};
 
-export const flush = lazy("flush");
-export const rollUpAndPrune = lazy("rollUpAndPrune");
-export const deleteIps = lazy("deleteIps");
-export const deleteVisitors = lazy("deleteVisitors");
-export const deleteAll = lazy("deleteAll");
-export const countVisitors = lazy("countVisitors");
-export const visitorDayHashes = lazy("visitorDayHashes");
-export const queryTraffic = lazy("queryTraffic");
-export const summary = lazy("summary");
+const flush = lazy("flush");
+// biome-ignore lint/security/noSecrets: a function name, not a secret
+const rollUpAndPrune = lazy("rollUpAndPrune");
+const deleteIps = lazy("deleteIps");
+const deleteVisitors = lazy("deleteVisitors");
+const deleteAll = lazy("deleteAll");
+const countVisitors = lazy("countVisitors");
+const visitorDayHashes = lazy("visitorDayHashes");
+const queryTraffic = lazy("queryTraffic");
+const summary = lazy("summary");
+
+export {
+	countVisitors,
+	createStore,
+	deleteAll,
+	deleteIps,
+	deleteVisitors,
+	flush,
+	queryTraffic,
+	rollUpAndPrune,
+	summary,
+	visitorDayHashes,
+};
