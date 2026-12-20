@@ -1,5 +1,5 @@
-// Where a window starts: the first control of its body that can take the focus and shows. Pure, so node --test
-// checks the rule without a DOM; AppModal applies it to the elements.
+// Where a window starts: the first control of its body that can take the focus and shows. AppModal applies the rule
+// to the elements.
 
 /** The controls a window may start in (hidden inputs are never shown) */
 export const START_FIELD_SELECTOR =

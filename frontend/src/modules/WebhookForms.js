@@ -1,11 +1,12 @@
 /**
- * The rules of the webhook list: the status of a row, the events column, the last delivery and the texts of a test. Pure,
- * so node --test checks them without a DOM. The window's rules are in WebhookWindowForms.js (loaded with the window).
+ * The rules of the webhook list: the status of a row, the events column, the last delivery and the texts of a test.
+ * The window's rules are in WebhookWindowForms.js (loaded with the window).
  */
 
 export const ALL_EVENTS = "*";
 
-// the backend fails a webhook after this many days without a success (backend internal/notify FAILING_AFTER_MS)
+// the backend fails a webhook after this many days without a success (FAILING_AFTER_MS in
+// backend/lib/notify/webhook-channel.js)
 export const FAILING_DAYS = 3;
 
 /**

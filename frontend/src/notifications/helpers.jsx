@@ -31,7 +31,8 @@ const showObjectSuccess = (obj, action) => {
 
 /**
  * The backend saves a host even when nginx rejects its config, it then marks the host offline.
- * Returns the nginx error (possibly empty) for such a host, or null if the config is fine.
+ * Returns the nginx error (possibly empty) for an enabled host marked offline, or null if the config is fine or the
+ * host is disabled.
  */
 const getNginxConfigError = (row) =>
 	row?.enabled && row.npmproNginxOnline === false ? row.npmproNginxErr || "" : null;
