@@ -6,7 +6,8 @@ import { keyIdOf as idOfKey } from "./key-id.js";
 import { setInstanceKeySource } from "./logs/value-scrub.js";
 import { rooted } from "./paths.js";
 
-// Same public shape as SecretBoxError (lib/secret-box.js), kept here so the two modules import no cycle.
+// Same public shape as SecretBoxError: lib/secret-box.js imports this class, so this file never imports secret-box.js
+// (no import cycle).
 class InstanceKeyError extends Error {
 	name = "SecretBoxError";
 	public = true;

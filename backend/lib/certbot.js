@@ -64,8 +64,9 @@ const pipInstall = (...args) => ["install", "--no-cache-dir", "--constraint", CE
 
 /**
  * The pip runs that install a plugin, in order, each against the image's certbot versions and never upgrading anything
- * installed: one run with the pinned plugin and its extra_packages; a plugin with ignore_certbot_limit takes two: its
- * extra_packages, then the plugin alone without its declared dependencies.
+ * installed: one run with the pinned plugin and its extra_packages (packages it forgets to declare); a plugin whose
+ * declared certbot limit only looks like a conflict (ignore_certbot_limit) takes two: its extra_packages, then the
+ * plugin alone with --no-deps.
  *
  * @param   {Object} plugin  an entry of ../certbot/dns-plugins.json
  * @returns {String[][]}

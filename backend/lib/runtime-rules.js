@@ -7,8 +7,8 @@ import { isSet, KEY_SIZES, RUNTIME_RULES, serverOf, WHITESPACE } from "./runtime
 const RUNTIME_GROUPS = ["certificates", "network", "nginx", "forward-auth", "logs", "advanced", "ddns"];
 
 /**
- * Why a key is locked by another setting's env var: key-size (key_type follows ACME_KEY_SIZE), ocsp-stapling-off
- * (Must-Staple is off because ACME_OCSP_STAPLING turns stapling off), must-staple (ACME_MUST_STAPLE requires stapling),
+ * Why a key is locked by another setting's env var: key-size (key_type follows ACME_KEY_SIZE, an ECDSA curve or an RSA
+ * size), ocsp-stapling-off (Must-Staple is off because ACME_OCSP_STAPLING turns stapling off), must-staple (ACME_MUST_STAPLE requires stapling),
  * goaccess (GOA turns GoAccess on, which reads the log files), crowdsec (CROWDSEC_ENABLED, the same), force-mlkem
  * (NGINX_FORCE_X25519MLKEM768: post-quantum only turns TLS 1.2 and the NIST P curves off), proxy-protocol (the TLS
  * handshake log is off while LISTEN_PROXY_PROTOCOL_HTTPS is on: nginx logs a failed handshake before it reads the

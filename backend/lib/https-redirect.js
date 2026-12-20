@@ -3,7 +3,8 @@ import { effectiveEnv } from "./runtime-config.js";
 
 // Settings, Network, Redirect all HTTP to HTTPS: nginx.conf includes this file; it defines $npmpro_https_redirect_all,
 // which a host with a certificate and without Force HTTPS asks in _common.conf. data-setup.sh writes the off form when
-// the file is missing, so nginx never meets an unknown variable.
+// the file is missing, so nginx never meets an unknown variable. It lives in /data, so a new container starts with the
+// last saved state.
 const HTTPS_REDIRECT_CONF = rooted("/data/npmpro/nginx/https-redirect.conf");
 
 /**

@@ -47,6 +47,7 @@ const assertAllowedHost = async (hostOrUrl) => {
  * A dns.lookup for net.connect that refuses a name when any of its addresses is blocked (so a name cannot mix an
  * allowed and a blocked address). With privateOnly every address must also be a private LAN address, with family only
  * that family is asked for. The connection goes to an address this lookup returned, never to a second answer.
+ * dns.lookup is read at call time, so a test's stub is the one used.
  */
 const makeLookup =
 	({ privateOnly = false, family } = {}) =>

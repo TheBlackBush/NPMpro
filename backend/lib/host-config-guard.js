@@ -108,8 +108,8 @@ const assertPathScheme = (isAdmin, item, stored) => {
 
 /**
  * A `$` in forward_host (`forwarding_host` on a stream) is evaluated by nginx per request: with a `cu_` name a visitor
- * could pick the upstream. The schema pattern allows it, so non-admins are refused unless the value is the stored one
- * (administrators can write advanced config anyway).
+ * could pick the upstream group or the name nginx resolves. The schema pattern allows it, so non-admins are refused
+ * unless the value is the stored one (administrators can write advanced config anyway).
  *
  * @param {Boolean} isAdmin
  * @param {Object}  item      host or location payload
