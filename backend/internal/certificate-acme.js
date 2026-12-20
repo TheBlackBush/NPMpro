@@ -61,7 +61,7 @@ const runCertbotCleaned = async (args) => {
 
 /**
  * The CA of a request (the certificate's, else the instance CA), its account (registered lazily) and the options the
- * request passes for that CA (rule 6). certbot gets the spelling of the account's folder (ensureAccountLocked), so it
+ * request passes for that CA. certbot gets the spelling of the account's folder (ensureAccountLocked), so it
  * finds the account and the renewal conf it writes names that spelling too.
  *
  * @param   {string}  server  the request's CA
@@ -104,7 +104,7 @@ const withAcmeTarget = (certificate, access, fn) => {
 };
 
 /**
- * Revokes by the account first, then with the certificate's own key (fact 12); both best effort. Only fixed lines are
+ * Revokes by the account first, then with the certificate's own key; both best effort. Only fixed lines are
  * logged: certbot's own output stays out of the log (it can hold request details).
  */
 const revokeBestEffort = async ({ server, account, certName, certPath, keyPath, reason }) => {

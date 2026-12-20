@@ -61,10 +61,10 @@ const manifestView = ({ files: _files, ...rest }) => rest;
 /**
  * Everything it touches is in deps: knex, box (secret box), dataDir, store (createBackupStore), dbVersion,
  * dbMigrations, npmproVersion, instanceKey, retiredKeys (optional, () => [{ id, key }]), audit, nginx { test, reload },
- * renewals { pause, resume },
- * ddns { pause, resume }, notify { pause, resume, cleanup }, regenerate, runtime, hostname, and the optional reloadSettings,
- * geoip { applyCountryRules } (geoip-lists.conf and geoip.conf before the regeneration, in the queue already),
- * dnsCredentials { write, remove }, exclusive (the runtime settings queue), maxUpload, maxImport, clock { now } and log.
+ * renewals { pause, resume }, ddns { pause, resume }, notify { pause, resume, cleanup }, regenerate, runtime,
+ * hostname, the optional reloadSettings, geoip { applyCountryRules } (geoip-lists.conf and geoip.conf before the
+ * regeneration, in the queue already), dnsCredentials { write, remove }, exclusive (the runtime settings queue),
+ * maxUpload, maxImport, clock { now } and log.
  */
 const createBackupService = ({
 	knex,
@@ -203,7 +203,7 @@ const createBackupService = ({
 		},
 
 		/**
-		 * One run of a backup schedule into the backup folder (spec "Scheduler"); the caller checks access
+		 * One run of a backup schedule into the backup folder; the caller checks access
 		 *
 		 * @param   {Object}  options  { scheduleId, types, protection, passphrase, userId }
 		 * @returns {Promise<{ name: string, size: number }>}
@@ -232,7 +232,7 @@ const createBackupService = ({
 		},
 
 		/**
-		 * The backup lock for a database move (spec "Move steps"): taken at once (busy while a backup or restore runs),
+		 * The backup lock for a database move: taken at once (busy while a backup or restore runs),
 		 * held until release(); safetyBackup writes the automatic backup of every type with the instance key under
 		 * this same lock (backups/auto, pruned like the restore ones) and returns its name
 		 *
@@ -421,8 +421,8 @@ const createBackupService = ({
 		},
 
 		/**
-		 * Replaces the chosen types with the backup's (spec "Restore (replace)"), or merges the backup's items into the
-		 * instance when the plan is still the one with planHash (spec "Merge rules")
+		 * Replaces the chosen types with the backup's, or merges the backup's items into the instance
+		 * when the plan is still the one with planHash
 		 *
 		 * @returns {Promise<Object>}  replace: { counts, references, skippedUsers, restartNeeded, runtimeFailed,
 		 *          offlineHosts, lockedAccessLists };
