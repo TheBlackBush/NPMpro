@@ -272,7 +272,7 @@ it("puts every field of the redirection host, 404 host and stream windows on exa
 			["details", "tls", "dns", "advanced"],
 		);
 	assert.equal(tabOfPath(STREAM_TABS, "npmproAdvancedConfig"), "advanced");
-	// the group sits on the Details tab of every host window (UX-03)
+	// the group sits on the Details tab of every host window
 	for (const tabs of [REDIRECTION_HOST_TABS, DEAD_HOST_TABS, STREAM_TABS]) {
 		assert.equal(tabOfPath(tabs, "npmproDirectory"), "details");
 	}

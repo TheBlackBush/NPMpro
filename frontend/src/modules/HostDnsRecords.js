@@ -190,11 +190,11 @@ function lineOf(record) {
 /**
  * What one name of the DNS tab offers
  *
- * @param   {Object|undefined} plan  the name's entry of POST /nginx/dns-check/plan (camelCase); undefined while it loads
+ * @param   {Object|undefined} plan  the name's entry of POST /nginx/dns-check/plan (camelCase); undefined while loading
  * @param   {Object|null|undefined} record  the name's state from the server (camelCase), none for a name without one
  * @param   {{ canTick: boolean, readOnly: boolean, ipv6?: boolean, ipv6Address?: string|null,
  *            hostDisabled?: boolean, mode?: string }} rights  mode: the entry's request mode; canTick: Certificates
- *          manage; readOnly: a View window; ipv6: the AAAA box is ticked; ipv6Address: the server's public IPv6 (the answer's own)
+ *          manage; readOnly: a View window; ipv6: the AAAA box is ticked; ipv6Address: the server's public IPv6
  * @returns {{ line: Object|null, tickable: boolean, locked: boolean, managed: boolean, blocked: Object|null,
  *            actions: string[], showProxied: boolean, showIpv6: boolean, existing: Object|null,
  *            willCreate: Object|null, willReplace: Object|null }}
@@ -267,7 +267,7 @@ export function nameRow(plan, record, rights) {
  * The entries a form starts with: the names that hold a row of the option (a name left out is released on Save)
  *
  * @param   {Array<Object>|undefined} records  the states of the host (camelCase)
- * @param   {string[]} names  the host's names now
+ * @param   {string[]} names  the host's current names
  * @returns {Array<{ name: string, ipv6: boolean }>}
  */
 export function ticksOf(records, names) {
@@ -279,7 +279,7 @@ export function ticksOf(records, names) {
 
 /**
  * Whether a save that releases these rows really deletes records at the provider: a record NPMpro created that is
- * kept now (an orphan is not released by a save)
+ * in a managed state (an orphan is not released by a save)
  *
  * @param   {Array<{ state: string, origin?: string|null }>|undefined} records
  * @returns {boolean}
@@ -346,7 +346,8 @@ export const withChange = (ticks, next) => ticks.map((entry) => (sameName(entry.
  * option stays as it is) until a box of the DNS tab was touched, an empty list when everything was unticked
  *
  * @param   {{ npmproDnsRecords?: Array<Object>, domainNames?: string[] }} values
- * @returns {Array<{ name: string, proxied?: boolean, ipv6?: boolean, reachConfirmed?: boolean }>|undefined}
+ * @returns {Array<{ name: string, proxied?: boolean, ipv6?: boolean, reachConfirmed?: boolean,
+ *          mode?: string }>|undefined}
  */
 export function wantedFromForm(values) {
 	const entries = values?.npmproDnsRecords;
