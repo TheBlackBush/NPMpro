@@ -48,7 +48,9 @@ const resolverLine = (values) => {
 const file = (lines) => `${[HEADER, ...lines].join("\n")}\n`;
 
 const curvesOf = (values) => {
+	// biome-ignore lint/security/noSecrets: an nginx ssl_ecdh_curve name, not a secret
 	if (values.force_mlkem) return "X25519MLKEM768";
+	// biome-ignore lint/security/noSecrets: nginx ssl_ecdh_curve names, not a secret
 	return values.secp_curves ? "X25519MLKEM768:x25519:secp521r1:secp384r1:prime256v1" : "X25519MLKEM768:x25519";
 };
 
