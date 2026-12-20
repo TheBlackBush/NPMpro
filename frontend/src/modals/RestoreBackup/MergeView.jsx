@@ -41,8 +41,9 @@ const labelsOf = (plan, full = false) => {
 };
 
 /**
- * The notes of a merge plan or result: links that are cleared because their target is not restored, and items that
- * are restored without their secrets, DNS domains left out because their owner keeps the name already, and Dynamic DNS records that were not written.
+ * The notes of a merge plan or result: links cleared because their target is not restored, items restored without
+ * their secrets, DNS domains left out because their owner keeps the name already, and Dynamic DNS records that were
+ * not written.
  */
 export function MergeNotes({ plan, cleared = [], needsSecrets = [], skippedDomains = [], skippedRecords = [] }) {
 	const labelOf = labelsOf(plan, true);
