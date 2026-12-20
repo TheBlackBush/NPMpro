@@ -101,6 +101,7 @@ const renameSqliteIndexes = async (knex) => {
 // cosmetic only: a failed rename is logged and skipped, so it cannot leave a half-migrated install. On Postgres a
 // failed statement aborts the migration transaction, so each rename runs in a nested one (a savepoint); MySQL DDL is
 // not transactional, so a plain try/catch is enough there.
+// biome-ignore lint/complexity/useMaxParams: a shipped migration keeps its helper as it ran on existing installs
 const tryRename = async (knex, client, label, sql, bindings) => {
 	try {
 		if (client === "pg") {

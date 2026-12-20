@@ -11,6 +11,17 @@ import { withDatabaseType } from "./support/mmdb.js";
 
 const BASE = "/nginx/access-lists";
 const BCRYPT_HASH = /^\$2[aby]\$/u;
+const NEED_PASSWORD = /need a password/u;
+const LIMIT_72_BYTES = /72 bytes/u;
+const AT_LEAST_ONE_USER = /at least one user/u;
+const DAVE_LINE = /^dave:/mu;
+const CAROL = /carol/u;
+const ALLOW_10_1 = /allow 10\.1\.0\.0\/16;/u;
+const SATISFY_ANY = /satisfy any;/u;
+const ALLOW_192_168_7 = /allow 192\.168\.7\.0\/24;/u;
+const NET_10_1 = /10\.1\.0\.0/u;
+const AUTH_BASIC_FILE = /auth_basic_user_file/u;
+const AUTH_BASIC_OR_ALLOW_10_1 = /auth_basic_user_file|allow 10\.1/u;
 const HOSTS = "/nginx/proxy-hosts";
 
 let api;
@@ -30,7 +41,7 @@ const list = (overrides = {}) => ({
 });
 const create = async (body = list(), session = admin) => {
 	const done = await session.post(BASE, body);
-	assert.equal(done.status, 201, done.text);
+	if (done.status !== 201) throw new Error(`expected 201, got ${done.status}: ${done.text}`);
 	return done.body;
 };
 const addHost = async (lists, session = admin) => {
@@ -43,7 +54,7 @@ const addHost = async (lists, session = admin) => {
 		npmpro_access_list_type: "custom",
 		npmpro_access_list_ids: lists,
 	});
-	assert.equal(done.status, 201, done.text);
+	if (done.status !== 201) throw new Error(`expected 201, got ${done.status}: ${done.text}`);
 	return done.body;
 };
 const configOf = (host) => api.read(`data/nginx/proxy_host/${host.id}.conf`);
@@ -80,7 +91,7 @@ it("creates a list: 201, hashed passwords, a htpasswd file only the owner reads,
 	assert.equal(JSON.stringify(created).includes("bobs-password-1"), false);
 
 	const row = await api.db("access_list_auth").where({ access_list_id: created.id }).first();
-	assert.match(row.password, /^\$2[aby]\$/u);
+	assert.match(row.password, BCRYPT_HASH);
 	const file = await api.read(`data/access/${created.id}`);
 	assert.equal(file, `bob:${row.password}\n`);
 	assert.equal(file.includes("bobs-password-1"), false);
@@ -132,18 +143,18 @@ it("refuses users without a password, long passwords, a list without rules, repe
 	const refused = async (body, i18n) => {
 		const done = await admin.post(BASE, body);
 		assert.equal(done.status, 400, done.text);
-		if (i18n) assert.equal(done.body.error.message_i18n, i18n);
+		assert.ok(!i18n || done.body.error.message_i18n === i18n, done.text);
 		return done.body.error.message;
 	};
-	assert.match(await refused(list({ items: [{ username: "bob", password: "" }] })), /need a password/u);
-	assert.match(await refused(list({ items: [{ username: "bob", password: "x".repeat(73) }] })), /72 bytes/u);
+	assert.match(await refused(list({ items: [{ username: "bob", password: "" }] })), NEED_PASSWORD);
+	assert.match(await refused(list({ items: [{ username: "bob", password: "x".repeat(73) }] })), LIMIT_72_BYTES);
 	// 72 bytes is the limit, and it counts bytes, not characters
-	assert.match(await refused(list({ items: [{ username: "bob", password: "é".repeat(37) }] })), /72 bytes/u);
+	assert.match(await refused(list({ items: [{ username: "bob", password: "é".repeat(37) }] })), LIMIT_72_BYTES);
 	assert.match(
 		await refused({ name: name(), items: [], clients: [{ address: "all", directive: "allow" }] }),
-		/at least one user/u,
+		AT_LEAST_ONE_USER,
 	);
-	assert.match(await refused({ name: name() }), /at least one user/u);
+	assert.match(await refused({ name: name() }), AT_LEAST_ONE_USER);
 	await refused(
 		list({
 			items: [
@@ -241,7 +252,7 @@ it("rewrites the users: a user sent without a password keeps its hash, new users
 
 	const newcomer = await admin.put(`${BASE}/${created.id}`, { items: [{ username: "dave", password: "" }] });
 	assert.equal(newcomer.status, 400, newcomer.text);
-	assert.match(newcomer.body.error.message, /need a password/u);
+	assert.match(newcomer.body.error.message, NEED_PASSWORD);
 	const long = await admin.put(`${BASE}/${created.id}`, { items: [{ username: "bob", password: "x".repeat(73) }] });
 	assert.equal(long.status, 400);
 
@@ -255,11 +266,11 @@ it("rewrites the users: a user sent without a password keeps its hash, new users
 	assert.deepEqual(done.body.items.map((item) => item.username).sort(), ["bob", "dave"]);
 	const rows = await api.db("access_list_auth").where({ access_list_id: created.id });
 	assert.equal(rows.find((row) => row.username === "bob").password, bobHash);
-	assert.match(rows.find((row) => row.username === "dave").password, /^\$2[aby]\$/u);
+	assert.match(rows.find((row) => row.username === "dave").password, BCRYPT_HASH);
 	const file = await api.read(`data/access/${created.id}`);
 	assert.match(file, new RegExp(`^bob:${bobHash.replaceAll("$", "\\$")}$`, "mu"));
-	assert.match(file, /^dave:/mu);
-	assert.doesNotMatch(file, /carol/u);
+	assert.match(file, DAVE_LINE);
+	assert.doesNotMatch(file, CAROL);
 
 	const changed = await admin.put(`${BASE}/${created.id}`, {
 		items: [{ username: "bob", password: "new-password-2" }],
@@ -384,7 +395,7 @@ it("replaces the rules on update, and refuses an update that leaves no user and 
 
 	const empty = await admin.put(`${BASE}/${created.id}`, { items: [], clients: [] });
 	assert.equal(empty.status, 400, empty.text);
-	assert.match(empty.body.error.message, /at least one user/u);
+	assert.match(empty.body.error.message, AT_LEAST_ONE_USER);
 	assert.equal((await api.db("access_list_auth").where({ access_list_id: created.id })).length, 1);
 	assert.equal((await admin.put(`${BASE}/${created.id}`, { extra: 1 })).status, 400);
 	assert.equal((await admin.put(`${BASE}/999999`, { name: "x" })).status, 404);
@@ -396,8 +407,8 @@ it("gives a host that uses a list a new config when the list changes, and counts
 	assert.equal((await admin.get(`${BASE}/${created.id}`)).body.proxy_host_count, 1);
 	const first = await configOf(host);
 	assert.match(first, new RegExp(`auth_basic_user_file\\s+/data/access/${created.id};`, "u"));
-	assert.match(first, /allow 10\.1\.0\.0\/16;/u);
-	assert.doesNotMatch(first, /satisfy any;/u);
+	assert.match(first, ALLOW_10_1);
+	assert.doesNotMatch(first, SATISFY_ANY);
 
 	await api.outside.clearCalls();
 	const reloadsBefore = reloads(api);
@@ -407,9 +418,9 @@ it("gives a host that uses a list a new config when the list changes, and counts
 	});
 	assert.equal(done.status, 200, done.text);
 	const second = await configOf(host);
-	assert.match(second, /satisfy any;/u);
-	assert.match(second, /allow 192\.168\.7\.0\/24;/u);
-	assert.doesNotMatch(second, /10\.1\.0\.0/u);
+	assert.match(second, SATISFY_ANY);
+	assert.match(second, ALLOW_192_168_7);
+	assert.doesNotMatch(second, NET_10_1);
 	assert.equal(reloads(api), reloadsBefore + 1);
 	assert.equal((await api.db("proxy_host").where({ id: host.id }).first()).npmpro_nginx_online, 1);
 });
@@ -419,7 +430,7 @@ it("deletes a list: files and rows go, hosts that used it become public and get 
 	const doomed = await create();
 	const host = await addHost([doomed.id, keep.id]);
 	const only = await addHost([doomed.id]);
-	assert.match(await configOf(only), /auth_basic_user_file/u);
+	assert.match(await configOf(only), AUTH_BASIC_FILE);
 
 	const reloadsBefore = reloads(api);
 	const done = await admin.delete(`${BASE}/${doomed.id}`);
@@ -437,10 +448,10 @@ it("deletes a list: files and rows go, hosts that used it become public and get 
 
 	const publicRow = await api.db("proxy_host").where({ id: only.id }).first();
 	assert.equal(publicRow.npmpro_access_list_type, "public");
-	assert.doesNotMatch(await configOf(only), /auth_basic_user_file|allow 10\.1/u);
+	assert.doesNotMatch(await configOf(only), AUTH_BASIC_OR_ALLOW_10_1);
 	const stillCustom = await api.db("proxy_host").where({ id: host.id }).first();
 	assert.equal(stillCustom.npmpro_access_list_type, "custom");
-	assert.match(await configOf(host), /auth_basic_user_file/u);
+	assert.match(await configOf(host), AUTH_BASIC_FILE);
 	assert.equal(reloads(api), reloadsBefore + 1);
 
 	const audit = await api
@@ -470,11 +481,11 @@ it("resets a custom location to the host's list when its own list is deleted", a
 		],
 	});
 	assert.equal(host.status, 201, host.text);
-	assert.match(await configOf(host.body), /auth_basic_user_file/u);
+	assert.match(await configOf(host.body), AUTH_BASIC_FILE);
 	assert.equal((await admin.delete(`${BASE}/${own.id}`)).status, 200);
 	const location = await api.db("npmpro_location").where({ proxy_host_id: host.body.id }).first();
 	assert.equal(location.npmpro_access_list_type, "global");
-	assert.doesNotMatch(await configOf(host.body), /auth_basic_user_file/u);
+	assert.doesNotMatch(await configOf(host.body), AUTH_BASIC_FILE);
 });
 
 it("answers 401 without a session on every access list route", async () => {
