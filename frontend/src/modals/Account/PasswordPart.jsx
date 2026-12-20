@@ -97,11 +97,9 @@ function PasswordForm({ onSaved, focusHeading }) {
 	);
 }
 
-// After a saved change the form starts again (a new instance): the fields are empty and the part has no unsaved
-// change, with nothing of the submitted state left (a reset inside the submit handler is undone by the form's own state
-// after the handler, and a reset after it kept the touched and submitted marks, so the first key showed a message).
-// The new form puts the focus on the part heading (the field that had it is gone, and Radix would fall back to the
-// window itself).
+// After a saved change the form starts again as a new instance: a reset would leave the touched and submitted marks (or
+// be undone by the form's own state after the submit handler), so the first key would show a message. The new form
+// puts the focus on the part heading (the field that had it is gone, and Radix would fall back to the window).
 export function PasswordPart() {
 	const [generation, setGeneration] = useState(0);
 	return (

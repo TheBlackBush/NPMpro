@@ -21,7 +21,7 @@ const MAP_ERROR = (
  * @param {object} props
  * @param {{ country: string, requests?: number, count?: number }[]} props.countries
  * @param {string} props.label                       accessible name of the map
- * @param {"primary"|"destructive"} [props.tone]     colour of the shades, default "primary" (CrowdSec uses "destructive")
+ * @param {"primary"|"destructive"} [props.tone]     colour of the shades, default "primary" (CrowdSec: "destructive")
  * @param {(n: number) => string} [props.formatValue] legend number, default formatCount
  * @param {string} [props.countMessage]            plural message of the tooltip count, default "monitoring.requests"
  */

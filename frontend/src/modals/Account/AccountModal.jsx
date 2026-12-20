@@ -94,7 +94,8 @@ function MfaRowBadge() {
 	);
 }
 
-// the phone list of parts (the back arrow shows it): the identity and one row per part, each with its dot; Close in the footer
+// the phone list of parts (the back arrow shows it): the identity and one row per part, each with its dot; Close is in
+// the footer
 function PhoneList({ user, parts, frame, onChoose, firstRef, close }) {
 	return (
 		<div className="flex min-h-0 min-w-0 flex-1 flex-col">

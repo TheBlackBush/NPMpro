@@ -17,9 +17,9 @@ function TableBody(props) {
 	const { tableInstance, extraStyles, emptyState, groupBy, renderGroupLabel, page, scroll = false } = props;
 	const stack = useStack();
 	const { rows } = tableInstance.getRowModel();
-	// the last card keeps its border (the shadcn body removes the border of its last row)
 	// stacked layout: explicit roles, see TableLayout
 	const role = (name) => (scroll ? undefined : name);
+	// the last card keeps its border (the shadcn body removes the border of its last row)
 	const bodyClass = scroll ? undefined : stack.tableBody;
 
 	if (rows.length === 0) {

@@ -145,7 +145,8 @@ function TablePagination({ pageIndex, pageSize, total, onPage, onSize, placement
  * A table with a paging bar above and below it
  *
  * @param {Object} props
- * @param {{pageIndex: number, pageSize: number, setPageIndex: Function, setPageSize: Function}} props.paging  from usePaging
+ * @param {{pageIndex: number, pageSize: number, setPageIndex: Function, setPageSize: Function}} props.paging
+ *   from usePaging
  * @param {number} props.total  rows in all pages
  */
 function PagedTable({ paging, total, children }) {
