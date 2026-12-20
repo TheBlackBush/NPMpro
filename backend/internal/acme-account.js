@@ -185,7 +185,7 @@ const tryLoadAcmeEmailFlag = async () => {
 
 /**
  * After a change of the instance account's email or CA: reloads the flag and writes the startup settings file when it
- * changed. Never fails the caller's action.
+ * changed. Never fails the caller's action: the start log line is only informative.
  */
 const syncAcmeEmailFlag = async () => {
 	try {
@@ -530,8 +530,8 @@ const adoptUsableAccount = async (server, row) => {
  * busy nothing is stored.
  *
  * certbot finds an account by the spelling of the URL its folder was made with (case kept), while NPMpro matches a CA
- * in any spelling (serverKey): the answer carries the row's spelling and every certbot run of the account names that
- * one.
+ * in any spelling (serverKey): the answer carries the row's spelling, every certbot run of the account names that one,
+ * and a row without a folder registers with it too.
  *
  * @param   {string}  server
  * @param   {Object}  [options]
@@ -772,7 +772,10 @@ const knownServers = (rows, confs, folders) => {
 	return servers;
 };
 
-/** At the start only (nothing runs yet): removes the per-run folders a crash left, they may hold the email or the EAB pair */
+/**
+ * At the start only (nothing runs yet): removes the per-run folders a crash left, since they may hold the email or the
+ * EAB pair
+ */
 const sweepRunFolders = async () => {
 	let entries;
 	try {

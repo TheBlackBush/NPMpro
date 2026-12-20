@@ -32,7 +32,7 @@ const CERT_FILE = /^cert(?<n>\d*)\.pem$/u;
 const keyFileOf = (certPath) =>
 	path.join(path.dirname(certPath), path.basename(certPath).replace(CERT_FILE, "privkey$<n>.pem"));
 
-/** server and account of a certificate's renewal conf, empty when it has none */
+/** the parameters of a certificate's renewal conf (server, account, authenticator, ...), empty when it has none */
 const renewalParamsOf = async (id) => {
 	try {
 		return parseRenewalConf(await readFile(renewalConfOf(id), "utf8")).params;

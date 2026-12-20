@@ -436,7 +436,7 @@ const internalCrowdsecSetting = {
 	},
 
 	/**
-	 * The configured ban or captcha page as it is on disk (at most 1 MiB)
+	 * The ban or captcha page as the global landing pages give it, in its preview form (internalLandingPages.preview)
 	 *
 	 * @param   {Access}  access
 	 * @param   {"ban"|"captcha"} page

@@ -27,7 +27,8 @@ const visibleCredential = async (access, id, trx) => {
 	return row;
 };
 
-// the most names one request adds to a credential, typed and fetched together; the names it holds do not count
+// the most names one request adds to a credential, typed and fetched together (a save counts only names it does not
+// hold yet, a domain create every name it sends)
 const MAX_NAMES = 100;
 
 const tooMany = () =>

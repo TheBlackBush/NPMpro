@@ -192,11 +192,11 @@ const certificatesInUse = async () => {
 	return letsencrypt.map((row) => row.id);
 };
 
-// the files nginx reads from a renewal: the chains in use and every OCSP response
 // the states nginx last loaded: undefined before the first run (the start reload loaded what is on disk), null when
 // unknown (the next run reloads), else a Map; a failed reload leaves it as it was so the next run tries again
 let loadedStates;
 
+// the files nginx reads from a renewal: the chains in use and every OCSP response
 const renewalFileStates = async () => {
 	try {
 		return await fileStates([
@@ -405,8 +405,7 @@ const internalCertificate = {
 	 * @param  {Access}  access
 	 * @param  {Object}  data
 	 * @param  {Number}  data.id
-	 * @param  {String}  [data.email]
-	 * @param  {String}  [data.name]
+	 * @param  {Object}  data  the columns to patch, with id
 	 * @return {Promise}
 	 */
 	update: async (access, data) => {

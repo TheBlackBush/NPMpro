@@ -47,7 +47,7 @@ const internalAuditLog = {
 	/**
 	 * @param  {Access}   access
 	 * @param  {Object}   [data]
-	 * @param  {Integer}  [data.id]          Defaults to the token user
+	 * @param  {Integer}  data.id
 	 * @param  {Array}    [data.expand]
 	 * @return {Promise}
 	 */
@@ -75,7 +75,7 @@ const internalAuditLog = {
 	 * @param   {String}   data.action
 	 * @param   {Number}   [data.user_id]
 	 * @param   {Number}   [data.object_id]
-	 * @param   {Number}   [data.object_type]
+	 * @param   {String}   [data.object_type]
 	 * @param   {Object}   [data.meta]
 	 * @param   {Object}   [data.api_token]  { id, name } of the API token that acted; default: the token of access
 	 * @returns {Promise}

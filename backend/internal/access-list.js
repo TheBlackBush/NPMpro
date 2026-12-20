@@ -151,7 +151,7 @@ const internalAccessList = {
 	 * @param  {Object}  data
 	 * @param  {Integer} data.id
 	 * @param  {String}  [data.name]
-	 * @param  {String}  [data.items]
+	 * @param  {Array}   [data.items]
 	 * @return {Promise}
 	 */
 	update: async (access, data) => {
@@ -317,7 +317,6 @@ const internalAccessList = {
 	 * @param   {Access}  access
 	 * @param   {Object}  data
 	 * @param   {Integer} data.id
-	 * @param   {String}  [data.reason]
 	 * @returns {Promise}
 	 */
 	delete: async (access, data) => {

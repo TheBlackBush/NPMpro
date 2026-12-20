@@ -48,6 +48,7 @@ const notChecked = (names, reason, error_i18n) =>
  * @param   {String}    options.server
  * @param   {boolean}   options.dnsChallenge
  * @param   {Function}  options.limit
+ * @param   {Object}    options.deadline  the request deadline (requestDeadline)
  * @returns {Promise<Array>}  the per-name results
  */
 const checkNames = async ({ names, server, dnsChallenge, limit, deadline }) => {

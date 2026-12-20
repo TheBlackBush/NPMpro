@@ -181,7 +181,7 @@ const createBackupService = ({
 		...pages,
 
 		/**
-		 * @returns {Promise<{ categories: Array, counts: Object<string, number>, certificateKinds: Object }>}
+		 * @returns {Promise<{ categories: Array, counts: Object<string, number>, certificateKinds: Object, time_zone: string }>}
 		 */
 		types: async (access) => {
 			access.canAdmin();
