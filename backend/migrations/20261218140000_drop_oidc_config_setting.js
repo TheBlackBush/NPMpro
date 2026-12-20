@@ -3,8 +3,8 @@ import { migrate as logger } from "../logger.js";
 const migrateName = "drop_oidc_config_setting";
 
 /**
- * Migrate: nothing writes the setting `oidc-config` any more (the stored OIDC settings are `oidc`); an older install
- * may still carry the old row, which start-up used to delete on every start.
+ * Migrate: removes the setting `oidc-config`, which nothing writes (the stored OIDC settings are `oidc`); an older
+ * install may still carry the row.
  *
  * @see https://knexjs.org/guide/migrations.html#migration-api
  *
