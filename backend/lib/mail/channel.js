@@ -170,7 +170,7 @@ const createMailChannel = ({ settings, admins, send, render, audit, log, clock =
 			const retry = error instanceof MailError && error.retry === true;
 			const text = safeText(error?.message ?? String(error), to);
 			// one fate for the group: its highest attempt count decides for every row. A group succeeds or fails as one
-			// mail, so a late row that joined a group in its last attempt shares that attempt (the Task 3.2 ruling).
+			// mail, so a late row that joined a group in its last attempt shares that attempt.
 			const final = !retry || rows.some((row) => Number(row.attempts) >= RETRY_DELAYS.length);
 			if (final) await recordFailure({ ...first, event: ALERT_TEMPLATE, payload: { to } }, text);
 			const duration_ms = clock.now() - started;

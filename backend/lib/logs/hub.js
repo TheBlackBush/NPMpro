@@ -35,9 +35,8 @@ const closeAtOnce = (res, reason, reconnect) => {
 };
 
 /**
- * The subscribers of the live log streams: framing, history or resume, the per-tick cap, backpressure, the
- * heartbeat, the session re-check and the limits. Each stream is one `res`; a closed request frees its slot, drops
- * its timers and its pool subscription, and nothing is written after it.
+ * The subscribers of the live log streams: framing, history or resume, the per-tick cap, backpressure, heartbeat,
+ * session re-check and limits. Each stream is one `res`; a closed request frees its slot, timers and pool subscription.
  *
  * `spec` of `open`:
  * - `res`, `userId`, `source` (the pool's source name)
@@ -53,10 +52,9 @@ const closeAtOnce = (res, reason, reconnect) => {
  * - `expiresAt`: ms timestamp where the credential ends (`closed session`)
  * - `recheck()`: `{ ok: true, off? }` or `{ ok: false, reason: "revoked" | "session" }`, asked every `recheckMs`
  *
- * Lines the pool delivers while the subscription or the history is still pending are queued and written after
- * `live`, once each. Right after the subscription resolves the hub takes the reader's current file position and
- * the ring's last seq with no await in between: `history` receives that position (read backwards from it), and
- * only lines above that seq are queued, so history and live lines never overlap or leave a hole.
+ * Lines the pool delivers while the subscription or the history is pending are queued and written after `live`. The
+ * hub takes the reader's file position and the ring's last seq with no await in between: `history` reads backwards
+ * from that position and only lines above that seq are queued, so history and live never overlap or leave a hole.
  *
  * @param   {object}   options
  * @param   {object}   options.pool  `createTailerPool` result
