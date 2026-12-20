@@ -1,7 +1,7 @@
 /**
  * The rules of the Settings sections on React Hook Form (Default site, the runtime sections, GeoIP, Logs & monitoring):
  * starting values in the order the section shows its fields, validate functions (through createValidations' message)
- * and the requests. Pure, so node --test checks them without a DOM.
+ * and the requests.
  */
 import { LIVE_LOG_HISTORY } from "./Monitoring.js";
 import { isEmptyPayload, parseTrustedIps, runtimeSettingsPayload } from "./RuntimeSettings.js";
@@ -212,7 +212,7 @@ export const nginxToApi = ({ cpuAffinityMode, cpuAffinityList, ...values }) => (
 	cpuAffinity: cpuAffinityMode === "custom" ? String(cpuAffinityList ?? "").trim() : cpuAffinityMode,
 });
 
-// data: the loaded group (the CPUs the container may use, the saved list, the keys an env var locks)
+// data: the loaded group (cpusAllowed, the saved cpuAffinity, the keys an env var locks)
 export const nginxValidate = (rules) => (values, data) => {
 	const errors = {};
 	const connections = Number(values.workerConnections);
@@ -502,7 +502,7 @@ export const monitoringValidate = (rules, logsLocked) => (values) => {
 const logsApi = (values) => ({
 	writeLogFiles: values.writeLogFiles,
 	logFormat: values.logFormat,
-	// only with Write log files on in the same form: the switch shows off without them, and the API refuses turning it on
+	// only with Write log files on in the same form: the switch shows off without them and the API refuses turning it on
 	tlsHandshakeLog: values.writeLogFiles ? values.tlsHandshakeLog : undefined,
 	logRotations: Number(values.logRotations),
 	goaccess: values.goaccess,

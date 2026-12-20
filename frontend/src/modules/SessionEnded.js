@@ -20,8 +20,8 @@ async function signingOut(signOut) {
 
 /**
  * Remembers across the reload that a signed-in session was ended by a 401. Only a reload of a page that had a stored
- * session counts: a 401 on the login page itself (a wrong password) has none and must not show the line, and a 401 during a
- * sign-out (signingOut) is not an ended session either.
+ * session counts: a 401 on the login page itself (a wrong password) has none and must not show the line, and a 401
+ * during a sign-out (signingOut) is not an ended session either.
  *
  * @param {boolean} hadSession  whether a session was stored when the 401 came
  * @param {boolean} reload      whether the page reloads after it

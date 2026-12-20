@@ -1,6 +1,6 @@
 /**
  * The categories of the Settings menu (pages/Settings/sections.js): every section names one, the menu shows them in
- * this order with the category's heading (and a group in the phone select). Pure, so node --test checks them.
+ * this order with the category's heading (and a group in the phone select).
  */
 export const SETTINGS_CATEGORIES = [
 	{ id: "sites", labelKey: "settings.category.sites" },

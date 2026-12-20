@@ -1,4 +1,4 @@
-// every section key of the app (list pages, users, audit log, settings); sectionAccent gives the others the primary look
+// every section key of the app; sectionAccent gives the ones without an accent (settings) the primary look
 const SECTIONS = Object.freeze([
 	"proxyHosts",
 	"redirectionHosts",
@@ -17,8 +17,7 @@ const SECTIONS = Object.freeze([
 /**
  * The brand-gradient accent of each list section (tokens --accent-<name> in globals.css, registered as
  * section-<name> colours). It marks the page: title icon, count badge, empty-state icon and the active link of the
- * menu. Buttons stay primary. Class names are written out in full so Tailwind finds them. Pure, so node --test
- * checks it. The section keys are SECTIONS.
+ * menu. Buttons stay primary. Class names are written out in full so Tailwind finds them.
  *
  * text: icon and dot colour; bg: tinted fill (text on it stays text-foreground); border: tinted edge;
  * underline: active link underline of the top bar; marker: active link marker of the sidebar (the brand gradient,

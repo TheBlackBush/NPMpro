@@ -1,7 +1,7 @@
 /**
  * Rules of the Settings layout (components/Form/SettingLine.jsx and pages/Settings/SettingsCard.jsx): the classes of
- * a setting line per layout, the classes of a card, and when a collapsed card opens by itself. Pure, so node --test
- * checks them without a DOM. The classes are written out whole so Tailwind finds them.
+ * a setting line per layout, the classes of a card, and when a collapsed card opens by itself. The classes are written
+ * out whole so Tailwind finds them.
  */
 import { cn } from "../lib/utils.js";
 import { errorPaths } from "./HookForm.js";
