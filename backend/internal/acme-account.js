@@ -121,9 +121,9 @@ const writeAcmeMeta = async (patch) => {
 const saveAcmeSetting = (server) => inAcmeRowQueue(() => writeAcmeMeta({ server }));
 
 /**
- * The CAs an administrator removed (serverKey): their account folders stay on disk, and the start, a restore or a
- * merge adopts none of them again until the CA is added again (or becomes the instance CA). Kept in the setting row
- * "acme", so a runtime settings backup carries it.
+ * The CAs an administrator removed (serverKey): their account folders stay on disk, but the start, a restore or a
+ * merge does not adopt them until the CA is added again (or becomes the instance CA). Kept in the setting row "acme",
+ * so a runtime settings backup carries it.
  *
  * @returns {Promise<Set<string>>}
  */
@@ -140,10 +140,7 @@ const markRemoved = (server, removed) =>
 		await writeAcmeMeta({ removed: [...list].sort((a, b) => a.localeCompare(b)) });
 	});
 
-/**
- * Loads the stored instance CA (the start, a restore). A value stored before the scheme and host were lower-cased
- * (normalizeServer) is stored again in that spelling, so the setting, the rows and certbot's folders converge.
- */
+/** Loads the stored instance CA (the start, a restore); an old spelling is stored again normalized (normalizeServer) */
 const loadAcmeServer = async () => {
 	const value = await readAcmeSetting();
 	const normal = normalizeServer(value);
@@ -162,8 +159,8 @@ const accountRow = async (server) => {
 };
 
 /**
- * Reads whether the instance CA's account row has an email into memory (the startup settings file names it as
- * ACME_EMAIL_STORED=true for envs.sh; the address is never written)
+ * Reads whether the instance CA's account row has an email into memory (the startup settings file only says
+ * ACME_EMAIL_STORED=true for envs.sh, never the address)
  *
  * @returns {Promise<boolean>}  the flag changed
  */
@@ -187,8 +184,8 @@ const tryLoadAcmeEmailFlag = async () => {
 };
 
 /**
- * After a change of the instance account's email or of the instance CA: reloads the flag and, when it changed, writes
- * the startup settings file. Never fails the caller's action: the start log line is only informative.
+ * After a change of the instance account's email or CA: reloads the flag and writes the startup settings file when it
+ * changed. Never fails the caller's action: the start log line is only informative.
  */
 const syncAcmeEmailFlag = async () => {
 	try {
@@ -212,7 +209,7 @@ const accountView = (row) => ({
 	state: row.state,
 	error: row.error ? withoutEmails(row.error, [row.email, process.env.ACME_EMAIL]) : null,
 	registered_on: row.registered_on ?? null,
-	// the time of the last change: shown with a failure ("Registration failed on ...")
+	// shown with a failure ("Registration failed on ...")
 	modified_on: row.modified_on ?? null,
 });
 
@@ -275,7 +272,7 @@ const envPair = () => {
 };
 
 /**
- * What a registration of server uses: on the instance CA the env email and EAB pair when set (D5), else the row's
+ * What a registration of server uses: on the instance CA the env email and EAB pair when set, else the row's
  *
  * @param   {string}   server
  * @param   {Object}   [row]
@@ -292,8 +289,8 @@ const registrationValues = (server, row, { asInstance = false } = {}) => {
 };
 
 /**
- * One certbot run in a private folder (mode 0700) holding its config, logs and work folders. The folder, and with it
- * the config that carries the email and the EAB pair, is removed afterwards, also when the run fails.
+ * One certbot run in a private folder (mode 0700) with its config, logs and work folders. The folder, and with it the
+ * config holding the email and the EAB pair, is removed afterwards, also when the run fails.
  *
  * @param   {Function}  fn  (runDir) => result
  */
@@ -376,8 +373,7 @@ const setBusyRetry = (options) => {
 };
 
 /**
- * Runs fn again after delayMs while it fails because certbot is busy (isBusy), at most retries more times; then the
- * busy error is thrown
+ * Runs fn again after delayMs while certbot is busy (isBusy), at most retries more times; then the busy error is thrown
  *
  * @param   {Function}  fn
  * @param   {{retries: number, delayMs: number}}  options
@@ -413,7 +409,7 @@ const runAccountCertbot = (args, secrets, retry = busyRetry) =>
  * @param   {string}  server
  * @param   {{email: string|null, eab: {kid: string, hmac: string}|null}}  values
  * @param   {Object}  [options]
- * @param   {boolean} [options.blockedIsUnreachable]  a stored CA the guard now blocks counts as not reachable (rule 2)
+ * @param   {boolean} [options.blockedIsUnreachable]  a stored CA the guard now blocks counts as not reachable
  * @param   {boolean} [options.inSettings]  an administrator's action in Settings (else a certificate request or renewal):
  *          a missing EAB pair names the place to enter it accordingly
  * @returns {Promise<{outcome: "registered", accountId: string}|{outcome: "unreachable", message: string}>}
@@ -478,7 +474,7 @@ const upsertRow = (server, row, patch) =>
 		? acmeAccountModel.query().patchAndFetchById(row.id, patch)
 		: acmeAccountModel.query().insertAndFetch({ server, ...patch });
 
-/** A registered account: the EAB pair is no longer needed (D7), the email is what the CA now has */
+/** A registered account: the EAB pair is no longer needed, the email is what the CA now has */
 const storeRegistered = async (server, row, { email, accountId, access }) => {
 	const saved = await upsertRow(server, row, {
 		account_id: accountId,
@@ -501,7 +497,7 @@ const adoptedEmail = (server, row) =>
 	row?.email ??
 	(sameServer(server, instanceServer()) && acmeEnvSet(process.env).has("ACME_EMAIL") ? process.env.ACME_EMAIL : null);
 
-/** Records an account folder certbot has for server as its registered account (no EAB pair is kept, D7) */
+/** Records an account folder certbot has for server as its registered account (no EAB pair is kept) */
 const adoptAccount = (server, row, chosen) =>
 	upsertRow(server, row, {
 		email: adoptedEmail(server, row),
@@ -531,11 +527,11 @@ const adoptUsableAccount = async (server, row) => {
 /**
  * The account of server, registering it first when it has none (or its folder is gone). A lazy registration's
  * outcome is stored: pending (not reachable) or failed (refused), both refuse the caller's request. While certbot is
- * busy with another run nothing is stored.
+ * busy nothing is stored.
  *
- * certbot finds an account by the spelling of the URL its folder was made with (accounts/<host><path>, case kept),
- * while NPMpro matches the CA in any spelling (serverKey). So the answer carries the row's spelling, the one of the
- * folder, and every certbot run of the account names that one; a row without a folder registers with it too.
+ * certbot finds an account by the spelling of the URL its folder was made with (case kept), while NPMpro matches a CA
+ * in any spelling (serverKey): the answer carries the row's spelling, every certbot run of the account names that one,
+ * and a row without a folder registers with it too.
  *
  * @param   {string}  server
  * @param   {Object}  [options]
@@ -568,8 +564,7 @@ const ensureAccountLocked = async (server, { access = null, inSettings = false }
 };
 
 /**
- * ensureAccountLocked under the CA's lock (a caller that already holds it calls ensureAccountLocked: the lock is not
- * re-entrant)
+ * ensureAccountLocked under the CA's lock (the lock is not re-entrant: a holder calls ensureAccountLocked)
  *
  * @returns {Promise<string>}  the account id
  */
@@ -578,7 +573,7 @@ const ensureAccount = async (server, options) =>
 
 /**
  * Before certbot renews a certificate: its renewal conf names an account that exists, its CA's registered one
- * (registered lazily, D4), in the spelling of the account's folder. The caller holds the CA's lock.
+ * (registered lazily), in the spelling of the account's folder. The caller holds the CA's lock.
  *
  * @param {{path: string, text: string, server: ?string, account: ?string}}  conf
  * @param {Object}  [options]
@@ -591,10 +586,10 @@ const prepareRenewalLocked = async (conf, { access = null } = {}) => {
 };
 
 /**
- * Runs fn, a certbot renewal of one certificate, under the lock of the certificate's CA, so a Replace account of that
- * CA waits for it (and it for a Replace account): the renewal then never writes back a conf naming the old account.
- * The conf is made to name a usable account first (prepareRenewalLocked); when its CA has none that is logged and fn
- * still runs, so certbot fails that certificate only, unless strict (a manual renew) throws it.
+ * Runs fn, a certbot renewal of one certificate, under the lock of its CA, so a Replace account of that CA and the
+ * renewal never overlap (the renewal would write back a conf naming the old account). The conf first names a usable
+ * account (prepareRenewalLocked); when the CA has none that is logged and fn still runs (certbot fails that
+ * certificate only), unless strict (a manual renew): then it throws.
  *
  * @param   {number}    certificateId
  * @param   {Function}  fn  () => result
@@ -625,9 +620,8 @@ const withRenewalLock = async (certificateId, fn, { access = null, strict = fals
 };
 
 /**
- * Runs fn while holding the locks of all the given CAs, taken in sorted serverKey order: every other caller holds one
- * lock at a time, so the order rules out a deadlock. fn may not take any of these locks again (they are not
- * re-entrant): it uses the Locked variants.
+ * Runs fn while holding the locks of all the given CAs, taken in sorted serverKey order (every other caller holds one
+ * lock at a time, so no deadlock). Not re-entrant: fn uses the Locked variants.
  *
  * @param   {string[]}  servers
  * @param   {Function}  fn
@@ -666,14 +660,12 @@ const prepareRenewals = async (confs, { access = null } = {}) => {
 
 /**
  * Runs fn, one certbot renewal of all due certificates, while holding the lock of every CA that has an account row or
- * a renewal conf (withAccountLocks): a Replace account of any of them waits for it, and it for a Replace account, so
- * certbot never writes back a conf naming a replaced account. The confs are prepared under the locks first. When the
- * CAs cannot be listed, fn runs without the locks and without the preparation, unless requireLocks is set: then the
- * call is refused (409 error.dns-cleanup-no-locks) and fn never runs. allowedCas also locks every CA a certificate may
- * be requested from (allowedAcmeServers: the instance CA even before it has an account row or a conf); prepare false
- * skips the preparation (no account registration, no conf write: the challenge cleanup needs only the locks). before
- * runs under the locks ahead of the preparation (ahead of fn when there is none or the confs cannot be listed), so it
- * can remove confs that must not be prepared; the caller handles its failure (a throw ends the call).
+ * a renewal conf (withAccountLocks), so a Replace account never overlaps it. The confs are prepared under the locks
+ * first. When the CAs cannot be listed, fn runs without locks and preparation, unless requireLocks: then the call is
+ * refused (409 error.dns-cleanup-no-locks) and fn never runs. allowedCas also locks every CA a certificate may be
+ * requested from (allowedAcmeServers: the instance CA even before it has a row or a conf). prepare false skips the
+ * preparation (the challenge cleanup needs only the locks). before runs under the locks ahead of the preparation (or
+ * of fn when there is none), so it can remove confs that must not be prepared; its throw ends the call.
  *
  * @param   {Function}  fn
  * @param   {Object}    [options]
@@ -721,8 +713,8 @@ const withRenewalLocks = async (
 };
 
 /**
- * Changes the contact of a registered account at its CA (fact 3); "" removes every contact. Refused while the CA
- * cannot be reached (D13). The caller holds the CA's lock.
+ * Changes the contact of a registered account at its CA; "" removes every contact. Refused while the CA cannot be
+ * reached. The caller holds the CA's lock.
  *
  * @param {string}  server
  * @param {string}  email
@@ -739,7 +731,7 @@ const updateEmailLocked = async (server, email, { access = null, retry = busyRet
 	try {
 		directory = await readDirectory(server, { fresh: true });
 	} catch (err) {
-		// the account's CA is kept: a name the guard now blocks counts as not reachable (rule 2)
+		// the account's CA is kept: a name the guard now blocks counts as not reachable
 		if (err.message_i18n !== "error.acme-blocked") throw err;
 		directory = { reachable: false };
 	}
@@ -781,8 +773,8 @@ const knownServers = (rows, confs, folders) => {
 };
 
 /**
- * At the start only (nothing runs yet): removes the per-run folders a crash left in the run folder, since they may
- * hold the email or the EAB pair
+ * At the start only (nothing runs yet): removes the per-run folders a crash left, since they may hold the email or the
+ * EAB pair
  */
 const sweepRunFolders = async () => {
 	let entries;
@@ -800,8 +792,8 @@ const sweepRunFolders = async () => {
 };
 
 /**
- * At the start only (nothing runs yet; a running Replace account would lose its folder): removes the temporary folders
- * of a Replace account that a crash interrupted, since they may hold the EAB pair
+ * At the start only (a running Replace account would lose its folder): removes the temporary folders a crash left,
+ * they may hold the EAB pair
  */
 const sweepReplaceFolders = async () => {
 	let entries;
@@ -939,7 +931,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+$/u;
 const EAB_VALUE = /^\S{1,1024}$/u;
 const MAX_EMAIL = 255;
 
-/** The keys an env var locks (D5): its own, and the EAB pair together */
+/** The keys an env var locks: its own, and the EAB pair together */
 const lockedKeys = (env = process.env) => {
 	const set = acmeEnvSet(env);
 	const locked = ACME_KEYS.filter((key) => set.has(LOCK_ENV[key]));
@@ -1008,7 +1000,7 @@ const getSettings = async (access) => {
 	});
 };
 
-/** The instance CA's renewal confs with the instance profile and must-staple (fact 5) */
+/** The instance CA's renewal confs get the instance profile and must-staple */
 const syncRenewalOptions = async () => {
 	const { values } = await getRuntimeConfig("certificates");
 	const edits = await renewalOptionEdits({
@@ -1037,7 +1029,7 @@ const dropUnlistedProfile = async (access, server) => {
 
 /**
  * Stores a new instance CA: the setting row, the startup settings for envs.sh, the runtime defaults that follow it
- * (D8: applied now, an OCSP stapling change reloads nginx, no profile check) and the options of its certificates'
+ * (applied now, an OCSP stapling change reloads nginx, no profile check) and the options of its certificates'
  * renewal confs. All or nothing: a failure puts the previous CA back and is rethrown.
  */
 const setInstanceServer = async (access, server, prevValues) => {
@@ -1074,7 +1066,7 @@ const checkedEmail = (changes, row) => {
 	return { given, email, changed };
 };
 
-/** The EAB pair of a PUT: only while the account is not registered (fact 10), both values or none */
+/** The EAB pair of a PUT: only while the account is not registered, both values or none */
 const checkedEab = (changes, row, registered) => {
 	const kid = changes.eab_kid || open(row?.eab_kid);
 	const hmac = changes.eab_hmac_key || open(row?.eab_hmac_key);
@@ -1087,10 +1079,10 @@ const checkedEab = (changes, row, registered) => {
 };
 
 /**
- * The save of one CA's account values, under that CA's lock (the body of every save path: the instance CA's PUT, an
- * added CA, an edited one). Only changed values are checked (rule 2). A CA without an account, or new account values,
- * register now: not reachable stores them as pending with a warning (D4), a refusal stores nothing. An email change of
- * a registered account needs its CA (D13). EAB values only count while the account is not registered (fact 10).
+ * The save of one CA's account values, under that CA's lock (every save path: the instance CA's PUT, an added CA, an
+ * edited one). Only changed values are checked. A CA without an account, or new account values, register now: not
+ * reachable stores them as pending with a warning, a refusal stores nothing. An email change of a registered account
+ * needs its CA. EAB values only count while the account is not registered.
  *
  * @param   {Access}   access
  * @param   {string}   target                the CA (normalized)
@@ -1106,7 +1098,7 @@ const saveAccountValues = (access, target, changes, { serverChanged, allowNew })
 			refuseValue("server", "this CA already has an account", "error.acme-exists");
 		}
 		const stored = await accountRow(target);
-		// a typed URL passes the guard also when its account exists, and before a kept folder is adopted (D6); a new
+		// a typed URL passes the guard also when its account exists, and before a kept folder is adopted; a new
 		// registration reads the directory itself
 		const hasAccount = async () =>
 			(await isRegistered(stored)) || (await listAccountIds(stored?.server ?? target)).length > 0;
@@ -1119,7 +1111,7 @@ const saveAccountValues = (access, target, changes, { serverChanged, allowNew })
 		if (registered) {
 			if (mail.changed) await updateEmailLocked(target, mail.email, { access });
 		} else if (serverChanged || mail.changed || eab.entered) {
-			// a save that makes the CA the instance CA: the env email and EAB pair count for it (D5)
+			// a save that makes the CA the instance CA: the env email and EAB pair count for it
 			const values = registrationValues(target, row, { asInstance: serverChanged && !allowNew });
 			if (mail.given) values.email = mail.email;
 			if (eab.entered) values.eab = { kid: eab.kid, hmac: eab.hmac };
@@ -1304,7 +1296,7 @@ const registerNow = async (access, { server } = {}) => {
 };
 
 /**
- * GET /settings/acme/profiles: the CA's profiles (5 minute cache), for the Settings profile list (D9)
+ * GET /settings/acme/profiles: the CA's profiles (5 minute cache), for the Settings profile list
  *
  * @param   {Access}   access
  * @param   {Object}   [options]
@@ -1395,10 +1387,10 @@ const replaceEab = async (server, body, email) => {
 };
 
 /**
- * Replace account (D11): a new account at the same CA, the CA's certificates moved to it, the old account kept or
- * deactivated. It all runs under the CA's lock. The new account is registered into a temporary config folder first, so
- * nothing changes when the CA refuses; its folder is then moved next to the old one, the renewal confs name it and the
- * row follows. Only after that is the old account deactivated, when asked; a failure there undoes nothing.
+ * Replace account: a new account at the same CA, the CA's certificates moved to it, the old account kept or
+ * deactivated, all under the CA's lock. It registers into a temporary config folder first (nothing changes when the CA
+ * refuses), then its folder moves next to the old one, the renewal confs name it and the row follows. Only then is the
+ * old account deactivated, when asked; a failure there undoes nothing.
  *
  * @param   {Access}  access
  * @param   {Object}  body
@@ -1417,7 +1409,7 @@ const replaceAccount = async (access, body) => {
 		if (!(await isRegistered(row))) {
 			throw new errs.ValidationError("Only a registered account can be replaced", "error.acme-not-registered");
 		}
-		// D5: on the instance CA a set ACME_EMAIL wins over the body, like everywhere else
+		// on the instance CA a set ACME_EMAIL wins over the body
 		const envEmail = sameServer(server, instanceServer()) && acmeEnvSet(process.env).has("ACME_EMAIL");
 		let email = body.email === undefined ? (row.email ?? null) : body.email.trim() || null;
 		if (envEmail) email = process.env.ACME_EMAIL;
@@ -1434,7 +1426,6 @@ const replaceAccount = async (access, body) => {
 		let moved = null;
 		let count = 0;
 		try {
-			// 1. register into the temporary config folder: nothing in the real one changes
 			const config = await writeRunConfig(temp, {
 				configDir: path.join(temp, "config"),
 				email: email || undefined,
@@ -1443,11 +1434,10 @@ const replaceAccount = async (access, body) => {
 			await runAccountCertbot(registerArgs(config, spelling, { withEmail: Boolean(email) }), secrets);
 			const [created] = await listAccountIds(spelling, { accountsDir: path.join(temp, "config/accounts") });
 			if (!created) throw noAccountRegistered();
-			// 2. its folder moves next to the old one (the real folder may be the one a symlink points to)
+			// the real folder may be the one a symlink points to
 			const target = path.join(await accountsHome(spelling), created.id);
 			await rename(created.dir, target);
 			moved = target;
-			// 3. the CA's confs name it, then the row follows
 			const confs = (await listRenewalConfs()).filter(
 				(conf) => conf.server && serverKey(conf.server) === serverKey(server),
 			);
@@ -1480,7 +1470,6 @@ const replaceAccount = async (access, body) => {
 		} finally {
 			await rm(temp, { recursive: true, force: true });
 		}
-		// 4. only now, when asked: the old account is deactivated at the CA
 		let oldState = "kept";
 		let deactivationError;
 		if (body.deactivate_old === true) {

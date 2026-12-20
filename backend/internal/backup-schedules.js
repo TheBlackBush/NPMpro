@@ -4,8 +4,8 @@ import { localZone, nextRun } from "../lib/backup/schedule-time.js";
 import { CATEGORIES } from "../lib/backup/types.js";
 import errs from "../lib/error.js";
 
-// Backup schedules: saved rows, runs through the backup service's lock and write path, status, retention, audit
-// (spec 2026-10-28-backup-schedules-design). Everything is injected; internal/backup-service.js wires the instance.
+// Backup schedules: saved rows, runs through the backup service's lock and write path, status, retention, audit.
+// Everything is injected; internal/backup-service.js wires the instance.
 
 const SKIPPED = "Skipped: another backup or restore was running";
 const MAX_ERROR = 1000;

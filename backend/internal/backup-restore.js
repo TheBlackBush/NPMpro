@@ -170,7 +170,7 @@ const createRestore = (
 		await regenerate.regenerateAllHostsNow(await regenerate.loadEnabledHosts());
 		await regenerate.regenerateDefaultSite();
 		const acme = types.includes("certificates") || types.includes("settings_runtime");
-		// the restored instance CA first: the runtime defaults that follow it (D8) are computed with it
+		// the restored instance CA first: the runtime defaults that follow it are computed with it
 		if (acme) await reloadSettings.acmeServer?.();
 		await runtime.loadRuntimeConfig();
 		const failed = await runtime.applyAllRuntime();

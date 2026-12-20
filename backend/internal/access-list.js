@@ -151,7 +151,7 @@ const internalAccessList = {
 	 * @param  {Object}  data
 	 * @param  {Integer} data.id
 	 * @param  {String}  [data.name]
-	 * @param  {String}  [data.items]
+	 * @param  {Array}   [data.items]
 	 * @return {Promise}
 	 */
 	update: async (access, data) => {
@@ -317,7 +317,6 @@ const internalAccessList = {
 	 * @param   {Access}  access
 	 * @param   {Object}  data
 	 * @param   {Integer} data.id
-	 * @param   {String}  [data.reason]
 	 * @returns {Promise}
 	 */
 	delete: async (access, data) => {
@@ -327,10 +326,6 @@ const internalAccessList = {
 			expand: [`proxy_hosts.${PROXY_HOST_GRAPH}`, "items", "clients", "npmpro_countries"],
 		});
 		await assertAccessListChangeable(access, row.id);
-		// 1. update row to be deleted
-		// 2. update any proxy hosts that were using it (ignoring permissions)
-		// 3. reconfigure those hosts
-		// 4. audit log
 
 		const affectedHosts = (row.proxy_hosts || []).map((host) => {
 			const updatedHost = { ...host };

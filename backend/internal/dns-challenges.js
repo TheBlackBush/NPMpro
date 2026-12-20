@@ -12,7 +12,7 @@ import internalAuditLog from "./audit-log.js";
 import internalDnsCredential from "./dns-credential.js";
 import internalDnsDomain from "./dns-domain.js";
 
-// The cleanup of leftover `_acme-challenge` TXT records at a DNS provider (spec Feature 3). The list reads; the delete
+// The cleanup of leftover `_acme-challenge` TXT records at a DNS provider. The list reads; the delete
 // removes only what the user ticked, under every CA lock and never while a certbot run of this instance is counted.
 
 const CONCURRENCY = 4;

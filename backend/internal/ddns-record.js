@@ -65,7 +65,7 @@ const covers = (zone, name) => {
 	return host === zone || host.endsWith(`.${zone}`);
 };
 
-// a record is visible when its credential is; a record without a credential (the custom provider) to its owner
+// a record is visible when its credential is; one without a credential (custom HTTP, a preset) to its owner
 const visibleRecords = (access, trx) => {
 	const query = ddnsRecordModel.query(trx);
 	if (access.visibility !== "all") {
@@ -541,7 +541,7 @@ const assertCustomAdmin = (access) => {
  * @param   {Access}       access
  * @param   {Object}       data  the request
  * @param   {Object|null}  row   the stored record (an update)
- * @returns {Promise<Object>}  { values, credential, changed }
+ * @returns {Promise<Object>}  { values, credential, identityChanged }
  */
 const resolveSave = async (access, data, row) => {
 	const current = row?.provider ?? data.provider;
