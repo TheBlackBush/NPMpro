@@ -44,7 +44,7 @@ const up = async (knex) => {
 			table.text("error").nullable();
 			// JSON: provider ids and the Cloudflare proxied flag
 			table.text("meta").nullable();
-			// the sealed URL of the custom provider (used from PR 6)
+			// the sealed URL of the custom provider
 			table.text("secret").nullable();
 			table
 				.foreign("dns_credential_id", "npmpro_ddns_record_credential_fk")
