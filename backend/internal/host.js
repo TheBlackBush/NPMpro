@@ -28,14 +28,15 @@ const HOSTNAME_MODELS = { proxy: proxyHostModel, redirection: redirectionHostMod
 
 const internalHost = {
 	/**
-	 * Makes sure that the ssl_* and hsts_* fields play nicely together.
-	 * ie: if there is no cert, then force_ssl is off.
-	 *     if force_ssl is off, then hsts_enabled is definitely off.
-	 *     if hsts_enabled is off, then hsts_subdomains is definitely off.
+	 * Makes the ssl_*, hsts_* and mTLS fields agree: no certificate (and none wanted) turns off force_ssl, HTTP/3 and
+	 * the client certificate; an mTLS certificate that is not optional forces SSL; force_ssl off turns off hsts_enabled;
+	 * hsts_enabled off turns off hsts_subdomains. Bypassing the auth request needs an optional client certificate and a
+	 * real auth request on the host or a location.
 	 *
-	 * @param   {object} data
-	 * @param   {object} [existing_data]
-	 * @returns {object}
+	 * @param   {boolean} newCert  a new certificate is wanted (certificate_id "new")
+	 * @param   {object}  data
+	 * @param   {object}  [existingData]  the saved host: data is laid over it
+	 * @returns {object}  the combined data
 	 */
 	cleanSslHstsData: (newCert, data, existingData) => {
 		const combinedData = { ...existingData, ...data };
@@ -145,6 +146,7 @@ const internalHost = {
 	 * @param {String}    [options.ignoreType]  "proxy", "redirection" or "dead"
 	 * @param {Number}    [options.ignoreId]
 	 * @param {String}    [options.suffix]      added to the message
+	 * @throws {errs.ValidationError}  a name is taken
 	 */
 	assertHostnamesFree: async (names, { ignoreType, ignoreId, suffix = "" } = {}) => {
 		const taken = await internalHost.findTakenHostname(names, ignoreType, ignoreId);
