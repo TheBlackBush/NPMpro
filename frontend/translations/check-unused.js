@@ -1,4 +1,4 @@
-// Every key of ui/en.json must be used by the frontend or the backend (UX-35): a key no code holds as a string and no
+// Every key of ui/en.json must be used by the frontend or the backend: a key no code holds as a string and no
 // template literal can build fails the check, so a removed feature takes its texts with it. Tests do not count as a
 // use. A key built another way (string concatenation, a key from data) must be written out whole in the code.
 // Run from any folder: node translations/check-unused.js (paths are resolved from this file)

@@ -31,7 +31,7 @@ function PageBoundary({ children }) {
 	return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
 }
 
-// Users and Audit Log are Settings sections now; the old addresses (and their query strings) land there
+// Users and Audit Log are Settings sections: their old addresses (and query strings) land there
 function MovedToSettings() {
 	const { pathname, search } = useLocation();
 	return <Navigate to={adminRedirect(pathname, search) ?? "/settings"} replace />;

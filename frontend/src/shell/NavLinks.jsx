@@ -21,7 +21,7 @@ export function isActivePath(pathname, { to, external }) {
  * The main links as a nav landmark.
  *
  * @param {Object}   props
- * @param {"row"|"column"} [props.orientation]  row (icons and labels) for the top bar's menu row, column for the phone menu
+ * @param {"row"|"column"} [props.orientation]  row (icons and labels) for the top bar, column for the phone menu
  * @param {Function} [props.onNavigate]         called when a link is followed (closes the phone menu)
  */
 export function NavLinks({ orientation = "row", onNavigate }) {

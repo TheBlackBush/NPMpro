@@ -228,14 +228,15 @@ function RuntimeForm({ group, titleId, leadId, top, data, toForm, toApi, validat
 }
 
 /**
- * One runtime settings section (Settings > Certificates & TLS, Network, Forward authentication, Advanced): heading,
- * loading and error states, the env lock notice, the form and its Save button. Only changed, unlocked keys are sent.
+ * One runtime settings section (Certificates & TLS, Network, nginx, Dynamic DNS, Forward authentication, Advanced):
+ * heading, loading and error states, the env lock notice, the form and its Save button. Only changed, unlocked keys are sent.
  *
  * @param {Object}    props
  * @param {string}    props.group     runtime settings group
  * @param {string}    props.titleId   heading translation id
  * @param {string}    [props.leadId]  the lead note's translation id
- * @param {*}         [props.top]     rendered after the heading and the lead, outside the section's form (a card with its own form)
+ * @param {*}         [props.top]     rendered after the heading and the lead, outside the section's form (a card with
+ *   its own form)
  * @param {Function}  props.toForm    (data) => the form's values, in the order the section shows its fields
  * @param {Function}  props.toApi     (form values) => API values (camelCase, comparable with the loaded data)
  * @param {Function}  [props.validate]  (values, data) => errors of translated messages (a locked field's are dropped)

@@ -315,7 +315,7 @@ function GroupRows({ group }) {
 							summary={<Value item={item} />}
 						/>
 						<div className="hidden md:block">
-							{/* on tablets the name breaks after an underscore, so the table fits next to the settings menu */}
+							{/* on tablets the name breaks after an underscore, so the table fits beside the settings menu */}
 							<code className="font-mono text-xs lg:hidden">
 								<BreakableHost value={item.name} separators="_" />
 							</code>

@@ -60,7 +60,7 @@ function SaveButton({ allLocked }) {
 	return <SaveBar disabled={allLocked || !isDirty} reasonId={allLocked ? "settings.save.all-locked" : undefined} />;
 }
 
-// Write log files and rotations: the logs runtime settings group (with GoAccess below), saved with its own request
+// the log files card (write, format, TLS handshake log, rotations): the logs runtime group, saved with its own request
 function LogFields() {
 	// GoAccess reads the format it started with, so a change needs a restart while it runs (a GOA env lock holds
 	// the env value, so GOA=false shows no note)
@@ -123,8 +123,7 @@ function LogFields() {
 	);
 }
 
-// GoAccess is its own tool with its own report, applied after a restart; the link shows while it runs
-// the GoAccess options (GOACLA flags), while the report is switched on or GOA is set by env
+// the GoAccess options (GOACLA flags), shown while the report is switched on or GOA is set by env
 function GoAccessOptions() {
 	const anonymize = ANONYMIZE_LEVELS.map((value) => ({
 		value,
@@ -173,6 +172,7 @@ const GOACCESS_KEYS = [
 	"goaccessResolveHosts",
 ];
 
+// GoAccess is its own tool with its own report, applied after a restart; the report link shows while it runs
 function GoAccessFields() {
 	const { data: user } = useUser("me");
 	const goaccess = useWatch({ name: "goaccess" });
