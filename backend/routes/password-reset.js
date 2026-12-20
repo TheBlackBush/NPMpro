@@ -17,20 +17,20 @@ const router = express.Router({
 const limiter = createAuthLimiter({ windowMs: 15 * 60 * 1000, limit: 5, skipSuccessfulRequests: false });
 router.use(limiter);
 
-/** POST /password-reset: always 202 with no body; the work follows the answer */
+/** POST /api/password-reset: always 202 with no body; the work follows the answer */
 router.post("/", (req, res) => {
 	const { email } = apiValidator(getValidationSchema("/password-reset", "post"), req.body);
 	res.status(202).end();
 	internalPasswordReset.request({ email, ip: req.ip });
 });
 
-/** POST /password-reset/check */
+/** POST /api/password-reset/check */
 router.post("/check", async (req, res) => {
 	const { token } = apiValidator(getValidationSchema("/password-reset/check", "post"), req.body);
 	res.status(200).send(await internalPasswordReset.check(token));
 });
 
-/** POST /password-reset/confirm */
+/** POST /api/password-reset/confirm */
 router.post("/confirm", async (req, res) => {
 	const { token, password } = apiValidator(getValidationSchema("/password-reset/confirm", "post"), req.body);
 	res.status(200).send(await internalPasswordReset.confirm({ token, password, ip: req.ip }));

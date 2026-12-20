@@ -16,7 +16,7 @@ const router = express.Router({
 
 /**
  * /api/settings/acme: the instance CA and its account (administrators only; an Administrator API token may use these
- * routes except replace, which needs a session; secrets are never returned)
+ * routes except replace and removing an account, which need a session; secrets are never returned)
  */
 router
 	.route("/")

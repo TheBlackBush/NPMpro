@@ -66,7 +66,7 @@ router
 	.route("/:setting_id")
 	.all(jwtdecode())
 
-	/** GET /settings/something */
+	/** GET /api/settings/something */
 	.get(async (req, res) => {
 		const data = validator(settingSchema, {
 			setting_id: req.params.setting_id,

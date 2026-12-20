@@ -6,7 +6,7 @@ import { startApi } from "./support/api.js";
 import { acmeDirectory, certbotSucceeds, makeCertificate, normalizedCalls } from "./support/certbot.js";
 
 // ACME_EMAIL set without ACME_SERVER: a CA switch in Settings registers the new instance CA with the env email (and
-// the env EAB pair when both are set), since the email and EAB fields are locked by the env (D5)
+// the env EAB pair when both are set), since the email and EAB fields are locked by the env
 
 const CA = "https://ca.lan/dir";
 const ZEROSSL = "https://acme.zerossl.com/v2/DV90";

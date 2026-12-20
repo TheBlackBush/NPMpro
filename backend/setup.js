@@ -23,7 +23,7 @@ import settingModel from "./models/setting.js";
 import userModel from "./models/user.js";
 
 /**
- * Creates a default admin users if one doesn't already exist in the database
+ * Creates the first administrator from INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD when no user exists
  *
  * @returns {Promise}
  */
@@ -31,8 +31,7 @@ const setupDefaultUser = async () => {
 	const initialAdminEmail = process.env.INITIAL_ADMIN_EMAIL?.trim();
 	const initialAdminPassword = process.env.INITIAL_ADMIN_PASSWORD;
 
-	// only without active users and with both variables set; otherwise the setup wizard runs
-	// Kept for automated deployments that set both variables.
+	// only when both variables are set (for automated deployments) and no user exists; otherwise the setup wizard runs
 
 	if (!initialAdminEmail || !initialAdminPassword) {
 		return;
@@ -59,7 +58,7 @@ const setupDefaultUser = async () => {
 };
 
 /**
- * Creates default settings if they don't already exist in the database
+ * Adds the default site setting when it is missing, then regenerates the default site
  *
  * @returns {Promise}
  */

@@ -293,7 +293,7 @@ it("keeps the users in the order they are sent, on create and on update, in the 
 	assert.deepEqual(await fileOrder(created.id), ["carol", "alice", "bob"]);
 	const hashes = Object.fromEntries((await rowsOf(created.id)).map((row) => [row.username, row.password]));
 
-	// bob gets a new password and the order changes: before the fix bob went to the end and the order was ignored
+	// bob gets a new password and moves to the first place: the order of the request wins
 	const done = await admin.put(`${BASE}/${created.id}`, {
 		items: [
 			{ username: "bob", password: "bobs-password-2" },

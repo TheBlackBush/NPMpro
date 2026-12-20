@@ -5,7 +5,7 @@ import { after, before, it } from "node:test";
 import { startApi } from "./support/api.js";
 import { created } from "./support/hosts.js";
 
-// A backup without secrets blanks the passwords of an access list; the host must stay closed (DB-5).
+// A backup without secrets blanks the passwords of an access list; the host must stay closed.
 
 const BASE = "/backups";
 const TYPES = ["proxy_hosts", "access_lists"];

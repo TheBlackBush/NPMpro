@@ -267,7 +267,7 @@ it("never refuses a stored server a save keeps, a blocked name counts as unreach
 	await registeredCa();
 	api.outside.dns.set("ca.lan", "127.0.0.1");
 	try {
-		// registered: the email change needs the CA, which counts as not reachable (D13), not as a refused server
+		// registered: the email change needs the CA, which counts as not reachable, not as a refused server
 		const offline = await admin.put(SETTINGS, { email: "y@example.com" });
 		assert.equal(offline.status, 400, offline.text);
 		assert.equal(offline.body.error.message_i18n, "error.acme-email-offline");
