@@ -5,8 +5,8 @@ import { global as logger } from "../logger.js";
 import { notify } from "./notify.js";
 
 // The notification emit points of the host configs: the config error state of a host after each write of its nginx
-// status, and its removal when the host is deleted. Nothing here throws into the host code, and the reports never
-// delay a configure: they run one after another in the background, in the order they were asked for.
+// status, and its removal when the host is deleted or disabled. Nothing here throws into the host code, and the
+// reports never delay a configure: they run one after another in the background, in the order they were asked for.
 
 const EVENT = "host.config_error";
 const USERINFO = /^(?<userinfo>[^@/\s]+)@/u;
@@ -100,6 +100,7 @@ const later = (work) => {
  * @param {String}  hostType  proxy_host, redirection_host, dead_host or stream
  * @param {Object}  host
  * @param {Object}  status    { npmpro_nginx_online, npmpro_nginx_err }
+ * @returns {Promise<void>}
  */
 const reportHostConfig = (hostType, host, status) => {
 	let base;

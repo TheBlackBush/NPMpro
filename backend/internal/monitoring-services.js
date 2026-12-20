@@ -148,7 +148,8 @@ const geoipService = createGeoipService({
 	runUpdate: runGeoipUpdate,
 	getConfig: getGeoipConfig,
 	filesPresent: geoipFilesPresent,
-	// a lost Country file or a changed own geoip_country reaches geoip.conf within an hour (a host or access list save at once)
+	// a lost Country file or a changed own geoip_country reaches geoip.conf within an hour (a host or access list save
+	// at once)
 	onTick: () => syncGeoipConf(),
 });
 
@@ -197,8 +198,7 @@ const stopMonitoringServices = async () => {
  * started by saving the GeoIP settings) records its result first; the traffic counts and reader position read so far
  * are written, then the flushes and roll-ups skip (the access log is still read). The timers keep running and the
  * CrowdSec poll goes on (its notification state waits while the notifications are paused, a move writer of its own).
- * With a writer still busy after timeoutMs it rejects with
- * "writer-running" and leaves everything as it was.
+ * With a writer still busy after timeoutMs it rejects with "writer-running" and leaves everything as it was.
  *
  * @param {{ timeoutMs?: number }} [options]
  */

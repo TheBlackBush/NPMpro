@@ -92,11 +92,12 @@ const internalUser = {
 	},
 
 	/**
-	 * Unauthenticated only once, and only while no active user exists; otherwise a valid auth method is required.
+	 * Needs an administrator; the first one is created by the setup with an access loaded in setup mode (only while no
+	 * active user exists). With data.invite the user gets no password and an invitation mail instead.
 	 *
 	 * @param   {Access}  access
 	 * @param   {Object}  data
-	 * @returns {Promise}
+	 * @returns {Promise<Object>}  the user; with invite also `invited: true` and `invitation` (sendInvitation's answer)
 	 */
 	create: async (access, data) => {
 		const auth = data.auth || null;
@@ -225,7 +226,7 @@ const internalUser = {
 	 *
 	 * @param   {Access}  access
 	 * @param   {String}  language  one of the 13 UI codes
-	 * @returns {Promise}
+	 * @returns {Promise<void>}
 	 */
 	setLanguage: async (access, language) => {
 		if (!MAIL_LANGUAGES.includes(language)) throw new errs.ValidationError("Unknown language");
@@ -248,7 +249,7 @@ const internalUser = {
 	 * @param  {Integer} data.id
 	 * @param  {String}  [data.email]
 	 * @param  {String}  [data.name]
-	 * @return {Promise}
+	 * @return {Promise<Object>}  the saved user
 	 */
 	update: async (access, data) => {
 		access.canUser(data.id);
@@ -301,10 +302,10 @@ const internalUser = {
 
 	/**
 	 * @param  {Access}   access
-	 * @param  {Object}   [data]
+	 * @param  {Object}   data
 	 * @param  {Integer}  [data.id]          Defaults to the token user
 	 * @param  {Array}    [data.expand]
-	 * @return {Promise}
+	 * @return {Promise<Object>}  the user row
 	 */
 	get: async (access, data) => {
 		data.id ||= access.token.getUserId(0);
@@ -329,8 +330,9 @@ const internalUser = {
 	/**
 	 * Whether the email is free, ignoring user_id when given.
 	 *
-	 * @param email
-	 * @param user_id
+	 * @param   {string}   email
+	 * @param   {Integer}  [user_id]
+	 * @returns {Promise<boolean>}
 	 */
 	isEmailAvailable: async (email, user_id) => {
 		const query = userModel.query().where("email", "=", email).first();
@@ -346,8 +348,7 @@ const internalUser = {
 	 * @param {Access}  access
 	 * @param {Object}  data
 	 * @param {Integer} data.id
-	 * @param {String}  [data.reason]
-	 * @returns {Promise}
+	 * @returns {Promise<Object>}  the deleted user
 	 */
 	delete: async (access, data) => {
 		access.canAdmin();
@@ -380,7 +381,7 @@ const internalUser = {
 	/**
 	 * @param   {Access}  access
 	 * @param   {String}  [search_query]
-	 * @returns {Promise}
+	 * @returns {Promise<Object[]>}  every user by name, with the password and invited flags
 	 */
 	getAll: async (access, search_query) => {
 		access.canAdmin();
@@ -410,7 +411,7 @@ const internalUser = {
 	 * @param  {Number}  userId
 	 * @param  {String}  secret
 	 * @param  {Object}  [trx]  the open transaction; without it the write has its own
-	 * @return {Promise}
+	 * @return {Promise<void>}
 	 */
 	setPasswordByReset: (userId, secret, trx) =>
 		trx
@@ -418,12 +419,16 @@ const internalUser = {
 			: userModel.transaction((own) => writePassword(own, userId, "password", secret)),
 
 	/**
+	 * Sets the password of a user; every older session and open reset or invitation link ends. Setting one's own needs
+	 * the current password.
+	 *
 	 * @param  {Access}  access
 	 * @param  {Object}  data
 	 * @param  {Integer} data.id
 	 * @param  {String}  data.type
 	 * @param  {String}  data.secret
-	 * @return {Promise}
+	 * @param  {String}  [data.current]  the current password, for the user's own account
+	 * @return {Promise<boolean>}
 	 */
 	setPassword: async (access, data) => {
 		access.canUser(data.id);
@@ -459,9 +464,13 @@ const internalUser = {
 	},
 
 	/**
+	 * Merges the sent permissions over the stored ones (new rows start hidden). data.meta.proxy_host_ids is the Allowed
+	 * Proxy Hosts list: kept when meta is absent, emptied for visibility "all" or hidden proxy hosts, unknown ids
+	 * dropped.
+	 *
 	 * @param  {Access}  access
-	 * @param  {Object}  data
-	 * @return {Promise}
+	 * @param  {Object}  data  { id, visibility?, <section>?, meta? }
+	 * @return {Promise<boolean>}
 	 */
 	setPermissions: async (access, data) => {
 		access.canAdmin();
@@ -517,6 +526,7 @@ const internalUser = {
 		return true;
 	},
 
+	/** Ends every session of the user issued up to this second (a fresh token for the caller needs afterRevoke) */
 	revokeSessions: async (access, userId) => {
 		access.canUser(userId);
 		const user = await userModel

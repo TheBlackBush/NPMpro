@@ -110,7 +110,8 @@ const domainHooks = (model, takenType) => ({
  * @param   {Object}    options.type    { hostType, auditType, permission, takenType, label }
  * @param   {Object}    options.model
  * @param   {String[]}  options.expand  the relations a config is rendered from
- * @param   {Object}    [options.hooks]
+ * @param   {Object}    [options.hooks]  what a type changes of domainHooks, and its own shownRow, keptCertificates,
+ *                                       withKeptCertificates and assertOnEnable
  * @returns {Object}
  */
 const createHostService = ({ type, model, expand, hooks = {} }) => {
@@ -200,7 +201,7 @@ const createHostService = ({ type, model, expand, hooks = {} }) => {
 			}
 
 			await flow.patchRow(thisData);
-			// a save that keeps the names keeps the check result, unless its DNS record job changes a name (that job forgets it)
+			// a save that keeps the names keeps the check result (a DNS record job that changes a name forgets it itself)
 			if (thisData.domain_names !== undefined && !sameNames(existingRow.domain_names, thisData.domain_names)) {
 				hostCheckCache.clearHost(hostType, thisData.id);
 			}

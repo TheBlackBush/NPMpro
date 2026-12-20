@@ -47,8 +47,8 @@ const saveStored = async (id, meta) => {
 /**
  * Effective mail settings: stored values, the decrypted password, env overrides
  *
- * @returns {Promise<{values: Object, locked: string[], secretError: boolean}>}  values.password is plain text: callers must
- *          never return it
+ * @returns {Promise<{values: Object, locked: string[], secretError: boolean}>}  values.password is plain text:
+ *          callers must never return it
  */
 const getEmailConfig = async () => {
 	const { password: sealed, ...stored } = await readStored("email");
@@ -67,7 +67,7 @@ const getEmailConfig = async () => {
 
 const getNotificationsConfig = async () => mergeNotifications(await readStored("notifications"), process.env);
 
-/** @returns {Promise<{email: Object, notifications: Object}>}  the merged values, the password in clear (for the sender) */
+/** @returns {Promise<{email: Object, notifications: Object}>}  the merged values, password in clear (sender only) */
 const mailValues = async () => ({
 	email: (await getEmailConfig()).values,
 	notifications: (await getNotificationsConfig()).values,
@@ -297,7 +297,8 @@ const internalMailSetting = {
 	/**
 	 * Sends the sample alert mail at once to every current alert recipient (each in their language). Every recipient
 	 * is tried; when some fail, the answer is the 400 of the first failure with its address (message_values.address),
-	 * the number that failed, sent and skipped. A refusal of one recipient does not stop the others; a failure of the server does (the rest are skipped).
+	 * the number that failed, sent and skipped. A refusal of one recipient does not stop the others; a failure of the
+	 * server does (the rest are skipped). No recipient at all is a 400 too (error.notify-no-recipients).
 	 *
 	 * @param   {Access}  access
 	 * @returns {Promise<{sent: number}>}

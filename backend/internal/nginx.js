@@ -101,8 +101,8 @@ const restoreConfigs = async (previous) => {
 
 const internalNginx = {
 	/**
-	 * Tests nginx, rewrites the host's config and tests again. Good: saves the online status. Bad: saves the offline
-	 * status and renames the config. Then reloads nginx.
+	 * Rewrites the host's config, then reloads nginx (with skipReload only nginx -t runs). Good: saves the online status.
+	 * Bad: saves the offline status, renames the config as .err and reloads nginx without it.
 	 *
 	 * Runs in the runtime settings queue: a runtime save cannot test or restore host configs meanwhile, and the
 	 * render reads the values of the last finished save.
@@ -115,7 +115,7 @@ const internalNginx = {
 	 * @param   {Object}         host
 	 * @param   {Object}         [options]  skipReload, fetchMissingOcsp, change (an enable: a reload error says the
 	 *                                      change is kept)
-	 * @returns {Promise}
+	 * @returns {Promise<Object>}  the saved status ({} for a disabled host)
 	 */
 	configure: async (model, host_type, host, options = {}) => {
 		if (!host.enabled) return {};
@@ -240,7 +240,7 @@ const internalNginx = {
 	 * @param   {boolean}   [options.fetchMissingOcsp]
 	 * @param   {boolean}   [options.keepPrevious]
 	 * @param   {Function}  [options.afterWrite]  async (entries), after the writes and before the test
-	 * @returns {Promise}
+	 * @returns {Promise<void>}
 	 */
 	configureManyNow: async (all, { fetchMissingOcsp = true, keepPrevious = false, afterWrite } = {}) => {
 		const entries = [];
@@ -294,7 +294,7 @@ const internalNginx = {
 	},
 
 	/**
-	 * @returns {Promise}
+	 * @returns {Promise<String>}  the output of nginx -tq
 	 */
 	test: () => utils.execFile("nginx", ["-tq"]),
 
@@ -313,7 +313,7 @@ const internalNginx = {
 	fetchOcsp,
 
 	/**
-	 * @returns {Promise}
+	 * @returns {Promise<String>}  the reload's log lines
 	 */
 	reload: async () => {
 		const env = effectiveEnv();
@@ -359,7 +359,7 @@ const internalNginx = {
 
 	/**
 	 * @param   {Object}  host
-	 * @returns {Promise}
+	 * @returns {Promise<String>}  the rendered locations
 	 */
 	renderLocations: async (host) => {
 		let renderedLocations = "";
@@ -381,7 +381,7 @@ const internalNginx = {
 
 	/**
 	 * @param   {Object}  host
-	 * @returns {Promise}
+	 * @returns {Promise<String>}  the rendered upstream blocks
 	 */
 	renderUpstreams: async (host) => {
 		let renderedUpstreams = "";
@@ -543,7 +543,7 @@ const internalNginx = {
 	 * @param   {Object}  host_row
 	 * @param   {Object}  [options]
 	 * @param   {boolean} [options.fetchMissingOcsp]  see renderConfig
-	 * @returns {Promise}
+	 * @returns {Promise<boolean>}  true once the file is written
 	 */
 	generateConfig: async (host_type, host_row, { fetchMissingOcsp = true } = {}) => {
 		const filename = internalNginx.getConfigName(host_type, host_row.id);
@@ -564,7 +564,7 @@ const internalNginx = {
 	 * @param   {Object}    [options]
 	 * @param   {Function}  [options.also]  runs after the delete, before the reload (access list files)
 	 * @param   {Object}    [options.saved]  the row a disable keeps, named in the error
-	 * @returns {Promise}
+	 * @returns {Promise<void>}
 	 */
 	removeConfig: (host_type, host, { also, saved } = {}) =>
 		runtimeExclusive(async () => {
@@ -578,7 +578,7 @@ const internalNginx = {
 	/**
 	 * @param   {String}  host_type
 	 * @param   {Object}  [host]
-	 * @returns {Promise}
+	 * @returns {Promise<void>}
 	 */
 	deleteConfig: async (host_type, host) => {
 		const config_file = internalNginx.getConfigName(host_type, host?.id ?? 0);
@@ -590,7 +590,7 @@ const internalNginx = {
 	/**
 	 * @param   {String}  host_type
 	 * @param   {Object}  [host]
-	 * @returns {Promise}
+	 * @returns {Promise<void>}
 	 */
 	renameConfigAsError: async (host_type, host) => {
 		const config_file = internalNginx.getConfigName(host_type, host?.id ?? 0);

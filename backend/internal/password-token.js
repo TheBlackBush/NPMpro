@@ -96,10 +96,10 @@ const internalPasswordToken = {
 			return fn(found.user, found.row, trx);
 		}),
 
-	/** In the transaction of a password change or a user delete: the tokens of the user all go */
+	/** In the transaction of a password change, a user delete, a disable or an email change: the user's tokens all go */
 	removeForUser: (trx, userId) => passwordTokenModel.query(trx).where({ user_id: userId }).delete(),
 
-	/** Turning password reset off: every open reset link goes, so turning it on again brings none back */
+	/** Turning a purpose off (reset or invite): every open link of it goes, so turning it on again brings none back */
 	removePurpose: (purpose) => passwordTokenModel.query().where({ purpose }).delete(),
 
 	/** The hourly sweep: used and expired tokens go */

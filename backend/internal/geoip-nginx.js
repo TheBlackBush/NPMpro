@@ -20,8 +20,8 @@ const GEO_REFERENCE = /\$npmpro_geo_(?:early_)?(?<id>\d+)\b/gu;
 const DATABASE_LINE = /^geoip_country /mu;
 
 /**
- * Whether country rules can work (rule 12): a custom geoip_country directive wins, else the Country file of the active
- * provider must be usable
+ * Whether country rules can work: a custom geoip_country directive wins, else the Country file of the active provider
+ * must be usable
  *
  * @returns {Promise<{available: boolean, provider: string, custom_directive: boolean, file: string, variant: string}>}
  */
@@ -75,13 +75,12 @@ const writeAtomic = async (file, content) => {
 };
 
 /**
- * Writes geoip-lists.conf from the access lists: one map per list with a country mode, and a passing variable for each
- * list id that a proxy host config on disk still names without such a list (a list turned off or deleted whose hosts
- * are not rewritten yet), so nginx never meets an unknown $npmpro_geo_<id>. No test, no reload; the caller runs it in
- * the runtime settings queue. Then the geoip.failed state is evaluated again (unless report is false).
+ * Writes geoip-lists.conf: one map per access list with a country mode, and a passing variable for each list id that
+ * a proxy host config on disk still names without one (a list turned off or deleted, its hosts not rewritten yet), so
+ * nginx never meets an unknown $npmpro_geo_<id>. No test, no reload; the caller runs it in the runtime settings queue.
  *
  * @param   {Object}   [options]
- * @param   {boolean}  [options.report]
+ * @param   {boolean}  [options.report]  evaluate geoip.failed afterwards (default true)
  * @returns {Promise<{lists: number}>}  the number of lists with a country mode
  */
 const writeGeoipLists = async ({ report = true } = {}) => {
@@ -105,9 +104,9 @@ const writePassingLists = async () => {
 /**
  * Before the nginx -t of a stream, redirection or 404 host save: those configs name no country gate, so only NPMpro's
  * own geoip_country line can fail their test (an own line added since the last sync, or its Country file gone). The
- * sync runs only while geoip.conf has that line; the off and custom variants cannot fail nginx -t, and a proxy host or
- * list save or the hourly tick picks up a change from them. That check reads no database, so a save that cannot be
- * affected costs one file read. For code in the runtime settings queue.
+ * sync runs only while geoip.conf has that line (the off and custom variants cannot fail nginx -t; a proxy host or
+ * list save or the hourly tick picks up a change from them), so a save that cannot be affected costs one file read.
+ * For code in the runtime settings queue.
  *
  * @returns {Promise<void>}
  */
@@ -241,13 +240,14 @@ const syncGeoipConfNow = async ({ reload = true, force = false, report = true, l
 
 /**
  * Writes geoip.conf for the current status when its text differs (or force: the Country file was replaced under the
- * same name), then nginx -t. A failure writes the off variant and tests again (R14): when that passes the off variant
- * stays and is logged, else the cause is another file and the database variant is written back. With reload, reloads
- * nginx after a change. Runs in the runtime settings queue.
+ * same name), then nginx -t. A failure writes the off variant and tests again: when that passes the off variant stays
+ * and is logged, else the cause is another file and the database variant is written back. With reload, reloads nginx
+ * after a change. Runs in the runtime settings queue.
  *
  * @param   {Object}   [options]
  * @param   {boolean}  [options.reload]
  * @param   {boolean}  [options.force]
+ * @param   {boolean}  [options.report]  evaluate geoip.failed also when nothing changed
  * @param   {Object}   [options.log]
  * @returns {Promise<{variant: string, changed: boolean}>}  the variant on disk
  */

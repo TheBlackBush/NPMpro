@@ -19,9 +19,9 @@ import internalDdnsRecord, { auditMeta, HOST_MODELS, isManaged, managedRows, rec
 import { createCoverage, loadZones } from "./dns-check.js";
 import internalDnsCredential from "./dns-credential.js";
 
-// The host record option (D26, D28): a name of a proxy, redirection or 404 host that the user ticked gets its own
-// A (and, with the IPv6 box, AAAA) record at the provider of the one visible credential that covers it, kept current
-// by the dynamic DNS engine as a record row with host_type, host_id and origin. Nothing happens for a name that was not
+// The host record option: a name of a proxy, redirection or 404 host that the user ticked gets its own A (and, with
+// the IPv6 box, AAAA) record at the provider of the one visible credential that covers it, kept current by the
+// dynamic DNS engine as a record row with host_type, host_id and origin. Nothing happens for a name that was not
 // ticked, and a host with no rows and no ticks is never looked at further (no provider call, no probe, no detection).
 //
 // A name's state: off (no row), unavailable (a check refused the tick: reason), covered (a wildcard or a manual
@@ -51,13 +51,13 @@ const SECTIONS = {
 	dead_host: "dead_hosts",
 };
 
-// a new record's TTL (R12): 300 s, raised to the provider's minimum; an existing record keeps its own
+// a new record's TTL: 300 s, raised to the provider's minimum; an existing record keeps its own
 const NEW_TTL = 300;
 // a reach probe result of the window counts for the save that follows within this time
 const REACH_FRESH_MS = 10 * 60_000;
 const MAX_REACH_ENTRIES = 500;
 const CONCURRENCY = 4;
-// the plan and reach routes reuse an answer for this long (spec rule 6)
+// the plan and reach routes reuse an answer for this long
 const REUSE_MS = 30_000;
 const MAX_PLAN_ENTRIES = 200;
 // how often a host job looks whether a restore's pause has ended
@@ -208,7 +208,8 @@ const judge = (record, wanted) => {
  * holds the wanted address), or exists (anything else: adopt_allowed unless a set has more than one value or the name
  * is a CNAME; a set present for one family only is exists too)
  *
- * @param   {Object}  read  the coverage read: { record, aaaa, alias }
+ * @param   {Object}  read    the coverage read: { record, aaaa, alias }
+ * @param   {Object}  wanted  { ipv4, ipv6 } the addresses to hold (ipv6 null: no AAAA)
  */
 const decide = (read, { ipv4, ipv6 }) => {
 	if (read.alias) {
@@ -228,7 +229,7 @@ const decide = (read, { ipv4, ipv6 }) => {
 const defaultFetchFor = (secrets, deadline) => (url, options) => providerFetch(url, { ...options, secrets, deadline });
 
 /**
- * @param   {Object}    [deps]
+ * @param   {Object}    [deps]  every one defaults to the real thing; the tests pass fakes
  * @param   {Function}  [deps.providerFor]    (credential provider) -> the provider with read, write and remove, or null
  * @param   {Function}  [deps.publicAddress]  (family) -> the detector's confirmed public address (detected when
  *                                            unknown), or null
@@ -242,6 +243,7 @@ const defaultFetchFor = (secrets, deadline) => (url, options) => providerFetch(u
  * @param   {number}    [deps.pollMs]         how often a host job looks whether that pause has ended
  * @param   {Object}    [deps.clock]          { now() } in ms
  * @param   {Object}    [deps.log]            { warn() }
+ * @returns {Object}  the host record operations (planNames, planHost, reach, applyHost, onDelete, adopt, ...)
  */
 const createHostDnsRecords = ({
 	providerFor = updaterFor,
@@ -261,7 +263,7 @@ const createHostDnsRecords = ({
 	const reachCache = new Map();
 	// the plan route's answers of the last 30 s, by user and names; any change of a host's rows forgets them all
 	const planCache = new Map();
-	// the provider reads of the plan route and the reach probes: at most 4 at once, over every request (spec rule 6)
+	// the provider reads of the plan route and the reach probes: at most 4 at once, over every request
 	const planLimit = limitConcurrency(CONCURRENCY);
 	const probeLimit = limitConcurrency(CONCURRENCY);
 	// the host jobs: the tail of each host's chain, the names a job works on (counted), and the last job's results
@@ -342,13 +344,14 @@ const createHostDnsRecords = ({
 			: { reason, covered_by: row.name };
 
 	/**
-	 * The checks and the coverage of one name for one host (spec Feature 5, Handle and Covered); reads the provider
-	 * through the shared reader
+	 * The checks and the coverage of one name for one host; reads the provider through the shared reader. ownRecord
+	 * skips the two wildcard "covered" returns when the wildcard is visible.
 	 *
+	 * @param   {Access}  access
+	 * @param   {Object}  options  { hostType, hostId, name, ipv6, reader, ownRecord }
 	 * @returns {Promise<Object>}  { name, available, reason, message, covered_by, credential, zone, provider_label,
 	 *          address, ipv6_address, ttl, proxied_allowed, existing, own_allowed, on_tick, adopt_allowed,
-	 *          wildcard_above, failed } and, internally, read, provider, credentialRow, withIpv6; ownRecord skips the
-	 *          two wildcard "covered" returns when the wildcard is visible
+	 *          wildcard_above, failed }; an available one also has internal: { read, provider, credentialRow, withIpv6 }
 	 */
 	const inspect = async (access, { hostType, hostId, name, ipv6, reader, ownRecord = false }) => {
 		const plan = {
@@ -499,9 +502,8 @@ const createHostDnsRecords = ({
 	};
 
 	/**
-	 * Deletes, at the provider, each address a created row wrote, every family with its own value (a provider's
-	 * record id of one family is never handed to the other: none is passed). A deleted address is cleared on the row
-	 * at once, so a later try deletes only what is left; an address the provider holds another value for is kept
+	 * Deletes, at the provider, each address a created row wrote (deleteAtProvider). A deleted address is cleared on the
+	 * row at once, so a later try deletes only what is left; an address the provider holds another value for is kept
 	 * there (and on the row). The row's lock is held by the caller.
 	 *
 	 * @returns {Promise<{ results: Array<{ type, value, outcome }>, error: String|null }>}  outcome gone, changed or
@@ -653,7 +655,8 @@ const createHostDnsRecords = ({
 	/**
 	 * The job's part of a tick: the checks that read, the coverage read, then the row (and the engine's write)
 	 *
-	 * @returns {Promise<Object|null>}  the name's answer when no row was made, else null
+	 * @returns {Promise<Object|null>}  the name's answer when it got no row (covered, unavailable, failed), else null (a
+	 *          row was made, or the host is gone)
 	 */
 	const tick = async (access, { hostType, host, entry, reach, reader }) => {
 		const { name } = entry;
@@ -695,7 +698,7 @@ const createHostDnsRecords = ({
 			Object.assign(values, { origin: "created", enabled: true, state: "pending", ttl: plan.ttl });
 			// only ever created: a record that appears at the name before the first write makes the row "exists"
 			meta.create_only = true;
-			// Cloudflare's Proxied box is used once, by the create (R13); a later write never changes the flag
+			// Cloudflare's Proxied box is used once, by the create; a later write never changes the flag
 			if (entry.proxied === true && provider.proxied === true) meta.proxied_on_create = true;
 		} else if (verdict.kind === "adopt") {
 			Object.assign(values, {
@@ -938,14 +941,15 @@ const createHostDnsRecords = ({
 
 	return {
 		/**
-		 * The checks and the coverage of a host's names, for the DNS card (reads the provider; the route's caller
-		 * checks the host type's right)
+		 * The checks and the coverage of a host's names, for the DNS card (reads the provider; needs the host type's
+		 * view right)
 		 *
 		 * @param   {Access}  access
 		 * @param   {{ hostType: String, host: Object, names?: String[] }}  options  host: the saved row or the form's
 		 *          values (domain_names, id when saved); names: those of the host to plan, all by default
 		 * @returns {Promise<Object[]>}  [{ name, available, reason, message, covered_by, credential, zone,
-		 *          provider_label, address, ipv6_address, ttl, proxied_allowed, existing }]
+		 *          provider_label, address, ipv6_address, ttl, proxied_allowed, existing, own_allowed, on_tick,
+		 *          adopt_allowed, wildcard_above }]
 		 */
 		planNames: async (access, { hostType, host, names }) => {
 			access.can(`${hostSection(hostType)}:view`);
@@ -1009,7 +1013,8 @@ const createHostDnsRecords = ({
 		},
 
 		/**
-		 * The host of a reach probe: the saved row (with its locations) of a host the user may manage; 404 otherwise
+		 * The host of a reach probe: the saved row of a host the user may manage (a proxy host with its locations); 404
+		 * otherwise
 		 *
 		 * @returns {Promise<Object>}
 		 */
@@ -1056,7 +1061,7 @@ const createHostDnsRecords = ({
 		 *          rows tell what it had
 		 * @param   {Object}  options.hostAfter  the saved host (id, domain_names, enabled, locations)
 		 * @param   {Array|undefined}  options.wanted  the request's npmpro_dns_records ([{ name, proxied, ipv6,
-		 *          reach_confirmed }]); undefined: the option is not changed (only names the host lost are released)
+		 *          reach_confirmed, mode }]); undefined: the option is not changed (only lost names are released)
 		 * @returns {Promise<Object[]>}  the name states ([] for a host without the option)
 		 */
 		applyHost: async (access, { hostType, hostAfter, wanted }) => {

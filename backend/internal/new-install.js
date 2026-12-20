@@ -8,9 +8,9 @@ const runFile = promisify(execFileCallback);
 
 /**
  * The first start of a new install stores JSON as the log format. The default of the rule stays classic, so every
- * other database (an update, an import, a restore, a database move) keeps classic. New means: the default settings do
- * not exist yet (setup.js creates them later in the same start) and there is no user. NGINX_LOG_FORMAT=classic is the
- * user's choice: a stored JSON would only be reported as hidden behind the variable.
+ * other database (an update, an import, a restore, a database move) keeps classic. New means: no default-site or logs
+ * setting exists yet (setup.js creates them later in the same start) and there is no user. NGINX_LOG_FORMAT=classic is
+ * the user's choice: a stored JSON would only be reported as hidden behind the variable.
  *
  * @returns {Promise<boolean>}  whether JSON was stored
  */
@@ -29,7 +29,7 @@ const storeNewInstallLogFormat = async () => {
  * GoAccess keeps the log format it found at its start (goaccess-run.sh), so startup.js restarts it when applying the
  * settings changed the format. --system: dinitctl run by the PUID user would look for a user instance. --no-wait:
  * GoAccess may not stop on its signal, dinit then kills it after 10 seconds, and the start must not wait for it.
- * The timeout is for a control socket that does not answer.
+ * The timeout is for a control socket that does not answer. Only with GOA=true; a failure is logged, never thrown.
  *
  * @param   {Object}    [deps]
  * @param   {Object}    [deps.env]

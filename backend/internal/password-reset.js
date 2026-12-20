@@ -20,8 +20,8 @@ const ADDRESS_LIMIT = 3;
 const ADDRESS_WINDOW_MS = 60 * 60_000;
 const ADDRESS_KEYS_MAX = 10_000;
 
-// SHA-256 of the lower-cased address -> the times of its recent requests (in memory, R19: a restart starts over, the
-// limit per IP stays)
+// SHA-256 of the lower-cased address -> the times of its recent requests (in memory: a restart starts over, the limit
+// per IP stays)
 const recent = new Map();
 let pending = Promise.resolve();
 

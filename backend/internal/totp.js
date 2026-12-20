@@ -16,6 +16,7 @@ const startStep = Math.floor(Date.now() / 30000);
 const internalTotp = {
 	/**
 	 * @param {number} userId
+	 * @param {Object} [trx]
 	 * @returns {Promise<boolean>}
 	 */
 	isEnabled: async (userId, trx) =>
@@ -56,9 +57,12 @@ const internalTotp = {
 	},
 
 	/**
+	 * Confirms the pending setup with a code (within 10 minutes); the user's older sessions end
+	 *
 	 * @param   {Access}  access
 	 * @param   {number}  userId
 	 * @param   {string}  code
+	 * @param   {Function}  [onEnable]  async (trx), runs in the transaction of the switch
 	 * @returns {Promise<void>}
 	 */
 	enable: async (access, userId, code, onEnable) => {
@@ -129,6 +133,7 @@ const internalTotp = {
 	 * @param   {Access}  access
 	 * @param   {number}  userId
 	 * @param   {boolean} skipAudit
+	 * @param   {Function}  [onDisable]  async (trx), runs in the transaction of the removal
 	 * @returns {Promise<void>}
 	 */
 	disable: async (access, userId, skipAudit, onDisable) => {
@@ -152,6 +157,9 @@ const internalTotp = {
 	},
 
 	/**
+	 * Whether the code is the current code of the enrolled secret. Each 30 second step counts once, and a secret that is
+	 * still stored in plain text is sealed at the first good code.
+	 *
 	 * @param   {number} userId
 	 * @param   {string} code
 	 * @returns {Promise<boolean>}

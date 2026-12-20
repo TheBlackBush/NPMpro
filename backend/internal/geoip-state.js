@@ -5,9 +5,9 @@ import { geoipConfFailsOpen, geoipRefusal, geoipStatus } from "./geoip-nginx.js"
 import { notify } from "./notify.js";
 
 /**
- * Why access lists have country rules that nginx does not apply: `missing` while no Country database is usable (rule
- * 12), `nginx` while one is usable but geoip.conf on disk is the fail-open variant (nginx -t refused the database line,
- * or the sync has not run yet); null when no list has a mode or the rules apply
+ * Why access lists have country rules that nginx does not apply: `missing` while no Country database is usable,
+ * `nginx` while one is usable but geoip.conf on disk is the fail-open variant (nginx -t refused the database line, or
+ * the sync has not run yet); null when no list has a mode or the rules apply
  *
  * @returns {Promise<Object|null>}  the state source
  */

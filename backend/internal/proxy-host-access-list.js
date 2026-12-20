@@ -25,15 +25,15 @@ const getMergedItems = (accessLists) => {
 const getHostFilePrefix = (proxyHost) => `host-${proxyHost.id}`;
 
 /**
- * @param {*} proxyHost
- * @returns
+ * @param   {*}  proxyHost
+ * @returns {string}  the merged htpasswd file of the host's custom access lists
  */
 const getProxyHostFilename = (proxyHost) => `${GENERATED_DIR}/${getHostFilePrefix(proxyHost)}`;
 
 /**
- * @param {*} proxyHost
- * @param {*} location
- * @returns
+ * @param   {*}  proxyHost
+ * @param   {*}  location
+ * @returns {string}  the merged htpasswd file of the location's custom access lists
  */
 const getProxyLocationFilename = (proxyHost, location) =>
 	`${GENERATED_DIR}/${getHostFilePrefix(proxyHost)}-location-${location.id}`;
@@ -55,9 +55,11 @@ const writeHtpasswdFile = async (filename, items, label) => {
 };
 
 /**
- * @param {*} proxyHost
- * @param {*} accessLists
- * @returns
+ * Writes the merged file of a host with two or more custom lists
+ *
+ * @param   {*}  proxyHost
+ * @param   {*}  accessLists
+ * @returns {Promise<void>}
  */
 const buildHostFile = async (proxyHost, accessLists) => {
 	if (accessLists.length < 2) {
@@ -71,10 +73,12 @@ const buildHostFile = async (proxyHost, accessLists) => {
 };
 
 /**
- * @param {*} proxyHost
- * @param {*} location
- * @param {*} accessLists
- * @returns
+ * Writes the merged file of a location with two or more custom lists
+ *
+ * @param   {*}  proxyHost
+ * @param   {*}  location
+ * @param   {*}  accessLists
+ * @returns {Promise<void>}
  */
 const buildLocationFile = async (proxyHost, location, accessLists) => {
 	if (accessLists.length < 2) {
@@ -93,8 +97,12 @@ const buildLocationFile = async (proxyHost, location, accessLists) => {
 
 const internalProxyHostAccessList = {
 	/**
-	 * @param {*} list
-	 * @returns
+	 * The effective access of a host or location: the merged users, the client rules, the country gates and the
+	 * satisfy, auth header and denied page settings of the lists
+	 *
+	 * @param   {*}  list  the access lists in order
+	 * @returns {Object}  { items, clients, geo_gates, satisfy_any, pass_auth, denied_page, denied_list_id,
+	 *          source_acl_ids }
 	 */
 	buildAclFile: (list) => {
 		const lists = list || [];
@@ -111,8 +119,8 @@ const internalProxyHostAccessList = {
 				(rules.every(isDenyAll) || rules.some((c) => c.address?.trim().toLowerCase() !== "all"))
 			);
 		});
-		// #3808, D9: allow all only when every list on the host ends with allow all; a list without client rules or
-		// with another last rule votes deny
+		// allow all only when every list on the host ends with allow all; a list without client rules or with another
+		// last rule votes deny
 		const catchAll =
 			lists.length > 0 && lists.every((l) => isAllowAll((l.clients ?? []).at(-1)))
 				? { directive: "allow", address: "all" }
@@ -152,7 +160,10 @@ const internalProxyHostAccessList = {
 	listFiles: () => readdir(GENERATED_DIR, { withFileTypes: true }),
 
 	/**
+	 * Removes the generated files of the host (and of its locations)
+	 *
 	 * @param {*} proxyHost
+	 * @param {import("node:fs").Dirent[]} [files]  a listFiles() result shared by a batch
 	 */
 	delete: async (proxyHost, files) => {
 		const oldFiles = await findHostFiles(proxyHost, files);
@@ -162,8 +173,8 @@ const internalProxyHostAccessList = {
 	},
 
 	/**
-	 * @param {*} proxyHost
-	 * @returns
+	 * @param   {*}  proxyHost
+	 * @returns {string}  the file of its access list ("" when it has no custom list)
 	 */
 	getHostFileName: (proxyHost) => {
 		if (proxyHost.npmpro_access_list_type === "custom") {
@@ -177,9 +188,9 @@ const internalProxyHostAccessList = {
 	},
 
 	/**
-	 * @param {*} proxyHost
-	 * @param {*} location
-	 * @returns
+	 * @param   {*}  proxyHost
+	 * @param   {*}  location
+	 * @returns {string}  the file of its access list ("" when it has none)
 	 */
 	getLocationFileName: (proxyHost, location) => {
 		if (location.npmpro_access_list_type === "global") {
@@ -196,8 +207,11 @@ const internalProxyHostAccessList = {
 	},
 
 	/**
-	 * Writes the htpasswd files of the host
+	 * Writes the merged htpasswd files of a proxy host and its locations (nothing for another host type)
+	 *
+	 * @param {string} host_type
 	 * @param {*} proxyHost
+	 * @param {import("node:fs").Dirent[]} [files]  a listFiles() result shared by a batch
 	 */
 	build: async (host_type, proxyHost, files) => {
 		if (host_type !== "proxy_host") {
@@ -220,7 +234,9 @@ const internalProxyHostAccessList = {
 	 * @param {Access} access
 	 * @param {*} proxyHost
 	 * @param {number[]} [keptIds]  the access lists the saved host has: they may stay, also another user's
-	 * @returns
+	 * @throws {errs.ValidationError}  a custom selection without lists, with a duplicate, or with a list that is gone
+	 *         or not the user's (unless the saved host has it)
+	 * @returns {Promise<void>}
 	 */
 	validateAccessLists: async (access, proxyHost, keptIds = []) => {
 		if (!proxyHost) {

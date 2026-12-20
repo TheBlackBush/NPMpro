@@ -60,6 +60,7 @@ export default {
 	 * @param   {Object}  claims       claims with a non-empty email
 	 * @param   {Object}  permissions  auto_create.permissions
 	 * @returns {Promise<Object>}      the user row
+	 * @throws  {OidcLoginError}       provider_error for invalid stored permissions, maintenance during a database move
 	 */
 	createUser: async (claims, permissions) => {
 		const checked = newUserPermissions(permissions);

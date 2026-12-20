@@ -222,7 +222,8 @@ const internalWebhook = {
 
 	/**
 	 * An empty or missing url keeps the stored one; a new one is checked. Enabling clears the disabled reason and the
-	 * failing period. A webhook disabled by a restore needs its URL and gets a new secret (answered once).
+	 * failing period. A webhook disabled by a restore, or one without a stored URL, needs its URL and gets a new secret
+	 * (answered once).
 	 */
 	update: async (access, id, data) => {
 		access.canAdmin();

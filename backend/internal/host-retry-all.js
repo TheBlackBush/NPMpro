@@ -78,6 +78,7 @@ const retryGroups = async (access, loadGroups, result = { fixed: [], failed: [] 
  * @param   {Object}    access
  * @param   {Object}    [options]
  * @param   {String[]}  [options.types]  permission sections, default all four
+ * @throws  {errs.PermissionError}  at once (not as a rejected promise) when the caller manages none of the types
  * @returns {Promise<{fixed: Array<{type: String, id: number}>, failed: Array<{type: String, id: number, error: String}>}>}
  */
 const retryFailed = (access, { types } = {}) => {
