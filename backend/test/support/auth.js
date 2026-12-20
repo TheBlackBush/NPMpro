@@ -1,7 +1,8 @@
 import { PASSWORD } from "./api.js";
 
-// Helpers of the auth API tests. The /users and /tokens routers count every failed request per address (5 in 5
-// minutes), so a test that expects several refusals takes a client of its own through these.
+// Helpers of the auth API tests. The /tokens router counts every failed request per address and the /users router
+// every wrong guess of the caller's own secret (5 in 5 minutes), so a test that expects several refusals takes a
+// client of its own through these.
 
 let admins = 0;
 

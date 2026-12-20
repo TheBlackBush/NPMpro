@@ -8,7 +8,7 @@ import { up as hardDelete } from "../migrations/20261010135653_hard_delete.js";
 import { tempSqlite } from "./support/database.js";
 
 // the two migrations that fetch avatars or remove their files (useNullAsDefault: every inserted row names every
-// column it needs): an empty database fetches nothing, a database with users re-fetches
+// column it needs): an empty database fetches and removes nothing, a database with users is fetched or cleaned
 const memoryKnex = () =>
 	knexFactory({ client: "better-sqlite3", connection: { filename: ":memory:" }, useNullAsDefault: true });
 const noFetch = () => {

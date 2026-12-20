@@ -75,8 +75,8 @@ const markSecretGuess = (req, res, next) => {
 
 router.use(limiter);
 
-// no API token manages users, not even with the Administrator switch: a token may only
-// read its own user. The setup route is unauthenticated and refuses once a user exists.
+// no API token manages users, not even with the Administrator switch: a token may only read its own user. The setup
+// route is unauthenticated and refuses once a user exists.
 const OWN_USER = /^\/(?:me|\d+)$/u;
 if (!sessionOnlyEntry("ALL /users")) throw new Error("No session-only registry entry for ALL /users");
 const userManagementGuard = (req, res, next) => {

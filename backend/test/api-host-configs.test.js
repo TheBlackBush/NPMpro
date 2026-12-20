@@ -206,7 +206,7 @@ it("writes the response buffering lines of each mode in location / and in a cust
 		assert.equal(host.npmpro_proxy_response_buffering, mode);
 		assert.equal(host.locations[0].npmpro_proxy_response_buffering, mode);
 		const config = await configOf(host);
-		// the directives share one template line, so on_auto renders as a single line
+		// the directives of a mode share one template line; on_auto renders none
 		const expected = lines.length > 0 ? [lines.join(" ")] : [];
 		assert.deepEqual(bufferingLines(block(config, "location / {")), expected, `${mode} in location /`);
 		assert.deepEqual(bufferingLines(block(config, 'location "/live" {')), expected, `${mode} in /live`);
