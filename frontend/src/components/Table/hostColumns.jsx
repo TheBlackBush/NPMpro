@@ -20,7 +20,8 @@ import { appColumnHelper as columnHelper } from "./useAppTable";
 
 const tlsSummary = (row) => intl.formatMessage({ id: row.certificate ? "column.ssl" : "no-tls" });
 
-// The Edit (View for a user who may only view) button, then the menu: Clone, Enable or Disable, Retry config (a failed config), Delete
+// The Edit (View for a view-only user) button, then the menu: Clone, Enable or Disable, Retry config (a failed
+// config), Delete
 function HostRowActions({
 	host,
 	permission,

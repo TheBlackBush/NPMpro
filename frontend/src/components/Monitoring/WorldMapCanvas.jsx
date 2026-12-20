@@ -55,9 +55,8 @@ const SWATCHES = {
 	],
 };
 
-// a thin stroke that keeps its screen width at any zoom
-// a faint border on every country (user decision): a thin line in the card colour mixed with a little foreground, so
-// it is light on the light theme and soft on the dark one, and keeps its screen width at any zoom
+// a faint border on every country: a thin line in the card colour mixed with a little foreground, so it is light on
+// the light theme and soft on the dark one, and keeps its screen width at any zoom
 const SHAPE =
 	"stroke-[color:color-mix(in_oklab,var(--foreground)_18%,var(--card))] stroke-[0.5] outline-none [vector-effect:non-scaling-stroke]";
 
@@ -68,7 +67,7 @@ const OUTLINE =
 // Antarctica (id 010) is left out, as in most traffic maps: it has no visitors and takes a fifth of the height
 const ANTARCTICA = "010";
 
-// a flat map (user decision): Mercator fitted to the world without Antarctica, 800 px wide with an 8 px margin
+// a flat map: Mercator fitted to the world without Antarctica, 800 px wide with an 8 px margin
 const FIT = fitMercator(800);
 const CENTER = FIT.center;
 const PROJECTION = { scale: FIT.scale, center: CENTER };

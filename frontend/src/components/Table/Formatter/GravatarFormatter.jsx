@@ -8,14 +8,16 @@ const sizes = { xs: "size-5", sm: "size-8", md: "size-12", lg: "size-20", xl: "s
 const initialsSizes = { xs: "text-[8px]", sm: "text-xs", md: "text-base", lg: "text-2xl", xl: "text-4xl" };
 
 /**
- * The avatar of a user: the picture, or the initials on a brand colour when there is no real picture (or it fails)
+ * The avatar of a user: the picture, or the initials on a brand colour when there is no real picture (or it fails).
+ * The name shows in the app's tooltip; a decorative avatar (next to the visible name) gets it on hover only and is
+ * not a keyboard stop.
  *
  * @param {Object} props
  * @param {string} [props.url]
  * @param {string} [props.name]
- * @param {string} [props.email]  the initials when there is no name
- * The name shows in the app's tooltip; a decorative avatar (next to the visible name) gets it on hover only and is
- * not a keyboard stop.
+ * @param {string} [props.email]       the initials when there is no name
+ * @param {string} [props.size]        xs, sm, md, lg or xl; the 40 px default without it
+ * @param {boolean} [props.decorative]
  */
 export function GravatarFormatter({ url, name, email, size, decorative }) {
 	const letters = initials(name, email);
