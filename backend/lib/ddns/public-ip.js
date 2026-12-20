@@ -1,6 +1,6 @@
 import { BlockList, isIP } from "node:net";
 
-// The instance's public address, asked of echo services (spec: Public IP detection, A9). An answer counts only when it
+// The instance's public address, asked of echo services. An answer counts only when it
 // is a single public unicast address; a new address is written down only when a second service confirms it.
 
 const DEFAULT_IPV4_SERVICES = ["https://api.ipify.org", "https://ipv4.icanhazip.com", "https://v4.ident.me"];

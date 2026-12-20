@@ -47,7 +47,7 @@ const zoneNotFound = (res, secrets) =>
 		secrets,
 	});
 
-/** A record set with more than one value is never written (A11) */
+/** A record set with more than one value is never written */
 const refuseMultiple = (existing) => {
 	if (Array.isArray(existing?.values) && existing.values.length > 1) {
 		throw new DdnsProviderError({
