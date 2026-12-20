@@ -167,9 +167,11 @@ const mergeRuntimeConfig = (group, stored, env, opts = {}) => {
 	}
 	// envs.sh: post-quantum only turns TLS 1.2 and the NIST P curves off
 	if (group === "nginx" && values.force_mlkem) {
+		// biome-ignore lint/security/noSecrets: an env variable name, not a secret
 		const reason = userSet.has("NGINX_FORCE_X25519MLKEM768") ? "force-mlkem" : "force-mlkem-setting";
 		for (const key of ["tls12", "secp_curves"]) {
 			values[key] = false;
+			// biome-ignore lint/security/noSecrets: an env variable name, not a secret
 			lock(key, "NGINX_FORCE_X25519MLKEM768", reason);
 		}
 	}
