@@ -33,13 +33,6 @@ export const codeWords = (text, longAt = LONG_WORD) => {
 };
 
 /**
- * The classes of a code box: the muted box, the text (room on the right for the copy button), the copy button in the
- * top right corner, and per piece of a words box
- *
- * @param   {"words"|"scroll"} [wrap]
- * @returns {{ box: string, pre: string, copy: string, piece: { word: string, long: string, space: string } }}
- */
-/**
  * The colours of highlighted code on the box's muted background, light and dark (the API reference's code colours are
  * made for its dark code surface)
  */
@@ -64,6 +57,13 @@ export const codeTokens = (text, language) =>
 		className: CODE_TOKEN_CLASS[token.kind],
 	}));
 
+/**
+ * The classes of a code box: the muted box, the text (room on the right for the copy button), the copy button in the
+ * top right corner, and per piece of a words box
+ *
+ * @param   {"words"|"scroll"} [wrap]
+ * @returns {{ box: string, pre: string, copy: string, piece: { word: string, long: string, space: string } }}
+ */
 export function codeBoxClass(wrap = "words") {
 	if (!CODE_WRAPS.includes(wrap)) throw new TypeError(`unknown code wrap "${wrap}"`);
 	return {

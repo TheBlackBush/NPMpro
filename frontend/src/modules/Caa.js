@@ -115,7 +115,8 @@ const isNoIdentity = (result) => result?.state === "not-checked" && result.reaso
  * nothing worse is found. Allowed names and names that were not looked at (a pattern) show nothing.
  *
  * @param   {Array<{ state: string, reason: string|null }>|undefined} results  the names of a check
- * @returns {{ state: string, tone: string, results: Array }|null}  the results that have the worst state; null: nothing to show
+ * @returns {{ state: string, tone: string, results: Array }|null}  the results with the worst state (for a CA without
+ *   a CAA identity only the first one); null: nothing to show
  */
 export function worstCaa(results) {
 	const list = Array.isArray(results) ? results : [];
@@ -128,7 +129,7 @@ export function worstCaa(results) {
 }
 
 /**
- * What one name's line says. The text of messageId takes `at`, `record`, `name` and `ca` (the caller adds the CA's name).
+ * What one name's line says. The text of messageId takes `at`, `record`, `name` and `ca` (the caller adds the CA name).
  *
  * @param   {Object} result  one entry of a check's names (camelCase)
  * @returns {{ state: string, tone: string, messageId: string, values: Object, reasonId: string|null }}

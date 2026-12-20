@@ -23,9 +23,10 @@ const CHUNK_RELOAD_KEY = "npmpro-chunk-reload";
 
 /**
  * The handler of Vite's `vite:preloadError` event (a dynamic import failed, in practice after an update): the first
- * failure reloads the page for the new files, a second one within the window is left to the error boundary. It takes no
- * event so it cannot prevent it: Vite then rethrows the real load error and a boundary shows Reload until (or unless) the
- * page reloads; a prevented event resolves the import with undefined, which React's lazy turns into an unknown TypeError.
+ * failure reloads the page for the new files, a second one within the window is left to the error boundary. It takes
+ * no event so it cannot prevent it: Vite then rethrows the real load error and a boundary shows Reload until (or
+ * unless) the page reloads; a prevented event resolves the import with undefined, which React's lazy turns into an
+ * unknown TypeError.
  */
 function handlePreloadError(storage = sessionStorage, reload = () => location.reload(), now = Date.now()) {
 	const last = Number(storage.getItem(CHUNK_RELOAD_KEY)) || null;

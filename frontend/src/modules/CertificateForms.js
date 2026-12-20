@@ -4,7 +4,7 @@
  */
 import { fieldsValidate } from "./HookForm.js";
 
-// the backend's rules (lib/dns-credential-values.js, schema max length); url and number were browser checks
+// the backend's rules (lib/dns-credential-values.js, schema max length), also for a url and a number
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it refuses
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/u;
 const NUMBER = /^-?\d+(?:\.\d+)?$/u;
