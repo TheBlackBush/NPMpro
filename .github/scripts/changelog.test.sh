@@ -242,7 +242,7 @@ out="$(sh "$section" "$dir/full.md" Unreleased)" || { echo "FAIL: section Unrele
 
 - **Hosts:** a new thing
   on two lines." ] || { echo "FAIL: section Unreleased gave: $out"; failed=1; }
-# 1.0.0 must not match 1.0.00 or 11.0.0, 1.9 must not match 1.9.0
+# a version must match whole: not 2.0.0, 1.0, v1.0.0 or 1.9 (a prefix of 1.9.0), not an empty one
 for v in 2.0.0 1.0 v1.0.0 1.9 ""; do
     if sh "$section" "$dir/full.md" "$v" > /dev/null 2>&1; then echo "FAIL: section '$v' accepted"; failed=1; fi
 done

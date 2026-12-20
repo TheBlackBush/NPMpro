@@ -1,10 +1,13 @@
 #!/usr/bin/env sh
 # Fails when the npmpro service in compose.yaml misses a supported environment variable or lists one that envs.sh
-# refuses. Supported: NPMPRO_RUNTIME_ENVS and NPMPRO_STARTUP_ENVS in envs.sh, the OIDC_*, TRAFFIC_*, GEOIP_* and SMTP_* names,
-# LIVE_LOG_HISTORY, PUBLIC_URL, MAIL_LANGUAGE, PASSWORD_RESET, MAIL_INVITATIONS, MAIL_ACCOUNT_NOTICES and ALERT_ADDRESSES the backend reads and COOKIE_SECRET. The loop over NAME_FILE lines skips NPMPRO_SECRET_KEY_FILE (a path setting, not a secret file form). Refused: the names envs.sh stops on with "not supported" or "replaced by".
+# refuses. Supported: NPMPRO_RUNTIME_ENVS and NPMPRO_STARTUP_ENVS in envs.sh, COOKIE_SECRET and the names the backend
+# rule files read (OIDC_*, TRAFFIC_*, GEOIP_* and SMTP_*, LIVE_LOG_HISTORY, PUBLIC_URL, MAIL_LANGUAGE, PASSWORD_RESET,
+# MAIL_INVITATIONS, MAIL_ACCOUNT_NOTICES, ALERT_ADDRESSES). Refused: the names envs.sh stops on with "not supported" or
+# "replaced by".
 # Every NPMPRO_SECRET_ENVS name the service lists also needs its commented NAME_FILE=/run/secrets/ line, and a
-# NAME_FILE line must belong to one of them.
-# The pkgs.alpinelinux.org links in compose.yaml must name the Alpine branch of the image (the last FROM alpine: of the Dockerfile).
+# NAME_FILE line must belong to one of them (NPMPRO_SECRET_KEY_FILE is a path setting, not the file form of a secret).
+# The pkgs.alpinelinux.org links in compose.yaml must name the Alpine branch of the image (the last FROM alpine: of the
+# Dockerfile).
 # POSIX sh, sed, awk and grep -E -q only.
 set -u
 
@@ -27,7 +30,7 @@ if [ -z "$secret" ]; then
     exit 1
 fi
 
-# every quoted OIDC_*, TRAFFIC_*, GEOIP_* and SMTP_* name, LIVE_LOG_HISTORY, PUBLIC_URL, MAIL_LANGUAGE, PASSWORD_RESET, MAIL_INVITATIONS, MAIL_ACCOUNT_NOTICES and ALERT_ADDRESSES in the backend rule files
+# every quoted name of the list above in the backend rule files
 backend="$(awk '{
     line = $0
     while (match(line, /"((OIDC|TRAFFIC|GEOIP|SMTP)_[A-Z0-9_]+|LIVE_LOG_HISTORY|PUBLIC_URL|MAIL_LANGUAGE|PASSWORD_RESET|MAIL_INVITATIONS|MAIL_ACCOUNT_NOTICES|ALERT_ADDRESSES)"/)) {

@@ -226,7 +226,7 @@ ARG NBF_VER=5cee8db2a505f2a253e24691399c828c043071fc # master
 ARG LRH_VER=0.18.0-0 # lua-resty-http
 ARG LRS_VER=0.09-0 # lua-resty-string
 ARG LRO_VER=1.10.1-1 # lua-resty-openssl
-# ISO week (2026-W46) from CI: reruns the package step weekly. Without it the step reruns only when its inputs change.
+# ISO week from CI: reruns the package step weekly. Without it the step reruns only when its inputs change.
 ARG ALPINE_REFRESH=
 
 # First, so an app change keeps this layer and an update downloads only the app layers
@@ -272,12 +272,14 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     # request to the AppSec, never the upstream; git apply fails the build when upstream changes the file under it
     cd /src/lua-cs-bouncer && \
     git apply /tmp/lua-cs-bouncer-appsec-request-id.patch && \
-    # live mode remembers a failed LAPI answer for Cache answers for (patches/lua-cs-bouncer-live-failure-cache.patch), so an unreachable LAPI delays a client once per period, not every request
+    # live mode remembers a failed LAPI answer for the cache period (patches/lua-cs-bouncer-live-failure-cache.patch),
+    # so an unreachable LAPI delays a client once per period, not on every request
     git apply /tmp/lua-cs-bouncer-live-failure-cache.patch && \
     # the AppSec request starts from the headers the client sent (patches/lua-cs-bouncer-appsec-client-headers.patch),
     # kept by crowdsec-bouncer.conf before nginx rewrites or removes them for the upstream
     git apply /tmp/lua-cs-bouncer-appsec-client-headers.patch && \
-    # an AppSec that answers 401 (key refused) lets the request pass, one error line a minute (patches/lua-cs-bouncer-appsec-key-refused.patch)
+    # an AppSec that answers 401 (key refused) lets the request pass and logs one error line a minute
+    # (patches/lua-cs-bouncer-appsec-key-refused.patch)
     git apply /tmp/lua-cs-bouncer-appsec-key-refused.patch && \
     cd /app && \
     mv /src/lua-cs-bouncer/lib/* /usr/local/share/lua/5.1 && \
@@ -311,8 +313,8 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     ln -s /usr/local/bin/secret-key.sh /usr/local/bin/secret-key.js && \
     ln -s /app/index.js /usr/local/bin/index.js && \
     \
-    # busybox 1.37.0-r32 adds a klogd user whose group takes gid 101; klogd never runs here (dinit) and files under
-    # /data carry gid 101 for the worker, so the worker keeps 101 and klogd goes
+    # busybox adds a klogd user whose group takes gid 101; klogd never runs here (dinit) and files under /data carry
+    # gid 101 for the worker, so the worker keeps 101 and klogd goes
     if getent passwd klogd >/dev/null; then deluser klogd; fi && \
     if getent group klogd >/dev/null; then delgroup klogd; fi && \
     addgroup -S -g 101 npmpro-worker && \
