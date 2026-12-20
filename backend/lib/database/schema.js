@@ -4,7 +4,10 @@ import { engineOf, listTables, rawRows } from "./engine.js";
 import { kindOfType } from "./values.js";
 
 // code-unit order: deterministic and independent of the locale
-const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const byCode = (a, b) => {
+	if (a < b) return -1;
+	return a > b ? 1 : 0;
+};
 
 // The schema side of a database move: the target gets NPMpro's own migrations, the tables to copy come from the
 // source schema (so a table a later migration adds is copied too), ordered parents first.

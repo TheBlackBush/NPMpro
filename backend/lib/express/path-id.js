@@ -1,6 +1,7 @@
 import errs from "../error.js";
 
 const POSITIVE_INTEGER = /^[1-9]\d*$/u;
+const ID_SUFFIX = /_id$/u;
 
 /**
  * True when text is the plain decimal form of a positive safe integer: no sign, no fraction, no trailing text.
@@ -22,9 +23,10 @@ const isPositiveInteger = (text) =>
  * @param {String}   value  the raw path segment
  * @param {String}   name   the parameter name
  */
+// biome-ignore lint/complexity/useMaxParams: the router.param handler signature Express calls
 const pathId = (_req, _res, next, value, name) => {
 	if (!isPositiveInteger(value)) {
-		return next(new errs.ValidationError(`The ${name.replace(/_id$/u, "")} id must be a positive integer`));
+		return next(new errs.ValidationError(`The ${name.replace(ID_SUFFIX, "")} id must be a positive integer`));
 	}
 	next();
 };

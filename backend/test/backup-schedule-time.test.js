@@ -69,7 +69,10 @@ it("a time in the spring-forward gap runs at the first minute after it", () => {
 	// 02:30 does not exist on Mar 8; 03:00 EDT is 07:00Z
 	assert.equal(next({ frequency: "daily", time: "02:30" }, "2026-03-07T12:00:00Z"), "2026-03-08T07:00:00.000Z");
 	assert.equal(next({ frequency: "daily", time: "02:30" }, "2026-03-08T07:00:00Z"), "2026-03-09T06:30:00.000Z");
-	assert.equal(wallTime(localZone, 2026, 2, 8, 2, 59).toISOString(), "2026-03-08T07:00:00.000Z");
+	assert.equal(
+		wallTime(localZone, { year: 2026, month: 2, day: 8 }, 2, 59).toISOString(),
+		"2026-03-08T07:00:00.000Z",
+	);
 });
 
 it("a time that occurs twice runs once, at the first occurrence", () => {
