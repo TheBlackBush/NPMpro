@@ -199,7 +199,7 @@ const comparable = (kind, value, engine) => {
  * @param   {string}  targetEngine
  * @returns {string|null}
  */
-// biome-ignore lint/complexity/useMaxParams: two rows and their two engines, compared pairwise by many callers and tests
+// biome-ignore lint/complexity/useMaxParams: two rows and the engine each was read from, as copy.js and the tests pass them
 const firstDifference = (kinds, sourceRow, copiedRow, sourceEngine, targetEngine) => {
 	for (const column of Object.keys(sourceRow)) {
 		if (!Object.hasOwn(copiedRow, column)) return column;

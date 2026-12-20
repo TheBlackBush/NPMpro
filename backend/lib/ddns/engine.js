@@ -154,7 +154,7 @@ const createDdnsEngine = ({
 		}
 	};
 
-	/** A public address the records may be written from: confirmed, with no error of the last detection */
+	/** The detector state of each address family (4, 6) the records need; a failed detection is stored without an address */
 	const detectFamilies = async (records) => {
 		const wanted = new Set();
 		for (const record of records)

@@ -466,8 +466,8 @@ const checkWrittenRows = async ({ knex, plan, data, values, adminOnly }) => {
 /**
  * Refuses a merge (Settings merge or page import, by anyone) whose plan adds or replaces a row with a value the API
  * would refuse everyone: a schema violation, raw config that is no text, two locations with the same path, a stream
- * port range wider than 1000 ports or on a port NPMpro listens on, a certificate domain or access list entry outside
- * its rule.
+ * port range wider than 1000 ports or an enabled stream on a port NPMpro listens on, a certificate domain or access
+ * list entry outside its rule.
  *
  * @param   {Object}    options
  * @param   {Object}    options.plan

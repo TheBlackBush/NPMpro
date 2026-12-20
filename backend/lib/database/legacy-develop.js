@@ -25,7 +25,8 @@ const DEVELOP_ONLY = [
 	"20261130222038_nullable_placeholders.js",
 	"20261204114207_revoked_sessions.js",
 ];
-// the develop migrations; NPMpro has the first one as a file too (nginx-proxy-manager wrote it as well)
+// every develop migration name; the first is not develop-only (nginx-proxy-manager 2.17.0 wrote it too and NPMpro
+// has the file), so it never marks a develop database
 const DEVELOP_KNOWN = ["20260906220000_user_permission_meta.js", ...DEVELOP_ONLY];
 // the image deletes these rows at every start; NPMpro has the files, and 20260161994605_reset_button_values would
 // switch caching, block exploits and websockets off on every host if it ran again
