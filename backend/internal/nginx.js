@@ -294,7 +294,7 @@ const internalNginx = {
 	},
 
 	/**
-	 * @returns {Promise}
+	 * @returns {Promise<String>}  the output of nginx -tq
 	 */
 	test: () => utils.execFile("nginx", ["-tq"]),
 
@@ -313,7 +313,7 @@ const internalNginx = {
 	fetchOcsp,
 
 	/**
-	 * @returns {Promise}
+	 * @returns {Promise<String>}  the reload's log lines
 	 */
 	reload: async () => {
 		const env = effectiveEnv();
@@ -564,7 +564,7 @@ const internalNginx = {
 	 * @param   {Object}    [options]
 	 * @param   {Function}  [options.also]  runs after the delete, before the reload (access list files)
 	 * @param   {Object}    [options.saved]  the row a disable keeps, named in the error
-	 * @returns {Promise}
+	 * @returns {Promise<void>}
 	 */
 	removeConfig: (host_type, host, { also, saved } = {}) =>
 		runtimeExclusive(async () => {
@@ -578,7 +578,7 @@ const internalNginx = {
 	/**
 	 * @param   {String}  host_type
 	 * @param   {Object}  [host]
-	 * @returns {Promise}
+	 * @returns {Promise<void>}
 	 */
 	deleteConfig: async (host_type, host) => {
 		const config_file = internalNginx.getConfigName(host_type, host?.id ?? 0);
@@ -590,7 +590,7 @@ const internalNginx = {
 	/**
 	 * @param   {String}  host_type
 	 * @param   {Object}  [host]
-	 * @returns {Promise}
+	 * @returns {Promise<void>}
 	 */
 	renameConfigAsError: async (host_type, host) => {
 		const config_file = internalNginx.getConfigName(host_type, host?.id ?? 0);

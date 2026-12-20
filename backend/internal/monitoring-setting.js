@@ -40,10 +40,10 @@ const hooks = {
  * when the save fails afterwards, it runs again with the previous value.
  * onDeleteStats() deletes all stored statistics: it runs before the save, after onTrafficEnabledChange(false), only
  * when the body has delete_stats: true (a throw saves nothing).
- * onShowIpsOff() runs before the save, after the saved IPs were deleted (a throw saves nothing). onShowIpsOn() runs after
- * show_ips was saved as on. onGeoipCredentialsChange() runs after saving. onUniqueVisitorsOff() runs before the save
- * when unique_visitors goes off (a throw saves nothing). onUniqueVisitorsOn() runs after unique_visitors was saved as
- * on. runGeoipUpdate() returns { ok, updated, error }.
+ * onShowIpsOff() runs before the save, after the saved IPs were deleted (a throw saves nothing). onShowIpsOn() runs
+ * after show_ips was saved as on. onGeoipCredentialsChange() runs after saving. onUniqueVisitorsOff() runs before the
+ * save when unique_visitors goes off (a throw saves nothing). onUniqueVisitorsOn() runs after unique_visitors was saved
+ * as on. runGeoipUpdate() returns { ok, updated, error }.
  *
  * @param {Object} next
  */

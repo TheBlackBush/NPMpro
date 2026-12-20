@@ -137,7 +137,7 @@ const internalMfa = {
 	},
 
 	/**
-	 * Needs a current TOTP code (a backup code does not do); the old codes stop working and the user's sessions end
+	 * Needs a current TOTP code (a backup code is refused); the old codes stop working and the user's sessions end
 	 *
 	 * @param   {Access}  access
 	 * @param   {number}  userId

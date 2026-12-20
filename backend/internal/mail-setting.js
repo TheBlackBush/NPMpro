@@ -67,7 +67,7 @@ const getEmailConfig = async () => {
 
 const getNotificationsConfig = async () => mergeNotifications(await readStored("notifications"), process.env);
 
-/** @returns {Promise<{email: Object, notifications: Object}>}  the merged values, the password in clear (sender only) */
+/** @returns {Promise<{email: Object, notifications: Object}>}  the merged values, password in clear (sender only) */
 const mailValues = async () => ({
 	email: (await getEmailConfig()).values,
 	notifications: (await getNotificationsConfig()).values,

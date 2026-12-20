@@ -97,7 +97,7 @@ const internalUser = {
 	 *
 	 * @param   {Access}  access
 	 * @param   {Object}  data
-	 * @returns {Promise<Object>}  the user; with invite also `invited: true` and `invitation` { sent, error? }
+	 * @returns {Promise<Object>}  the user; with invite also `invited: true` and `invitation` (sendInvitation's answer)
 	 */
 	create: async (access, data) => {
 		const auth = data.auth || null;
@@ -226,7 +226,7 @@ const internalUser = {
 	 *
 	 * @param   {Access}  access
 	 * @param   {String}  language  one of the 13 UI codes
-	 * @returns {Promise}
+	 * @returns {Promise<void>}
 	 */
 	setLanguage: async (access, language) => {
 		if (!MAIL_LANGUAGES.includes(language)) throw new errs.ValidationError("Unknown language");
@@ -302,10 +302,10 @@ const internalUser = {
 
 	/**
 	 * @param  {Access}   access
-	 * @param  {Object}   [data]
+	 * @param  {Object}   data
 	 * @param  {Integer}  [data.id]          Defaults to the token user
 	 * @param  {Array}    [data.expand]
-	 * @return {Promise}
+	 * @return {Promise<Object>}  the user row
 	 */
 	get: async (access, data) => {
 		data.id ||= access.token.getUserId(0);
@@ -411,7 +411,7 @@ const internalUser = {
 	 * @param  {Number}  userId
 	 * @param  {String}  secret
 	 * @param  {Object}  [trx]  the open transaction; without it the write has its own
-	 * @return {Promise}
+	 * @return {Promise<void>}
 	 */
 	setPasswordByReset: (userId, secret, trx) =>
 		trx
@@ -526,7 +526,7 @@ const internalUser = {
 		return true;
 	},
 
-	/** Ends every session of the user that was issued before now */
+	/** Ends every session of the user issued up to this second (a fresh token for the caller needs afterRevoke) */
 	revokeSessions: async (access, userId) => {
 		access.canUser(userId);
 		const user = await userModel

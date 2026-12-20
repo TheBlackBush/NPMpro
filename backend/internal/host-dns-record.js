@@ -19,9 +19,9 @@ import internalDdnsRecord, { auditMeta, HOST_MODELS, isManaged, managedRows, rec
 import { createCoverage, loadZones } from "./dns-check.js";
 import internalDnsCredential from "./dns-credential.js";
 
-// The host record option: a name of a proxy, redirection or 404 host that the user ticked gets its own
-// A (and, with the IPv6 box, AAAA) record at the provider of the one visible credential that covers it, kept current
-// by the dynamic DNS engine as a record row with host_type, host_id and origin. Nothing happens for a name that was not
+// The host record option: a name of a proxy, redirection or 404 host that the user ticked gets its own A (and, with
+// the IPv6 box, AAAA) record at the provider of the one visible credential that covers it, kept current by the
+// dynamic DNS engine as a record row with host_type, host_id and origin. Nothing happens for a name that was not
 // ticked, and a host with no rows and no ticks is never looked at further (no provider call, no probe, no detection).
 //
 // A name's state: off (no row), unavailable (a check refused the tick: reason), covered (a wildcard or a manual
@@ -948,7 +948,8 @@ const createHostDnsRecords = ({
 		 * @param   {{ hostType: String, host: Object, names?: String[] }}  options  host: the saved row or the form's
 		 *          values (domain_names, id when saved); names: those of the host to plan, all by default
 		 * @returns {Promise<Object[]>}  [{ name, available, reason, message, covered_by, credential, zone,
-		 *          provider_label, address, ipv6_address, ttl, proxied_allowed, existing }]
+		 *          provider_label, address, ipv6_address, ttl, proxied_allowed, existing, own_allowed, on_tick,
+		 *          adopt_allowed, wildcard_above }]
 		 */
 		planNames: async (access, { hostType, host, names }) => {
 			access.can(`${hostSection(hostType)}:view`);

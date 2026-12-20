@@ -9,8 +9,8 @@ const runFile = promisify(execFileCallback);
 /**
  * The first start of a new install stores JSON as the log format. The default of the rule stays classic, so every
  * other database (an update, an import, a restore, a database move) keeps classic. New means: no default-site or logs
- * setting exists yet (setup.js creates them later in the same start) and there is no user. NGINX_LOG_FORMAT=classic is the
- * user's choice: a stored JSON would only be reported as hidden behind the variable.
+ * setting exists yet (setup.js creates them later in the same start) and there is no user. NGINX_LOG_FORMAT=classic is
+ * the user's choice: a stored JSON would only be reported as hidden behind the variable.
  *
  * @returns {Promise<boolean>}  whether JSON was stored
  */

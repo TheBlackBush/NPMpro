@@ -101,7 +101,8 @@ const internalProxyHostAccessList = {
 	 * satisfy, auth header and denied page settings of the lists
 	 *
 	 * @param   {*}  list  the access lists in order
-	 * @returns {Object}  { items, clients, geo_gates, satisfy_any, pass_auth, denied_page, denied_list_id, source_acl_ids }
+	 * @returns {Object}  { items, clients, geo_gates, satisfy_any, pass_auth, denied_page, denied_list_id,
+	 *          source_acl_ids }
 	 */
 	buildAclFile: (list) => {
 		const lists = list || [];
@@ -234,6 +235,7 @@ const internalProxyHostAccessList = {
 	 * @param {*} proxyHost
 	 * @param {number[]} [keptIds]  the access lists the saved host has: they may stay, also another user's
 	 * @throws {errs.ValidationError}  a custom selection without lists, with a duplicate, or with a list that is gone
+	 *         or not the user's (unless the saved host has it)
 	 * @returns {Promise<void>}
 	 */
 	validateAccessLists: async (access, proxyHost, keptIds = []) => {

@@ -115,7 +115,8 @@ const linkAfterChallenge = async (user, identity) => {
 
 export default {
 	/**
-	 * Checks the password; a user with a second factor gets a challenge token (3 minutes) unless data.code is the code
+	 * Checks the password; a user with a second factor gets a challenge token (3 minutes), or with data.code the full
+	 * token (a wrong code is refused)
 	 *
 	 * @param   {Object} data
 	 * @param   {String} data.identity
@@ -309,7 +310,8 @@ export default {
 	},
 
 	/**
-	 * Verifies the TOTP or backup code of a challenge token and returns the full token; a challenge is used once
+	 * Verifies the TOTP or backup code of a challenge token and returns the full token; a challenge passes once (a
+	 * wrong code leaves it open for another try)
 	 *
 	 * @param {string} challengeToken
 	 * @param {string} code
