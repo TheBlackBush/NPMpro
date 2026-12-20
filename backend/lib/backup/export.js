@@ -125,9 +125,9 @@ const numericItems = (items) =>
  * @param   {Object}   [options.items]   { [typeId]: ids[] }; only these rows (and child rows, certificate files) go in
  * @param   {string}   [options.accounts]  partial backups: ACME accounts: "named" (those the chosen certificates name),
  *                                         "none" or all
- * @param   {boolean}  [options.customUrls]  false: the URL of a custom DDNS record and the details of a preset record of
- * another owner are left out (a user who is no administrator)
- * @param   {number}   [options.ownerId]  the exporting user: with customUrls false, the owner whose preset secrets stay
+ * @param   {boolean}  [options.customUrls]  false (a non-admin): the URL of a custom DDNS record and the details of
+ *                                           another owner's preset record are left out
+ * @param   {number}   [options.ownerId]  the exporting user, whose preset secrets stay when customUrls is false
  * @param   {Object}   options.meta      { npmproVersion, dbVersion, dbMigrations, createdBy: { name, email },
  *                                         createdAt }
  * @returns {Promise<{ manifest: Object, summary: Object }>}
