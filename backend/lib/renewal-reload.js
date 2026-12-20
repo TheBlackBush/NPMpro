@@ -5,8 +5,8 @@ import { liveCertPath } from "./certificate-files.js";
 import { OCSP_DIRS } from "./ocsp-fetch.js";
 
 /**
- * The sha256 of each file's bytes: a rewrite with the same bytes is no change. A file that does not exist is left
- * out; any other read error is thrown, so an unreadable file is never taken for a missing one.
+ * The sha256 of each file's bytes: a rewrite with the same bytes is no change. A missing file is left out; any other
+ * read error is thrown, so an unreadable file is never taken for a missing one.
  *
  * @param   {string[]}  paths
  * @param   {Object}    [options]
@@ -39,7 +39,7 @@ const changedPaths = (before, after) =>
 	[...new Set([...before.keys(), ...after.keys()])].filter((file) => before.get(file) !== after.get(file));
 
 /**
- * The .der files of the OCSP folders of the kinds that are switched on
+ * The .der files of the OCSP folders of the kinds switched on
  *
  * @param   {string[]}  kinds  "acme" and "custom"
  * @param   {Object}    [options]

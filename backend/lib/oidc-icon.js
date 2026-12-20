@@ -62,11 +62,9 @@ const STRIPPED = /[\s\u0000-\u001f]/gu;
 const tooLarge = () => new errs.ValidationError("Icon is too large (max 256 KB)");
 
 /**
- * SVG text when the buffer is valid UTF-8 starting with <svg after an optional XML prolog, comments and a doctype
- * without an internal subset
- *
  * @param   {Buffer}  buffer
- * @returns {string|null}
+ * @returns {string|null}  SVG text when the buffer is valid UTF-8 starting with <svg after an optional XML prolog,
+ *          comments and a doctype without an internal subset
  */
 const svgText = (buffer) => {
 	let text;
@@ -103,10 +101,8 @@ const detectIconType = (buffer) => {
 };
 
 /**
- * True when every href points at a fragment in this file or is an inline raster image
- *
  * @param   {string}  text
- * @returns {boolean}
+ * @returns {boolean}  every href points at a fragment in this file or is an inline raster image
  */
 const hrefsAreLocal = (text) => {
 	for (const match of text.matchAll(HREF_ATTRIBUTE)) {
@@ -121,11 +117,8 @@ const hrefsAreLocal = (text) => {
 
 /**
  * @param   {string}  text
- * @returns {boolean}  false for anything that can run script or load a resource: scripts, event handlers, javascript:
- *                     URLs, entity and character references (except the five XML ones), foreignObject, handler
- *                     animations, processing instructions, iframe/embed/object, src attributes, href values that are
- *                     not a fragment or a raster data: URL, other data: URLs, CSS @import, url() outside the file,
- *                     CSS escapes
+ * @returns {boolean}  false for anything that can run script or load a resource (the patterns above, hrefs that are
+ *                     not local, url() outside the file, CSS escapes)
  */
 const svgIsSafe = (text) =>
 	!(
@@ -186,10 +179,10 @@ const readLimited = async (response) => {
 };
 
 /**
- * Downloads an icon over http or https. Private LAN addresses are allowed (a self-hosted identity provider), this host,
- * link-local (cloud metadata) and multicast addresses are not (lib/outbound-guard.js), also after a redirect. Redirects
- * are followed manually, at most 3, each one re-checked. The body is cut off above 256 KB. Response bodies never end up
- * in error messages.
+ * Downloads an icon over http or https. Private LAN addresses are allowed (a self-hosted identity provider); this
+ * host, link-local (cloud metadata) and multicast addresses are not (lib/outbound-guard.js), also after a redirect.
+ * Redirects are followed manually, at most 3, each re-checked. The body is cut off above 256 KB and never ends up in
+ * error messages.
  *
  * @param   {string}  value      the URL
  * @param   {number}  [timeout]  total timeout in ms (default 10 s)
@@ -243,18 +236,12 @@ const downloadIcon = async (value, timeout = DOWNLOAD_TIMEOUT_MS, { allowLocal =
 };
 
 /**
- * Fixed path of the stored icon, the extension only ever comes from ICON_MIME
- *
- * @param   {string}  ext
- * @returns {string|null}
+ * @param   {string}  ext  only ever one of ICON_MIME
+ * @returns {string|null}  the fixed path of the stored icon
  */
 const iconPath = (ext) => (Object.hasOwn(ICON_MIME, ext) ? `${ICON_DIR}/oidc-icon.${ext}` : null);
 
-/**
- * Removes the stored icon files
- *
- * @param   {string}  [keep]  extension to keep (the file the row now points at)
- */
+/** @param   {string}  [keep]  extension to keep (the file the row now points at) */
 const removeIconFiles = async (keep) => {
 	for (const ext of Object.keys(ICON_MIME)) {
 		if (ext !== keep) await rm(iconPath(ext), { force: true });

@@ -36,7 +36,7 @@ const BOOLEAN_KEYS = new Set(["require_verified_email", "skip_mfa", "disable_pas
 const CONNECTION_KEYS = ["issuer_url", "client_id", "client_secret", "redirect_domain"];
 
 /**
- * Stored settings with env vars layered on top (env wins per field)
+ * Stored settings with env vars on top (env wins per field)
  *
  * @param   {Object}  stored  settings meta, client_secret decrypted or absent
  * @param   {Object}  env     process.env or a test object

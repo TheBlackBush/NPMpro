@@ -1,8 +1,8 @@
 // While the database cannot be reached, the startup retries every second and knex reports every failed connection. The
 // first failure is logged in full, then one short line every 30 seconds while the same error repeats, and one line when
 // the database answers again; a different error is logged in full again. Driver messages name the host and user, never
-// the password. The throttle is not limited to startup: knex's connection warnings go through it as long as the process
-// runs. Only the startup calls connected(), so the line for a database that answers again is logged at startup only.
+// the password. knex's connection warnings go through the throttle as long as the process runs, but only the startup
+// calls connected(), so the "answers again" line is logged at startup only.
 
 import { withErrorHint } from "./database/error-hint.js";
 

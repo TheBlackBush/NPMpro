@@ -68,9 +68,7 @@ const modeOf = async (fs, file) => {
 // A dot file next to the target: same file system for the rename, and crond skips dot files in its crontab folder
 const tmpPathOf = (file) => path.join(path.dirname(file), `.${path.basename(file)}.npmpro-tmp`);
 
-/**
- * Replaces the file in one step (temp file + rename), keeping the mode of the file it replaces
- */
+// replaces the file in one step (temp file + rename), keeping the mode of the file it replaces
 const writeAtomic = async (fs, file, content) => {
 	const tmp = tmpPathOf(file);
 	const mode = await modeOf(fs, file);
@@ -85,9 +83,9 @@ const writeAtomic = async (fs, file, content) => {
 };
 
 /**
- * Writes the files atomically, runs fn and puts the previous contents back (a file that did not exist is removed)
- * when a write or fn fails. A write failure throws a non-public error (500 "Internal Error"), the cause logged; an
- * error from fn is rethrown unchanged. Files that already have the content are not written.
+ * Writes the files atomically, runs fn and puts the previous contents back (a new file is removed) when a write or fn
+ * fails. A write failure throws a non-public error (500), the cause logged; an error from fn is rethrown unchanged.
+ * Files that already have the content are not written.
  *
  * @param   {Array<{path: string, content: string}>}  files
  * @param   {Function}  [fn]           (changedPaths) => result, runs after all writes
@@ -140,13 +138,7 @@ const withFiles = async (files, fn = async () => {}, { fs = nodeFs, log = logger
 	}
 };
 
-/**
- * nginx -t, then a reload unless reload is false; a failure becomes a ValidationError with the nginx message
- *
- * @param {Object}   nginx            { test, reload }
- * @param {Object}   [options]
- * @param {boolean}  [options.reload]
- */
+/** nginx -t, then a reload unless reload is false; a failure becomes a ValidationError with the nginx message */
 const testAndReload = async (nginx, { reload = true } = {}) => {
 	try {
 		await nginx.test();
@@ -225,10 +217,8 @@ const createRuntimeApplier = ({
 		throw new errs.ValidationError("profile: The ACME server does not offer this profile");
 	};
 
-	/**
-	 * The crontab launch.sh writes (one file in the crontab folder, named after the user) with the ECH line for the
-	 * interval; null when there is none
-	 */
+	// the crontab launch.sh writes (one file in the crontab folder, named after the user) with the ECH line for the
+	// interval; null when there is none
 	const echCrontab = async (hours) => {
 		let names;
 		try {
@@ -259,10 +249,8 @@ const createRuntimeApplier = ({
 		return { path: target.file, content: lines.join("\n") };
 	};
 
-	/**
-	 * Fetches the OCSP responses for a stapling kind that is now on, before the configs that name the .der files are
-	 * tested: on save when it was off, at startup when launch.sh did not fetch them (the env value was not true)
-	 */
+	// fetches the OCSP responses for a stapling kind that is now on, before the configs naming the .der files are
+	// tested: on save when it was off, at startup when launch.sh did not fetch them (the env value was not true)
 	const fetchStapling = async ({ next, prev, startup }) => {
 		for (const { key, kind, env: name } of OCSP_KINDS) {
 			if (next[key] !== true) continue;
@@ -272,10 +260,8 @@ const createRuntimeApplier = ({
 		}
 	};
 
-	/**
-	 * The default certificate include for the values; a certificate that no longer exists (or whose files are
-	 * missing) gives the built-in certificate, logged once
-	 */
+	// the default certificate include; a certificate that no longer exists (or has no files) gives the built-in one,
+	// logged once
 	const defaultCertConf = async (next, { strict }) => {
 		const id = next.default_certificate_id;
 		const certificates = id === 0 ? [] : await listCertificates();
@@ -304,11 +290,9 @@ const createRuntimeApplier = ({
 		return renderDefaultCertConf(files, paths.tlsDir);
 	};
 
-	/**
-	 * The Cloudflare ranges for ip_ranges.conf: fetched when Cloudflare is turned on by a save (a failure refuses the
-	 * save) or none are known yet (a failure is logged, the timer tries again), else the last fetched ones. A revert
-	 * never fetches: the last fetched ones, or null (none known: keep the file) when there are none.
-	 */
+	// the Cloudflare ranges for ip_ranges.conf: fetched when a save turns Cloudflare on (a failure refuses the save) or
+	// none are known yet (a failure is logged, the timer tries again), else the last fetched ones. A revert never
+	// fetches: the last fetched ones, or null (keep the file) when there are none.
 	const cloudflareRanges = async ({ next, changed, startup, revert }) => {
 		if (!next.trust_cloudflare) return [];
 		const known = ipRanges.ranges();
@@ -332,10 +316,7 @@ const createRuntimeApplier = ({
 		}
 	};
 
-	/**
-	 * Refuses clearing a provider's default upstream while proxy hosts use the provider without their own upstream
-	 * (their configs would get an empty upstream)
-	 */
+	// refuses clearing a provider's default upstream while proxy hosts use it without their own (an empty upstream)
 	const checkClearedUpstreams = async ({ next, prev, changed }) => {
 		for (const provider of AUTH_REQUEST_PROVIDERS) {
 			const key = `${provider}_upstream`;
@@ -349,9 +330,7 @@ const createRuntimeApplier = ({
 		}
 	};
 
-	/**
-	 * The live logrotate config with the rotations; null when start.sh did not create it (logged once)
-	 */
+	// the live logrotate config with the rotations; null when start.sh did not create it (logged once)
 	const logrotateFile = async (rotations) => {
 		const content = await readOrNull(fs, paths.logrotateConf);
 		if (content === null) {
@@ -364,10 +343,8 @@ const createRuntimeApplier = ({
 		return { path: paths.logrotateConf, content: renderRotations(content, rotations) };
 	};
 
-	/**
-	 * The startup settings file with the restart settings of every group (the other groups as they are in effect);
-	 * envs.sh reads it at the next start, nothing is reloaded
-	 */
+	// the startup settings file with the restart settings of every group (the other groups as in effect); envs.sh reads
+	// it at the next start, nothing is reloaded
 	const startupSettingsFile = async (group, next) => {
 		const valuesByGroup = {};
 		for (const name of RESTART_GROUPS) {
@@ -517,7 +494,7 @@ const createRuntimeApplier = ({
 
 	/**
 	 * Applies a group's values. Without prev (startup) every key counts as changed, nginx is only tested (the caller
-	 * reloads) and only when a file marked nginx changed. Inside the save hook getRuntimeConfig() still returns the saved
+	 * reloads) and only when a file marked nginx changed. In the save hook getRuntimeConfig() still returns the saved
 	 * values: everything here works from next.
 	 *
 	 * @param   {string}  group
@@ -601,8 +578,7 @@ const createRuntimeApplier = ({
 	};
 
 	/**
-	 * Startup: applies every group from the loaded runtime config (env wins for env-set keys); a failing group is
-	 * logged and the others still apply
+	 * Startup: applies every group from the loaded runtime config; a failing group is logged, the others still apply
 	 *
 	 * @returns {Promise<Object>}  { [group]: Error } for the groups that failed
 	 */
@@ -623,10 +599,7 @@ const createRuntimeApplier = ({
 	return { applyAll, applyGroup };
 };
 
-/**
- * Writes the startup settings file now (an ACME settings save: the stored CA changed), with every restart group as
- * it is in effect
- */
+/** Writes the startup settings file now (after an ACME settings save), every restart group as in effect. */
 const writeStartupSettings = async ({
 	getConfig = defaultGetRuntimeConfig,
 	env = () => process.env,

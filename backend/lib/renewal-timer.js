@@ -9,7 +9,7 @@ const validHours = (hours) => Number.isInteger(hours) && hours > 0;
  * The certificate renewal interval timer
  *
  * @param   {Object}    deps
- * @param   {Function}  deps.run              the renewal run
+ * @param   {Function}  deps.run
  * @param   {number}    [deps.hours]          initial interval, 3 when invalid
  * @param   {Function}  [deps.busy]           () => boolean, whether a renewal run is going on
  * @param   {Object}    [deps.clock]          { setInterval, clearInterval, setTimeout, clearTimeout } (tests)
@@ -58,8 +58,8 @@ const createRenewalTimer = ({ run, hours, busy = () => false, clock = globalThis
 		},
 
 		/**
-		 * Pauses, then waits for a run that is going on. With timeoutMs it rejects with "writer-running" when the run
-		 * takes longer, and this pause is ended again.
+		 * Pauses, then waits for a running run; with timeoutMs it rejects with "writer-running" when that takes longer
+		 * (and ends this pause).
 		 *
 		 * @param {{ timeoutMs?: number }} [options]
 		 */
@@ -76,11 +76,7 @@ const createRenewalTimer = ({ run, hours, busy = () => false, clock = globalThis
 			}
 		},
 
-		/**
-		 * Starts the timer once
-		 *
-		 * @returns {boolean} false when it was already running
-		 */
+		/** @returns {boolean} false when it was already running */
 		start: () => {
 			if (handle !== null) return false;
 			schedule();

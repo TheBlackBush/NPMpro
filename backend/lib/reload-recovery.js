@@ -37,11 +37,9 @@ const removeStaleSocket = async (file) => {
 const runNetstat = () => utils.execFile("netstat", ["-ltunp"], { timeout: NETSTAT_TIMEOUT_MS });
 
 /**
- * Who listens on the ports
- *
  * @param   {string[]}  ports
  * @param   {Function}  [netstat]  for the tests
- * @returns {Promise<string[]>}  such as "443/tcp: node (pid 77)"; empty when netstat fails
+ * @returns {Promise<string[]>}  who listens on them, such as "443/tcp: node (pid 77)"; empty when netstat fails
  */
 const portHolders = async (ports, netstat = runNetstat) => {
 	const found = new Set();
@@ -58,9 +56,9 @@ const portHolders = async (ports, netstat = runNetstat) => {
 const last = { text: "", at: 0 };
 
 /**
- * After a reload nginx refused, and before the next one: removes the socket file it left behind, so the next reload can
- * work, and logs who holds the HTTP and HTTPS ports (the same text at most every 30 seconds, as the startup retries).
- * Without a file left behind nginx serves the default site already: the ports are its own.
+ * After a reload nginx refused, and before the next one: removes the socket file it left behind and logs who holds the
+ * HTTP and HTTPS ports (the same text at most every 30 seconds, as the startup retries). Without a file left behind
+ * nginx serves the default site already: the ports are its own.
  *
  * @param {Object}    env        HTTP_PORT, HTTPS_PORT
  * @param {Function}  [netstat]  for the tests

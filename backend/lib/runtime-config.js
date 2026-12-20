@@ -63,8 +63,8 @@ const createRuntimeConfig = ({ readStored = readSettingRow, env, log = logger, o
 	};
 
 	/**
-	 * Caches the values a save stored, so effectiveEnv() never falls back to process.env for the group after a save; a
-	 * read that started before it is not cached (generation)
+	 * Caches the values a save stored, so effectiveEnv() never falls back to process.env for the group; a read that
+	 * started before the save is not cached (generation)
 	 *
 	 * @param {string}  group
 	 * @param {{values: Object, locked: string[], locked_by?: Object, locked_reason?: Object}}  cfg
@@ -105,18 +105,14 @@ const defaultRuntimeConfig = createRuntimeConfig();
 const { effectiveEnv, getRuntimeConfig, invalidate, loadRuntimeConfig, prime } = defaultRuntimeConfig;
 
 /**
- * Whether nginx configs are beautified (advanced.config_beautifier) in the env a config is rendered with
- *
  * @param   {Object}  [env]  default effectiveEnv()
- * @returns {boolean}
+ * @returns {boolean}  nginx configs are beautified (advanced.config_beautifier)
  */
 const beautifierOn = (env = effectiveEnv()) => env.DISABLE_NGINX_BEAUTIFIER === "false";
 
 /**
- * Whether profile pictures are fetched from Gravatar (advanced.gravatar), read per call
- *
  * @param   {Object}  [env]  default effectiveEnv()
- * @returns {boolean}
+ * @returns {boolean}  profile pictures are fetched from Gravatar (advanced.gravatar)
  */
 const gravatarOn = (env = effectiveEnv()) => env.DISABLE_GRAVATAR !== "true";
 
