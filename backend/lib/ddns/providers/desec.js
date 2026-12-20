@@ -118,8 +118,8 @@ export default {
 	proxied: false,
 	ipv6: true,
 	adminOnly: false,
-	// the wildcard form and the CNAME rules are documented by deSEC, but the project refuses both for every
-	// provider added in PR 6 until a live check confirms them
+	// the wildcard form and the CNAME rules are documented by deSEC, but the project keeps both refused until a live
+	// check confirms them
 	wildcards: false,
 	aliases: false,
 	minTtl: MIN_TTL,

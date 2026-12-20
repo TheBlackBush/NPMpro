@@ -1,4 +1,4 @@
-// The first run of a record right after a save (item 46): in the background, one per record at a time, shown as
+// The first run of a record right after a save: in the background, one per record at a time, shown as
 // updating until it ends. A pause (restore, database move), an unknown public address, a cooldown or a record
 // disabled meanwhile leave the row as the save left it; a provider's answer is stored on the row by the engine itself.
 
