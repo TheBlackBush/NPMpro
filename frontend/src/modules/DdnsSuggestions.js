@@ -14,7 +14,7 @@ const suggestionsFor = (domainNames, suggestions) => {
 	return found;
 };
 
-// the list shows a search field above this many suggestions
+// the list shows a search field from this many suggestions
 const SEARCH_FROM = 9;
 
 /** The suggestions whose host name or credential name contains the text (without case); all of them for no text */

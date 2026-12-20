@@ -175,7 +175,7 @@ export function runBatches(send, body) {
 	return step(0, 0);
 }
 
-/** The keys "Select all" ticks: every record that is not in use (unknown age and recent ones too: an explicit action) */
+/** The keys "Select all" ticks: every record that is not in use (unknown age and recent ones too: it is explicit) */
 export const selectAllKeys = (items, busy) => (busy ? new Set() : new Set((items ?? []).map((item) => item.key)));
 
 /** The state of the "Select all" box: true, false or "indeterminate" */

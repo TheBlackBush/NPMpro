@@ -8,7 +8,7 @@ import { displayDomain } from "./DnsDomainForms.js";
 export const MAX_SHOWN_ZONES = 100;
 
 /**
- * The provider's default field group, as the window had it
+ * The field group the window starts in: the one of the saved credential's set field, else the provider's first
  *
  * @param   {Object|undefined} provider    the provider with its fields and oneOf groups
  * @param   {Object|null}      credential  the saved credential, when it is of this provider
