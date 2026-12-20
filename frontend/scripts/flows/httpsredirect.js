@@ -1,4 +1,4 @@
-// Redirect all HTTP to HTTPS (item 55): switched on in Settings, Network, every host window with a certificate and
+// Redirect all HTTP to HTTPS: switched on in Settings, Network, every host window with a certificate and
 // Force HTTPS off says so beside Force HTTPS, also for a user who cannot open the settings and without a page reload;
 // switched off, the note is gone. The flow creates its data as flow-https... and puts the setting back, also when a
 // step fails.

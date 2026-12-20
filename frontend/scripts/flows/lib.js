@@ -187,7 +187,7 @@ export function assertFields(row, expected, what) {
 	}
 }
 
-/** Throws if row has any of the keys, null too (the fields of another host type: none is sent or returned today) */
+/** Throws if row has any of the keys, null too (the fields of another host type: none is sent or returned) */
 export function assertAbsent(row, keys, what) {
 	const found = keys.filter((key) => row[key] !== undefined);
 	if (found.length > 0) throw new Error(`${what} holds fields of another host type: ${found.join(", ")}`);
@@ -231,7 +231,7 @@ const COUNT_CONTROLS = (root) =>
 		(el) => el.type !== "hidden" && el.getClientRects().length > 0,
 	).length;
 
-/** Visits every enabled tab of the open View window and throws if any control can change data; needs fields on the first tab */
+/** Visits every enabled tab of the open View window; throws if any control can change data (needs fields on tab 1) */
 export async function assertViewOnly(dialog, what) {
 	const tabs = await dialog
 		.locator("[role=tab]")
@@ -346,7 +346,10 @@ export async function cleanUp(api) {
 	}
 }
 
-/** Removes what the flows create (not the viewer when withViewer is false, for a flow that is not the last): hosts and streams named flow-..., access lists, API tokens named flow-... and the viewer */
+/**
+ * Removes what the flows create: hosts and streams named flow-..., access lists, API tokens named flow-... and the
+ * viewer (not the viewer when withViewer is false, for a flow that is not the last)
+ */
 export async function removeFlowData(api, withViewer = true) {
 	const isFlow = (text) => String(text ?? "").startsWith("flow-");
 	const isFlowRecord = (text) => FLOW_RECORD.test(String(text ?? ""));

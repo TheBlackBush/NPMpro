@@ -170,7 +170,7 @@ async function nginxErrorResave({ admin }) {
 		await openTab(dialog, "advanced");
 		await dialog.locator("#advancedConfig").fill("this_is_not_a_directive;");
 		await dialog.getByRole("button", { name: "Save", exact: true }).click();
-		// saved, but nginx refused the config: the window stays open with the message, now as the host's Edit window
+		// saved, but nginx refused the config: the window stays open with the message, as the host's Edit window
 		await dialog.getByText("was saved, but nginx rejected its config").waitFor();
 		await windowTitled(page, "Edit Proxy Host");
 		await rowShows(page, "flow-broken.example.com", "Config error");

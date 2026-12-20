@@ -34,7 +34,7 @@ const STREAM_ONLY = [
 ];
 const HOST_ONLY = ["domain_names", "advanced_config", "ssl_forced"];
 
-// The values are compared with their types, in the request and in the stored row: today the stream ports are text in
+// The values are compared with their types, in the request and in the stored row: the stream ports are text in
 // both and the proxy host port is a number. A change of a type must be made on purpose, here too.
 export const TYPES = [
 	{

@@ -1,4 +1,4 @@
-// The rate limit of the host windows (item 41): the card on the Advanced tab of a proxy, redirection and 404 host (the
+// The rate limit of the host windows: the card on the Advanced tab of a proxy, redirection and 404 host (the
 // presets and Custom, a refused save that opens the tab and shows the error on its field, the canonical exclusions,
 // dry run), the rate limit part of the custom locations (own limit, no limit, the note while the host limit is off),
 // the badge of the lists and the View window of a limited user. The flow creates its data as flow-rl... and removes it,
