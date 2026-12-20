@@ -35,8 +35,8 @@ const CERTBOT_ENV_KEYS = [
 const certbotEnv = (env = process.env) =>
 	Object.fromEntries(CERTBOT_ENV_KEYS.filter((key) => env[key] !== undefined).map((key) => [key, env[key]]));
 
-// the runs of certbot and of pip (plugin installs) going on now, so the challenge cleanup never deletes a TXT record
-// beside a run it cannot see inside (the DNS plugins do not report which record they use)
+// the certbot and pip runs going on now: the challenge cleanup never deletes a TXT record beside a run it cannot see
+// inside (the DNS plugins do not report which record they use)
 let running = 0;
 
 /** @returns {number} how many certbot runs and plugin installs of this instance are going on */
@@ -64,9 +64,8 @@ const pipInstall = (...args) => ["install", "--no-cache-dir", "--constraint", CE
 
 /**
  * The pip runs that install a plugin, in order, each against the image's certbot versions and never upgrading anything
- * already installed: one run with the pinned plugin and the packages it forgets to declare (extra_packages). A plugin
- * whose declared certbot limit only looks like a conflict (ignore_certbot_limit) takes two: its own dependencies
- * (extra_packages), then the plugin alone without its declared dependencies.
+ * installed: one run with the pinned plugin and its extra_packages; a plugin with ignore_certbot_limit takes two: its
+ * extra_packages, then the plugin alone without its declared dependencies.
  *
  * @param   {Object} plugin  an entry of ../certbot/dns-plugins.json
  * @returns {String[][]}
@@ -78,9 +77,8 @@ const pluginInstallSteps = (plugin) => {
 };
 
 /**
- * A deprecated provider (its service is gone, its plugin needs an older certbot than the image's, or a new plugin with
- * other credential keys replaces it) keeps working for what already uses it, but is not offered for new certificates
- * and DNS credentials. A key that is not in the list (a removed provider) is refused as unknown.
+ * A deprecated provider keeps working for what already uses it, but is not offered for new certificates and DNS
+ * credentials. A key that is not in the list (a removed provider) is refused as unknown.
  *
  * @param {String} pluginKey
  */

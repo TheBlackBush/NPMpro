@@ -8,10 +8,9 @@ const MINIMAL = Object.freeze({ memory: 19456, passes: 2, parallelism: 1 });
 const TEST = Object.freeze({ memory: 64, passes: 1, parallelism: 1 });
 
 /**
- * The cost of a new hash: the second recommended option of RFC 9106, or with minimal the OWASP minimum (for secrets
- * that are randomly generated instead of chosen by a user). The backend tests (test/support/api.js) set
- * NPMPRO_TEST_ARGON2=fast for a cheap cost; it counts only together with the tests' temporary root NPMPRO_TEST_ROOT,
- * which the image never sets.
+ * The cost of a new hash: the second recommended option of RFC 9106, or with minimal the OWASP minimum (for randomly
+ * generated secrets). NPMPRO_TEST_ARGON2=fast (tests) gives a cheap cost only together with NPMPRO_TEST_ROOT, which
+ * the image never sets.
  *
  * @param   {Boolean} minimal
  * @param   {Object}  [env]
@@ -65,8 +64,7 @@ let dummyHash;
 
 /**
  * Runs a full verify against a fixed hash and answers false: a sign-in for an unknown, disabled or passwordless account
- * then costs the same time as a wrong password, so the answer time does not tell which emails exist. The hash is made
- * once, at first use, with the default parameters of hash().
+ * then costs the same time as a wrong password, so the answer time does not tell which emails exist.
  *
  * @param   {String} plain
  * @returns {Promise<false>}

@@ -15,7 +15,7 @@ const ACME_PRESETS = [
 ];
 
 // The CAA identities of the presets, used when the CA's directory does not publish meta.caaIdentities (RFC 8555
-// section 7.1.1). Observed in the four directories on 2026-11-24 and in the CAs' own CAA pages.
+// section 7.1.1).
 const CAA_FALLBACK = {
 	letsencrypt: ["letsencrypt.org"],
 	"letsencrypt-staging": ["letsencrypt.org"],
@@ -122,7 +122,7 @@ const resolveAcmeServer = (env, storedValue = stored) => {
 };
 
 /**
- * @returns {boolean}  the URL is the ACME_SERVER the operator set: read without the outbound guard (D6)
+ * @returns {boolean}  the URL is the ACME_SERVER the operator set: read without the outbound guard
  */
 const isTrustedServer = (server, env) => acmeEnvSet(env).has("ACME_SERVER") && sameServer(env.ACME_SERVER, server);
 

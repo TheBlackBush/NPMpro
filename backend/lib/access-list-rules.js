@@ -37,7 +37,7 @@ const assertAccessListRules = ({ items, clients } = {}) => {
 
 /**
  * The country rules of a create (row null) or update: a mode other than off needs a country; a code not saved on the
- * list must be on the code list; without a usable database only a change that keeps or removes is allowed (rule 6).
+ * list must be on the code list; without a usable database only a change that keeps or removes is allowed.
  * Only checks what the request sends.
  *
  * @param {Object}      data       { npmpro_geo_mode, npmpro_countries }

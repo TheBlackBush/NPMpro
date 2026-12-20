@@ -35,10 +35,9 @@ const dropMarkers = (line) => {
 
 /**
  * The readable part of certbot's output: the text after "Error returned by the ACME server:" or "An unexpected error
- * occurred:" and certbot's own reasons, without the debug-log line, the warning blocks (a warning line and its
- * indented lines), the "Ask for help" and "See the logfile" text and empty lines, joined by one space and cut at 500
- * characters. Without anything left: a short generic text. With keepLines the lines stay on their own lines and max
- * is the cut (a certificate request needs the domain and hint lines of a failed authentication).
+ * occurred:" and certbot's own reasons, without the debug-log line, warning blocks, "Ask for help" and "See the
+ * logfile" text and empty lines, joined by one space and cut at 500 characters (a short generic text when nothing is
+ * left). With keepLines the lines stay and max is the cut (a failed authentication needs its domain and hint lines).
  *
  * @param   {*}       output  certbot's combined stdout and stderr (or an error message)
  * @param   {Object}  [options]
