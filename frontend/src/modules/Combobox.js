@@ -250,7 +250,7 @@ export function tabStep({ commits, text, creatable, locked, isValidNew }) {
 }
 
 /**
- * The options a multiple list shows: without checklist the ones not yet chosen (today's rule), with checklist all of
+ * The options a multiple list shows: without checklist the ones not yet chosen, with checklist all of
  * them, each with checked (an option counts as chosen when a value is the same name once normalized, so a value kept
  * in another case still ticks its row)
  *

@@ -173,8 +173,8 @@ export const moveLost = ({ seen, answered, move, moveId }) => Boolean(seen && an
 /**
  * How a move ended when the progress polls cannot tell: asks the health check, then GET /database
  * - health with maintenance: the old process still runs the move ("running"; while a restart is expected, wait on)
- * - health without maintenance: the move ended; GET /database has it as failed ("failed", with the move) or not
- *   at all, another one or a finished one ("restarted")
+ * - health without maintenance: GET /database has the move as failed ("failed", with the move) or still running
+ *   ("running"), else it is gone, another one or a finished one ("restarted")
  * - no health answer: wait, up to limitMs ("timeout")
  *
  * @returns {Promise<{ result: "running"|"failed"|"restarted"|"timeout", move?: Object }>}

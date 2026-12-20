@@ -81,7 +81,8 @@ const layoutBar = (entries) => {
 
 /**
  * The segments of the "Active bans" split bar and its legend: the top reasons (five at most) in order, then "other"
- * (the active bans the reasons do not cover, left out at 0). Empty without a reason (the bar and the legend are hidden then).
+ * (the active bans the reasons do not cover, left out at 0). Empty without a reason (the bar and the legend are
+ * hidden then).
  *
  * @param {number | null | undefined} activeBans
  * @param {Array<{scenario: string, count: number}> | null | undefined} reasons  topBanReasons of the summary

@@ -309,7 +309,6 @@ export const searchCountries = (query, locale, codes = COUNTRY_CODES) => {
 		.map((code) => ({ code, name: countryName(code, locale) }))
 		.map((entry) => ({ ...entry, folded: fold(entry.name), same: fold(entry.code) === needle }))
 		.filter(({ code, folded }) => needle === "" || folded.includes(needle) || fold(code).includes(needle));
-	// an exact code first, then names that start with the query, then the other matches, each group by name
 	const exact = matches.filter(({ same }) => same);
 	const prefix = matches.filter(({ same, folded }) => !same && folded.startsWith(needle));
 	const rest = matches.filter((entry) => !exact.includes(entry) && !prefix.includes(entry));
