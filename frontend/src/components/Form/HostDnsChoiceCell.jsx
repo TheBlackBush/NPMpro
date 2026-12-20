@@ -7,10 +7,10 @@ import { choiceText, MODES } from "src/modules/HostDnsChoice";
 const NOTE = "text-sm text-muted-foreground";
 
 /**
- * The Create record cell of a name under a wildcard or over another record (spec Part 4, D12). The kinds are those of
- * cellChoice: pick (a new host: Use the wildcard or Own record), to-own and adopt (Convert to own record, then Undo),
- * no-adopt (only a note), to-wildcard (Convert to wildcard, then Undo) and kept-adopted (only the note under the
- * plain box, which the tab draws). The focus moves from Convert to Undo and back after a click in this cell.
+ * The Create record cell of a name under a wildcard or over another record. The kinds are those of cellChoice:
+ * pick (a new host: Use the wildcard or Own record), to-own and adopt (Convert to own record, then Undo), no-adopt
+ * (only a note), to-wildcard (Convert to wildcard, then Undo) and kept-adopted (only the note under the plain box,
+ * which the tab draws). The focus moves from Convert to Undo and back after a click in this cell.
  *
  * @param {Object} props
  * @param {string} props.id  the cell's id stem

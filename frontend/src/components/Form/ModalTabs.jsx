@@ -25,8 +25,8 @@ function useActiveTab() {
 }
 
 /**
- * Opens a tab of the form and puts the focus on its first focusable element (a link to another tab), else on the pane itself; a no-op outside
- * a HookForm with ModalTabs or for a tab that cannot be opened
+ * Opens a tab of the form and puts the focus on its first focusable element (a link to another tab), else on the
+ * pane itself; a no-op outside a HookForm with ModalTabs or for a tab that cannot be opened
  *
  * @returns {(id: string) => void}
  */
