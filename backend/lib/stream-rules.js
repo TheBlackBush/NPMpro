@@ -3,9 +3,7 @@ import errs from "./error.js";
 const PORT_PATTERN = /^(?<start>\d{1,5})(?:-(?<end>\d{1,5}))?$/u;
 
 /**
- * Reads an incoming port: a single port or a range `start-end`, each part from 1 to 65535, start not above end.
- *
- * @param   {*}  value
+ * @param   {*}  value  a single port or a range `start-end`, each part from 1 to 65535, start not above end
  * @returns {{start: Number, end: Number}|null}  null when the value is no valid port or range
  */
 const parsePortRange = (value) => {
@@ -98,7 +96,7 @@ const assertForwardingPort = (value) => {
 
 /**
  * True when both streams would listen on the same port for one protocol: they share TCP or UDP and their incoming
- * ports (or ranges) overlap. TCP on a port and UDP on the same port do not conflict.
+ * ports (or ranges) overlap. TCP and UDP on the same port do not conflict.
  *
  * @param   {Object}  a  stream data: incoming_port, tcp_forwarding, udp_forwarding
  * @param   {Object}  b

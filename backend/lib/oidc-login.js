@@ -13,9 +13,7 @@ const OIDC_ERROR_CODES = [
 	"wrong_address",
 ];
 
-/**
- * A login refusal with a code from OIDC_ERROR_CODES. The message stays server side.
- */
+/** A login refusal with a code from OIDC_ERROR_CODES; the message stays server side. */
 class OidcLoginError extends Error {
 	constructor(code, message) {
 		super(message || code);
@@ -25,10 +23,8 @@ class OidcLoginError extends Error {
 }
 
 /**
- * Maps any error to a code that is safe to put in the login URL
- *
  * @param   {Error}   err
- * @returns {string}
+ * @returns {string}  a code that is safe to put in the login URL
  */
 const oidcErrorCode = (err) => (err instanceof OidcLoginError ? err.code : "provider_error");
 
@@ -39,8 +35,6 @@ const oidcErrorCode = (err) => (err instanceof OidcLoginError ? err.code : "prov
 const oidcErrorUrl = (code) => `/login?oidc_error=${OIDC_ERROR_CODES.includes(code) ? code : "provider_error"}`;
 
 /**
- * Checks the claims the login needs
- *
  * @param   {Object}  claims  id token claims merged with userinfo
  * @param   {Object}  values  effective OIDC settings
  * @returns {string|null}     error code or null when the claims are usable
@@ -58,8 +52,8 @@ const FLOW_COOKIE_NAMES = [
 ];
 
 /**
- * Whether the callback belongs to a login this browser started: all three signed flow cookies
- * must be present, otherwise openid-client would expect no state, nonce or PKCE at all
+ * Whether the callback belongs to a login this browser started: all three signed flow cookies must be present,
+ * otherwise openid-client would expect no state, nonce or PKCE at all
  *
  * @param   {Object}  signedCookies  req.signedCookies (invalid signatures are false)
  * @returns {boolean}
@@ -71,10 +65,8 @@ const hasFlowCookies = (signedCookies) =>
 	});
 
 /**
- * Quotes a provider supplied value for a log line, so it cannot add lines or control characters
- *
  * @param   {*}       value
- * @returns {string}
+ * @returns {string}  the provider supplied value quoted for a log line, so it cannot add lines or control characters
  */
 const logValue = (value) => JSON.stringify(String(value));
 
@@ -102,8 +94,6 @@ const PERMISSION_VALUES = {
 };
 
 /**
- * Permission row values for an auto-created user
- *
  * @param   {Object}  permissions  auto_create.permissions from the effective settings
  * @returns {{permissions: Object|null, error: string|null}}
  */

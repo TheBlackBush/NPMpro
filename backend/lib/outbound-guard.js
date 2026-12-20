@@ -45,9 +45,9 @@ const assertAllowedHost = async (hostOrUrl) => {
 
 /**
  * A dns.lookup for net.connect that refuses a name when any of its addresses is blocked (so a name cannot mix an
- * allowed and a blocked address). With privateOnly every address must also be a private LAN address, and with family
- * only that family is asked for. dns.lookup is read at call time, so tests can stub it. The connection goes to an
- * address this lookup returned, never to a second answer.
+ * allowed and a blocked address). With privateOnly every address must also be a private LAN address, with family only
+ * that family is asked for. The connection goes to an address this lookup returned, never to a second answer.
+ * dns.lookup is read at call time, so a test's stub is the one used.
  */
 const makeLookup =
 	({ privateOnly = false, family } = {}) =>
@@ -74,9 +74,8 @@ const refusesLiteral = (host, privateOnly) =>
 	isIP(host) !== 0 && (isBlockedAddress(host) || (privateOnly && !isPrivateLanAddress(host)));
 
 /**
- * An undici Agent that refuses a blocked address before it connects: a host written as an IP address is checked
- * before the connection is opened, a name goes through the guarded lookup. Both apply to every connection, also after
- * a redirect.
+ * An undici Agent that refuses a blocked address before it connects: an IP address host is checked before the
+ * connection opens, a name goes through the guarded lookup; both also after a redirect.
  *
  * @param   {Object}   [options]
  * @param   {boolean}  [options.rejectUnauthorized]  false: the server's TLS certificate is not verified

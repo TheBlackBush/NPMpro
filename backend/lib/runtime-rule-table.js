@@ -25,7 +25,7 @@ const WHITESPACE = /\s+/u;
 
 const TIME_VALUE = /^[0-9]+(?:ms|s|m|h|d|w|M|y)?(?:[0-9]+(?:ms|s|m|h|d|w|M|y))*$/u;
 
-const TIME_TOKEN = /([0-9]+)(ms|s|m|h|d|w|M|y)?/gu;
+const TIME_TOKEN = /[0-9]+(?<unit>ms|s|m|h|d|w|M|y)?/gu;
 const TIME_UNITS = ["y", "M", "w", "d", "h", "m", "s", "ms"];
 
 const isCpuAffinity = (value) => value === "off" || value === "auto" || parseCpuList(value) !== null;
@@ -46,7 +46,8 @@ const isNginxTime = (value) => {
 	if (value === "0") return true;
 	const tokens = [...value.matchAll(TIME_TOKEN)];
 	let last = -1;
-	for (const [, , unit] of tokens) {
+	for (const { groups } of tokens) {
+		const { unit } = groups;
 		if (unit === undefined) return tokens.length === 1;
 		const index = TIME_UNITS.indexOf(unit);
 		if (index <= last) return false;
@@ -278,10 +279,9 @@ const upstreamRule = (name, key) => ({
 });
 
 /**
- * The runtime settings. validate(value, values) returns an error message or null (values: the other merged values
- * of the group, used by key_size). parseEnv(raw) returns the setting value or undefined when the env value cannot
- * be used. toEnv(value) returns the env form, undefined meaning unset. default is a value or
- * (env, values, opts) => value.
+ * The runtime settings. validate(value, values) returns an error message or null (values: the other merged values of
+ * the group, used by key_size). parseEnv(raw) returns the value or undefined when the env value cannot be used.
+ * toEnv(value) returns the env form, undefined meaning unset. default is a value or (env, values, opts) => value.
  */
 const RUNTIME_RULES = [
 	{
@@ -586,6 +586,7 @@ const RUNTIME_RULES = [
 	},
 	nginxSwitch("log_not_found", "NGINX_LOG_NOT_FOUND"),
 	nginxSwitch("tls12", "NGINX_DISABLE_TLS12", true, true),
+	// biome-ignore lint/security/noSecrets: an env variable name, not a secret
 	nginxSwitch("force_mlkem", "NGINX_FORCE_X25519MLKEM768"),
 	nginxSwitch("secp_curves", "NGINX_TRUST_SECPR1", true),
 	nginxSwitch("rsa_pkcs1", "NGINX_TRUST_RSA_PKCS1"),

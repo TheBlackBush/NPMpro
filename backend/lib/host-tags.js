@@ -1,6 +1,6 @@
 /**
- * Tags of a host, the rule the schema (common.json npmpro_tags) leaves out: two tags that differ only in case are one
- * tag, the first spelling is kept, in the order sent. The validator has trimmed them.
+ * Two tags that differ only in case are one tag (the schema, common.json npmpro_tags, cannot say so): the first
+ * spelling is kept, in the order sent. The validator has trimmed them.
  *
  * @param   {string[]} tags
  * @returns {string[]}

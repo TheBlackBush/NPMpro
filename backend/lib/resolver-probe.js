@@ -33,7 +33,7 @@ const answers = async (address, timeoutMs, createResolver) => {
 };
 
 /**
- * Asks each address for the root name servers, all in parallel; never throws
+ * Asks each address for the root name servers in parallel; never throws
  *
  * @param   {Array<string>}  addresses  resolver addresses (1.1.1.1, 1.1.1.1:53, [2606:4700::1111]:53)
  * @param   {Object}         [options]

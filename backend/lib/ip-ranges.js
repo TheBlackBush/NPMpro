@@ -37,7 +37,7 @@ const fetchUrl = async (url) => {
 };
 
 /**
- * ip_ranges.conf: set_real_ip_from for the trusted IPs (env.TRUST_IP of the env given) and the Cloudflare ranges
+ * ip_ranges.conf: set_real_ip_from for the trusted IPs (env.TRUST_IP) and the Cloudflare ranges
  *
  * @param   {Object}    env
  * @param   {string[]}  ranges  the Cloudflare ranges, [] when Cloudflare is not trusted
@@ -76,11 +76,7 @@ const createIpRanges = ({
 	let timer = null;
 	let processing = false;
 
-	/**
-	 * Fetches the Cloudflare ranges and keeps them for later renders; throws when the lists cannot be read or are empty
-	 *
-	 * @returns {Promise<string[]>}
-	 */
+	/** @returns {Promise<string[]>}  the Cloudflare ranges, kept for later renders; throws when unreadable or empty */
 	const fetchCloudflare = async () => {
 		log.info("Fetching IP Ranges from online services...");
 		const [v4, v6] = await Promise.all([fetchText(CLOUDFLARE_V4_URL), fetchText(CLOUDFLARE_V6_URL)]);
@@ -93,9 +89,8 @@ const createIpRanges = ({
 	const render = (env, ranges) => renderIpRanges(env, ranges, { fs });
 
 	/**
-	 * Timer tick: fetches the Cloudflare ranges and, in the runtime settings queue, writes ip_ranges.conf with the
-	 * saved trusted IPs, nginx -t and reload when it changed (restored on failure). Skipped when Cloudflare was turned
-	 * off meanwhile.
+	 * Timer tick: fetches the Cloudflare ranges and, in the runtime settings queue, rewrites ip_ranges.conf when it
+	 * changed (nginx -t and reload; restored on failure). Skipped when Cloudflare was turned off meanwhile.
 	 */
 	const refresh = async () => {
 		if (processing) return;

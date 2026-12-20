@@ -5,8 +5,8 @@ import { parseRenewalConf } from "./backup/renewal-conf.js";
 import { rooted } from "./paths.js";
 
 // certbot's ACME account folders (<config-dir>/accounts/<netloc><path>/<id>/), the config file of one register or
-// update_account run (the email and EAB pair live there, never on certbot's command line, which certbot logs), and
-// the renewal conf lines NPMpro edits (account, required_profile, must_staple).
+// update_account run (email and EAB pair live there, never on certbot's command line, which certbot logs), and the
+// renewal conf lines NPMpro edits (account, required_profile, must_staple).
 
 const CERTBOT_DIR = rooted("/data/tls/certbot");
 const ACCOUNTS_DIR = rooted("/data/tls/certbot/accounts");

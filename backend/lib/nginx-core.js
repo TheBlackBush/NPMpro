@@ -48,7 +48,9 @@ const resolverLine = (values) => {
 const file = (lines) => `${[HEADER, ...lines].join("\n")}\n`;
 
 const curvesOf = (values) => {
+	// biome-ignore lint/security/noSecrets: an nginx ssl_ecdh_curve name, not a secret
 	if (values.force_mlkem) return "X25519MLKEM768";
+	// biome-ignore lint/security/noSecrets: nginx ssl_ecdh_curve names, not a secret
 	return values.secp_curves ? "X25519MLKEM768:x25519:secp521r1:secp384r1:prime256v1" : "X25519MLKEM768:x25519";
 };
 
@@ -129,11 +131,11 @@ const affinityOf = (setting, cpusAllowed) => {
 };
 
 /**
- * The open file limits nginx starts with. Node raises its own soft limit to the hard one at startup, so the backend's
- * own file would hide the container's soft limit: PID 1 (tini; dinit and every service inherit its limits) is read
- * instead. When that cannot be read, only the hard limit (which Node keeps) is known: soft 0 asks for the line every
- * time, so this writes min(2 x connections, hard) where nginx-core-files.sh, whose own soft limit is the container's,
- * writes no line. Both are safe (nginx never goes above the hard limit), but core-main.conf then differs between them.
+ * The open file limits nginx starts with. Node raises its own soft limit to the hard one at startup, which would hide
+ * the container's soft limit, so PID 1 (tini; every service inherits its limits) is read instead. When that cannot be
+ * read, only the hard limit is known: soft 0 asks for the line every time, so this writes min(2 x connections, hard)
+ * where nginx-core-files.sh (whose own soft limit is the container's) writes no line. Both are safe, but
+ * core-main.conf then differs between them.
  *
  * @param   {Object}   [options]
  * @param   {string}   [options.limitsFile]  NPMPRO_PROC_LIMITS (tests) or /proc/1/limits

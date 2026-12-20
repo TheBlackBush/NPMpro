@@ -8,11 +8,8 @@ const localDateTimePattern = /^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9
 const DATE_KEYS = new Set(["created_on", "modified_on", "expires_on", "npmpro_valid_from"]);
 
 /**
- * Takes an expression such as 30d (units y, Q, M, w, d, h, m, s, ms) and returns a dayjs object of that date in the
- * future
- *
- * @param {String}  expression
- * @returns {Object}
+ * @param {String}  expression  such as 30d (units y, Q, M, w, d, h, m, s, ms)
+ * @returns {Object}  a dayjs object of that date in the future
  */
 const parseDatePeriod = (expression) => {
 	const matches = expression.match(datePeriodPattern);
@@ -72,10 +69,8 @@ const jsonReplacer = (key, value) => {
 };
 
 /**
- * Casts a column to json if using postgres
- *
  * @param {string} colName
- * @returns {string|Objection.ReferenceBuilder}
+ * @returns {string|Objection.ReferenceBuilder}  the column, cast to text on postgres
  */
 const castJsonIfNeed = (colName) => (isPostgres() ? ref(colName).castText() : colName);
 

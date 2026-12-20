@@ -11,8 +11,8 @@ const tagLength = 16;
 const SecretBoxError = InstanceKeyError;
 
 /**
- * A key source over one key file, for tests and tools that name their own file: the key is read on first use and the
- * file is created on the first encrypt.
+ * A key source over one key file, for tests and tools that name their own file: the key is read on first use, the file
+ * is created on the first encrypt.
  *
  * @param   {String}  keyFile
  * @returns {{forEncrypt: () => Buffer, current: () => Buffer}}
@@ -83,8 +83,8 @@ const createSecretBox = (keySource) => {
 	};
 };
 
-// The default box resolves the instance key on first use, so a caller that runs before the start-up phase (a model that
-// loads early, a test) still gets the key; resolve is idempotent.
+// The default box resolves the instance key on first use, so a caller before the start-up phase (an early model, a
+// test) still gets the key; resolve is idempotent.
 const lazyDefaultKey = {
 	forEncrypt: () => {
 		defaultInstanceKey.resolve();

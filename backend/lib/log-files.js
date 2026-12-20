@@ -19,8 +19,7 @@ const LOGROTATE_CONF = rooted("/run/npmpro/logrotate");
 
 /**
  * The error log and stream log includes for Write log files (start.sh writes the same lines at boot from LOGROTATE);
- * off: no error log file (nginx.conf logs errors to stderr) and no stream access log; format (classic or json) picks
- * the stream log format (slog or sjson)
+ * off: errors go to stderr and there is no stream access log; format (classic or json) picks slog or sjson
  *
  * @param   {boolean}  writeLogFiles
  * @param   {string}   [format]
@@ -41,9 +40,8 @@ const logIncludes = (writeLogFiles, format = "classic", tlsHandshakeLog = false)
 const LOG_FILES = ["access.log", "error.log", "stream.log"];
 
 /**
- * Creates the missing log files (mode 0600, existing ones are kept as they are) and the missing compatibility
- * symlinks /data/nginx/<name> -> logs/<name>, like start.sh with LOGROTATE=true; failures are logged, nginx still
- * opens (and creates) the files itself
+ * Creates the missing log files (mode 0600) and compatibility symlinks /data/nginx/<name> -> logs/<name>, like start.sh
+ * with LOGROTATE=true; failures are logged, nginx still creates the files itself
  *
  * @param   {Object}  options
  * @param   {string}  options.nginxDir  /data/nginx

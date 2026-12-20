@@ -37,9 +37,8 @@ const nullPaths = (value, paths) => {
 };
 
 /**
- * The answer as the caller may read it: unchanged for a session, for an API token a deep copy where each token hidden
- * path of the answer (TOKEN_ANSWERS) is null and `token_hidden` lists the paths that were present. An answer without
- * paths is returned as it is.
+ * The answer as the caller may read it: unchanged for a session; for an API token a deep copy where each token hidden
+ * path of the answer (TOKEN_ANSWERS) is null and `token_hidden` lists the paths that were present.
  *
  * @param   {Access}  access
  * @param   {string}  answerId  a key of TOKEN_ANSWERS
@@ -55,8 +54,7 @@ const forReader = (access, answerId, answer) => {
 };
 
 /**
- * The rows of GET /settings: each row with token hidden meta values is filtered on its own (settings-row:<id>), a row
- * without any is returned as it is
+ * The rows of GET /settings: each row with token hidden meta values is filtered on its own (settings-row:<id>)
  *
  * @param   {Access}    access
  * @param   {Object[]}  rows
@@ -71,8 +69,8 @@ const forReaderRows = (access, rows) => {
 };
 
 /**
- * The Environment page for a token: an item whose variable the registry hides from tokens loses its value and is
- * shown as set or not set only, and the answer lists the names (`token_hidden`)
+ * The Environment page for a token: an item the registry hides from tokens loses its value (shown as set or not set
+ * only) and the answer lists the names (`token_hidden`)
  *
  * @param   {Access}    access
  * @param   {Object}    answer  the answer of environmentInfo
@@ -119,8 +117,8 @@ const nullPersonal = (node, prefix, hidden) => {
 };
 
 /**
- * One audit row as the caller may read it: unchanged for a session, for an API token a copy where every personal key
- * of `meta` (any depth) is null, the expanded user keeps its id only, and `token_hidden` lists the dotted paths nulled
+ * One audit row as the caller may read it: unchanged for a session; for an API token a copy where every personal key of
+ * `meta` (any depth) is null, the expanded user keeps its id only and `token_hidden` lists the dotted paths nulled
  *
  * @param   {Access}  access
  * @param   {Object}  row  an audit row, with or without `user`

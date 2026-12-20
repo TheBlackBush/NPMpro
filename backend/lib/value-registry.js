@@ -1,6 +1,6 @@
 // The one place where the class of an environment variable or a stored value, and every flag that goes with it, is
-// written (rule 4 of item 44). Every other list is derived from here at run time or checked against it by a test. This
-// file imports nothing, so any module may import it without a cycle.
+// written. Every other list is derived from here at run time or checked against it by a test. This file imports
+// nothing, so any module may import it without a cycle.
 //
 // class: "secret" (never returned or shown), "personal" (identifies a person, hidden from token reads) or "plain".
 // credentialId: a plain value that is half of a login (hidden from token reads like a personal value).

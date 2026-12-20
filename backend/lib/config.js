@@ -23,9 +23,6 @@ const SOURCE_TEXT = {
 };
 const ENGINE_TEXT = { sqlite: "SQLite", mysql: "MySQL/MariaDB", postgres: "PostgreSQL" };
 
-// configure runs when the first module loads the models (before appStart): an invalid database.json must not throw
-// here. It is logged once and every query fails with the same message, so the startup retry shows it until the file
-// is deleted or renamed and NPMpro restarted. There is no fallback to SQLite.
 // the boxes of the candidate keys of database.json: the current key, then the one of an interrupted rotation; resolved
 // when the first password is opened, so a SQLite file or the env vars never need a key
 const candidateBoxes = () => {
@@ -42,9 +39,11 @@ const keyRefusal = () => {
 	return `The instance key (${name}) cannot open the saved secrets. Put back the right key, or run secret-key.js forget to clear the secrets this key cannot open`;
 };
 
-// database.json is read once per process (the first call caches it in instance): a key file put back for a sealed
-// password, or a changed database.json, takes effect only after the backend restarts (the container restart the docs
-// name), not on the startup retry
+// configure runs when the first module loads the models (before appStart): an invalid database.json must not throw
+// here. It is logged once and every query fails with the same message, so the startup retry shows it until the file
+// is deleted or renamed and NPMpro restarted. There is no fallback to SQLite.
+// database.json is read once per process: a key file put back for a sealed password, or a changed database.json,
+// takes effect only after a restart, not on the startup retry
 const configure = () => {
 	let chosen;
 	try {

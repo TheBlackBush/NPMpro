@@ -13,8 +13,8 @@ const publicUserJson = (json) => {
  * @param   {Object[]}  users
  * @param   {number[]}  passwordUserIds  ids of the users with a password auth row
  * @param   {number[]}  [linkedUserIds]  ids of the users with an OIDC link
- * @param   {number[]}  [authUserIds]    ids of the users with any auth row (a password, TOTP, backup codes); the
- *                                       password ids when not given
+ * @param   {number[]}  [authUserIds]    ids of the users with any auth row (password, TOTP, backup codes); default: the
+ *                                       password ids
  * @returns {Object[]}  the users with npmpro_has_password and invited (enabled, no auth row, no OIDC link: they can
  *                      still accept an invitation, the same rule as internalUser.isInvited)
  */

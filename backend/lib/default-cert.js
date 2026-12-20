@@ -2,9 +2,9 @@ import nodeFs from "node:fs/promises";
 import { rooted } from "./paths.js";
 
 /**
- * The default certificate of the default host and the admin UI: an include with its ssl_certificate, ssl_certificate_key
- * and stapling lines, written by start.sh at boot (from DEFAULT_CERT_ID) and by the backend from the runtime settings.
- * The path rules are the ones of start.sh.
+ * The default certificate of the default host and the admin UI: an include with its certificate, key and stapling
+ * lines, written by start.sh at boot (from DEFAULT_CERT_ID) and by the backend from the runtime settings. The path
+ * rules are the ones of start.sh.
  */
 
 const DEFAULT_CERT_CONF = rooted("/data/npmpro/nginx/default-cert.conf");
@@ -33,7 +33,7 @@ const builtIn = (tlsDir = TLS_DIR) => ({
  * privkey.pem must not be empty; the .der stapling file only when it is not empty and stapling is on for its kind).
  *
  * @param   {number}  id            default_certificate_id, 0 = built-in
- * @param   {Array<{id: number}>}  certificates  the certificates that exist (a missing id gives the built-in one)
+ * @param   {Array<{id: number}>}  certificates  the existing ones (a missing id gives the built-in one)
  * @param   {Object}  [options]
  * @param   {Object}  [options.stapling]  { acme: boolean, custom: boolean }
  * @param   {Object}  [options.fs]        node:fs/promises compatible

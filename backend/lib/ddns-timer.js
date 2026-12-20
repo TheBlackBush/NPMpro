@@ -22,8 +22,8 @@ const pausedError = () => {
  * runs or while paused is skipped, never queued; only one cycle runs at a time, and runNow() takes the same lock.
  *
  * @param   {Object}    deps
- * @param   {Function}  deps.run              the cycle
- * @param   {number}    deps.periodMs         the interval
+ * @param   {Function}  deps.run
+ * @param   {number}    deps.periodMs
  * @param   {number}    [deps.firstDelayMs]   delay of the first cycle after start()
  * @param   {Object}    [deps.clock]          { setInterval, clearInterval, setTimeout, clearTimeout, now } (tests)
  * @param   {number}    [deps.pollMs]         how often pauseAndWait() looks at busy()
@@ -127,8 +127,8 @@ const createDdnsTimer = ({
 		},
 
 		/**
-		 * Pauses, then waits for a cycle that is going on. With timeoutMs it rejects with "writer-running" when the
-		 * cycle takes longer, and this pause is ended again.
+		 * Pauses, then waits for a running cycle; with timeoutMs it rejects with "writer-running" when that takes longer
+		 * (and ends this pause).
 		 *
 		 * @param {{ timeoutMs?: number }} [options]
 		 */
@@ -157,11 +157,7 @@ const createDdnsTimer = ({
 			return locked(fn);
 		},
 
-		/**
-		 * Starts the timer once
-		 *
-		 * @returns {boolean} false when it was already running
-		 */
+		/** @returns {boolean} false when it was already running */
 		start: () => {
 			if (running) return false;
 			running = true;
@@ -177,8 +173,7 @@ const createDdnsTimer = ({
 		},
 
 		/**
-		 * Sets the period (an invalid value keeps the current one); a running timer restarts with it, the next
-		 * tick one period from now
+		 * Sets the period (an invalid value keeps the current one); a running timer restarts with it
 		 *
 		 * @param {number} [nextPeriodMs]
 		 */

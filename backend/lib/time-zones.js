@@ -28,12 +28,9 @@ const hasMagic = (file) => {
 };
 
 /**
- * Whether the name is a time zone the image ships: a zone name (posix/ and right/ copies excluded) whose zoneinfo
- * file is a TZif file
- *
  * @param   {string}  name
  * @param   {string}  [dir]  the zoneinfo folder (tests)
- * @returns {boolean}
+ * @returns {boolean}  a zone name (posix/ and right/ copies excluded) whose zoneinfo file is a TZif file
  */
 const isTimeZone = (name, dir = ZONEINFO_DIR) => {
 	if (!isZoneName(name)) return false;

@@ -1,6 +1,4 @@
-/**
- * "scope" is where a token came from and what uses it ("user" or "mfa-challenge"); not the "role" ("user" or "admin").
- */
+// "scope" is where a token came from and what uses it ("user" or "mfa-challenge"); not the "role" ("user" or "admin").
 
 import internalApiToken from "../internal/api-token.js";
 import TokenModel from "../models/token.js";
@@ -122,26 +120,18 @@ export default function (tokenString, { apiToken: bearerText = null } = {}) {
 			return allowedProxyHosts;
 		},
 
-		/**
-		 * Non-throwing admin check, valid after load()
-		 *
-		 * @returns {Boolean}
-		 */
+		/** @returns {Boolean} non-throwing admin check, valid after load() */
 		get isAdmin() {
 			return isAdmin;
 		},
 
-		/**
-		 *
-		 * @returns {Boolean}
-		 */
+		/** @returns {Boolean} */
 		canAdmin: () => {
 			if (isAdmin) return true;
 			throw new errs.PermissionError();
 		},
 
 		/**
-		 *
 		 * @param   {Integer}  id
 		 * @returns {Boolean}
 		 */
@@ -151,7 +141,6 @@ export default function (tokenString, { apiToken: bearerText = null } = {}) {
 		},
 
 		/**
-		 *
 		 * @param   {Boolean}  [allowInternal]
 		 * @returns {Promise}
 		 */
@@ -165,8 +154,7 @@ export default function (tokenString, { apiToken: bearerText = null } = {}) {
 		},
 
 		/**
-		 *
-		 * @param {String}  permission
+		 * @param {String}  permission  "section:level"
 		 * @returns {Boolean}
 		 */
 		can: (permission) => {

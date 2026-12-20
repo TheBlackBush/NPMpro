@@ -14,9 +14,7 @@ const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-/**
- * @returns {{sid: String, auth_time: Number}}  the session claims of a new sign-in
- */
+/** @returns {{sid: String, auth_time: Number}}  the session claims of a new sign-in */
 const newSession = () => ({ sid: crypto.randomBytes(16).toString("base64url"), auth_time: nowSeconds() });
 
 /**
@@ -58,9 +56,9 @@ const isSessionRevoked = async (sid) => {
 };
 
 /**
- * Revokes the session of a token, and forgets revocations of sessions that have expired anyway. During a database
- * move the revocation is held in memory until the move writes it; after the move's last write it is refused.
- * Revocations still held from a failed write are written along.
+ * Revokes the session of a token and forgets revocations of sessions that expired anyway. During a database move the
+ * revocation is held in memory until the move writes it; after the move's last write it is refused. Revocations still
+ * held from a failed write are written along.
  *
  * @param   {Object}  tokenData        the verified token of the session
  * @param   {Object}  [options]
@@ -128,8 +126,8 @@ const takeHeldRevocations = () => {
 /**
  * Writes the revocations held during a database move into the database that stays: the new one before the process
  * exits, or the old one after a failed move (end the maintenance first, so later logouts are written directly). Loops
- * until none is left, so the caller can exit right after it returns without a logout in between being lost. Rows that
- * could not be written are held again (they still count as revoked) and the error is thrown.
+ * until none is left, so no logout in between is lost when the caller exits. Rows that could not be written are held
+ * again (still revoked) and the error is thrown.
  *
  * @param   {Function}  knex  the database that stays
  * @returns {Promise<number>}  the number of rows written

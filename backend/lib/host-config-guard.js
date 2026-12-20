@@ -2,10 +2,9 @@ import path from "node:path";
 import errs from "./error.js";
 
 /**
- * Raw nginx config and file serving are admin-only: every host field below is rendered verbatim into an nginx template,
- * so whoever sets it controls nginx (which runs as root). Non-admins may keep a value an admin set, but not set or
- * change one. `unix:` targets and regular expression domain names are admin-only too. The "path" forward scheme turns
- * forward_host into `root`/`alias`, so non-admins may only serve files from below WEBROOT.
+ * Raw nginx config and file serving are admin-only: these host fields are rendered verbatim and nginx runs as root. A
+ * non-admin may keep a stored value, not set or change one. `unix:` targets and regular expression domain names are
+ * admin-only too; the "path" forward scheme (root/alias) is limited to WEBROOT for non-admins.
  */
 
 const WEBROOT = "/var/www";
@@ -54,7 +53,7 @@ const asText = (value) => (typeof value === "string" ? value : "");
 const isBlank = (value) => asText(value).trim() === "";
 
 /**
- * Blank values (empty, only whitespace, null or missing) count as the same value, anything else must match exactly.
+ * Blank values (empty, whitespace, null or missing) count as the same value, anything else must match exactly.
  *
  * @param   {*} value
  * @param   {*} stored
@@ -64,9 +63,8 @@ const sameConfig = (value, stored) =>
 	isBlank(value) ? isBlank(stored) : !isBlank(stored) && asText(value) === asText(stored);
 
 /**
- * True when value is an absolute path that stays inside WEBROOT: no `..` segment, no characters nginx treats specially
- * in an unquoted `root`/`alias` argument (variables, quotes, escapes, `;`, braces, comments), no whitespace or control
- * characters.
+ * An absolute path that stays inside WEBROOT: no `..` segment and no character nginx treats specially in an unquoted
+ * `root`/`alias` argument.
  *
  * @param   {*}  value
  * @returns {Boolean}
@@ -93,7 +91,7 @@ const assertConfigFields = (isAdmin, data, stored, fields) => {
 };
 
 /**
- * A non-admin may set the "path" scheme only to a path inside WEBROOT, unless the scheme and path are the stored ones.
+ * A non-admin may set the "path" scheme only to a path inside WEBROOT, unless scheme and path are the stored ones.
  *
  * @param {Boolean} isAdmin
  * @param {Object}  item      host or location payload
@@ -109,15 +107,14 @@ const assertPathScheme = (isAdmin, item, stored) => {
 };
 
 /**
- * A request variable (`$`) in forward_host (`forwarding_host` on a stream) is evaluated by nginx per request: with a
- * `cu_` name a visitor could pick the upstream group or the name to resolve. The schema pattern allows `$`, so
- * non-admins are refused here, unless the value is the stored one (an administrator may have set it). Administrators
- * can write advanced config anyway.
+ * A `$` in forward_host (`forwarding_host` on a stream) is evaluated by nginx per request: with a `cu_` name a visitor
+ * could pick the upstream group or the name nginx resolves. The schema pattern allows it, so non-admins are refused
+ * unless the value is the stored one (administrators can write advanced config anyway).
  *
  * @param {Boolean} isAdmin
  * @param {Object}  item      host or location payload
  * @param {Object}  [stored]  the stored host or location
- * @param {String}  [field]   the name of the field
+ * @param {String}  [field]   the field name
  */
 const assertForwardHostPlain = (isAdmin, item, stored, field = "forward_host") => {
 	if (isAdmin || typeof item[field] !== "string" || !item[field].includes("$")) return;
@@ -129,8 +126,8 @@ const assertForwardHostPlain = (isAdmin, item, stored, field = "forward_host") =
 const UNIX_SOCKET = /^\s*unix:/iu;
 
 /**
- * A `unix:` forward target lets nginx connect to the container's own sockets (the nginx control socket, the backend,
- * php-fpm). Non-admins are refused, unless the value is the stored one.
+ * A `unix:` forward target reaches the container's own sockets (nginx control, backend, php-fpm): non-admins are
+ * refused unless the value is the stored one.
  *
  * @param {Boolean} isAdmin
  * @param {Object}  item      host or location payload
@@ -145,7 +142,7 @@ const assertNoUnixSocket = (isAdmin, item, stored, field = "forward_host") => {
 
 /**
  * The extra servers of a host or location: a unix: socket is for administrators, unless a stored server of the same
- * owner has that host (at any position, any port). A request variable ($) is refused for everyone by the server rules.
+ * owner has that host (any position, any port). A `$` is refused for everyone by the server rules.
  *
  * @param {Boolean}  isAdmin
  * @param {Object[]} [servers]        the payload's npmpro_servers (undefined: kept, nothing to check)
@@ -162,8 +159,8 @@ const assertServersPlain = (isAdmin, servers, storedServers) => {
 };
 
 /**
- * A domain name starting with `~` is a regular expression server_name that can take the requests of other hosts.
- * Non-admins are refused a new one; the names stored on the host stay.
+ * A `~` name is a regular expression server_name that can take other hosts' requests: non-admins are refused a new
+ * one, the names stored on the host stay.
  *
  * @param {Boolean} isAdmin
  * @param {Object}  data      the create or update payload
@@ -181,9 +178,9 @@ const assertNoRegexDomain = (isAdmin, data, stored) => {
 };
 
 /**
- * A custom prefix location renders a folder path (ending in `/`) as `alias`. nginx then replaces the location path
- * with the folder, so a location path without the trailing slash (`/x` with `/var/www/a/`) lets `/x../` reach the
- * parent folder. Everyone must end such a location path in `/`, administrators too, unless the location is the stored one.
+ * A prefix location with a folder path (ending in `/`) renders as `alias`: without the trailing slash on the location
+ * path (`/x` with `/var/www/a/`) `/x../` reaches the parent folder. Everyone, administrators too, must end such a
+ * location path in `/`, unless the location is the stored one.
  *
  * @param {Object} location  location payload
  * @param {Object} [stored]  the matching stored location
@@ -201,9 +198,8 @@ const assertAliasPrefix = (location, stored) => {
 const locationKey = (location) => `${location.location_type ?? ""}\u0000${location.path ?? ""}`;
 
 /**
- * The rules of custom locations. A location matches a stored one with the same type and path. The alias rule is for
- * everyone; the other rules are for non-admins, and a non-admin payload without `advanced_config` keeps the stored
- * value of the matching location.
+ * The rules of custom locations; a location matches a stored one with the same type and path. The alias rule is for
+ * everyone, the others for non-admins, and a non-admin payload without `advanced_config` keeps the stored value.
  *
  * @param {Boolean}  isAdmin
  * @param {Object[]} [locations]        payload locations (changed in place)
@@ -232,7 +228,7 @@ const assertLocations = (isAdmin, locations, storedLocations = []) => {
 };
 
 /**
- * Two custom locations with the same type and path: nginx would reject the config, so refused for everyone
+ * Two custom locations with the same type and path: nginx would reject the config, so refused for everyone.
  *
  * @param {Object[]} [locations]
  */

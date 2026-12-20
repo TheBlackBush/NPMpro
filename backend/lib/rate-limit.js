@@ -88,13 +88,13 @@ const isEntry = (entry) => typeof entry === "string" && entry.length <= MAX_ENTR
 const normalizeExclude = canonicalIpList;
 
 /**
- * The first rate limit value a save or an import must refuse: the exclusions always (D24); among the other values
- * only those in use (spec rule 2): nothing more while the host limit is off; the delay only with "delay"; a location
- * only with its own limit
+ * The first rate limit value a save or an import must refuse: the exclusions always; among the other values only
+ * those in use (nothing more while the host limit is off; the delay only with "delay"; a location only with its own
+ * limit)
  */
 const rateLimitProblem = (host) => {
 	const limit = hostLimit(host);
-	// the exclusions are checked whatever the limit state (D24)
+	// the exclusions are checked whatever the limit state
 	const exclude = limit.exclude;
 	if (!Array.isArray(exclude) || exclude.length > MAX_EXCLUDE) {
 		return {

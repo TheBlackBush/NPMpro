@@ -3,10 +3,8 @@ import { stapledHost } from "./default-cert.js";
 import { forwardAuthHost, proxyHostsForProvider } from "./forward-auth.js";
 
 /**
- * "a.example, b.example and 3 more": the first domain of up to five hosts (#id without one)
- *
  * @param   {Object[]}  hosts
- * @returns {string}
+ * @returns {string}  "a.example, b.example and 3 more": the first domain of up to five hosts (#id without one)
  */
 const describeHosts = (hosts) => {
 	const names = hosts.slice(0, 5).map((host) => host.domain_names?.[0] ?? `#${host.id}`);
@@ -25,9 +23,9 @@ const describeHosts = (hosts) => {
  */
 const createHostRenderer = ({ hostTypes, getConfigName, renderConfig, exists = existsSync }) => {
 	/**
-	 * Renders the configs of the enabled hosts that match, as files for the runtime apply transaction. A host
-	 * without a config file (disabled, or kept as .err after nginx rejected it) is left alone, so a broken host
-	 * cannot block the save.
+	 * Renders the configs of the enabled hosts that match, as files for the runtime apply transaction. A host without
+	 * a config file (disabled, or kept as .err after nginx rejected it) is left alone, so a broken host cannot block
+	 * the save.
 	 *
 	 * @param   {Function}  match  (host, hostType) => boolean
 	 * @param   {Object}    env    the env the templates read
@@ -50,10 +48,9 @@ const createHostRenderer = ({ hostTypes, getConfigName, renderConfig, exists = e
 
 	/**
 	 * renderHosts of the runtime applier: the host configs a changed reload key affects. At startup nothing is
-	 * re-rendered: the host configs on disk were rendered with the stored values. When an env value the templates read,
-	 * the list of runtime vars the env sets (NPMPRO_USER_RUNTIME_ENV) or the template version changed, envs.sh sets
-	 * REGENERATE_ALL and setup.js regenerates them with effectiveEnv() after the startup apply (the previous configs
-	 * stay in use until then).
+	 * re-rendered: the configs on disk were rendered with the stored values. When an env value the templates read, the
+	 * list of runtime vars the env sets (NPMPRO_USER_RUNTIME_ENV) or the template version changed, envs.sh sets
+	 * REGENERATE_ALL and setup.js regenerates them after the startup apply (the previous configs stay in use until then).
 	 *
 	 * @param   {string}  group
 	 * @param   {Object}  ctx  { changed, startup, env }
@@ -70,10 +67,8 @@ const createHostRenderer = ({ hostTypes, getConfigName, renderConfig, exists = e
 	};
 
 	/**
-	 * The proxy hosts (enabled or not) that use the provider without their own upstream, so they need its default
-	 *
 	 * @param   {string}  provider
-	 * @returns {Promise<Object[]>}
+	 * @returns {Promise<Object[]>}  the proxy hosts (enabled or not) that use it without their own upstream
 	 */
 	const proxyHostsUsingDefault = async (provider) => {
 		const hosts = [];

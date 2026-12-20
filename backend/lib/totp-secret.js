@@ -11,7 +11,7 @@ const sealSecret = (secret) => defaultSecretBox.encrypt({ totp: secret });
 
 /**
  * @param   {String} stored
- * @returns {Boolean}  true when the stored value is encrypted
+ * @returns {Boolean}  the stored value is encrypted
  */
 const isSealed = (stored) => String(stored).startsWith("v1:");
 

@@ -1,5 +1,5 @@
-// The permissions of an API token: its own levels, never above its owner's current ones (spec rule 1), and
-// administrator rights only for an administrator's token with the Administrator switch (rule 6).
+// The permissions of an API token: its own levels, never above its owner's current ones, and
+// administrator rights only for an administrator's token with the Administrator switch.
 
 const SECTIONS = ["proxy_hosts", "redirection_hosts", "dead_hosts", "streams", "access_lists", "certificates"];
 const LEVELS = ["hidden", "view", "manage"];

@@ -43,7 +43,7 @@ const withoutNulls = (stored) =>
 const isSet = (raw) => raw !== undefined && raw !== "";
 
 /**
- * Stored monitoring settings with env vars layered on top (env wins per field)
+ * Stored monitoring settings with env vars on top (env wins per field)
  *
  * @param   {Object}  stored  settings meta
  * @param   {Object}  env     process.env or a test object

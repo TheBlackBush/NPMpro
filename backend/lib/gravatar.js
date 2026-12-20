@@ -10,10 +10,8 @@ const DEFAULT_AVATAR = "/images/default-avatar.jpg";
 const GRAVATAR_DIR = rooted("/data/public/gravatar");
 
 /**
- * The image type of an avatar file from its first bytes, null when it is not png, jpg, gif or webp
- *
  * @param   {Buffer}  b
- * @returns {string|null}
+ * @returns {string|null}  the image type from the first bytes, null when it is not png, jpg, gif or webp
  */
 const avatarExt = (b) => {
 	if (!b || b.length < 12) return null;
@@ -28,7 +26,7 @@ const avatarExt = (b) => {
 
 /**
  * Removes the user's fetched Gravatar picture and fetches it again; the default avatar when Gravatar is off
- * (advanced.gravatar, read per call), has no photo for the email (404) or the fetch fails
+ * (advanced.gravatar), has no photo for the email (404) or the fetch fails
  *
  * @param   {number}  id
  * @param   {string}  email

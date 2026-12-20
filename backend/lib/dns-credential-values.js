@@ -38,8 +38,8 @@ const groupError = (def) => {
 const filledGroups = (def, source) =>
 	def.one_of.filter((group) => def.fields.some((field) => field.group === group && isFilled(source, field.key)));
 
-/** The active group comes from the submitted input; with nothing submitted for a group, the group filled in the
- * previous values is kept. */
+/** The active group comes from the submitted input; with nothing submitted, the group filled in the previous values
+ * is kept. */
 const pickActiveGroup = (def, submitted, previous) => {
 	const fromInput = filledGroups(def, submitted);
 	if (fromInput.length > 1) throw groupError(def);
@@ -180,8 +180,8 @@ const unquoteValue = (raw) => {
 };
 
 /**
- * The field values of a stored credential: a fields credential as is; an ini credential parsed line by line like
- * toIni writes it (key = value, quoted values unquoted, # and ; comment lines and inline # comments skipped)
+ * The field values of a stored credential: a fields credential as is; an ini credential parsed the way toIni writes
+ * it (key = value, quoted values unquoted, comment lines and inline # comments skipped)
  *
  * @param   {Object}  values  { fields } or { ini }
  * @returns {Object}          { key: value }
@@ -200,9 +200,9 @@ const credentialFields = (values) => {
 };
 
 /**
- * The key of a credential: its sorted name=value pairs, so two credentials that hold the same values compare equal
- * whatever their spelling (fields or ini, quoting, comments, line order). Built on credentialFields, the rules the
- * migration copies.
+ * The key of a credential: its sorted name=value pairs, so two credentials with the same values compare equal whatever
+ * their spelling (fields or ini, quoting, comments, line order). Built on credentialFields, the rules the migration
+ * copies.
  *
  * @param   {Object}       values  { fields } or { ini }
  * @returns {String|null}          null when the credential has no field

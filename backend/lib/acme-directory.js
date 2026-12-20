@@ -2,11 +2,10 @@ import { Agent, fetch } from "undici";
 import errs from "./error.js";
 import { createGuardedAgent, assertAllowedHost as guardAssertAllowedHost, isTestOutbound } from "./outbound-guard.js";
 
+// The one read of an ACME directory (profiles, EAB requirement, reachability) and ZeroSSL's EAB request. A URL typed
+// in the UI is read through the outbound guard, an ACME_SERVER env value is not; the EAB request always is.
 // fetch comes from the npm undici package like the dispatchers: Node's built-in fetch rejects an Agent of another
 // undici version (UND_ERR_INVALID_ARG).
-// The one read of an ACME directory: the profile check of a save, the profile list, the EAB requirement and whether
-// a CA can be reached before it registers. A URL typed in the UI is guarded (D6); an ACME_SERVER env value is not.
-// Also ZeroSSL's EAB request, always guarded.
 
 const DIRECTORY_TIMEOUT = 10_000;
 const CACHE_MS = 5 * 60_000;
@@ -20,7 +19,7 @@ const ZEROSSL_TIMEOUT = 10_000;
 const cache = new Map();
 const agents = new Map();
 
-// tests read through the global dispatcher (undici MockAgent), see isTestOutbound; the host check still runs
+// tests read through the global dispatcher (undici MockAgent, see isTestOutbound); the host check still runs
 
 /**
  * @param   {{guarded: boolean, verify: boolean}}  options
@@ -182,8 +181,8 @@ const readAcmeDirectory = async (url, { verify = true, guarded = true, fresh = f
 const CERTIFICATE_CODES = /^(?:CERT_|DEPTH_ZERO_|SELF_SIGNED_|UNABLE_TO_|ERR_TLS_CERT|ERR_SSL_)/u;
 
 /**
- * A plain reason for the error of an unreachable read (its cause code, TOO_LARGE or "HTTP <status>"), for a message
- * a user reads; the code itself belongs in the log
+ * A plain reason for the error of an unreachable read (cause code, TOO_LARGE or "HTTP <status>"); the code itself
+ * belongs in the log
  *
  * @param   {string}  code
  * @returns {string}

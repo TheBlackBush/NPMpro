@@ -9,10 +9,8 @@ const COOKIE_SECRET_FILE = "/data/npmpro/cookie-secret";
 const newSecret = () => randomBytes(32).toString("hex");
 
 /**
- * The stored secret, or an empty string when there is none yet (a missing or empty file)
- *
  * @param   {string}  file
- * @returns {string}
+ * @returns {string}  the stored secret, "" when there is none yet (missing or empty file)
  */
 const readStored = (file) => {
 	try {
@@ -27,7 +25,7 @@ const readStored = (file) => {
  * The secret that signs the session cookie of the web UI: COOKIE_SECRET when it is set, otherwise a random secret made
  * on the first start and kept in /data/npmpro/cookie-secret, so a restart, recreate or upgrade keeps everyone signed
  * in. When that file cannot be read or written the secret holds for this start only (the sessions end with the next
- * restart, as before the file existed), with a warning in the log.
+ * restart), with a warning in the log.
  *
  * @param   {Object}    [options]
  * @param   {Object}    [options.env]   the environment (tests)

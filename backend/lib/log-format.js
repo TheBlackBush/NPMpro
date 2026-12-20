@@ -69,6 +69,7 @@ export const STREAM_FIELDS = [
 
 /**
  * Splits a classic log line into its fields, or null when the whole line does not match.
+ *
  * @param {string} line
  * @param {LogField[]} fields
  * @returns {Object<string, string> | null}
