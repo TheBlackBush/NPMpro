@@ -58,13 +58,13 @@ it("decides what a sign-in does with the link", () => {
 	assert.equal(linkAction(linked, id, 1), "ok");
 	assert.equal(linkAction({ ...linked, npmpro_oidc_subject: "s2" }, id, null), "mismatch");
 	assert.equal(linkAction({ ...linked, npmpro_oidc_issuer: "https://old.example.com" }, id, null), "relink");
-	// the subject belongs to another user (R2)
+	// the subject belongs to another user
 	assert.equal(linkAction(unlinked, id, 2), "mismatch");
 	assert.equal(linkAction({ ...linked, npmpro_oidc_issuer: "https://old.example.com" }, id, 2), "mismatch");
 	// no user yet (auto-create): a free subject links, a held one is refused
 	assert.equal(linkAction(null, id, null), "link");
 	assert.equal(linkAction(null, id, 2), "mismatch");
-	// the email plays no part: a renamed user keeps its link (Review Focus 1)
+	// the email plays no part: a renamed user keeps its link
 	assert.equal(linkAction({ ...linked, email: "new@example.com" }, id, 1), "ok");
 });
 

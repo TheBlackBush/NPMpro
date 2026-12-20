@@ -122,7 +122,7 @@ it("adds rows with free ids after rows were inserted with explicit ids (Postgres
 		await knex.raw("drop schema public cascade");
 		await knex.raw("create schema public");
 		await createSchema(knex);
-		// a PR 1 replace inserts with explicit ids and leaves the sequence behind
+		// a replace inserts with explicit ids and leaves the sequence behind
 		await knex("proxy_host").insert({ id: 7, domain_names: JSON.stringify(["old.example.com"]) });
 		const data = {
 			proxy_hosts: {

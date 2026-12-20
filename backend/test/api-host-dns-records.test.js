@@ -508,7 +508,7 @@ it("a provider failure never fails the host: a create 500, a read 500, a timeout
 		assert.equal(stateOf(read.body.npmpro_dns_records, name).state, expected, name);
 		const row = await rowOf(name);
 		assert.equal(row !== undefined, hasRow, name);
-		// the engine retries it on its next cycle (a save is an update now: no failure is counted yet)
+		// the engine retries it on its next cycle (a save is an update: no failure is counted yet)
 		assert.deepEqual(row ? [row.state, Boolean(row.error)] : null, hasRow ? ["failed", true] : null, name);
 	}
 });
@@ -875,7 +875,7 @@ it("a new host: the wildcard by default makes no row, Own record makes a created
 	assert.equal(row.origin, "created");
 	assert.equal(callsOf("POST", "b.nw.host-dns.example").length, 1);
 	assert.equal(cf.records.get("*.nw.host-dns.example|A").content, "192.0.2.80");
-	// without mode the same tick stays covered, as on develop
+	// without mode the same tick stays covered
 	const plain = await created(["c.nw.host-dns.example"], { records: [tick("c.nw.host-dns.example")] });
 	assert.equal(stateOf(plain.npmpro_dns_records, "c.nw.host-dns.example").state, "pending");
 	await settle("proxy_host", plain.id);
@@ -1042,7 +1042,7 @@ it("mode needs certificates:manage: a 403 and nothing saved; a body without mode
 		assert.equal(refused.status, 403, refused.text);
 	}
 	assert.equal((await api.db("proxy_host").where("domain_names", "like", "%rights-%")).length, 0);
-	// the same user's body without mode: saved, the tick unavailable as on develop
+	// the same user's body without mode: saved, the tick unavailable
 	const old = await proxyHost(["rights-old.host-dns.example"], {
 		session: user,
 		records: [tick("rights-old.host-dns.example")],

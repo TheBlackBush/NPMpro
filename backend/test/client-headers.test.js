@@ -7,7 +7,7 @@ import process from "node:process";
 import { it } from "node:test";
 
 // nginx.conf rewrites the forwarding headers to NPMpro's values and includes client-headers.conf, which removes the
-// client's copies of the other forwarding, client address and identity headers (spec item 49, sections A and B).
+// client's copies of the other forwarding, client address and identity headers.
 const HTTP_BLOCK_START = /^http \{/mu;
 const QUOTED = /"(?<text>[^"]+)"/gu;
 const REWRITE_PARTS = /"(?<name>[^:]+): (?<value>[^"]+)"/u;

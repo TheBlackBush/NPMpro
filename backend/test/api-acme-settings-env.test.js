@@ -84,7 +84,7 @@ it("registers with the env email and EAB pair, stores the email and never the EA
 	assert.ok(ini.includes("eab-kid = env-kid"));
 	const row = await model.query().where("server", ENV_SERVER).first();
 	assert.equal(row.state, "registered");
-	// the email is no secret (D19): it is stored with the account
+	// the email is no secret: it is stored with the account
 	assert.equal(row.email, "env@example.com");
 	assert.equal(row.eab_kid, null);
 	assert.equal(row.eab_hmac_key, null);

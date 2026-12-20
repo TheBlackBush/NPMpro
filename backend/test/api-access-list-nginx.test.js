@@ -341,7 +341,7 @@ const AUTH_BASIC = /auth_basic /u;
 const DENIED_ERROR_PAGE = /error_page 401 403 \/\.npmpro-page\/denied-1;/u;
 const ACCESS_RULES = /# Access Rules: \d+ total\s+(?<rules>(?:(?:allow|deny) [^;]+;\s*)+)/u;
 const ONE_RULE = /(?:allow|deny) [^;]+;/gu;
-// D20: a list whose only client rule is deny all refuses every visitor
+// a list whose only client rule is deny all refuses every visitor
 const loneRuleHost = async (clients, { users = false, satisfyAny = false } = {}) => {
 	const now = new Date().toISOString();
 	const list = await makeList();

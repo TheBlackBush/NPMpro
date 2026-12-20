@@ -262,7 +262,7 @@ it("linode, vultr, bunny, ionos, godaddy: zone listing only, no DDNS updater", (
 	}
 });
 
-// the error bodies the providers really send (item-16-pr7-facts rows 5, 14, 22, 31): the window shows their text
+// the error bodies the providers really send: the window shows their text
 const ERROR_BODIES = {
 	linode: [
 		{ errors: [{ reason: `Invalid Token ${TOKEN}` }, { field: "x", reason: "Second" }] },

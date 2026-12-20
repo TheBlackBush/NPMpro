@@ -5,8 +5,8 @@ import { it } from "node:test";
 import { FLAG_FILE } from "../lib/crowdsec/key-state.js";
 
 // An AppSec 401 lets requests pass only while the backend has confirmed the refused key (its flag file exists); any
-// other 401 keeps the failure action (item 56). Each case logs one error line a minute, instead of the bouncer's own
-// line on every request.
+// other 401 keeps the failure action. Each case logs one error line a minute, instead of the bouncer's own line on
+// every request.
 const ROOT = path.join(import.meta.dirname, "../..");
 const PATCH_NAME = "lua-cs-bouncer-appsec-key-refused.patch";
 const PATCH = readFileSync(path.join(ROOT, "patches", PATCH_NAME), "utf8");

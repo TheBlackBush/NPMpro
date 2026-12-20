@@ -9,7 +9,8 @@ import { startApi } from "./support/api.js";
 
 const backendDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const routesDir = join(backendDir, "routes");
-// the places that may refuse a token: the routes, their shared middleware and the internal modules (names relative to routes/)
+// the places that may refuse a token: the routes, their shared middleware and the internal modules
+// (names relative to routes/)
 const SCANNED = [routesDir, join(backendDir, "lib", "express"), join(backendDir, "internal")];
 const callOf = (name) => new RegExp(`\\b${name}\\((?:[^,()]+,\\s*)?"(?<id>[^"]+)"`, "gu");
 const USES = {

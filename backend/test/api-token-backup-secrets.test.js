@@ -3,7 +3,7 @@ import { after, before, it } from "node:test";
 import { adminToken } from "./support/admin-token.js";
 import { startApi } from "./support/api.js";
 
-// D14: an API token cannot create or export a backup with secrets; without secrets it can, a session can do both
+// An API token cannot create or export a backup with secrets; without secrets it can, a session can do both
 
 const PASSPHRASE = "a long passphrase 1";
 const REFUSED = "API tokens cannot be used for this request";

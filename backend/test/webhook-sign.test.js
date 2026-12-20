@@ -4,7 +4,8 @@ import { describe, it } from "node:test";
 import { Webhook } from "standardwebhooks";
 import { newSecret, signatureHeader, webhookHeaders } from "../lib/notify/webhook-sign.js";
 
-// the symmetric vector of the Standard Webhooks libraries' tests (secret whsec_..., message id, seconds, body, signature)
+// the symmetric vector of the Standard Webhooks libraries' tests (secret whsec_..., message id, seconds, body,
+// signature)
 const vector = JSON.parse(readFileSync(new URL("./fixtures/webhook-vector.json", import.meta.url), "utf8"));
 const { secret: SECRET, id: ID, timestamp: TIMESTAMP, body: BODY, signature: EXPECTED } = vector;
 const SIGNATURE_ENTRY = /^v1,[A-Za-z0-9+/]+=*$/u;

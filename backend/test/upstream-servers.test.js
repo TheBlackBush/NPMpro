@@ -287,7 +287,7 @@ describe("assertServerRules", () => {
 				"http",
 			),
 		);
-		// a socket keeps its slashes; port 0 and the port the scheme implies stay different (R15)
+		// a socket keeps its slashes; port 0 and the port the scheme implies stay different
 		assert.doesNotThrow(
 			rules(
 				host({

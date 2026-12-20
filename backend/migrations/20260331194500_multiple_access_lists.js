@@ -32,7 +32,7 @@ const up = async (knex) => {
 		let npmplus_access_list_type = "public";
 		const acl_hosts = {};
 
-		// 0 once meant public and no longer does, so it is ignored
+		// 0 is not a list: such a host stays public
 		if (row.access_list_id && row.access_list_id !== 0) {
 			npmplus_access_list_ids = [row.access_list_id];
 			npmplus_access_list_type = "custom";

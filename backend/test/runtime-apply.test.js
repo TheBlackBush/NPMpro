@@ -1247,7 +1247,7 @@ it("a 404 from Gravatar gives the default avatar, removes an older picture and l
 	assert.deepEqual(errors, []);
 });
 
-// fix round 1
+// upstream values, forward-auth defaults and the Cloudflare refresh
 
 const FRONTEND_UPSTREAM = /(?:export )?const upstreamUrlPattern =\s*\/(?<source>.+)\/u;/u;
 const INJECTIONS = [

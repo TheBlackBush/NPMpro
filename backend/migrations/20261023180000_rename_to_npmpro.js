@@ -71,7 +71,8 @@ const renameColumns = async (knex, client) => {
 				);
 			}
 			if (client === "mysql") {
-				// knex rebuilds the column with CHANGE on MySQL (lossy); needs MySQL 8.0+ or MariaDB 10.5.2+
+				// knex's renameColumn rebuilds the column with CHANGE on MySQL (lossy), so rename it directly; needs MySQL 8.0+
+				// or MariaDB 10.5.2+
 				await knex.raw("ALTER TABLE ?? RENAME COLUMN ?? TO ??", [table, column, target]);
 			} else {
 				// SQLite and Postgres issue a native rename
@@ -97,10 +98,10 @@ const renameSqliteIndexes = async (knex) => {
 	return indexes.length;
 };
 
-// cosmetic only: a failed rename is logged and skipped, so it cannot leave a half-migrated install.
-// On Postgres a failed statement aborts the surrounding migration transaction, so each rename runs in
-// its own nested transaction (a savepoint) and the error is caught outside it. MySQL DDL is not
-// transactional, so a plain try/catch is enough there.
+// cosmetic only: a failed rename is logged and skipped, so it cannot leave a half-migrated install. On Postgres a
+// failed statement aborts the migration transaction, so each rename runs in a nested one (a savepoint); MySQL DDL is
+// not transactional, so a plain try/catch is enough there.
+// biome-ignore lint/complexity/useMaxParams: a shipped migration keeps its helper as it ran on existing installs
 const tryRename = async (knex, client, label, sql, bindings) => {
 	try {
 		if (client === "pg") {

@@ -3,8 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { it } from "node:test";
 
-// The AppSec request starts from the client's own headers (spec item 49, E): crowdsec-bouncer.conf keeps them in the
-// server rewrite phase, before nginx.conf and client-headers.conf change them, and the patched AppSecCheck uses them.
+// The AppSec request starts from the client's own headers: crowdsec-bouncer.conf keeps them in the server rewrite
+// phase, before nginx.conf and client-headers.conf change them, and the patched AppSecCheck uses them.
 const ROOT = path.join(import.meta.dirname, "../..");
 const PATCH_NAME = "lua-cs-bouncer-appsec-client-headers.patch";
 const PATCH = readFileSync(path.join(ROOT, "patches", PATCH_NAME), "utf8");

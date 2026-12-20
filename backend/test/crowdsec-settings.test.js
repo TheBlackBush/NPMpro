@@ -64,7 +64,7 @@ it("covers every key of crowdsec.conf.example, in its order, with its defaults",
 		Object.keys(example),
 	);
 	// the example's TLS paths are placeholders, so the defaults are empty; the AppSec URL is the one difference: new
-	// installs start with AppSec off (user decision 2026-11-12), an imported file keeps its URL
+	// installs start with AppSec off, an imported file keeps its URL
 	const { values, dropped, unknown } = valuesFromFile(example);
 	assert.deepEqual(dropped, []);
 	assert.deepEqual(unknown, []);
@@ -104,6 +104,7 @@ it("writes the ban response as the bouncer reads it", () => {
 });
 
 it("refuses to write a value with a line break", () => {
+	// biome-ignore lint/security/noSecrets: an API key with a line break, not a secret
 	assert.throws(() => renderCrowdsecConf(on({ api_key: "a\nENABLED=false" })), /API_KEY/u);
 });
 

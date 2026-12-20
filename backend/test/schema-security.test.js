@@ -24,7 +24,7 @@ const SESSION_ONLY = new Set([
 	"delete /users/{userID}/api-tokens/{tokenID}",
 	"get /api-tokens",
 	"delete /api-tokens/{tokenID}",
-	// no token manages users (user decision 2026-11-17)
+	// no token manages users
 	"get /users",
 	"post /users",
 	"put /users/{userID}",

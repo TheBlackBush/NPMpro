@@ -4,7 +4,7 @@ import knexFactory from "knex";
 import { up } from "../migrations/20261115120000_crowdsec_admin_ui.js";
 import { crowdsecAdminUiTests } from "./support/crowdsec-admin-ui.js";
 
-// 20261115120000_crowdsec_admin_ui on SQLite; test/crowdsec-admin-ui-servers.test.js runs the same on Postgres and MySQL
+// 20261115120000_crowdsec_admin_ui on SQLite; crowdsec-admin-ui-servers.test.js runs the same on Postgres and MySQL
 const ctx = {};
 
 before(async () => {

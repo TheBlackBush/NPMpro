@@ -206,8 +206,7 @@ it("writes the response buffering lines of each mode in location / and in a cust
 		assert.equal(host.npmpro_proxy_response_buffering, mode);
 		assert.equal(host.locations[0].npmpro_proxy_response_buffering, mode);
 		const config = await configOf(host);
-		// the directives share one template line, as the old single line did, so on_auto renders byte for byte as
-		// before
+		// the directives of a mode share one template line; on_auto renders none
 		const expected = lines.length > 0 ? [lines.join(" ")] : [];
 		assert.deepEqual(bufferingLines(block(config, "location / {")), expected, `${mode} in location /`);
 		assert.deepEqual(bufferingLines(block(config, 'location "/live" {')), expected, `${mode} in /live`);
@@ -566,7 +565,7 @@ it("merges two access lists into one file for the host and removes the file with
 	}
 	const host = await make({ npmpro_access_list_type: "custom", npmpro_access_list_ids: lists });
 	const config = await configOf(host);
-	const file = config.match(/auth_basic_user_file\s+(\S+);/u)[1];
+	const file = config.match(/auth_basic_user_file\s+(?<file>\S+);/u).groups.file;
 	assert.match(file, /^\/data\/access\//u);
 	const merged = await read(file.slice(1));
 	assert.match(merged, /^first:/mu);

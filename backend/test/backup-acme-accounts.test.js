@@ -9,8 +9,8 @@ import { startApi } from "./support/api.js";
 import { craftBackup } from "./support/backup-craft.js";
 import { seedAccount } from "./support/certbot.js";
 
-// the ACME accounts in backups (roadmap item 15): rows without the EAB pair, a restore that reconciles rows, files
-// and the instance CA, and a backup made before the item that keeps the instance's ACME settings
+// the ACME accounts in backups: rows without the EAB pair, a restore that reconciles rows, files and the instance CA,
+// and an old backup without ACME rows, whose restore keeps the instance's ACME settings
 
 const BASE = "/backups";
 const CA = "https://ca.lan/dir";

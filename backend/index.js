@@ -33,12 +33,12 @@ let moveWriterRegistered = false;
 async function appStart() {
 	let reached = false;
 	try {
-		// phase 1 of the instance key: a key that cannot be read goes to the retry and its log
+		// a key that cannot be read goes to the retry and its log
 		defaultInstanceKey.resolve();
 		await migrateUp();
 		reached = true;
 		startupRetryLog.connected();
-		// phase 2: refuse a key that cannot open the saved secrets, finish or discard an interrupted rotation
+		// refuse a key that cannot open the saved secrets; finish or discard an interrupted rotation
 		await checkInstanceKey({
 			knex: db(),
 			instanceKey: defaultInstanceKey,

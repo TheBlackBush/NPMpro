@@ -49,7 +49,7 @@ it("answers the defaults of a fresh install without any secret", async () => {
 	assert.equal(res.status, 200, res.text);
 	assert.equal(res.body.enabled, false);
 	assert.equal(res.body.api_url, "http://127.0.0.1:8080");
-	// empty on new installs (user decision 2026-11-12)
+	// empty on new installs
 	assert.equal(res.body.appsec_url, "");
 	assert.equal(res.body.ban_response, "page");
 	assert.equal(res.body.admin_ui, "bans");
@@ -277,6 +277,7 @@ it("refuses invalid bodies and keeps the settings", async () => {
 		"URL with a space": { api_url: "http://a b:8080" },
 		"URL with a user": { api_url: "http://user:pw@lapi:8080" },
 		"value with #": { scenarios_containing: "http-#" },
+		// biome-ignore lint/security/noSecrets: a captcha key with a line break, not a secret
 		"value with a line break": { captcha_site_key: "a\nENABLED=true" },
 		"page outside /data/crowdsec": { ban_template_path: "/etc/passwd" },
 		"page with ..": { ban_template_path: "/data/crowdsec/../npmpro/database.sqlite" },

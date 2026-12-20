@@ -8,8 +8,8 @@ import { extractTo } from "../lib/backup/archive.js";
 import { openBackupFile } from "../lib/backup/format.js";
 import { startApi } from "./support/api.js";
 
-// backups and API tokens (roadmap item 27): tokens are never exported, a users restore removes the replaced users'
-// tokens, and a token cannot replace or merge users
+// Backups and API tokens: tokens are never exported, a users restore removes the replaced users' tokens, and a token
+// cannot replace or merge users
 
 const BASE = "/backups";
 const ALL_TYPES = ["users", "proxy_hosts", "access_lists", "certificates", "settings_runtime"];

@@ -32,8 +32,7 @@ app.use("/api/nginx/dns-credentials", express.json({ limit: "1mb" }));
 app.use("/api/mcp", express.json(), parseErrorHandler);
 app.use(express.json());
 
-// request logging, before the routes
-
+// reject a cross-origin request; the OIDC callback's top-level navigation from the identity provider is let through
 app.use((req, res, next) => {
 	if (
 		req.method === "GET" &&

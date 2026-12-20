@@ -137,7 +137,7 @@ it("runs the OCSP fetcher once for the custom certificates when a host is saved 
 	}
 });
 
-// BUG-14 is about this: within the bound a save without an OCSP file runs nothing and stapling stays off
+// within the bound a save without an OCSP file runs nothing and stapling stays off
 it("does not run the OCSP fetcher again within its interval when a host without an OCSP file is saved", async () => {
 	const certificate = await addCertificate(ctx.api, { domain: "env-bound.example.com" });
 	await installFetcher(certificate);

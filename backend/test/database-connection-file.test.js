@@ -160,6 +160,7 @@ it("writes atomically with mode 600 and leaves no temporary file", async () => {
 		await writeFile(file, "old");
 		await writeConnectionFile(file, { version: 1 });
 		assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { version: 1 });
+		// biome-ignore lint/suspicious/noBitwiseOperators: masks the permission bits of a file mode
 		assert.equal((await stat(file)).mode & 0o777, 0o600);
 		assert.deepEqual(await readdir(dir), ["database.json"]);
 		await assert.rejects(writeConnectionFile(path.join(dir, "missing", "database.json"), { version: 1 }));
@@ -275,7 +276,7 @@ it("complete env vars give the same knex config as before (the port as a number)
 		old.connection.port = Number(old.connection.port);
 		const config = knexConfigOf(choose(env).connection);
 		if (config.client === "mysql2") {
-			// added since: dates in the session's zone (database-mysql-zone.test.js)
+			// dates in the session's zone (database-mysql-zone.test.js)
 			assert.equal(config.connection.timezone, "local");
 			assert.equal(typeof config.pool.afterCreate, "function");
 			delete config.connection.timezone;

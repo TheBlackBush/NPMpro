@@ -4,7 +4,7 @@ import { setup as setupLogger } from "../logger.js";
 import { startApi } from "./support/api.js";
 
 // A DNS challenge plugin lives in the image's venv, not in /data: after a restore, a merge or on a timer run it may
-// be missing, and certbot cannot renew with it (BE-1).
+// be missing, and certbot cannot renew with it.
 
 const BASE = "/backups";
 const NOW = "2026-01-01 00:00:00";

@@ -66,6 +66,7 @@ const migrateUp = async () => {
 			logger.info("Sqlite database switched to auto_vacuum and vacuumed once");
 		}
 		// the write-ahead log can still hold old pages (old secrets)
+		// biome-ignore lint/security/noSecrets: a SQLite pragma, not a secret
 		await db().raw("PRAGMA wal_checkpoint(TRUNCATE)");
 		// a database created by this start got the default mode; only the backend reads it (SQLite gives the -wal and
 		// -shm files the mode of the database when it creates them again)

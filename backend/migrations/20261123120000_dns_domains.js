@@ -23,7 +23,7 @@ const up = async (knex) => {
 			table.integer("dns_credential_id").unsigned().notNull();
 			// lower case ASCII (punycode), no trailing dot; 253 so the unique index fits MySQL utf8mb4
 			table.string("name", 253).notNull();
-			// typed in the UI or fetched from the provider (PR 4)
+			// typed in the UI or fetched from the provider
 			table.string("source", 16).notNull().defaultTo("typed");
 			table
 				.foreign("dns_credential_id", "npmpro_dns_domain_credential_fk")
