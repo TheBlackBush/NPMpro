@@ -11,8 +11,8 @@ import { domainToASCII } from "node:url";
 const quoteNginxString = (value) => `"${String(value).replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
 /**
- * Removes one pair of matching outer quotes. Paths with braces used to pass `nginx -t` only when quoted by hand, so
- * stored paths such as `"^/api/\d{3}$"` must keep their meaning now that every path is quoted.
+ * Removes one pair of matching outer quotes: paths quoted by hand (once the only way to write braces) such as
+ * `"^/api/\d{3}$"` must keep their meaning now that every path is quoted.
  *
  * @param   {String} value
  * @returns {String}

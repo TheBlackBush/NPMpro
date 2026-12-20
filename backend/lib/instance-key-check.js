@@ -38,8 +38,8 @@ const sealedPasswordOf = (fs, file) => {
 	}
 };
 
-// a crash never leaves half a file: the content goes to a temporary file (mode 0600), synced, given its owner (own, when
-// root writes it for the backend), renamed into place, then the folder entry is synced
+// a crash never leaves half a file: temporary file (mode 0600), synced, given its owner (own, when root writes it for
+// the backend), renamed into place, then the folder entry synced
 const writeAtomic = (fs, file, content, own) => {
 	const temporary = `${file}.${process.pid}.tmp`;
 	try {
@@ -65,9 +65,9 @@ const writeAtomic = (fs, file, content, own) => {
 };
 
 /**
- * Phase 2 of the instance key: refuses to start with a key that cannot open the saved secrets, creates the key and the
- * check file of a new install, and finishes or discards an interrupted key rotation. The thrown texts never hold a key
- * or a value.
+ * Phase 2 of the instance key: refuses to start with a key that cannot open the saved secrets, creates the key and
+ * check file of a new install, and finishes or discards an interrupted key rotation. Thrown texts never hold a key or
+ * a value.
  *
  * @param   {Object}  options
  * @param   {Object}  options.knex
@@ -118,8 +118,8 @@ const checkInstanceKey = async ({ knex, instanceKey, walker, fs, log, own }) => 
 	if (Object.values(nextFiles).some((file) => fs.existsSync(file))) {
 		const key = currentKey();
 		const candidates = key === null ? [] : instanceKey.candidates();
-		// the key the interrupted rotation moves to: the one that opens the new check file; when the check file was
-		// renamed already, the other candidate that opens the check file
+		// the key the interrupted rotation moves to: the one that opens the new check file (when that was renamed
+		// already, the other candidate that opens the check file)
 		const newKey =
 			candidates.find((candidate) => opensCheck(fs, nextFiles.check, candidate)) ??
 			candidates.find((candidate) => !candidate.equals(key) && opensCheck(fs, checkFile, candidate)) ??

@@ -11,11 +11,7 @@ const readStored = async (id) => (await settingModel.query().where("id", id).fir
 const readStoredMonitoring = () => readStored("monitoring");
 const readStoredGeoip = () => readStored("geoip");
 
-/**
- * Effective monitoring configuration: stored settings with env overrides
- *
- * @returns {Promise<{values: Object, locked: string[]}>}
- */
+/** @returns {Promise<{values: Object, locked: string[]}>}  stored settings with env overrides */
 const getMonitoringConfig = async () => mergeMonitoringConfig(await readStoredMonitoring(), process.env);
 
 /**

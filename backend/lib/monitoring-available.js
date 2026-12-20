@@ -2,8 +2,8 @@ import { global as logger } from "../logger.js";
 import { isCrowdsecConfigured, parseCrowdsecConf, readCrowdsecConf } from "./crowdsec/config.js";
 
 /**
- * Whether the Monitoring page has anything to show: traffic statistics are on (effective value, env included) or
- * the CrowdSec bouncer is configured (the condition of the CrowdSec tab). A source that cannot be read counts as off.
+ * Whether the Monitoring page has anything to show: traffic statistics are on (env included) or the CrowdSec bouncer
+ * is configured. A source that cannot be read counts as off.
  *
  * @param   {Object}    deps
  * @param   {Function}  deps.getConfig    () => Promise<{values: {traffic_enabled: boolean}}> (getMonitoringConfig)
@@ -28,9 +28,8 @@ const createMonitoringAvailable =
 	};
 
 /**
- * Sets `monitoring` on the user of GET /users/:id when it is the requesting user: false for non-admins, else the
- * result of `available()`. It also sets `live_log`: true for every admin (the backend log is always there), false
- * for the others. Other users are returned unchanged.
+ * Sets `monitoring` on the user of GET /users/:id when it is the requesting user: false for non-admins, else
+ * `available()`; and `live_log`: true for every admin (the backend log is always there). Other users stay unchanged.
  *
  * @param   {Object}    user              the loaded user row
  * @param   {number}    tokenUserId       id of the requesting user

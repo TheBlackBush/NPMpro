@@ -1,8 +1,8 @@
 import { createHash, hkdfSync } from "node:crypto";
 
 /**
- * The id of a key: the first 16 hex characters of the SHA-256 over HKDF(key, "npmpro-key-id"). It names a key in
- * backups without revealing it. Kept apart from lib/instance-key.js, which reads the data folder when it loads.
+ * The id of a key: the first 16 hex characters of the SHA-256 over HKDF(key, "npmpro-key-id"); names a key in backups
+ * without revealing it. Apart from lib/instance-key.js, which reads the data folder when it loads.
  *
  * @param   {Buffer} key
  * @returns {String}

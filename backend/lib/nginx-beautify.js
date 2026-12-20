@@ -12,10 +12,8 @@ const BEAUTIFIER_UNSAFE_LOCATION = /^\s*location\s[^\n]*"[^\n]*[{}'$;#][^\n]*"/m
 let loaded;
 
 /**
- * Loads the beautifier module once; null when it is missing (outside the image) or cannot be loaded
- *
  * @param   {String} [file]
- * @returns {Object|null}
+ * @returns {Object|null}  the module, loaded once; null when missing (outside the image) or not loadable
  */
 const loadBeautifier = (file = BEAUTIFIER_MODULE) => {
 	if (loaded !== undefined) return loaded;

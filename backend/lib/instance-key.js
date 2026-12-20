@@ -6,8 +6,7 @@ import { keyIdOf as idOfKey } from "./key-id.js";
 import { setInstanceKeySource } from "./logs/value-scrub.js";
 import { rooted } from "./paths.js";
 
-// A plain error with the same public shape as SecretBoxError (lib/secret-box.js), kept here so the two modules can
-// import each other's data without a cycle.
+// Same public shape as SecretBoxError (lib/secret-box.js), kept here so the two modules import no cycle.
 class InstanceKeyError extends Error {
 	name = "SecretBoxError";
 	public = true;
@@ -39,7 +38,7 @@ const keyIdOf = (key) => idOfKey(key);
  * @param   {Object}  options.env
  * @param   {String}  options.dataDir
  * @param   {Object}  options.fs   the node:fs sync subset
- * @param   {Object}  options.log  the logger
+ * @param   {Object}  options.log
  * @returns {Object}
  */
 const createInstanceKey = ({ env, dataDir, fs, log }) => {
@@ -119,7 +118,7 @@ const createInstanceKey = ({ env, dataDir, fs, log }) => {
 	};
 
 	const resolve = () => {
-		// a missing key is looked up again on the next call (the start retry), so a key file put back is seen
+		// a missing key is looked up again on the next call (the start retry), so a key file put back is seen;
 		// after use() the cached result must name the key in use
 		if (resolved?.key) return { ...resolved, key };
 		const result = env.SECRET_KEY ? fromEnv() : fromFile();

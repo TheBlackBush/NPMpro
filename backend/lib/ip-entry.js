@@ -9,10 +9,8 @@ const V4_MAPPED_HEAD = 0xffffn;
 const V4_SIZE = 2n ** 32n;
 
 /**
- * One IP entry: an IPv4/IPv6 address or a CIDR range (trusted proxy IPs, rate limit exclusions)
- *
  * @param   {unknown}  entry
- * @returns {boolean}
+ * @returns {boolean}  an IPv4/IPv6 address or a CIDR range (trusted proxy IPs, rate limit exclusions)
  */
 const isIpOrCidr = (entry) => {
 	if (typeof entry !== "string" || !IP_ENTRY_CHARS.test(entry)) return false;
