@@ -23,11 +23,11 @@ const brand = (name, icon) => ({ name, kind: "brand", label: icon.title, icon })
 /**
  * The built-in sign-in button icons, in picker order. The names are what the OIDC settings store.
  * Generic icons are Lucide components, brand icons Simple Icons objects ({ title, path, hex }).
- * "brand-windows" is kept for settings saved earlier (Simple Icons has no Windows logo): it shows the Lucide
- * grid icon and is hidden from the picker.
- * Licences: not all of these logos are CC0 (Authelia Apache-2.0, Keycloak custom trademark
- * terms); when adding or bumping an icon, check its `license` field in simple-icons/data/simple-icons.json and
- * update the credits in wiki/Authentication.md.
+ * "brand-windows" is still a valid stored name (Simple Icons has no Windows logo): it shows the Lucide grid icon and
+ * is hidden from the picker.
+ * Licences: not all of these logos are CC0 (Authelia Apache-2.0, Keycloak custom trademark terms); when adding or
+ * bumping an icon, check its `license` field in simple-icons/data/simple-icons.json and update the credits in
+ * wiki/Authentication.md.
  */
 const OIDC_ICONS = [
 	generic("login", LogIn),

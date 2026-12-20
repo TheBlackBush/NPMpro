@@ -36,8 +36,8 @@ const PRINTABLE_ASCII = /^[\x21-\x7e]+$/u;
 const NGINX_SYNTAX = /[$;{}"'\\#]/u;
 
 /**
- * The backend's rule for a non-admin "path" target (lib/host-config-guard.js): an absolute path inside /var/www,
- * no ..
+ * The backend's rule for a non-admin "path" target (lib/host-config-guard.js): an absolute path inside /var/www, no
+ * .. segment, printable ASCII without the characters nginx treats specially
  *
  * @param   {*} value
  * @returns {boolean}

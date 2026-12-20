@@ -85,7 +85,7 @@ it("names the servers a scheme change to path clears", () => {
 	]);
 });
 
-// the switches as the proxy host window's Details tab had them on develop (ProxyHostModal.jsx, OptionSwitch)
+// the rows the Details tab shows, written out by hand to compare with proxyOptionRows
 function developRows({ forwardScheme: scheme, npmproProxyRequestBuffering: requestBuffering }) {
 	const httpOnly = scheme !== "http" && scheme !== "https";
 	const schemeHint = (option) => getOptionHintId(option, scheme);

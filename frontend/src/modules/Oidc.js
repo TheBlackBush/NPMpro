@@ -14,7 +14,7 @@ const OIDC_ERROR_CODES = [
 ];
 
 // Preset colours of the sign-in button (hex values; "dark" is a slate grey, so that the button still stands out on
-// the dark theme's card background).
+// the dark theme's card background)
 const OIDC_COLOR_PRESETS = [
 	{ name: "blue", value: "#066fd1" },
 	{ name: "azure", value: "#4299e1" },
@@ -92,12 +92,13 @@ const readOidcError = (href) => {
 	return { code, url: url.toString() };
 };
 
+// the code taken from the address bar, kept so that a second call in the same page load (React StrictMode) gets it too
+let takenOidcError;
+
 /**
  * Reads ?oidc_error= from the current location and removes it from the address bar
  */
-let takenOidcError;
 const takeOidcError = () => {
-	// Cached so that a second call in the same page load (React StrictMode) gets the same code
 	if (takenOidcError !== undefined) return takenOidcError;
 	const { code, url } = readOidcError(window.location.href);
 	if (code !== null) window.history.replaceState(null, "", url);
@@ -132,6 +133,7 @@ const oidcSettingsPayload = (values) => {
 	return payload;
 };
 
+// the backend's limit and pattern of the allowed email domains (schema oidc-setting-object.json)
 const OIDC_MAX_DOMAINS = 100;
 
 const DOMAIN_PATTERN = /^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/u;
