@@ -3,8 +3,8 @@
 # envs.sh, so a command would not see the variables the backend sees. This gives it the same ones:
 #   1. /data/.env, sourced as root (so it must be a file only root can change, the check of envs.sh);
 #   2. NAME_FILE of every name in NPMPRO_SECRET_ENVS (the list of envs.sh, read from there) becomes NAME.
-# backend_env_load BIN TOOL: BIN is this folder, TOOL the command's name for the message. NPMPRO_TEST_ROOT moves /data for the tests,
-# as it does for the backend. Returns 1 after printing why.
+# backend_env_load BIN TOOL: BIN is this folder, TOOL the command's name for the message. NPMPRO_TEST_ROOT moves /data
+# for the tests, as it does for the backend. Returns 1 after printing why.
 
 backend_env_load() {
     bin="$1"

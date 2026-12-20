@@ -60,7 +60,7 @@ mkdir -vp /data/public/avatar \
 mkdir -vp /data/backups/auto /data/backups/database
 chmod 700 /data/backups /data/backups/auto /data/backups/database
 
-# database copies made before migrations moved from /data/npmpro/backups
+# database copies that older versions kept in /data/npmpro/backups
 if [ -d /data/npmpro/backups ]; then
     find /data/npmpro/backups -maxdepth 1 -type f -name "database-*.sqlite" -exec mv -vn {} /data/backups/database/ \;
     rmdir /data/npmpro/backups 2>/dev/null || true
@@ -119,7 +119,7 @@ done
 #tmp move to mountpoint if block
 find /data/tls/certbot/renewal -type f -name '*.conf' -exec sed -i "s|/etc/letsencrypt|/data/tls/certbot|g" {} \;
 find /data/tls/certbot/renewal -type f -name '*.conf' -exec sed -i "s|/data/tls/certbot/credentials|/tmp/certbot-credentials|g" {} \;
-# the folders the nginx workers serve live outside the root-only /data/tls and /data/npmpro (moved there before)
+# the folders the nginx workers serve live outside the root-only /data/tls and /data/npmpro
 find /data/tls/certbot/renewal -type f -name '*.conf' -exec sed -i "s|/data/tls/certbot/acme-challenge|/data/public/acme-challenge|g" {} \;
 # nginx-proxy-manager's webroot
 find /data/tls/certbot/renewal -type f -name '*.conf' -exec sed -i "s|/data/letsencrypt-acme-challenge|/data/public/acme-challenge|g" {} \;
@@ -135,7 +135,7 @@ for kind in html anubis; do
         cp -an /data/"$kind"/. /data/public/"$kind"/
     fi
 done
-# the old plaintext credential files, once no renewal config points to them (the line above moved them all)
+# the old plaintext credential files, removed once no renewal config points to them (the sed above moved them all)
 if [ -d /data/tls/certbot/credentials ] && ! grep -rqs /data/tls/certbot/credentials /data/tls/certbot/renewal; then
     rm -rvf /data/tls/certbot/credentials
 fi
@@ -206,7 +206,7 @@ cp -a /etc/ban.html.original /data/crowdsec/ban.html.example
 
 cp -a /etc/captcha.html.original /data/crowdsec/captcha.html.example
 
-# crowdsec.conf is written by the backend from Settings, CrowdSec; the copy of the example went with the old setup
+# crowdsec.conf is written by the backend from Settings, CrowdSec; an old copy of the example is removed
 rm -f /data/crowdsec/crowdsec.conf.example
 
 
@@ -309,9 +309,9 @@ nginx-core-files.sh --if-missing /data/npmpro/nginx
 # a mask kept from another CPU set must not name a CPU this container may not use (nginx would log an alert)
 nginx-core-files.sh --trim-affinity /data/npmpro/nginx
 
-# The CrowdSec includes of nginx.conf and of the admin UI, written by the backend from Settings, CrowdSec. Missing only
-# at the first start of this version: a bouncer the old crowdsec.conf turned on stays on until the backend has
-# imported that file, and the admin UI stays checked as before.
+# The CrowdSec includes of nginx.conf and of the admin UI, written by the backend from Settings, CrowdSec. Written here
+# only when missing (first start, upgrade): a bouncer the old crowdsec.conf turned on stays on until the backend has
+# imported that file, and the admin UI stays checked.
 mkdir -p /data/npmpro/nginx
 if [ ! -e /data/npmpro/nginx/crowdsec.conf ]; then
     if [ -f /data/crowdsec/crowdsec.conf ] && [ ! -L /data/crowdsec/crowdsec.conf ] && tr -d '\r' < /data/crowdsec/crowdsec.conf | grep -iq "^ENABLED *= *true *$"; then
@@ -325,7 +325,7 @@ if [ ! -e /data/npmpro/nginx/crowdsec-admin.conf ]; then
 fi
 
 # The visit time include of nginx.conf ($npmpro_visit_time), written by the backend from Settings, Landing pages.
-# Missing only at the first start of this version: utc, as before.
+# Written here only when missing (first start, upgrade): utc.
 if [ ! -e /data/npmpro/nginx/landing-pages.conf ]; then
     cat > /data/npmpro/nginx/landing-pages.conf <<'EOF'
 # the visit time of the built-in landing pages (Settings, Landing pages): utc, local or local-utc
@@ -336,7 +336,7 @@ EOF
 fi
 
 # The HTTP to HTTPS redirect include of nginx.conf ($npmpro_https_redirect_all), written by the backend from Settings,
-# Network. Missing only at the first start of this version (or empty after a full disk): off, as before.
+# Network. Written here only when missing or empty (first start, upgrade, a full disk): off.
 if [ ! -s /data/npmpro/nginx/https-redirect.conf ]; then
     cat > /data/npmpro/nginx/https-redirect.conf <<'EOF'
 # redirect all HTTP to HTTPS (Settings, Network): off
@@ -376,7 +376,8 @@ EOF
 fi
 
 # http access log, error log, stream access log and the TLS handshake log include: included by nginx.conf and the
-# default servers, the backend rewrites them when the traffic statistics, Write log files or CrowdSec changes. log-includes.sh turns the files on for CrowdSec too, since it reads them.
+# default servers, the backend rewrites them when the traffic statistics, Write log files or CrowdSec changes.
+# log-includes.sh turns the files on for CrowdSec too, since it reads them.
 mkdir -p /data/npmpro/nginx
 if [ -f /data/npmpro/crowdsec.conf ]; then
     log-includes.sh /data/npmpro/nginx /data/npmpro/crowdsec.conf

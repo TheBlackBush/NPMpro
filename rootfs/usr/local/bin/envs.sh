@@ -267,7 +267,7 @@ export NGINX_LOAD_NJS_MODULE="${NGINX_LOAD_NJS_MODULE:-false}"
 export NGINX_LOAD_LDAP_MODULE="${NGINX_LOAD_LDAP_MODULE:-false}"
 export NGINX_LOAD_NTLM_MODULE="${NGINX_LOAD_NTLM_MODULE:-false}"
 export NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE="${NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE:-false}"
-# the first start after an upgrade checks the old folder /data/anubis (moved to /data/public/anubis by data-setup.sh)
+# an old /data/anubis is checked first, until data-setup.sh has moved it to /data/public/anubis
 anubis_dir=/data/public/anubis
 [ -d /data/anubis ] && anubis_dir=/data/anubis
 if [ -s "$anubis_dir"/happy.webp ] && [ -s "$anubis_dir"/reject.webp ] && [ -s "$anubis_dir"/pensive.webp ]; then
@@ -1177,7 +1177,8 @@ fi
 
 TV="39"
 # NPMPRO_USER_RUNTIME_ENV: which runtime vars the env sets decides whether a template reads the env or the stored
-# setting; the startup vars (TZ, PUID, ...) are left out, setting or unsetting them does not regenerate the hosts
+# setting, so it is part of the hash; the startup vars (TZ, PUID, ...) are left out: setting or unsetting them does
+# not regenerate the hosts
 ENV_SHA512SUM="$( (grep "env\.[A-Z0-9_]\+" -roh /app/templates | sed "s|env.||g" | sort | uniq | xargs printenv; echo "$NPMPRO_USER_RUNTIME_ENV"; echo "$TV") | tr -d "\n" | sha512sum | cut -d" " -f1)"
 export ENV_SHA512SUM
 if [ ! -s /data/npmpro/env.sha512sum ] || [ "$(cat /data/npmpro/env.sha512sum)" != "$ENV_SHA512SUM" ]; then

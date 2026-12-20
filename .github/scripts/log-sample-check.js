@@ -97,7 +97,7 @@ async function login() {
 const inContainer = (...command) => execFileSync("docker", ["exec", container, ...command], { encoding: "utf8" });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// the number of lines a log file has now, 0 before it exists
+// the number of lines a log file has, 0 before it exists
 const lineCount = (file) => Number(inContainer("sh", "-c", `wc -l < ${file} 2>/dev/null || echo 0`).trim());
 const linesAfter = (file, count) =>
 	inContainer("sh", "-c", `tail -n +${count + 1} ${file} 2>/dev/null || true`)
