@@ -7,8 +7,8 @@ const workerGid = () => {
 };
 
 /**
- * Writes a file only its owner may read (private keys, htpasswd): 0600 at creation, and again when the file existed
- * (the mode option of writeFile only applies to a new file). With workerReadable, the nginx workers may read it too.
+ * Writes a file only its owner may read (private keys, htpasswd): 0600 at creation and again when it existed (the mode
+ * option of writeFile only applies to a new file). With workerReadable, the nginx workers may read it too.
  *
  * @param   {String}         file
  * @param   {String|Buffer}  content

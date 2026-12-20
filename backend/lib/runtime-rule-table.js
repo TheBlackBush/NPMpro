@@ -278,10 +278,9 @@ const upstreamRule = (name, key) => ({
 });
 
 /**
- * The runtime settings. validate(value, values) returns an error message or null (values: the other merged values
- * of the group, used by key_size). parseEnv(raw) returns the setting value or undefined when the env value cannot
- * be used. toEnv(value) returns the env form, undefined meaning unset. default is a value or
- * (env, values, opts) => value.
+ * The runtime settings. validate(value, values) returns an error message or null (values: the other merged values of
+ * the group, used by key_size). parseEnv(raw) returns the value or undefined when the env value cannot be used.
+ * toEnv(value) returns the env form, undefined meaning unset. default is a value or (env, values, opts) => value.
  */
 const RUNTIME_RULES = [
 	{

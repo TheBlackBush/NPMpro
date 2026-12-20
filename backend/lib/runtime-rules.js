@@ -7,16 +7,13 @@ import { isSet, KEY_SIZES, RUNTIME_RULES, serverOf, WHITESPACE } from "./runtime
 const RUNTIME_GROUPS = ["certificates", "network", "nginx", "forward-auth", "logs", "advanced", "ddns"];
 
 /**
- * Why a key is locked by another setting's env var: key-size (key_type follows ACME_KEY_SIZE, the size is an ECDSA
- * curve or an RSA size), ocsp-stapling-off (Must-Staple is off because ACME_OCSP_STAPLING turns stapling off),
- * must-staple (OCSP stapling is required by ACME_MUST_STAPLE), goaccess (GoAccess, turned on by GOA, reads the log
- * files), goaccess-setting (the same with GoAccess turned on by the GoAccess report setting: not an env lock, left out
- * of the Environment page), crowdsec (CrowdSec, turned on by CROWDSEC_ENABLED, reads the log files),
- * crowdsec-setting (the same with CrowdSec turned on in Settings, CrowdSec: not an env lock), force-mlkem
- * (post-quantum only, turned on by NGINX_FORCE_X25519MLKEM768, turns TLS 1.2 and the NIST P curves off),
- * force-mlkem-setting (the same with post-quantum only turned on by the setting), proxy-protocol (the TLS handshake
- * log is off while LISTEN_PROXY_PROTOCOL_HTTPS is on: nginx logs a failed handshake before it reads the client address
- * from the PROXY header, so every line would name the load balancer)
+ * Why a key is locked by another setting's env var: key-size (key_type follows ACME_KEY_SIZE), ocsp-stapling-off
+ * (Must-Staple is off because ACME_OCSP_STAPLING turns stapling off), must-staple (ACME_MUST_STAPLE requires stapling),
+ * goaccess (GOA turns GoAccess on, which reads the log files), crowdsec (CROWDSEC_ENABLED, the same), force-mlkem
+ * (NGINX_FORCE_X25519MLKEM768: post-quantum only turns TLS 1.2 and the NIST P curves off), proxy-protocol (the TLS
+ * handshake log is off while LISTEN_PROXY_PROTOCOL_HTTPS is on: nginx logs a failed handshake before it reads the
+ * client address from the PROXY header, so every line would name the load balancer). The `-setting` reasons are the
+ * same locks caused by a setting, not an env var: left out of the Environment page.
  */
 const LOCK_REASONS = [
 	"key-size",
@@ -50,8 +47,7 @@ const isRuntimeGroup = (group) => RUNTIME_GROUPS.includes(group);
 
 /**
  * The given env var names the user set (non-empty after trimming). envs.sh exports a default for most runtime env vars,
- * so it records the runtime names set before its defaults in NPMPRO_USER_ENV; without that list every non-empty value
- * counts as set.
+ * so it records the names set before its defaults in NPMPRO_USER_ENV; without that list every non-empty value counts.
  *
  * @param   {Object}    env
  * @param   {string[]}  names
@@ -75,22 +71,19 @@ const defaultOf = (rule, env, values, opts) =>
 	typeof rule.default === "function" ? rule.default(env, values, opts) : rule.default;
 
 /**
- * Stored runtime settings of one group with the env vars the user set layered on top (env wins per field)
+ * Stored runtime settings of one group with the env vars the user set on top (env wins per field)
  *
  * @param   {string}  group
  * @param   {Object}  stored            settings meta of the group row
  * @param   {Object}  env               process.env or a test object
  * @param   {Object}  [opts]
  * @param   {Function} [opts.fileExists] (path) => boolean, for the Anubis images default
- * @param   {Function} [opts.crowdsecEnabled] () => boolean, whether CrowdSec is enabled (default: env, then
- *          crowdsec.conf)
+ * @param   {Function} [opts.crowdsecEnabled] () => boolean (default: env, then crowdsec.conf)
  * @returns {{values: Object, locked: string[], locked_by: Object, locked_reason: Object, invalid: {key: string, source: "env"|"stored"|"server"}[]}}
- *          locked_by names the env var that locks each locked key (the key's own one, or the one that forces it:
- *          ACME_KEY_SIZE for key_type, ACME_OCSP_STAPLING / ACME_MUST_STAPLE for each other, GOA for write_log_files);
- *          locked_reason holds the keys locked by another setting's env var (an indirect lock) with why
- *          (LOCK_REASONS), a key locked by its own env var is not in it;
- *          invalid lists the values that could not be used (the caller logs them once); "server": a stored profile
- *          whose profile_server (the ACME server it was checked against) is not the current ACME_SERVER
+ *          locked_by names the env var that locks each locked key (its own, or the one that forces it, such as
+ *          ACME_KEY_SIZE for key_type or GOA for write_log_files); locked_reason holds the keys locked by another
+ *          setting's env var with why (LOCK_REASONS), not those locked by their own; invalid lists the values that
+ *          could not be used (the caller logs them once); "server": a stored profile checked against another ACME_SERVER
  */
 const mergeRuntimeConfig = (group, stored, env, opts = {}) => {
 	const userSet = userSetEnvNames(env);
@@ -186,7 +179,7 @@ const mergeRuntimeConfig = (group, stored, env, opts = {}) => {
 
 /**
  * process.env with the runtime settings of the given groups in env form, for every runtime env var the user did not
- * set (a ddns value its rule rejects counts as not set). Groups missing from configs keep the env as it is.
+ * set (a ddns value its rule rejects counts as not set). Groups missing from configs keep the env.
  *
  * @param   {Object}  env      process.env or a test object
  * @param   {Object}  configs  { [group]: { values } }
@@ -213,11 +206,9 @@ const buildEffectiveEnv = (env, configs) => {
 };
 
 /**
- * The value a restart setting runs with: the env var as envs.sh exported it at the start, else the default
- *
  * @param   {Object}  rule
  * @param   {Object}  env
- * @returns {*}
+ * @returns {*}  what a restart setting runs with: the env var as envs.sh exported it at the start, else the default
  */
 const runningValueOf = (rule, env) => {
 	const raw = env[rule.env];

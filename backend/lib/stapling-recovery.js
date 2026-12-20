@@ -21,9 +21,8 @@ const STAPLING_LINE = "ssl_stapling_file";
  *
  * recover() looks, in the runtime settings queue, for enabled hosts (and the default certificate include) whose
  * stapling kind is on, whose .der file now exists and whose config has no ssl_stapling_file line; it renders them again
- * and writes them in one transaction with one nginx -t and one reload (a failure is logged and the previous configs are
- * put back). A config whose new render still has no stapling is not written and is looked at again only on the next
- * call, so this cannot loop.
+ * in one transaction with one nginx -t and one reload (a failure is logged, the previous configs are put back). A
+ * config whose new render still has no stapling is not written and is looked at again only on the next call: no loop.
  *
  * @param   {Object}    deps
  * @param   {Array}     deps.hostTypes         [[model, hostType, graph]]
