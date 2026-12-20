@@ -62,7 +62,7 @@ const CROWDSEC_FIELDS = [
 	text("captcha_site_key", "SITE_KEY", "text"),
 	managed("captcha_template_path", "CAPTCHA_TEMPLATE_PATH", "/data/public/pages/global/captcha.html"),
 	int("captcha_expiration", "CAPTCHA_EXPIRATION", [60, 2592000], 3600),
-	// empty on new installs (user decision 2026-11-12): AppSec is off until the admin sets it up
+	// empty on new installs: AppSec is off until the admin sets it up
 	text("appsec_url", "APPSEC_URL", "url", ""),
 	choice("appsec_failure_action", "APPSEC_FAILURE_ACTION", ["deny", "passthrough"], "deny"),
 	optInt("appsec_connect_timeout", "APPSEC_CONNECT_TIMEOUT"),
@@ -201,10 +201,9 @@ const ENV_PARSERS = {
 };
 
 /**
- * The admin UI choice of a stored meta: admin_ui when it is valid, else the switch of rows written before the select
- * (admin_ui_excluded true: bans, false: checked; a restored or merged older backup still has it), else checked (a
- * stored row without either is an install from before the default changed; a new install has no row, and the store
- * reads it as Bans only)
+ * The admin UI choice of a stored meta: admin_ui when valid, else the older switch (admin_ui_excluded true: bans,
+ * false: checked; an older backup still has it), else checked (a stored row with neither is an install from before the
+ * default changed; a new install has no row and reads Bans only)
  *
  * @param   {Object} [stored]
  * @returns {"checked"|"bans"|"out"}

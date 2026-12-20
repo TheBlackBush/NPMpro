@@ -1,6 +1,6 @@
 import { appsecKeyMissing } from "./settings.js";
 
-// The CrowdSec block of the startup log (spec section 4), in the style of the launch.sh banner. Pure: the caller runs
+// The CrowdSec block of the startup log, in the style of the launch.sh banner. Pure: the caller runs
 // the connection test and the file checks. It reads whether an API key is set but never prints the key or the
 // captcha secret.
 
