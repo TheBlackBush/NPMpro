@@ -3,7 +3,7 @@ import { after, before, it } from "node:test";
 import { adminToken } from "./support/admin-token.js";
 import { startApi } from "./support/api.js";
 
-// an API token without Allow delete cannot delete through the POST routes that delete (item 58, SEC-1)
+// an API token without Allow delete cannot delete through the POST routes that delete
 
 const REFUSED = "This API token cannot delete: turn on Allow delete";
 

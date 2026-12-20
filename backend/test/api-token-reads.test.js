@@ -3,8 +3,8 @@ import { after, before, it } from "node:test";
 import { adminToken } from "./support/admin-token.js";
 import { startApi } from "./support/api.js";
 
-// What an API token reads from the settings answers (item 44, spec "Token read filter"): personal values and account
-// ids are null and named in token_hidden; a session reads them as before and gets no token_hidden key
+// What an API token reads from the settings answers: personal values and account ids are
+// null and named in token_hidden; a session reads them in full and gets no token_hidden key
 
 const ACME = "https://acme-v02.api.letsencrypt.org/directory";
 

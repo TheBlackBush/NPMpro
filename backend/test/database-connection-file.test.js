@@ -275,7 +275,7 @@ it("complete env vars give the same knex config as before (the port as a number)
 		old.connection.port = Number(old.connection.port);
 		const config = knexConfigOf(choose(env).connection);
 		if (config.client === "mysql2") {
-			// added since: dates in the session's zone (database-mysql-zone.test.js)
+			// dates in the session's zone (database-mysql-zone.test.js)
 			assert.equal(config.connection.timezone, "local");
 			assert.equal(typeof config.pool.afterCreate, "function");
 			delete config.connection.timezone;

@@ -4,8 +4,8 @@ import { after, before, it } from "node:test";
 import { adminToken } from "./support/admin-token.js";
 import { startApi } from "./support/api.js";
 
-// API tokens and the writes that could send a stored secret or traffic somewhere new (item 44, spec "Session-only
-// writes"): a token is refused when the body changes a marked value, and a refused write changes nothing
+// API tokens and the writes that could send a stored secret or traffic somewhere new: a token is refused when the body
+// changes a marked value, and a refused write changes nothing
 
 const BASE = "/backups";
 const KEY = "fake-crowdsec-key-0123456789";
