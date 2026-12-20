@@ -148,7 +148,7 @@ const isHostId = (id) => Number.isSafeInteger(id) && id > 0;
 
 /**
  * Host filter from the URL: `?host_type=proxy&host_id=12` gives { hostType: "proxy", hostId: 12 } (both must be
- * valid), `?host=_other` gives { host: "_other" }. The old form `?host=proxy:12` is still read, any other `host`
+ * valid), `?host=_other` gives { host: "_other" }. `?host=proxy:12` is read as that host too, any other `host`
  * value is a single stored host key: { host: value }. Anything else gives {}.
  */
 const hostFilterFromSearch = (searchParams) => {
@@ -185,7 +185,7 @@ const hostFilterToSearch = (filter, base = new URLSearchParams()) => {
 
 /**
  * Value of the host filter select for a filter: "" for all hosts, "_other", "proxy:12" for a host, "key:<name>"
- * for a single stored host key from an old URL.
+ * for a single stored host key (a `host` value of the URL).
  */
 const hostSelectValue = (filter) => {
 	if (HOST_TYPES.includes(filter?.hostType) && isHostId(filter?.hostId)) return `${filter.hostType}:${filter.hostId}`;
@@ -250,7 +250,7 @@ const hostGroups = ({ proxy, redirection, dead } = {}) => {
 };
 
 /**
- * Name, number of other names and badge type for a Top hosts row. The badge is null for "other".
+ * Name, number of other names and badge type for a Top hosts row. The badge is null for "other" and an unknown type.
  */
 const hostEntryLabel = (entry) => {
 	const type = entry?.hostType;
@@ -298,7 +298,7 @@ const timeLeftParts = (seconds) => {
 };
 
 /**
- * Seconds left now for a decision that had `secondsLeft` at `fetchedAt` (ISO time), never below 0.
+ * Seconds left at this moment for a decision that had `secondsLeft` at `fetchedAt` (ISO time), never below 0.
  * Without a usable fetchedAt the reported value is returned unchanged.
  */
 const secondsLeftNow = (secondsLeft, fetchedAt, now = Date.now()) => {
@@ -391,8 +391,9 @@ const pickEditable = (values, keys) => {
 };
 
 /**
- * Only the editable keys of the traffic statistics settings, without locked ones and without the visitor limit while unique visitors are off.
- * deleteStats is only sent as true, together with trafficEnabled false (the backend refuses it otherwise).
+ * Only the editable keys of the traffic statistics settings, without locked ones and without the visitor limit while
+ * unique visitors are off. deleteStats is only sent as true, together with trafficEnabled false (the backend refuses
+ * it otherwise).
  */
 const monitoringSettingsPayload = (values) => {
 	const payload = pickEditable(values, MONITORING_KEYS);

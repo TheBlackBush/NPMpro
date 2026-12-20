@@ -14,7 +14,7 @@ const known = (value) => value !== null && value !== undefined;
 /**
  * The state of the four cards from the summary of the API.
  *
- * - "hidden": the user may not see the monitoring row at all (`canView` false)
+ * - "hidden": the user may not see the monitoring row at all (`canView` false), or there is no summary yet
  * - "off": the feature behind the card is off (traffic statistics, or the CrowdSec bouncer not configured)
  * - "empty": the feature is on and has no number yet (no GeoIP database, CrowdSec not reachable, no country seen)
  * - "data": the card shows its numbers

@@ -301,9 +301,9 @@ it("reads and writes the host filter in the URL", () => {
 	assert.deepEqual(from("host_type=proxy&host_id=12"), { hostType: "proxy", hostId: 12 });
 	assert.deepEqual(from("host_type=dead&host_id=3&range=7d"), { hostType: "dead", hostId: 3 });
 	assert.deepEqual(from("host=_other"), { host: "_other" });
-	// old single form, read only
+	// the single value form is read, never written
 	assert.deepEqual(from("host=proxy:12"), { hostType: "proxy", hostId: 12 });
-	// old plain key
+	// any other value is a plain host key
 	assert.deepEqual(from("host=a.example.com"), { host: "a.example.com" });
 	assert.deepEqual(from("host=*.example.com"), { host: "*.example.com" });
 	for (const bad of [

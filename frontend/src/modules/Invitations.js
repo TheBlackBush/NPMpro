@@ -23,7 +23,8 @@ export const invitationsOffered = (email, notifications, health) =>
 
 /**
  * invitationsOffered() for the hook: false for a caller that may not read the settings (no request is made), unknown
- * (undefined) until both settings are read, so a loading or failed read neither offers invitations nor says they are not
+ * (undefined) until both settings are read, so a loading or failed read neither offers invitations nor says they
+ * are not
  *
  * @param   {boolean}  enabled                       the caller is an administrator
  * @param   {{ isSuccess: boolean, data?: Object }}  email          the query of GET /settings/email
@@ -79,8 +80,8 @@ export const listedUsers = (users, offered) =>
 	offered ? (users ?? []) : (users ?? []).map((user) => (user.invited ? { ...user, invited: false } : user));
 
 /**
- * The sign-in column's text of a user: "Invited" for an invited user (listedUsers() says while offered), else the
- * sign-in methods
+ * The sign-in column's text of a user: "Invited" for an invited user without a sign-in method (listedUsers() clears
+ * the flag while invitations are not offered), else the sign-in methods
  *
  * @param   {Object}  user  a users list item
  * @returns {string[]}  translation ids, none for a user without a sign-in method
@@ -105,7 +106,8 @@ export const userCreatePayload = (payload, shown) => {
 /**
  * What the answer of an invitation says (create with invite, or resend)
  *
- * @param   {{ invitation?: { sent?: boolean, error?: string, errorI18n?: string, errorValues?: Object } }|undefined}  result
+ * @param   {{ invitation?: { sent?: boolean, error?: string, errorI18n?: string,
+ *          errorValues?: Object } }|undefined}  result
  * @returns {{ sent: true }|{ sent: false, error: string, i18n: string|undefined, values: Object|undefined }|null}
  *   null when the answer carries no invitation
  */
@@ -122,7 +124,7 @@ export const invitationOutcome = (result) => {
 };
 
 /**
- * The wording of the reset page by the purpose of its link ("invite", else a reset): the title, the button and the done text
+ * The wording of the reset page by the purpose of its link ("invite", else a reset): title, button and done text
  *
  * @param   {string|null|undefined}  purpose
  * @returns {{ title: string, button: string, done: string }}  translation ids
