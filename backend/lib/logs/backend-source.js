@@ -1,7 +1,6 @@
 /**
- * The backend log in the shape of the nginx tailer pool, so the hub drives it like any other source: `subscribe`
- * hands the ring's `lines` events to the listener, `ring` is the backend ring, `state` is always `live` (the source
- * never waits or rotates) and `currentOffset` is the last sequence kept (`{ seq }`), where history is read up to.
+ * The backend log in the shape of the nginx tailer pool, so the hub drives it like any other source. `state` is always
+ * `live` (it never waits or rotates); `currentOffset` is the last sequence kept (`{ seq }`), where history is read up to.
  *
  * @param   {{ring: Function, subscribe: Function}}  backend  the backend ring (lib/logs/backend-ring.js)
  * @returns {{subscribe: Function, ring: Function, state: Function, currentOffset: Function}}
