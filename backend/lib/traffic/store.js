@@ -436,6 +436,7 @@ const lazy =
 	};
 
 export const flush = lazy("flush");
+// biome-ignore lint/security/noSecrets: a function name, not a secret
 export const rollUpAndPrune = lazy("rollUpAndPrune");
 export const deleteIps = lazy("deleteIps");
 export const deleteVisitors = lazy("deleteVisitors");

@@ -93,7 +93,7 @@ const createTrafficReader = ({
 			skipped += result.dropped ?? 0;
 			// The lines are mapped with a host list loaded after they were read: a host row is saved before nginx
 			// serves the host, so the first requests to a new host get its own key instead of _other (stored for
-			// good). Like this the list is reloaded at most once per read (every 5 s) while lines come in.
+			// good). The list is reloaded at most once per read (every 5 s).
 			if (result.lines.length > 0) await hostList.loadedSince(lastRead);
 			for (let i = 0; i < result.lines.length; i++) {
 				if (i > 0 && i % YIELD_EVERY === 0) await yieldToLoop();

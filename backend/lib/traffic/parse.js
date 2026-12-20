@@ -3,8 +3,8 @@ import { isIP } from "node:net";
 const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
 
 // Anchored on the start of the "alog" format up to $bytes_sent; the user agent and the server port are read separately.
-// $server_port follows $upstream_cache_status since it was added (then the fields added after it); older lines end
-// with $upstream_cache_status (never a number).
+// $server_port follows $upstream_cache_status (then the fields after it); older lines end with
+// $upstream_cache_status (never a number).
 // The quoted request may contain escaped quotes.
 const TIME = String.raw`(?<day>\d{2})\/(?<month>[A-Za-z]{3})\/(?<year>\d{4}):(?<hour>\d{2}):(?<minute>\d{2}):(?<second>\d{2}) (?<sign>[+-])(?<offsetHours>\d{2})(?<offsetMinutes>\d{2})`;
 const QUOTED = String.raw`"(?:[^"\\]|\\.)*"`;
@@ -28,9 +28,9 @@ const STATUS = /^\d{3}$/u;
 const DIGITS = /^\d+$/u;
 const DEFAULT_PORTS = new Set(["80", "443"]);
 // The fields after the quoted content type: $ssl_protocol $ssl_cipher $ssl_curve $upstream_cache_status, then
-// $server_port (empty over a unix socket listener; missing in lines written before it was added, which end with
-// $upstream_cache_status, never a number) and, since they were added, "$server_name" $npmpro_host_id $request_id
-// $connection "$upstream_status" "$upstream_response_time". Quoted fields never hold a raw quote (nginx writes \x22).
+// $server_port (empty over a unix socket listener; missing in older lines, which end with $upstream_cache_status,
+// never a number) and, in newer lines, "$server_name" $npmpro_host_id $request_id $connection "$upstream_status"
+// "$upstream_response_time". Quoted fields never hold a raw quote (nginx writes \x22).
 // The four fields may be empty: nginx writes a found but empty value as nothing ($ssl_curve over TLS when no group
 // was negotiated); their fixed count and the end anchor keep the match unique.
 const SERVER_PORT = /"[^"]*" \S* \S* \S* \S*(?: (?<port>\d{0,5})(?: "[^"]*" \S+ \S+ \d+ "[^"]*" "[^"]*")?)?$/u;

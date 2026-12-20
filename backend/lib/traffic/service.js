@@ -87,8 +87,8 @@ const createTrafficService = ({
 	// the newest requests for the API, in memory only; IPs only while show_ips is on
 	const recent = createRecent();
 
-	// The state the parts share. Each value lives on one of these two objects and nowhere else, so the reader, the
-	// aggregator and the methods below always see the same one.
+	// The state the parts share: each value lives on one of these two objects only, so the reader, the aggregator and
+	// the methods below always see the same one.
 	const settings = {
 		enabled: false,
 		showIps: false,
