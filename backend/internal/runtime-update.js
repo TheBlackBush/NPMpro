@@ -60,7 +60,9 @@ const withCpuCount = (view) => ({ ...view, cpu_count: availableParallelism(), cp
  * @param   {Object}    [deps.env]
  * @param   {Object}    [deps.opts]              passed to mergeRuntimeConfig
  * @param   {Object}    [deps.log]
- * @returns {(group: string, body: Object) => Promise<{meta: Object, values: Object, locked: string[]}>}
+ * @returns {(group: string, body: Object) => Promise<{meta: Object, values: Object, locked: string[]}>}  the answer
+ *          also has locked_by and locked_reason, and prevValues after a change; `.exclusive(fn)` runs fn in the same
+ *          queue
  */
 const createRuntimeUpdater = ({
 	readStored,

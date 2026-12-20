@@ -32,7 +32,7 @@ const oidcIdentity = createOidcIdentity({
 	tryBeginWrite: maintenance.tryBeginWrite,
 });
 
-// the identity an OIDC sign-in links once its second factor is verified (R7): challenge jti => {issuer, subject, exp},
+// the identity an OIDC sign-in links once its second factor is verified: challenge jti => {issuer, subject, exp},
 // kept here so the subject never reaches the browser; a restart drops it, and the challenge tokens with it
 const pendingLinks = new Map();
 const CHALLENGE_SECONDS = 180;
@@ -43,7 +43,7 @@ const prunePendingLinks = () => {
 };
 
 /**
- * Audits (skipped during a database move, R3) and logs a refused OIDC sign-in, without the subject
+ * Audits (skipped during a database move) and logs a refused OIDC sign-in, without the subject
  *
  * @param   {Object}  user    the user the refusal is filed under
  * @param   {string}  issuer
@@ -78,7 +78,7 @@ const refuseMismatch = async (user, identity) => {
 };
 
 /**
- * Writes the link (R7: once the session is granted); a unique violation means another user took the identity first
+ * Writes the link (once the session is granted); a unique violation means another user took the identity first
  *
  * @param   {Object}  user
  * @param   {{issuer: string, subject: string}}  identity
@@ -115,10 +115,13 @@ const linkAfterChallenge = async (user, identity) => {
 
 export default {
 	/**
+	 * Checks the password; a user with a second factor gets a challenge token (3 minutes) unless data.code is the code
+	 *
 	 * @param   {Object} data
 	 * @param   {String} data.identity
 	 * @param   {String} data.secret
-	 * @returns {Promise}
+	 * @param   {String} [data.code]  the TOTP or backup code
+	 * @returns {Promise<{token: string, expires: string, requiresTotp?: boolean}>}  requiresTotp only with a challenge
 	 */
 	getTokenFromEmail: async (data) => {
 		const Token = TokenModel();
@@ -196,7 +199,7 @@ export default {
 	 * @param   {String} data.identity  lower-cased, trimmed email
 	 * @param   {Object} data.claims    provider claims
 	 * @param   {Object} data.config    effective OIDC settings (getOidcConfig().values)
-	 * @returns {Promise}
+	 * @returns {Promise<{token: string, expires: string, requiresTotp?: boolean}>}  requiresTotp only with a challenge
 	 */
 	getTokenFromOAuthClaim: async ({ identity: rawIdentity, claims, config }) => {
 		const Token = TokenModel();
@@ -207,7 +210,7 @@ export default {
 		let user = await userModel.query().where("email", email).orderBy("is_disabled").orderBy("id").first();
 		const holderId = await oidcIdentity.holderOf(identity);
 
-		// a subject linked to another user may not create a second account (R2): filed under the holder
+		// a subject linked to another user may not create a second account: filed under the holder
 		if (!user && holderId !== null) {
 			const reason = `Sign-in refused, the identity is linked to user ${holderId} and may not create another account`;
 			const holder = await userModel.query().findById(holderId);
@@ -226,7 +229,7 @@ export default {
 
 		if (user.is_disabled) throw new OidcLoginError("user_disabled", `User ${user.id} is disabled`);
 
-		// a mismatch is refused before any challenge; the link itself is written once the session is granted (R7)
+		// a mismatch is refused before any challenge; the link itself is written once the session is granted
 		const action = linkAction(user, identity, holderId);
 		if (action === "mismatch") await refuseMismatch(user, identity);
 
@@ -278,7 +281,8 @@ export default {
 
 	/**
 	 * @param {Access} access
-	 * @returns {Object}
+	 * @param {boolean} [afterRevoke]  issued one second later, so a revocation of the same second does not end it
+	 * @returns {Object}  { token, expires }
 	 */
 	getFreshToken: (access, afterRevoke) => {
 		const Token = TokenModel();
@@ -305,10 +309,11 @@ export default {
 	},
 
 	/**
-	 * Verifies the TOTP code and returns the full token
+	 * Verifies the TOTP or backup code of a challenge token and returns the full token; a challenge is used once
+	 *
 	 * @param {string} challengeToken
 	 * @param {string} code
-	 * @returns {Promise}
+	 * @returns {Promise<{token: string, expires: string}>}
 	 */
 	verifyTotp: async (challengeToken, code) => {
 		const Token = TokenModel();

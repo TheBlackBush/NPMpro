@@ -29,7 +29,7 @@ const HOST_TYPES = [
  * moved aside (*.conf.stale) because nginx rejected them
  *
  * @param   {Set<String>}  written  the config files the regeneration wrote
- * @returns {Promise}
+ * @returns {Promise<void>}
  */
 const removeLeftoverConfigs = async (written) => {
 	for (const dir of HOST_CONFIG_DIRS) {
@@ -50,7 +50,7 @@ const removeLeftoverConfigs = async (written) => {
  * variant from there would wait for itself
  *
  * @param   {Array<{model: Object, hostType: String, host: Object}>}  hosts
- * @returns {Promise}
+ * @returns {Promise<void>}
  */
 const regenerateAllHostsNow = async (hosts) => {
 	// launch.sh and the startup apply fetched the OCSP responses, the reload afterwards fetches the rest once
@@ -68,7 +68,7 @@ const regenerateAllHostsNow = async (hosts) => {
  * when that fails, the hosts are checked one by one like a single save, so the broken ones end up as .err.
  *
  * @param   {Array<{model: Object, hostType: String, host: Object}>}  hosts
- * @returns {Promise}
+ * @returns {Promise<void>}
  */
 const regenerateAllHosts = (hosts) => runtimeExclusive(() => regenerateAllHostsNow(hosts));
 
@@ -110,7 +110,7 @@ const loadCertificatePeers = async (certificateId, self) => {
 /**
  * Writes the htpasswd file of every access list and removes the files of lists that no longer exist
  *
- * @returns {Promise}
+ * @returns {Promise<void>}
  */
 const rebuildAccessListFiles = async () => {
 	const lists = await accessListModel.query().withGraphFetched("items");
@@ -122,7 +122,7 @@ const rebuildAccessListFiles = async () => {
 };
 
 /**
- * @returns {Promise}
+ * @returns {Promise<boolean>}  true once the default site config is written
  */
 const regenerateDefaultSite = async () =>
 	internalNginx.generateConfig("default", await settingModel.query().where({ id: "default-site" }).first());

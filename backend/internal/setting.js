@@ -44,8 +44,8 @@ const internalSetting = {
 	/**
 	 * @param  {Access}  access
 	 * @param  {Object}  data
-	 * @param  {String}  data.id
-	 * @return {Promise}
+	 * @param  {String}  data.id  the fields to change come with it
+	 * @return {Promise<Object>}  the row as the API shows it (sealed values replaced by `<key>_set`)
 	 */
 	update: async (access, data) => {
 		access.canAdmin();
@@ -90,7 +90,7 @@ const internalSetting = {
 	 * @param  {Access}   access
 	 * @param  {Object}   data
 	 * @param  {String}   data.id
-	 * @return {Promise}
+	 * @return {Promise<Object>}  the row as the API shows it (sealed values replaced by `<key>_set`)
 	 */
 	get: async (access, data) => {
 		access.canAdmin();
@@ -101,7 +101,7 @@ const internalSetting = {
 
 	/**
 	 * @param   {Access}  access
-	 * @returns {Promise}
+	 * @returns {Promise<Object[]>}  the visible rows, sealed values replaced by `<key>_set`
 	 */
 	getAll: async (access) => {
 		access.canAdmin();

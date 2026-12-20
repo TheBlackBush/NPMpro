@@ -28,8 +28,12 @@ const isAdmin = (access) => {
 
 const internalReport = {
 	/**
+	 * The counts of the dashboard: hosts, access lists and certificates per type, hosts with a config error, expiring and
+	 * expired certificates and failed backup schedules (administrators only). A count is 0 for a type the user may not
+	 * view.
+	 *
 	 * @param  {Access}   access
-	 * @return {Promise}
+	 * @return {Promise<Object>}
 	 */
 	getHostsReport: async (access) => {
 		const userId = access.token.getUserId(1);

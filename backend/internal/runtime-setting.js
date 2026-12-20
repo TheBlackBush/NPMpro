@@ -26,8 +26,9 @@ const noApply = async () => {};
 let applyHook = noApply;
 
 /**
- * Sets the function that applies a runtime settings change: apply(group, nextValues, prevValues) runs before the
- * save, a throw saves nothing and the error is returned to the client
+ * Sets the function that applies a runtime settings change: apply(group, nextValues, prevValues, options) runs before
+ * the save, a throw saves nothing and the error is returned to the client; options is { revert: true } when it undoes a
+ * failed save and { skipCheck: true } from reapplyRuntimeGroup
  *
  * @param {Function} [apply]  without one, changes are only saved
  */
@@ -144,7 +145,8 @@ const internalRuntimeSetting = {
 	/**
 	 * @param   {Access}  access
 	 * @param   {string}  group
-	 * @returns {Promise<Object>}  { ...values, locked, applies }
+	 * @returns {Promise<Object>}  { ...values, locked, locked_by, locked_reason, restart_pending, applies, shadowed },
+	 *          and the extras of the group (nginx: cpu_count, cpus_allowed; network: http_disabled; advanced: time_zones)
 	 */
 	getRuntime: async (access, group) => {
 		access.canAdmin();
@@ -156,7 +158,8 @@ const internalRuntimeSetting = {
 	 * @param   {Access}  access
 	 * @param   {string}  group
 	 * @param   {Object}  body  validated against the PUT schema of the group
-	 * @returns {Promise<Object>}  the same as getRuntime()
+	 * @returns {Promise<Object>}  the same as getRuntime(), plus `retried` for forward-auth (the hosts retried) and
+	 *          `warnings` for nginx (resolvers that did not answer)
 	 */
 	updateRuntime: async (access, group, body) => {
 		access.canAdmin();
