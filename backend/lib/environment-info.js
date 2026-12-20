@@ -31,10 +31,9 @@ const settingItem = (group, name, fallback, section) => ({ ...item(group, name, 
 
 /**
  * The startup (container) variables shown on the read-only Environment page. Variables that are also runtime settings
- * are not listed here (they appear in their settings section). A variable shows `set` only when the registry says so
- * (lib/value-registry.js): its value is then never returned. The names must be listed in
- * NPMPRO_STARTUP_ENVS in rootfs/usr/local/bin/envs.sh (checked by a test), so that values filled in by its defaults do
- * not look user-set.
+ * appear in their settings section instead. A variable shows `set` only when the registry says so
+ * (lib/value-registry.js): its value is then never returned. The names must be listed in NPMPRO_STARTUP_ENVS in
+ * rootfs/usr/local/bin/envs.sh (checked by a test), so that values filled in by its defaults do not look user-set.
  */
 const ENVIRONMENT_ITEMS = [
 	item("network", "NPM_PORT", "81"),
@@ -117,9 +116,9 @@ const LOCK_GROUP_ORDER = [
 ];
 
 /**
- * The variables that lock the ACME account keys of Settings, Certificates (the card). They are not items of this page
- * (the card shows them); envs.sh still lists them in NPMPRO_STARTUP_ENVS and NPMPRO_SECRET_ENVS for NPMPRO_USER_ENV and
- * the _FILE variants. The email is no secret (the card shows it), the EAB pair is.
+ * The variables that lock the ACME account keys of Settings, Certificates. They are not items of this page (the card
+ * shows them); envs.sh still lists them in NPMPRO_STARTUP_ENVS and NPMPRO_SECRET_ENVS for NPMPRO_USER_ENV and the _FILE
+ * variants. The email is no secret, the EAB pair is.
  */
 const ACME_ENV_KEYS = {
 	server: "ACME_SERVER",
@@ -131,7 +130,7 @@ const ACME_ENV_KEYS = {
 const ENV_OF_RUNTIME = new Map(RUNTIME_RULES.map((rule) => [`${rule.group}/${rule.key}`, rule.env]));
 
 /**
- * The runtime settings an env var locks, for the Environment page: one entry per locked key
+ * The runtime settings an env var locks: one entry per locked key
  *
  * @param   {{group: string, key: string, env?: string, reason?: string|null}[]}  runtimeLocked  env: the variable that
  *          locks it (locked_by), else the key's own env var; reason: why another setting's variable locks it
@@ -159,7 +158,8 @@ const lockedRuntimeOf = (runtimeLocked, shadowed = []) =>
 		.map(({ entry }) => entry);
 
 /**
- * The OIDC, mail, notification, ACME account, monitoring, GeoIP and CrowdSec settings an env var locks, in the form of the runtime ones (each by its own variable)
+ * The OIDC, mail, notification, ACME account, monitoring, GeoIP and CrowdSec settings an env var locks, in the form of
+ * the runtime ones (each by its own variable)
  *
  * @param   {Object}  locked
  * @param   {string[]}  [locked.oidc]
@@ -206,8 +206,8 @@ const SETTING_ENV_KEYS = {
 };
 
 /**
- * The variable that locks each locked key of the OIDC, monitoring, GeoIP or CrowdSec setting (locked_by in the response): key to
- * variable NAME, never a value. A key without a name in the map has no entry.
+ * The variable that locks each locked key of a setting group (locked_by in the response): key to variable NAME, never
+ * a value. A key without a name in the map has no entry.
  *
  * @param   {"oidc"|"email"|"notifications"|"monitoring"|"geoip"|"crowdsec"}  group
  * @param   {string[]}  [locked]  the locked keys

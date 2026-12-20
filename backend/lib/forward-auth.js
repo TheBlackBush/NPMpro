@@ -5,10 +5,8 @@ const AUTH_REQUEST_PROVIDERS = ["anubis", "tinyauth", "oauth2proxy", "voidauth",
 const UPSTREAM_KEYS = Object.fromEntries(AUTH_REQUEST_PROVIDERS.map((provider) => [`${provider}_upstream`, provider]));
 
 /**
- * The provider of an npmpro_auth_request value ("authentik-send-basic-auth" is Authentik)
- *
- * @param   {string}  value
- * @returns {string}
+ * @param   {string}  value  an npmpro_auth_request value
+ * @returns {string}  its provider ("authentik-send-basic-auth" is Authentik)
  */
 const providerOf = (value) => (value === "authentik-send-basic-auth" ? "authentik" : value);
 
@@ -27,11 +25,9 @@ const locationAuthRequest = (host, location) =>
 const enabledLocations = (host) => (host.locations ?? []).filter((location) => location.npmpro_enabled !== false);
 
 /**
- * Whether the host or one of its enabled locations uses the provider
- *
  * @param   {Object}  host  a proxy host row with its locations
  * @param   {string}  provider
- * @returns {boolean}
+ * @returns {boolean}  the host or one of its enabled locations uses the provider
  */
 const usesProvider = (host, provider) =>
 	providerOf(host.npmpro_auth_request) === provider ||
@@ -115,7 +111,7 @@ const PROVIDER_NAMES = {
 
 /**
  * The providers the host or an enabled location uses that have no upstream: none of their own (a cu_ custom upstream
- * counts as one) and an empty default in the effective environment (runtime settings over the environment)
+ * counts as one) and an empty default in the effective environment
  *
  * @param   {Object}  host  a proxy host row or payload with its locations
  * @param   {Object}  env   effectiveEnv()

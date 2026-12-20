@@ -1,15 +1,13 @@
 import { createKeyedLock } from "./keyed-lock.js";
 
 // The lock of an owner's DNS domains. One owner never keeps a name on two credentials; the table has no owner column
-// to hold that as an index (the owner is the credential's), so every change of an owner's domains (a domain or
-// credential save, a backup restore or merge) checks before it writes and runs under that owner's lock. A leaf: the
-// backup service takes it without loading the models.
+// to hold that as an index, so every change of an owner's domains (a save, a backup restore or merge) checks before it
+// writes and runs under that owner's lock. A leaf: the backup service takes it without loading the models.
 const ownerLock = createKeyedLock();
 
 /**
- * Runs fn under the locks of every owner the instance knows (a backup restore or merge, which may write the domains of
- * any owner). The locks are taken one after another in one order, so two of these never wait for each other in a
- * circle, and a save holds only its own owner's lock.
+ * Runs fn under the locks of every owner (a backup restore or merge may write the domains of any owner). They are
+ * taken one after another in one order, so two of these never wait for each other in a circle.
  *
  * @param   {Object}    knex
  * @param   {Function}  fn

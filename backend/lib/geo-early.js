@@ -14,8 +14,8 @@ const gateIds = (accessList) => new Set((accessList?.geo_gates ?? []).map((gate)
 /**
  * The country gates a proxy host answers at server level on plain http, before its Force HTTPS redirect
  * (_common.conf): the gates of location / that every enabled custom location has too, so the refusal is never
- * stricter than the location that would serve the request. Locations of the ACME challenge path only and disabled
- * locations do not count; custom nginx config with location blocks of its own leaves nothing early.
+ * stricter than the location that would serve the request. ACME challenge only and disabled locations do not count;
+ * custom nginx config with location blocks of its own leaves nothing early.
  *
  * @param   {Object}  host  as renderConfig prepared it: access_list built, each location's access_list set, the
  *                          locations not rendered yet
