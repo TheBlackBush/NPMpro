@@ -87,9 +87,9 @@ function useFieldOrder() {
 /**
  * Re-checks a field whose message depends on another field (a repeat field, the credential of a DNS provider): call
  * the returned function from the other field's change handler (register's onChange option, or after field.onChange
- * in a controller). It triggers name only when name's message may already show: name was left, has a message, or a
- * save was tried. So leaving the other field (Tab to name) shows nothing on name yet. React Hook Form's deps option
- * is not used, as it also fires when the other field is left (blur), before name was visited.
+ * in a controller). It triggers name only when name's message may already show (name was left, has a message, or a
+ * save was tried). React Hook Form's deps option is not used: it also fires when the other field is left (blur),
+ * before name was visited.
  *
  * @param   {string}   name  the dependent field
  * @returns {Function} () => void
@@ -242,10 +242,10 @@ function focusFirstError(errors, order, setFocus, { tabs = null, targets = null 
  * For a form's blocked Save: a click is a refused save after a check of the whole form (handleSubmit, which saves
  * nothing here). The check's errors show, merged with the errors on screen it does not make (set with setError: refused
  * typed text, a refused upload, a server error), which stay. Only the fields left so far show a message, so the
- * messages on screen may not hold the first one in the page (a DNS Provider not touched yet on an earlier tab); the
- * check finds it. Inside a HookForm the refusal counts (a collapsed part with one of the errors opens,
- * useOpenOnRefusedSave) and the first error in tab and field order is focused after that render; outside one it is
- * focused at once. A form that only holds errors set by hand stays refused.
+ * first error may not be on screen yet (a DNS Provider not touched on an earlier tab); the check finds it. Inside a
+ * HookForm the refusal counts (a collapsed part with one of the errors opens, useOpenOnRefusedSave) and the first
+ * error in tab and field order is focused after that render; outside one it is focused at once. A form that only
+ * holds errors set by hand stays refused.
  *
  * @returns {Function} (shown) => void, shown: the form's errors on screen (useFormState)
  */
@@ -298,7 +298,7 @@ function useRefusal() {
  * inside the save handler once the save succeeded (the API answered), not before it and not when it failed. It
  * arms the reset; once handleSubmit has settled (isSubmitting drops), the current values become the starting values
  * (nothing to save, no messages, no refused save); list rows keep their keys. React Hook Form marks the form
- * submitted when handleSubmit ends, so the reset waits for that (the documented reset after a submit).
+ * submitted when handleSubmit ends, so the reset waits for that.
  *
  * @param   {Object}   methods  useAppForm's result
  * @returns {Function} () => void
