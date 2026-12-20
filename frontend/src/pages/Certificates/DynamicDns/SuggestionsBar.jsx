@@ -14,8 +14,8 @@ import { CERTIFICATES, MANAGE } from "src/modules/Permissions";
 // the key of the tab's Add record button (data-focus-target), where focus goes once the banner is gone
 export const ADD_RECORD_FOCUS = "ddns-add-record";
 
-// the window opens once the popover has closed and returned focus, as the row action menus do: the record window for one
-// suggestion, the Keep all updated window for a list of them
+// the window opens once the popover has closed and returned focus, as the row action menus do: the record window for
+// one suggestion, the Keep all updated window for a list of them
 const openLater = (chosen) =>
 	setTimeout(() => {
 		if (Array.isArray(chosen)) showDdnsKeepAllModal(chosen);

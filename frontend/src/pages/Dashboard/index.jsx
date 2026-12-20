@@ -87,7 +87,7 @@ const Dashboard = () => {
 		<div>
 			<PageHeader title={<T id="dashboard" />} />
 			<div className="@container flex flex-col gap-4">
-				{/* always for administrators: a feature that is off shows a placeholder card with the way to turn it on */}
+				{/* always for administrators: a feature that is off shows a placeholder card that links to its setting */}
 				<HasPermission section={ADMIN} permission={VIEW} hideError>
 					<MonitoringRow />
 				</HasPermission>

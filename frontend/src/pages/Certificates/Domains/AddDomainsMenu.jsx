@@ -45,8 +45,8 @@ export function AddDomainsMenu({ size }) {
 			</PopoverTrigger>
 			<PopoverContent align="end" className="w-72 p-0">
 				<Command>
-					{/* always there, so the arrow keys and Enter reach the list (focus lands on the input and the screen
-					    reader gets the active option); below SEARCH_FROM it is only visually hidden */}
+					{/* always there, so the arrow keys and Enter reach the list (focus lands on the input, the screen reader
+					    gets the active option); below SEARCH_FROM it is only visually hidden */}
 					<div className={credentials.length >= SEARCH_FROM ? undefined : "sr-only"}>
 						<CommandInput
 							aria-label={intl.formatMessage({ id: "dns-domains.add.search" })}

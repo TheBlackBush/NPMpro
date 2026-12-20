@@ -187,7 +187,7 @@ function CrowdsecData({ data }) {
 					/>
 				</NoticeAlert>
 			)}
-			{/* the grids follow the width of this container, not the viewport, so the sidebar layout gets fewer columns */}
+			{/* the grids follow this container's width, not the viewport, so the sidebar layout gets fewer columns */}
 			<div className="@container flex flex-col gap-4">
 				<div className="grid gap-4 @2xl:grid-cols-3">
 					<StatCard

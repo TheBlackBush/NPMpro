@@ -192,7 +192,7 @@ function AuthenticationForm({ data, email, notifications }) {
 	const onSubmit = async (values) => {
 		setErrorMsg(null);
 		try {
-			// the reset switch belongs to the mail settings: it saves through them first (the likelier refusal), so a refusal leaves nothing half saved
+			// the reset switch belongs to the mail settings: they save first (the likelier refusal), so a refusal saves nothing
 			const { allowPasswordReset, ...oidcValues } = values;
 			const resetBody = passwordResetPayload(allowPasswordReset, email);
 			if (resetBody) await saveEmail(resetBody);

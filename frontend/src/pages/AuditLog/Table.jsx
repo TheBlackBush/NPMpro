@@ -14,7 +14,7 @@ const actorName = (row) =>
 		deleted: intl.formatMessage({ id: "user.deleted" }),
 	});
 
-// what a row shows first: the object (its type and name or domains), the user and the date, so each button has its own name
+// what a row shows first: the object (type and name or domains), the user and the date; each button gets its own name
 function eventName(row) {
 	const type = intl.formatMessage({ id: row.objectType, defaultMessage: row.objectType });
 	const value = row.meta?.domainNames?.join(", ") || row.meta?.name || row.meta?.id || row.meta?.server || "";

@@ -142,7 +142,7 @@ function DnsCredentialActions({ credential, onDelete, onEdit }) {
 					label: <T id="dns-credentials.test" />,
 					icon: Activity,
 					onSelect: test,
-					// a provider without a read call, or a credential that cannot be decrypted, has nothing to test with
+					// a provider without a read call or an undecryptable credential has nothing to test with
 					disabled: !supported || Boolean(credential.decryptError),
 					note: supported
 						? credential.decryptError
