@@ -3,7 +3,7 @@ import { waitWithin } from "../database/pause.js";
 const MINUTE = 60_000;
 
 /**
- * The backup schedule timer (spec "Scheduler"): a tick every minute, the first 5 minutes after start (catch-up of
+ * The backup schedule timer: a tick every minute, the first 5 minutes after start (catch-up of
  * overdue schedules, once each). Due schedules run one after another; one held back by the busy lock is retried on each
  * tick and given up after maxWaitMs. A tick that is still running makes the next one skip.
  *

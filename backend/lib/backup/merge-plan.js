@@ -479,7 +479,7 @@ const planHash = (plan) => {
 };
 
 /**
- * Plans a merge of a backup's items into the instance; see the spec for the rules.
+ * Plans a merge of a backup's items into the instance.
  *
  * @param   {Object}    options
  * @param   {Object}    options.data        { [typeId]: { [table]: rows } }

@@ -109,14 +109,13 @@ const plainTar = (source) => {
  * entry is checked before anything is written for it: a plain relative path, a file or folder that the allow callback
  * or the fixed layout takes, no second entry for a path (files open with wx), at most limits.entries entries and
  * limits.unpacked declared bytes. The gzip data may unpack to at most 1000 times its size and may not hold a second
- * gzip layer. Files with content are written one at a time; up to 32 empty files are created while the next entries
- * are read. After the end-of-archive blocks the source is still read to its end, so the gzip trailer is checked and a
- * source error that comes last (an encrypted file fails its authentication only at its end) still rejects. The first
- * bad entry, a source error, a source that closes without ending ("the data ended early"), or a zlib or tar error
- * destroys the source, starts no further entry and cuts the file being written short. The promise settles once,
- * after every file it opened has closed, so the caller may then remove dir. A bad entry rejects with
- * BackupError("invalid-archive"); a source error that is a BackupError (for example from decryption) is passed on
- * unchanged; any other error is wrapped as invalid-archive.
+ * gzip layer. Files with content are written one at a time; empty files are created while the next entries are read.
+ * After the end-of-archive blocks the source is still read to its end, so the gzip trailer is checked and a late
+ * source error (an encrypted file fails its authentication only at its end) still rejects. The first bad entry,
+ * source error, early end of the source ("the data ended early") or zlib or tar error destroys the source, starts no
+ * further entry and cuts the file being written short. The promise settles once, after every file it opened has
+ * closed, so the caller may then remove dir. A bad entry rejects with BackupError("invalid-archive"); a BackupError
+ * from the source (for example from decryption) is passed on; any other error is wrapped as invalid-archive.
  */
 const extractTo = async ({ source, dir, allow, limits = LIMITS }) => {
 	let count = 0;

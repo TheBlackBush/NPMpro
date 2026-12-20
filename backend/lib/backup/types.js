@@ -317,13 +317,12 @@ const webhookSecrets = {
 		}),
 };
 
-// A restored webhook sends only when it came with its URL and its secret: one without (a backup without secrets, or
+// A restored webhook sends only when it came with its URL and its secret. One without (a backup without secrets, or
 // values this instance could not open) comes back off with the reason "restore", asks for its URL again and gets a new
-// secret on that save. No webhook.disabled event and no mail goes out for it: a restore is the administrator's own
-// action and notifications are paused while it runs. A restored webhook is not failing: its failing period starts over.
-// Runs after seal (a usable row then holds a sealed URL, a sealed secret and a hint made from a valid URL). Anything
-// less is unusable, whatever it was (empty, null, an unopenable value or an invalid URL): the whole row's secrets are
-// cleared so the NOT NULL columns hold "" and no half state stays.
+// secret on that save. It emits no webhook.disabled event and no mail (a restore is the administrator's own action and
+// notifications are paused while it runs), and its failing period starts over. Runs after seal: a usable row then
+// holds a sealed URL, a sealed secret and a hint made from a valid URL; anything less (empty, null, an unopenable value
+// or an invalid URL) has all its secrets cleared, so the NOT NULL columns hold "" and no half state stays.
 const restoredWebhook = (row) => {
 	const usable = hasText(row.url) && hasText(row.secret) && hasText(row.url_hint);
 	// an empty or unopenable previous secret is dropped with its date (a usable row then signs with its secret only)
@@ -361,7 +360,7 @@ const scheduleSecrets = {
 		),
 };
 
-// EAB values serve one registration only: never in a backup, also not in one with secrets (rule 3)
+// EAB values serve one registration only: never in a backup, also not in one with secrets
 const withoutEab = (rowsByTable) =>
 	mapRows(rowsByTable, "npmpro_acme_account", (row) => ({ ...row, eab_kid: null, eab_hmac_key: null }));
 

@@ -320,8 +320,8 @@ const createInserter = (trx) => {
 	};
 };
 
-// A backup made before item 15 has no ACME settings: the instance keeps its own (user decision). `kept` names what
-// the backup did not hold: the table npmpro_acme_account, or the setting row "acme".
+// A backup from before ACME settings existed has none: the instance keeps its own. `kept` names what the backup did
+// not hold: the table npmpro_acme_account, or the setting row "acme".
 const keptOfBackup = (typeId, rowsByTable) => ({
 	table: typeId === "certificates" && !("npmpro_acme_account" in rowsByTable) ? "npmpro_acme_account" : null,
 	settingId:

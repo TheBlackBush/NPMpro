@@ -88,7 +88,7 @@ const malformed = (res, secrets) =>
 const bearer = (token) => ({ Authorization: `Bearer ${token}`, Accept: "application/json" });
 
 /**
- * The Test answer for a refused call, by the provider's HTTP status (Task 8a.1 mapping); a status not in the map,
+ * The Test answer for a refused call, by the provider's HTTP status; a status not in the map,
  * or a provider that cannot tell the two apart, is "refused"
  *
  * @param   {Object<number, "wrong-key"|"missing-right">} map

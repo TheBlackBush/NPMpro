@@ -40,7 +40,7 @@ const failure = (err) => {
 	return Object.assign(new Error(`CrowdSec request failed: ${code ?? err?.name ?? "error"}`), { code });
 };
 
-// an HTTP answer that is not 2xx: the status for the connection test, the message as before
+// an HTTP answer that is not 2xx: carries the status for the connection test
 const statusError = (status) => Object.assign(new Error(`CrowdSec answered with status ${status}`), { status });
 // the TLS client files or an http URL with TLS auth (a setup problem, shown as a TLS error by the connection test)
 const tlsSetupError = (message) => Object.assign(new Error(message), { code: "ERR_CROWDSEC_TLS_SETUP" });
@@ -256,11 +256,10 @@ const countBy = (list, pick, label) => {
 };
 
 /**
- * Summarises the decisions: by_scenario / by_origin / by_type and countries as { scenario|origin|type|country, count }
- * arrays sorted by count,
- * newest (up to 100, highest id first; country null unless scope is Ip). added_24h counts decisions whose id is in
- * firstSeen (id -> ms) with a time within 24 hours; ids absent from the map are not counted (the caller seeds the map
- * on its first poll so old decisions are not "new").
+ * Summarises the decisions: by_scenario, by_origin, by_type and countries as { scenario|origin|type|country, count }
+ * arrays sorted by count, and newest (up to 100, highest id first; country null unless scope is Ip). added_24h counts
+ * decisions whose id is in firstSeen (id -> ms) with a time within 24 hours; ids absent from the map are not counted
+ * (the caller seeds the map on its first poll so old decisions are not "new").
  * @param {object[] | null} list
  * @param {number} now ms
  * @param {(ip: string) => string | null} geoLookup

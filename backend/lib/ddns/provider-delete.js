@@ -1,6 +1,6 @@
 import { scrubSecrets } from "./errors.js";
 
-// Deletes the A and AAAA a row last wrote, at its provider (item 16 D28): only a record whose value equals the one
+// Deletes the A and AAAA a row last wrote, at its provider: only a record whose value equals the one
 // NPMpro wrote, "already gone" is done; one family at a time, stopping at the first failure. Each family found gone
 // is cleared on the row at once (clear), so a later try deletes only what is left.
 

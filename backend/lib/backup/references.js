@@ -123,9 +123,8 @@ const hostRecordChange = (row, why) => ({
 /**
  * The host records (DDNS rows with a host_type) of a restore that has no host to follow: a record whose host is not
  * among the given host rows, whose host type is unknown, or that is an orphan (a failed delete at the provider, never
- * exported) is dropped with a note, never kept as a record of a host that is missing. A manual record has nothing to
- * resolve. The restore itself never creates a record at a provider, and never leaves a row that claims a host it
- * does not have.
+ * exported) is dropped with a note. A manual record has nothing to resolve. The restore itself never creates a record
+ * at a provider, and never leaves a row that claims a host it does not have.
  *
  * @param   {Array<Object>}                   records
  * @param   {Object<string, Array<Object>>}   hostRows  the host rows after the restore, by table (a table whose type is

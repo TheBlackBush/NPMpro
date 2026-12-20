@@ -154,7 +154,7 @@ const createDdnsEngine = ({
 		}
 	};
 
-	/** A public address the records may be written from: confirmed, with no error of the last detection */
+	/** The detector state of each address family (4, 6) the records need; a failed detection is stored without an address */
 	const detectFamilies = async (records) => {
 		const wanted = new Set();
 		for (const record of records)
@@ -404,9 +404,9 @@ const createDdnsEngine = ({
 		return patch;
 	};
 
-	// a manual record's creator (item 46): while meta.origin_pending, each record type's first outcome is kept in
-	// meta.origin_types (created, or found: a record was already there); once every type of the record has one, origin is
-	// set (created when every type was created, else adopted) with origin_on, and the two keys go. A zoneless provider
+	// a manual record's creator: while meta.origin_pending, each record type's first outcome is kept in
+	// meta.origin_types (created, or found: a record was already there); once every type has one, origin is set
+	// (created when every type was created, else adopted) with origin_on, and the two keys go. A zoneless provider
 	// never reads, so it never knows: its first finished run clears the marker and origin stays null.
 	const typesSeen = (record, done) => {
 		const seen = { ...(record.meta?.origin_types ?? {}) };

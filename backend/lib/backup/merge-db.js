@@ -211,7 +211,7 @@ const mergeTypes = async ({
 			const row = {
 				...rowOf(item),
 				npmpro_token_valid_after: now,
-				// a merged user links again at its next OIDC sign-in, so its link never collides with an instance user (R4)
+				// a merged user links again at its next OIDC sign-in, so its link never collides with an instance user
 				npmpro_oidc_issuer: null,
 				npmpro_oidc_subject: null,
 				npmpro_oidc_linked_on: null,
@@ -526,9 +526,9 @@ const mergeTypes = async ({
 			count(item.type);
 		};
 
-		// a webhook is added under a new id (the plan skips one whose name is taken). It comes back like a restored
-		// one: sealed again with this instance's box, and off when the backup held no URL or secret. It emits no
-		// webhook.disabled event (see restoredWebhook in types.js)
+		// a webhook is added under a new id (the plan skips one whose name is taken) and comes back like a restored one:
+		// sealed again with this instance's box, off when the backup held no URL or secret, with no webhook.disabled event
+		// (restoredWebhook in types.js)
 		const writeWebhook = async (item) => {
 			if (item.action === "skip") return;
 			const { table } = ITEM_TYPES.webhooks;

@@ -10,7 +10,7 @@ import { rooted } from "../paths.js";
 // Dynamic DNS detector confirmed, come back to this server? It writes a one-time token into the ACME webroot (the
 // location nginx serves for every host), asks for it on port 80 with the name as Host, and on a redirect to https or
 // no answer once more on port 443 with the name as SNI and no certificate check (the token is the proof). Seen from
-// inside, so it can say "reachable" but never "unreachable" (D28); a router that answers with its own page is told
+// inside, so it can say "reachable" but never "unreachable"; a router that answers with its own page is told
 // apart. The connection goes only to the confirmed address, never to a typed or resolved one.
 
 const CHALLENGE_DIR = "/data/public/acme-challenge/.well-known/acme-challenge";

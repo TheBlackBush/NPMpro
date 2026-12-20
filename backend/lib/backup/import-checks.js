@@ -178,9 +178,9 @@ const fits = (rule, value) => {
 const RAW_CONFIG = new Set([...Object.values(CONFIG_FIELDS).flat(), "advanced_config", ...PAGE_HTML_FIELDS]);
 
 /**
- * Throws a FieldError for the first column of row the schema's property rules refuse: a JSON type the schema does
- * not allow (null only where it allows null, or in a raw config field), then patterns, enums, lengths and ranges.
- * Read-only properties are left alone; a missing value passes.
+ * Throws a FieldError for the first column of row the schema's property rules refuse: JSON type (null only where the
+ * schema allows it, or in a raw config field), then pattern, enum, length and range. Read-only properties are left
+ * alone; a missing value passes.
  */
 const checkSchema = (schema, row, { properties = schema.properties, prefix = "" } = {}) => {
 	for (const [name, raw] of Object.entries(properties)) {
@@ -465,9 +465,9 @@ const checkWrittenRows = async ({ knex, plan, data, values, adminOnly }) => {
 
 /**
  * Refuses a merge (Settings merge or page import, by anyone) whose plan adds or replaces a row with a value the API
- * would refuse everyone: JSON type, pattern, enum, length or range outside the schema, raw config that is no text, two
- * locations with the same path, a stream port range wider than 1000 ports or an enabled stream on a port NPMpro listens
- * on, a certificate domain or access list entry outside its rule.
+ * would refuse everyone: a schema violation, raw config that is no text, two locations with the same path, a stream
+ * port range wider than 1000 ports or an enabled stream on a port NPMpro listens on, a certificate domain or access
+ * list entry outside its rule.
  *
  * @param   {Object}    options
  * @param   {Object}    options.plan

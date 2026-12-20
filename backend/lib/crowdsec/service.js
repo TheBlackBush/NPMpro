@@ -47,9 +47,9 @@ const defaultTimers = {
  * @param   {Object}    [deps.timers]
  * @param   {Object}    [deps.keyState]   the refused-key state: a 401 or 403 sets its LAPI part, a good answer clears it
  *                                        (and rechecks a set AppSec part); every poll writes its flag file again
- * @param   {Function}  [deps.onState]    ({ state: "bad" | "ok" | "off", error?, secrets? }) after a poll: bad once CrowdSec has
- *                                        been unreachable for 5 minutes in a row, ok when reachable, off when not configured
- *                                        (false: not written now, told again at the next poll)
+ * @param   {Function}  [deps.onState]    ({ state: "bad" | "ok" | "off", error?, secrets? }) after a poll: bad once
+ *                                        CrowdSec has been unreachable for 5 minutes in a row, ok when reachable, off
+ *                                        when not configured; returning false means not written, told again next poll
  * @returns {Object}
  */
 const createCrowdsecService = ({

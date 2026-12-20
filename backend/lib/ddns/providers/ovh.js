@@ -97,7 +97,10 @@ const MAX_RECORDS = 20;
 const CHALLENGE_BATCH = 20;
 const zonePath = (zone) => `/domain/zone/${encodeURIComponent(zone)}`;
 
-/** The API refuses new apex names, so this is reached only for a stored apex record. The apex is refused until OVH documents how it is spelled (the spec only says subDomain is a nullable string) */
+/**
+ * Reached only for a stored apex record (the API refuses new apex names). The apex stays refused until OVH documents
+ * how it is spelled: its API spec only says subDomain is a nullable string.
+ */
 const refuseApex = (zone, name) => {
 	if (name.toLowerCase() === zone.toLowerCase()) {
 		throw new DdnsProviderError({

@@ -73,7 +73,7 @@ const checkedBlocked = async (url, secrets) => {
 };
 
 /**
- * D12: plain http is only for a host that is a private LAN address, or a name whose every address is one. The same
+ * Plain http is only for a host that is a private LAN address, or a name whose every address is one. The same
  * rule is enforced again by the connection's own lookup (privateOnly), so the address checked is the address used.
  */
 const assertPrivateLanHost = async (url, secrets) => {
