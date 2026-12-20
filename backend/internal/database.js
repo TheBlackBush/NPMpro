@@ -21,8 +21,8 @@ import { columnKinds } from "../lib/database/values.js";
 import errs from "../lib/error.js";
 import { pad } from "../lib/plain-helpers.js";
 
-// The Database settings section and the move between databases (spec 2026-10-29-database-move-design). Everything
-// outside is injected (createDatabaseService); internal/database-service.js wires the instance.
+// The Database settings section and the move between databases. Everything outside is injected
+// (createDatabaseService); internal/database-service.js wires the instance.
 //
 // A move: refused while the connection comes from env, a move runs or a backup or restore holds the lock; the target is
 // checked again (it must be empty) before anything changes. Then maintenance on, the running writes finish, the

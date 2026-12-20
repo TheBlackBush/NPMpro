@@ -68,11 +68,11 @@ const getNiceName = (domainNames) => {
 };
 
 // One action at a time per certificate: a domains edit, a re-issue, a manual renew, a DNS credential change and a
-// delete each hold their certificate's lock from their first read of the row to their last write, so each one reads the
-// row the one before it left. Lock order: the certificate lock is always taken outside a CA lock (withAccountLock,
-// taken inside by runCertonly, withRenewalLock and the revoke after a re-issue). Nothing takes a certificate lock while
-// it holds a CA lock: the renewal timer (withRenewalLocks), Replace account, the account saves and the restore hold CA
-// locks only, so there is no cycle. In-process and not re-entrant, like the CA locks.
+// delete hold the certificate's lock from their first read of the row to their last write. Lock order: the certificate
+// lock is always taken outside a CA lock (withAccountLock, taken inside by runCertonly, withRenewalLock and the revoke
+// after a re-issue). Nothing takes a certificate lock while it holds a CA lock (the renewal timer, Replace account, the
+// account saves and the restore hold CA locks only), so there is no cycle. In-process and not re-entrant, like the CA
+// locks.
 const certificateLocks = new Map();
 
 /**
@@ -129,9 +129,9 @@ const moveOrphans = async () => {
 
 /**
  * The timer's renewal: one `certbot renew` for every due certificate, run while the lock of every CA is held
- * (withRenewalLocks), so a Replace account never runs while certbot may write a renewal conf back. The confs are made
- * to name usable accounts first (prepareRenewals); a failure is logged. The renewal confs of lineages without a certificate
- * row are moved away first (`before`), so they are neither prepared nor renewed.
+ * (withRenewalLocks), so a Replace account never runs while certbot may write a renewal conf back. The confs first
+ * name usable accounts (prepareRenewals; a failure is logged). The renewal confs of lineages without a certificate row
+ * are moved away first (`before`): they are neither prepared nor renewed.
  *
  * @param   {Object[]}  certificates  the Let's Encrypt rows
  * @returns {Promise<{error: ?string, errors: Map<number, string>}>}  the certbot error text of the run, null when certbot
