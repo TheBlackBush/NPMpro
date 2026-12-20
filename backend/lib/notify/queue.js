@@ -59,7 +59,8 @@ const createQueue = ({ knex, clock = { now: () => Date.now() } }) => {
 	/**
 	 * Adds pending rows. A row: { message_id, event, channel, target_id?, recipient?, group_key?, payload, delay_ms? }
 	 * where payload is an object or JSON text and delay_ms postpones the first try. A row with a group_key joins the
-	 * pending rows of its key: it gets the earliest of their next_try_on (none when one is due at once) while that group has not been tried yet.
+	 * pending rows of its key: it gets the earliest of their next_try_on (none when one is due at once) while that group
+	 * has not been tried yet.
 	 *
 	 * @param   {Object[]}  rows
 	 * @returns {Promise<number>}  the number of rows added
@@ -136,11 +137,10 @@ const createQueue = ({ knex, clock = { now: () => Date.now() } }) => {
 
 	/**
 	 * Records the outcome of sends. A success is sent (payload cleared). A retry waits max(retryDelays[attempts],
-	 * retry_after_ms) while retryDelays has an entry for the attempt, else it is failed. A failure without retry is
-	 * failed at once. A dropped row was not tried (its setting changed since it was queued): dropped with the reason as
-	 * its error, payload cleared, attempts unchanged. A deferred row was not tried either (its target failed just
-	 * before, or the call ran out of time): pending again at next_try_ms (else defer_ms from now), attempts and the last
-	 * outcome unchanged. attempts counts every try.
+	 * retry_after_ms) while retryDelays has an entry for the attempt, else it is failed; a failure without retry is
+	 * failed at once. A dropped row was not tried (its setting changed): dropped with the reason as its error, payload
+	 * cleared, attempts unchanged. A deferred row was not tried either (its target just failed, or the call ran out of
+	 * time): pending again at next_try_ms (else defer_ms from now), attempts and last outcome unchanged.
 	 *
 	 * @param   {Object[]}  results  [{ id, ok, retry, dropped, deferred, next_try_ms, defer_ms, retry_after_ms, http_status,
 	 *                                 duration_ms, error, response }]

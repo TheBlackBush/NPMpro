@@ -3,8 +3,8 @@ import { safeError } from "./queue.js";
 
 // The delivery worker: one pass at a time. A pass asks the queue for the due rows of every channel, sends them (one
 // target at a time, at most maxConcurrent units at once per channel; a channel with sendsTargetTogether gets the rows
-// of one target in one call) and settles the results. A failure of one send
-// never stops the rest, and an error of the pass is logged, never thrown.
+// of one target in one call) and settles the results. A failure of one send never stops the rest, and an error of
+// the pass is logged, never thrown.
 
 const POLL_MS = 5000;
 const KICK_MS = 50;

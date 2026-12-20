@@ -3,11 +3,11 @@ import { InstanceKeyError } from "../instance-key.js";
 import { createSecretBox } from "../secret-box.js";
 import { sealedValues } from "../value-registry.js";
 
-// The sealed value walker (item 44, PR 4): every sealed value the value registry names is listed, sampled, opened,
+// The sealed value walker: every sealed value the value registry names is listed, sampled, opened,
 // re-sealed with another key or cleared from here, so a new sealed entry of the registry is walked without a change.
 // Nothing here logs, returns in an error or prints a value; the functions that write run in the transaction they get.
-// A value of database.json (the registry's file: store) is not a row: it is handled by the rotation and the start check,
-// and the refusal of forget when database.json cannot be opened (R14) belongs to the command (Task 4.9), not to this walker.
+// A value of database.json (the registry's file: store) is not a row: the rotation and the start check handle it, and
+// so does the command (it refuses forget when database.json cannot be opened), not this walker.
 
 const SEALED_PREFIX = "v1:";
 const LEGACY_TOTP_STORE = "auth";

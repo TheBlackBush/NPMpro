@@ -58,7 +58,8 @@ const targetError = (code, message) => Object.assign(new Error(message), { code,
  * `createGuardedAgent`, which checks again at connect time.
  *
  * @param   {String}  url
- * @returns {Promise<void>}  rejects with the guard's EBLOCKED error a `webhook-host-unresolved` error, or a `webhook-host-lookup-failed` error with `temporary: true` (a resolver outage)
+ * @returns {Promise<void>}  rejects with the guard's EBLOCKED error, a `webhook-host-unresolved` error, or a
+ *          `webhook-host-lookup-failed` error with `temporary: true` (a resolver outage)
  */
 const checkWebhookTarget = async (url) => {
 	const parsed = new URL(url);

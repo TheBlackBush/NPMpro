@@ -83,7 +83,7 @@ const createNotify = ({
 		/** Sends data already built (the reminders of the sweep) */
 		deliver: (type, data, object = "-") => deliver(type, data, object),
 
-		/** Stores the state of an object; the change, when there is one, goes out as the event or its .resolved twin. Answers whether the state was stored */
+		/** Stores the state of an object; a change goes out as the event or its .resolved twin. Answers whether it was stored */
 		reportState: async (event, objectId, { state, source = {} } = {}) => {
 			try {
 				const data = catalogue.buildData(event, { ...source, state });

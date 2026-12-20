@@ -10,7 +10,7 @@ import { createSecretBox } from "../secret-box.js";
 import { sealedValues } from "../value-registry.js";
 import { forgetUnopenable, listSealed, openWith, resealAll, sampleSealed } from "./sealed-values.js";
 
-// The secret-key.js command (item 44, PR 4): status, rotate and forget for the instance key. The backend is stopped
+// The secret-key.js command: status, rotate and forget for the instance key. The backend is stopped
 // while the key or the saved values change (dinitctl, nginx keeps serving). Nothing here prints, logs or audits a key
 // or a value: output holds names, counts, ids and paths. A rotation writes its backup and the retired key before the
 // commit (the one database transaction); every rename after it is atomic, so the next start finishes or discards what

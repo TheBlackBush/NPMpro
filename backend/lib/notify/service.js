@@ -91,9 +91,8 @@ const createNotifyService = ({ knex, log, clock, reminderHours }) => {
 
 		/**
 		 * A restore that replaces types: their states go without an event before the restore writes anything, so an
-		 * object restored under an id that had a state starts afresh (the regeneration and the sweep record the states
-		 * again). A clear after the work would come too late: the regeneration has already compared its reports with
-		 * the old states and queued their resolved events.
+		 * object restored under an id that had a state starts afresh. A clear after the work would come too late: the
+		 * regeneration has already compared its reports with the old states and queued their resolved events.
 		 *
 		 * @param {String[]} types  the backup types the restore replaces
 		 */
