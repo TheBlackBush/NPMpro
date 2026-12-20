@@ -1,6 +1,7 @@
 /**
  * The backend log in the shape of the nginx tailer pool, so the hub drives it like any other source. `state` is always
- * `live` (it never waits or rotates); `currentOffset` is the last sequence kept (`{ seq }`), where history is read up to.
+ * `live` (it never waits or rotates); `currentOffset` is the last sequence kept (`{ seq }`), where history is read up
+ * to.
  *
  * @param   {{ring: Function, subscribe: Function}}  backend  the backend ring (lib/logs/backend-ring.js)
  * @returns {{subscribe: Function, ring: Function, state: Function, currentOffset: Function}}

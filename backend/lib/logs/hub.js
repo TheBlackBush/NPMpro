@@ -36,7 +36,8 @@ const closeAtOnce = (res, reason, reconnect) => {
 
 /**
  * The subscribers of the live log streams: framing, history or resume, the per-tick cap, backpressure, heartbeat,
- * session re-check and limits. Each stream is one `res`; a closed request frees its slot, timers and pool subscription.
+ * session re-check and limits. Each stream is one `res`; a closed request frees its slot, timers and pool subscription,
+ * and nothing is written after it.
  *
  * `spec` of `open`:
  * - `res`, `userId`, `source` (the pool's source name)

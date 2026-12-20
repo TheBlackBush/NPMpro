@@ -3,7 +3,8 @@ import { createHmac, randomBytes } from "node:crypto";
 const PREFIX = "whsec_";
 
 /**
- * @returns {String}  a signing secret: "whsec_" and the base64 of 32 random bytes (the Standard Webhooks spec allows 24 to 64)
+ * @returns {String}  a signing secret: "whsec_" and the base64 of 32 random bytes (the Standard Webhooks spec allows
+ *                    24 to 64)
  */
 const newSecret = () => `${PREFIX}${randomBytes(32).toString("base64")}`;
 

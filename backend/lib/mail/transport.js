@@ -51,6 +51,8 @@ const classifySmtpError = (err) => {
 	return RETRY_CODES.has(err?.code) ? "retry" : "fail";
 };
 
+const BRACKETS = /^\[|\]$/gu;
+
 /**
  * @param   {Object}  values   the values of mergeEmail
  * @param   {Object}  target   the checked address
@@ -58,8 +60,6 @@ const classifySmtpError = (err) => {
  * @param   {String}  [target.ehloName]
  * @returns {Object}  a Nodemailer transporter (no pool, no logging)
  */
-const BRACKETS = /^\[|\]$/gu;
-
 const createMailTransport = (values, { address, ehloName }) =>
 	nodemailer.createTransport({
 		host: address,

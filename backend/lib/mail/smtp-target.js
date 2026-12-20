@@ -34,8 +34,8 @@ const lookupFailed = (name, err) =>
 
 /**
  * Resolves the SMTP host and refuses it when any address is blocked, when a name does not resolve, or when a login
- * would travel in plain text to an address that is not a private LAN address. The caller connects to the returned
- * address, never to a second answer of the resolver.
+ * would travel in plain text to an address that is not a private LAN address. The caller connects only to the returned,
+ * checked addresses, never to a second answer of the resolver.
  *
  * @param   {Object}  target
  * @param   {String}  target.host

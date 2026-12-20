@@ -141,6 +141,7 @@ const createQueue = ({ knex, clock = { now: () => Date.now() } }) => {
 	 * failed at once. A dropped row was not tried (its setting changed): dropped with the reason as its error, payload
 	 * cleared, attempts unchanged. A deferred row was not tried either (its target just failed, or the call ran out of
 	 * time): pending again at next_try_ms (else defer_ms from now), attempts and last outcome unchanged.
+	 * attempts counts every try.
 	 *
 	 * @param   {Object[]}  results  [{ id, ok, retry, dropped, deferred, next_try_ms, defer_ms, retry_after_ms, http_status,
 	 *                                 duration_ms, error, response }]

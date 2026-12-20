@@ -147,7 +147,10 @@ const createStore = (knex) => {
 			}
 		});
 
-	/** Rolls minute rows older than 24 hours into traffic_hour, then deletes hour rows past the retention. */
+	/**
+	 * Rolls minute rows older than 24 hours into traffic_hour, then deletes the hour, top list and visitor rows past the
+	 * retention.
+	 */
 	const rollUpAndPrune = async ({ now, retentionDays }) => {
 		const { minuteBefore, hourBefore } = cutoffs({ now, retentionDays });
 		await knex.transaction(async (trx) => {
@@ -373,16 +376,16 @@ const createStore = (knex) => {
 		};
 	};
 
+	// the requests of one status class ("4xx", "5xx") in hour rows
+	const countClass = (rows, statusClass) =>
+		rows.reduce((n, r) => (r.status_class === statusClass ? n + Number(r.requests) : n), 0);
+
 	/**
 	 * Numbers for the dashboard. "Today" is the UTC day so far (since 00:00 UTC).
 	 *
 	 * @returns {Promise<{requests_today: Number, series_24h: Array, error_rate_today: Number,
 	 *   client_errors_today: Number, server_errors_today: Number, top_country_today: String|null, top_countries_today: Array<{country: String, requests: Number}>}>}
 	 */
-	// the requests of one status class ("4xx", "5xx") in hour rows
-	const countClass = (rows, statusClass) =>
-		rows.reduce((n, r) => (r.status_class === statusClass ? n + Number(r.requests) : n), 0);
-
 	const summary = async ({ now = Date.now() } = {}) => {
 		const currentHour = Math.floor(now / HOUR);
 		const startHour = currentHour - 23;

@@ -10,11 +10,11 @@ import { createSecretBox } from "../secret-box.js";
 import { sealedValues } from "../value-registry.js";
 import { forgetUnopenable, listSealed, openWith, resealAll, sampleSealed } from "./sealed-values.js";
 
-// The secret-key.js command: status, rotate and forget for the instance key. The backend is stopped
-// while the key or the saved values change (dinitctl, nginx keeps serving). Nothing here prints, logs or audits a key
-// or a value: output holds names, counts, ids and paths. A rotation writes its backup and the retired key before the
-// commit (the one database transaction); every rename after it is atomic, so the next start finishes or discards what
-// a crash left (lib/instance-key-check.js).
+// The secret-key.js command: status, rotate and forget for the instance key. The backend is stopped while the key or
+// the saved values change (dinitctl, nginx keeps serving). Nothing here prints, logs or audits a key or a value: output
+// holds names, counts, ids and paths. A rotation writes its backup and the retired key before the commit (the one
+// database transaction); every rename after it is atomic, so the next start finishes or discards what a crash left
+// (lib/instance-key-check.js).
 
 const CHECK_PAYLOAD = { npmpro: "key-check" };
 const USAGE = `usage: secret-key.js <action> [--yes]
@@ -120,6 +120,8 @@ const opensText = (key, text) => {
  * @param   {Function}  context.now         () => Date
  * @param   {Object}    [context.backups]   { list() } the backup store, for the instance backups and their key state
  * @param   {String}    [context.backupDir] where the JSON backups go (/data/backups/database)
+ * @param   {Object}    [context.database]  { connection, source } of the database the backend uses (shown, and checked
+ *                                          against partial DB_* variables)
  * @param   {Object}    [context.env]       process.env
  * @returns {Promise<number>}  the exit code
  */
@@ -501,7 +503,7 @@ const runSecretKey = async (context) => {
 			}
 		}
 
-		// 7
+		// 7: the result
 		if (fromEnv) {
 			out("Rotated the saved secrets to the new key. The backend stays stopped.");
 			out("Set the SECRET_KEY variable (or its file) to the new key and recreate the container");

@@ -81,9 +81,9 @@ const trimStrings = (value, path = "", depth = 0) => {
 /**
  * @param {Object} schema
  * @param {Object} payload
- * @returns {Promise}
+ * @returns {Object}  the payload with its strings trimmed (except untrimmedPaths)
  */
-const apiValidator = (schema, payload /*, description*/) => {
+const apiValidator = (schema, payload) => {
 	if (!schema) {
 		throw new errs.ValidationError("Schema is undefined");
 	}
