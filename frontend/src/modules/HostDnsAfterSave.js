@@ -1,5 +1,5 @@
-// The host check after a save (spec Part 4, D11): which saves check, and the runner that waits for the record job of
-// ticked names and then checks once, in the background. Pure apart from the functions it is given.
+// The host check after a save: which saves check, and the runner that waits for the record job of ticked names and
+// then checks once, in the background. Pure apart from the functions it is given.
 
 const lower = (name) => String(name ?? "").toLowerCase();
 const nameKey = (names) => [...new Set((names ?? []).map(lower))].sort((a, b) => a.localeCompare(b)).join("\n");
@@ -46,7 +46,8 @@ export const statesAfterStoredError = (ticked) => (ticked?.length ? [{ state: "p
  * @param {(hosts) => Promise<Array>} deps.checkHosts
  * @param {(answer) => void} deps.onChecked
  * @param {(type, id) => void} deps.onDone
- * @param {(ms) => Promise<void>} [deps.sleep]  a pause; the default one is cleared when a newer save of the host replaces the run
+ * @param {(ms) => Promise<void>} [deps.sleep]  a pause; the default one is cleared when a newer save of the host
+ *        replaces the run
  * @param {number} [deps.pollMs]  3000
  * @param {number} [deps.pollLimit]  10
  * @returns {(type: string, id: number, states?: Array) => Promise<void>}
@@ -89,7 +90,7 @@ export function createCheckAfterSave({ getHost, checkHosts, onChecked, onDone, s
 		try {
 			onChecked(await checkHosts([{ type, id }]));
 		} catch {
-			// a failed check shows as today (not checked or could not check), never as an error of the save
+			// a failed check shows as not checked or could not check, never as an error of the save
 		} finally {
 			if (running.get(key) === run) running.delete(key);
 			onDone(type, id);

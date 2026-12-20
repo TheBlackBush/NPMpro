@@ -24,9 +24,8 @@ export function valueAt(object, path) {
 }
 
 /**
- * The value of a number input kept as a number: the number typed, or "" while the input
- * holds no number (empty). For register's setValueAs, where a field's logic compares it with numbers (a port that
- * follows the database engine).
+ * The value of a number input kept as a number: the number typed, or "" while the input holds no number (empty). For
+ * register's setValueAs, where a field's logic compares it with numbers (a port that follows the database engine).
  *
  * @param   {string}  text  the input's value
  * @returns {number|""}
@@ -48,8 +47,8 @@ export function joinIds(...ids) {
 }
 
 /**
- * The ids of a field and the aria attributes of its control: described by the error (first) and the hint together,
- * so the error never replaces the hint, plus any ids the caller adds
+ * The ids of a field and the aria attributes of its control: described by the error (first), the hint and the badges
+ * together, so the error never replaces the hint, plus any ids the caller adds
  *
  * @param   {Object}  options
  * @param   {string}  options.id
@@ -106,8 +105,6 @@ export function sectionClass({ boxed = false } = {}) {
  * The classes of a ChoiceGroup's list of options: a wrapping row, or one option per line when vertical
  *
  * @param   {Object}  [options]
- * @param   {"buttons"|"pills"|"boxes"} [options.variant]
- * @param   {boolean} [options.fill]
  * @param   {boolean} [options.vertical]
  * @returns {string}
  */

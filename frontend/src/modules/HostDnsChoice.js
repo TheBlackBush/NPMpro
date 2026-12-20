@@ -1,5 +1,5 @@
-// The Create record cell of a name under a wildcard or over another record (spec Part 4, D12): which choice it
-// offers, the request mode of each, and the line that says what Save will do. Pure; the cell only draws it.
+// The Create record cell of a name under a wildcard or over another record: which choice it offers,
+// the request mode of each, and the line that says what Save will do. Pure; the cell only draws it.
 
 const KEPT_STATES = ["ok", "pending", "failed", "paused"];
 
@@ -46,17 +46,18 @@ export const firstFound = (existing) => {
 };
 
 /**
- * What the Create record cell offers besides the plain box (spec Part 4, D12)
+ * What the Create record cell offers besides the plain box
  *
  * @param   {Object|undefined} plan    the name's plan entry (camelCase)
  * @param   {Object|null|undefined} record  the name's stored state (camelCase)
  * @param   {{ isNew: boolean, canTick: boolean, readOnly: boolean, hostDisabled?: boolean }} rights
  * @returns {null|{ kind: "pick"|"to-own"|"adopt"|"no-adopt"|"to-wildcard"|"kept-adopted", wildcard?: string,
- *          found?: { type: string, value: string } }}
+ *          found?: { type: string, value: string }, ipv6?: boolean }}
  *          pick: a new host's name under a wildcard (Use the wildcard or Own record); to-own: a saved host's name the
  *          wildcard serves; adopt: a free name that holds another record that may be taken over; no-adopt: one that
  *          may not (a note, no box); to-wildcard: a kept record NPMpro created under a wildcard; kept-adopted: an
- *          adopted record under a wildcard (a note, the box stays); null: the plain box as on develop
+ *          adopted record under a wildcard (a note, the box stays); null: the plain box;
+ *          ipv6: the kept record has an AAAA record too
  */
 export function cellChoice(plan, record, rights) {
 	if (!rights.canTick || rights.readOnly || rights.hostDisabled === true || !plan) return null;

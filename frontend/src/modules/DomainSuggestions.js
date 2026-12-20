@@ -1,7 +1,7 @@
 import { displayDomain } from "./DnsDomainForms.js";
 import { toAscii } from "./Punycode.js";
 
-// The suggestions of a Domain Names field (D5): the DNS domains of the credentials the user sees, completed with the
+// The suggestions of a Domain Names field: the DNS domains of the credentials the user sees, completed with the
 // typed text, and the names hosts and certificates already use. Input help only: any valid name can still be typed.
 // Pure.
 
