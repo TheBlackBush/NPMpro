@@ -7,7 +7,8 @@ import { craftBackup } from "./backup-craft.js";
 
 // The lists of allowed proxy hosts (user_permission.meta) in a merge and in a restore of a damaged backup, through the
 // real API. Runs on SQLite (api-allowed-hosts-backup.test.js), Postgres and MySQL (servers-*.test.js): only there a
-// text that is not JSON fails an insert. Pass the live values through ctx. Restores replace users: keep it the last suite.
+// text that is not JSON fails an insert. Pass the live values through ctx. Restores replace users: keep it the last
+// suite.
 const PROXY = "/nginx/proxy-hosts";
 const LEVELS = { visibility: "user", proxy_hosts: "manage", access_lists: "view", certificates: "view" };
 const BOTH = ["users", "proxy_hosts"];

@@ -10,7 +10,8 @@ import { MockAgent, setGlobalDispatcher } from "undici";
 
 // The real backend on a free local port, with its own temporary root, SQLite database and migrations. Only the outside
 // is fake: nginx, certbot, pip, python3 and dinitctl (scripts on PATH that record their arguments), the nginx control
-// socket, DNS and outbound HTTP. One startApi per test file: the modules keep their database and paths for the whole process.
+// socket, DNS and outbound HTTP. One startApi per test file: the modules keep their database and paths for the whole
+// process.
 
 const LOCAL_ADDRESS = /^127\.0\.0\.1:/u;
 // the first administrator can only be created from a local address

@@ -229,7 +229,7 @@ const allowedHostTests = (ctx) => {
 				locations: [location],
 				...overrides,
 			});
-		// not on the list: the same 404 as today, whatever the body holds
+		// not on the list: the same 404, whatever the body holds
 		assert.equal((await save({})).status, 404);
 		await allow(user, [one.id]);
 		const saved = ok(await save({}));
@@ -838,7 +838,7 @@ const allowedHostTests = (ctx) => {
 		assert.equal((await user.delete(`/nginx/certificates/${ca}`)).status, 400);
 		assert.equal(JSON.stringify(await rows()), before);
 		assert.equal(readFileSync(caFile, "utf8"), "test");
-		// a list that is on no host, a missing one and a server certificate are as before
+		// a list that is on no host, a missing one and a server certificate behave normally
 		const free = await accessList(user, "free list");
 		assert.equal((await user.put(`/nginx/access-lists/${free}`, { name: "free renamed" })).status, 200);
 		assert.equal((await user.put("/nginx/access-lists/999999", { name: "x" })).status, 404);

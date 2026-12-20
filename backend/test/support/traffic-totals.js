@@ -4,7 +4,7 @@ import { createStore } from "../../lib/traffic/store.js";
 import { up as upTotals } from "../../migrations/20261110120000_traffic_totals.js";
 
 // The all-hosts traffic (host "*") against the sum of every host's rows, on each database engine. The list of every
-// host key reads the per-host rows only, as the all-hosts view read them before the totals existed.
+// host key reads the per-host rows only.
 // ctx.knex: a database with the traffic tables (the three monitoring migrations).
 
 const NOW = Date.UTC(2026, 10, 10, 12, 30, 0);

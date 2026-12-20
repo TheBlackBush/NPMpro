@@ -302,8 +302,8 @@ const seedAccount = async (api, server, id, { created = "2026-01-01T00:00:00Z" }
 
 const RUN_FOLDER = /acme-register-[^/]+/gu;
 
-// The calls of a fake command, with the test root removed and every run folder shown as acme-register-*; without the
-// check after a plugin install whether certbot still starts (test/certbot-install.test.js reads those)
+// The calls of a fake command, with the test root removed and every run folder shown as acme-register-*; the certbot
+// --version calls of the check after a plugin install are left out (test/certbot-install.test.js reads those)
 const normalizedCalls = async (api, command = "certbot") =>
 	(await api.outside.calls())
 		.filter((line) => line.startsWith(`${command} `) && line !== "certbot --version")
