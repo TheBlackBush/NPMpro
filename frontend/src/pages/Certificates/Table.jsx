@@ -71,7 +71,8 @@ function CertificateActions({ certificate, ...handlers }) {
 	const name = certificate.niceName || certificate.domainNames[0] || `#${certificate.id}`;
 	return (
 		<RowActions
-			// names the row, so the buttons of a list are told apart (the nice name, else the first domain, like the Name column)
+			// names the row so the buttons of a list are told apart: the nice name, else the first domain
+			// (like the Name column)
 			label={intl.formatMessage({ id: "list.row-actions" }, { name })}
 			focusKey={`certificate-${certificate.id}`}
 			title={<T id="object.actions-title" tData={{ object: "certificate" }} data={{ id: certificate.id }} />}
@@ -122,7 +123,8 @@ export function useColumns() {
 				header: intl.formatMessage({ id: "column.name" }),
 				cell: (info) => {
 					const value = info.row.original;
-					// the cached CAA result of an ACME certificate (meta.caa: certificate id to entry, loaded after the list)
+					// the cached CAA result of an ACME certificate (meta.caa: certificate id to entry, loaded after the
+					// list)
 					const badge =
 						value.provider === "letsencrypt" ? caaBadge(info.table.options.meta?.caa?.get(value.id)) : null;
 					return (
@@ -244,7 +246,8 @@ export default function Table({
 	paging,
 }) {
 	const columns = useColumns();
-	// the cached CAA results load after the list (a failed read shows no badge); the instance CA names a certificate's CA
+	// the cached CAA results load after the list (a failed read shows no badge); the instance CA names a certificate's
+	// CA
 	const { data: caaEntries } = useCertificateCaa();
 	const { data: servers } = useAcmeServers();
 	const caa = useMemo(() => caaById(caaEntries), [caaEntries]);

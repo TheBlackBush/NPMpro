@@ -15,8 +15,8 @@ import { sectionAccent } from "src/modules/SectionAccents";
  * @param {string} props.to
  * @param {import("react").ElementType} props.icon
  * @param {string} [props.section]  a key of SECTIONS (SectionAccents.js): proxyHosts, streams, ...
- * @param {import("react").ReactNode} [props.action]  a button at the bottom right, outside the link; the tile keeps room
- *   for it below the text
+ * @param {import("react").ReactNode} [props.action]  a button at the bottom right, outside the link; the tile keeps
+ *   room for it below the text
  * @param {import("react").ReactNode} props.children
  */
 function DashboardTile({ to, icon: Icon, section, action, children }) {

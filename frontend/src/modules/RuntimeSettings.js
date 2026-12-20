@@ -112,7 +112,7 @@ const parseTrustedIps = (text) => {
 
 /**
  * The entries of the trusted IPs textarea, one per non-blank line, valid or not: a typed entry that validation still
- * refuses counts as a change, so Save is not disabled for it
+ * refuses counts as a change, so Save is not disabled for it (a request is built only from values that passed)
  *
  * @param   {string}  text
  * @returns {string[]}

@@ -68,7 +68,7 @@ export function TokenControl() {
 						<T id="api-reference.token-clear" />
 					</Button>
 				) : (
-					// no <form>: a password field in a submitted form looks like a sign-in to password managers
+					// no <form> and no submit: a password field in a submitted form looks like a sign-in to password managers
 					<div className="flex flex-col gap-2.5">
 						<Label htmlFor="api-reference-token">
 							<T id="api-reference.token-label" />

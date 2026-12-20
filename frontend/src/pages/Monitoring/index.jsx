@@ -87,7 +87,8 @@ const Monitoring = () => {
 							className="flex flex-wrap items-center border-b"
 							aria-label={intl.formatMessage({ id: "monitoring" })}
 						>
-							{/* the URL is the source: each tab is a link and NavLink marks the open one with aria-current */}
+							{/* the URL is the source: each tab is a link and NavLink marks the open one with
+							    aria-current */}
 							{tabs.map(({ id, labelKey, icon: Icon }) => (
 								<NavLink key={id} to={`/monitoring/${id}`} className={TAB}>
 									<Icon aria-hidden="true" />

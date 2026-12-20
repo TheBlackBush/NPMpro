@@ -347,8 +347,9 @@ export async function cleanUp(api) {
 }
 
 /**
- * Removes what the flows create: hosts and streams named flow-..., access lists, API tokens named flow-... and the
- * viewer (not the viewer when withViewer is false, for a flow that is not the last)
+ * Removes what the flows create: the hosts, streams, access lists, certificates, API tokens, webhooks, DNS
+ * credentials and Dynamic DNS records named flow-..., the DDNS manager user and the viewer (not the viewer when
+ * withViewer is false, for a flow that is not the last)
  */
 export async function removeFlowData(api, withViewer = true) {
 	const isFlow = (text) => String(text ?? "").startsWith("flow-");

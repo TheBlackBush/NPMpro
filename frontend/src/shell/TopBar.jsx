@@ -26,7 +26,8 @@ export function TopBar() {
 					<UserMenu variant="topbar" />
 				</div>
 			</div>
-			{/* the separating line spans the whole width like the header's bottom border; the links keep the page width */}
+			{/* the separating line spans the whole width like the header's bottom border; the links keep the page
+			    width */}
 			<div className="hidden border-t lg:block">
 				<div className="mx-auto max-w-screen-2xl px-5 py-1.5">
 					<NavLinks orientation="row" />

@@ -132,7 +132,7 @@ export const certificatesValidate = (rules) => (values) => {
 
 // nginx
 
-// the backend's rules (lib/runtime-rules.js)
+// the backend's rules (lib/runtime-rule-table.js)
 const TIME_VALUE = /^[0-9]+(?:ms|s|m|h|d|w|M|y)?(?:[0-9]+(?:ms|s|m|h|d|w|M|y))*$/u;
 const TIME_TOKEN = /[0-9]+(?<unit>ms|s|m|h|d|w|M|y)?/gu;
 const TIME_UNITS = ["y", "M", "w", "d", "h", "m", "s", "ms"];
@@ -503,7 +503,8 @@ export const monitoringValidate = (rules, logsLocked) => (values) => {
 const logsApi = (values) => ({
 	writeLogFiles: values.writeLogFiles,
 	logFormat: values.logFormat,
-	// only with Write log files on in the same form: the switch shows off without them and the API refuses turning it on
+	// only with Write log files on in the same form: the switch shows off without them,
+	// and the API refuses to turn it on
 	tlsHandshakeLog: values.writeLogFiles ? values.tlsHandshakeLog : undefined,
 	logRotations: Number(values.logRotations),
 	goaccess: values.goaccess,

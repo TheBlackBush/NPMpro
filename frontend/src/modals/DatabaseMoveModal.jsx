@@ -210,7 +210,8 @@ const DatabaseMoveModal = EasyModal.create(({ status, target, moveId: followed, 
 				now: Date.now,
 			});
 			if (end.result === "restarted") {
-				// the restart may sign everyone out (unless COOKIE_SECRET is set), so the reload may show the login
+				// the reload may show the login: a restart keeps the sessions only when the cookie secret could be kept
+				// (lib/cookie-secret.js)
 				window.location.reload();
 				return;
 			}

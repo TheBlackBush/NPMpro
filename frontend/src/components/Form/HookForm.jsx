@@ -88,8 +88,8 @@ function useFieldOrder() {
  * Re-checks a field whose message depends on another field (a repeat field, the credential of a DNS provider): call
  * the returned function from the other field's change handler (register's onChange option, or after field.onChange
  * in a controller). It triggers name only when name's message may already show (name was left, has a message, or a
- * save was tried). React Hook Form's deps option is not used: it also fires when the other field is left (blur),
- * before name was visited.
+ * save was tried), so leaving the other field (Tab to name) shows nothing on name yet. React Hook Form's deps option
+ * is not used: it also fires when the other field is left (blur), before name was visited.
  *
  * @param   {string}   name  the dependent field
  * @returns {Function} () => void

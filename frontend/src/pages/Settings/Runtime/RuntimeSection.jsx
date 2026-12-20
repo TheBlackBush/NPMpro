@@ -229,7 +229,8 @@ function RuntimeForm({ group, titleId, leadId, top, data, toForm, toApi, validat
 
 /**
  * One runtime settings section (Certificates & TLS, Network, nginx, Dynamic DNS, Forward authentication, Advanced):
- * heading, loading and error states, the env lock notice, the form and its Save button. Only changed, unlocked keys are sent.
+ * heading, loading and error states, the env lock notice, the form and its Save button. Only changed, unlocked keys
+ * are sent.
  *
  * @param {Object}    props
  * @param {string}    props.group     runtime settings group

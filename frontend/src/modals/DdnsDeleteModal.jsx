@@ -29,9 +29,9 @@ const INVALIDATIONS = [...DDNS_KEYS, ["dns-credentials"], ["dns-credential"]];
 /**
  * The delete question of a manual Dynamic DNS record: delete NPMpro's row, or also the record at the provider (the box
  * is ticked for a record NPMpro made, unticked when it was there before or the maker is unknown, disabled with the
- * reason when the provider cannot delete). When the provider fails or holds another value, the window stays with the
- * error: Try again (only when the provider failed: another value there stays the same on every try), or Remove only
- * NPMpro's row.
+ * reason when the provider cannot delete). When the provider fails or the record was changed there, the window stays
+ * with the error: Try again (only when the provider failed: a value changed at the provider stays changed on every
+ * try), or Remove only NPMpro's row.
  */
 const DdnsDeleteModal = EasyModal.create(({ record: opened, visible, remove }) => {
 	const queryClient = useQueryClient();
