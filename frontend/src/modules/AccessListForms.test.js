@@ -438,7 +438,7 @@ it("the untouched switch returns to where it started when the mode returns: Off,
 		const values = changeModes(countryList, modes);
 		assert.equal(accessListPayload(values, countryList.clients, "auto").npmproGeoUnknown, "auto", modes.join());
 	}
-	// without savedMode the start is not known, the switch stays (as before)
+	// without savedMode the start is not known, the switch stays
 	assert.equal(switchForMode("allow", "off", true, { touched: false }), true);
 	// a touched switch stays on a return too
 	assert.equal(switchForMode("allow", "off", true, { touched: true, savedMode: "off" }), true);

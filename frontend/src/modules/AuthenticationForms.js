@@ -166,8 +166,8 @@ export const authenticationPayload = (values, data) => {
 };
 
 /**
- * The "Allow password reset by mail" line: shown once mail is configured; the switch is off-limits while the public URL
- * is not a valid one (as the backend reads it) (a reset link needs it) unless it is already on, and while the environment sets it
+ * The "Allow password reset by mail" line: shown once mail is configured; needsUrl: the public URL (which a reset link
+ * needs) is not a valid one as the backend reads it, unless the switch is already on; locked: the environment sets it
  *
  * @param   {Object|undefined}  email          GET /settings/email (camelized)
  * @param   {Object|undefined}  notifications  GET /settings/notifications

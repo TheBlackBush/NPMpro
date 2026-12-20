@@ -13,8 +13,8 @@ export const ACCOUNT_PARTS = [
 ];
 
 /**
- * The parts of another user's window (an administrator, Settings, Users, Edit; D36): Profile with the Administrator
- * and Disabled switches, and Sign-in, whose buttons are destructive (it starts on its heading)
+ * The parts of another user's window (an administrator, Settings, Users, Edit): Profile with the Administrator and
+ * Disabled switches, and Sign-in, whose buttons are destructive (it starts on its heading)
  */
 export const USER_PARTS = [
 	{ id: "profile", labelId: "account.profile", start: "field" },

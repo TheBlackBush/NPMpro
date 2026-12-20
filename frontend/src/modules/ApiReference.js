@@ -214,7 +214,8 @@ const buildOperation = (tag, method, path, operation) => {
  * The view model of the API reference page, built from the compiled OpenAPI schema
  *
  * @param {object} schema
- * @returns {{ title: string, version: string, guide: string, groups: Array<{ name: string, intro: string, operations: object[] }> }}
+ * @returns {{ title: string, version: string, guide: string,
+ *   groups: Array<{ name: string, intro: string, operations: object[] }> }}
  */
 const buildReference = (schema) => {
 	const byTag = new Map((schema.tags ?? []).map((tag) => [tag.name, []]));
@@ -293,8 +294,10 @@ const legacyAnchor = (hash, reference) => {
  * change their height and move the target, so one scroll can stop short.
  *
  * @param {{ scrollIntoView: Function }} element
- * @param {{ frame: (cb: () => void) => void, top: () => number, limit?: number, calmFrames?: number, tolerance?: number, stop?: () => boolean }} env
- *   frame schedules the next frame; stop says the reader took over; top is the element's distance from where it should sit
+ * @param {{ frame: (cb: () => void) => void, top: () => number, limit?: number, calmFrames?: number,
+ *   tolerance?: number, stop?: () => boolean }} env
+ *   frame schedules the next frame; stop says the reader took over; top is the element's distance from where it
+ *   should sit
  */
 const scrollToSettled = (element, { frame, top, limit = 120, calmFrames = 30, tolerance = 2, stop = () => false }) => {
 	let left = limit;
