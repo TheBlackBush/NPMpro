@@ -1,24 +1,21 @@
 // The CSP gate of the image smoke test (.github/workflows/docker.yml): opens every page and the listed menus and
 // windows of a fresh NPMpro in a real browser and fails on any Content Security Policy violation or page error.
-// The pages and actions are in scripts/csp-check.json; new UI parts add theirs there. Links found on the
-// pages are followed too (the Settings sections, the Monitoring tabs). An action's steps are objects with
-// one of: click, hover (the pointer moves to the element's centre in steps), waitFor (selectors), gone (a
-// selector: waits until it is hidden or removed, e.g. a tooltip after its menu opened), press (a key), fill
-// ([selector, text]: types the text into the field, e.g. a token name before Create),
-// scroll (a selector: the element is scrolled into view, e.g. a card below the fold), viewport ([width, height],
-// until the action ends), skipIfDisabled (a selector: the rest of the action is skipped, and logged, when that
-// control is disabled, e.g. by an env var), skipIfMissing (a selector:
-// the same when it is not on the page within 5 s, e.g. the map without GeoIP databases), seedAccessLists
-// (a number: that many access lists named flow-csp-NN are created through the API, so a list has a paging
-// bar; they are removed when the action ends), seedDnsCredential (true: a Cloudflare credential named
-// flow-csp-dns is created through the API and removed when the action ends), seedProxyHost (true: a proxy host
-// flow-csp.example is created through the API and removed when the action ends), providerDomains (true: the answer of
-// Load domains is stubbed with two zones, so no provider is called), routeChallenges (true: the challenge list of
-// a credential is stubbed with three records and a zone that failed, so the cleanup window shows its list, notes and
-// confirm step without a provider call; a delete is never sent), seedWebhook (true: a webhook flow-csp-hook is created
-// through the API and removed when the action ends), seedDdnsRecord (true: a Cloudflare credential for
-// flow-csp-ddns.example and a disabled Dynamic DNS record flow-csp.flow-csp-ddns.example are created through the API
-// and removed when the action ends; no provider is called) or reload (the page is reloaded).
+// Pages and actions are in scripts/csp-check.json; links found on the pages (Settings sections, Monitoring tabs)
+// are followed too. An action's steps are objects with one of:
+//   click, hover (the pointer moves to the element's centre in steps), waitFor (selectors), press (a key),
+//   gone (a selector: waits until it is hidden or removed, e.g. a tooltip after its menu opened),
+//   fill ([selector, text]), scroll (a selector, scrolled into view), viewport ([width, height], until the action
+//   ends),
+//   skipIfDisabled (a selector: the rest of the action is skipped and logged when that control is disabled, e.g. by an
+//   env var), skipIfMissing (a selector: the same when it is not on the page within 5 s, e.g. the map without GeoIP),
+//   seedAccessLists (a number: that many lists named flow-csp-NN are created through the API, so a list has a paging
+//   bar), seedDnsCredential (true: a Cloudflare credential flow-csp-dns), seedProxyHost (true: a proxy host
+//   flow-csp.example), seedWebhook (true: a webhook flow-csp-hook), seedDdnsRecord (true: a credential for
+//   flow-csp-ddns.example and a disabled Dynamic DNS record flow-csp.flow-csp-ddns.example; no provider is called),
+//   providerDomains (true: the answer of Load domains is stubbed with two zones), routeChallenges (true: a credential's
+//   challenge list is stubbed with three records and a failed zone, so the cleanup window shows its list, notes and
+//   confirm step; a delete is never sent) or reload (the page is reloaded).
+// Seeded data is removed when the action ends.
 // An action that fails runs once more (its seeded data is removed first): a pass on the second try prints a GitHub
 // warning annotation, a second failure fails the run. A CSP violation or a page error is never tried again. A failed
 // try prints the step it was on and saves a screenshot in FLOWS_SHOTS (default flow-failures).
@@ -338,7 +335,7 @@ const COLLECTIONS = [
 	"/users",
 ];
 
-// the ids of every collection now
+// the ids of every collection, to compare before and after
 async function snapshot() {
 	const ids = {};
 	for (const path of COLLECTIONS) {

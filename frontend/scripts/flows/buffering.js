@@ -1,4 +1,4 @@
-// The response buffering select (item 50): a mode on a proxy host and on a custom location, the location's select
+// The response buffering select: a mode on a proxy host and on a custom location, the location's select
 // disabled with its notice when the scheme cannot use it, both saved and shown again when the window reopens. The
 // flow creates its data as flow-buffering... and removes it, also when a step fails.
 import { addDomain, assertFields, cleanUp, openTab, rowAction, saveWindow, windowClosed, windowTitled } from "./lib.js";

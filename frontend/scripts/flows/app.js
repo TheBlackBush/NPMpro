@@ -649,7 +649,7 @@ async function accountWindow({ admin, browser, base, viewerPassword }) {
 		await windowClosed(page);
 		if (viewer.errors.length > 0) throw new Error(`page error for the viewer: ${viewer.errors[0]}`);
 
-		// D36: the administrator edits Flow Viewer (no MFA, no OIDC link): "Edit User" with Profile and its two
+		// the administrator edits Flow Viewer (no MFA, no OIDC link): "Edit User" with Profile and its two
 		// switches and Sign-in, none of the own parts; a confirm window over the frame gives the focus back on Cancel
 		const errorsBefore = admin.errors.length;
 		const adminPage = admin.page;
@@ -718,7 +718,7 @@ async function accountWindow({ admin, browser, base, viewerPassword }) {
 				document.activeElement.textContent.trim() === "Password",
 		);
 		await sheet.locator("[data-account-back]").click();
-		// F1: a long email must not widen the list; F7: the rows end in a chevron, the MFA row shows its state
+		// a long email must not widen the list; the rows end in a chevron, the MFA row shows its state
 		const overflow = await sheet
 			.locator("[data-account-row]")
 			.evaluateAll((list) => list.some((row) => row.getBoundingClientRect().right > window.innerWidth));
@@ -1030,7 +1030,7 @@ async function apiAccess({ admin, browser, base, password }) {
 }
 
 // The Sign-in column of the Users table: the viewer (a password, no OIDC link) shows Local, and its row menu has no
-// Unlink OIDC, which only a linked user offers (R5). The API cannot link a user, so the live check covers a linked row.
+// Unlink OIDC, which only a linked user offers. The API cannot link a user, so the live check covers a linked row.
 async function usersSignIn({ admin }) {
 	const { page } = admin;
 	await page.goto("/settings/users");
@@ -1347,8 +1347,8 @@ const FAKE_TOKEN = `npmpro_0000000000000000_${"A".repeat(43)}`;
 // an operation that starts with its method badge (a text search for DELETE also finds a POST whose text says delete)
 const DELETE_OPERATION = /^DELETE/u;
 const apiOperation = (page, anchor) => page.locator(`[data-api-op][id="${anchor}"]`);
-// every request the page sends to the API from now on, but the health check the app repeats every 15 seconds on its
-// own (GET /api/): it says nothing about what a click sent
+// every request the page sends to the API after this call, except the health check the app repeats every 15 seconds
+// on its own (GET /api/): it says nothing about what a click sent
 const apiRequests = (page) => {
 	const seen = [];
 	page.on("request", (sent) => {
