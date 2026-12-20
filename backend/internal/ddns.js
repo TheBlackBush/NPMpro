@@ -85,7 +85,7 @@ const service = () => {
 	return parts;
 };
 
-/** The first update of a saved record, in the background (item 46): one at a time per record */
+/** The first update of a saved record, in the background: one at a time per record */
 const firstUpdates = createFirstUpdates({
 	run: (id, options) => service().engine.updateRecord(id, options),
 	log: logger,
