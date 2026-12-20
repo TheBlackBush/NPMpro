@@ -138,7 +138,13 @@ const withFiles = async (files, fn = async () => {}, { fs = nodeFs, log = logger
 	}
 };
 
-/** nginx -t, then a reload unless reload is false; a failure becomes a ValidationError with the nginx message */
+/**
+ * nginx -t, then a reload unless reload is false; a failure becomes a ValidationError with the nginx message
+ *
+ * @param {Object}   nginx            { test, reload }
+ * @param {Object}   [options]
+ * @param {boolean}  [options.reload]
+ */
 const testAndReload = async (nginx, { reload = true } = {}) => {
 	try {
 		await nginx.test();
@@ -578,7 +584,8 @@ const createRuntimeApplier = ({
 	};
 
 	/**
-	 * Startup: applies every group from the loaded runtime config; a failing group is logged, the others still apply
+	 * Startup: applies every group from the loaded runtime config (env wins for env-set keys); a failing group is
+	 * logged, the others still apply
 	 *
 	 * @returns {Promise<Object>}  { [group]: Error } for the groups that failed
 	 */

@@ -52,13 +52,22 @@ const UNSAFE_PATH_CHARS = /[^\x21-\x7e]|[$;{}"'\\#]/u;
 const asText = (value) => (typeof value === "string" ? value : "");
 const isBlank = (value) => asText(value).trim() === "";
 
-/** Blank values (empty, whitespace, null or missing) count as the same value, anything else must match exactly. */
+/**
+ * Blank values (empty, whitespace, null or missing) count as the same value, anything else must match exactly.
+ *
+ * @param   {*} value
+ * @param   {*} stored
+ * @returns {Boolean}
+ */
 const sameConfig = (value, stored) =>
 	isBlank(value) ? isBlank(stored) : !isBlank(stored) && asText(value) === asText(stored);
 
 /**
  * An absolute path that stays inside WEBROOT: no `..` segment and no character nginx treats specially in an unquoted
  * `root`/`alias` argument.
+ *
+ * @param   {*}  value
+ * @returns {Boolean}
  */
 const isInsideWebroot = (value) => {
 	if (typeof value !== "string" || !value.startsWith("/")) return false;
@@ -68,7 +77,12 @@ const isInsideWebroot = (value) => {
 	return normalized === WEBROOT || normalized.startsWith(`${WEBROOT}/`);
 };
 
-/** @param {String[]} fields  the free-form config fields of the host type */
+/**
+ * @param {Boolean}  isAdmin
+ * @param {Object}   data      the create or update payload
+ * @param {Object}   [stored]  the stored row on update
+ * @param {String[]} fields    the free-form config fields of the host type
+ */
 const assertConfigFields = (isAdmin, data, stored, fields) => {
 	if (isAdmin) return;
 	for (const field of fields) {
@@ -76,7 +90,13 @@ const assertConfigFields = (isAdmin, data, stored, fields) => {
 	}
 };
 
-/** A non-admin may set the "path" scheme only to a path inside WEBROOT, unless scheme and path are the stored ones. */
+/**
+ * A non-admin may set the "path" scheme only to a path inside WEBROOT, unless scheme and path are the stored ones.
+ *
+ * @param {Boolean} isAdmin
+ * @param {Object}  item      host or location payload
+ * @param {Object}  [stored]  the stored host or location
+ */
 const assertPathScheme = (isAdmin, item, stored) => {
 	if (isAdmin) return;
 	const scheme = item.forward_scheme ?? stored?.forward_scheme;
@@ -88,12 +108,13 @@ const assertPathScheme = (isAdmin, item, stored) => {
 
 /**
  * A `$` in forward_host (`forwarding_host` on a stream) is evaluated by nginx per request: with a `cu_` name a visitor
- * could pick the upstream. The schema pattern allows it, so non-admins are refused unless the value is the stored one.
+ * could pick the upstream. The schema pattern allows it, so non-admins are refused unless the value is the stored one
+ * (administrators can write advanced config anyway).
  *
  * @param {Boolean} isAdmin
  * @param {Object}  item      host or location payload
  * @param {Object}  [stored]  the stored host or location
- * @param {String}  [field]
+ * @param {String}  [field]   the field name
  */
 const assertForwardHostPlain = (isAdmin, item, stored, field = "forward_host") => {
 	if (isAdmin || typeof item[field] !== "string" || !item[field].includes("$")) return;
@@ -137,7 +158,14 @@ const assertServersPlain = (isAdmin, servers, storedServers) => {
 	}
 };
 
-/** A `~` name is a regular expression server_name that can take other hosts' requests: refused for non-admins. */
+/**
+ * A `~` name is a regular expression server_name that can take other hosts' requests: non-admins are refused a new
+ * one, the names stored on the host stay.
+ *
+ * @param {Boolean} isAdmin
+ * @param {Object}  data      the create or update payload
+ * @param {Object}  [stored]  the stored row on update
+ */
 const assertNoRegexDomain = (isAdmin, data, stored) => {
 	if (isAdmin || !Array.isArray(data.domain_names)) return;
 	const kept = new Set(Array.isArray(stored?.domain_names) ? stored.domain_names : []);
@@ -199,7 +227,11 @@ const assertLocations = (isAdmin, locations, storedLocations = []) => {
 	}
 };
 
-/** Two custom locations with the same type and path: nginx would reject the config, so refused for everyone. */
+/**
+ * Two custom locations with the same type and path: nginx would reject the config, so refused for everyone.
+ *
+ * @param {Object[]} [locations]
+ */
 const assertUniqueLocations = (locations) => {
 	if (!Array.isArray(locations)) return;
 	const seen = new Set();
