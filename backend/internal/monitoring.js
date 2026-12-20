@@ -17,8 +17,9 @@ const RECENT_LIMIT = 100;
 const TOP_BAN_REASONS = 5;
 
 /**
- * The most common ban reasons for the dashboard: highest count first, equal counts by scenario name (by_scenario is ordered by count only, so ties would swap between polls). Decisions without a scenario
- * are left out (the dashboard counts them under "other").
+ * The most common ban reasons for the dashboard: highest count first, equal counts by scenario name (by_scenario is
+ * ordered by count only, so ties would swap between polls). Decisions without a scenario are left out (the dashboard
+ * counts them under "other").
  *
  * @param {Array<{scenario: string, count: number}>} byScenario
  * @returns {Array<{scenario: string, count: number}>}
@@ -48,8 +49,8 @@ const trafficQuerySchema = {
 const present = (value) => typeof value === "string" && value !== "";
 
 /**
- * Validates the query string of GET /api/monitoring/traffic; host_id is coerced to an integer and must come with
- * host_type (ValidationError otherwise).
+ * Validates the query string of GET /api/monitoring/traffic; host_id is coerced to an integer, and host_id and
+ * host_type must come together (ValidationError otherwise).
  *
  * @param   {Object}  query  req.query
  * @returns {{range: string, host: string, host_id?: number, host_type?: string}}
@@ -130,7 +131,7 @@ const groupHosts = (rows, resolver) => {
  * @param   {Object}    deps
  * @param   {Object}    deps.traffic    traffic service: status(), hostResolver(), recent()
  * @param   {Object}    deps.crowdsec   CrowdSec service: result()
- * @param   {Object}    deps.geoip      createGeoip() instance: available()
+ * @param   {Object}    deps.geoip      createGeoip() instance: available(), provider()
  * @param   {Object}    deps.store      { queryTraffic, summary, countVisitors } (lib/traffic/store.js)
  * @param   {Function}  deps.getConfig  () => Promise<{ values: { traffic_enabled, show_ips, unique_visitors } }>
  * @param   {Function}  [deps.now]

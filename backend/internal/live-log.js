@@ -202,7 +202,8 @@ const createLiveLog = ({
 			const filter = createLineFilter({ ...params, hostNames });
 			const expiry = access.token.getExpiry?.();
 
-			// the kept backend lines up to `end.seq` (what the hub took when it subscribed), the last ones that pass the filter
+			// the kept backend lines up to `end.seq` (what the hub took when it subscribed): the last ones that pass the
+			// filter
 			const ringHistory = (end) => {
 				const kept = [];
 				for (const entry of backendRing.ring().last(RING_SIZE)) {

@@ -22,7 +22,7 @@ import { queue, worker } from "./notify.js";
 // that carry a link or answer a request (the test mail, a reset link, an invitation): those never touch the queue, so
 // no link is ever stored in a delivery row.
 
-// the stored values come from the settings service (Task 2a.6); until it is plugged in, only the env counts
+// the stored values come from the settings service (useSettings); until it is plugged in, only the env counts
 let source = async () => ({
 	email: mergeEmail({}, process.env).values,
 	notifications: mergeNotifications({}, process.env).values,
@@ -82,8 +82,9 @@ const internalMail = {
 	 * The contract the callers rely on: a mail is a side effect and never fails its cause, so a data problem never
 	 * throws. A recipient the address check refuses (a user email with a list, a display name, CR or LF, non-ASCII), a
 	 * template that does not exist, mail not configured and a queue write that fails all resolve
-	 * { queued: false, reason } and write a warn line without the address. It throws only for a caller bug: a template
-	 * that carries a link (direct, sent by sendNow), or a template name or recipient that is not a string.
+	 * { queued: false, reason }, with a warn line without the address for all but "not-configured". It throws only for a
+	 * caller bug: a template that carries a link (direct, sent by sendNow), or a template name or recipient that is not
+	 * a string.
 	 *
 	 * @param   {Object}           mail
 	 * @param   {String|String[]}  mail.to        one address or a list
@@ -154,8 +155,8 @@ const internalMail = {
 	 * per recipient). The failures are returned with the address (the administrator's own setting) and the raw error.
 	 *
 	 * @param   {Access}  access
-	 * @returns {Promise<{recipients: number, sent: number, skipped: number, failed: {address: string, error: Error}[]}>}  throws
-	 *          error.mail-not-configured, or a ValidationError of a recipient (a bug of the recipient list)
+	 * @returns {Promise<{recipients: number, sent: number, skipped: number, failed: {address: string, error: Error}[]}>}
+	 *          throws error.mail-not-configured, or a ValidationError of a recipient (a bug of the recipient list)
 	 */
 	sendSample: async (access) => {
 		access.canAdmin();

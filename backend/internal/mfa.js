@@ -8,7 +8,8 @@ import internalUser from "./user.js";
 
 const internalMfa = {
 	/**
-	 * @param   {number} userId
+	 * @param   {number}  userId
+	 * @param   {Object}  [trx]  the transaction to read in
 	 * @returns {Promise<boolean>}
 	 */
 	isAnyEnabled: async (userId, trx) => await totp.isEnabled(userId, trx),
@@ -31,8 +32,9 @@ const internalMfa = {
 	/**
 	 * Only when none exist yet (the first factor gets enabled)
 	 *
-	 * @param   {number} userId
-	 * @returns {Promise<{backup_codes: string[]} | null>}
+	 * @param   {number}  userId
+	 * @param   {Object}  [trx]  the transaction to write in
+	 * @returns {Promise<{backup_codes: string[]} | null>}  null when codes exist
 	 */
 	ensureBackupCodes: async (userId, trx) => {
 		if (await backupCodes.count(userId, trx)) {
@@ -135,6 +137,8 @@ const internalMfa = {
 	},
 
 	/**
+	 * Needs a current TOTP code (a backup code does not do); the old codes stop working and the user's sessions end
+	 *
 	 * @param   {Access}  access
 	 * @param   {number}  userId
 	 * @param   {string}  token

@@ -293,6 +293,7 @@ const writePlacePagesOf = async (kind, model, { onRowError } = {}) => {
  * every enabled host and access list (a lost pages folder heals on restart). Never throws.
  *
  * @param   {Object} [deps]
+ * @param   {Object} [deps.log]
  * @returns {Promise<void>}
  */
 const startLandingPages = async ({ log = logger } = {}) => {
@@ -331,7 +332,7 @@ const startLandingPages = async ({ log = logger } = {}) => {
  * page (as the start does). A missing landing_pages row reads as the defaults. Runs inside the restore's queue job,
  * which tests and reloads nginx afterwards.
  *
- * @param   {string[]} types  the restored types
+ * @param   {string[]} [types]  the restored types
  * @returns {Promise<void>}
  */
 const reloadLandingPagesAfterRestore = async (types = []) => {
