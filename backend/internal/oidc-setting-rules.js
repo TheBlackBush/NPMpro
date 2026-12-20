@@ -30,6 +30,9 @@ const normalizeDomains = (domains) => [
 ];
 
 /**
+ * The meta to store: the body laid over the stored one (locked keys ignored, a sent client secret encrypted). Throws
+ * error.oidc-secret-required when the issuer URL or client ID changes while a secret is stored and no new one is sent.
+ *
  * @param   {Object}    stored   current meta (client_secret encrypted)
  * @param   {Object}    body     validated request body
  * @param   {string[]}  locked   keys set by env vars, ignored in the body
