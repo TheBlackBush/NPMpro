@@ -692,7 +692,7 @@ it("links a user at the first OIDC sign-in, refuses another subject for its emai
 	assert.ok(row.npmpro_oidc_linked_on);
 	assert.equal(JSON.parse((await auditOf("oidc-linked", id)).meta).issuer, ISSUER);
 
-	// the API sends the link date and the password flag, never the issuer or the subject (Review Focus 4)
+	// the API sends the link date and the password flag, never the issuer or the subject
 	const listed = (await admin.get("/users")).body.find((user) => user.id === id);
 	assert.equal(listed.npmpro_has_password, true);
 	assert.ok(listed.npmpro_oidc_linked_on);

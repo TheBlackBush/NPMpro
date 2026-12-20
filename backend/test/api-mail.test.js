@@ -109,7 +109,7 @@ it("answers the permissions: a user 403, no session 401, an admin token reads bu
 	assert.equal((await token.get("/settings/email")).status, 200);
 	assert.equal((await token.get("/settings/notifications")).status, 200);
 	assert.equal((await token.put("/settings/email", { port: 25 })).status, 403);
-	// the public URL is the address of reset links: a token cannot move it (D13)
+	// the public URL is the address of reset links: a token cannot move it
 	assert.equal((await token.put("/settings/notifications", { default_language: "de" })).status, 403);
 	assert.equal((await admin.put("/settings/notifications", { default_language: "en" })).status, 200);
 });

@@ -49,7 +49,7 @@ it("answers the defaults of a fresh install without any secret", async () => {
 	assert.equal(res.status, 200, res.text);
 	assert.equal(res.body.enabled, false);
 	assert.equal(res.body.api_url, "http://127.0.0.1:8080");
-	// empty on new installs (user decision 2026-11-12)
+	// empty on new installs
 	assert.equal(res.body.appsec_url, "");
 	assert.equal(res.body.ban_response, "page");
 	assert.equal(res.body.admin_ui, "bans");

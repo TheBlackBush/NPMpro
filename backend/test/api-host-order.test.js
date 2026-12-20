@@ -7,8 +7,7 @@ import { startApi } from "./support/api.js";
 import { acmeDirectory, certbotFails, certbotSucceeds, makeCertificate } from "./support/certbot.js";
 import { countRows, created, fileExists, reloads } from "./support/hosts.js";
 
-// The order of the steps of a host save is behaviour: these tests were written before the host services moved into
-// internal/host-service.js and must pass unchanged after each move.
+// The order of the steps of a host save (internal/host-service.js) is behaviour: it must not change.
 let counter = 0;
 let api;
 let admin;
