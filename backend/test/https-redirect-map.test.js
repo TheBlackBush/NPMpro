@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { it } from "node:test";
 
-// The Force HTTPS redirect of _common.conf and default.conf asks nginx.conf's $npmpro_https_redirect: plain http goes to
-// https except the ACME HTTP-01 challenge path ($uri, nginx's normalised path). This reads the map from nginx.conf and
-// looks keys up the way nginx does (exact strings first, then the regexes in order, else the default).
+// The Force HTTPS redirect of _common.conf and default.conf asks nginx.conf's $npmpro_https_redirect: plain http goes
+// to https except the ACME HTTP-01 challenge path ($uri, nginx's normalised path). This reads the map from nginx.conf
+// and looks keys up the way nginx does (exact strings first, then the regexes in order, else the default).
 const NGINX_CONF = readFileSync(new URL("../../rootfs/usr/local/nginx/conf/nginx.conf", import.meta.url), "utf8");
 const MAP_HEAD = 'map "$npmpro_forwarded_proto:$uri" $npmpro_https_redirect {';
 const ENTRY = /^(?<key>"[^"]*"|\S+)\s+(?<value>\S+);$/u;

@@ -88,7 +88,7 @@ for (const value of ["444", "congratulations", "404", "html"]) {
 }
 
 it("bumps the template version, so existing installs rewrite their host configs", () => {
-	// 25 is the version that added the host id; a later template change raises it again
+	// 25 is the version that added the host id; a later template change only raises it
 	const version = TEMPLATE_VERSION.exec(readFileSync(ENVS_SH, "utf8"))?.groups.version;
 	assert.ok(Number(version) >= 25, `TV is ${version}`);
 });

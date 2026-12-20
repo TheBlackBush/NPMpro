@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import { it } from "node:test";
 
 // components/audit-log-user-object.json is the user object with a nullable email and name (an API token reads them as
-// null). allOf cannot relax a type, so it is a copy: this test fails when the user object changes and the copy does not.
+// null). allOf cannot relax a type, so it is a copy: this test fails when the user object changes and the copy
+// does not.
 
 const read = async (name) => JSON.parse(await readFile(`${import.meta.dirname}/../schema/components/${name}`, "utf8"));
 

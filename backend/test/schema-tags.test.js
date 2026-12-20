@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { it } from "node:test";
 import { getCompiledSchema } from "../schema/index.js";
 
-// the order of the UI menu, then the Settings sections, then the technical groups (item 27 PR 4)
+// the order of the UI menu, then the Settings sections, then the technical groups
 const EM_DASH = /\u2014/u;
 const USE_A_TOKEN = /\*\*Use a token\*\*/u;
 const OLD_WORDS = /Authorize|bearerAuth|cookieAuth|Swagger/u;

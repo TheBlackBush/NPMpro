@@ -32,7 +32,7 @@ const logs = () => {
 	return { lines, info: (m) => lines.push(["info", m]), warn: (m) => lines.push(["warn", m]) };
 };
 
-// the walker of the real code is Task 4.7's; this one holds a list of sealed texts
+// a stand-in for the real walker: it holds a list of sealed texts
 const fakeWalker = (texts = []) => ({
 	sampleSealed: async () => texts,
 	openWith: (key, text) => boxOf(key).decrypt(text),

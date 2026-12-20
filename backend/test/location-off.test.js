@@ -5,7 +5,7 @@ import path from "node:path";
 import { before, it } from "node:test";
 import { renderRateLimit } from "../lib/rate-limit.js";
 
-// one test of a disabled location for the rendered locations and their rate limit (M2): a location that is rendered
+// one test of a disabled location for the rendered locations and their rate limit: a location that is rendered
 // is limited, a location that is skipped gets no zone, whatever form the stored flag has
 
 let internalNginx;
