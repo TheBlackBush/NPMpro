@@ -14,7 +14,7 @@ What to check or do when you update NPMpro, and the variables that are not suppo
 
 Host configs are rewritten at the first start whenever a template or an environment value changed. The log says "At least one env or the template version changed, all hosts will be regenerated", and the entries below say nothing more about it. Read this page and the [changelog](https://github.com/TheBlackBush/NPMpro/blob/develop/CHANGELOG.md) before you pull a new image.
 
-On SQLite, NPMpro copies the database to `/data/backups/database` before pending database migrations run (files named `database-<time>-v<version>.sqlite`). The newest 5 are kept, plus the one copy taken before the conversion of an older develop image database (`develop-conversion-...`), which is never removed automatically. A copy holds the secrets the database held at that time, so treat the folder like the database. On MySQL, MariaDB and PostgreSQL no copy is made: take your own backup.
+On SQLite, NPMpro copies the database to `/data/backups/database` before pending database migrations run (files named `database-<time>-v<version>.sqlite`). The newest 5 are kept, plus the one copy taken before the conversion of a database from the develop image of the project NPMpro is based on (`develop-conversion-...`, see [If you ran the develop image](Upgrading-from-NPMplus#if-you-ran-the-develop-image)), which is never removed automatically. A copy holds the secrets the database held at that time, so treat the folder like the database. On MySQL, MariaDB and PostgreSQL no copy is made: take your own backup.
 
 To go back to the previous image, follow the steps in [Database backup and restore](Database#database-backup-and-restore) with the copy you want.
 
