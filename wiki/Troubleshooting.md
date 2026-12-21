@@ -33,7 +33,7 @@ Find your symptom in the table, then read that section or page.
 
 When a startup check fails, the container prints the reason (`docker logs npmpro`) and waits instead of starting. Common messages:
 
-- **Port already in use:** another service listens on 80 or 443. The log says `nginx could not open its ports, they are in use: <port/protocol: process>`; NPMpro starts by itself once the port is free. **What to do:** stop the other service or change `HTTP_PORT` or `HTTPS_PORT`. For port 81 (the web UI) change `NPM_PORT`.
+- **Port already in use:** another service listens on 80 or 443. The container stays up but unhealthy, with nginx `bind() ... Address in use` lines in the log (`nginx could not open its ports, they are in use: ...` when the port was taken later). **What to do:** stop the other service or change `HTTP_PORT` or `HTTPS_PORT` (port 81: `NPM_PORT`), then restart the container.
 - **"All certbot certs have been copied, please remove the /etc/letsencrypt mountpoint and redeploy ..."**: the migration copied the certificates and waits. **What to do:** remove the `/etc/letsencrypt` mount from `compose.yaml` and recreate the container.
 - **"Copying /etc/letsencrypt to /data/tls/certbot failed ..."**: **What to do:** fix the cause named above it (free space, file owner), keep the mount and restart.
 - **"/data is not mounted! Check your compose.yaml."** **What to do:** add the `/data` volume.
@@ -67,7 +67,7 @@ NPMpro restarts nginx by itself when its master process died; the health check f
 
 ## A host shows offline or "Config error"
 
-NPMpro tests the nginx config whenever it writes one. If the test fails, the host gets a red "Config error" status (click it for the nginx message) and nginx keeps running with the other hosts.
+NPMpro tests every nginx config it writes. A failing host gets a red "Config error" status (click it for the nginx message); nginx keeps serving the others.
 
 - The usual cause is custom or advanced config of that host (or a custom location).
 - If the formatter fails on non-standard custom config, turn off Format nginx configs (Settings, Advanced).
@@ -89,7 +89,7 @@ NPMpro tests the nginx config whenever it writes one. If the test fails, the hos
 
 ## Certbot names a certificate that no longer exists
 
-The log shows `Certbot lineage npm-<id> has no certificate and is no longer renewed`. This is normal after a certificate was deleted: NPMpro moves its renewal file to `/data/tls/certbot/renewal-orphans/`, so it is not renewed and does not count against your CA's rate limits.
+The log shows `Certbot lineage npm-<id> has no certificate and is no longer renewed`. This is normal after a certificate was deleted: NPMpro moves its renewal file to `/data/tls/certbot/renewal-orphans/`, so it does not count against your CA's rate limits.
 
 - Moving the file back does not help: the next run moves it again.
 - Nothing moves during a restore or database move, or when the certificate list is unreadable.
