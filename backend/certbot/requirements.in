@@ -5,3 +5,6 @@
 # pinned here too, so the weekly lock refresh cannot move it ahead of certbot: the certbot group moves both.
 certbot==5.12.1
 acme==5.12.1
+# certbot-dns-oraclecloud needs the oci SDK, which takes cryptography below 51 (oci 2.195.0): without this cap the
+# lock refresh moves cryptography to 51 and that DNS plugin no longer installs. Remove it once oci allows 51.
+cryptography<51
