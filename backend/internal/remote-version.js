@@ -1,7 +1,8 @@
 import { remoteVersion as logger } from "../logger.js";
 import pjson from "../package.json" with { type: "json" };
 
-// release builds are versioned "<YYYY.M.PATCH>-<commit>", releases are tagged "v<YYYY.M.PATCH>" (any three numbers compare)
+// release builds are versioned "<YYYY.M.PATCH>-<commit>", releases are tagged "v<YYYY.M.PATCH>";
+// any three numbers compare
 const releaseBuildPattern = /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-[0-9a-f]+$/u;
 const releaseTagPattern = /^v?(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$/u;
 

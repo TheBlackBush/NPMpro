@@ -198,8 +198,8 @@ it("pins certbot's own DNS plugins and acme at the certbot version of requiremen
 	}
 });
 
-// main keeps its own small renovate.json (only the GitHub Actions updates of main): the rules live on develop
-const renovateRules = renovate.customManagers ? false : "renovate.json has no custom managers (the main branch)";
+// main keeps its own small renovate.json, the one that lists the base branches: the rules live on develop
+const renovateRules = renovate.baseBranchPatterns ? "the renovate.json of the main branch" : false;
 
 it("lets Renovate's DNS plugin manager find the pin of every entry in dns-plugins.json", {
 	skip: renovateRules,
