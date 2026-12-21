@@ -62,15 +62,40 @@ end_leftovers() {
     return 0
 }
 
-# "port/protocol holder" for each listener of a port nginx needs; holder is "name (pid N)" or "a process outside this container"
+# "port/protocol holder" for each listener on an address and port nginx binds: a v4 listener blocks the v4 binding only, a
+# v6 one the v6 binding only, and a wildcard (0.0.0.0, ::) or an equal address blocks. The holder is "name (pid N)" or
+# "a process outside this container".
 port_holders() {
-    ports=" ${HTTP_PORT:-80}/tcp ${HTTPS_PORT:-443}/tcp ${NPM_PORT:-81}/tcp "
-    [ "${DISABLE_HTTP:-false}" = "true" ] && ports=" ${HTTPS_PORT:-443}/tcp ${NPM_PORT:-81}/tcp "
-    [ "${DISABLE_H3_QUIC:-false}" = "true" ] || ports="$ports${HTTPS_PORT:-443}/udp "
-    ${NPMPRO_TEST_NETSTAT:-netstat -ltunp} 2> /dev/null | awk -v ports="$ports" '
+    http="${HTTP_PORT:-80}"
+    https="${HTTPS_PORT:-443}"
+    admin="${NPM_PORT:-81}"
+    v4="${IPV4_BINDING:-0.0.0.0}"
+    admin_v4="${NPM_IPV4_BINDING:-0.0.0.0}"
+    v6="${IPV6_BINDING:-[::]}"
+    admin_v6="${NPM_IPV6_BINDING:-[::]}"
+    # entries: family,address,port,protocol
+    want="4,$admin_v4,$admin,tcp 4,$v4,$https,tcp"
+    [ "${DISABLE_HTTP:-false}" = "true" ] || want="$want 4,$v4,$http,tcp"
+    [ "${DISABLE_H3_QUIC:-false}" = "true" ] || want="$want 4,$v4,$https,udp"
+    if [ "${DISABLE_IPV6:-false}" != "true" ]; then
+        want="$want 6,$admin_v6,$admin,tcp 6,$v6,$https,tcp"
+        [ "${DISABLE_HTTP:-false}" = "true" ] || want="$want 6,$v6,$http,tcp"
+        [ "${DISABLE_H3_QUIC:-false}" = "true" ] || want="$want 6,$v6,$https,udp"
+    fi
+    ${NPMPRO_TEST_NETSTAT:-netstat -ltunp} 2> /dev/null | awk -v want="$want" '
+        function bare(a) { gsub(/[][]/, "", a); return a }
+        function any(a) { return a == "" || a == "0.0.0.0" || a == "::" || a == "*" }
+        BEGIN { count = split(want, entries, " ") }
         $1 ~ /^(tcp|udp)/ {
-            n = split($4, a, ":"); key = substr($1, 1, 3); key = a[n] "/" key
-            if (index(ports, " " key " ") == 0 || seen[key]++) next
+            addr = $4; sub(/:[0-9]+$/, "", addr); addr = bare(addr)
+            port = $4; sub(/^.*:/, "", port)
+            family = ($1 ~ /6$/) ? "6" : "4"; proto = substr($1, 1, 3); key = port "/" proto
+            hit = 0
+            for (i = 1; i <= count; i++) {
+                split(entries[i], e, ",")
+                if (e[1] == family && e[3] == port && e[4] == proto && (any(addr) || any(bare(e[2])) || addr == bare(e[2]))) hit = 1
+            }
+            if (!hit || seen[key]++) next
             owner = ""; for (i = ($6 == "LISTEN" ? 7 : 6); i <= NF; i++) owner = owner (owner == "" ? "" : " ") $i
             if (match(owner, /^[0-9]+\//)) { print key " " substr(owner, RSTART + RLENGTH) " (pid " substr(owner, 1, RLENGTH - 1) ")" }
             else print key " a process outside this container"
@@ -100,8 +125,8 @@ start() {
     if ! master_alive; then
         end_leftovers
         rm -f "$RUN_DIR/nginx.sock" "$RUN_DIR/nginx-control.sock"
+        wait_for_ports
     fi
-    wait_for_ports
     exec "${NPMPRO_TEST_NGINX_BIN:-nginx}" -e stderr -l unix:/run/nginx-control.sock
 }
 

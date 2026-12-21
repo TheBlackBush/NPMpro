@@ -1,7 +1,6 @@
 #!/usr/bin/env sh
 # Tests rootfs/usr/local/bin/nginx-run.sh and the master check of healthcheck.sh against a fake /proc and a fake /run.
 # Run from backend/: sh test/nginx-run.test.sh
-# shellcheck disable=SC2319
 set -u
 
 BIN="$(cd "$(dirname "$0")/../.." && pwd)/rootfs/usr/local/bin"
@@ -64,6 +63,7 @@ FAKE_UID=0 run_wrapper
 grep -q '^nginx -e stderr -l unix:/run/nginx-control.sock' "$work/log"
 a=$?
 [ ! -e "$work/run/nginx.sock" ] && [ ! -e "$work/run/nginx-control.sock" ]
+# shellcheck disable=SC2319
 check "no pid file: the sockets are removed and nginx starts" $((a + $?))
 
 # a pid file naming a dead process is the same
@@ -71,6 +71,7 @@ fresh
 echo 4242 > "$work/run/nginx/nginx.pid"
 FAKE_UID=0 run_wrapper
 [ ! -e "$work/run/nginx.sock" ] && [ ! -e "$work/run/nginx-control.sock" ]
+# shellcheck disable=SC2319
 check "stale pid file: the sockets are removed" $?
 
 # a pid file that names a live process that is not a master (a reused pid) is stale too
@@ -79,6 +80,7 @@ echo 77 > "$work/run/nginx/nginx.pid"
 proc 77 1 0 "sleep 1000"
 FAKE_UID=0 run_wrapper
 [ ! -e "$work/run/nginx.sock" ]
+# shellcheck disable=SC2319
 check "pid of an unrelated process: the sockets are removed" $?
 
 # a live master: nothing is removed, nothing is signalled, nginx still gets started (nginx itself refuses a second one)
@@ -149,6 +151,9 @@ fake_netstat() {
 run_busy() {
     (
         export NPMPRO_TEST_NGINX_RUN_DIR="$work/run" NPMPRO_TEST_NGINX_PROC_DIR="$work/proc" NPMPRO_TEST_NGINX_BIN="$work/bin/nginx"
+        unset HTTP_PORT HTTPS_PORT NPM_PORT DISABLE_HTTP DISABLE_H3_QUIC DISABLE_IPV6 IPV4_BINDING IPV6_BINDING NPM_IPV4_BINDING NPM_IPV6_BINDING
+        # shellcheck disable=SC2163,SC2086
+        [ -z "${BUSY_ENV:-}" ] || export $BUSY_ENV
         export NPMPRO_TEST_NETSTAT="${NETSTAT_CMD:-$work/netstat.sh}" NPMPRO_TEST_NGINX_POLL=0.2 NPMPRO_TEST_NGINX_REPEAT="${1:-60}"
         # shellcheck disable=SC1091
         . "$BIN/nginx-run.sh"
@@ -192,10 +197,10 @@ lines="$(grep -c 'waiting for port 80/tcp' "$work/err")"
 check "the line repeats after the repeat window" $?
 
 fresh
-printf '#!/bin/sh\nexit 1\n' > "$work/netstat.sh"
-chmod +x "$work/netstat.sh"
+printf '#!/bin/sh\nexit 1\n' > "$work/failing-netstat.sh"
+chmod +x "$work/failing-netstat.sh"
 printf 'tcp 0 0 :::80 :::* LISTEN 9/node\n' > "$work/netstat"
-run_busy
+NETSTAT_CMD="$work/failing-netstat.sh" run_busy
 grep -q '^nginx ' "$work/log"
 check "a failing netstat starts nginx at once" $?
 
@@ -203,6 +208,84 @@ fresh
 NETSTAT_CMD="$work/missing-netstat" run_busy
 grep -q '^nginx ' "$work/log"
 check "a missing netstat starts nginx at once" $?
+
+# one listener line, an env, and whether nginx starts at once (0) or waits (1 holder line in err)
+busy_case() {
+    fresh
+    printf '%s\n' "$2" > "$work/netstat"
+    BUSY_ENV="$3" run_busy
+}
+
+busy_case x 'tcp 0 0 :::80 :::* LISTEN 9/node' "DISABLE_HTTP=true"
+grep -q '^nginx ' "$work/log" && [ ! -s "$work/err" ]
+check "DISABLE_HTTP: a held HTTP port does not block" $?
+
+busy_case x 'udp 0 0 0.0.0.0:443 0.0.0.0:* 9/node' "DISABLE_H3_QUIC=true"
+grep -q '^nginx ' "$work/log" && [ ! -s "$work/err" ]
+check "DISABLE_H3_QUIC: a held udp port does not block" $?
+
+busy_case x 'tcp 0 0 0.0.0.0:443 0.0.0.0:* LISTEN 9/node' "HTTPS_PORT=8443"
+grep -q '^nginx ' "$work/log" && [ ! -s "$work/err" ]
+check "a custom HTTPS_PORT: port 443 does not block" $?
+
+busy_case x 'tcp 0 0 10.0.0.1:80 0.0.0.0:* LISTEN 9/node' "IPV4_BINDING=192.168.1.5"
+grep -q '^nginx ' "$work/log" && [ ! -s "$work/err" ]
+check "a different v4 address on the same port does not block" $?
+
+busy_case x 'tcp 0 0 127.0.0.1:81 0.0.0.0:* LISTEN 9/node' "NPM_IPV4_BINDING=192.168.1.5"
+grep -q '^nginx ' "$work/log" && [ ! -s "$work/err" ]
+check "a different admin address does not block" $?
+
+busy_case x 'tcp6 0 0 :::80 :::* LISTEN 9/node' "DISABLE_IPV6=true"
+grep -q '^nginx ' "$work/log" && [ ! -s "$work/err" ]
+check "DISABLE_IPV6: a held v6 port does not block" $?
+
+busy_case x 'tcp6 0 0 ::1:80 :::* LISTEN 9/node' "IPV6_BINDING=[2001:db8::5]"
+grep -q '^nginx ' "$work/log" && [ ! -s "$work/err" ]
+check "a different v6 address does not block" $?
+
+fresh
+printf 'tcp6 0 0 :::80 :::* LISTEN 9/node\n' > "$work/netstat"
+(sleep 1; : > "$work/netstat") &
+run_busy
+grep -q 'waiting for port 80/tcp, in use by node (pid 9)' "$work/err"
+check "a wildcard v6 listener blocks the v6 binding" $?
+
+fresh
+printf 'tcp 0 0 192.168.1.5:80 0.0.0.0:* LISTEN 9/node\n' > "$work/netstat"
+(sleep 1; : > "$work/netstat") &
+BUSY_ENV="IPV4_BINDING=192.168.1.5" run_busy
+grep -q 'waiting for port 80/tcp, in use by node (pid 9)' "$work/err" && grep -q '^nginx ' "$work/log"
+check "an equal address blocks" $?
+
+fresh
+printf 'tcp 0 0 0.0.0.0:80 0.0.0.0:* LISTEN 9/node\n' > "$work/netstat"
+(sleep 1; : > "$work/netstat") &
+BUSY_ENV="IPV4_BINDING=192.168.1.5" run_busy
+grep -q 'waiting for port 80/tcp' "$work/err"
+check "a wildcard listener blocks a specific binding" $?
+
+fresh
+printf 'tcp 0 0 192.168.1.5:80 0.0.0.0:* LISTEN 9/node\n' > "$work/netstat"
+(sleep 1; : > "$work/netstat") &
+run_busy
+grep -q 'waiting for port 80/tcp' "$work/err"
+check "a specific listener blocks the wildcard binding" $?
+
+fresh
+printf 'tcp 0 0 :::80 :::* LISTEN 9/node\n' > "$work/netstat"
+echo 100 > "$work/run/nginx/nginx.pid"
+proc 100 1 0 "nginx: master process nginx -e stderr"
+run_busy
+grep -q '^nginx ' "$work/log" && [ ! -s "$work/err" ]
+check "a live master: no wait" $?
+
+fresh
+printf 'tcp 0 0 0.0.0.0:443 0.0.0.0:* LISTEN -\n' > "$work/netstat"
+(sleep 1; : > "$work/netstat") &
+run_busy
+grep -q 'waiting for port 443/tcp, in use by a process outside this container' "$work/err"
+check "a tcp holder outside the container is named" $?
 
 # healthcheck: the master check
 master_check() (
