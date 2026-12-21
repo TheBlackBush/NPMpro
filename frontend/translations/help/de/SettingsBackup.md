@@ -22,7 +22,7 @@ Geplante Sicherungen schützen Sie vor fehlerhaften Änderungen, nicht vor dem V
 
 ### Gespeicherte Sicherungen
 
-Listet die Dateien auf dem Server. Laden Sie sie herunter, stellen Sie sie wieder her oder löschen Sie sie, oder wählen Sie **Sicherung hochladen**. NPMpro erstellt vor jeder Wiederherstellung, jedem Zusammenführen und jedem Datenbankumzug eine Sicherung mit der Bezeichnung **Automatisch**; sie braucht keine Passphrase und lässt sich nur auf dieser Instanz wiederherstellen.
+Listet die Dateien auf dem Server. Laden Sie sie herunter, stellen Sie sie wieder her oder löschen Sie sie, oder wählen Sie **Sicherung hochladen**. NPMpro erstellt vor jeder Wiederherstellung, jedem Zusammenführen, jedem Seitenimport und jedem Datenbankumzug eine Sicherung mit der Bezeichnung **Automatisch**; sie braucht keine Passphrase und lässt sich nur auf dieser Instanz wiederherstellen.
 
 ### Wiederherstellen
 

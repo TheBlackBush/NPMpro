@@ -54,7 +54,7 @@ With the default `network_mode: host`, NPMpro reaches a provider container throu
 2. **Auth Request Upstream** appears below it. Keep it empty to use the default from Settings, Forward authentication, or enter an upstream for this host only (same format as above). A host's own value wins over the default.
 3. Save. NPMpro writes the config, tests it, and the host is protected.
 
-**Custom locations** have their own **Auth Request** and **Auth Request Upstream** fields: open the location on the **Custom Locations** tab, the fields are in its **Options**. A custom location's **Auth Request** offers **Same as host** first, the default for new locations: the location is protected like the host, with the host's upstream (with the host on `none` it stays public). Choose `none` to make the path public on purpose: the form then shows a notice while the host itself uses forward authentication. Locations saved before keep their value.
+**Custom locations** have their own **Auth Request** and **Auth Request Upstream** fields: open the location on the **Custom Locations** tab, the fields are in its **Options**. A custom location's **Auth Request** offers **Same as host** first, the default for new locations: the location is protected like the host, with the host's upstream (with the host on `none` it stays public). Choose `none` to make the path public on purpose: the form then shows a notice while the host itself uses forward authentication. Existing locations keep their value.
 
 One host has one upstream per provider: a save that sets two different upstreams for one provider (on the host and a location, or on two locations) is refused; leave the location's upstream empty to use the host's. The upstream used is the host's own, then the one an enabled location sets, then the default from Settings, Forward authentication.
 
@@ -71,6 +71,6 @@ One host has one upstream per provider: a save that sets two different upstreams
 - **"Config error" on the host:** click the status to see the nginx message. Usually no upstream is set (see No upstream, no save above), or the custom or advanced config of the host conflicts with a helper path.
 - **500 error on every request:** the provider cannot be reached at the upstream, or it answers with something other than 2xx, 401 or 403. Check that the container runs and that its port is published on `127.0.0.1` (test with `curl -i http://127.0.0.1:9091`). `docker logs npmpro` names the failing auth request.
 - **Login loop:** the cookie of the provider is not sent back. Check its cookie domain and app URL and that the protected host and the provider domain share the parent domain.
-- **The service is reachable without login on some paths:** these paths are custom locations set to `none` (or saved before Same as host existed), or the first access list uses Satisfy Any.
+- **The service is reachable without login on some paths:** these paths are custom locations set to `none`, or the first access list uses Satisfy Any.
 
 For other problems see [Troubleshooting](Troubleshooting).

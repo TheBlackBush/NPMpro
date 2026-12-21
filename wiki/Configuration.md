@@ -19,7 +19,7 @@ Most settings live in the web UI under Settings. Startup-only options, and any s
 
 Settings, Environment lists every startup variable with its value or default, and every setting a variable locks. Passwords and keys show only whether they are set. The `INITIAL_*` variables are read on the first start only. Time zone, GoAccess report and the GoAccess options are read at start: saving stores the value, then restart (`docker restart npmpro`).
 
-`ACME_SERVER`, `ACME_EMAIL`, `ACME_EAB_KID` and `ACME_EAB_HMAC_KEY` set the ACME account of the instance. Each wins over Settings, Certificates and locks its field. Without them the first certificate request registers the account. The email is kept in backups, the EAB keys never.
+`ACME_SERVER`, `ACME_EMAIL`, `ACME_EAB_KID` and `ACME_EAB_HMAC_KEY` set the ACME account of the instance. Each wins over Settings, Certificates & TLS and locks its field. Without them the first certificate request registers the account. The email is kept in backups, the EAB keys never.
 
 ## How values are classified
 

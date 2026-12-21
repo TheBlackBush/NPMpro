@@ -22,7 +22,7 @@ Scheduled backups protect you from bad changes, not from losing the disk. Copy t
 
 ### Stored backups
 
-Lists the files on the server. Download, restore or delete them, or **Upload backup**. NPMpro makes an **Automatic** backup before every restore, merge and database move; it needs no passphrase and restores only on this instance.
+Lists the files on the server. Download, restore or delete them, or **Upload backup**. NPMpro makes an **Automatic** backup before every restore, merge, page import and database move; it needs no passphrase and restores only on this instance.
 
 ### Restore
 

@@ -12,10 +12,14 @@ Data of nginx-proxy-manager 2.17.0 and newer is taken over like older versions.
 6. Stop nginx-proxy-manager.
 7. Deploy the NPMpro compose.yaml with the `/etc/letsencrypt` mount. NPMpro copies your certificates into its data folder and then waits. `docker logs npmpro` says "All certbot certs have been copied, please remove the /etc/letsencrypt mountpoint and redeploy". The web UI is not up yet.
 8. Remove the `/etc/letsencrypt` line from `compose.yaml` and run `docker compose up -d`. NPMpro now starts with the copied certificates (your old folder stays untouched; delete it when everything works).
-9. Check every host: websockets are always on (the button is gone), and only administrators can set custom nginx config. More in [Host options](Host-options).
+9. Check every host: websockets are always on (the button is gone), and only administrators can set custom nginx config. The per-host switches Cache Assets and Block Common Exploits do not exist in NPMpro: a host that had Cache Assets on or Block Common Exploits off loses that setting. More in [Host options](Host-options).
 10. If you proxy NPMpro (or NPM) through another NPMpro (or NPM) instance, change the scheme from http to https.
 11. Check: sign in, open a host, request one certificate.
 12. Report migration issues: https://github.com/TheBlackBush/NPMpro/issues
+
+## ACME account
+
+A migrated certificate names the ACME account of its old certbot folder. If NPMpro does not know that account, the first renewal check registers a new account with the CA before it renews (with `ACME_EMAIL` as the address when set). The log shows `certbot register`. This is expected and needs no action.
 
 ## Users and their Allowed Proxy Hosts
 

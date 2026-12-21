@@ -22,7 +22,7 @@ I backup pianificati ti proteggono dalle modifiche sbagliate, non dalla perdita 
 
 ### Backup memorizzati
 
-Elenca i file sul server. Scaricali, ripristinali o eliminali, oppure usa **Carica backup**. NPMpro crea un backup **Automatico** prima di ogni ripristino, unione e spostamento del database; non richiede passphrase e si ripristina solo su questa istanza.
+Elenca i file sul server. Scaricali, ripristinali o eliminali, oppure usa **Carica backup**. NPMpro crea un backup **Automatico** prima di ogni ripristino, unione, importazione di pagine e spostamento del database; non richiede passphrase e si ripristina solo su questa istanza.
 
 ### Ripristino
 

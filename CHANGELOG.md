@@ -39,12 +39,12 @@ below as its release notes.
 - **DNS:** fetch the domains of a Cloudflare, DigitalOcean, Hetzner Cloud, Gandi, OVH, PowerDNS, Linode, Vultr, deSEC, bunny.net,
   Porkbun, IONOS or GoDaddy (old plugin) credential from the provider.
 - **DNS:** Merge DNS credentials: **Merge into...** in the row menu moves the certificates, Dynamic DNS records and domains of a credential to another of the same provider and owner; the list shows which credentials hold the same key.
-- **Certificates:** the ACME account in Settings, Certificates as a connection: a status card (Connected, Waiting, Failed or Not
+- **Certificates:** the ACME account in Settings, Certificates & TLS as a connection: a status card (Connected, Waiting, Failed or Not
   connected) with Change, Try again and Connect, and a Connect window for the CA (Let's Encrypt, ZeroSSL, Google Trust
   Services or a directory URL), email and EAB keys; Replace account is a button next to Change. The ACME profile is a
   list of the profiles the CA offers. A set `ACME_*` variable locks its field.
 - **Certificates:** request a certificate from another CA than the instance default (administrators add CAs under Other
-  CAs in Settings, Certificates), see each certificate's CA in the list, and re-issue a certificate on another CA (the
+  CAs in Settings, Certificates & TLS), see each certificate's CA in the list, and re-issue a certificate on another CA (the
   old certificate is revoked, except on a re-issue to Let's Encrypt staging, which the window warns about).
 - **Certificates:** edit the domain names of an ACME certificate (Edit in its row); it is requested again under the same
   entry, the window warns about names hosts still use, and a failure changes nothing.
@@ -198,7 +198,7 @@ below as its release notes.
 - **Hosts:** the hosts report counts only the host types the user may view.
 - **Start:** a container whose HTTP or HTTPS port was busy during the first nginx reload starts on its own once the port is free, and the log says that the port is in use (with the process, when it runs in the container).
 - **CrowdSec:** an API key the LAPI refuses no longer makes AppSec block every request when the failure action is deny (an AppSec 401 the LAPI does not confirm still follows the failure action); Settings and the dashboard report the refused key.
-- **Start log:** an ACME email saved in Settings, Certificates is shown as set (with its source) instead of "not set".
+- **Start log:** an ACME email saved in Settings, Certificates & TLS is shown as set (with its source) instead of "not set".
 - **Version check:** no error in the log while no release is published (GitHub answers 404).
 - **Certificates:** Certbot no longer renews certificates that were deleted in NPMpro (on an install with at least one
   certificate left).
