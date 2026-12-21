@@ -19,7 +19,7 @@ Data of nginx-proxy-manager 2.17.0 and newer is taken over like older versions.
 
 ## ACME account
 
-A migrated certificate names the ACME account of its old certbot folder. If NPMpro does not know that account, the first renewal check registers a new account with the CA before it renews (with `ACME_EMAIL` as the address when set). The log shows `certbot register`. This is expected and needs no action.
+A migrated certificate names the ACME account of its old certbot folder. If NPMpro does not know that account, the renewal check that runs at the first start registers a new account with the CA before it renews (with `ACME_EMAIL` as the address when set). This is expected and needs no action.
 
 ## Users and their Allowed Proxy Hosts
 

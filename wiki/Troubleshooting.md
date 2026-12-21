@@ -92,6 +92,7 @@ NPMpro tests the nginx config whenever it writes one. If the test fails, the hos
 The log shows `Certbot lineage npm-<id> has no certificate and is no longer renewed`. This is normal after a certificate was deleted: NPMpro moves its renewal file to `/data/tls/certbot/renewal-orphans/`, so it is not renewed and does not count against your CA's rate limits.
 
 - Moving the file back does not help: the next run moves it again.
+- Nothing moves during a restore or database move, or when the certificate list is unreadable.
 - The moved file can be deleted, and `/data/tls/certbot/live/npm-<id>` and `archive/npm-<id>` too, once nothing outside NPMpro uses them.
 
 **What to do:** to serve the domain again, create a new certificate in NPMpro (new id, own lineage). With no certificate at all NPMpro moves nothing and logs `Orphan certbot lineages not checked`: create a certificate first, or move those files yourself.
