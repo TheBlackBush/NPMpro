@@ -2,6 +2,7 @@
 # dinit starts nginx through this. After a master that was killed, its workers keep the ports and the sockets, so every
 # restart would fail with "address in use": end those workers first, drop sockets no live master owns, then start nginx.
 # A worker whose parent is a live master is never touched. Everything the tests need to move is a variable or a function.
+# A port nginx needs that another process holds would make nginx exit and dinit give up: wait for it to be free instead.
 RUN_DIR="${NPMPRO_TEST_NGINX_RUN_DIR:-/run}"
 PID_FILE="${NPMPRO_TEST_NGINX_PID_FILE:-$RUN_DIR/nginx/nginx.pid}"
 PROC_DIR="${NPMPRO_TEST_NGINX_PROC_DIR:-/proc}"
@@ -61,11 +62,46 @@ end_leftovers() {
     return 0
 }
 
+# "port/protocol holder" for each listener of a port nginx needs; holder is "name (pid N)" or "a process outside this container"
+port_holders() {
+    ports=" ${HTTP_PORT:-80}/tcp ${HTTPS_PORT:-443}/tcp ${NPM_PORT:-81}/tcp "
+    [ "${DISABLE_HTTP:-false}" = "true" ] && ports=" ${HTTPS_PORT:-443}/tcp ${NPM_PORT:-81}/tcp "
+    [ "${DISABLE_H3_QUIC:-false}" = "true" ] || ports="$ports${HTTPS_PORT:-443}/udp "
+    ${NPMPRO_TEST_NETSTAT:-netstat -ltunp} 2> /dev/null | awk -v ports="$ports" '
+        $1 ~ /^(tcp|udp)/ {
+            n = split($4, a, ":"); key = substr($1, 1, 3); key = a[n] "/" key
+            if (index(ports, " " key " ") == 0 || seen[key]++) next
+            owner = ""; for (i = ($6 == "LISTEN" ? 7 : 6); i <= NF; i++) owner = owner (owner == "" ? "" : " ") $i
+            if (match(owner, /^[0-9]+\//)) { print key " " substr(owner, RSTART + RLENGTH) " (pid " substr(owner, 1, RLENGTH - 1) ")" }
+            else print key " a process outside this container"
+        }' 2> /dev/null
+}
+
+# poll every 2 seconds while a port is held; the same line at most every 60 seconds. A missing or failing netstat ends it.
+wait_for_ports() {
+    poll="${NPMPRO_TEST_NGINX_POLL:-2}"
+    repeat="${NPMPRO_TEST_NGINX_REPEAT:-60}"
+    last_text=""
+    last_at=0
+    while :; do
+        text="$(port_holders | sed 's/^\([^ ]*\) \(.*\)$/port \1, in use by \2/' | head -n 1)"
+        [ -n "$text" ] || return 0
+        now="$(date +%s)"
+        if [ "$text" != "$last_text" ] || [ $((now - last_at)) -ge "$repeat" ]; then
+            echo "nginx-run: waiting for $text" >&2
+            last_text="$text"
+            last_at="$now"
+        fi
+        sleep "$poll"
+    done
+}
+
 start() {
     if ! master_alive; then
         end_leftovers
         rm -f "$RUN_DIR/nginx.sock" "$RUN_DIR/nginx-control.sock"
     fi
+    wait_for_ports
     exec "${NPMPRO_TEST_NGINX_BIN:-nginx}" -e stderr -l unix:/run/nginx-control.sock
 }
 

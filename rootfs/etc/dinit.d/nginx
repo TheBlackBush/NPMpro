@@ -1,5 +1,8 @@
 type = process
+# dinit 0.22.1 stops restarting after 3 restarts in 10 s: keep retrying every 5 s (a busy stream port, a broken config)
 command = /usr/local/bin/nginx-run.sh
 term-signal = QUIT
 restart = yes
+restart-limit-count = 0
+restart-delay = 5
 options = shares-console

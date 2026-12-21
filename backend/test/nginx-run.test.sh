@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 # Tests rootfs/usr/local/bin/nginx-run.sh and the master check of healthcheck.sh against a fake /proc and a fake /run.
 # Run from backend/: sh test/nginx-run.test.sh
+# shellcheck disable=SC2319
 set -u
 
 BIN="$(cd "$(dirname "$0")/../.." && pwd)/rootfs/usr/local/bin"
@@ -41,7 +42,7 @@ proc() {
 # (a QUIT removes it from the fake /proc), id answers the uid the case runs as
 run_wrapper() {
     (
-        export NPMPRO_TEST_NGINX_RUN_DIR="$work/run" NPMPRO_TEST_NGINX_PROC_DIR="$work/proc" NPMPRO_TEST_NGINX_BIN="$work/bin/nginx" NPMPRO_TEST_NGINX_RUN_WAIT=1
+        export NPMPRO_TEST_NGINX_RUN_DIR="$work/run" NPMPRO_TEST_NGINX_PROC_DIR="$work/proc" NPMPRO_TEST_NGINX_BIN="$work/bin/nginx" NPMPRO_TEST_NGINX_RUN_WAIT=1 NPMPRO_TEST_NETSTAT=true
         export PATH="$work/bin:$PATH"
         # shellcheck disable=SC2329
         id() { echo "$FAKE_UID"; }
@@ -138,6 +139,70 @@ proc 601 1 0 "node /app/index.js"
 FAKE_UID=0 run_wrapper
 [ -d "$work/proc/601" ] && ! grep -q '^kill' "$work/log"
 check "other processes are not signalled" $?
+
+# busy ports: a fake netstat prints the file $work/netstat; a background job empties it after a moment
+fake_netstat() {
+    printf '#!/bin/sh\ncat "%s/netstat" 2>/dev/null\n' "$work" > "$work/netstat.sh"
+    chmod +x "$work/netstat.sh"
+}
+
+run_busy() {
+    (
+        export NPMPRO_TEST_NGINX_RUN_DIR="$work/run" NPMPRO_TEST_NGINX_PROC_DIR="$work/proc" NPMPRO_TEST_NGINX_BIN="$work/bin/nginx"
+        export NPMPRO_TEST_NETSTAT="${NETSTAT_CMD:-$work/netstat.sh}" NPMPRO_TEST_NGINX_POLL=0.2 NPMPRO_TEST_NGINX_REPEAT="${1:-60}"
+        # shellcheck disable=SC1091
+        . "$BIN/nginx-run.sh"
+    ) 2> "$work/err"
+}
+
+fresh
+fake_netstat
+printf 'tcp        0      0 :::443                  :::*                    LISTEN      77/node\ntcp 0 0 0.0.0.0:3000 0.0.0.0:* LISTEN 5/x\n' > "$work/netstat"
+(sleep 1; : > "$work/netstat") &
+run_busy
+grep -q '^nginx ' "$work/log" && [ "$(grep -c 'nginx-run: waiting for port 443/tcp, in use by node (pid 77)' "$work/err")" = "1" ]
+check "a busy HTTPS port: waits, logs the holder once, then starts nginx" $?
+
+fresh
+printf 'tcp 0 0 0.0.0.0:3000 0.0.0.0:* LISTEN 5/x\ntcp 0 0 0.0.0.0:8080 0.0.0.0:* LISTEN 6/y\n' > "$work/netstat"
+run_busy
+grep -q '^nginx ' "$work/log" && [ ! -s "$work/err" ]
+check "ports that are not nginx's do not block" $?
+
+fresh
+printf 'udp 0 0 0.0.0.0:443 0.0.0.0:* -\n' > "$work/netstat"
+(sleep 1; : > "$work/netstat") &
+run_busy
+grep -q 'waiting for port 443/udp, in use by a process outside this container' "$work/err" && grep -q '^nginx ' "$work/log"
+check "a busy udp HTTPS port (HTTP/3) from outside the container waits" $?
+
+fresh
+printf 'tcp 0 0 :::81 :::* LISTEN 9/some tool\n' > "$work/netstat"
+(sleep 1; : > "$work/netstat") &
+run_busy
+grep -q 'waiting for port 81/tcp, in use by some tool (pid 9)' "$work/err"
+check "the admin port counts" $?
+
+fresh
+printf 'tcp 0 0 :::80 :::* LISTEN 9/node\n' > "$work/netstat"
+(sleep 2; : > "$work/netstat") &
+run_busy 1
+lines="$(grep -c 'waiting for port 80/tcp' "$work/err")"
+[ "$lines" -ge 2 ]
+check "the line repeats after the repeat window" $?
+
+fresh
+printf '#!/bin/sh\nexit 1\n' > "$work/netstat.sh"
+chmod +x "$work/netstat.sh"
+printf 'tcp 0 0 :::80 :::* LISTEN 9/node\n' > "$work/netstat"
+run_busy
+grep -q '^nginx ' "$work/log"
+check "a failing netstat starts nginx at once" $?
+
+fresh
+NETSTAT_CMD="$work/missing-netstat" run_busy
+grep -q '^nginx ' "$work/log"
+check "a missing netstat starts nginx at once" $?
 
 # healthcheck: the master check
 master_check() (
