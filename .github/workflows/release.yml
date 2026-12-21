@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: the version to try, X.Y.Z (it must equal .version)
+        description: the version to try, YYYY.M.PATCH (it must equal .version)
         required: true
         type: string
   # the same dry run on PRs that change the release path (this also registers the workflow, which a dispatch needs)

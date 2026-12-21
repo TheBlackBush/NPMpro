@@ -16,6 +16,8 @@ Host configs are rewritten at the first start whenever a template or an environm
 
 On SQLite, NPMpro copies the database to `/data/backups/database` before pending database migrations run (files named `database-<time>-v<version>.sqlite`). The newest 5 are kept, plus the one copy taken before the conversion of a database from the develop image of the project NPMpro is based on (`develop-conversion-...`, see [If you ran the develop image](Upgrading-from-NPMplus#if-you-ran-the-develop-image)), which is never removed automatically. A copy holds the secrets the database held at that time, so treat the folder like the database. On MySQL, MariaDB and PostgreSQL no copy is made: take your own backup.
 
+Version numbers are `YYYY.M.PATCH` (Calendar Versioning): `2026.12.0` is the first release of December 2026, `2026.12.1` its first fix. Besides `latest` and the full version, each release moves a month tag such as `2026.12` to the newest release of that month. A change that needs action from you is listed on this page whatever the number says.
+
 To go back to the previous image, follow the steps in [Database backup and restore](Database#database-backup-and-restore) with the copy you want.
 
 ## Variables that were removed

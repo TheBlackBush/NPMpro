@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Prints the body of one section of CHANGELOG.md (the release notes of a version), without its heading and without
 # blank lines at the start and end. Refuses a version that has no section or a section without a list item.
-# Usage: changelog-section.sh <changelog file> <X.Y.Z | Unreleased>
+# Usage: changelog-section.sh <changelog file> <YYYY.M.PATCH | Unreleased>
 file="$1"
 want="$2"
 if [ ! -r "$file" ]; then
@@ -12,7 +12,7 @@ case "$want" in
     Unreleased) heading='## [Unreleased]' ;;
     *)
         if ! echo "$want" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::the version must be MAJOR.MINOR.PATCH or Unreleased, got '$want'" >&2
+            echo "::error::the version must be YYYY.M.PATCH or Unreleased, got '$want'" >&2
             exit 1
         fi
         heading="## [$want] - "

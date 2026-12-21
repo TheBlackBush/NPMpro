@@ -1,12 +1,15 @@
 # Changelog
 
 All notable changes to NPMpro are listed here. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
-and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release takes its section
-below as its release notes.
+and the versions follow [Calendar Versioning](https://calver.org/) as `YYYY.M.PATCH`: the year and month of the
+release (the month without a leading zero) and a patch number that counts from 0 within the month, so `2026.12.0` is
+the first release of December 2026. A change that needs action from you is marked in its entry and in the
+[Upgrade notes](https://github.com/TheBlackBush/NPMpro/wiki/Upgrade-notes). Each release takes its section below as its
+release notes.
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-21
+## [2026.12.0] - 2026-12-21
 
 ### Added
 
