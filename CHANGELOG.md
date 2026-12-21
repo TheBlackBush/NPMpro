@@ -6,6 +6,8 @@ below as its release notes.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
 ### Added
 
 - **Coming from nginx-proxy-manager or from the project NPMpro is based on:** read [Migrating from Nginx Proxy Manager](https://github.com/TheBlackBush/NPMpro/wiki/Migrating-from-Nginx-Proxy-Manager) or the [Upgrade notes](https://github.com/TheBlackBush/NPMpro/wiki/Upgrade-notes) first, then the first item of Changed and the Removed list below. Your data is taken over at the first start, so make a backup before you start, because going back to nginx-proxy-manager is not possible. A database from a develop image of the project NPMpro is based on is converted at the first start: everyone signs in again once, the response buffering modes are kept and dates are stored in the container time zone again.

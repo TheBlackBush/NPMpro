@@ -2,9 +2,6 @@
 
 NPMpro has an Unraid template, `unraid-npmpro.xml` in the repository. It starts the container with bridge networking, the ports 81, 8080 and 8443, the data in `/mnt/user/appdata/npmpro` and the same reduced capabilities as `compose.yaml`.
 
-<!-- remove at 1.0.0 -->
-Until the first release the template uses the `develop` image.
-
 ## Install
 
 **From the Apps tab** (once NPMpro is listed in Community Applications): Apps, search for NPMpro, Install.
@@ -12,13 +9,10 @@ Until the first release the template uses the `develop` image.
 **From the template file** (works now): open a terminal on the Unraid server (the `>_` icon) and run
 
 ```sh
-wget -O /boot/config/plugins/dockerMan/templates-user/my-NPMpro.xml https://raw.githubusercontent.com/TheBlackBush/NPMpro/develop/unraid-npmpro.xml
+wget -O /boot/config/plugins/dockerMan/templates-user/my-NPMpro.xml https://raw.githubusercontent.com/TheBlackBush/NPMpro/main/unraid-npmpro.xml
 ```
 
 Then Docker, Add Container, Template: choose NPMpro under User templates. Check the fields (below) and Apply.
-
-<!-- remove at 1.0.0 -->
-Until the first release the container's icon stays empty: the template points the icon (and its own address) at the `main` branch, which gets these files with that release. Everything else works.
 
 ## The fields
 
@@ -80,6 +74,6 @@ The template has only the fields above. Every other variable (`ACME_EMAIL`, `TRU
 
 ## Updating
 
-Docker, Check for Updates, then apply the update: Unraid pulls the new image and recreates the container with the same fields; the data in the Appdata folder stays. Read the [Upgrade notes](Upgrade-notes) first. <!-- remove at 1.0.0 -->From the first release on, the template uses the `latest` image; until then change the Repository field from `ghcr.io/theblackbush/npmpro:develop` to `ghcr.io/theblackbush/npmpro:latest` yourself once it exists.
+Docker, Check for Updates, then apply the update: Unraid pulls the new image and recreates the container with the same fields; the data in the Appdata folder stays. Read the [Upgrade notes](Upgrade-notes) first. The template uses the `latest` image. A container installed before 1.0.0 may still use `ghcr.io/theblackbush/npmpro:develop`: change its Repository field to `ghcr.io/theblackbush/npmpro:latest` once.
 
 An existing NPMpro data folder works as it is: point Appdata at it.

@@ -21,12 +21,9 @@ Cases that differ:
 1. Make a folder and open it: `mkdir npmpro && cd npmpro`.
 2. Download the file:
    ```bash
-   curl -fLO https://raw.githubusercontent.com/TheBlackBush/NPMpro/refs/heads/develop/compose.yaml
+   curl -fLO https://raw.githubusercontent.com/TheBlackBush/NPMpro/refs/heads/main/compose.yaml
    ```
 3. Open `compose.yaml` and set `TZ` to your time zone, for example `Europe/Berlin`. It is the only variable that is active in the file.
-
-<!-- remove at 1.0.0 -->
-Until the first release only the `develop` image exists: in `compose.yaml` change `image:` to `ghcr.io/theblackbush/npmpro:develop`.
 
 Leave the other lines as they are. The volume `/opt/npmpro:/data` keeps all your data on the machine. The compose file uses host networking, so ports 80, 443 and 81 must be free on the machine.
 
