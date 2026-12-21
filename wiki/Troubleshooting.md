@@ -33,7 +33,7 @@ Find your symptom in the table, then read that section or page.
 
 When a startup check fails, the container prints the reason (`docker logs npmpro`) and waits instead of starting. Common messages:
 
-- **Port already in use:** another service listens on 80 or 443. The container stays up but unhealthy, with nginx `bind() ... Address in use` lines in the log (on a new install's first start: `nginx could not open its ports, they are in use: ...`). **What to do:** stop the other service or change `HTTP_PORT` or `HTTPS_PORT` (port 81: `NPM_PORT`), then restart the container.
+- **Port already in use:** another process holds 80, 443 or 81 (host networking or inside the container; in bridge mode Docker refuses to start). NPMpro waits, unhealthy, logs the port and holder (`nginx-run: waiting for port 443/tcp, in use by ...`) and starts once the port is free. **What to do:** stop the other service or change `HTTP_PORT`, `HTTPS_PORT` (port 81: `NPM_PORT`), then restart.
 - **"All certbot certs have been copied, please remove the /etc/letsencrypt mountpoint and redeploy ..."**: the migration copied the certificates and waits. **What to do:** remove the `/etc/letsencrypt` mount from `compose.yaml` and recreate the container.
 - **"Copying /etc/letsencrypt to /data/tls/certbot failed ..."**: **What to do:** fix the cause named above it (free space, file owner), keep the mount and restart.
 - **"/data is not mounted! Check your compose.yaml."** **What to do:** add the `/data` volume.
