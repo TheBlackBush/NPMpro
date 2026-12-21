@@ -10,8 +10,8 @@ Data of nginx-proxy-manager 2.17.0 and newer is taken over like older versions.
 4. Set the paths of `/data` and `/etc/letsencrypt` to the ones you used with nginx-proxy-manager (uncomment the letsencrypt volume line for this). If those folders belong to a non-root user, set `PUID` and `PGID` to it and uncomment `FOWNER` and `DAC_OVERRIDE` in `cap_add`; without them the container takes the folders over, or stops with a message naming this fix ("/data/.env could not be created: /data belongs to user ...", "/data can not be read: it belongs to user ..." or, while `/etc/letsencrypt` is copied, "The files belong to another user: set PUID and PGID to that user and add the FOWNER and DAC_OVERRIDE capabilities ...").
 5. Optional: set `TZ`. Most other options can be set later in the web UI.
 6. Stop nginx-proxy-manager.
-7. Deploy the NPMpro compose.yaml.
-8. When NPMpro runs, remove the `/etc/letsencrypt` mount (its content was moved into `/data`) and redeploy.
+7. Deploy the NPMpro compose.yaml with the `/etc/letsencrypt` mount. NPMpro copies your certificates into its data folder and then waits. `docker logs npmpro` says "All certbot certs have been copied, please remove the /etc/letsencrypt mountpoint and redeploy". The web UI is not up yet.
+8. Remove the `/etc/letsencrypt` line from `compose.yaml` and run `docker compose up -d`. NPMpro now starts with the copied certificates (your old folder stays untouched; delete it when everything works).
 9. Check every host: websockets are always on (the button is gone), and only administrators can set custom nginx config. More in [Host options](Host-options).
 10. If you proxy NPMpro (or NPM) through another NPMpro (or NPM) instance, change the scheme from http to https.
 11. Check: sign in, open a host, request one certificate.

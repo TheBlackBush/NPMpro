@@ -34,6 +34,8 @@ Find your symptom in the table, then read that section or page.
 When a startup check fails, the container prints the reason (`docker logs npmpro`) and waits instead of starting. Common messages:
 
 - **Port already in use:** another service (or a second proxy) listens on 80, 443 or 81. **What to do:** stop it, or change `HTTP_PORT`, `HTTPS_PORT` or `NPM_PORT`.
+- **"All certbot certs have been copied, please remove the /etc/letsencrypt mountpoint and redeploy ..."**: the migration copied the certificates and waits. **What to do:** remove the `/etc/letsencrypt` mount from `compose.yaml` and recreate the container.
+- **"Copying /etc/letsencrypt to /data/tls/certbot failed ..."**: **What to do:** fix the cause named above it (free space, file owner), keep the mount and restart.
 - **"/data is not mounted! Check your compose.yaml."** **What to do:** add the `/data` volume.
 - **"TZ is invalid."**: `TZ` is not a known time zone name. **What to do:** use a "TZ identifier" such as `Europe/Berlin`, or remove `TZ` and set it in Settings, Advanced.
 - **"... env is not supported"** or **"... is replaced by ..."**: you set a variable that was removed. **What to do:** remove it and use its replacement, see [Variables that were removed](Upgrade-notes#variables-that-were-removed).
@@ -61,16 +63,13 @@ An environment variable overrides a value saved in Settings.
 
 ## nginx stopped but the container runs
 
-NPMpro restarts nginx by itself when its master process died; the health check fails until it runs.
-
-**What to do:** if it keeps dying, read the nginx error log in `docker logs npmpro`.
+NPMpro restarts nginx by itself when its master process died; the health check fails until it runs. **What to do:** if it keeps dying, read the nginx error log in `docker logs npmpro`.
 
 ## A host shows offline or "Config error"
 
-NPMpro tests the nginx config whenever it writes one. If the test fails, the host gets a red "Config error" status (click it to see the nginx message), and nginx keeps running with the other hosts.
+NPMpro tests the nginx config whenever it writes one. If the test fails, the host gets a red "Config error" status (click it for the nginx message) and nginx keeps running with the other hosts.
 
 - The usual cause is custom or advanced config of that host (or a custom location).
-- Without a message, read the nginx error log in the docker logs.
 - If the formatter fails on non-standard custom config, turn off Format nginx configs in Settings, Advanced.
 - **Forward authentication: no upstream for `<Provider>`:** set the default upstream for that provider in Settings, Forward authentication, or the host's own upstream, see [Forward authentication](Forward-Authentication).
 
@@ -78,25 +77,24 @@ NPMpro tests the nginx config whenever it writes one. If the test fails, the hos
 
 ## A certificate request or renewal fails
 
-- **HTTP challenge:** the domain must resolve to your public IP and port 80 must be forwarded to NPMpro. Use the reachability check in the certificate dialog. With `DISABLE_HTTP=true` or a changed `HTTP_PORT` use the DNS challenge instead. A custom location with exactly the path `/.well-known/acme-challenge/` and the type empty or `^~` passes the challenges to its target, so NPMpro's own request fails: see [Host options](Host-options).
+- **HTTP challenge:** the domain must resolve to your public IP and port 80 must reach NPMpro (see the reachability check in the certificate dialog). With `DISABLE_HTTP=true` or a changed `HTTP_PORT` use the DNS challenge instead. A custom location with exactly the path `/.well-known/acme-challenge/` and the type empty or `^~` passes the challenges to its target, so NPMpro's own request fails: see [Host options](Host-options).
 - **DNS challenge:** check the credentials of your provider and give DNS time to update (Propagation Seconds in the dialog). Some providers need a token that can write to the zone.
-- **ACME profile** (checked when you save it in Settings, Certificates & TLS): "The ACME server does not offer this profile" means the profile is not available there; "Could not check the ACME server profiles" means the server was not reachable.
+- **ACME profile** (checked on save in Settings, Certificates & TLS): "The ACME server does not offer this profile" means it is not available there; "Could not check the ACME server profiles" means the server was not reachable.
 - **Must-Staple:** Let's Encrypt refuses Must-Staple requests. Turn OCSP Must-Staple off with Let's Encrypt.
-- **Rate limits:** after many failed attempts wait before trying again, see https://letsencrypt.org/docs/rate-limits/.
-- **Other CAs:** ZeroSSL needs an email (NPMpro fetches the EAB pair for it); Google Trust Services needs an email and an EAB key ID and HMAC key (`gcloud publicca external-account-key create`). Enter them in Settings, Certificates & TLS, ACME account (Connect), or set the `ACME_*` variables. A failed registration shows the CA's message on the account card: **Try again** retries, **Change** corrects the values.
+- **Rate limits:** after many failed attempts wait, see https://letsencrypt.org/docs/rate-limits/.
+- **Other CAs:** ZeroSSL needs an email (NPMpro fetches the EAB pair); Google Trust Services needs an email and an EAB key ID and HMAC key (`gcloud publicca external-account-key create`). Enter them in Settings, Certificates & TLS, ACME account (Connect), or set the `ACME_*` variables. A failed registration shows the CA's message on the account card: **Try again** retries, **Change** corrects the values.
 - **Editing the domain names fails:** the certificate is requested again, so the same causes apply; it keeps its old names.
 
 **What to do:** work through the list for your challenge type, then read the certbot output in the backend log in `docker logs npmpro`.
 
 ## Certbot names a certificate that no longer exists
 
-The log shows `Certbot lineage npm-<id> has no certificate and is no longer renewed`. This is normal after a certificate was deleted: NPMpro moves the renewal file of a lineage without a certificate to `/data/tls/certbot/renewal-orphans/`, so it is not renewed and does not count against your CA's rate limits.
+The log shows `Certbot lineage npm-<id> has no certificate and is no longer renewed`. This is normal after a certificate was deleted: NPMpro moves its renewal file to `/data/tls/certbot/renewal-orphans/`, so it is not renewed and does not count against your CA's rate limits.
 
 - Moving the file back to `/data/tls/certbot/renewal/` does not help: the next run moves it again.
-- The moved file can be deleted. So can `/data/tls/certbot/live/npm-<id>` and `/data/tls/certbot/archive/npm-<id>`, once nothing outside NPMpro uses them.
-- Nothing is moved while a restore or a database move runs, or when the certificate list cannot be read; the log says why.
+- The moved file can be deleted, and `/data/tls/certbot/live/npm-<id>` and `archive/npm-<id>` too, once nothing outside NPMpro uses them.
 
-**What to do:** to serve the domain again, create a new certificate in NPMpro. It gets a new id and its own lineage. With no certificate at all NPMpro moves nothing and logs `Orphan certbot lineages not checked`: create a certificate first, or move those files yourself.
+**What to do:** to serve the domain again, create a new certificate in NPMpro (new id, own lineage). With no certificate at all NPMpro moves nothing and logs `Orphan certbot lineages not checked`: create a certificate first, or move those files yourself.
 
 ## HTTP/3 does not work
 
@@ -105,7 +103,7 @@ The log shows `Certbot lineage npm-<id> has no certificate and is no longer rene
 - Expose the https port over udp too (443/udp). With `network_mode: host` this is a firewall or router question.
 - Turn on HTTP/3 Support for the host.
 - HTTP/3 is off when `DISABLE_H3_QUIC=true` or when the https listener uses the proxy protocol (`LISTEN_PROXY_PROTOCOL` or `LISTEN_PROXY_PROTOCOL_HTTPS`).
-- Browsers use HTTP/3 only after a first HTTP/2 connection: reload once.
+- Browsers use HTTP/3 after a first HTTP/2 connection: reload once.
 
 ## The logs show the wrong client IPs
 
@@ -125,7 +123,7 @@ The visitor exceeded the host's rate limit. The zone name in the error log line 
 
 - Raise the rate or the burst of the host.
 - Add the address to the host's exclusions if one client is allowed more.
-- If everyone is limited at once, set Trusted proxy IPs, see [The logs show the wrong client IPs](#the-logs-show-the-wrong-client-ips).
+- If everyone is limited at once, set [Trusted proxy IPs](#the-logs-show-the-wrong-client-ips).
 - Turn on dry run to see who would be limited.
 
 ## Signed out after every restart
