@@ -56,7 +56,7 @@
 									"http_status": 200,
 									"created_on": "2026-11-27T10:00:00.000Z"
 								},
-								"secret": "whsec_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+								"secret": "whsec_..."
 							}
 						}
 					}
