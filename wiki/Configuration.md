@@ -1,6 +1,6 @@
 # Configuration
 
-Most settings live in the web UI under Settings. Startup-only options, and any setting you want to pin, are variables in your [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/develop/compose.yaml), which lists every supported variable with its default. This page is for administrators.
+Most settings live in the web UI under Settings. Startup-only options, and any setting you want to pin, are variables in your [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/main/compose.yaml), which lists every supported variable with its default. This page is for administrators.
 
 ## Three rules
 

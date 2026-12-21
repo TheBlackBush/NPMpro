@@ -46,9 +46,7 @@ On Unraid: [Installation on Unraid](https://github.com/TheBlackBush/NPMpro/wiki/
 ## Quick start
 
 1. Install Docker and Docker Compose ([Docker](https://docs.docker.com/engine/install), [Compose](https://docs.docker.com/compose/install/linux)).
-2. Download the [compose.yaml](https://raw.githubusercontent.com/TheBlackBush/NPMpro/refs/heads/develop/compose.yaml) and set `TZ` to your time zone.
-   <!-- remove at 1.0.0 -->
-   Until the first release, change `image:` to `ghcr.io/theblackbush/npmpro:develop`.
+2. Download the [compose.yaml](https://raw.githubusercontent.com/TheBlackBush/NPMpro/refs/heads/main/compose.yaml) and set `TZ` to your time zone.
 3. Start it:
 ```bash
 docker compose up -d

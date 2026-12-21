@@ -2,8 +2,8 @@
 # Installs the NPMpro parser, scenarios and alert context into a CrowdSec container as local items, for CrowdSec
 # older than 1.8.2, whose hub does not have the collection TheBlackBush/npmpro. Run it inside the CrowdSec container,
 # for example:
-#   curl -fsSL https://raw.githubusercontent.com/TheBlackBush/NPMpro/<release tag>/scripts/crowdsec-npmpro.sh | docker exec -i crowdsec sh
-# (before the first release, use develop in place of the tag). Options, after "sh -s --" when piped: --remove deletes
+#   curl -fsSL https://raw.githubusercontent.com/TheBlackBush/NPMpro/main/scripts/crowdsec-npmpro.sh | docker exec -i crowdsec sh
+# (or a release tag in place of main). Options, after "sh -s --" when piped: --remove deletes
 # the local items again, --help shows the usage.
 # The items are part of this file; cscli downloads the hub items they need, so CrowdSec needs internet access.
 set -eu

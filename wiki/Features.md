@@ -53,4 +53,4 @@ What NPMpro offers, grouped by topic. Each line links to the page that explains 
 - the audit log, and users with permissions per section: [Usage: Settings and users](Usage-Settings-and-users)
 - a light, dark or system theme, a top bar or sidebar layout and a Ctrl+K command palette: [Usage](Usage#appearance-and-navigation)
 - an Alpine based image: [Installation](Installation)
-- the commented variables of the [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/develop/compose.yaml)
+- the commented variables of the [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/main/compose.yaml)

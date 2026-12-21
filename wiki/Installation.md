@@ -18,7 +18,7 @@ On Unraid, install it from the template instead: see [Installation on Unraid](In
 
 ## Install with Docker Compose
 
-1. Download the [compose.yaml](https://raw.githubusercontent.com/TheBlackBush/NPMpro/refs/heads/develop/compose.yaml) of the repository into an empty folder (or paste its content into a Portainer stack).
+1. Download the [compose.yaml](https://raw.githubusercontent.com/TheBlackBush/NPMpro/refs/heads/main/compose.yaml) of the repository into an empty folder (or paste its content into a Portainer stack).
 2. Check the volume: `/opt/npmpro:/data` keeps all NPMpro data in `/opt/npmpro` on the host. Change the host path if you want.
 3. Set `TZ` to your time zone. To choose it in the web UI instead (Settings, Advanced), comment `TZ` out and keep one other variable active, because Compose refuses an empty `environment:` list.
 4. Start it:
