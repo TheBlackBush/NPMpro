@@ -22,7 +22,7 @@ Las copias programadas te protegen de cambios erróneos, no de perder el disco. 
 
 ### Copias de seguridad guardadas
 
-Lista los archivos del servidor. Descárgalos, restáuralos o elimínalos, o usa **Subir copia de seguridad**. NPMpro hace una copia **Automática** antes de cada restauración, fusión y traslado de base de datos; no necesita frase de contraseña y solo se restaura en esta instancia.
+Lista los archivos del servidor. Descárgalos, restáuralos o elimínalos, o usa **Subir copia de seguridad**. NPMpro hace una copia **Automática** antes de cada restauración, fusión, importación de páginas y traslado de base de datos; no necesita frase de contraseña y solo se restaura en esta instancia.
 
 ### Restauración
 

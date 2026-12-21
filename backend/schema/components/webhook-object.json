@@ -110,7 +110,7 @@
 		"secret": {
 			"type": "string",
 			"description": "The signing secret (whsec_ and base64). Only in the answer that made it (a create, a rotation, or the save of a webhook restored without secrets): shown once, copy it now",
-			"example": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSwaGVsbG8gd29ybGQ="
+			"example": "whsec_..."
 		},
 		"last_delivery": {
 			"type": [

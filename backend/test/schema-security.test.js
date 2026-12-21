@@ -69,7 +69,7 @@ it("defines a bearer scheme next to the cookie", async () => {
 	assert.deepEqual(schema.components.securitySchemes.bearerAuth, {
 		type: "http",
 		scheme: "bearer",
-		description: "An API token (npmpro_...), created in the user menu, API tokens",
+		description: "An API token (npmpro_...), created in the user menu, Account, API tokens",
 	});
 });
 

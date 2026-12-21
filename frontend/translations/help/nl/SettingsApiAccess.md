@@ -2,7 +2,7 @@
 
 Alle API-tokens van alle gebruikers. Alleen beheerders zien deze pagina.
 
-Tokens worden door hun eigenaren aangemaakt in het gebruikersmenu, onder **API-tokens**. Hier zie je elk token met zijn eigenaar, rechten, vervaldatum, laatste gebruik en aanmaakdatum.
+Tokens worden door hun eigenaren aangemaakt in het gebruikersmenu, onder **Account**, tabblad **API-tokens**. Hier zie je elk token met zijn eigenaar, rechten, vervaldatum, laatste gebruik en aanmaakdatum.
 
 - **Intrekken** stopt een token meteen. Scripts en AI-assistenten die het gebruiken krijgen daarna een authenticatiefout.
 - Een token heeft nooit meer rechten dan zijn eigenaar. Het token van een beheerder werkt alleen als beheerder met zijn schakelaar **Beheerder**, en geen enkel token beheert gebruikers.

@@ -26,6 +26,7 @@ On Unraid, install it from the template instead: see [Installation on Unraid](In
    docker compose up -d
    docker logs -f npmpro
    ```
+   If the container stays `Up` but not `healthy` after two minutes, read `docker logs npmpro` and look for a message from [Troubleshooting](Troubleshooting#the-container-stops-at-start).
 5. Open `https://<server-ip>:81`. Your browser warns about the certificate: the web UI uses a generated placeholder certificate until you choose a default certificate in Settings, Certificates & TLS.
 6. Create the admin account on the setup page. The page creates the account only for a browser on a local or private address: on a server you reach over the internet, set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` instead, or open an SSH tunnel to port 81 (see [Quick setup](Quick-setup#3-sign-in-the-first-time) for the limits of this check). To create it without the setup page (automated installs), set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` before the first start and remove them afterwards. `INITIAL_ADMIN_EMAIL_FILE` and `INITIAL_ADMIN_PASSWORD_FILE` read them from files instead, see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files).
 

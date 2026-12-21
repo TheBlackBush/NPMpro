@@ -22,7 +22,7 @@ Os backups agendados protegem-no de alterações erradas, não da perda do disco
 
 ### Backups guardados
 
-Lista os ficheiros no servidor. Descarregue, restaure ou elimine-os, ou use **Carregar backup**. O NPMpro faz um backup **Automático** antes de cada restauro, intercalação e mudança de base de dados; não precisa de frase-passe e restaura só nesta instância.
+Lista os ficheiros no servidor. Descarregue, restaure ou elimine-os, ou use **Carregar backup**. O NPMpro faz um backup **Automático** antes de cada restauro, intercalação, importação de páginas e mudança de base de dados; não precisa de frase-passe e restaura só nesta instância.
 
 ### Restauro
 

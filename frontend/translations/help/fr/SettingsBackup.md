@@ -22,7 +22,7 @@ Les sauvegardes planifiées vous protègent des mauvaises modifications, pas de 
 
 ### Sauvegardes stockées
 
-Liste les fichiers du serveur. Téléchargez-les, restaurez-les ou supprimez-les, ou choisissez **Téléverser une sauvegarde**. NPMpro crée une sauvegarde **Automatique** avant chaque restauration, fusion et déplacement de base de données ; elle ne demande aucune phrase secrète et ne se restaure que sur cette instance.
+Liste les fichiers du serveur. Téléchargez-les, restaurez-les ou supprimez-les, ou choisissez **Téléverser une sauvegarde**. NPMpro crée une sauvegarde **Automatique** avant chaque restauration, fusion, import de pages et déplacement de base de données ; elle ne demande aucune phrase secrète et ne se restaure que sur cette instance.
 
 ### Restauration
 

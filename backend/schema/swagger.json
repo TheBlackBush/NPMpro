@@ -2,7 +2,7 @@
 	"openapi": "3.1.0",
 	"info": {
 		"title": "NPMpro API",
-		"version": "2.x.x",
+		"version": "1",
 		"description": "Loaded from getting-started.md by schema/index.js"
 	},
 	"servers": [

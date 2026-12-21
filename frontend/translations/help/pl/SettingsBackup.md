@@ -22,7 +22,7 @@ Zaplanowane kopie zapasowe chronią przed złymi zmianami, nie przed utratą dys
 
 ### Zapisane kopie zapasowe
 
-Wypisuje pliki na serwerze. Pobierz je, przywróć lub usuń albo użyj **Prześlij kopię zapasową**. NPMpro tworzy kopię **Automatyczne** przed każdym przywróceniem, scaleniem i przeniesieniem bazy danych; nie wymaga hasła i przywraca się tylko na tej instancji.
+Wypisuje pliki na serwerze. Pobierz je, przywróć lub usuń albo użyj **Prześlij kopię zapasową**. NPMpro tworzy kopię **Automatyczne** przed każdym przywróceniem, scaleniem, importem stron i przeniesieniem bazy danych; nie wymaga hasła i przywraca się tylko na tej instancji.
 
 ### Przywracanie
 

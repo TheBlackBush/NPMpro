@@ -41,5 +41,5 @@ it("does not write into the cached schema", async () => {
 	const done = await admin.get("/schema");
 	assert.ok(done.body.servers[0].url.endsWith("/api"));
 	assert.equal(JSON.stringify((await getCompiledSchema()).servers), servers);
-	assert.equal((await getCompiledSchema()).info.version, "2.x.x");
+	assert.equal((await getCompiledSchema()).info.version, "1");
 });

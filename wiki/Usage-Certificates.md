@@ -17,7 +17,7 @@ A certificate shows as **expiring soon** when less time is left than **Warn befo
 
 ## Certificate authorities
 
-**Settings, Certificates, ACME account** shows the connection to the certificate authority (CA) for new certificates: Connected (with the date and email), Waiting (the CA could not be reached yet, it connects at the next certificate request), Failed (with the CA's message) or Not connected.
+**Settings, Certificates & TLS, ACME account** shows the connection to the certificate authority (CA) for new certificates: Connected (with the date and email), Waiting (the CA could not be reached yet, it connects at the next certificate request), Failed (with the CA's message) or Not connected.
 
 - **Change** (or **Connect**) opens a window where you choose the CA, the email and the EAB keys. A CA that cannot be reached can be saved anyway, and **Try again** retries. Certificates already issued stay with their old CA until they are re-issued.
 - **Replace account** registers a new account at the same CA and moves its certificates to it, for a leaked key or a new EAB key. Keep the old account unless its key leaked, because it can still revoke what it issued. The window asks for a new EAB pair, because a CA accepts a pair only once.

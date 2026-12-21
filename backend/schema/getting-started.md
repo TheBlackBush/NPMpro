@@ -4,8 +4,8 @@ rules. Requests and answers are JSON. Every address starts with `/api` on the ad
 
 ## Getting started
 
-1. **Create an API token.** Open the user menu (your picture, top right), choose **API tokens**, then **New token**,
-   and pick its expiry and permissions. The token is shown once: copy it then. It looks like
+1. **Create an API token.** Open the user menu (your picture, top right), choose **Account**, open its **API tokens** tab,
+   then choose **New token** and pick its expiry and permissions. The token is shown once: copy it then. It looks like
    `npmpro_3f9c2a7d1b4e8f60_...`.
 2. **Send it** in the `Authorization` header of every request, never in the address:
 

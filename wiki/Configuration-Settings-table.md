@@ -18,7 +18,7 @@ A set variable always locks its field (see [Configuration](Configuration#three-r
 | Certificates & TLS | ACME profile | `ACME_PROFILE` | to the next certificate (the list shows the profiles the CA offers) |
 | Certificates & TLS | OCSP Must-Staple | `ACME_MUST_STAPLE` | to the next certificate |
 | Certificates & TLS | Verify the ACME server certificate | `ACME_SERVER_TLS_VERIFY` | to the next certificate |
-| Certificates & TLS | Renewal check interval | `CERTBOT_RUN_INTERVAL` | immediately |
+| Certificates & TLS | Renewal check interval (hours, 1 to 499, default 3) | `CERTBOT_RUN_INTERVAL` | immediately |
 | Certificates & TLS | Warn before expiry: days before expiry a certificate counts as expiring soon (at most a third of its lifetime) | `CERT_WARNING_DAYS` (1 to 60, default 14) | immediately |
 | Certificates & TLS | OCSP stapling for ACME certificates | `ACME_OCSP_STAPLING` | on save, with an nginx reload |
 | Certificates & TLS | OCSP stapling for custom certificates | `CUSTOM_OCSP_STAPLING` | on save, with an nginx reload |
@@ -30,7 +30,7 @@ A set variable always locks its field (see [Configuration](Configuration#three-r
 | Forward authentication | Anubis, Tinyauth, OAuth2 Proxy, VoidAuth, Authelia and Authentik upstream | `AUTH_REQUEST_<PROVIDER>_UPSTREAM` (`ANUBIS`, `TINYAUTH`, `OAUTH2PROXY`, `VOIDAUTH`, `AUTHELIA`, `AUTHENTIK`) | on save, with an nginx reload |
 | Forward authentication | Custom Anubis images | `AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES` | on save, with an nginx reload |
 | Logs & monitoring | Write log files | `LOGROTATE` | on save, with an nginx reload |
-| Logs & monitoring | Log format (Classic or JSON; JSON on new installs, Classic on installs from before: switch those to JSON once CrowdSec reads the log with the NPMpro collection, see [CrowdSec](CrowdSec-Log-format#json-log-format-and-the-npmpro-parser)) | `NGINX_LOG_FORMAT` (`classic` or `json`) | on save, with an nginx reload |
+| Logs & monitoring | Log format (Classic or JSON; JSON on new installs, Classic on existing installs: switch those to JSON once CrowdSec reads the log with the NPMpro collection, see [CrowdSec](CrowdSec-Log-format#json-log-format-and-the-npmpro-parser)) | `NGINX_LOG_FORMAT` (`classic` or `json`) | on save, with an nginx reload |
 | Logs & monitoring | TLS handshake log (needs Write log files, off while `LISTEN_PROXY_PROTOCOL_HTTPS` is on, see [CrowdSec](CrowdSec-TLS-handshake-log#tls-handshake-log)) | `NGINX_TLS_HANDSHAKE_LOG` (`true` or `false`) | on save, with an nginx reload |
 | Logs & monitoring | Log rotations kept | `LOGROTATIONS` | immediately |
 | Logs & monitoring | GoAccess report | `GOA` | after a restart |

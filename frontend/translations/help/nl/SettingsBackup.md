@@ -22,7 +22,7 @@ Geplande back-ups beschermen u tegen foute wijzigingen, niet tegen het verlies v
 
 ### Opgeslagen back-ups
 
-Toont de bestanden op de server. Download, herstel of verwijder ze, of kies **Back-up uploaden**. NPMpro maakt vóór elk herstel, elke samenvoeging en elke databaseverplaatsing een back-up met het label **Automatisch**; die heeft geen wachtwoordzin nodig en is alleen op deze instantie te herstellen.
+Toont de bestanden op de server. Download, herstel of verwijder ze, of kies **Back-up uploaden**. NPMpro maakt vóór elk herstel, elke samenvoeging, elke pagina-import en elke databaseverplaatsing een back-up met het label **Automatisch**; die heeft geen wachtwoordzin nodig en is alleen op deze instantie te herstellen.
 
 ### Herstel
 

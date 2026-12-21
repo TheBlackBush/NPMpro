@@ -42,7 +42,7 @@ Leave the other lines as they are. The volume `/opt/npmpro:/data` keeps all your
    ```
    The status column then reads `healthy`. The log (`docker logs npmpro`) shows `Backend PID <number> listening on unix socket...` when the backend is ready.
 
-If the container stops, read `docker logs npmpro`: the first line that names a problem is the one to fix. [Troubleshooting](Troubleshooting) lists the common ones.
+If the container stops, or stays `Up` without becoming `healthy` after two minutes, read `docker logs npmpro`: the first line that names a problem is the one to fix. [Troubleshooting](Troubleshooting) lists the common ones.
 
 ## 3. Sign in the first time
 
