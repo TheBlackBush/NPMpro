@@ -3,7 +3,7 @@ import { T } from "src/locale";
 import { Credits } from "./Credits";
 
 const repoUrl = "https://github.com/TheBlackBush/NPMpro";
-// "<MAJOR.MINOR.PATCH>-<commit>" links to the release tag, any other version ending in "-<commit>" to that commit
+// "<YYYY.M.PATCH>-<commit>" links to the release tag, any other version ending in "-<commit>" to that commit
 const releaseBuildPattern = /^(?<release>\d+\.\d+\.\d+)-[0-9a-f]+$/u;
 const commitPattern = /-(?<commit>[0-9a-f]+)$/u;
 const LINK = "inline-flex min-h-6 items-center underline-offset-4 hover:text-foreground hover:underline";

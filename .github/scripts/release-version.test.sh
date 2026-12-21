@@ -23,53 +23,55 @@ refuse() {
 }
 
 # the first release
-pass 1.0.0 v1.0.0 "" "version=1.0.0
-tags=1.0.0 1.0 1 latest
+pass 2026.12.0 v2026.12.0 "" "version=2026.12.0
+tags=2026.12.0 2026.12 latest
 latest=true"
 # no tag list given: the same as no earlier release
-printf '1.2.3\n' > "$dir/v"
-out="$(sh "$script" "$dir/v" v1.2.3)" || { echo "FAIL: no tag list was refused"; failed=1; }
-[ "$out" = "version=1.2.3
-tags=1.2.3 1.2 1 latest
+printf '2027.1.3\n' > "$dir/v"
+out="$(sh "$script" "$dir/v" v2027.1.3)" || { echo "FAIL: no tag list was refused"; failed=1; }
+[ "$out" = "version=2027.1.3
+tags=2027.1.3 2027.1 latest
 latest=true" ] || { echo "FAIL: no tag list gave: $out"; failed=1; }
-# a newer patch of the newest line moves everything
-pass 1.2.4 v1.2.4 "v1.0.0 v1.2.3 v1.2.4" "version=1.2.4
-tags=1.2.4 1.2 1 latest
+# a newer patch of the newest month moves everything
+pass 2027.2.1 v2027.2.1 "v2026.12.0 v2027.2.0 v2027.2.1" "version=2027.2.1
+tags=2027.2.1 2027.2 latest
 latest=true"
-# a patch of an older minor line: only X.Y.Z and X.Y
-pass 1.1.5 v1.1.5 "v1.0.0 v1.1.4 v1.2.0" "version=1.1.5
-tags=1.1.5 1.1
+# a patch of an older month: only YYYY.M.PATCH and YYYY.M
+pass 2027.1.5 v2027.1.5 "v2026.12.0 v2027.1.4 v2027.2.0" "version=2027.1.5
+tags=2027.1.5 2027.1
 latest=false"
-# a patch of an older major line: X.Y.Z, X.Y and X, not latest
-pass 1.9.1 v1.9.1 "v1.9.0 v2.0.0" "version=1.9.1
-tags=1.9.1 1.9 1
+# an older patch inside a month that already has a newer one: only YYYY.M.PATCH
+pass 2027.2.0 v2027.2.0 "v2027.2.1" "version=2027.2.0
+tags=2027.2.0
 latest=false"
-# an older patch inside a line that already has a newer one: only X.Y.Z
-pass 1.2.3 v1.2.3 "v1.2.4" "version=1.2.3
-tags=1.2.3
-latest=false"
-# numeric order, not text order: 1.10.0 is above 1.9.0, 10.0.0 above 9.0.0
-pass 1.10.0 v1.10.0 "v1.9.0 v1.9.9" "version=1.10.0
-tags=1.10.0 1.10 1 latest
+# numeric order, not text order: 2027.10 is above 2027.9, and a new year above December
+pass 2027.10.0 v2027.10.0 "v2027.9.0 v2027.9.9" "version=2027.10.0
+tags=2027.10.0 2027.10 latest
 latest=true"
-pass 9.9.9 v9.9.9 "v10.0.0" "version=9.9.9
-tags=9.9.9 9.9 9
-latest=false"
-# the line of 1.1 is not the line of 11.x or 1.10
-pass 1.1.0 v1.1.0 "v11.0.0 v1.10.0" "version=1.1.0
-tags=1.1.0 1.1
+pass 2028.1.0 v2028.1.0 "v2027.12.4" "version=2028.1.0
+tags=2028.1.0 2028.1 latest
+latest=true"
+# the month 2027.1 is not the month 2027.10 or 2027.11
+pass 2027.1.0 v2027.1.0 "v2027.10.0 v2027.11.2" "version=2027.1.0
+tags=2027.1.0 2027.1
 latest=false"
 # other tags (not vX.Y.Z) are ignored
-pass 2.0.0 v2.0.0 "v3.0.0-rc.1 nightly v1.0.0" "version=2.0.0
-tags=2.0.0 2.0 2 latest
+pass 2027.3.0 v2027.3.0 "v2027.4.0-rc.1 nightly v1.0.0" "version=2027.3.0
+tags=2027.3.0 2027.3 latest
 latest=true"
-refuse 1.2.3 v1.2.4
-refuse 1.2.3 1.2.3
-refuse 1.2 v1.2
-refuse 1.2.3-rc1 v1.2.3-rc1
-refuse 1.2.3 v1.2.3-rc1
-refuse "" v1.2.3
-refuse 1.2.3 v1.2.3 "$dir/missing"
+refuse 2026.12.0 v2026.12.1
+refuse 2026.12.0 2026.12.0
+refuse 2026.12 v2026.12
+refuse 2026.12.0-rc1 v2026.12.0-rc1
+refuse 2026.12.0 v2026.12.0-rc1
+refuse 2026.01.0 v2026.01.0
+refuse 2026.13.0 v2026.13.0
+refuse 2026.0.0 v2026.0.0
+refuse 2026.12.01 v2026.12.01
+refuse 1.0.0 v1.0.0
+refuse 26.12.0 v26.12.0
+refuse "" v2026.12.0
+refuse 2026.12.0 v2026.12.0 "$dir/missing"
 
 [ "$failed" = 0 ] && echo "release-version: all passed"
 exit "$failed"

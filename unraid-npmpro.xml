@@ -16,8 +16,8 @@ The web UI is https on port 81. HTTP and HTTPS are mapped to the ports 8080 and 
 For the real ports 80 and 443 and client IPs without NAT, set Network Type to br0 (or another custom network) with its own IP: the port mappings then do not apply.
 
 Advanced: COOKIE_SECRET signs the session cookie; without it NPMpro keeps its own in the appdata folder. A secret can also come from a file in the secrets folder (set the value or its _FILE variable, never both). Installation guide: https://github.com/TheBlackBush/NPMpro/wiki/Installation-on-Unraid</Overview>
-  <Changes>### 1.0.0 (2026-12-21)
-- First release of NPMpro. Release notes: https://github.com/TheBlackBush/NPMpro/releases/tag/v1.0.0</Changes>
+  <Changes>### 2026.12.0 (2026-12-21)
+- First release of NPMpro. Release notes: https://github.com/TheBlackBush/NPMpro/releases/tag/v2026.12.0</Changes>
   <Date>2026-12-21</Date>
   <Category>Network:Proxy</Category>
   <WebUI>https://[IP]:[PORT:81]</WebUI>

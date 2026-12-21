@@ -105,7 +105,7 @@
 										"access_lists": 3
 									},
 									"created_at": "2026-11-17T09:30:00.000Z",
-									"npmpro_version": "1.0.0",
+									"npmpro_version": "2026.12.0",
 									"secrets": true,
 									"partial": true
 								},
@@ -122,7 +122,7 @@
 										"access_lists": 1
 									},
 									"secrets": true,
-									"npmpro_version": "1.0.0",
+									"npmpro_version": "2026.12.0",
 									"created_at": "2026-11-17T09:30:00.000Z",
 									"created_by": {
 										"name": "Jane Doe",

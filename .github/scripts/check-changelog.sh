@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # Checks that CHANGELOG.md keeps the Keep a Changelog layout the release workflow reads:
-#   # Changelog, then ## [Unreleased], then ## [X.Y.Z] - YYYY-MM-DD sections with the newest version first,
+#   # Changelog, then ## [Unreleased], then ## [YYYY.M.PATCH] - YYYY-MM-DD sections with the newest version first,
 #   inside a section only ### Added, Changed, Fixed, Security or Removed, each once and not empty,
 #   and every release section with at least one list item.
 # Usage: check-changelog.sh [changelog file]
@@ -36,7 +36,7 @@ awk '
             next
         }
         if ($0 !~ /^## \[[0-9]+\.[0-9]+\.[0-9]+\] - [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) {
-            fail("a release heading must be \"## [X.Y.Z] - YYYY-MM-DD\": " $0)
+            fail("a release heading must be \"## [YYYY.M.PATCH] - YYYY-MM-DD\": " $0)
             section = "?"
             next
         }

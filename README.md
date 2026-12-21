@@ -22,7 +22,7 @@ It is a hardened fork of nginx-proxy-manager (see [License and credits](#license
 
 ![NPMpro dashboard](images/dashboard.png)
 
-Images: `ghcr.io/theblackbush/npmpro` and `blackbush/npmpro` (tags: `latest`, `develop` and version tags like `1.0.0`).
+Images: `ghcr.io/theblackbush/npmpro` and `blackbush/npmpro` (tags: `latest`, `develop` and version tags like `2026.12.0` and `2026.12`, the newest release of that month).
 
 On Unraid: [Installation on Unraid](https://github.com/TheBlackBush/NPMpro/wiki/Installation-on-Unraid).
 

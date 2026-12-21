@@ -14,7 +14,7 @@
 				"null"
 			],
 			"description": "Version of the running build: `<version>-<commit>` for a release build, `0.0.0` for a plain local build",
-			"example": "1.0.0-3f9c2a7"
+			"example": "2026.12.0-3f9c2a7"
 		},
 		"latest": {
 			"type": [
@@ -22,7 +22,7 @@
 				"null"
 			],
 			"description": "Tag of the latest GitHub release, or `unknown` when it could not be read",
-			"example": "v1.1.0"
+			"example": "v2027.1.0"
 		},
 		"update_available": {
 			"type": "boolean",

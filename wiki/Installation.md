@@ -36,7 +36,7 @@ Optional: `COOKIE_SECRET` signs the session cookie. Without it NPMpro makes one 
 
 The compose file keeps the container log to three files of 10 MB each, because Docker keeps it without limit by default. Change `max-size` and `max-file` under `logging` to keep more.
 
-Images: `docker.io/blackbush/npmpro` or `ghcr.io/theblackbush/npmpro`, tags `latest`, `develop` and version tags such as `1.0.0`.
+Images: `docker.io/blackbush/npmpro` or `ghcr.io/theblackbush/npmpro`, tags `latest`, `develop`, version tags such as `2026.12.0` and month tags such as `2026.12` (the newest release of that month). Versions are `YYYY.M.PATCH`: the year and month of the release and a patch number.
 
 ## Capabilities
 
