@@ -97,7 +97,7 @@ port_holders() {
             }
             if (!hit || seen[key]++) next
             owner = ""; for (i = ($6 == "LISTEN" ? 7 : 6); i <= NF; i++) owner = owner (owner == "" ? "" : " ") $i
-            if (match(owner, /^[0-9]+\//)) { print key " " substr(owner, RSTART + RLENGTH) " (pid " substr(owner, 1, RLENGTH - 1) ")" }
+            if (match(owner, /^[0-9]+\//)) { name = substr(owner, RSTART + RLENGTH); print key " " (name == "" ? "a process" : name) " (pid " substr(owner, 1, RLENGTH - 1) ")" }
             else print key " a process outside this container"
         }' 2> /dev/null
 }

@@ -189,6 +189,13 @@ grep -q 'waiting for port 81/tcp, in use by some tool (pid 9)' "$work/err"
 check "the admin port counts" $?
 
 fresh
+printf 'tcp 0 0 0.0.0.0:80 0.0.0.0:* LISTEN 752/\n' > "$work/netstat"
+(sleep 1; : > "$work/netstat") &
+run_busy
+grep -q 'waiting for port 80/tcp, in use by a process (pid 752)' "$work/err"
+check "a holder without a name (a process that is ending) is still named by its pid" $?
+
+fresh
 printf 'tcp 0 0 :::80 :::* LISTEN 9/node\n' > "$work/netstat"
 (sleep 2; : > "$work/netstat") &
 run_busy 1
