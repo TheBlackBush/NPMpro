@@ -1,0 +1,161 @@
+{
+	"operationId": "exportBackupItems",
+	"summary": "Export items of a page",
+	"description": "Writes a partial backup file with the chosen items and the linked items you pick as a pending download (GET /backups/pending/{id}), once; nothing is stored. Without secrets the file is not encrypted. With secrets (manage on every included kind, and a passphrase of at least 12 characters) private keys, access list passwords and DNS credential values are included, encrypted; ACME account keys only go into an administrator's export. An API token is refused (403, \"API tokens cannot be used for this request\") when the body asks for secrets; a token may export without secrets. The file can only be merged, on a list page import. Errors carry a backup.error.<code> message id: invalid-types (also when no item is chosen), weak-passphrase, busy.\n\nNeeds: view on the section of the chosen kind (Proxy Hosts, Redirection Hosts, 404 Hosts, Streams, Access Lists or Certificates; DNS credentials use Certificates); secrets also need manage on every included kind",
+	"tags": [
+		"backups"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"requestBody": {
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"kind",
+						"ids",
+						"linked",
+						"secrets"
+					],
+					"properties": {
+						"kind": {
+							"type": "string",
+							"enum": [
+								"proxy_hosts",
+								"redirection_hosts",
+								"dead_hosts",
+								"streams",
+								"certificates",
+								"access_lists",
+								"dns_credentials",
+								"ddns"
+							],
+							"description": "Page kind"
+						},
+						"ids": {
+							"type": "array",
+							"items": {
+								"type": "integer",
+								"minimum": 1
+							},
+							"uniqueItems": true,
+							"minItems": 1,
+							"description": "The ids of the items to export."
+						},
+						"linked": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"certificates": {
+									"type": "array",
+									"items": {
+										"type": "integer",
+										"minimum": 1
+									},
+									"uniqueItems": true,
+									"description": "Ids of the linked certificates to include; those from the preview you leave out are not exported."
+								},
+								"access_lists": {
+									"type": "array",
+									"items": {
+										"type": "integer",
+										"minimum": 1
+									},
+									"uniqueItems": true,
+									"description": "Ids of the linked access lists to include."
+								},
+								"dns_credentials": {
+									"type": "array",
+									"items": {
+										"type": "integer",
+										"minimum": 1
+									},
+									"uniqueItems": true,
+									"description": "Ids of the linked DNS credentials to include."
+								}
+							},
+							"description": "Linked items to include"
+						},
+						"secrets": {
+							"type": "boolean",
+							"description": "Include secrets, encrypted with the passphrase"
+						},
+						"passphrase": {
+							"type": "string",
+							"minLength": 12,
+							"maxLength": 1024,
+							"description": "Passphrase, at least 12 characters, never stored"
+						}
+					}
+				},
+				"examples": {
+					"default": {
+						"value": {
+							"kind": "proxy_hosts",
+							"ids": [
+								12
+							],
+							"linked": {
+								"certificates": [
+									5
+								],
+								"access_lists": [
+									3
+								]
+							},
+							"secrets": true,
+							"passphrase": "YOUR_PASSPHRASE"
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The pending download id and file name",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"pending",
+							"name"
+						],
+						"properties": {
+							"pending": {
+								"type": "string",
+								"description": "The id to download the file with, once, from GET /backups/pending/{id}."
+							},
+							"name": {
+								"type": "string",
+								"description": "The file name to offer for the download."
+							}
+						}
+					},
+					"examples": {
+						"default": {
+							"value": {
+								"pending": "k3j9x2m1q8w7e6r5",
+								"name": "npmpro-export-proxy-hosts-npmpro-20261117-093000.npmpro"
+							}
+						}
+					}
+				}
+			}
+		},
+		"403": {
+			"description": "An API token sent a body that asks for secrets (`secrets` true), so it cannot make an export with secrets. The answer is an error with the message `API tokens cannot be used for this request`."
+		}
+	}
+}

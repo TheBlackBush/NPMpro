@@ -1,0 +1,120 @@
+{
+	"operationId": "testCrowdsecSettings",
+	"summary": "Test the connection to the CrowdSec LAPI and AppSec",
+	"description": "Checks the LAPI, and AppSec when its address is set, with the values in the body (not saved) over the saved ones; an empty secret uses the saved one. Fields set by environment variables always use the environment value. force is ignored. A failed check still answers 200 with ok false. It sends the stored key to the URL in the body, so a session is required.\n\nNeeds: a signed-in session (API tokens are refused). Administrators only",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		}
+	],
+	"requestBody": {
+		"description": "Optional unsaved values to test with",
+		"required": false,
+		"content": {
+			"application/json": {
+				"schema": {
+					"$ref": "../../../../components/crowdsec-setting-input.json"
+				},
+				"example": {
+					"api_url": "http://192.168.1.20:8080",
+					"api_key": "YOUR_BOUNCER_KEY"
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The result: ok, and one check per service",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"ok",
+							"checks"
+						],
+						"properties": {
+							"ok": {
+								"type": "boolean",
+								"description": "Whether every check passed"
+							},
+							"checks": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"name",
+										"result",
+										"message"
+									],
+									"properties": {
+										"name": {
+											"type": "string",
+											"enum": [
+												"lapi",
+												"appsec"
+											],
+											"description": "The service checked: lapi or appsec"
+										},
+										"result": {
+											"type": "string",
+											"enum": [
+												"ok",
+												"no_key",
+												"key_refused",
+												"refused",
+												"unreachable",
+												"tls_error",
+												"status"
+											],
+											"description": "ok, or why the check failed: no_key, key_refused, refused, unreachable, tls_error or status"
+										},
+										"message": {
+											"type": "string",
+											"description": "Details such as an HTTP status or a network error; empty when there is nothing to add"
+										}
+									}
+								},
+								"description": "One check per service, never carrying a key"
+							}
+						}
+					},
+					"examples": {
+						"default": {
+							"value": {
+								"ok": true,
+								"checks": [
+									{
+										"name": "lapi",
+										"result": "ok",
+										"message": ""
+									}
+								]
+							}
+						},
+						"failed": {
+							"value": {
+								"ok": false,
+								"checks": [
+									{
+										"name": "lapi",
+										"result": "unreachable",
+										"message": "CrowdSec request failed: ECONNREFUSED"
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		"403": {
+			"description": "Not allowed: API tokens are refused here, use a signed-in session. The answer is an error with the message `API tokens cannot be used for this request`."
+		}
+	}
+}

@@ -1,0 +1,157 @@
+{
+	"operationId": "createDnsCredential",
+	"summary": "Create a DNS credential",
+	"tags": [
+		"certificates"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"requestBody": {
+		"description": "The credential to save: a name, the DNS provider and its values",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"name",
+						"provider"
+					],
+					"properties": {
+						"name": {
+							"$ref": "../../../components/dns-credential-object.json#/properties/name"
+						},
+						"provider": {
+							"$ref": "../../../components/dns-credential-object.json#/properties/provider"
+						},
+						"fields": {
+							"type": "array",
+							"description": "The credential values as the provider's fields, as listed by the DNS providers operation. A secret left out or empty keeps its stored value. Send either `fields` or `ini`, not both.",
+							"items": {
+								"type": "object",
+								"required": [
+									"key"
+								],
+								"additionalProperties": false,
+								"properties": {
+									"key": {
+										"type": "string",
+										"description": "Name of the provider field, such as `dns_cloudflare_api_token`",
+										"minLength": 1,
+										"maxLength": 255
+									},
+									"value": {
+										"type": "string",
+										"description": "Value of the field",
+										"maxLength": 4096
+									}
+								}
+							}
+						},
+						"ini": {
+							"$ref": "../../../components/dns-credential-object.json#/properties/ini"
+						},
+						"domains": {
+							"type": "array",
+							"maxItems": 10000,
+							"items": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 253
+							},
+							"description": "The DNS domains (zones) the credential manages, such as example.com. Replaces the stored list; left out, the list stays. At most 100 names the credential does not hold yet are added per save (the names it holds do not count). A name the owner keeps on another credential refuses the save."
+						},
+						"fetched_domains": {
+							"type": "array",
+							"maxItems": 1000,
+							"items": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 253
+							},
+							"description": "The names of domains that came from the provider's list (Load domains); a name not in domains is ignored. Only their source in the Domains tab differs (Fetched instead of Typed)."
+						}
+					}
+				},
+				"examples": {
+					"fields": {
+						"summary": "The values as provider fields",
+						"value": {
+							"name": "Cloudflare main",
+							"provider": "cloudflare",
+							"fields": [
+								{
+									"key": "dns_cloudflare_api_token",
+									"value": "YOUR_CLOUDFLARE_TOKEN"
+								}
+							],
+							"domains": [
+								"example.com",
+								"lab.example.com"
+							]
+						}
+					},
+					"ini": {
+						"summary": "A raw credentials file",
+						"value": {
+							"name": "Cloudflare main",
+							"provider": "cloudflare",
+							"ini": "dns_cloudflare_api_token = YOUR_CLOUDFLARE_TOKEN"
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"201": {
+			"description": "The saved credential, without its values",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"id": 1,
+								"created_on": "2026-11-17T09:30:00.000Z",
+								"modified_on": "2026-11-17T09:30:00.000Z",
+								"owner_user_id": 1,
+								"name": "Cloudflare main",
+								"provider": "cloudflare",
+								"fields": [
+									{
+										"key": "dns_cloudflare_api_token",
+										"is_set": true
+									},
+									{
+										"key": "dns_cloudflare_email",
+										"is_set": false
+									},
+									{
+										"key": "dns_cloudflare_api_key",
+										"is_set": false
+									}
+								],
+								"ini_set": false,
+								"decrypt_error": false,
+								"domains": [
+									"example.com"
+								]
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../components/dns-credential-object.json"
+					}
+				}
+			}
+		}
+	},
+	"description": "Saves a DNS credential for a DNS provider, to use in the DNS challenge of certificates. The values are stored encrypted and never returned. The name must be unused among your credentials, and a deprecated provider is refused. Send the values as `fields` or, for a provider without a field list, as a raw credentials file in `ini`.\n\nNeeds: Certificates manage"
+}

@@ -1,0 +1,49 @@
+{
+	"operationId": "previewLandingPageBuiltin",
+	"summary": "Preview a built-in landing page",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "type",
+			"schema": {
+				"type": "string",
+				"enum": [
+					"not_found",
+					"upstream_error",
+					"denied",
+					"maintenance",
+					"certificate",
+					"ban",
+					"captcha",
+					"default_site"
+				]
+			},
+			"required": true,
+			"description": "Which built-in page",
+			"example": "ban"
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The page as HTML (text/html), with sample values filled in",
+			"content": {
+				"text/html": {}
+			}
+		},
+		"404": {
+			"description": "The place shows no page of its own, or the id does not exist"
+		}
+	},
+	"description": "Returns the built-in page of that kind as HTML with sample values, whatever is chosen.\n\nNeeds: an administrator (a token needs its Administrator switch)"
+}

@@ -1,0 +1,236 @@
+{
+	"operationId": "updateOidcSettings",
+	"summary": "Update the OIDC settings",
+	"description": "Saves the OIDC settings; send only what changes. Fields set by environment variables are ignored. An empty or omitted client_secret keeps the saved one. disable_password can only be switched on from a session that signed in with OIDC, otherwise the answer is 400. The settings decide who can sign in, so a session is required.\n\nNeeds: a signed-in session (API tokens are refused). Administrators only",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		}
+	],
+	"requestBody": {
+		"description": "The OIDC settings to change",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"minProperties": 1,
+					"properties": {
+						"enabled": {
+							"type": "boolean",
+							"description": "OIDC login enabled"
+						},
+						"issuer_url": {
+							"type": "string",
+							"maxLength": 2048,
+							"pattern": "^$|^https://[^\\s/$.?#].[^\\s]*$",
+							"description": "Issuer URL (https), empty to clear",
+							"example": "https://id.example.com/application/o/npmpro/"
+						},
+						"client_id": {
+							"type": "string",
+							"maxLength": 255,
+							"description": "Client ID",
+							"example": "npmpro"
+						},
+						"client_secret": {
+							"type": "string",
+							"maxLength": 1024,
+							"description": "Client secret, empty keeps the saved one",
+							"example": "YOUR_CLIENT_SECRET"
+						},
+						"redirect_domain": {
+							"type": "string",
+							"maxLength": 260,
+							"pattern": "^$|^(?=.{1,253}(:[0-9]{1,5})?$)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(:[0-9]{1,5})?$",
+							"description": "Domain (and port) this instance is reached on, without scheme or path",
+							"example": "npm.example.com"
+						},
+						"scopes": {
+							"type": "string",
+							"maxLength": 255,
+							"pattern": "^(?=[\\x21-\\x7e ]*$)(.* )?openid( .*)?$",
+							"description": "Space separated scopes, must include openid",
+							"example": "openid email profile"
+						},
+						"require_verified_email": {
+							"type": "boolean",
+							"description": "Require a verified email claim"
+						},
+						"skip_mfa": {
+							"type": "boolean",
+							"description": "Skip the MFA challenge after OIDC login"
+						},
+						"disable_password": {
+							"type": "boolean",
+							"description": "Disable password login"
+						},
+						"auto_create": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"enabled": {
+									"type": "boolean",
+									"description": "Create unknown users on their first OIDC login"
+								},
+								"allowed_domains": {
+									"type": "array",
+									"maxItems": 100,
+									"items": {
+										"type": "string",
+										"pattern": "^(?=.{1,253}$)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}$",
+										"example": "example.com"
+									},
+									"description": "Email domains allowed to be created, empty allows any"
+								},
+								"permissions": {
+									"$ref": "../../../components/permission-object.json",
+									"description": "The permissions a created account gets, in the shape of a user's permissions"
+								}
+							},
+							"description": "What happens when someone signs in with OIDC and has no account yet"
+						},
+						"button": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"label": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 40,
+									"description": "Login button text",
+									"example": "OIDC"
+								},
+								"color": {
+									"type": "string",
+									"pattern": "^#[0-9a-fA-F]{6}$",
+									"description": "Login button colour",
+									"example": "#206bc4"
+								},
+								"icon": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"type",
+										"name"
+									],
+									"properties": {
+										"type": {
+											"type": "string",
+											"enum": [
+												"builtin"
+											],
+											"description": "builtin for an icon of the list, file for an uploaded or downloaded image"
+										},
+										"name": {
+											"type": "string",
+											"enum": [
+												"key",
+												"lock",
+												"login",
+												"shield-lock",
+												"user-circle",
+												"brand-google",
+												"brand-github",
+												"brand-gitlab",
+												"brand-windows",
+												"brand-authentik",
+												"brand-authelia",
+												"brand-keycloak",
+												"brand-okta",
+												"brand-auth0",
+												"brand-openid",
+												"brand-gitea",
+												"cloud"
+											],
+											"description": "Name of the built-in icon"
+										}
+									},
+									"description": "The icon on the button: one of the built-in icons, or an image that was uploaded or downloaded"
+								}
+							},
+							"description": "How the OIDC button on the sign-in page looks"
+						}
+					}
+				},
+				"example": {
+					"enabled": true,
+					"issuer_url": "https://id.example.com/application/o/npmpro/",
+					"client_id": "npmpro",
+					"client_secret": "YOUR_CLIENT_SECRET",
+					"redirect_domain": "npm.example.com",
+					"button": {
+						"label": "Sign in with SSO",
+						"color": "#206bc4",
+						"icon": {
+							"type": "builtin",
+							"name": "key"
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The OIDC settings as they are now, without the client secret",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"enabled": true,
+								"issuer_url": "https://id.example.com/application/o/npmpro/",
+								"client_id": "npmpro",
+								"client_secret_set": true,
+								"redirect_domain": "npm.example.com",
+								"scopes": "openid email profile",
+								"require_verified_email": true,
+								"skip_mfa": false,
+								"disable_password": false,
+								"auto_create": {
+									"enabled": false,
+									"allowed_domains": [],
+									"permissions": {
+										"visibility": "user",
+										"proxy_hosts": "view",
+										"redirection_hosts": "view",
+										"dead_hosts": "view",
+										"streams": "view",
+										"access_lists": "view",
+										"certificates": "view"
+									}
+								},
+								"button": {
+									"label": "OIDC",
+									"color": "#206bc4",
+									"icon": {
+										"type": "builtin",
+										"name": "key"
+									}
+								},
+								"locked": [],
+								"locked_by": {},
+								"shadowed": [],
+								"active": true,
+								"secret_error": false,
+								"callback_url": "https://npm.example.com/api/oidc/callback",
+								"session_auth_method": "oidc"
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../components/oidc-setting-object.json"
+					}
+				}
+			}
+		},
+		"403": {
+			"description": "Not allowed: API tokens are refused here, use a signed-in session. The answer is an error with the message `API tokens cannot be used for this request`."
+		}
+	}
+}

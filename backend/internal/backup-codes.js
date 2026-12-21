@@ -1,13 +1,12 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { hash, verify } from "../lib/argon2.js";
+import { maintenance } from "../lib/database/maintenance.js";
 import authModel from "../models/auth.js";
 
 const codesOf = (userId, trx) => authModel.query(trx).where("user_id", userId).andWhere("type", "backup_code");
 
 /**
- * Generate backup codes
- *
  * @returns {Promise<{plain: string[], hashed: string[]}>}
  */
 const generate = async () => {
@@ -26,16 +25,12 @@ const generate = async () => {
 
 const internalBackupCodes = {
 	/**
-	 * Count the backup codes which are still unused
-	 *
 	 * @param   {number} userId
 	 * @returns {Promise<number>}
 	 */
 	count: async (userId, trx) => await codesOf(userId, trx).resultSize(),
 
 	/**
-	 * Replace all backup codes of a user with a freshly generated set
-	 *
 	 * @param   {number} userId
 	 * @returns {Promise<string[]>}
 	 */
@@ -53,8 +48,6 @@ const internalBackupCodes = {
 	},
 
 	/**
-	 * Remove all backup codes of a user
-	 *
 	 * @param   {number} userId
 	 * @returns {Promise<void>}
 	 */
@@ -63,24 +56,28 @@ const internalBackupCodes = {
 	},
 
 	/**
-	 * Verify a backup code and consume it
-	 *
 	 * @param   {number} userId
 	 * @param   {string} code
 	 * @returns {Promise<boolean>}
 	 */
 	verify: async (userId, code) => {
-		const normalizedCode = code.toUpperCase().replaceAll("O", "0").replace(/[IL]/gu, "1");
+		// a used code is deleted: during a database move the delete could be lost and the code valid again
+		const release = maintenance.beginWrite();
+		try {
+			const normalizedCode = code.toUpperCase().replaceAll("O", "0").replace(/[IL]/gu, "1");
 
-		for (const row of await codesOf(userId)) {
-			const match = row.secret.startsWith("$2")
-				? await bcrypt.compare(normalizedCode, row.secret)
-				: await verify(normalizedCode, row.secret);
-			// Remove used backup code, only the request that removes it counts as used
-			if (match) return (await authModel.query().findById(row.id).delete()) === 1;
+			for (const row of await codesOf(userId)) {
+				const match = row.secret.startsWith("$2")
+					? await bcrypt.compare(normalizedCode, row.secret)
+					: await verify(normalizedCode, row.secret);
+				// only the request that removes the code counts as used
+				if (match) return (await authModel.query().findById(row.id).delete()) === 1;
+			}
+
+			return false;
+		} finally {
+			release();
 		}
-
-		return false;
 	},
 };
 

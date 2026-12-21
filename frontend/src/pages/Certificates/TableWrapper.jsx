@@ -1,162 +1,118 @@
-import { IconHelp, IconSearch } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
-import Alert from "react-bootstrap/Alert";
+import { useState } from "react";
 import { deleteCertificate, downloadCertificate } from "src/api/backend";
-import { Button, certificateProviderTranslation, HasPermission, LoadingPage } from "src/components";
-import { useCertificates } from "src/hooks";
+import {
+	certificateProviderTranslation,
+	ErrorAlert,
+	ImportExportButtons,
+	ListPage,
+	ListToolbar,
+	LoadingPage,
+} from "src/components";
+import { useCertificates, useListFilters, usePaging, useWarningDays } from "src/hooks";
 import { formatDateTime, T } from "src/locale";
 import {
+	showChangeDnsCredentialModal,
 	showCustomCertificateModal,
 	showDeleteConfirmModal,
-	showDNSCertificateModal,
-	showHelpModal,
-	showHTTPCertificateModal,
+	showEditCertificateDomainsModal,
 	showReachabilityModal,
+	showReissueCertificateModal,
 	showRenewCertificateModal,
 } from "src/modals";
-import { CERTIFICATES, MANAGE } from "src/modules/Permissions";
-import { showError, showObjectSuccess } from "src/notifications";
-import Table from "./Table";
+import { CERTIFICATE_LIST_EXPAND } from "src/modules/CertificateTabs";
+import { certificateInvalidations } from "src/modules/HostTypes";
+import { activeFilterCount, filterCertificates } from "src/modules/ListFilters";
+import { CERTIFICATES } from "src/modules/Permissions";
+import { showApiError, showObjectSuccess } from "src/notifications";
+import { AddCertificateMenu } from "./AddCertificateMenu";
+import Table, { caName, useColumns } from "./Table";
+import { CertificateTabs } from "./Tabs";
 
 export default function TableWrapper() {
-	const [search, setSearch] = useState("");
-	const { isFetching, isPending, isError, error, data } = useCertificates([
-		"owner",
-		"dead_hosts",
-		"proxy_hosts",
-		"redirection_hosts",
-		"streams",
-		"mtls_dead_hosts",
-		"mtls_proxy_hosts",
-		"mtls_redirection_hosts",
-		"mtls_streams",
-	]);
-
-	useEffect(() => {
-		// this can happen if someone deletes the last item while searching
-		if (search !== "" && !data?.length) {
-			setSearch("");
-		}
-	});
-
-	if (isPending) {
-		return <LoadingPage />;
-	}
-
-	if (isError) {
-		return <Alert variant="danger">{error?.message}</Alert>;
-	}
+	const [sorting, setSorting] = useState([{ id: "expiresOn", desc: false }]);
+	// only the ids, headers and sortability are read here; the cells render in Table
+	const columns = useColumns();
+	const { isFetching, isPending, isError, error, data } = useCertificates(CERTIFICATE_LIST_EXPAND);
+	const { filters, setFilter, clear } = useListFilters();
+	const warningDays = useWarningDays();
 
 	const handleDownload = async (id) => {
 		try {
 			await downloadCertificate(id);
 		} catch (err) {
-			showError(<T id={err.message} />);
+			showApiError(err);
 		}
 	};
 
-	let filtered = null;
-	if (search) {
-		filtered = data?.filter(
-			(item) =>
-				item.domainNames.some((domain) => domain.toLowerCase().includes(search)) ||
-				item.niceName.toLowerCase().includes(search),
-		);
-	}
+	const displayed = filterCertificates(data ?? [], filters, {
+		searchText: (item) => `${item.domainNames.join(" ")} ${item.niceName}`,
+		days: warningDays,
+	});
+	const isFiltered = activeFilterCount(filters, ["expiry"]) > 0 && Boolean(data?.length);
+
+	const loaded = !(isPending || isError);
+	// a search, a filter or a new sort starts on the first page
+	const paging = usePaging({
+		list: "certificates",
+		total: displayed.length,
+		signature: JSON.stringify([filters, sorting]),
+	});
 
 	return (
-		<div className="card mt-4">
-			<div className="card-status-top bg-pink" />
-			<div className="card-table">
-				<div className="card-header">
-					<div className="row w-full">
-						<div className="col">
-							<h2 className="mt-1 mb-0">
-								<T id="certificates" />
-							</h2>
-						</div>
-						<div className="col-md-auto col-sm-12">
-							<div className="ms-auto d-flex flex-wrap btn-list">
-								{data?.length ? (
-									<div className="input-group input-group-flat w-auto">
-										<span className="input-group-text input-group-text-sm">
-											<IconSearch size={16} />
-										</span>
-										<input
-											type="text"
-											className="form-control form-control-sm"
-											autoComplete="off"
-											onChange={(e) => setSearch(e.target.value.toLowerCase().trim())}
-										/>
-									</div>
-								) : null}
-								<Button size="sm" onClick={() => showHelpModal("Certificates")}>
-									<IconHelp size={20} />
-								</Button>
-								<HasPermission section={CERTIFICATES} permission={MANAGE} hideError>
-									{data?.length ? (
-										<div className="dropdown">
-											<button
-												type="button"
-												className="btn btn-sm dropdown-toggle btn-pink mt-1"
-												data-bs-toggle="dropdown"
-											>
-												<T id="object.add" tData={{ object: "certificate" }} />
-											</button>
-											<div className="dropdown-menu">
-												<button
-													type="button"
-													className="dropdown-item"
-													onClick={() => {
-														showHTTPCertificateModal();
-													}}
-												>
-													<T id="lets-encrypt-via-http" />
-												</button>
-												<button
-													type="button"
-													className="dropdown-item"
-													onClick={() => {
-														showDNSCertificateModal();
-													}}
-												>
-													<T id="lets-encrypt-via-dns" />
-												</button>
-												<div className="dropdown-divider" />
-												<button
-													type="button"
-													className="dropdown-item"
-													onClick={() => {
-														showCustomCertificateModal();
-													}}
-												>
-													<T id="certificates.custom" />
-												</button>
-												<div className="dropdown-divider" />
-												<button
-													type="button"
-													className="dropdown-item"
-													onClick={() => {
-														showCustomCertificateModal(undefined, "mtls");
-													}}
-												>
-													mTLS
-												</button>
-											</div>
-										</div>
-									) : null}
-								</HasPermission>
-							</div>
-						</div>
-					</div>
+		<ListPage
+			title={<T id="certificates-dns" />}
+			section="certificates"
+			help="Certificates"
+			tabs={<CertificateTabs />}
+			actions={
+				<>
+					<ImportExportButtons
+						kind="certificates"
+						permissionSection={CERTIFICATES}
+						hasItems={Boolean(data?.length)}
+					/>
+					{data?.length ? <AddCertificateMenu size="sm" /> : null}
+				</>
+			}
+			toolbar={
+				loaded ? (
+					<ListToolbar
+						filters={filters}
+						setFilter={setFilter}
+						clear={clear}
+						total={data?.length ?? 0}
+						shown={displayed.length}
+						kinds={["expiry"]}
+						sorting={{ columns, state: sorting, onChange: setSorting }}
+					/>
+				) : null
+			}
+		>
+			{/* while the list loads or fails, the title and the tabs stay and the card holds the state */}
+			{isPending ? (
+				<LoadingPage noLogo delay={300} />
+			) : isError ? (
+				<div className="p-4">
+					<ErrorAlert error={error} />
 				</div>
+			) : (
 				<Table
-					data={filtered ?? data ?? []}
-					isFiltered={search}
+					data={displayed}
+					paging={paging}
+					isFiltered={isFiltered}
+					onClearFilters={clear}
+					sorting={sorting}
+					onSortingChange={setSorting}
 					isFetching={isFetching}
 					onRenew={showRenewCertificateModal}
+					onReissue={showReissueCertificateModal}
+					onChangeDnsCredential={showChangeDnsCredentialModal}
 					onDownload={handleDownload}
-					onEdit={(cert) => showCustomCertificateModal(cert)}
+					onEdit={(cert) =>
+						cert.provider === "letsencrypt"
+							? showEditCertificateDomainsModal(cert)
+							: showCustomCertificateModal(cert)
+					}
 					onTest={(domains) => showReachabilityModal(domains)}
 					onDelete={(id) => {
 						const certificate = data?.find((item) => item.id === id);
@@ -167,7 +123,7 @@ export default function TableWrapper() {
 								await deleteCertificate(id);
 								showObjectSuccess("certificate", "deleted");
 							},
-							invalidations: [["certificates"], ["certificate", id]],
+							invalidations: [...certificateInvalidations, ["certificate", id]],
 							children: <T id="object.delete.content" tData={{ object: "certificate" }} />,
 							subject: domainNames || certificate?.niceName,
 							details: certificate ? (
@@ -177,8 +133,13 @@ export default function TableWrapper() {
 									) : null}
 									<div>
 										<T id={certificateProviderTranslation(certificate.provider)} />
-										{certificate.npmplusDnsProvider ? ` – ${certificate.npmplusDnsProvider}` : null}
+										{certificate.npmproDnsProvider ? ` – ${certificate.npmproDnsProvider}` : null}
 									</div>
+									{caName(certificate) ? (
+										<div>
+											<T id="settings.certificates.acme.ca" />: {caName(certificate)}
+										</div>
+									) : null}
 									<div>
 										<T
 											id="expires.on"
@@ -192,7 +153,7 @@ export default function TableWrapper() {
 						});
 					}}
 				/>
-			</div>
-		</div>
+			)}
+		</ListPage>
 	);
 }

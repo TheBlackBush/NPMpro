@@ -1,0 +1,102 @@
+{
+	"operationId": "testOidcSettings",
+	"summary": "Test the OIDC connection",
+	"description": "Runs OIDC discovery against the provider with the effective settings, or with the issuer URL, client ID and client secret sent in the body (not saved). Fields set by environment variables always use the environment value. A failed test still answers 200, with ok false and the reason in message.\n\nNeeds: a signed-in session (API tokens are refused). Administrators only",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		}
+	],
+	"requestBody": {
+		"description": "Optional unsaved connection values",
+		"required": false,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"issuer_url": {
+							"type": "string",
+							"maxLength": 2048,
+							"pattern": "^$|^https://[^\\s/$.?#].[^\\s]*$",
+							"description": "Issuer URL (https), empty uses the saved value",
+							"example": "https://id.example.com/application/o/npmpro/"
+						},
+						"client_id": {
+							"type": "string",
+							"maxLength": 255,
+							"description": "Client ID, empty uses the saved value",
+							"example": "npmpro"
+						},
+						"client_secret": {
+							"type": "string",
+							"maxLength": 1024,
+							"description": "Client secret, empty uses the saved value",
+							"example": "YOUR_CLIENT_SECRET"
+						}
+					}
+				},
+				"example": {
+					"issuer_url": "https://id.example.com/application/o/npmpro/",
+					"client_id": "npmpro"
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The test result: ok, then the issuer and its authorization endpoint, or message when ok is false",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"ok": true,
+								"issuer": "https://id.example.com/application/o/npmpro/",
+								"authorization_endpoint": "https://id.example.com/application/o/authorize/"
+							}
+						},
+						"failed": {
+							"value": {
+								"ok": false,
+								"message": "unexpected HTTP response status code"
+							}
+						}
+					},
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"ok"
+						],
+						"properties": {
+							"ok": {
+								"type": "boolean",
+								"description": "Whether discovery succeeded"
+							},
+							"issuer": {
+								"type": "string",
+								"description": "The issuer the provider reported"
+							},
+							"authorization_endpoint": {
+								"type": "string",
+								"description": "The provider's authorization endpoint"
+							},
+							"message": {
+								"type": "string",
+								"description": "Why the test failed; only when ok is false"
+							}
+						}
+					}
+				}
+			}
+		},
+		"403": {
+			"description": "Not allowed: API tokens are refused here, use a signed-in session. The answer is an error with the message `API tokens cannot be used for this request`."
+		}
+	}
+}

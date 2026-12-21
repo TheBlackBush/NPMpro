@@ -1,5 +1,6 @@
 import errs from "../lib/error.js";
 import userModel from "../models/user.js";
+import internalAccountMail from "./account-mail.js";
 import internalAuditLog from "./audit-log.js";
 import backupCodes from "./backup-codes.js";
 import totp from "./totp.js";
@@ -7,16 +8,13 @@ import internalUser from "./user.js";
 
 const internalMfa = {
 	/**
-	 * Check if any second factor is enabled for the user
-	 *
-	 * @param   {number} userId
+	 * @param   {number}  userId
+	 * @param   {Object}  [trx]  the transaction to read in
 	 * @returns {Promise<boolean>}
 	 */
 	isAnyEnabled: async (userId, trx) => await totp.isEnabled(userId, trx),
 
 	/**
-	 * Get MFA status for user (all factors and backup codes)
-	 *
 	 * @param   {Access}  access
 	 * @param   {number}  userId
 	 * @returns {Promise<{totp_enabled: boolean, backup_codes_remaining: number}>}
@@ -32,10 +30,11 @@ const internalMfa = {
 	},
 
 	/**
-	 * Generate backup codes if none exist yet (when the first factor gets enabled)
+	 * Only when none exist yet (the first factor gets enabled)
 	 *
-	 * @param   {number} userId
-	 * @returns {Promise<{backup_codes: string[]} | null>}
+	 * @param   {number}  userId
+	 * @param   {Object}  [trx]  the transaction to write in
+	 * @returns {Promise<{backup_codes: string[]} | null>}  null when codes exist
 	 */
 	ensureBackupCodes: async (userId, trx) => {
 		if (await backupCodes.count(userId, trx)) {
@@ -46,8 +45,6 @@ const internalMfa = {
 	},
 
 	/**
-	 * Enable TOTP and ensure backup codes exist
-	 *
 	 * @param   {Access}  access
 	 * @param   {number}  userId
 	 * @param   {string}  code
@@ -62,7 +59,7 @@ const internalMfa = {
 	},
 
 	/**
-	 * Disable TOTP; removes backup codes if no factor is left
+	 * Also removes the backup codes when no factor is left
 	 *
 	 * @param   {Access}  access
 	 * @param   {number}  userId
@@ -80,14 +77,15 @@ const internalMfa = {
 			throw new errs.ValidationError("Invalid verification code", "error.invalid-code");
 		}
 
+		// loaded before the write: a failure here never leaves a changed account behind an error answer
+		const user = await internalUser.get(access, { id: userId });
 		await totp.disable(access, userId, false, async (trx) => {
 			if (!(await internalMfa.isAnyEnabled(userId, trx))) await backupCodes.delete(userId, trx);
 		});
+		await internalAccountMail.noticeMfaOff(user, false);
 	},
 
 	/**
-	 * Verify a login code (TOTP code or backup code)
-	 *
 	 * @param   {number} userId
 	 * @param   {string} token
 	 * @returns {Promise<boolean>}
@@ -106,7 +104,7 @@ const internalMfa = {
 	},
 
 	/**
-	 * Admin reset: disable all second factors and backup codes for a user
+	 * Admin reset: all second factors and backup codes
 	 *
 	 * @param   {Access}  access
 	 * @param   {number}  userId
@@ -135,10 +133,11 @@ const internalMfa = {
 				recovery: true,
 			},
 		});
+		await internalAccountMail.noticeMfaOff(user, true);
 	},
 
 	/**
-	 * Regenerate backup codes
+	 * Needs a current TOTP code (a backup code is refused); the old codes stop working and the user's sessions end
 	 *
 	 * @param   {Access}  access
 	 * @param   {number}  userId
@@ -163,7 +162,7 @@ const internalMfa = {
 			await userModel
 				.query(trx)
 				.where("id", userId)
-				.patch({ npmplus_token_valid_after: Math.floor(Date.now() / 1000) });
+				.patch({ npmpro_token_valid_after: Math.floor(Date.now() / 1000) });
 			return backupCodes.create(userId, trx);
 		});
 
@@ -176,6 +175,8 @@ const internalMfa = {
 				backup_codes_regenerated: true,
 			},
 		});
+
+		await internalAccountMail.noticeBackupCodes(user, false);
 
 		return { backup_codes: plain };
 	},

@@ -1,14 +1,21 @@
 #!/usr/bin/env sh
+# A fatal setting prints the reason and sleeps (sleep inf) instead of exiting:
+# a restart loop would repeat ACME requests and flood the log.
 
-echo "
+umask 022
+
+cat << 'EOF'
+
 -------------------------------------
- _ _  ___  __ __       _
-| \ || . \|  \  \ ___ | | _ _  ___
-|   ||  _/|     || . \| || | |[_-[
-|_\_||_|  |_|_|_||  _/|_| \__|/__/
-                 |_|
+ _   _ ____  __  __
+| \ | |  _ \|  \/  |_ __  _ __ ___
+|  \| | |_) | |\/| | '_ \| '__/ _ \
+| |\  |  __/| |  | | |_) | | | (_) |
+|_| \_|_|   |_|  |_| .__/|_|  \___/
+                   |_|
 -------------------------------------
-Version:  $(jq -r .version /app/package.json)
+EOF
+echo "Version:  $(jq -r .version /app/package.json)
 Date:     $(date)
 -------------------------------------
 "
@@ -21,13 +28,6 @@ if [ "$(whoami)" != "root" ] || [ "$(id -u)" != "0" ] || [ "$(id -g)" != "0" ] |
     sleep inf
 fi
 
-if [ "$HOST_OS" = "Unraid" ]; then
-    echo "-----------------------------------------------------------------------------------------------------------------------------------------------------------------"
-    echo "Deploying NPMplus using the Unraid app template is not supported, please use docker compose instead: https://github.com/ZoeyVid/NPMplus/blob/develop/compose.yaml"
-    echo "-----------------------------------------------------------------------------------------------------------------------------------------------------------------"
-    sleep inf
-fi
-
 if [ ! -d /data ]; then
     echo "----------------------------------------------"
     echo "/data is not mounted! Check your compose.yaml."
@@ -36,16 +36,108 @@ if [ ! -d /data ]; then
 fi
 
 
-touch /data/.env
+# /data/.env is sourced as root, so it must be a file only root can change. /data belongs to the PUID user when PUID
+# is set, and that user could otherwise put commands into it (or remove a PUID line from it). A missing or empty file
+# is (re)created as root. No PUID process runs yet, so nothing can swap the file between these checks and the source.
+if [ -L /data/.env ] || { [ -e /data/.env ] && [ ! -f /data/.env ]; }; then
+    echo "/data/.env must be a regular file, not a link or a folder. Replace it and recreate the container."
+    sleep inf
+fi
+# a folder taken over from another proxy manager belongs to its user, and root without DAC_OVERRIDE can not write in it
+chown -h 0:0 /data 2> /dev/null
+if [ ! -s /data/.env ]; then
+    rm -f /data/.env
+    (umask 077 && : > /data/.env)
+fi
+if [ ! -e /data/.env ]; then
+    echo "-----------------------------------------------------------------------------------------------------------"
+    echo "/data/.env could not be created: /data belongs to user $(stat -c %u /data) and the container could not take it over, or /data is mounted read-only."
+    echo "Run this once on the host (with the path of your data folder), then recreate the container:"
+    echo "  chown root:root /path/to/data"
+    echo "Or set PUID and PGID to that user and add the FOWNER and DAC_OVERRIDE capabilities (see compose.yaml)."
+    echo "-----------------------------------------------------------------------------------------------------------"
+    sleep inf
+fi
+if [ "$(stat -c %u /data/.env)" != "0" ] || [ "$(stat -c %h /data/.env)" != "1" ] || [ -n "$(find /data/.env -perm /022)" ]; then
+    echo "-----------------------------------------------------------------------------------------------------------"
+    echo "/data/.env must be owned by root, have one link and not be writable by group or others: it is read as root."
+    echo "Run this once on the host (with the path of your data folder), then recreate the container:"
+    echo "  chown root:root /path/to/data/.env && chmod 600 /path/to/data/.env"
+    echo "Or move the variables to environment: or env_file: in compose.yaml and delete /data/.env."
+    echo "-----------------------------------------------------------------------------------------------------------"
+    sleep inf
+fi
+chmod 600 /data/.env
 set -a
 # shellcheck source=/dev/null
 . /data/.env
 set +a
-if [ -s /tmp/env.sha512sum ] && [ "$(cat /tmp/env.sha512sum)" != "$(sha512sum < /data/.env)" ]; then
-    echo "You need to recreate the NPMplus container after changing the .env file, restarting the container after changing the .env file is not supported"
+mkdir -p /etc/npmpro
+chown 0:0 /etc/npmpro
+chmod 755 /etc/npmpro
+if [ -s /etc/npmpro/env.sha512sum ] && [ "$(cat /etc/npmpro/env.sha512sum)" != "$(sha512sum < /data/.env)" ]; then
+    echo "You need to recreate the NPMpro container after changing the .env file, restarting the container after changing the .env file is not supported"
     sleep inf
 fi
-sha512sum < /data/.env > /tmp/env.sha512sum
+env_sum="$(mktemp /etc/npmpro/.env-sum.XXXXXX)"
+sha512sum < /data/.env > "$env_sum"
+mv -f "$env_sum" /etc/npmpro/env.sha512sum
+
+# The secret variables that can also be given as a file (Docker and Compose secrets): NAME_FILE=/run/secrets/<name>
+# sets NAME to the content of that file and is unset. Read here, once and as root, after /data/.env (which may set
+# NAME_FILE too) and before NPMPRO_USER_ENV and the checks below, so a value from a file counts as set by the user and
+# goes through the same checks. Nothing before this line reads these names. See secret-files.sh; the list is checked by
+# test/secret-files.test.js and .github/scripts/check-compose-envs.sh.
+NPMPRO_SECRET_ENVS="DB_MYSQL_USER DB_MYSQL_PASSWORD DB_POSTGRES_USER DB_POSTGRES_PASSWORD INITIAL_ADMIN_EMAIL INITIAL_ADMIN_PASSWORD ACME_EMAIL ACME_EAB_KID ACME_EAB_HMAC_KEY COOKIE_SECRET SECRET_KEY OIDC_CLIENT_ID OIDC_CLIENT_SECRET GEOIP_ACCOUNT_ID GEOIP_LICENSE_KEY CROWDSEC_API_KEY SMTP_USERNAME SMTP_PASSWORD"
+# shellcheck source=/dev/null
+. /usr/local/bin/secret-files.sh
+if ! secret_files_read /data "$NPMPRO_SECRET_ENVS"; then
+    sleep inf
+fi
+
+# Env vars that are settings in the UI (backend/lib/runtime-rules.js) and the ones listed on the Environment page
+# (backend/lib/environment-info.js), checked by test/environment-info.test.js.
+# NPMPRO_USER_ENV lists those set (non-empty) before the defaults below: the backend treats only these as set by the
+# user and applies the stored settings to the others. NPMPRO_USER_RUNTIME_ENV is its runtime part, for ENV_SHA512SUM.
+# The NGINX_* names in NPMPRO_RUNTIME_ENVS are settings too: the backend owns them and a set env var locks the field.
+NPMPRO_RUNTIME_ENVS="ACME_KEY_TYPE ACME_KEY_SIZE ACME_PROFILE ACME_MUST_STAPLE ACME_SERVER_TLS_VERIFY CERTBOT_RUN_INTERVAL CERT_WARNING_DAYS ACME_OCSP_STAPLING CUSTOM_OCSP_STAPLING DEFAULT_CERT_ID ECH_ROTATION_INTERVAL TRUST_IP TRUST_CLOUDFLARE REDIRECT_HTTP_TO_HTTPS AUTH_REQUEST_ANUBIS_UPSTREAM AUTH_REQUEST_TINYAUTH_UPSTREAM AUTH_REQUEST_OAUTH2PROXY_UPSTREAM AUTH_REQUEST_VOIDAUTH_UPSTREAM AUTH_REQUEST_AUTHELIA_UPSTREAM AUTH_REQUEST_AUTHENTIK_UPSTREAM AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES LOGROTATE LOGROTATIONS NGINX_LOG_FORMAT NGINX_TLS_HANDSHAKE_LOG DISABLE_NGINX_BEAUTIFIER DISABLE_GRAVATAR NGINX_LOG_NOT_FOUND NGINX_WORKER_PROCESSES NGINX_WORKER_CONNECTIONS NGINX_WORKER_SHUTDOWN_TIMEOUT NGINX_CPU_AFFINITY NGINX_RESOLVER NGINX_RESOLVER_HOSTS NGINX_RESOLVER_IPV6 NGINX_RESOLVER_VALID NGINX_FORCE_X25519MLKEM768 NGINX_DISABLE_TLS12 NGINX_TRUST_SECPR1 NGINX_TRUST_RSA_PKCS1 NGINX_LOAD_NJS_MODULE NGINX_LOAD_LDAP_MODULE NGINX_LOAD_NTLM_MODULE NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE DDNS_PERIOD DDNS_COOLDOWN DDNS_IPV4_SERVICES DDNS_IPV6_SERVICES DDNS_RESOLVER"
+NPMPRO_STARTUP_ENVS="NPM_PORT HTTP_PORT HTTPS_PORT IPV4_BINDING IPV6_BINDING NPM_IPV4_BINDING NPM_IPV6_BINDING NPM_LISTEN_LOCALHOST DISABLE_IPV6 DISABLE_HTTP DISABLE_H3_QUIC LISTEN_PROXY_PROTOCOL LISTEN_PROXY_PROTOCOL_HTTP LISTEN_PROXY_PROTOCOL_HTTPS ENABLE_MPTCP NGINX_QUIC_BPF CLEAR_CLIENT_HEADERS PUID PGID TZ PHP83 PHP84 PHP85 PHP83_APKS PHP84_APKS PHP85_APKS PHP_APKS GOA GOACLA DB_MYSQL_HOST DB_MYSQL_PORT DB_MYSQL_NAME DB_MYSQL_USER DB_MYSQL_PASSWORD DB_MYSQL_SSL DB_MYSQL_SSL_REJECT_UNAUTHORIZED DB_MYSQL_SSL_VERIFY_IDENTITY DB_POSTGRES_HOST DB_POSTGRES_PORT DB_POSTGRES_NAME DB_POSTGRES_USER DB_POSTGRES_PASSWORD INITIAL_ADMIN_EMAIL INITIAL_ADMIN_PASSWORD INITIAL_DEFAULT_PAGE COOKIE_SECRET SECRET_KEY NPMPRO_SECRET_KEY_FILE ACME_SERVER ACME_EMAIL ACME_EAB_KID ACME_EAB_HMAC_KEY NODE_TLS_REJECT_UNAUTHORIZED NC_AIO NC_DOMAIN ENABLE_PRERUN"
+NPMPRO_USER_ENV=""
+NPMPRO_USER_RUNTIME_ENV=""
+for name in $NPMPRO_RUNTIME_ENVS $NPMPRO_STARTUP_ENVS; do
+    if [ -n "$(printenv "$name")" ]; then
+        NPMPRO_USER_ENV="${NPMPRO_USER_ENV:+$NPMPRO_USER_ENV }$name"
+        case " $NPMPRO_RUNTIME_ENVS " in
+            *" $name "*) NPMPRO_USER_RUNTIME_ENV="${NPMPRO_USER_RUNTIME_ENV:+$NPMPRO_USER_RUNTIME_ENV }$name" ;;
+        esac
+    fi
+done
+export NPMPRO_USER_ENV
+
+# TZ, GOA and the GoAccess options saved in the UI, where the env does not set them; after NPMPRO_USER_ENV so they do
+# not count as set by the user. The file is parsed line by line, never sourced.
+# shellcheck source=/dev/null
+. /usr/local/bin/startup-settings.sh
+startup_settings_warn /data/npmpro/startup-settings.env
+if [ -z "$TZ" ]; then
+    TZ="$(startup_setting /data/npmpro/startup-settings.env TZ)"
+    export TZ="${TZ:-UTC}"
+fi
+if [ -z "$GOA" ]; then
+    GOA="$(startup_setting /data/npmpro/startup-settings.env GOA)"
+fi
+# the GoAccess options from the UI become fixed GOACLA flags; a GOACLA from the env wins
+if [ -z "$GOACLA" ]; then
+    GOACLA="$(startup_settings_goacla /data/npmpro/startup-settings.env)"
+fi
+# the instance CA saved in Settings, Certificates, where the env does not set ACME_SERVER; after NPMPRO_USER_ENV so it
+# does not count as set by the user. A line startup-settings.sh does not accept is reported above and Let's Encrypt
+# applies.
+acme_server_stored=false
+if [ -z "$ACME_SERVER" ]; then
+    ACME_SERVER="$(startup_setting /data/npmpro/startup-settings.env ACME_SERVER)"
+    [ -n "$ACME_SERVER" ] && acme_server_stored=true
+fi
 
 
 if [ -n "$NC_AIO" ] && ! echo "$NC_AIO" | grep -q "^true$\|^false$"; then
@@ -62,6 +154,27 @@ fi
 
 
 export ACME_SERVER="${ACME_SERVER:-https://acme-v02.api.letsencrypt.org/directory}"
+
+# the start log shows which CA is used, where the value came from and whether certbot has an account for it
+# shellcheck source=/dev/null
+. /usr/local/bin/acme-status.sh
+acme_source="default"
+case " $NPMPRO_USER_ENV " in
+    *\ ACME_SERVER\ *) acme_source="env" ;;
+    *)
+        [ "$acme_server_stored" = true ] && acme_source="settings"
+        ;;
+esac
+# the email source: the environment wins; else the backend's record that the instance account has one in Settings
+acme_email_source="none"
+if [ -n "$ACME_EMAIL" ]; then
+    acme_email_source="env"
+elif [ "$(startup_setting /data/npmpro/startup-settings.env ACME_EMAIL_STORED)" = "true" ]; then
+    acme_email_source="settings"
+fi
+acme_eab_set=false
+[ -n "$ACME_EAB_KID" ] && [ -n "$ACME_EAB_HMAC_KEY" ] && acme_eab_set=true
+acme_status "$ACME_SERVER" "$acme_source" /data/tls/certbot/accounts "$acme_email_source" "$acme_eab_set"
 
 case "$ACME_SERVER" in
     "https://acme-v02.api.letsencrypt.org/directory")
@@ -116,18 +229,33 @@ export LISTEN_PROXY_PROTOCOL_HTTPS="${LISTEN_PROXY_PROTOCOL_HTTPS:-false}"
 export DISABLE_H3_QUIC="${DISABLE_H3_QUIC:-false}"
 export ENABLE_MPTCP="${ENABLE_MPTCP:-false}"
 export NGINX_QUIC_BPF="${NGINX_QUIC_BPF:-false}"
+export CLEAR_CLIENT_HEADERS="${CLEAR_CLIENT_HEADERS:-true}"
 export NGINX_LOG_NOT_FOUND="${NGINX_LOG_NOT_FOUND:-false}"
-export NGINX_WORKER_PROCESSES="${NGINX_WORKER_PROCESSES:-auto}"
+# default: one worker per CPU thread the container may use (nproc follows CPU pinning), at most 4; auto or a number
+# overrides it
+if [ -z "$NGINX_WORKER_PROCESSES" ]; then
+    NGINX_WORKER_PROCESSES="$(nproc)"
+    [ "$NGINX_WORKER_PROCESSES" -gt 4 ] && NGINX_WORKER_PROCESSES=4
+fi
+export NGINX_WORKER_PROCESSES
 export NGINX_WORKER_CONNECTIONS="${NGINX_WORKER_CONNECTIONS:-512}"
+export NGINX_WORKER_SHUTDOWN_TIMEOUT="${NGINX_WORKER_SHUTDOWN_TIMEOUT:-1h}"
+export NGINX_CPU_AFFINITY="${NGINX_CPU_AFFINITY:-off}"
+export NGINX_RESOLVER="${NGINX_RESOLVER:-}"
+export NGINX_RESOLVER_HOSTS="${NGINX_RESOLVER_HOSTS:-true}"
+export NGINX_RESOLVER_IPV6="${NGINX_RESOLVER_IPV6:-true}"
+export NGINX_RESOLVER_VALID="${NGINX_RESOLVER_VALID:-}"
 export NGINX_FORCE_X25519MLKEM768="${NGINX_FORCE_X25519MLKEM768:-false}"
 export NGINX_DISABLE_TLS12="${NGINX_DISABLE_TLS12:-false}"
 export NGINX_TRUST_SECPR1="${NGINX_TRUST_SECPR1:-true}"
 export NGINX_TRUST_RSA_PKCS1="${NGINX_TRUST_RSA_PKCS1:-false}"
 export DISABLE_NGINX_BEAUTIFIER="${DISABLE_NGINX_BEAUTIFIER:-false}"
 export TRUST_CLOUDFLARE="${TRUST_CLOUDFLARE:-false}"
+export REDIRECT_HTTP_TO_HTTPS="${REDIRECT_HTTP_TO_HTTPS:-false}"
 export LOGROTATE="${LOGROTATE:-false}"
 export LOGROTATIONS="${LOGROTATIONS:-3}"
 export CERTBOT_RUN_INTERVAL="${CERTBOT_RUN_INTERVAL:-3}"
+export CERT_WARNING_DAYS="${CERT_WARNING_DAYS:-14}"
 export ECH_ROTATION_INTERVAL="${ECH_ROTATION_INTERVAL:-1}"
 export GOA="${GOA:-false}"
 export GOACLA="${GOACLA:-"--agent-list --real-os --double-decode --anonymize-ip --anonymize-level=1 --keep-last=30 --with-output-resolver --no-query-string"}"
@@ -139,10 +267,10 @@ export NGINX_LOAD_NJS_MODULE="${NGINX_LOAD_NJS_MODULE:-false}"
 export NGINX_LOAD_LDAP_MODULE="${NGINX_LOAD_LDAP_MODULE:-false}"
 export NGINX_LOAD_NTLM_MODULE="${NGINX_LOAD_NTLM_MODULE:-false}"
 export NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE="${NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE:-false}"
-export OIDC_REQUIRE_VERIFIED_EMAIL="${OIDC_REQUIRE_VERIFIED_EMAIL:-true}"
-export OIDC_DISABLE_PASSWORD="${OIDC_DISABLE_PASSWORD:-false}"
-export OIDC_SKIP_MFA="${OIDC_SKIP_MFA:-false}"
-if [ -s /data/anubis/happy.webp ] && [ -s /data/anubis/reject.webp ] && [ -s /data/anubis/pensive.webp ]; then
+# an old /data/anubis is checked first, until data-setup.sh has moved it to /data/public/anubis
+anubis_dir=/data/public/anubis
+[ -d /data/anubis ] && anubis_dir=/data/anubis
+if [ -s "$anubis_dir"/happy.webp ] && [ -s "$anubis_dir"/reject.webp ] && [ -s "$anubis_dir"/pensive.webp ]; then
     export AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES="${AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES:-true}"
 else
     export AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES="${AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES:-false}"
@@ -151,28 +279,28 @@ fi
 
 #tmp
 if [ -n "$NPM_DISABLE_IPV6" ]; then
-    echo "NPM_DISABLE_IPV6 env is not supported. DISABLE_IPV6 now also disables IPv6 for the NPMplus web UI."
+    echo "NPM_DISABLE_IPV6 env is not supported. DISABLE_IPV6 now also disables IPv6 for the NPMpro web UI."
     sleep inf
 fi
 #tmp
 if [ -n "$GOA_DISABLE_IPV6" ] || [ -n "$GOA_PORT" ] || [ -n "$GOA_IPV4_BINDING" ] || [ -n "$GOA_IPV6_BINDING" ] || [ -n "$GOA_LISTEN_LOCALHOST" ]; then
-    echo "GOA_DISABLE_IPV6, GOA_PORT, GOA_IPV4_BINDING, GOA_IPV6_BINDING and GOA_LISTEN_LOCALHOST envs are not supported. goaccess is now served under /goaccess of the NPMplus web UI."
+    echo "GOA_DISABLE_IPV6, GOA_PORT, GOA_IPV4_BINDING, GOA_IPV6_BINDING and GOA_LISTEN_LOCALHOST envs are not supported. goaccess is now served under /goaccess of the NPMpro web UI."
     sleep inf
 fi
 #tmp
 if [ -n "$NIBEP" ]; then
-    echo "NIBEP env is not supported. NPMplus now uses a unix socket instead."
+    echo "NIBEP env is not supported. NPMpro now uses a unix socket instead."
     sleep inf
 fi
 #tmp
 if [ -n "$GOAIWSP" ]; then
-    echo "GOAIWSP env is not supported. NPMplus now uses a unix socket instead."
+    echo "GOAIWSP env is not supported. NPMpro now uses a unix socket instead."
     sleep inf
 fi
 
 #tmp
 if [ -n "$IPRT" ]; then
-    echo "IPRT env is not supported. NPMplus now only updates and reloads if needed."
+    echo "IPRT env is not supported. NPMpro now only updates and reloads if needed."
     sleep inf
 fi
 
@@ -214,7 +342,7 @@ fi
 
 #tmp
 if [ -n "$NGINX_LOAD_GEOIP2_MODULE" ]; then
-    echo "NGINX_LOAD_GEOIP2_MODULE env is not supported. The geoip2 module was replaced by the geoip module, which is always loaded, please check the README for the new config."
+    echo "NGINX_LOAD_GEOIP2_MODULE env is not supported. The geoip2 module was replaced by the geoip module, which is always loaded, see https://github.com/TheBlackBush/NPMpro/wiki/Security-Geoblocking#geoblocking for the new config."
     sleep inf
 fi
 
@@ -311,7 +439,7 @@ fi
 
 #upstream
 if [ -n "$DB_SQLITE_FILE" ]; then
-    echo "DB_SQLITE_FILE env is not supported, the database needs to be in /data/npmplus/database.sqlite."
+    echo "DB_SQLITE_FILE env is not supported, the database needs to be in /data/npmpro/database.sqlite."
     sleep inf
 fi
 
@@ -323,7 +451,7 @@ fi
 
 
 if [ -z "$TZ" ] || [ ! -s /usr/share/zoneinfo/"$TZ" ]; then
-    echo "TZ is unset or invalid."
+    echo "TZ is invalid."
     sleep inf
 fi
 
@@ -378,14 +506,19 @@ if ! echo "$CUSTOM_OCSP_STAPLING" | grep -q "^true$\|^false$"; then
     sleep inf
 fi
 
-if [ "$ACME_PROFILE" != "none" ] && [ "$(curl -sSL "$ACME_SERVER" | jq --arg p "$ACME_PROFILE" '.meta.profiles[$p]')" = "null" ]; then
-    if [ "$(curl -sSL "$ACME_SERVER" | jq -r ".newNonce")" != "null" ]; then
+# acme-profile-check begin
+# only a CA from the env (ACME_SERVER) or the default is read here, and a profile it does not list stops the start. A
+# CA saved in Settings is not read at the start: it was typed in the UI, so only the backend reads it, through the
+# outbound guard (the profile is checked there when it is saved).
+if [ "$acme_server_stored" != true ] && [ "$ACME_PROFILE" != "none" ] && [ "$(curl -sSL --max-time 10 "$ACME_SERVER" | jq --arg p "$ACME_PROFILE" '.meta.profiles[$p]')" = "null" ]; then
+    if [ "$(curl -sSL --max-time 10 "$ACME_SERVER" | jq -r ".newNonce")" = "null" ]; then
+        echo "Cannot check if the ACME_PROFILE is supported by the ACME_SERVER since the ACME_SERVER is down."
+    else
         echo "The ACME_PROFILE seems to be not supported by the ACME_SERVER."
         sleep inf
-    else
-        echo "Cannot check if the ACME_PROFILE is supported by the ACME_SERVER since the ACME_SERVER is down."
     fi
 fi
+# acme-profile-check end
 
 
 if ! echo "$PUID" | grep -q "^[0-9]\+$"; then
@@ -508,6 +641,11 @@ if ! echo "$NGINX_QUIC_BPF" | grep -q "^true$\|^false$"; then
     sleep inf
 fi
 
+if ! echo "$CLEAR_CLIENT_HEADERS" | grep -q "^true$\|^false$"; then
+    echo "CLEAR_CLIENT_HEADERS needs to be true or false."
+    sleep inf
+fi
+
 if ! echo "$NGINX_LOG_NOT_FOUND" | grep -q "^true$\|^false$"; then
     echo "NGINX_LOG_NOT_FOUND needs to be true or false."
     sleep inf
@@ -521,6 +659,108 @@ fi
 if ! echo "$NGINX_WORKER_CONNECTIONS" | grep -q "^[0-9]\+$"; then
     echo "NGINX_WORKER_CONNECTIONS needs to be a number."
     sleep inf
+fi
+
+# an nginx time: numbers with a unit (ms, s, m, h, d), several can follow each other (1h30m); 0 means no limit
+if ! echo "$NGINX_WORKER_SHUTDOWN_TIMEOUT" | grep -q "^0$\|^\([0-9]\+\(ms\|s\|m\|h\|d\)\)\+$"; then
+    echo "NGINX_WORKER_SHUTDOWN_TIMEOUT needs to be 0 or an nginx time like 30s, 10m, 1h or 1h30m."
+    sleep inf
+fi
+
+if ! echo "$NGINX_CPU_AFFINITY" | grep -Eq "^(off|auto|[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*)$"; then
+    echo "NGINX_CPU_AFFINITY needs to be off, auto or a CPU list such as 16-19 or 16,18,20."
+    sleep inf
+fi
+
+# DNS servers for nginx: space separated IPv4 addresses or IPv6 addresses in brackets, each with an optional :port;
+# empty means the container's own resolvers
+if [ -n "$NGINX_RESOLVER" ]; then
+    if [ "$(echo "$NGINX_RESOLVER" | wc -w)" -gt 8 ]; then
+        echo "NGINX_RESOLVER needs to have at most 8 addresses."
+        sleep inf
+    fi
+    # the same rule as backend/lib/resolver-address.js: IPv4 octets 0 to 255 without leading zeros, an IPv6 address
+    # in brackets, a port from 1 to 65535, no duplicates
+    if ! echo "$NGINX_RESOLVER" | awk '
+        function hex(g) { return g ~ /^[0-9A-Fa-f]+$/ && length(g) <= 4 }
+        function v4(a,   p, n, i) {
+            n = split(a, p, ".")
+            if (n != 4) return 0
+            for (i = 1; i <= 4; i++) if (p[i] !~ /^(0|[1-9][0-9]*)$/ || length(p[i]) > 3 || p[i] + 0 > 255) return 0
+            return 1
+        }
+        # the number of 16 bit groups of a colon separated list, -1 when it is not valid
+        function groups(list, tail,   p, n, i, c) {
+            if (list == "") return 0
+            n = split(list, p, ":")
+            c = 0
+            for (i = 1; i <= n; i++) {
+                if (hex(p[i])) c++
+                else if (tail && i == n && v4(p[i])) c += 2
+                else return -1
+            }
+            return c
+        }
+        function v6(a,   at, l, r, gl, gr) {
+            if (a !~ /^[0-9A-Fa-f:.]+$/ || a !~ /:/ || a ~ /:::/) return 0
+            at = index(a, "::")
+            if (at == 0) return groups(a, 1) == 8
+            l = substr(a, 1, at - 1)
+            r = substr(a, at + 2)
+            if (index(r, "::") > 0) return 0
+            gl = groups(l, 0)
+            gr = groups(r, 1)
+            return gl >= 0 && gr >= 0 && gl + gr <= 7
+        }
+        {
+            for (w = 1; w <= NF; w++) {
+                word = $w
+                if (seen[word]++) exit 1
+                port = ""
+                if (substr(word, 1, 1) == "[") {
+                    end = index(word, "]")
+                    if (end == 0) exit 1
+                    host = substr(word, 2, end - 2)
+                    rest = substr(word, end + 1)
+                    if (!v6(host)) exit 1
+                } else {
+                    colon = index(word, ":")
+                    host = colon ? substr(word, 1, colon - 1) : word
+                    rest = colon ? substr(word, colon) : ""
+                    if (!v4(host)) exit 1
+                }
+                if (rest != "") {
+                    if (rest !~ /^:[0-9]+$/ || length(rest) > 6) exit 1
+                    port = substr(rest, 2) + 0
+                    if (port < 1 || port > 65535) exit 1
+                }
+            }
+        }
+    '; then
+        echo "NGINX_RESOLVER needs to be empty or space separated, unique IPv4 addresses or IPv6 addresses in brackets with an optional port, like 1.1.1.1 [2606:4700:4700::1111]:53."
+        sleep inf
+    fi
+fi
+
+if ! echo "$NGINX_RESOLVER_HOSTS" | grep -q "^true$\|^false$"; then
+    echo "NGINX_RESOLVER_HOSTS needs to be true or false."
+    sleep inf
+fi
+
+if ! echo "$NGINX_RESOLVER_IPV6" | grep -q "^true$\|^false$"; then
+    echo "NGINX_RESOLVER_IPV6 needs to be true or false."
+    sleep inf
+fi
+
+# empty (the TTL of each answer) or an nginx time in seconds or longer: a bare number (not 0) or parts with units
+# y M w d h m s in this order, at most 32 characters, on one line; ms is refused by nginx for valid= (the setting's rule
+# in backend/lib/runtime-rule-table.js isResolverValid)
+if [ -n "$NGINX_RESOLVER_VALID" ]; then
+    if [ "$(printf %s "$NGINX_RESOLVER_VALID" | wc -l)" != 0 ] || [ "${#NGINX_RESOLVER_VALID}" -gt 32 ] || [ "$NGINX_RESOLVER_VALID" = "0" ] ||
+        ! printf %s "$NGINX_RESOLVER_VALID" | grep -Eq "^([0-9]+|([0-9]+y)?([0-9]+M)?([0-9]+w)?([0-9]+d)?([0-9]+h)?([0-9]+m)?([0-9]+s)?)$"; then
+        echo "NGINX_RESOLVER_VALID needs to be empty or an nginx time in seconds or longer like 30s or 5m (not 0, no ms)."
+        sleep inf
+    fi
 fi
 
 if ! echo "$NGINX_FORCE_X25519MLKEM768" | grep -q "^true$\|^false$"; then
@@ -558,6 +798,14 @@ if ! echo "$TRUST_CLOUDFLARE" | grep -q "^true$\|^false$"; then
     sleep inf
 fi
 
+case "$REDIRECT_HTTP_TO_HTTPS" in
+    true | false) ;;
+    *)
+        echo "REDIRECT_HTTP_TO_HTTPS needs to be true or false."
+        sleep inf
+        ;;
+esac
+
 if ! echo "$LOGROTATE" | grep -q "^true$\|^false$"; then
     echo "LOGROTATE needs to be true or false."
     sleep inf
@@ -568,8 +816,61 @@ if [ -n "$LOGROTATIONS" ] && ! echo "$LOGROTATIONS" | grep -q "^[0-9]\+$"; then
     sleep inf
 fi
 
+# no default exported: the boot script tells "not set" from classic (it keeps the format the backend last wrote)
+case "$NGINX_LOG_FORMAT" in
+    "" | classic | json) ;;
+    *)
+        echo "NGINX_LOG_FORMAT needs to be classic or json."
+        sleep inf
+        ;;
+esac
+
+# no default exported: the boot script tells "not set" from false (it keeps the state the backend last wrote)
+case "$NGINX_TLS_HANDSHAKE_LOG" in
+    "" | true | false) ;;
+    *)
+        echo "NGINX_TLS_HANDSHAKE_LOG needs to be true or false."
+        sleep inf
+        ;;
+esac
+
+if [ -n "$TRAFFIC_STATS" ] && ! echo "$TRAFFIC_STATS" | grep -q "^true$\|^false$"; then
+    echo "TRAFFIC_STATS needs to be true or false."
+    sleep inf
+fi
+
+if [ -n "$TRAFFIC_SHOW_IPS" ] && ! echo "$TRAFFIC_SHOW_IPS" | grep -q "^true$\|^false$"; then
+    echo "TRAFFIC_SHOW_IPS needs to be true or false."
+    sleep inf
+fi
+
+if [ -n "$TRAFFIC_UNIQUE_VISITORS" ] && ! echo "$TRAFFIC_UNIQUE_VISITORS" | grep -q "^true$\|^false$"; then
+    echo "TRAFFIC_UNIQUE_VISITORS needs to be true or false."
+    sleep inf
+fi
+
+if [ -n "$TRAFFIC_VISITORS_CAP" ] && { ! echo "$TRAFFIC_VISITORS_CAP" | grep -Eq "^[0-9]{4,7}$" || [ "$TRAFFIC_VISITORS_CAP" -lt 1000 ] || [ "$TRAFFIC_VISITORS_CAP" -gt 1000000 ]; }; then
+    echo "TRAFFIC_VISITORS_CAP needs to be a number between 1000 and 1000000."
+    sleep inf
+fi
+
+if [ -n "$LIVE_LOG_HISTORY" ] && ! echo "$LIVE_LOG_HISTORY" | grep -Eq "^[0-9]{1,4}$"; then
+    echo "LIVE_LOG_HISTORY needs to be a number between 0 and 1000."
+    sleep inf
+fi
+
+if [ -n "$TRAFFIC_RETENTION_DAYS" ] && { ! echo "$TRAFFIC_RETENTION_DAYS" | grep -Eq "^[0-9]{1,3}$" || [ "$TRAFFIC_RETENTION_DAYS" -lt 7 ] || [ "$TRAFFIC_RETENTION_DAYS" -gt 365 ]; }; then
+    echo "TRAFFIC_RETENTION_DAYS needs to be a number between 7 and 365."
+    sleep inf
+fi
+
 if ! echo "$CERTBOT_RUN_INTERVAL" | grep -q "^[0-9]\+$" || [ "$CERTBOT_RUN_INTERVAL" -lt 1 ] || [ "$CERTBOT_RUN_INTERVAL" -ge 500 ]; then
     echo "CERTBOT_RUN_INTERVAL must be a number below 500."
+    sleep inf
+fi
+
+if ! echo "$CERT_WARNING_DAYS" | grep -q "^[0-9]\+$" || [ "$CERT_WARNING_DAYS" -lt 1 ] || [ "$CERT_WARNING_DAYS" -gt 60 ]; then
+    echo "CERT_WARNING_DAYS must be a number between 1 and 60."
     sleep inf
 fi
 
@@ -589,14 +890,9 @@ if echo "$GOACLA" | grep -vq "geoip-database"; then
         echo "All goaccess geoip databases need to be moved from etc/goaccess/geoip to goaccess/geoip inside the mounted data folder!"
         sleep inf
     fi
-    if [ -s /data/goaccess/geoip/GeoLite2-City.mmdb ]; then
-        export GOACLA="$GOACLA --geoip-database=/data/goaccess/geoip/GeoLite2-City.mmdb"
-    fi
-    if [ -s /data/goaccess/geoip/GeoLite2-Country.mmdb ]; then
-        export GOACLA="$GOACLA --geoip-database=/data/goaccess/geoip/GeoLite2-Country.mmdb"
-    fi
-    if [ -s /data/goaccess/geoip/GeoLite2-ASN.mmdb ]; then
-        export GOACLA="$GOACLA --geoip-database=/data/goaccess/geoip/GeoLite2-ASN.mmdb"
+    goaccess_geoip="$(geoip-goaccess-args.sh /data/goaccess/geoip)"
+    if [ -n "$goaccess_geoip" ]; then
+        export GOACLA="$GOACLA $goaccess_geoip"
     fi
 fi
 
@@ -723,29 +1019,100 @@ if [ -n "$OIDC_ISSUER_URL" ] && ! echo "$OIDC_ISSUER_URL" | grep -q "^https://";
     sleep inf
 fi
 
-if ! echo "$OIDC_REQUIRE_VERIFIED_EMAIL" | grep -q "^true$\|^false$"; then
+if [ -n "$OIDC_REQUIRE_VERIFIED_EMAIL" ] && ! echo "$OIDC_REQUIRE_VERIFIED_EMAIL" | grep -q "^true$\|^false$"; then
     echo "OIDC_REQUIRE_VERIFIED_EMAIL needs to be true or false."
     sleep inf
 fi
 
-if ! echo "$OIDC_DISABLE_PASSWORD" | grep -q "^true$\|^false$"; then
+if [ -n "$OIDC_DISABLE_PASSWORD" ] && ! echo "$OIDC_DISABLE_PASSWORD" | grep -q "^true$\|^false$"; then
     echo "OIDC_DISABLE_PASSWORD needs to be true or false."
     sleep inf
 fi
 
-if ! echo "$OIDC_SKIP_MFA" | grep -q "^true$\|^false$"; then
+if [ -n "$OIDC_SKIP_MFA" ] && ! echo "$OIDC_SKIP_MFA" | grep -q "^true$\|^false$"; then
     echo "OIDC_SKIP_MFA needs to be true or false."
     sleep inf
 fi
 
-if { [ -n "$OIDC_REDIRECT_DOMAIN" ] || [ -n "$OIDC_ISSUER_URL" ] || [ -n "$OIDC_CLIENT_ID" ] || [ -n "$OIDC_CLIENT_SECRET" ]; } && { [ -z "$OIDC_REDIRECT_DOMAIN" ] || [ -z "$OIDC_ISSUER_URL" ] || [ -z "$OIDC_CLIENT_ID" ] || [ -z "$OIDC_CLIENT_SECRET" ]; }; then
-    echo "You need to set OIDC_REDIRECT_DOMAIN, OIDC_ISSUER_URL, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET (all are needed) or none of them."
+if [ -n "$MAIL_INVITATIONS" ] && ! echo "$MAIL_INVITATIONS" | grep -q "^true$\|^false$"; then
+    echo "MAIL_INVITATIONS needs to be true or false."
     sleep inf
-elif [ "$OIDC_DISABLE_PASSWORD" = "true" ] && [ -z "$OIDC_REDIRECT_DOMAIN" ] && [ -z "$OIDC_ISSUER_URL" ] && [ -z "$OIDC_CLIENT_ID" ] && [ -z "$OIDC_CLIENT_SECRET" ]; then
-    echo "You need to configure OIDC to enable OIDC_DISABLE_PASSWORD."
+fi
+
+if [ -n "$MAIL_ACCOUNT_NOTICES" ] && ! echo "$MAIL_ACCOUNT_NOTICES" | grep -q "^true$\|^false$"; then
+    echo "MAIL_ACCOUNT_NOTICES needs to be true or false."
     sleep inf
-elif [ "$OIDC_SKIP_MFA" = "true" ] && [ -z "$OIDC_REDIRECT_DOMAIN" ] && [ -z "$OIDC_ISSUER_URL" ] && [ -z "$OIDC_CLIENT_ID" ] && [ -z "$OIDC_CLIENT_SECRET" ]; then
-    echo "You need to configure OIDC to enable OIDC_SKIP_MFA."
+fi
+
+if [ -n "$SMTP_PORT" ] && { ! echo "$SMTP_PORT" | grep -q "^[0-9]\{1,5\}$" || [ "$SMTP_PORT" -lt 1 ] || [ "$SMTP_PORT" -gt 65535 ]; }; then
+    echo "SMTP_PORT needs to be a number from 1 to 65535."
+    sleep inf
+fi
+
+if [ -n "$SMTP_SECURITY" ] && ! echo "$SMTP_SECURITY" | grep -q "^starttls$\|^tls$\|^none$"; then
+    echo "SMTP_SECURITY needs to be starttls, tls or none."
+    sleep inf
+fi
+
+if [ -n "$SMTP_VERIFY_TLS" ] && ! echo "$SMTP_VERIFY_TLS" | grep -q "^true$\|^false$"; then
+    echo "SMTP_VERIFY_TLS needs to be true or false."
+    sleep inf
+fi
+
+# the characters of $1 that are in the tr set $2 (a set of tr -cd), counted
+mail_count_chars() {
+    printf '%s' "$1" | LC_ALL=C tr -cd "$2" | wc -c
+}
+
+# one plain address: printable ASCII only (no space, CR or LF), no quote, comma, colon, semicolon, angle bracket,
+# parenthesis or backslash, no =?, at most 254 characters (the same rule as backend/lib/mail/settings-rules.js)
+mail_address_ok() {
+    [ "${#1}" -le 254 ] &&
+        [ "$(mail_count_chars "$1" '\041-\176')" -eq "${#1}" ] &&
+        printf '%s\n' "$1" | grep -qE '^[^@<>(),;:"\\]+@[^@<>(),;:"\\]+$' &&
+        ! printf '%s' "$1" | grep -qF '=?'
+}
+
+for name in SMTP_FROM SMTP_REPLY_TO; do
+    value="$(printenv "$name")"
+    if [ -n "$value" ] && ! mail_address_ok "$value"; then
+        echo "$name needs to be one plain address (printable ASCII, no name, no quotes, comma or angle brackets, at most 254 characters)."
+        sleep inf
+    fi
+done
+
+if [ -n "$SMTP_FROM_NAME" ] && { [ "${#SMTP_FROM_NAME}" -gt 100 ] || [ "$(mail_count_chars "$SMTP_FROM_NAME" '\r\n"')" -gt 0 ]; }; then
+    echo "SMTP_FROM_NAME needs to be at most 100 characters without quotes or line breaks."
+    sleep inf
+fi
+
+if [ -n "$SMTP_USERNAME" ] && { [ "${#SMTP_USERNAME}" -gt 254 ] || [ "$(mail_count_chars "$SMTP_USERNAME" '\r\n')" -gt 0 ]; }; then
+    echo "SMTP_USERNAME needs to be at most 254 characters without line breaks."
+    sleep inf
+fi
+
+if [ -n "$PASSWORD_RESET" ] && ! echo "$PASSWORD_RESET" | grep -q "^true$\|^false$"; then
+    echo "PASSWORD_RESET needs to be true or false."
+    sleep inf
+fi
+
+if [ -n "$PUBLIC_URL" ] && { ! echo "$PUBLIC_URL" | grep -qiE '^https://[^/?#@\\]+/?$' || [ "$(mail_count_chars "$PUBLIC_URL" '\041-\176')" -ne "${#PUBLIC_URL}" ]; }; then
+    echo "PUBLIC_URL needs to be an https:// address without a path, query, fragment or user info."
+    sleep inf
+fi
+
+# a comma list of at most 20 plain addresses (the backend checks each one again and lists a bad value in config_errors)
+if [ -n "$ALERT_ADDRESSES" ]; then
+    alert_count="$(printf '%s' "$ALERT_ADDRESSES" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -c .)"
+    alert_bad="$(printf '%s' "$ALERT_ADDRESSES" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -c '[[:space:]<>"]')"
+    if [ "$alert_count" -gt 20 ] || [ "$alert_bad" -gt 0 ]; then
+        echo "ALERT_ADDRESSES needs to be a comma list of at most 20 plain addresses without spaces, < >, or quotes."
+        sleep inf
+    fi
+fi
+
+if [ -n "$MAIL_LANGUAGE" ] && ! echo "$MAIL_LANGUAGE" | grep -q "^\(en\|de\|zh\|fr\|es\|pt\|ru\|it\|nl\|pl\|ja\|ko\|uk\)$"; then
+    echo "MAIL_LANGUAGE needs to be one of en, de, zh, fr, es, pt, ru, it, nl, pl, ja, ko, uk."
     sleep inf
 fi
 
@@ -755,35 +1122,16 @@ if ! echo "$AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES" | grep -q "^true$\|^false$"; 
     sleep inf
 fi
 
-if [ -n "$AUTH_REQUEST_ANUBIS_UPSTREAM" ] && ! echo "$AUTH_REQUEST_ANUBIS_UPSTREAM" | grep -q "^https\?://\(\([^/:]\+\|\[[a-fA-F0-9:]\+\]\):[0-9]\+\|cu_[^/:]\+\)$"; then
-    echo "AUTH_REQUEST_ANUBIS_UPSTREAM needs to contain the scheme, the target ip/domain/hostname and port or the scheme and the name of a cu_ upstream block but is not allowed to contain a path."
-    sleep inf
-fi
-
-if [ -n "$AUTH_REQUEST_TINYAUTH_UPSTREAM" ] && ! echo "$AUTH_REQUEST_TINYAUTH_UPSTREAM" | grep -q "^https\?://\(\([^/:]\+\|\[[a-fA-F0-9:]\+\]\):[0-9]\+\|cu_[^/:]\+\)$"; then
-    echo "AUTH_REQUEST_TINYAUTH_UPSTREAM needs to contain the scheme, the target ip/domain/hostname and port or the scheme and the name of a cu_ upstream block but is not allowed to contain a path."
-    sleep inf
-fi
-
-if [ -n "$AUTH_REQUEST_OAUTH2PROXY_UPSTREAM" ] && ! echo "$AUTH_REQUEST_OAUTH2PROXY_UPSTREAM" | grep -q "^https\?://\(\([^/:]\+\|\[[a-fA-F0-9:]\+\]\):[0-9]\+\|cu_[^/:]\+\)$"; then
-    echo "AUTH_REQUEST_OAUTH2PROXY_UPSTREAM needs to contain the scheme, the target ip/domain/hostname and port or the scheme and the name of a cu_ upstream block but is not allowed to contain a path."
-    sleep inf
-fi
-
-if [ -n "$AUTH_REQUEST_VOIDAUTH_UPSTREAM" ] && ! echo "$AUTH_REQUEST_VOIDAUTH_UPSTREAM" | grep -q "^https\?://\(\([^/:]\+\|\[[a-fA-F0-9:]\+\]\):[0-9]\+\|cu_[^/:]\+\)$"; then
-    echo "AUTH_REQUEST_VOIDAUTH_UPSTREAM needs to contain the scheme, the target ip/domain/hostname and port or the scheme and the name of a cu_ upstream block but is not allowed to contain a path."
-    sleep inf
-fi
-
-if [ -n "$AUTH_REQUEST_AUTHELIA_UPSTREAM" ] && ! echo "$AUTH_REQUEST_AUTHELIA_UPSTREAM" | grep -q "^https\?://\(\([^/:]\+\|\[[a-fA-F0-9:]\+\]\):[0-9]\+\|cu_[^/:]\+\)$"; then
-    echo "AUTH_REQUEST_AUTHELIA_UPSTREAM needs to contain the scheme, the target ip/domain/hostname and port or the scheme and the name of a cu_ upstream block but is not allowed to contain a path."
-    sleep inf
-fi
-
-if [ -n "$AUTH_REQUEST_AUTHENTIK_UPSTREAM" ] && ! echo "$AUTH_REQUEST_AUTHENTIK_UPSTREAM" | grep -q "^https\?://\(\([^/:]\+\|\[[a-fA-F0-9:]\+\]\):[0-9]\+\|cu_[^/:]\+\)$"; then
-    echo "AUTH_REQUEST_AUTHENTIK_UPSTREAM needs to contain the scheme, the target ip/domain/hostname and port or the scheme and the name of a cu_ upstream block but is not allowed to contain a path."
-    sleep inf
-fi
+# the same rule as the backend (UPSTREAM in lib/runtime-rule-table.js): no whitespace and no nginx syntax characters
+AUTH_REQUEST_UPSTREAM_REGEX='^https\?://\(\([^/:;{}#"$\[:space:]'"'"']\+\|\[[a-fA-F0-9:]\+\]\):[0-9]\+\|cu_[^/:;{}#"$\[:space:]'"'"']\+\)$'
+for name in ANUBIS TINYAUTH OAUTH2PROXY VOIDAUTH AUTHELIA AUTHENTIK; do
+    eval "value=\${AUTH_REQUEST_${name}_UPSTREAM:-}"
+    if [ -n "$value" ] && { [ "$(printf '%s\n' "$value" | wc -l)" -ne 1 ] || ! printf '%s\n' "$value" | grep -q "$AUTH_REQUEST_UPSTREAM_REGEX"; }; then
+        echo "AUTH_REQUEST_${name}_UPSTREAM needs to contain the scheme, the target ip/domain/hostname and port or the scheme and the name of a cu_ upstream block but is not allowed to contain a path, whitespace or any of ; { } # \" ' \$ \\."
+        sleep inf
+    fi
+done
+unset name value
 
 
 if [ "$ACME_MUST_STAPLE" = "true" ] && [ "$ACME_OCSP_STAPLING" = "false" ]; then
@@ -810,6 +1158,7 @@ if [ "$LISTEN_PROXY_PROTOCOL_HTTP" != "$LISTEN_PROXY_PROTOCOL_HTTPS" ]; then
     echo "LISTEN_PROXY_PROTOCOL_HTTP and LISTEN_PROXY_PROTOCOL_HTTPS are different, please note that only the proxy protocol realip header will be read, but not the X-Forwarded-For http header."
 fi
 
+# the backend applies the same rule to the stored NGINX_FORCE_X25519MLKEM768 setting (runtime-rules.js)
 if [ "$NGINX_FORCE_X25519MLKEM768" = "true" ] && [ "$NGINX_DISABLE_TLS12" = "false" ]; then
     export NGINX_DISABLE_TLS12="true"
     echo "setting NGINX_DISABLE_TLS12 to true, since NGINX_FORCE_X25519MLKEM768 is set to true."
@@ -826,12 +1175,27 @@ if [ "$GOA" = "true" ] && [ "$LOGROTATE" = "false" ]; then
 fi
 
 
-TV="20"
-ENV_SHA512SUM="$( (grep "env\.[A-Z0-9_]\+" -roh /app/templates | sed "s|env.||g" | sort | uniq | xargs printenv; echo "$TV") | tr -d "\n" | sha512sum | cut -d" " -f1)"
+TV="39"
+# NPMPRO_USER_RUNTIME_ENV: which runtime vars the env sets decides whether a template reads the env or the stored
+# setting, so it is part of the hash; the startup vars (TZ, PUID, ...) are left out: setting or unsetting them does
+# not regenerate the hosts
+ENV_SHA512SUM="$( (grep "env\.[A-Z0-9_]\+" -roh /app/templates | sed "s|env.||g" | sort | uniq | xargs printenv; echo "$NPMPRO_USER_RUNTIME_ENV"; echo "$TV") | tr -d "\n" | sha512sum | cut -d" " -f1)"
 export ENV_SHA512SUM
-if [ ! -s /data/npmplus/env.sha512sum ] || [ "$(cat /data/npmplus/env.sha512sum)" != "$ENV_SHA512SUM" ]; then
+if [ ! -s /data/npmpro/env.sha512sum ] || [ "$(cat /data/npmpro/env.sha512sum)" != "$ENV_SHA512SUM" ]; then
     echo "At least one env or the template version changed, all hosts will be regenerated. Please make sure to read the changelog."
     export REGENERATE_ALL="true"
 fi
+
+# the values healthcheck.sh (run as root by Docker) needs, so it never reads /data: root-owned, one KEY=value per line,
+# parsed with fixed patterns
+healthcheck_ipv4="$NPM_IPV4_BINDING"
+if [ "$healthcheck_ipv4" = "0.0.0.0" ] || [ "$NPM_LISTEN_LOCALHOST" = "true" ]; then
+    healthcheck_ipv4="127.0.0.1"
+fi
+healthcheck_snapshot="$(mktemp /etc/npmpro/.healthcheck.XXXXXX)"
+printf 'NPM_PORT=%s\nNPM_IPV4_BINDING=%s\nGOA=%s\nPHP83=%s\nPHP84=%s\nPHP85=%s\n' \
+    "$NPM_PORT" "$healthcheck_ipv4" "$GOA" "$PHP83" "$PHP84" "$PHP85" > "$healthcheck_snapshot"
+chmod 644 "$healthcheck_snapshot"
+mv -f "$healthcheck_snapshot" /etc/npmpro/healthcheck.env
 
 exec start.sh

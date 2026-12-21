@@ -1,0 +1,289 @@
+import { camel } from "./CaseNames.js";
+import { isIpOrCidr } from "./IpEntry.js";
+
+export { isIPv4, isIPv6 } from "./IpEntry.js";
+
+// Keys the API accepts per group, camelCase as base.js converts them
+const GROUP_KEYS = {
+	certificates: [
+		"keyType",
+		"keySize",
+		"profile",
+		"mustStaple",
+		"serverTlsVerify",
+		"renewalInterval",
+		"warningDays",
+		"ocspStapling",
+		"customOcspStapling",
+		"defaultCertificateId",
+		"echRotationInterval",
+	],
+	network: ["trustedIps", "trustCloudflare", "redirectHttp"],
+	nginx: [
+		"workerProcesses",
+		"workerConnections",
+		"workerShutdownTimeout",
+		"cpuAffinity",
+		"resolverAddresses",
+		"resolverHosts",
+		"resolverIpv6",
+		"resolverValid",
+		"logNotFound",
+		"tls12",
+		"forceMlkem",
+		"secpCurves",
+		"rsaPkcs1",
+		"moduleNjs",
+		"moduleLdap",
+		"moduleNtlm",
+		"moduleVts",
+	],
+	"forward-auth": [
+		"anubisUpstream",
+		"tinyauthUpstream",
+		"oauth2proxyUpstream",
+		"voidauthUpstream",
+		"autheliaUpstream",
+		"authentikUpstream",
+		"anubisCustomImages",
+	],
+	logs: [
+		"writeLogFiles",
+		"logFormat",
+		"tlsHandshakeLog",
+		"logRotations",
+		"goaccess",
+		"goaccessKeepDays",
+		"goaccessAnonymize",
+		"goaccessDropQueryStrings",
+		"goaccessRealOs",
+		"goaccessResolveHosts",
+	],
+	advanced: ["configBeautifier", "gravatar", "timeZone"],
+	ddns: ["period", "cooldown", "ipv4Services", "ipv6Services", "resolver"],
+};
+
+// applies values with a hint line; "restart" fields get the Restart required badge instead (isRestartField)
+const APPLIES = new Set(["next-certificate", "reload", "immediately"]);
+
+// the field label of each restart setting (applies "restart"), for the "Restart the container to apply" notice
+const RESTART_LABELS = {
+	timeZone: "settings.advanced.time-zone",
+	goaccess: "settings.logs.goaccess",
+	goaccessKeepDays: "settings.logs.goaccess.keep-days",
+	goaccessAnonymize: "settings.logs.goaccess.anonymize",
+	goaccessDropQueryStrings: "settings.logs.goaccess.drop-query-strings",
+	goaccessRealOs: "settings.logs.goaccess.real-os",
+	goaccessResolveHosts: "settings.logs.goaccess.resolve-hosts",
+};
+
+const KEY_SIZES = { ecdsa: ["secp256r1", "secp384r1", "secp521r1"], rsa: ["2048", "3072", "4096"] };
+const DEFAULT_KEY_SIZE = { ecdsa: "secp384r1", rsa: "4096" };
+
+const NEWLINE = /\r?\n/u;
+
+// "key_name: message", the form of the backend's validation errors (runtime-update.js, runtime-apply.js)
+const FIELD_ERROR = /^(?<key>[a-z0-9_]+): (?<message>[\s\S]+)$/u;
+
+/**
+ * Trusted IPs from a textarea: one entry per line, blank lines ignored. Each error carries the 1-based line number
+ * and the i18n key of its message.
+ *
+ * @param   {string}  text
+ * @returns {{ list: string[], errors: { line: number, message: string }[] }}
+ */
+const parseTrustedIps = (text) => {
+	const list = [];
+	const errors = [];
+	for (const [index, raw] of String(text ?? "")
+		.split(NEWLINE)
+		.entries()) {
+		const entry = raw.trim();
+		if (entry !== "") {
+			if (isIpOrCidr(entry)) {
+				list.push(entry);
+			} else {
+				errors.push({ line: index + 1, message: "settings.network.trusted-ips.invalid" });
+			}
+		}
+	}
+	return { list, errors };
+};
+
+/**
+ * The entries of the trusted IPs textarea, one per non-blank line, valid or not: a typed entry that validation still
+ * refuses counts as a change, so Save is not disabled for it (a request is built only from values that passed)
+ *
+ * @param   {string}  text
+ * @returns {string[]}
+ */
+const trustedIpLines = (text) =>
+	String(text ?? "")
+		.split(NEWLINE)
+		.map((line) => line.trim())
+		.filter((line) => line !== "");
+
+/**
+ * Allowed key sizes for a key type; an unknown type gives the ECDSA ones (the backend default).
+ */
+const keySizeOptions = (keyType) => [...(KEY_SIZES[keyType] ?? KEY_SIZES.ecdsa)];
+
+/**
+ * The key size that goes with a key type when the current size is not valid for it.
+ */
+const defaultKeySize = (keyType) => DEFAULT_KEY_SIZE[keyType] ?? DEFAULT_KEY_SIZE.ecdsa;
+
+const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The body of a runtime settings save: only the editable keys of the group, without keys locked by the environment
+ * and, when `initial` (the values as loaded) is given, without values that did not change.
+ *
+ * @param   {string}    group
+ * @param   {Object}    values   form values (camelCase)
+ * @param   {string[]}  [locked]  locked keys as the API returns them (snake_case)
+ * @param   {Object}    [initial]
+ * @returns {Object}
+ */
+const runtimeSettingsPayload = (group, values, locked, initial) => {
+	const lockedKeys = new Set((locked ?? []).map(camel));
+	const payload = {};
+	for (const key of GROUP_KEYS[group] ?? []) {
+		const keep = !lockedKeys.has(key) && values?.[key] !== undefined;
+		if (keep && !(initial && sameValue(initial[key], values[key]))) payload[key] = values[key];
+	}
+	return payload;
+};
+
+/**
+ * True when there is nothing to save. The API refuses an empty body, so callers skip the request.
+ */
+const isEmptyPayload = (payload) => !payload || Object.keys(payload).length === 0;
+
+/**
+ * The translation id of when a change of the key takes effect, from the API applies map (camelCase keys), or null
+ */
+const appliesMessageId = (applies, key) => {
+	const value = applies?.[key];
+	return APPLIES.has(value) ? `settings.runtime.applies.${value}` : null;
+};
+
+/**
+ * Whether the key is a restart setting saved with another value than the container runs with (API restart_pending,
+ * snake_case keys), so the container needs a restart to apply it
+ *
+ * @param   {string[]}  restartPending
+ * @param   {string}    key  camelCase
+ * @returns {boolean}
+ */
+const isRestartPending = (restartPending, key) => (restartPending ?? []).map(camel).includes(key);
+
+/**
+ * Whether the key applies only after a container restart (API applies map, camelCase keys)
+ */
+const isRestartField = (applies, key) => applies?.[key] === "restart";
+
+/**
+ * The pending restart settings as { key, labelId } in API order; labelId is null for a key without a known label
+ *
+ * @param   {string[]}  restartPending  API restart_pending (snake_case)
+ * @returns {{ key: string, labelId: string|null }[]}
+ */
+const restartPendingFields = (restartPending) =>
+	(restartPending ?? []).map(camel).map((key) => ({ key, labelId: RESTART_LABELS[key] ?? null }));
+
+/**
+ * The time zone options: the zones the image ships, plus the current value when it is not one of them (a TZ set by
+ * env, for example a posix/ name)
+ *
+ * @param   {string[]}  zones
+ * @param   {string}    current
+ * @returns {{ value: string, label: string }[]}
+ */
+const timeZoneOptions = (zones, current) => {
+	const names = [...(zones ?? [])];
+	if (current && !names.includes(current)) names.unshift(current);
+	return names.map((name) => ({ value: name, label: name }));
+};
+
+// the form field that shows the error of a key, when the form names it differently
+const FORM_FIELDS = { cpuAffinity: "cpuAffinityList" };
+const formFieldOf = (key) => FORM_FIELDS[key] ?? key;
+
+/**
+ * The form field a save error belongs to: the backend prefixes validation errors with the snake_case key. Returns
+ * { key (camelCase), message } for a key of the group, else null.
+ *
+ * @param   {string}  group
+ * @param   {string}  text  the API error message
+ * @returns {{ key: string, message: string } | null}
+ */
+const fieldOfError = (group, text) => {
+	const match = FIELD_ERROR.exec(String(text ?? ""));
+	if (!match) return null;
+	const key = camel(match.groups.key);
+	return (GROUP_KEYS[group] ?? []).includes(key) ? { key, message: match.groups.message } : null;
+};
+
+/**
+ * The form field of a save error: the prefixed key of fieldOfError, else the key an error names in its message_values
+ * (error.ddns-service-blocked: the translated text has no prefix). Returns { key (camelCase), message } or null.
+ *
+ * @param   {string}  group
+ * @param   {Object}  [apiError]  the error object of the answer (message_values)
+ * @param   {string}  text        the message shown
+ * @returns {{ key: string, message: string } | null}
+ */
+const fieldOfApiError = (group, apiError, text) => {
+	const found = fieldOfError(group, text);
+	if (found) return found;
+	const named = apiError?.message_values?.key;
+	const key = typeof named === "string" ? camel(named) : "";
+	return (GROUP_KEYS[group] ?? []).includes(key) ? { key, message: String(text ?? "") } : null;
+};
+
+/**
+ * Whether a certificate can be the default certificate, as the backend checks on save (runtime-update.js refuses an
+ * mTLS CA, runtime-apply.js a certificate without files): a custom certificate gets its domain names with its upload,
+ * so one without domain names has no files yet; certbot certificates always have domain names.
+ *
+ * @param   {Object}  cert  certificate from the API (camelCase)
+ * @returns {boolean}
+ */
+const isServableCertificate = (cert) =>
+	cert?.provider !== "mtls" && Array.isArray(cert?.domainNames) && cert.domainNames.length > 0;
+
+/**
+ * The warnings of a save answer as { key (camelCase), text }: each carries a translation key (messageI18n) and its
+ * values (the address); one whose translation key is unknown is dropped
+ *
+ * @param   {Object}    answer
+ * @param   {Function}  hasMessage      (id) => whether the id is translated
+ * @param   {Function}  formatMessage   (id, values) => the text
+ * @returns {{ key: string, text: string }[]}
+ */
+const warningTexts = (answer, hasMessage, formatMessage) =>
+	(answer?.warnings ?? [])
+		.filter((warning) => hasMessage(warning.messageI18n))
+		.map(({ key, messageI18n, ...values }) => ({ key: camel(key), text: formatMessage(messageI18n, values) }));
+
+export {
+	appliesMessageId,
+	defaultKeySize,
+	fieldOfApiError,
+	fieldOfError,
+	formFieldOf,
+	GROUP_KEYS,
+	isEmptyPayload,
+	isRestartField,
+	isRestartPending,
+	isServableCertificate,
+	keySizeOptions,
+	parseTrustedIps,
+	RESTART_LABELS,
+	restartPendingFields,
+	runtimeSettingsPayload,
+	timeZoneOptions,
+	trustedIpLines,
+	warningTexts,
+};

@@ -1,6 +1,3 @@
-// Objection Docs:
-// http://vincit.github.io/objection.js/
-
 import { Model } from "objection";
 import db from "../db.js";
 import accessListModel from "./access_list.js";
@@ -13,7 +10,6 @@ class AccessListAuth extends Model {
 		this.created_on = now();
 		this.modified_on = now();
 
-		// Default for meta
 		this.meta ??= {};
 	}
 
@@ -23,6 +19,12 @@ class AccessListAuth extends Model {
 
 	$parseDatabaseJson(json) {
 		const { meta, ...thisJson } = super.$parseDatabaseJson(json);
+		return thisJson;
+	}
+
+	// the bcrypt hash is write-only: API answers never carry it (htpasswd files and backups read the stored row)
+	$formatJson(json) {
+		const { password: _hash, ...thisJson } = super.$formatJson(json);
 		return thisJson;
 	}
 

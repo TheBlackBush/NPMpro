@@ -1,0 +1,77 @@
+{
+	"operationId": "getMonitoringCrowdsec",
+	"summary": "Get the active CrowdSec decisions",
+	"tags": [
+		"monitoring"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The CrowdSec decisions and their summary, as of the last poll",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"configured": true,
+								"reachable": true,
+								"error": null,
+								"fetched_at": "2026-10-24T10:00:00.000Z",
+								"total": 2,
+								"added_24h": 1,
+								"by_scenario": [
+									{
+										"scenario": "crowdsecurity/ssh-bf",
+										"count": 2
+									}
+								],
+								"by_origin": [
+									{
+										"origin": "crowdsec",
+										"count": 2
+									}
+								],
+								"by_type": [
+									{
+										"type": "ban",
+										"count": 2
+									}
+								],
+								"newest": [
+									{
+										"id": 42,
+										"value": "192.0.2.1",
+										"scope": "Ip",
+										"scenario": "crowdsecurity/ssh-bf",
+										"origin": "crowdsec",
+										"type": "ban",
+										"duration": "3h59m2s",
+										"seconds_left": 14342,
+										"country": "DE"
+									}
+								],
+								"countries": [
+									{
+										"country": "DE",
+										"count": 2
+									}
+								]
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../components/monitoring-crowdsec-object.json"
+					}
+				}
+			}
+		}
+	},
+	"description": "Returns the active decisions (bans) NPMpro reads from the CrowdSec local API with its bouncer key: totals, groups by scenario, origin and type, the newest decisions and a count per country. Without a configured bouncer, `configured` is false and the lists are empty. After a failed poll the last list is kept and `reachable` is false with the `error`.\n\n\nNeeds: an administrator (a token needs its Administrator switch)"
+}

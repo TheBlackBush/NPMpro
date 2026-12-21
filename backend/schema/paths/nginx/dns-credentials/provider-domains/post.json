@@ -1,0 +1,137 @@
+{
+	"operationId": "getProviderDomainsForValues",
+	"summary": "Fetch the domains of the credential window's values from the provider",
+	"tags": [
+		"certificates"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"requestBody": {
+		"description": "The credential window's values",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"provider"
+					],
+					"properties": {
+						"provider": {
+							"$ref": "../../../../components/dns-credential-object.json#/properties/provider"
+						},
+						"fields": {
+							"type": "array",
+							"description": "The credential values as the provider's fields, as listed by the DNS providers operation. A secret left out or empty keeps its stored value. Send either `fields` or `ini`, not both.",
+							"items": {
+								"type": "object",
+								"required": [
+									"key"
+								],
+								"additionalProperties": false,
+								"properties": {
+									"key": {
+										"type": "string",
+										"description": "Name of the provider field, such as `dns_cloudflare_api_token`",
+										"minLength": 1,
+										"maxLength": 255
+									},
+									"value": {
+										"type": "string",
+										"description": "Value of the field",
+										"maxLength": 4096
+									}
+								}
+							}
+						},
+						"ini": {
+							"$ref": "../../../../components/dns-credential-object.json#/properties/ini"
+						},
+						"id": {
+							"type": "integer",
+							"minimum": 1,
+							"description": "A saved credential whose stored secrets fill the secrets left empty (only one the user may manage, of the same provider)"
+						}
+					}
+				},
+				"examples": {
+					"default": {
+						"value": {
+							"provider": "cloudflare",
+							"fields": [
+								{
+									"key": "dns_cloudflare_api_token",
+									"value": "YOUR_CLOUDFLARE_TOKEN"
+								}
+							]
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The zones of the provider, marked against the stored domains",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"supported": true,
+								"truncated": false,
+								"zones": [
+									{
+										"name": "example.com",
+										"state": "new"
+									}
+								]
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../components/dns-provider-domains-object.json"
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "The values are refused (an unknown provider, a missing or invalid field, or both `fields` and `ini`), or the provider refused the credential (`error.dns-zones-forbidden`, `error.dns-zones-blocked`, `error.dns-zones-not-https` or `error.dns-zones-failed` for the domains call)",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../../components/error.json"
+					}
+				}
+			}
+		},
+		"403": {
+			"description": "The user may not manage certificates",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../../components/error.json"
+					}
+				}
+			}
+		},
+		"404": {
+			"description": "The credential `id` does not exist or belongs to another user",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../../components/error.json"
+					}
+				}
+			}
+		}
+	},
+	"description": "Asks the provider's API for the zones the posted values can read, as the saved credential's call does. A secret left empty is taken from the saved credential `id` of the same provider. Nothing is stored and no audit row is written; the values are used for this one call. For a provider without a zone list the answer is `supported: false` and no outside request is made. At most 1000 zones are listed (`truncated`). Each zone is marked `here` (already on credential `id`), `other` (on another credential of the same owner) or `new`.\n\nNeeds: Certificates manage"
+}

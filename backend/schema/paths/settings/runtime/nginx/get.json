@@ -1,0 +1,77 @@
+{
+	"operationId": "getRuntimeNginxSettings",
+	"summary": "Get the nginx settings",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The nginx settings as they are now",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"worker_processes": "4",
+								"worker_connections": 512,
+								"worker_shutdown_timeout": "1h",
+								"cpu_affinity": "off",
+								"resolver_addresses": [],
+								"resolver_hosts": true,
+								"resolver_ipv6": true,
+								"resolver_valid": "",
+								"log_not_found": false,
+								"tls12": true,
+								"force_mlkem": false,
+								"secp_curves": true,
+								"rsa_pkcs1": false,
+								"module_njs": false,
+								"module_ldap": false,
+								"module_ntlm": false,
+								"module_vts": false,
+								"locked": [],
+								"locked_by": {},
+								"shadowed": [],
+								"locked_reason": {},
+								"applies": {
+									"worker_processes": "reload",
+									"worker_connections": "reload",
+									"worker_shutdown_timeout": "reload",
+									"cpu_affinity": "reload",
+									"resolver_addresses": "reload",
+									"resolver_hosts": "reload",
+									"resolver_ipv6": "reload",
+									"resolver_valid": "reload",
+									"log_not_found": "reload",
+									"tls12": "reload",
+									"force_mlkem": "reload",
+									"secp_curves": "reload",
+									"rsa_pkcs1": "reload",
+									"module_njs": "reload",
+									"module_ldap": "reload",
+									"module_ntlm": "reload",
+									"module_vts": "reload"
+								},
+								"restart_pending": [],
+								"cpu_count": 4,
+								"cpus_allowed": "0-3"
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../components/runtime-nginx-setting-object.json"
+					}
+				}
+			}
+		}
+	},
+	"description": "Returns the nginx settings: workers, connections, shutdown timeout, CPU pinning, TLS options and optional modules, with cpu_count and cpus_allowed for choosing worker_processes and cpu_affinity. A value an environment variable sets is shown as locked.\n\nNeeds: an administrator (a token needs its Administrator switch)"
+}

@@ -1,53 +1,83 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Field, Form, Formik } from "formik";
-import { useRef, useState } from "react";
-import { Alert } from "react-bootstrap";
-import Modal from "react-bootstrap/Modal";
-import { deleteAvatar, uploadAvatar } from "src/api/backend";
-import { Button, Loading } from "src/components";
-import { useSetUser, useUser } from "src/hooks";
+import { Info, Users } from "lucide-react";
+import { useState } from "react";
+import {
+	ApiErrorContent,
+	AppModal,
+	Button,
+	ErrorAlert,
+	FormSection,
+	FormSubmit,
+	HookForm,
+	Loading,
+	SettingLineNote,
+	SwitchField,
+	SwitchList,
+	TextField,
+	useAppForm,
+} from "src/components";
+import { DirtyTracker, useHealth, useInvitationsOffered, useSetUser, useUnsavedChangesGuard, useUser } from "src/hooks";
 import { intl, T } from "src/locale";
+import { userValidate } from "src/modules/AccountForms";
 import EasyModal from "src/modules/easyModal";
+import { invitationFailureText } from "src/modules/InvitationMessages";
+import { invitationOutcome, inviteOptionShown, noPasswordNoteShown, userCreatePayload } from "src/modules/Invitations";
 import { isAdmin } from "src/modules/Permissions";
-import { validateEmail, validateString } from "src/modules/Validations";
-import { showObjectSuccess } from "src/notifications";
+import { validations } from "src/modules/Validations";
+import { showError, showObjectSuccess, showSuccess } from "src/notifications";
 
+/**
+ * @param {number|string} id  a user's id, "new" or "me"
+ */
 const showUserModal = (id) => {
 	EasyModal.show(UserModal, { id });
 };
 
+const validate = userValidate(validations);
+
+const emptyUser = { name: "", email: "", isAdmin: false, isDisabled: false, invite: false };
+
+const hasText = (messageId) => Boolean(intl.messages[messageId]);
+const formatText = (messageId, values) => intl.formatMessage({ id: messageId }, values);
+
 const UserModal = EasyModal.create(({ id, visible, remove }) => {
+	const { dirtyRef, close } = useUnsavedChangesGuard(remove);
 	const { data, isPending, error } = useUser(id);
 	const { data: currentUser, isPending: currentIsPending } = useUser("me");
-	const { mutate: setUser } = useSetUser();
+	const { mutateAsync: setUser } = useSetUser();
 	const [errorMsg, setErrorMsg] = useState(null);
-	const [isSubmitting, setIsSubmitting] = useState(false);
-	const queryClient = useQueryClient();
-	const fileInput = useRef(null);
-
-	const changeAvatar = async (fn) => {
+	const admin = isAdmin(currentUser?.roles) === true;
+	const offered = useInvitationsOffered(admin);
+	const inviteShown = inviteOptionShown({ offered, isAdmin: admin, isNew: id === "new" });
+	const { data: health } = useHealth();
+	const noPasswordNote = noPasswordNoteShown({ isNew: id === "new", isAdmin: admin, offered, health });
+	const methods = useAppForm({
+		defaultValues: emptyUser,
+		values: data
+			? {
+					name: data.name ?? "",
+					email: data.email ?? "",
+					isAdmin: Boolean(isAdmin(data.roles)),
+					isDisabled: Boolean(data.isDisabled),
+					invite: false,
+				}
+			: undefined,
+		validate,
+	});
+	const {
+		register,
+		formState: { isSubmitting },
+	} = methods;
+	const onSubmit = async (values) => {
 		setErrorMsg(null);
-		try {
-			await fn();
-			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: ["user"] }),
-				queryClient.invalidateQueries({ queryKey: ["users"] }),
-			]);
-		} catch (err) {
-			setErrorMsg(<T id={err.message} />);
-		}
-	};
 
-	const onSubmit = (values, { setSubmitting }) => {
-		if (isSubmitting) return;
-		setIsSubmitting(true);
-		setErrorMsg(null);
-
-		const payload = {
-			id: id === "new" ? undefined : id,
-			roles: [],
-			...values,
-		};
+		const payload = userCreatePayload(
+			{
+				id: id === "new" ? undefined : id,
+				roles: [],
+				...values,
+			},
+			inviteShown,
+		);
 
 		if (data?.id === currentUser?.id) {
 			// Prevent user from locking themselves out
@@ -60,208 +90,94 @@ const UserModal = EasyModal.create(({ id, visible, remove }) => {
 		// this isn't a real field, just for the form
 		delete payload.isAdmin;
 
-		setUser(payload, {
-			onError: (err) => setErrorMsg(<T id={err.message} />),
-			onSuccess: () => {
-				showObjectSuccess("user", "saved");
-				remove();
-			},
-			onSettled: () => {
-				setIsSubmitting(false);
-				setSubmitting(false);
-			},
-		});
+		try {
+			const result = await setUser(payload);
+			const outcome = payload.invite ? invitationOutcome(result) : null;
+			showObjectSuccess("user", "saved");
+			if (outcome?.sent === true) {
+				showSuccess(<T id="user.invitation.sent" />);
+			} else if (outcome) {
+				showError(invitationFailureText(outcome, { created: true, format: formatText, has: hasText }));
+			}
+			remove();
+		} catch (err) {
+			setErrorMsg(<ApiErrorContent error={err} />);
+		}
 	};
 
 	return (
-		<Modal show={visible} onHide={isSubmitting ? undefined : remove}>
-			{error && (
-				<Alert variant="danger" className="m-3">
-					{error?.message}
-				</Alert>
-			)}
+		<AppModal show={visible} onHide={isSubmitting ? undefined : close} backdrop="static">
+			{error && <ErrorAlert error={error} className="m-3" />}
 			{(isPending || currentIsPending) && <Loading noLogo />}
 			{data && currentUser && (
-				<Formik
-					initialValues={{
-						name: data?.name,
-						email: data?.email,
-						isAdmin: isAdmin(data?.roles),
-						isDisabled: data?.isDisabled,
-					}}
-					onSubmit={onSubmit}
-				>
-					{() => (
-						<Form>
-							<Modal.Header closeButton={!isSubmitting}>
-								<Modal.Title>
-									<T id={data?.id ? "object.edit" : "object.add"} tData={{ object: "user" }} />
-								</Modal.Title>
-							</Modal.Header>
-							<Modal.Body>
-								<Alert variant="danger" show={errorMsg} onClose={() => setErrorMsg(null)} dismissible>
-									{errorMsg}
-								</Alert>
-								{id !== "new" && (
-									<div className="d-flex align-items-center mb-3">
-										<span
-											className="avatar avatar-square avatar-lg me-3"
-											style={{
-												backgroundImage: `url(${data?.avatar})`,
-											}}
-										/>
-
-										<input
-											ref={fileInput}
-											type="file"
-											accept="image/png,image/jpeg,image/gif,image/webp"
-											className="d-none"
-											onChange={(e) => {
-												const file = e.target.files?.[0];
-												void changeAvatar(() => uploadAvatar(id, file));
-												e.target.value = "";
-											}}
-										/>
-
-										<Button className="me-2" onClick={() => fileInput.current?.click()}>
-											<T id="avatar.upload" />
-										</Button>
-										{data?.avatar?.startsWith("/images/avatar/") && (
-											<Button
-												actionType="danger"
-												variant="outline"
-												onClick={() => changeAvatar(() => deleteAvatar(id))}
-											>
-												<T id="avatar.remove" />
-											</Button>
-										)}
-									</div>
-								)}
-								<div className="mb-3">
-									<Field name="name" validate={validateString(1, 255)}>
-										{({ field, form }) => (
-											<div className="form-floating mb-3">
-												<input
-													id="name"
-													autoComplete="off"
-													required
-													className={`form-control ${form.errors.name && form.touched.name ? "is-invalid" : ""}`}
-													placeholder={intl.formatMessage({
-														id: "user.full-name",
-													})}
-													{...field}
-												/>
-
-												<label htmlFor="name">
-													<T id="user.full-name" />
-												</label>
-												{form.errors.name ? (
-													<div className="invalid-feedback">
-														{form.touched.name ? form.errors.name : null}
-													</div>
-												) : null}
-											</div>
-										)}
-									</Field>
-								</div>
-								<div className="mb-3">
-									<Field name="email" validate={validateEmail()}>
-										{({ field, form }) => (
-											<div className="form-floating mb-3">
-												<input
-													id="email"
-													type="email"
-													autoComplete="off"
-													required
-													className={`form-control ${form.errors.email && form.touched.email ? "is-invalid" : ""}`}
-													placeholder={intl.formatMessage({
-														id: "email-address",
-													})}
-													{...field}
-												/>
-
-												<label htmlFor="email">
-													<T id="email-address" />
-												</label>
-												{form.errors.email ? (
-													<div className="invalid-feedback">
-														{form.touched.email ? form.errors.email : null}
-													</div>
-												) : null}
-											</div>
-										)}
-									</Field>
-								</div>
-								{currentUser?.id !== data?.id ? (
-									<div className="my-3">
-										<h4 className="py-2">
-											<T id="options" />
-										</h4>
-										<div className="divide-y">
-											<div>
-												<label className="row cursor-pointer" htmlFor="isAdmin">
-													<span className="col">
-														<T id="role.admin" />
-													</span>
-													<span className="col-auto">
-														<Field name="isAdmin" type="checkbox">
-															{({ field }) => (
-																<span className="form-check form-check-single form-switch">
-																	<input
-																		{...field}
-																		id="isAdmin"
-																		className="form-check-input"
-																		type="checkbox"
-																	/>
-																</span>
-															)}
-														</Field>
-													</span>
-												</label>
-											</div>
-											<div>
-												<label className="row cursor-pointer" htmlFor="isDisabled">
-													<span className="col">
-														<T id="disabled" />
-													</span>
-													<span className="col-auto">
-														<Field name="isDisabled" type="checkbox">
-															{({ field }) => (
-																<span className="form-check form-check-single form-switch">
-																	<input
-																		{...field}
-																		id="isDisabled"
-																		className="form-check-input"
-																		type="checkbox"
-																	/>
-																</span>
-															)}
-														</Field>
-													</span>
-												</label>
-											</div>
-										</div>
-									</div>
-								) : null}
-							</Modal.Body>
-							<Modal.Footer>
-								<Button onClick={remove} disabled={isSubmitting}>
-									<T id="cancel" />
-								</Button>
-								<Button
-									type="submit"
-									className="ms-auto btn-orange"
-									isLoading={isSubmitting}
-									disabled={isSubmitting}
-								>
-									<T id="save" />
-								</Button>
-							</Modal.Footer>
-						</Form>
-					)}
-				</Formik>
+				<HookForm methods={methods} onSubmit={onSubmit}>
+					<DirtyTracker dirtyRef={dirtyRef} />
+					<AppModal.Header closeButton={!isSubmitting}>
+						<AppModal.Title className="flex items-center gap-2">
+							<Users className="size-5 shrink-0" aria-hidden="true" />
+							<T id={data?.id ? "object.edit" : "object.add"} tData={{ object: "user" }} />
+						</AppModal.Title>
+					</AppModal.Header>
+					<AppModal.Body>
+						<ErrorAlert onClose={() => setErrorMsg(null)}>{errorMsg}</ErrorAlert>
+						<TextField name="name" label={<T id="user.full-name" />} autoComplete="off" required />
+						<TextField
+							name="email"
+							type="email"
+							label={<T id="email-address" />}
+							autoComplete="off"
+							required
+						/>
+						{inviteShown ? (
+							<FormSection legend={<T id="user.invite" />} hideLegend>
+								<SwitchList>
+									<SwitchField
+										id="invite"
+										label={<T id="user.invite" />}
+										hint={<T id="user.invite.hint" />}
+										{...register("invite")}
+									/>
+								</SwitchList>
+							</FormSection>
+						) : null}
+						{noPasswordNote ? (
+							<SettingLineNote
+								icon={Info}
+								className="mb-3 rounded-md border border-border bg-muted/40"
+								data-testid="no-password-note"
+							>
+								<T id="user.no-password-note" />
+							</SettingLineNote>
+						) : null}
+						{currentUser?.id !== data?.id ? (
+							<FormSection legend={<T id="options" />} className="mb-0">
+								<SwitchList>
+									<SwitchField id="isAdmin" label={<T id="role.admin" />} {...register("isAdmin")} />
+									<SwitchField
+										id="isDisabled"
+										label={<T id="disabled" />}
+										{...register("isDisabled")}
+									/>
+								</SwitchList>
+							</FormSection>
+						) : null}
+					</AppModal.Body>
+					<AppModal.Footer>
+						<Button variant="ghost" onClick={close} disabled={isSubmitting}>
+							<T id="cancel" />
+						</Button>
+						<FormSubmit
+							className="ms-auto"
+							edit={Boolean(data?.id)}
+							isLoading={isSubmitting}
+							disabled={isSubmitting}
+						>
+							<T id="save" />
+						</FormSubmit>
+					</AppModal.Footer>
+				</HookForm>
 			)}
-		</Modal>
+		</AppModal>
 	);
 });
 

@@ -1,0 +1,43 @@
+{
+	"operationId": "previewCrowdsecPage",
+	"summary": "Preview the CrowdSec ban or captcha page",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "page",
+			"schema": {
+				"type": "string",
+				"enum": [
+					"ban",
+					"captcha"
+				]
+			},
+			"required": true,
+			"description": "Which page: ban or captcha",
+			"example": "ban"
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The page as HTML (text/html)",
+			"content": {
+				"text/html": {}
+			}
+		},
+		"404": {
+			"description": "The page is not ban or captcha"
+		}
+	},
+	"description": "Returns the ban or captcha page the bouncer is set to show, as HTML with sample values.\n\nNeeds: an administrator (a token needs its Administrator switch)"
+}

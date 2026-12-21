@@ -4,24 +4,12 @@ import { isPostgres } from "./config.js";
 
 const datePeriodPattern = /^(?<amount>[0-9]+)(?<unit>y|Q|M|w|d|h|m|s|ms)$/mu;
 const localDateTimePattern = /^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/u;
+// the stored local dates the API answers as ISO (the instant in UTC)
+const DATE_KEYS = new Set(["created_on", "modified_on", "expires_on", "npmpro_valid_from"]);
 
 /**
- * Takes an expression such as 30d and returns a dayjs object of that date in future
- *
- * Key      Shorthand
- * ==================
- * years         y
- * quarters      Q
- * months        M
- * weeks         w
- * days          d
- * hours         h
- * minutes       m
- * seconds       s
- * milliseconds  ms
- *
- * @param {String}  expression
- * @returns {Object}
+ * @param {String}  expression  such as 30d (units y, Q, M, w, d, h, m, s, ms)
+ * @returns {Object}  a dayjs object of that date in the future
  */
 const parseDatePeriod = (expression) => {
 	const matches = expression.match(datePeriodPattern);
@@ -47,11 +35,11 @@ const convertBoolFieldsToInt = (obj, fields) => {
 };
 
 const certificateFields = [
-	"npmplus_reuse_key",
-	"npmplus_dns_challenge",
-	"npmplus_dns_provider",
-	"npmplus_dns_provider_credentials",
-	"npmplus_propagation_seconds",
+	"npmpro_reuse_key",
+	"npmpro_dns_challenge",
+	"npmpro_dns_provider",
+	"npmpro_dns_credential_id",
+	"npmpro_propagation_seconds",
 ];
 
 const pickCertificateFields = (obj) =>
@@ -68,23 +56,21 @@ const jsonReplacer = (key, value) => {
 			"certificate",
 			"certificate_key",
 			"dns_provider_credentials",
-			"npmplus_dns_provider_credentials",
+			"npmpro_dns_provider_credentials",
 			"hint",
 		].includes(key)
 	) {
 		return;
 	}
-	if (["created_on", "modified_on", "expires_on"].includes(key) && localDateTimePattern.test(value)) {
+	if (DATE_KEYS.has(key) && localDateTimePattern.test(value)) {
 		return new Date(value.replace(" ", "T")).toISOString();
 	}
 	return value;
 };
 
 /**
- * Casts a column to json if using postgres
- *
  * @param {string} colName
- * @returns {string|Objection.ReferenceBuilder}
+ * @returns {string|Objection.ReferenceBuilder}  the column, cast to text on postgres
  */
 const castJsonIfNeed = (colName) => (isPostgres() ? ref(colName).castText() : colName);
 

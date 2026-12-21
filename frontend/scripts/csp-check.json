@@ -1,0 +1,1000 @@
+{
+	"routes": [
+		"/",
+		"/nginx/proxy",
+		"/nginx/redirection",
+		"/nginx/404",
+		"/nginx/stream",
+		"/certificates",
+		"/certificates/dns-credentials",
+		"/certificates/domains",
+		"/certificates/dynamic-dns",
+		"/access",
+		"/audit-log",
+		"/users",
+		"/settings",
+		"/settings/landing-pages",
+		"/settings/network",
+		"/settings/nginx",
+		"/settings/dynamic-dns",
+		"/settings/authentication",
+		"/settings/forward-auth",
+		"/settings/crowdsec",
+		"/settings/certificates",
+		"/settings/monitoring",
+		"/settings/geoip",
+		"/settings/notifications",
+		"/settings/backup",
+		"/settings/database",
+		"/settings/advanced",
+		"/settings/environment",
+		"/settings/users",
+		"/settings/audit-log",
+		"/settings/api-access",
+		"/monitoring",
+		"/monitoring/traffic",
+		"/monitoring/crowdsec",
+		"/monitoring/live",
+		"/api/docs",
+		"/api-reference",
+		"/api-reference#proxy-hosts/post-nginx-proxy-hosts",
+		"/login",
+		"/forgot-password",
+		"/reset-password",
+		"/no-such-page",
+		"/settings/nope",
+		"/monitoring/nope"
+	],
+	"actions": [
+		{
+			"name": "command palette",
+			"route": "/",
+			"steps": [
+				{ "press": "Control+k" },
+				{ "waitFor": "[data-slot=command]" },
+				{ "waitFor": "[data-slot=command-item]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "language menu",
+			"route": "/",
+			"steps": [
+				{ "click": "header >> role=button[name='Select language']" },
+				{ "waitFor": "[data-slot=dropdown-menu-content]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "shell tooltips",
+			"route": "/",
+			"steps": [
+				{ "hover": "header >> role=button[name='Search']" },
+				{ "waitFor": "[data-slot=tooltip-content] >> text=Search" },
+				{ "hover": "header >> role=button[name='Select language']" },
+				{ "waitFor": "[data-slot=tooltip-content] >> text=Select language" },
+				{ "click": "header >> role=button[name='Select language']" },
+				{ "waitFor": "[data-slot=dropdown-menu-content]" },
+				{ "gone": "[data-slot=tooltip-content]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "user menu",
+			"route": "/",
+			"steps": [
+				{ "click": "header >> role=button[name='Open user menu']" },
+				{ "waitFor": "[data-slot=dropdown-menu-content]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "toast",
+			"route": "/settings/landing-pages",
+			"steps": [
+				{ "click": "#landing-default-site" },
+				{ "click": "role=option[name='404 Page']" },
+				{ "click": "form >> role=button[name='Save']" },
+				{ "waitFor": "[data-sonner-toast]" }
+			]
+		},
+		{
+			"name": "landing pages custom page",
+			"route": "/settings/landing-pages",
+			"steps": [
+				{ "click": "#landing-maintenance" },
+				{ "click": "role=option[name='Custom page']" },
+				{ "waitFor": "#landing-maintenance-html" },
+				{ "click": "#landing-maintenance" },
+				{ "click": "role=option[name='Maintenance page']" }
+			]
+		},
+		{
+			"name": "add user window",
+			"route": "/settings/users",
+			"steps": [
+				{ "click": "role=button[name='Add User']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "user permissions and password windows",
+			"route": "/settings/users",
+			"steps": [
+				{ "click": "role=button[name='Add User']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] input[name=name]" },
+				{ "press": "a" },
+				{ "press": "b" },
+				{ "click": "[role=dialog] input[name=email]" },
+				{ "press": "a" },
+				{ "press": "@" },
+				{ "press": "b" },
+				{ "press": "." },
+				{ "press": "c" },
+				{ "press": "o" },
+				{ "click": "[role=dialog] >> role=button[name='Save']" },
+				{ "gone": "[role=dialog]" },
+				{ "waitFor": "role=button[name='Actions for ab']" },
+				{ "click": "role=button[name='Actions for ab']" },
+				{ "click": "role=menuitem[name='Permissions']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] >> text=View Only" },
+				{ "click": "#allowedProxyHosts" },
+				{ "press": "x" },
+				{ "waitFor": "#allowedProxyHosts[aria-expanded=true]" },
+				{ "press": "Escape" },
+				{ "gone": "#allowedProxyHosts[aria-expanded=true]" },
+				{ "click": "[role=dialog] >> role=button[name='Cancel']" },
+				{ "click": "role=button[name='Discard changes']" },
+				{ "gone": "[role=dialog]" },
+				{ "click": "role=button[name='Actions for ab']" },
+				{ "click": "role=menuitem[name='Set Password']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "test mail window",
+			"route": "/settings/notifications",
+			"steps": [
+				{ "skipIfMissing": "role=button[name='Send test mail']" },
+				{ "click": "role=button[name='Send test mail']" },
+				{ "waitFor": "[role=dialog] #test-mail-to" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "mail alerts card",
+			"route": "/settings/notifications",
+			"steps": [
+				{ "skipIfMissing": "#notifications-alerts-title" },
+				{ "waitFor": "#alerts-addresses" },
+				{ "scroll": "#notifications-alerts-title" }
+			]
+		},
+		{
+			"name": "webhook windows",
+			"route": "/settings/notifications",
+			"steps": [
+				{ "waitFor": "#notifications-webhooks-title" },
+				{ "click": "role=button[name='Add webhook'] >> visible=true" },
+				{ "waitFor": "[role=dialog] input[name=name]" },
+				{ "press": "Escape" },
+				{ "gone": "[role=dialog]" },
+				{ "seedWebhook": true },
+				{ "reload": true },
+				{ "waitFor": "role=button[name='Actions for flow-csp-hook'] >> visible=true" },
+				{ "click": "role=button[name='Actions for flow-csp-hook'] >> visible=true" },
+				{ "click": "role=menuitem[name='Deliveries']" },
+				{ "waitFor": "[data-webhook-deliveries-empty], [data-webhook-deliveries]" },
+				{ "press": "Escape" },
+				{ "gone": "[role=dialog]" },
+				{ "click": "role=button[name='Actions for flow-csp-hook'] >> visible=true" },
+				{ "click": "role=menuitem[name='Rotate secret']" },
+				{ "click": "role=alertdialog >> role=button[name='Rotate secret']" },
+				{ "waitFor": "[role=dialog] [data-webhook-secret]" },
+				{ "click": "[role=dialog] >> role=button[name='Done']" },
+				{ "gone": "[role=dialog]" }
+			]
+		},
+		{
+			"name": "runtime select list",
+			"route": "/settings/nginx",
+			"steps": [
+				{ "click": "#runtime-workerProcesses" },
+				{ "waitFor": "[data-slot=select-content]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "audit log filters",
+			"route": "/settings/audit-log",
+			"steps": [
+				{ "click": "role=combobox[name='Object type']" },
+				{ "waitFor": "[data-slot=select-content]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-slot=select-content]" },
+				{ "click": "role=combobox[name='Action']" },
+				{ "waitFor": "[data-slot=select-content]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-slot=select-content]" },
+				{ "click": "role=combobox[name='User']" },
+				{ "waitFor": "[data-slot=select-content]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "audit log event details",
+			"route": "/settings/audit-log",
+			"steps": [
+				{ "click": "role=button[name^='Details:']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "help sheet",
+			"route": "/nginx/proxy",
+			"steps": [
+				{ "click": "role=button[name='Help']" },
+				{ "waitFor": "[data-slot=sheet-content]" },
+				{ "waitFor": "[data-slot=sheet-content] .prose" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "proxy host window",
+			"route": "/nginx/proxy",
+			"steps": [
+				{ "click": "role=button[name='Add Proxy Host']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=locations]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=tls]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=advanced]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=details]" },
+				{ "click": "[role=dialog] #domainNames" },
+				{ "press": "a" },
+				{ "press": "." },
+				{ "press": "e" },
+				{ "press": "x" },
+				{ "press": "Enter" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "proxy host servers",
+			"route": "/nginx/proxy",
+			"steps": [
+				{ "click": "role=button[name='Add Proxy Host']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "fill": ["input[name='forwardHost']", "10.0.0.5"] },
+				{ "click": "role=button[name='Add server']" },
+				{ "click": "[aria-label='Options of server 2']" },
+				{ "waitFor": "[data-slot=popover-content]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "proxy host rate limit card",
+			"route": "/nginx/proxy",
+			"steps": [
+				{ "click": "role=button[name='Add Proxy Host']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=advanced]" },
+				{ "click": "#rate-limit-card-trigger" },
+				{ "waitFor": "#rate-limit-card-panel" },
+				{ "click": "#npmproRateLimitEnabled" },
+				{ "click": "#rate-limit-more-trigger" },
+				{ "waitFor": "#npmproRateLimitExcess" },
+				{ "click": "#npmproRateLimitPreset" },
+				{ "waitFor": "[data-slot=select-content]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "stream connection limit card",
+			"route": "/nginx/stream",
+			"steps": [
+				{ "click": "role=button[name='Add Stream']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=advanced]" },
+				{ "click": "#rate-limit-stream-card-trigger" },
+				{ "waitFor": "#rate-limit-stream-card-panel" },
+				{ "click": "#npmproRateLimitEnabled" },
+				{ "waitFor": "#npmproRateLimitConnections" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "location rate limit part",
+			"route": "/nginx/proxy",
+			"steps": [
+				{ "click": "role=button[name='Add Proxy Host']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=advanced]" },
+				{ "click": "#rate-limit-card-trigger" },
+				{ "click": "#npmproRateLimitEnabled" },
+				{ "click": "[role=dialog] [role=tab][data-tab=locations]" },
+				{ "click": "role=button[name='Add Location']" },
+				{ "click": "[role=dialog] button[aria-controls^=rate-limit-panel-]" },
+				{ "waitFor": "[id^=npmproRateLimitMode-]" },
+				{ "click": "[role=dialog] [role=combobox][id^=npmproRateLimitMode-]" },
+				{ "click": "role=option[name='Own limit']" },
+				{ "click": "[role=dialog] [data-more-options]" },
+				{ "waitFor": "[id^=npmproRateLimitExcess-]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "domain picker open",
+			"route": "/nginx/proxy",
+			"steps": [
+				{ "click": "role=button[name='Add Proxy Host']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] #domainNames" },
+				{ "press": "f" },
+				{ "press": "l" },
+				{ "waitFor": "[cmdk-item]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "redirection host window",
+			"route": "/nginx/redirection",
+			"steps": [
+				{ "click": "role=button[name='Add Redirection Host']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=tls]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=advanced]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=details]" },
+				{ "click": "[role=dialog] #forwardHttpCode" },
+				{ "waitFor": "[data-slot=select-content]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "404 host window",
+			"route": "/nginx/404",
+			"steps": [
+				{ "click": "role=button[name='Add 404 Host']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=tls]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=advanced]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=details]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "stream window",
+			"route": "/nginx/stream",
+			"steps": [
+				{ "click": "role=button[name='Add Stream']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "fill": ["input[name='forwardingHost']", "10.0.0.5"] },
+				{ "fill": ["input[name='forwardingPort']", "22"] },
+				{ "click": "role=button[name='Add server']" },
+				{ "click": "[aria-label='Options of server 2']" },
+				{ "waitFor": "[data-slot=popover-content]" },
+				{ "press": "Escape" },
+				{ "click": "[role=dialog] [role=tab][data-tab=tls]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=advanced]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=details]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "proxy host side sheet",
+			"route": "/nginx/proxy",
+			"steps": [
+				{ "click": "header >> role=button[name='Open user menu']" },
+				{ "click": "role=menuitem[name='Edit windows']" },
+				{ "click": "role=menuitemradio[name='Side sheet']" },
+				{ "press": "Escape" },
+				{ "gone": "[role=menu]" },
+				{ "click": "role=button[name='Add Proxy Host']" },
+				{ "waitFor": "[data-slot=sheet-content]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-slot=sheet-content]" },
+				{ "click": "header >> role=button[name='Open user menu']" },
+				{ "click": "role=menuitem[name='Edit windows']" },
+				{ "click": "role=menuitemradio[name='Dialog']" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "certificate menu",
+			"route": "/certificates",
+			"steps": [
+				{ "click": "role=button[name='Add Certificate']" },
+				{ "waitFor": "[data-slot=dropdown-menu-content]" },
+				{ "click": "role=menuitem[name='Certbot via HTTP']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "press": "Escape" },
+				{ "gone": "[role=dialog]" },
+				{ "click": "role=button[name='Add Certificate']" },
+				{ "waitFor": "[data-slot=dropdown-menu-content]" },
+				{ "click": "role=menuitem[name='Certbot via DNS']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "press": "Escape" },
+				{ "gone": "[role=dialog]" },
+				{ "click": "role=button[name='Add Certificate']" },
+				{ "waitFor": "[data-slot=dropdown-menu-content]" },
+				{ "click": "role=menuitem[name='Custom Certificate']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "press": "Escape" },
+				{ "gone": "[role=dialog]" },
+				{ "click": "role=button[name='Add Certificate']" },
+				{ "waitFor": "[data-slot=dropdown-menu-content]" },
+				{ "click": "role=menuitem[name='mTLS Certificate']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "dns credential window",
+			"route": "/certificates/dns-credentials",
+			"steps": [
+				{ "click": "role=button[name='Add DNS credential']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "domains add menu",
+			"route": "/certificates/domains",
+			"steps": [
+				{ "click": "role=button[name='Add domains']" },
+				{ "waitFor": "[cmdk-list]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "add record window",
+			"route": "/certificates/dynamic-dns",
+			"steps": [
+				{ "click": "role=button[name='Add record'] >> visible=true" },
+				{ "waitFor": "[data-ddns-record-window]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-ddns-record-window]" }
+			]
+		},
+		{
+			"name": "ddns delete question",
+			"route": "/certificates/dynamic-dns",
+			"steps": [
+				{ "seedDdnsRecord": true },
+				{ "reload": true },
+				{ "click": "role=button[name='Actions for flow-csp.flow-csp-ddns.example'] >> visible=true" },
+				{ "click": "role=menuitem[name='Delete']" },
+				{ "waitFor": "[role=alertdialog]" },
+				{ "press": "Escape" },
+				{ "gone": "[role=alertdialog]" }
+			]
+		},
+		{
+			"name": "dns credential load domains",
+			"route": "/certificates/dns-credentials",
+			"steps": [
+				{ "providerDomains": true },
+				{ "click": "role=button[name='Add DNS credential']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "fill": ["#dnsCredentialName", "flow-csp-load"] },
+				{ "click": "#dnsCredentialProvider" },
+				{ "click": "role=option[name='Cloudflare']" },
+				{ "fill": ["input[id^=dnsCredentialField-]", "flow-csp-token"] },
+				{ "click": "role=button[name='Load domains']" },
+				{ "waitFor": "[role=listbox]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "challenge cleanup window",
+			"route": "/certificates/dns-credentials",
+			"steps": [
+				{ "seedDnsCredential": true },
+				{ "reload": true },
+				{ "click": "role=button[name='Actions for flow-csp-dns'] >> visible=true" },
+				{ "click": "role=menuitem[name='Clean up challenge records']" },
+				{ "waitFor": "[data-dns-challenges-window]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-dns-challenges-window]" }
+			]
+		},
+		{
+			"name": "challenge cleanup window with records",
+			"route": "/certificates/dns-credentials",
+			"steps": [
+				{ "seedDnsCredential": true },
+				{ "routeChallenges": true },
+				{ "reload": true },
+				{ "click": "role=button[name='Actions for flow-csp-dns'] >> visible=true" },
+				{ "click": "role=menuitem[name='Clean up challenge records']" },
+				{ "waitFor": "[data-challenge-key]" },
+				{ "waitFor": "[data-challenge-failed-zones]" },
+				{ "hover": "[data-dns-challenges-window] code" },
+				{ "waitFor": "[data-slot=tooltip-content]" },
+				{ "click": "[data-challenge-delete]" },
+				{ "waitFor": "[data-challenge-confirm]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-dns-challenges-window]" }
+			]
+		},
+		{
+			"name": "host DNS tab",
+			"route": "/nginx/proxy",
+			"steps": [
+				{ "seedProxyHost": true },
+				{ "reload": true },
+				{ "click": "role=button[name='Edit flow-csp.example'] >> visible=true" },
+				{ "click": "[role=dialog] [role=tab][data-tab=dns]" },
+				{ "waitFor": "[data-dns-records]" },
+				{ "click": "[data-dns-check-button]" },
+				{ "waitFor": "[data-dns-records] [data-dns-state]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "host DNS tab tick",
+			"route": "/nginx/proxy",
+			"steps": [
+				{ "seedProxyHost": true },
+				{ "routeHostDns": true },
+				{ "reload": true },
+				{ "click": "role=button[name='Edit flow-csp.example'] >> visible=true" },
+				{ "click": "[role=dialog] [role=tab][data-tab=dns]" },
+				{ "click": "[role=dialog] >> role=checkbox[name='Create record: flow-csp.example']" },
+				{ "waitFor": "[data-dns-will-create]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "host DNS tab convert",
+			"route": "/nginx/proxy",
+			"steps": [
+				{ "seedProxyHost": true },
+				{ "routeHostDns": "wildcard" },
+				{ "reload": true },
+				{ "click": "role=button[name='Edit flow-csp.example'] >> visible=true" },
+				{ "click": "[role=dialog] [role=tab][data-tab=dns]" },
+				{ "click": "[role=dialog] >> role=button[name='Convert to own record']" },
+				{ "waitFor": "[data-dns-will-create]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "access list window",
+			"route": "/access",
+			"steps": [
+				{ "click": "role=button[name='Add Access List']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=auth]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=rules]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=details]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "access list countries tab",
+			"route": "/access",
+			"steps": [
+				{ "click": "role=button[name='Add Access List']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] [role=tab][data-tab=countries]" },
+				{ "click": "[role=dialog] >> role=radio[name='Allow only these countries']" },
+				{ "click": "[role=dialog] >> role=combobox[name='Add a country']" },
+				{ "waitFor": "[data-slot=command]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "account window: every part",
+			"route": "/",
+			"steps": [
+				{ "click": "role=button[name='Open user menu'] >> visible=true" },
+				{ "click": "role=menuitem[name='Account']" },
+				{ "waitFor": "[role=dialog] [data-account-part=profile]" },
+				{ "click": "[role=dialog] [data-account-tab=password]" },
+				{ "waitFor": "[role=dialog] [data-account-part=password]" },
+				{ "click": "[role=dialog] [data-account-tab=mfa]" },
+				{ "waitFor": "[role=dialog] [data-account-part=mfa] [data-mfa-step=status]" },
+				{ "click": "[role=dialog] [data-account-tab=api-tokens]" },
+				{ "waitFor": "[role=dialog] [data-account-part=api-tokens]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "account window: mfa entry",
+			"route": "/",
+			"steps": [
+				{ "click": "role=button[name='Open user menu'] >> visible=true" },
+				{ "click": "role=menuitem[name='Account']" },
+				{ "click": "[role=dialog] [data-account-tab=mfa]" },
+				{ "waitFor": "[role=dialog] [data-account-part=mfa]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "phone menu",
+			"route": "/",
+			"steps": [
+				{ "viewport": [390, 844] },
+				{ "click": "role=button[name='Toggle navigation']" },
+				{ "waitFor": "[data-slot=sheet-content]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "access list lifecycle",
+			"route": "/access",
+			"steps": [
+				{ "click": "role=button[name='Add Access List']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] input[name=name]" },
+				{ "press": "a" },
+				{ "press": "l" },
+				{ "click": "[role=dialog] [role=tab][data-tab=rules]" },
+				{ "click": "[role=dialog] input[placeholder^='192.168']" },
+				{ "press": ":" },
+				{ "press": ":" },
+				{ "press": "1" },
+				{ "click": "[role=dialog] >> role=button[name='Save']" },
+				{ "gone": "[role=dialog]" },
+				{ "waitFor": "role=button[name='Actions for al']" },
+				{ "click": "role=button[name='Export']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "press": "Escape" },
+				{ "gone": "[role=dialog]" },
+				{ "click": "role=button[name='Edit al']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "press": "Escape" },
+				{ "gone": "[role=dialog]" },
+				{ "click": "role=button[name='Actions for al']" },
+				{ "click": "role=menuitem[name='Delete']" },
+				{ "waitFor": "[role=alertdialog]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "access list rows per page",
+			"route": "/access",
+			"steps": [
+				{ "seedAccessLists": 11 },
+				{ "reload": true },
+				{ "waitFor": "[data-slot=table-pagination]" },
+				{ "click": "role=combobox[name='Rows per page']" },
+				{ "waitFor": "[data-slot=select-content]" },
+				{ "click": "role=option[name='10']" },
+				{ "click": "role=button[name='Page 2']" },
+				{ "waitFor": "role=button[name='Page 1']" }
+			]
+		},
+		{
+			"name": "dns resolver card",
+			"route": "/settings/nginx",
+			"steps": [
+				{ "waitFor": "#runtime-resolverAddresses" },
+				{ "hover": "[role=group]:has(#runtime-resolverAddresses) button[aria-labelledby$=-title]" },
+				{ "waitFor": "[data-slot=tooltip-content]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-slot=tooltip-content]" }
+			]
+		},
+		{
+			"name": "acme account card",
+			"route": "/settings/certificates",
+			"steps": [
+				{ "waitFor": "[data-acme-card]" },
+				{ "click": "[data-acme-action=change], [data-acme-action=connect]" },
+				{ "waitFor": "[data-acme-connect]" },
+				{ "click": "#acme-ca" },
+				{ "waitFor": "[data-slot=select-content]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-slot=select-content]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-acme-connect]" },
+				{ "hover": "[data-acme-card] button[aria-labelledby$=-title]" },
+				{ "waitFor": "[data-slot=tooltip-content]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-slot=tooltip-content]" }
+			]
+		},
+		{
+			"name": "acme account add a CA window",
+			"route": "/settings/certificates",
+			"steps": [
+				{ "waitFor": "[data-acme-card]" },
+				{ "click": "[data-acme-action=add]" },
+				{ "waitFor": "[data-acme-connect]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-acme-connect]" }
+			]
+		},
+		{
+			"name": "acme account replace window",
+			"route": "/settings/certificates",
+			"steps": [
+				{ "waitFor": "[data-acme-card]" },
+				{ "skipIfMissing": "[data-acme-action=replace]" },
+				{ "click": "[data-acme-action=replace]" },
+				{ "waitFor": "[data-acme-replace]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-acme-replace]" }
+			]
+		},
+		{
+			"name": "list tooltips",
+			"route": "/access",
+			"steps": [
+				{ "seedAccessLists": 11 },
+				{ "reload": true },
+				{ "waitFor": "[data-slot=table-pagination]" },
+				{ "click": "role=combobox[name='Rows per page']" },
+				{ "waitFor": "[data-slot=select-content]" },
+				{ "click": "role=option[name='10']" },
+				{ "hover": "role=button[name='Next page']" },
+				{ "waitFor": "[data-slot=tooltip-content] >> text=Next page" },
+				{ "hover": "[data-row-edit]:visible" },
+				{ "waitFor": "[data-slot=tooltip-content] >> text=Edit" },
+				{ "hover": "[data-row-actions]:visible" },
+				{ "waitFor": "[data-slot=tooltip-content] >> text=Actions for" },
+				{ "click": "[data-row-actions]:visible" },
+				{ "waitFor": "[data-slot=dropdown-menu-content]" },
+				{ "waitFor": "[data-row-actions][data-state=open]" },
+				{ "gone": "[data-slot=tooltip-content]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "sidebar layout",
+			"route": "/",
+			"steps": [
+				{ "click": "header >> role=button[name='Open user menu']" },
+				{ "click": "role=menuitem[name='Navigation']" },
+				{ "click": "role=menuitemradio[name='Sidebar']" },
+				{ "waitFor": "[data-slot=sidebar]" }
+			]
+		},
+		{
+			"name": "authentication groups",
+			"route": "/settings/authentication",
+			"steps": [
+				{ "click": "#auth-rules-trigger" },
+				{ "waitFor": "#auth-rules-trigger[aria-expanded=true]" },
+				{ "click": "#auth-new-users-trigger" },
+				{ "waitFor": "#auth-new-users-trigger[aria-expanded=true]" },
+				{ "click": "#auth-permissions-trigger" },
+				{ "waitFor": "#auth-permissions-trigger[aria-expanded=true]" },
+				{ "click": "#auth-rules-trigger" },
+				{ "click": "#auth-new-users-trigger" },
+				{ "click": "#auth-permissions-trigger" }
+			]
+		},
+		{
+			"name": "crowdsec section",
+			"route": "/settings/crowdsec",
+			"steps": [
+				{ "click": "#crowdsec-advanced-trigger" },
+				{ "waitFor": "#crowdsec-advanced-trigger[aria-expanded=true]" },
+				{ "click": "role=button[name='Test connection']" },
+				{ "waitFor": "[data-crowdsec-check=lapi]" },
+				{ "click": "#crowdsec-advanced-trigger" }
+			]
+		},
+		{
+			"name": "backup schedule window",
+			"route": "/settings/backup",
+			"steps": [
+				{ "click": "role=button[name='Add schedule']" },
+				{ "waitFor": "[role=dialog]" },
+				{ "click": "[role=dialog] [role=combobox]" },
+				{ "waitFor": "[data-slot=select-content]" },
+				{ "press": "Escape" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "database move window",
+			"route": "/settings/database",
+			"steps": [
+				{ "click": "#database-move-trigger" },
+				{ "click": "[role=combobox][id$='-engine']" },
+				{ "click": "role=option[name='SQLite']" },
+				{ "click": "role=button[name='Test connection']" },
+				{ "waitFor": "text=Nothing to test" },
+				{ "click": "role=button[name='Move' s]" },
+				{ "waitFor": "[role=dialog] input" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "monitoring traffic on",
+			"route": "/settings/monitoring",
+			"steps": [
+				{ "skipIfDisabled": "#monitoring-traffic-enabled" },
+				{ "click": "#monitoring-traffic-enabled" },
+				{ "click": "form >> role=button[name='Save']" },
+				{ "waitFor": "[data-sonner-toast]" }
+			]
+		},
+		{
+			"name": "monitoring range",
+			"route": "/monitoring/traffic",
+			"steps": [
+				{ "waitFor": "role=radio[name='7 days']" },
+				{ "click": "role=radio[name='7 days']" },
+				{ "waitFor": "role=radio[name='7 days'][checked]" }
+			]
+		},
+		{
+			"name": "monitoring host filter",
+			"route": "/monitoring/traffic",
+			"steps": [
+				{ "click": "role=combobox[name='Host']" },
+				{ "waitFor": "[data-slot=select-content]" },
+				{ "press": "Escape" }
+			]
+		},
+		{
+			"name": "monitoring map tooltip",
+			"route": "/monitoring/traffic",
+			"steps": [
+				{ "skipIfMissing": "[data-country=DE]" },
+				{ "hover": "[data-country=DE]" },
+				{ "waitFor": "[data-map-tooltip]" }
+			]
+		},
+		{
+			"name": "monitoring theme switch",
+			"route": "/monitoring/traffic",
+			"steps": [
+				{ "waitFor": "canvas" },
+				{ "click": "[aria-label^='Theme']" },
+				{ "click": "[data-slot=dropdown-menu-content] >> text=Dark" },
+				{ "waitFor": "html.dark" }
+			]
+		},
+		{
+			"name": "live log pause",
+			"route": "/monitoring/live",
+			"steps": [
+				{ "waitFor": "role=button[name='Pause']" },
+				{ "click": "role=button[name='Pause']" },
+				{ "waitFor": "button:has-text('Resume')" }
+			]
+		},
+		{
+			"name": "live log detail",
+			"route": "/monitoring/live",
+			"steps": [
+				{ "click": "#live-host" },
+				{ "click": "role=option[name='Admin UI']" },
+				{ "waitFor": "section[aria-label='Log lines'] button[aria-expanded]" },
+				{ "click": "section[aria-label='Log lines'] button[aria-expanded]" },
+				{ "waitFor": "role=button[name='Copy line']" }
+			]
+		},
+		{
+			"name": "live log source",
+			"route": "/monitoring/live",
+			"steps": [
+				{ "click": "#live-source" },
+				{ "click": "[role=option]:has-text('Error log')" },
+				{ "waitFor": "#live-source:has-text('Error log')" }
+			]
+		},
+		{
+			"name": "dashboard",
+			"route": "/",
+			"steps": [
+				{ "waitFor": "role=heading[name='Recent changes']" },
+				{ "hover": "main a[href='/nginx/proxy']:has([data-slot=card])" },
+				{ "waitFor": "main a[href='/nginx/proxy']:hover [data-slot=card]" },
+				{ "press": "Tab" }
+			]
+		},
+		{
+			"name": "api reference: token and Try it",
+			"route": "/api-reference",
+			"steps": [
+				{ "waitFor": "[data-api-op]" },
+				{ "click": "[data-token-open]" },
+				{ "waitFor": "[data-token-popover]" },
+				{ "press": "Escape" },
+				{ "gone": "[data-token-popover]" },
+				{ "click": "[data-try-open]" },
+				{ "waitFor": "[data-try-panel]" },
+				{ "click": "[data-try-cancel]" },
+				{ "gone": "[data-try-panel]" }
+			]
+		},
+		{
+			"name": "api reference: code tab",
+			"route": "/api-reference",
+			"steps": [
+				{ "waitFor": "[data-api-op]" },
+				{ "click": "[data-api-op] >> role=tab[name='Node']" },
+				{ "waitFor": "[data-code-tab=node]" }
+			]
+		},
+		{
+			"name": "api reference: dark",
+			"route": "/api-reference",
+			"steps": [
+				{ "colorScheme": "dark" },
+				{ "reload": true },
+				{ "waitFor": "html.dark" },
+				{ "waitFor": "[data-api-op]" }
+			]
+		},
+		{
+			"name": "api reference: guide",
+			"route": "/api-reference",
+			"steps": [
+				{ "waitFor": "[data-guide-open]" },
+				{ "click": "[data-guide-open]" },
+				{ "waitFor": "[data-guide-sheet]" }
+			]
+		},
+		{
+			"name": "api access: client tabs",
+			"route": "/settings/api-access",
+			"steps": [
+				{ "waitFor": "[data-mcp-clients]" },
+				{ "click": "role=tab[name='Claude Desktop and other clients']" },
+				{ "waitFor": "[data-mcp-clients] [data-code-box]" }
+			]
+		},
+		{
+			"name": "api tokens: new token",
+			"route": "/",
+			"steps": [
+				{ "click": "role=button[name='Open user menu'] >> visible=true" },
+				{ "click": "role=menuitem[name='Account']" },
+				{ "click": "[role=dialog] [data-account-tab=api-tokens]" },
+				{ "waitFor": "[role=dialog] [data-account-part=api-tokens]" },
+				{ "click": "role=button[name='New token']" },
+				{ "click": "role=button[name='Set every section to View Only']" },
+				{ "fill": ["[role=dialog] [data-account-part=api-tokens] input[name=name]", "flow-csp-token"] },
+				{ "click": "[role=dialog] [data-account-part=api-tokens] button[type=submit]" },
+				{ "waitFor": "[role=dialog] [data-api-token-secret]" },
+				{ "click": "[role=dialog] >> role=button[name='Done' s]" },
+				{ "click": "[role=dialog] >> role=button[name='Permissions of flow-csp-token' s] >> visible=true" },
+				{ "waitFor": "[data-token-permissions-list] >> visible=true" },
+				{ "press": "Escape" },
+				{ "gone": "[data-token-permissions-list] >> visible=true" },
+				{ "press": "Escape" },
+				{ "gone": "[role=dialog]" }
+			]
+		},
+		{
+			"name": "api access: permissions popover",
+			"route": "/settings/api-access",
+			"steps": [
+				{ "waitFor": "[data-mcp-clients]" },
+				{ "click": "role=button[name='Permissions of flow-csp-token' s] >> visible=true" },
+				{ "waitFor": "[data-token-permissions-list] >> visible=true" },
+				{ "press": "Escape" },
+				{ "gone": "[data-token-permissions-list] >> visible=true" },
+				{ "click": "role=button[name='Revoke flow-csp-token' s] >> visible=true" },
+				{ "click": "role=alertdialog >> role=button[name='Revoke' s]" },
+				{ "gone": "role=button[name='Revoke flow-csp-token' s] >> visible=true" }
+			]
+		}
+	]
+}

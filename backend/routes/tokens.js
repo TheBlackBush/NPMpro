@@ -1,9 +1,14 @@
 import express from "express";
-import { rateLimit } from "express-rate-limit";
 import internalToken from "../internal/token.js";
 import errs from "../lib/error.js";
+import { createAuthLimiter } from "../lib/express/auth-limiter.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
+import { createLogoutHandler } from "../lib/express/logout.js";
+import { sessionOnlyFor } from "../lib/express/session-only.js";
+import { getOidcConfig } from "../lib/oidc-config.js";
+import { revokeSession } from "../lib/session.js";
 import apiValidator from "../lib/validator/api.js";
+import TokenModel from "../models/token.js";
 import { getValidationSchema } from "../schema/index.js";
 
 const router = express.Router({
@@ -12,27 +17,13 @@ const router = express.Router({
 	mergeParams: true,
 });
 
-const limiter = rateLimit({
-	windowMs: 5 * 60 * 1000,
-	limit: 5,
-	message: { error: { message: "Too many requests, please try again later." } },
-	standardHeaders: "draft-8",
-	legacyHeaders: false,
-	ipv6Subnet: 48,
-	skipSuccessfulRequests: true,
-});
+const limiter = createAuthLimiter();
 
 router
 	.route("/")
 
-	/**
-	 * GET /tokens
-	 *
-	 * Get a new Token, given they already have a token they want to refresh
-	 * We also piggy back on to this method, allowing admins to get tokens
-	 * for services like Job board and Worker.
-	 */
-	.get(jwtdecode(), (_, res) => {
+	/** GET /tokens: refreshes the token of a caller who already has one */
+	.get(jwtdecode(), sessionOnlyFor("GET /tokens"), (_, res) => {
 		const data = internalToken.getFreshToken(res.locals.access);
 
 		res.cookie("__Host-Http-token", data.token, {
@@ -46,13 +37,10 @@ router
 		res.status(200).send({ expires: data.expires });
 	})
 
-	/**
-	 * POST /tokens
-	 *
-	 * Create a new Token
-	 */
+	/** POST /tokens */
 	.post(limiter, async (req, res) => {
-		if (process.env.OIDC_DISABLE_PASSWORD === "true") {
+		const cfg = await getOidcConfig();
+		if (cfg.active && cfg.values.disable_password) {
 			throw new errs.PermissionError("Non OIDC login is disabled");
 		}
 
@@ -81,33 +69,13 @@ router
 		res.status(200).send(responseBody);
 	})
 
-	/**
-	 * DELETE /tokens
-	 *
-	 * Delete the Token
-	 */
-	.delete((_, res) => {
-		res.clearCookie("__Host-Http-token", {
-			httpOnly: true,
-			secure: true,
-			sameSite: "Strict",
-		});
-		res.cookie("__Host-npmplus_oidc_no_redirect", "true", {
-			secure: true,
-			sameSite: "Strict",
-			maxAge: 60 * 60 * 1000,
-		});
-		res.status(200).send({ expires: new Date(0).toISOString() });
-	});
+	/** DELETE /tokens */
+	.delete(createLogoutHandler({ revokeSession, loadToken: (token) => TokenModel().load(token) }));
 
 router
 	.route("/totp")
 
-	/**
-	 * POST /tokens/totp
-	 *
-	 * Verify TOTP code and get full token
-	 */
+	/** POST /tokens/totp */
 	.post(limiter, async (req, res) => {
 		const { code } = apiValidator(getValidationSchema("/tokens/totp", "post"), req.body);
 		const result = await internalToken.verifyTotp(req.signedCookies?.["__Host-Http-challenge_token"], code);

@@ -1,0 +1,134 @@
+{
+	"type": "object",
+	"description": "The effective network settings: each value, the fields an environment variable sets, and when a change takes effect",
+	"additionalProperties": false,
+	"required": [
+		"trusted_ips",
+		"trust_cloudflare",
+		"redirect_http",
+		"locked",
+		"locked_by",
+		"shadowed",
+		"locked_reason",
+		"applies",
+		"restart_pending"
+	],
+	"properties": {
+		"trusted_ips": {
+			"type": "array",
+			"maxItems": 1000,
+			"items": {
+				"type": "string",
+				"minLength": 1,
+				"maxLength": 64
+			},
+			"description": "IPv4/IPv6 addresses or CIDR ranges whose X-Forwarded-For / PROXY protocol address is trusted (env TRUST_IP)"
+		},
+		"trust_cloudflare": {
+			"type": "boolean",
+			"description": "Trust the Cloudflare IP ranges (env TRUST_CLOUDFLARE)"
+		},
+		"redirect_http": {
+			"type": "boolean",
+			"description": "Redirect every plain HTTP visit of a host with a certificate to HTTPS, also where the host's Force HTTPS is off (env REDIRECT_HTTP_TO_HTTPS)"
+		},
+		"http_disabled": {
+			"type": "boolean",
+			"description": "NPMpro does not listen on HTTP (env DISABLE_HTTP), so redirect_http has no effect (read only)"
+		},
+		"locked": {
+			"type": "array",
+			"items": {
+				"type": "string",
+				"enum": [
+					"trusted_ips",
+					"trust_cloudflare",
+					"redirect_http"
+				]
+			},
+			"description": "Fields that cannot be changed because an environment variable sets them, or forces them (see locked_by and locked_reason). A save ignores them (read only)"
+		},
+		"locked_by": {
+			"type": "object",
+			"description": "For each locked field, the environment variable that sets it. A field locked by its own variable names that variable; a field another setting forces names the variable of that setting (read only)",
+			"additionalProperties": false,
+			"properties": {
+				"trusted_ips": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the trusted ips: TRUST_IP"
+				},
+				"trust_cloudflare": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the trust cloudflare: TRUST_CLOUDFLARE"
+				},
+				"redirect_http": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the redirect: REDIRECT_HTTP_TO_HTTPS"
+				}
+			}
+		},
+		"shadowed": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "The locked fields that hold a saved value the environment variable hides (names only, never a value); the saved value applies again when the variable is removed"
+		},
+		"locked_reason": {
+			"type": "object",
+			"description": "Always empty: no field of this section is locked by the variable of another setting",
+			"additionalProperties": false,
+			"properties": {}
+		},
+		"applies": {
+			"type": "object",
+			"description": "When a change of each field takes effect",
+			"additionalProperties": false,
+			"required": [
+				"trusted_ips",
+				"trust_cloudflare",
+				"redirect_http"
+			],
+			"properties": {
+				"trusted_ips": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the trusted ips takes effect: on save, with an nginx reload"
+				},
+				"trust_cloudflare": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the trust cloudflare takes effect: on save, with an nginx reload"
+				},
+				"redirect_http": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the redirect takes effect: on save, with an nginx reload"
+				}
+			}
+		},
+		"restart_pending": {
+			"type": "array",
+			"description": "Always empty: every network setting applies without a container restart",
+			"items": {
+				"type": "string"
+			},
+			"maxItems": 0
+		}
+	}
+}

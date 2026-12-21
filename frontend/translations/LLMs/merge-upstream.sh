@@ -13,14 +13,21 @@ trap 'rm -rf "$TMP"' EXIT
 
 RULES=$(cat <<'EOF'
 def nkey: if . == "2fa.title" then "mfa.title" elif test("^2fa\\.(backup-|regenerate)") then sub("^2fa"; "mfa") elif startswith("2fa.") then sub("^2fa"; "totp") elif startswith("login.2fa-") then sub("^login\\.2fa-"; "login.totp-") elif . == "user.two-factor" then "user.mfa" end;
-def ntext($key): gsub("Nginx Proxy Manager"; "NPMplus") | gsub("(?<![A-Za-z])NPM(?![A-Za-z])"; "NPMplus") | gsub("Let's\\s+Encrypt"; "Certbot") | gsub("SSL/TLS|TLS/SSL"; "TLS") | gsub("(?<![A-Za-z])SSL(?![A-Za-z])"; if $key == "domains.force-ssl" then "HTTPS" else "TLS" end);
+def ntext($key): gsub("Nginx Proxy Manager"; "NPMpro") | gsub("(?<![A-Za-z])NPM(?![A-Za-z])"; "NPMpro") | gsub("Let's\\s+Encrypt"; "Certbot") | gsub("SSL/TLS|TLS/SSL"; "TLS") | gsub("(?<![A-Za-z])SSL(?![A-Za-z])"; if $key == "domains.force-ssl" then "HTTPS" else "TLS" end);
 def conv: with_entries(.key as $k | {key: ($k | nkey), value: (.value.defaultMessage | ntext($k))});
 EOF
 )
 
 git show "$NEW:$UP/en.json" > "$TMP/en.json" || exit 1
 
-for code in en $(git ls-tree --full-tree --name-only "$NEW:$UP" | sed -n 's/\.json$//p' | grep -vx -e en -e lang-list); do
+# Persian (fa) is not taken over: NPMpro does not ship it
+for code in en $(git ls-tree --full-tree --name-only "$NEW:$UP" | sed -n 's/\.json$//p' | grep -vx -e en -e lang-list -e fa); do
+	# Only languages listed in lang-list.json are merged, adding one is a deliberate edit of that file
+	if ! jq -e --arg code "$code" 'has($code)' "$SRC/lang-list.json" >/dev/null; then
+		echo "skipped $code: not in lang-list.json"
+		continue
+	fi
+
 	ui="$SRC/ui/$code.json"
 
 	if [ ! -s "$ui" ]; then
@@ -41,7 +48,7 @@ for code in en $(git ls-tree --full-tree --name-only "$NEW:$UP" | sed -n 's/\.js
 		| reduce ($theirs | to_entries[] | select($base[.key] != .value)) as {key: $k, value: $v} ({file: ., notes: []};
 			if $code != "en" and ($en[$k] == null or $upen[$k] != $en[$k]) then .notes += ["\($k): missing in or reworded by en.json, translate manually: \($v)"]
 			elif .file[$k] | IN(null, $base[$k], $v) then .file[$k] = $v
-			else .notes += ["\($k): changed by NPMplus and upstream, merge manually: \($v)"] end)
+			else .notes += ["\($k): changed by NPMpro and upstream, merge manually: \($v)"] end)
 		| reduce ($base | keys[] | select(in($theirs) | not)) as $k (.; if .file | has($k) then .notes += ["\($k): removed upstream"] end)
 	' "$ui" > "$TMP/out.json" || exit 1
 	jq --tab --sort-keys .file "$TMP/out.json" > "$ui"
@@ -53,7 +60,7 @@ for code in en $(git ls-tree --full-tree --name-only "$NEW:$UP" | sed -n 's/\.js
 		cmp -s "$TMP/base.md" "$TMP/theirs.md" && continue
 		if [ ! -e "$SRC/help/$code/$doc" ]; then
 			cp "$TMP/theirs.md" "$SRC/help/$code/$doc"
-		elif ! git merge-file -L NPMplus -L "$OLD" -L "$NEW" "$SRC/help/$code/$doc" "$TMP/base.md" "$TMP/theirs.md"; then
+		elif ! git merge-file -L NPMpro -L "$OLD" -L "$NEW" "$SRC/help/$code/$doc" "$TMP/base.md" "$TMP/theirs.md"; then
 			echo "help/$code/$doc: conflicts, merge manually"
 		fi
 	done

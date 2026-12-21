@@ -1,41 +1,51 @@
 import { createIntl } from "react-intl";
 import localeList from "translations/lang-list.json" with { type: "json" };
+import en from "translations/ui/en.json" with { type: "json" };
 
-const uiFiles = import.meta.glob("../../translations/ui/*.json", {
-	eager: true,
+// English is in the startup chunk: the other languages fill their empty values from it. Each other language is a
+// chunk of its own, fetched at startup for the chosen one only (changeLocale reloads the page).
+const uiFiles = import.meta.glob(["../../translations/ui/*.json", "!../../translations/ui/en.json"], {
 	import: "default",
 });
 
 const localeOptions = ["en", ...Object.keys(localeList).filter((locale) => locale !== "en" && !localeList[locale].rtl)];
 
 const storedLocale = window.localStorage.getItem("locale");
-const currentLocale = localeOptions.includes(storedLocale) ? storedLocale : "en";
+// the language the user picked (the language switch stores it), null while they never picked one
+const chosenLocale = localeOptions.includes(storedLocale) ? storedLocale : null;
+const currentLocale = chosenLocale ?? "en";
 
 document.documentElement.lang = currentLocale;
+
+// a language whose chunk cannot be fetched (a deploy replaced the files under an open tab) shows English
+const loadMessages = async (locale) => {
+	if (locale === "en") return {};
+	try {
+		return await uiFiles[`../../translations/ui/${locale}.json`]();
+	} catch {
+		return {};
+	}
+};
+
+const own = await loadMessages(currentLocale);
 
 const intl = createIntl({
 	locale: currentLocale,
 	messages: {
-		...uiFiles["../../translations/ui/en.json"],
-		...Object.fromEntries(
-			Object.entries(uiFiles[`../../translations/ui/${currentLocale}.json`]).filter(([, value]) => value),
-		),
+		...en,
+		...Object.fromEntries(Object.entries(own).filter(([, value]) => value)),
 	},
 });
-
-const getFlagCodeForLocale = (locale = currentLocale) => localeList[locale].flag;
 
 const changeLocale = (lang) => {
 	window.localStorage.setItem("locale", lang);
 	location.reload();
 };
 
-// This is a translation component that wraps the translation in a span with a data
-// attribute so devs can inspect the element to see the translation ID
+// Wraps the translation in a span with a data attribute holding the translation ID
 const T = ({ id, data, tData }) => {
 	const translatedData = {};
 	if (tData) {
-		// iterate over tData and translate each value
 		for (const [key, value] of Object.entries(tData)) {
 			translatedData[key] = intl.formatMessage({ id: value });
 		}
@@ -53,4 +63,4 @@ const T = ({ id, data, tData }) => {
 	);
 };
 
-export { changeLocale, currentLocale, getFlagCodeForLocale, intl, localeOptions, T };
+export { changeLocale, chosenLocale, currentLocale, intl, localeOptions, T };

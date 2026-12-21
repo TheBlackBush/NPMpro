@@ -1,39 +1,109 @@
-import crypto from "node:crypto";
 import { rm, writeFile } from "node:fs/promises";
+import { metaOfProxyHostIds, proxyHostIdsOf } from "../lib/allowed-proxy-hosts.js";
+import { maintenance } from "../lib/database/maintenance.js";
 import errs from "../lib/error.js";
-import { gravatar as logger } from "../logger.js";
+import { avatarExt, AVATAR_EXTS as avatarExts, fetchGravatar } from "../lib/gravatar.js";
+import { MAIL_LANGUAGES, normalizePublicUrl } from "../lib/mail/settings-rules.js";
+import { validateDefaultPermissions } from "../lib/oidc-rules.js";
+import { rooted } from "../lib/paths.js";
+import { withPasswordFlag } from "../lib/user-json.js";
+import { global as logger } from "../logger.js";
+import auditLogModel from "../models/audit-log.js";
 import authModel from "../models/auth.js";
 import userModel from "../models/user.js";
 import userPermissionModel from "../models/user_permission.js";
-import pjson from "../package.json" with { type: "json" };
+import internalAccountMail from "./account-mail.js";
+import internalApiToken from "./api-token.js";
 import internalAuditLog from "./audit-log.js";
+import internalMail from "./mail.js";
+import { getNotificationsConfig, invitationsOffered, sendFailureOf } from "./mail-setting.js";
+import { createOidcIdentity } from "./oidc-identity.js";
+import internalPasswordToken from "./password-token.js";
 import internalToken from "./token.js";
 
-const avatarExts = ["png", "jpg", "gif", "webp"];
+const oidcIdentity = createOidcIdentity({
+	knex: userModel.knex(),
+	audit: (row) => auditLogModel.query().insert(row),
+	tryBeginWrite: maintenance.tryBeginWrite,
+});
 
-const avatarExt = (b) => {
-	if (!b || b.length < 12) return null;
-	if (b.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) return "png";
-	if (b.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex"))) return "jpg";
-	if (b.subarray(0, 4).toString("latin1") === "GIF8") return "gif";
-	if (b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") {
-		return "webp";
+// The one write of a password: the auth row, the end of every older session, and the end of the reset links and
+// invitations that are still out. setPassword and setPasswordByReset share it.
+const writePassword = async (trx, userId, type, secret) => {
+	const existing_auth = await authModel.query(trx).where("user_id", userId).andWhere("type", type).first();
+
+	if (existing_auth) {
+		await authModel.query(trx).where("user_id", userId).andWhere("type", type).patch({
+			type, // This is required for the model to encrypt on save
+			secret,
+		});
+	} else {
+		await authModel.query(trx).insert({ user_id: userId, type, secret, meta: {} });
 	}
-	return null;
+
+	await userModel
+		.query(trx)
+		.where("id", userId)
+		.patch({ npmpro_token_valid_after: Math.floor(Date.now() / 1000) });
+	await internalPasswordToken.removeForUser(trx, userId);
+};
+
+const notOffered = () => new errs.ValidationError("Invitations are not offered", "error.invite-not-offered");
+const notAllowed = () => new errs.ValidationError("This user cannot be invited", "error.invite-not-allowed");
+
+/**
+ * Makes the invitation token and sends the mail at once (never queued). A failed send does not fail the caller: the
+ * user exists, so the answer says what went wrong. The link and the token never reach a log, an audit row or the answer.
+ *
+ * @param   {Object}  user  the user row (an invited user)
+ * @returns {Promise<{sent: boolean, error?: string, error_i18n?: string, error_values?: Object}>}
+ */
+const sendInvitation = async (user) => {
+	try {
+		const base = normalizePublicUrl((await getNotificationsConfig()).values.public_url);
+		if (!base) throw notOffered();
+		const token = await internalPasswordToken.create(user.id, "invite");
+		await internalMail.sendNow({
+			to: user.email,
+			template: "invite",
+			language: await internalMail.languageOf(user),
+			data: { link: `${base}/reset-password#token=${token}` },
+		});
+		return { sent: true };
+	} catch (err) {
+		logger.warn(`invitation: the mail could not be sent (${err?.code ?? err?.name ?? "error"})`);
+		return { sent: false, ...(await sendFailureOf(err)) };
+	}
 };
 
 const internalUser = {
 	/**
-	 * Create a user can happen unauthenticated only once and only when no active users exist.
-	 * Otherwise, a valid auth method is required.
+	 * Whether a user can still be invited, or accept an invitation: enabled, no sign-in method yet (no auth row) and no
+	 * OIDC link. A user who set a password or signed in by OIDC is never invited again.
+	 *
+	 * @param   {Number}  userId
+	 * @param   {Object}  [trx]
+	 * @returns {Promise<boolean>}
+	 */
+	isInvited: async (userId, trx) => {
+		const row = await userModel.query(trx).findById(userId);
+		if (!row || row.is_disabled || row.npmpro_oidc_subject) return false;
+		return !(await authModel.query(trx).where("user_id", userId).first());
+	},
+
+	/**
+	 * Needs an administrator; the first one is created by the setup with an access loaded in setup mode (only while no
+	 * active user exists). With data.invite the user gets no password and an invitation mail instead.
 	 *
 	 * @param   {Access}  access
 	 * @param   {Object}  data
-	 * @returns {Promise}
+	 * @returns {Promise<Object>}  the user; with invite also `invited: true` and `invitation` (sendInvitation's answer)
 	 */
 	create: async (access, data) => {
 		const auth = data.auth || null;
 		delete data.auth;
+		const invite = data.invite === true;
+		delete data.invite;
 
 		data.avatar ||= "";
 		data.roles ||= [];
@@ -41,6 +111,11 @@ const internalUser = {
 		data.email = data.email.toLowerCase();
 
 		access.canAdmin();
+
+		if (invite) {
+			if (auth || data.is_disabled) throw notAllowed();
+			if (!(await invitationsOffered())) throw notOffered();
+		}
 
 		if (!(await internalUser.isEmailAvailable(data.email))) {
 			throw new errs.ValidationError(`Email address already in use - ${data.email}`);
@@ -57,7 +132,6 @@ const internalUser = {
 				});
 			}
 
-			// Create permissions row as well
 			await userPermissionModel.query(trx).insert({
 				user_id: insertedUser.id,
 				visibility: data.roles.includes("admin") ? "all" : "user",
@@ -83,49 +157,44 @@ const internalUser = {
 			action: "created",
 			object_type: "user",
 			object_id: user.id,
-			meta: user,
+			meta: invite ? { ...user, invited: true } : user,
 		});
 
+		if (invite) return { ...user, invited: true, invitation: await sendInvitation(user) };
 		return user;
 	},
 
-	fetchGravatar: async (id, email, name) => {
-		for (const e of avatarExts) await rm(`/data/npmplus/gravatar/${id}.${e}`, { force: true });
-		if (process.env.DISABLE_GRAVATAR === "true") return "/images/default-avatar.jpg";
-		try {
-			const response = await fetch(
-				`https://www.gravatar.com/avatar/${crypto.hash("sha256", email)}?s=64&default=initials&name=${encodeURIComponent(
-					name
-						.split(" ")
-						.map((n) => n[0])
-						.join(""),
-				)}`,
-				{
-					headers: {
-						"User-Agent": `NPMplus/${pjson.version}`,
-					},
-				},
-			);
-
-			if (!response.ok) throw new Error(`Status code: ${response.status}`);
-
-			const buffer = Buffer.from(await response.arrayBuffer());
-			const ext = avatarExt(buffer);
-			if (!ext) throw new Error("Unsupported image format");
-
-			await writeFile(`/data/npmplus/gravatar/${id}.${ext}`, buffer);
-
-			return `/images/gravatar/${id}.${ext}?v=${Date.now()}`;
-		} catch (err) {
-			logger.error(`Error downloading gravatar: ${err.message}`);
-			return "/images/default-avatar.jpg";
-		}
+	/**
+	 * Sends a new invitation: the new token replaces the old one, so the old link stops working. Only for an invited
+	 * user (enabled, no password, no OIDC link).
+	 *
+	 * @param   {Access}   access
+	 * @param   {Integer}  id
+	 * @returns {Promise<Object>}  the user with invitation: { sent, error? }
+	 */
+	invite: async (access, id) => {
+		access.canAdmin();
+		const user = await internalUser.get(access, { id });
+		if (!(await invitationsOffered())) throw notOffered();
+		if (!(await internalUser.isInvited(user.id))) throw notAllowed();
+		const invitation = await sendInvitation(user);
+		// who sent a link that sets the first password, and when: never the token or the link
+		await internalAuditLog.add(access, {
+			action: "updated",
+			object_type: "user",
+			object_id: user.id,
+			meta: { name: user.name, invitation_sent: invitation.sent },
+		});
+		return { ...user, invited: true, invitation };
 	},
+
+	// Gravatar on or off is read per call (advanced.gravatar)
+	fetchGravatar: (id, email, name) => fetchGravatar(id, email, name),
 
 	deleteAvatarFiles: async (id) => {
 		for (const e of avatarExts) {
-			await rm(`/data/npmplus/avatar/${id}.${e}`, { force: true });
-			await rm(`/data/npmplus/gravatar/${id}.${e}`, { force: true });
+			await rm(rooted(`/data/public/avatar/${id}.${e}`), { force: true });
+			await rm(rooted(`/data/public/gravatar/${id}.${e}`), { force: true });
 		}
 	},
 
@@ -135,7 +204,7 @@ const internalUser = {
 		if (!ext) throw new errs.ValidationError("Invalid avatar file type");
 		const user = await internalUser.get(access, { id });
 		await internalUser.deleteAvatarFiles(user.id);
-		await writeFile(`/data/npmplus/avatar/${user.id}.${ext}`, file.buffer);
+		await writeFile(rooted(`/data/public/avatar/${user.id}.${ext}`), file.buffer);
 		await userModel
 			.query()
 			.findById(user.id)
@@ -152,10 +221,24 @@ const internalUser = {
 		return savedUser;
 	},
 
+	/**
+	 * The UI language of the signed-in user, for the language of their mails. A preference: no audit row.
+	 *
+	 * @param   {Access}  access
+	 * @param   {String}  language  one of the 13 UI codes
+	 * @returns {Promise<void>}
+	 */
+	setLanguage: async (access, language) => {
+		if (!MAIL_LANGUAGES.includes(language)) throw new errs.ValidationError("Unknown language");
+		const id = access.token.getUserId(0);
+		if (!id) throw new errs.PermissionError();
+		await userModel.query().findById(id).patch({ npmpro_language: language });
+	},
+
 	deleteAvatar: async (access, id) => {
 		access.canUser(id);
 		const user = await internalUser.get(access, { id });
-		for (const e of avatarExts) await rm(`/data/npmplus/avatar/${user.id}.${e}`, { force: true });
+		for (const e of avatarExts) await rm(rooted(`/data/public/avatar/${user.id}.${e}`), { force: true });
 		await userModel.query().findById(user.id).patch({ avatar: "" });
 		return internalUser.update(access, { id: user.id });
 	},
@@ -166,7 +249,7 @@ const internalUser = {
 	 * @param  {Integer} data.id
 	 * @param  {String}  [data.email]
 	 * @param  {String}  [data.name]
-	 * @return {Promise}
+	 * @return {Promise<Object>}  the saved user
 	 */
 	update: async (access, data) => {
 		access.canUser(data.id);
@@ -175,7 +258,6 @@ const internalUser = {
 			throw new errs.PermissionError("You cannot change your own roles or disable yourself.");
 		}
 		const existingUser = await internalUser.get(access, { id: data.id });
-		// 2. if email is to be changed, find other users with that email
 		if (data.email !== undefined) {
 			data.email = data.email.toLowerCase();
 
@@ -194,9 +276,14 @@ const internalUser = {
 			);
 		}
 
-		if (data.is_disabled) data.npmplus_token_valid_after = Math.floor(Date.now() / 1000);
+		if (data.is_disabled) data.npmpro_token_valid_after = Math.floor(Date.now() / 1000);
 
-		await userModel.query().findById(existingUser.id).patch(data);
+		// a reset link went to the old address, and enabling the user again must not bring an old link back
+		const endsLinks = data.is_disabled || (data.email !== undefined && data.email !== existingUser.email);
+		await userModel.transaction(async (trx) => {
+			await userModel.query(trx).findById(existingUser.id).patch(data);
+			if (endsLinks) await internalPasswordToken.removeForUser(trx, existingUser.id);
+		});
 		const user = await internalUser.get(access, { id: data.id });
 
 		await internalAuditLog.add(access, {
@@ -206,15 +293,19 @@ const internalUser = {
 			meta: user,
 		});
 
+		if (data.email !== undefined && data.email !== existingUser.email) {
+			await internalAccountMail.noticeAddressChanged(user, existingUser.email);
+		}
+
 		return user;
 	},
 
 	/**
 	 * @param  {Access}   access
-	 * @param  {Object}   [data]
+	 * @param  {Object}   data
 	 * @param  {Integer}  [data.id]          Defaults to the token user
 	 * @param  {Array}    [data.expand]
-	 * @return {Promise}
+	 * @return {Promise<Object>}  the user row
 	 */
 	get: async (access, data) => {
 		data.id ||= access.token.getUserId(0);
@@ -237,11 +328,11 @@ const internalUser = {
 	},
 
 	/**
-	 * Checks if an email address is available, but if a user_id is supplied, it will ignore checking
-	 * against that user.
+	 * Whether the email is free, ignoring user_id when given.
 	 *
-	 * @param email
-	 * @param user_id
+	 * @param   {string}   email
+	 * @param   {Integer}  [user_id]
+	 * @returns {Promise<boolean>}
 	 */
 	isEmailAvailable: async (email, user_id) => {
 		const query = userModel.query().where("email", "=", email).first();
@@ -257,15 +348,13 @@ const internalUser = {
 	 * @param {Access}  access
 	 * @param {Object}  data
 	 * @param {Integer} data.id
-	 * @param {String}  [data.reason]
-	 * @returns {Promise}
+	 * @returns {Promise<Object>}  the deleted user
 	 */
 	delete: async (access, data) => {
 		access.canAdmin();
 
 		const user = await internalUser.get(access, { id: data.id });
 
-		// Make sure user can't delete themselves
 		if (user.id === access.token.getUserId(0)) {
 			throw new errs.PermissionError("You cannot delete yourself.");
 		}
@@ -273,6 +362,8 @@ const internalUser = {
 		await userModel.transaction(async (trx) => {
 			await authModel.query(trx).where("user_id", user.id).delete();
 			await userPermissionModel.query(trx).where("user_id", user.id).delete();
+			await internalApiToken.deleteForUser(trx, user.id);
+			await internalPasswordToken.removeForUser(trx, user.id);
 			await userModel.query(trx).deleteById(user.id);
 		});
 		await internalUser.deleteAvatarFiles(user.id);
@@ -288,33 +379,56 @@ const internalUser = {
 	},
 
 	/**
-	 * All users
-	 *
 	 * @param   {Access}  access
 	 * @param   {String}  [search_query]
-	 * @returns {Promise}
+	 * @returns {Promise<Object[]>}  every user by name, with the password and invited flags
 	 */
-	getAll: (access, search_query) => {
+	getAll: async (access, search_query) => {
 		access.canAdmin();
 		const query = userModel.query().groupBy("id").orderBy("name", "ASC");
 
-		// Query is used for searching
 		if (typeof search_query === "string") {
 			query.where(function () {
 				this.whereILike("name", `%${search_query}%`).orWhereILike("email", `%${search_query}%`);
 			});
 		}
 
-		return query;
+		// one row per user and auth type: the password flag reads the password rows, invited any row (like isInvited)
+		const [users, auths] = await Promise.all([query, authModel.query().distinct("user_id", "type")]);
+		const linked = users.filter((user) => user.npmpro_oidc_subject).map((user) => user.id);
+		return withPasswordFlag(
+			users.map((user) => user.toJSON()),
+			auths.filter((row) => row.type === "password").map((row) => row.user_id),
+			linked,
+			auths.map((row) => row.user_id),
+		);
 	},
 
 	/**
+	 * The password write of a reset link: the same transaction body as setPassword, without the current-password check
+	 * (the link is the proof). Run it inside the transaction of the token's use, so a failed write leaves the link valid.
+	 *
+	 * @param  {Number}  userId
+	 * @param  {String}  secret
+	 * @param  {Object}  [trx]  the open transaction; without it the write has its own
+	 * @return {Promise<void>}
+	 */
+	setPasswordByReset: (userId, secret, trx) =>
+		trx
+			? writePassword(trx, userId, "password", secret)
+			: userModel.transaction((own) => writePassword(own, userId, "password", secret)),
+
+	/**
+	 * Sets the password of a user; every older session and open reset or invitation link ends. Setting one's own needs
+	 * the current password.
+	 *
 	 * @param  {Access}  access
 	 * @param  {Object}  data
 	 * @param  {Integer} data.id
 	 * @param  {String}  data.type
 	 * @param  {String}  data.secret
-	 * @return {Promise}
+	 * @param  {String}  [data.current]  the current password, for the user's own account
+	 * @return {Promise<boolean>}
 	 */
 	setPassword: async (access, data) => {
 		access.canUser(data.id);
@@ -331,32 +445,7 @@ const internalUser = {
 			});
 		}
 
-		await userModel.transaction(async (trx) => {
-			const existing_auth = await authModel
-				.query(trx)
-				.where("user_id", user.id)
-				.andWhere("type", data.type)
-				.first();
-
-			if (existing_auth) {
-				await authModel.query(trx).where("user_id", user.id).andWhere("type", data.type).patch({
-					type: data.type, // This is required for the model to encrypt on save
-					secret: data.secret,
-				});
-			} else {
-				await authModel.query(trx).insert({
-					user_id: user.id,
-					type: data.type,
-					secret: data.secret,
-					meta: {},
-				});
-			}
-
-			await userModel
-				.query(trx)
-				.where("id", user.id)
-				.patch({ npmplus_token_valid_after: Math.floor(Date.now() / 1000) });
-		});
+		await userModel.transaction((trx) => writePassword(trx, user.id, data.type, data.secret));
 
 		await internalAuditLog.add(access, {
 			action: "updated",
@@ -369,53 +458,60 @@ const internalUser = {
 			},
 		});
 
+		await internalAccountMail.noticePasswordChanged(user, user.id !== access.token.getUserId(0));
+
 		return true;
 	},
 
 	/**
+	 * Merges the sent permissions over the stored ones (new rows start hidden). data.meta.proxy_host_ids is the Allowed
+	 * Proxy Hosts list: kept when meta is absent, emptied for visibility "all" or hidden proxy hosts, unknown ids
+	 * dropped.
+	 *
 	 * @param  {Access}  access
-	 * @param  {Object}  data
-	 * @return {Promise}
+	 * @param  {Object}  data  { id, visibility?, <section>?, meta? }
+	 * @return {Promise<boolean>}
 	 */
 	setPermissions: async (access, data) => {
 		access.canAdmin();
 
 		const user = await internalUser.get(access, { id: data.id });
 
-		let permissions;
+		const { id, meta, ...permissionData } = data;
+		const { row, ids } = await userPermissionModel.transaction(async (trx) => {
+			const existing = await userPermissionModel.query(trx).where("user_id", user.id).forUpdate().first();
+			const merged = {
+				visibility: "user",
+				proxy_hosts: "hidden",
+				redirection_hosts: "hidden",
+				dead_hosts: "hidden",
+				streams: "hidden",
+				access_lists: "hidden",
+				certificates: "hidden",
+				...existing,
+				...permissionData,
+			};
+			const permissionError = validateDefaultPermissions(merged);
+			if (permissionError) {
+				throw new errs.ValidationError(permissionError);
+			}
 
-		const { id, ...permissionData } = data;
-		const existing_auth = await userPermissionModel.query().where("user_id", user.id).first();
-
-		const merged = {
-			visibility: "user",
-			proxy_hosts: "hidden",
-			redirection_hosts: "hidden",
-			dead_hosts: "hidden",
-			streams: "hidden",
-			access_lists: "hidden",
-			certificates: "hidden",
-			...existing_auth,
-			...permissionData,
-		};
-		if (merged.proxy_hosts !== "hidden" && merged.access_lists === "hidden") {
-			throw new errs.ValidationError("Access lists can not be hidden while proxy hosts are visible");
-		}
-		if (
-			merged.certificates === "hidden" &&
-			["proxy_hosts", "redirection_hosts", "dead_hosts", "streams"].some((type) => merged[type] !== "hidden")
-		) {
-			throw new errs.ValidationError("Certificates can not be hidden while hosts are visible");
-		}
-
-		if (existing_auth) {
-			permissions = await userPermissionModel
-				.query()
-				.where("user_id", user.id)
-				.patchAndFetchById(existing_auth.id, { user_id: user.id, ...permissionData });
-		} else {
-			permissions = await userPermissionModel.query().insertAndFetch({ user_id: user.id, ...merged });
-		}
+			// without meta the stored list stays; with nothing to apply to, it is emptied
+			let hostIds = meta === undefined ? proxyHostIdsOf(existing?.meta) : proxyHostIdsOf(meta);
+			if (merged.visibility === "all" || merged.proxy_hosts === "hidden") hostIds = [];
+			else if (meta !== undefined && hostIds.length > 0) {
+				const known = new Set(await trx("proxy_host").whereIn("id", hostIds).pluck("id"));
+				hostIds = hostIds.filter((hostId) => known.has(hostId));
+			}
+			const values = { user_id: user.id, meta: metaOfProxyHostIds(hostIds) };
+			const query = userPermissionModel.query(trx);
+			return {
+				ids: hostIds,
+				row: await (existing
+					? query.patchAndFetchById(existing.id, { ...permissionData, ...values })
+					: query.insertAndFetch({ ...merged, ...values })),
+			};
+		});
 
 		await internalAuditLog.add(access, {
 			action: "updated",
@@ -423,18 +519,19 @@ const internalUser = {
 			object_id: user.id,
 			meta: {
 				name: user.name,
-				permissions,
+				permissions: { ...row.toJSON(), meta: { proxy_host_ids: ids } },
 			},
 		});
 
 		return true;
 	},
 
+	/** Ends every session of the user issued up to this second (a fresh token for the caller needs afterRevoke) */
 	revokeSessions: async (access, userId) => {
 		access.canUser(userId);
 		const user = await userModel
 			.query()
-			.patchAndFetchById(userId, { npmplus_token_valid_after: Math.floor(Date.now() / 1000) });
+			.patchAndFetchById(userId, { npmpro_token_valid_after: Math.floor(Date.now() / 1000) });
 		if (!user) throw new errs.ItemNotFoundError(userId);
 
 		await internalAuditLog.add(access, {
@@ -447,6 +544,29 @@ const internalUser = {
 			},
 		});
 
+		return true;
+	},
+
+	/**
+	 * Removes the OIDC link: the next OIDC sign-in with this email links again. The DELETE request is a guarded write
+	 * (lib/database/maintenance.js guard), so it needs no claim of its own.
+	 *
+	 * @param   {Access}   access
+	 * @param   {Integer}  userId
+	 * @returns {Promise<boolean>}
+	 */
+	unlinkOidc: async (access, userId) => {
+		access.canAdmin();
+		const user = await userModel.query().findById(userId);
+		if (!user) throw new errs.ItemNotFoundError(userId);
+		if (await oidcIdentity.unlink(user.id)) {
+			await internalAuditLog.add(access, {
+				action: "oidc-unlinked",
+				object_type: "user",
+				object_id: user.id,
+				meta: { name: user.name, email: user.email },
+			});
+		}
 		return true;
 	},
 };

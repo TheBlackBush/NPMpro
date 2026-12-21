@@ -1,0 +1,397 @@
+@import "./fonts.css";
+@import "sonner/dist/styles.css";
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+	--font-heading: var(--font-sans);
+	--font-sans:
+		"Geist Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+	--font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+	--color-section-proxy: var(--accent-proxy);
+	--color-section-redirection: var(--accent-redirection);
+	--color-section-dead: var(--accent-dead);
+	--color-section-streams: var(--accent-streams);
+	--color-section-certificates: var(--accent-certificates);
+	--color-section-access: var(--accent-access);
+	--color-section-users: var(--accent-users);
+	--color-sidebar-ring: var(--sidebar-ring);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar: var(--sidebar);
+	--color-method-get: var(--method-get);
+	--color-method-get-bg: var(--method-get-bg);
+	--color-method-post: var(--method-post);
+	--color-method-post-bg: var(--method-post-bg);
+	--color-method-put: var(--method-put);
+	--color-method-put-bg: var(--method-put-bg);
+	--color-method-delete: var(--method-delete);
+	--color-method-delete-bg: var(--method-delete-bg);
+	--color-code-bg: var(--code-bg);
+	--color-code-fg: var(--code-fg);
+	--color-code-key: var(--code-key);
+	--color-code-string: var(--code-string);
+	--color-code-number: var(--code-number);
+	--color-code-comment: var(--code-comment);
+	--color-chart-5: var(--chart-5);
+	--color-chart-4: var(--chart-4);
+	--color-chart-3: var(--chart-3);
+	--color-chart-2: var(--chart-2);
+	--color-chart-1: var(--chart-1);
+	--color-ring: var(--ring);
+	--color-input: var(--input);
+	--color-border: var(--border);
+	--color-destructive: var(--destructive);
+	--color-warning-foreground: var(--warning-foreground);
+	--color-warning: var(--warning);
+	--color-success-foreground: var(--success-foreground);
+	--color-success: var(--success);
+	--color-info-foreground: var(--info-foreground);
+	--color-info: var(--info);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-accent: var(--accent);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-muted: var(--muted);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-secondary: var(--secondary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-primary: var(--primary);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-popover: var(--popover);
+	--color-card-foreground: var(--card-foreground);
+	--color-card: var(--card);
+	--color-foreground: var(--foreground);
+	--color-background: var(--background);
+	--color-canvas: var(--canvas);
+	--radius-sm: calc(var(--radius) * 0.6);
+	--radius-md: calc(var(--radius) * 0.8);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) * 1.4);
+	--radius-2xl: calc(var(--radius) * 1.8);
+	--radius-3xl: calc(var(--radius) * 2.2);
+	--radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+	--background: oklch(1 0 0);
+	/* NPMpro: the page behind the cards, tables and tiles; a light grey so white surfaces stand out (dark: the
+	   background, the cards are lighter there) */
+	--canvas: oklch(0.97 0.004 286);
+	--foreground: oklch(0.145 0 0);
+	--card: oklch(1 0 0);
+	--card-foreground: oklch(0.145 0 0);
+	--popover: oklch(1 0 0);
+	--popover-foreground: oklch(0.145 0 0);
+	--primary: oklch(0.54 0.25 293);
+	--primary-foreground: oklch(0.985 0 0);
+	--secondary: oklch(0.97 0 0);
+	--secondary-foreground: oklch(0.205 0 0);
+	--muted: oklch(0.97 0 0);
+	--muted-foreground: oklch(0.546 0 0);
+	--accent: oklch(0.97 0 0);
+	--accent-foreground: oklch(0.205 0 0);
+	--destructive: oklch(0.577 0.245 27.325);
+	--warning: oklch(0.5 0.13 65);
+	--warning-foreground: oklch(0.985 0 0);
+	--success: oklch(0.5 0.13 150);
+	--success-foreground: oklch(0.985 0 0);
+	--info: oklch(0.5 0.13 250);
+	--info-foreground: oklch(0.985 0 0);
+	--border: oklch(0.922 0 0);
+	--input: oklch(0.922 0 0);
+	--ring: oklch(0.54 0.25 293);
+	--brand-gradient: linear-gradient(90deg, #ff8a00, #ff2d55 30%, #d91aff 60%, #7a3bff 85%, #00d1ff);
+	--brand-gradient-y: linear-gradient(180deg, #ff8a00, #ff2d55 30%, #d91aff 60%, #7a3bff 85%, #00d1ff);
+	--chart-1: oklch(0.87 0 0);
+	--chart-2: oklch(0.556 0 0);
+	--chart-3: oklch(0.439 0 0);
+	--chart-4: oklch(0.371 0 0);
+	--chart-5: oklch(0.269 0 0);
+	/* section accents (brand gradient tones), each >= 3:1 against the page and the card */
+	--accent-proxy: #7a3bff;
+	--accent-redirection: #009fcb;
+	--accent-dead: #ff2d55;
+	--accent-streams: #e67400;
+	--accent-certificates: #d91aff;
+	--accent-access: #ff5c2b;
+	--accent-users: #3d86ff;
+	/* tag tones: the logo mark's yellow to blue and the cyan end of the brand gradient, picked from a tag's name */
+	--tag-0: #ffdb43;
+	--tag-1: #ffac1c;
+	--tag-2: #ff8520;
+	--tag-3: #e90023;
+	--tag-4: #ff087f;
+	--tag-5: #ed00cd;
+	--tag-6: #9610fa;
+	--tag-7: #5415ff;
+	--tag-8: #145bff;
+	--tag-9: #00b3db;
+	--radius: 0.625rem;
+	--sidebar: oklch(0.985 0 0);
+	--sidebar-foreground: oklch(0.145 0 0);
+	--sidebar-primary: oklch(0.54 0.25 293);
+	--sidebar-primary-foreground: oklch(0.985 0 0);
+	--sidebar-accent: oklch(0.97 0 0);
+	--sidebar-accent-foreground: oklch(0.205 0 0);
+	--sidebar-border: oklch(0.922 0 0);
+	--sidebar-ring: oklch(0.54 0.25 293);
+	--method-get: oklch(0.5 0.17 250);
+	--method-get-bg: oklch(0.96 0.03 250);
+	--method-post: oklch(0.5 0.14 155);
+	--method-post-bg: oklch(0.96 0.04 155);
+	--method-put: oklch(0.52 0.13 70);
+	--method-put-bg: oklch(0.96 0.05 80);
+	--method-delete: oklch(0.52 0.2 25);
+	--method-delete-bg: oklch(0.96 0.03 25);
+	--code-bg: oklch(0.18 0 0);
+	--code-fg: oklch(0.93 0 0);
+	--code-key: oklch(0.8 0.12 293);
+	--code-string: oklch(0.82 0.13 150);
+	--code-number: oklch(0.8 0.13 70);
+	--code-comment: oklch(0.62 0 0);
+}
+
+.dark {
+	--method-get: oklch(0.78 0.12 250);
+	--method-get-bg: oklch(0.3 0.06 250);
+	--method-post: oklch(0.8 0.14 155);
+	--method-post-bg: oklch(0.3 0.06 155);
+	--method-put: oklch(0.82 0.13 80);
+	--method-put-bg: oklch(0.32 0.06 80);
+	--method-delete: oklch(0.78 0.15 22);
+	--method-delete-bg: oklch(0.32 0.08 22);
+	--code-bg: oklch(0.11 0 0);
+	--background: oklch(0.145 0 0);
+	--canvas: var(--background);
+	--foreground: oklch(0.985 0 0);
+	--card: oklch(0.205 0 0);
+	--card-foreground: oklch(0.985 0 0);
+	--popover: oklch(0.205 0 0);
+	--popover-foreground: oklch(0.985 0 0);
+	--primary: oklch(0.7 0.18 293);
+	--primary-foreground: oklch(0.15 0.02 293);
+	--secondary: oklch(0.269 0 0);
+	--secondary-foreground: oklch(0.985 0 0);
+	--muted: oklch(0.269 0 0);
+	--muted-foreground: oklch(0.708 0 0);
+	--accent: oklch(0.269 0 0);
+	--accent-foreground: oklch(0.985 0 0);
+	--destructive: oklch(0.704 0.191 22.216);
+	--warning: oklch(0.8 0.16 80);
+	--warning-foreground: oklch(0.15 0.02 80);
+	--success: oklch(0.78 0.17 150);
+	--success-foreground: oklch(0.15 0.02 150);
+	--info: oklch(0.75 0.13 250);
+	--info-foreground: oklch(0.15 0.02 250);
+	--border: oklch(1 0 0 / 10%);
+	--input: oklch(1 0 0 / 15%);
+	--ring: oklch(0.7 0.18 293);
+	--chart-1: oklch(0.87 0 0);
+	--chart-2: oklch(0.556 0 0);
+	--chart-3: oklch(0.439 0 0);
+	--chart-4: oklch(0.371 0 0);
+	--chart-5: oklch(0.269 0 0);
+	/* section accents, dark theme */
+	--accent-proxy: #7a3bff;
+	--accent-redirection: #00d1ff;
+	--accent-dead: #ff2d55;
+	--accent-streams: #ff8a00;
+	--accent-certificates: #d91aff;
+	--accent-access: #ff5c2b;
+	--accent-users: #3d86ff;
+	/* tag tones that need a lighter shade on the dark card */
+	--tag-7: #7a4dff;
+	--tag-8: #3d7bff;
+	--tag-9: #00d1ff;
+	--sidebar: oklch(0.205 0 0);
+	--sidebar-foreground: oklch(0.985 0 0);
+	--sidebar-primary: oklch(0.7 0.18 293);
+	--sidebar-primary-foreground: oklch(0.15 0.02 293);
+	--sidebar-accent: oklch(0.269 0 0);
+	--sidebar-accent-foreground: oklch(0.985 0 0);
+	--sidebar-border: oklch(1 0 0 / 10%);
+	--sidebar-ring: oklch(0.7 0.18 293);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+	body {
+		@apply bg-canvas text-foreground;
+	}
+	html {
+		@apply font-sans;
+		/* NPMpro: native controls (the option list of a select, scrollbars) follow the theme; without it a dark page
+		   gets a light option list with the page's light text */
+		color-scheme: light;
+		/* NPMpro: a page that grows past the viewport (or shrinks below it) does not shift sideways by a classic scrollbar */
+		scrollbar-gutter: stable;
+	}
+	html.dark {
+		color-scheme: dark;
+	}
+	/* NPMpro: Tailwind v4 gives buttons the default cursor; every enabled button shows the pointer, as links do */
+	button:not(:disabled),
+	[role="button"]:not([aria-disabled="true"]) {
+		cursor: pointer;
+	}
+	/* NPMpro: a tooltip that is not hoverable (TapTooltip hoverable={false}) lets the pointer through, also its
+	   positioning wrapper, so the entry under it gets the hover while it fades out */
+	[data-radix-popper-content-wrapper]:has(> [data-tooltip-passthrough]) {
+		pointer-events: none;
+	}
+	/* NPMpro: the option list in the popover colours, for browsers that draw it from the option styles */
+	option {
+		@apply bg-popover text-popover-foreground;
+	}
+	/* NPMpro: the rules Radix Select injects as a <style> element at runtime (CSP forbids it;
+	   patches/@radix-ui__react-select@2.4.4.patch turns the injection off): its list scrolls without a scrollbar */
+	[data-radix-select-viewport] {
+		scrollbar-width: none;
+		-ms-overflow-style: none;
+		-webkit-overflow-scrolling: touch;
+	}
+	[data-radix-select-viewport]::-webkit-scrollbar {
+		display: none;
+	}
+	/* NPMpro: the rules input-otp injects as a <style> element at runtime (CSP forbids it; patches/input-otp@1.5.0.patch
+	   turns the injection off): the real input stays invisible while the slots draw the characters */
+	[data-input-otp]::selection {
+		background: transparent !important;
+		color: transparent !important;
+	}
+	[data-input-otp]:autofill,
+	[data-input-otp]:-webkit-autofill {
+		background: transparent !important;
+		color: transparent !important;
+		border-color: transparent !important;
+		opacity: 0 !important;
+		box-shadow: none !important;
+		-webkit-box-shadow: none !important;
+		-webkit-text-fill-color: transparent !important;
+	}
+	@supports (-webkit-touch-callout: none) {
+		[data-input-otp] {
+			letter-spacing: -0.6em !important;
+			font-weight: 100 !important;
+			font-stretch: ultra-condensed;
+			font-optical-sizing: none !important;
+			left: -1px !important;
+			right: 1px !important;
+		}
+	}
+	[data-input-otp] + * {
+		pointer-events: all !important;
+	}
+}
+
+/* NPMpro: a tag badge in the tone picked from its name (modules/TagTone.js): a tint of the tone over the card, a border
+   of it and text mixed dark (light theme) or light (dark theme) enough to read. Outside any layer so it wins over the
+   Badge utilities. The dark hover rules come after the dark base rule and are as specific as it. */
+.tag-tone-0 {
+	--tag-h: var(--tag-0);
+}
+.tag-tone-1 {
+	--tag-h: var(--tag-1);
+}
+.tag-tone-2 {
+	--tag-h: var(--tag-2);
+}
+.tag-tone-3 {
+	--tag-h: var(--tag-3);
+}
+.tag-tone-4 {
+	--tag-h: var(--tag-4);
+}
+.tag-tone-5 {
+	--tag-h: var(--tag-5);
+}
+.tag-tone-6 {
+	--tag-h: var(--tag-6);
+}
+.tag-tone-7 {
+	--tag-h: var(--tag-7);
+}
+.tag-tone-8 {
+	--tag-h: var(--tag-8);
+}
+.tag-tone-9 {
+	--tag-h: var(--tag-9);
+}
+.tag-tone {
+	background-color: color-mix(in oklab, var(--tag-h) 12%, var(--card));
+	border-color: color-mix(in oklab, var(--tag-h) 40%, var(--card));
+	color: color-mix(in oklab, var(--tag-h) 62%, black);
+}
+.tag-tone:hover,
+.tag-tone:focus-visible {
+	background-color: color-mix(in oklab, var(--tag-h) 24%, var(--card));
+	border-color: color-mix(in oklab, var(--tag-h) 65%, var(--card));
+}
+/* yellow is the one tone whose light hover text needs a darker mix (4.41:1 otherwise) */
+.tag-tone-0:hover,
+.tag-tone-0:focus-visible {
+	color: color-mix(in oklab, var(--tag-h) 55%, black);
+}
+.dark .tag-tone {
+	background-color: color-mix(in oklab, var(--tag-h) 20%, var(--card));
+	border-color: color-mix(in oklab, var(--tag-h) 45%, var(--card));
+	color: color-mix(in oklab, var(--tag-h) 55%, white);
+}
+.dark .tag-tone:hover,
+.dark .tag-tone:focus-visible {
+	background-color: color-mix(in oklab, var(--tag-h) 36%, var(--card));
+	border-color: color-mix(in oklab, var(--tag-h) 75%, var(--card));
+	color: color-mix(in oklab, var(--tag-h) 35%, white);
+}
+
+@keyframes npmpro-loader {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(250%);
+	}
+}
+
+/* the starting page: three dots that rise one after another */
+@keyframes npmpro-dot {
+	0%,
+	80%,
+	100% {
+		transform: translateY(0);
+		opacity: 0.35;
+	}
+	40% {
+		transform: translateY(-0.5rem);
+		opacity: 1;
+	}
+}
+/* the delays sit with the animation: a delay utility would be reset by the later motion-safe animation shorthand */
+@media (prefers-reduced-motion: no-preference) {
+	.npmpro-dots > * {
+		animation: npmpro-dot 1.2s ease-in-out infinite;
+	}
+	.npmpro-dots > :nth-child(2) {
+		animation-delay: 150ms;
+	}
+	.npmpro-dots > :nth-child(3) {
+		animation-delay: 300ms;
+	}
+}
+
+/* a control that got the focus back after a window closed by the pointer (modules/InputModality.js focusBack): no focus
+   ring until a key is pressed. Outside the layers, so it wins over the focus-visible ring utilities */
+[data-focus-quiet]:focus-visible {
+	--tw-ring-color: transparent;
+	outline: none;
+}

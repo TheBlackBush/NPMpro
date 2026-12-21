@@ -1,0 +1,55 @@
+{
+	"operationId": "previewLandingPageProxyHost",
+	"summary": "Preview a proxy host page",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "id",
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"required": true,
+			"description": "Identifier of the proxy host",
+			"example": 1
+		},
+		{
+			"in": "path",
+			"name": "type",
+			"schema": {
+				"type": "string",
+				"enum": [
+					"not_found",
+					"upstream_error",
+					"maintenance"
+				]
+			},
+			"required": true,
+			"description": "Which page: not_found, upstream_error or maintenance",
+			"example": "maintenance"
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The page as HTML (text/html), with sample values filled in",
+			"content": {
+				"text/html": {}
+			}
+		},
+		"404": {
+			"description": "The place shows no page of its own, or the id does not exist"
+		}
+	},
+	"description": "Returns the page a proxy host shows for that kind, as HTML with sample values: its own, the global one or the built-in one, as the host is set. The answer is 404 when the host shows no page of its own (the upstream's answer or nginx's plain page) or does not exist.\n\nNeeds: an administrator (a token needs its Administrator switch)"
+}

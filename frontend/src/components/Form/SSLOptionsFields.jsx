@@ -1,234 +1,154 @@
-import cn from "clsx";
-import { Field, useFormikContext } from "formik";
-import { useEffect } from "react";
-import { DNSProviderFields, DomainNamesField } from "src/components";
+import { useController, useWatch } from "react-hook-form";
+import { DNSProviderFields, DomainNamesField, SwitchField } from "src/components";
+import { useRedirectsAllHttp } from "src/hooks";
 import { T } from "src/locale";
+import { domainNamesOptions } from "src/modules/HostForms";
+import { forceHttpsNote, tlsDisabledReasons } from "src/modules/TlsOptions";
+import { CaaNote } from "./CaaNote";
+import { FormSection } from "./FormSection";
+import { MtlsCertificateField } from "./SSLCertificateField";
+import { SwitchList } from "./SwitchList";
+import { useTlsChange } from "./useTlsChange";
 
-export function SSLOptionsFields({ forHttp = true, forProxyHost, color }) {
-	const { values: v, setFieldValue } = useFormikContext();
+// the values the TLS rules read (TlsOptions.js tlsDisabledReasons), and the DNS challenge
+const TLS_FIELDS = [
+	"certificateId",
+	"sslForced",
+	"hstsEnabled",
+	"npmproDnsChallenge",
+	"npmproMtlsCertificateId",
+	"npmproMtlsVerifyClientOptional",
+	"npmproAuthRequest",
+	"locations",
+];
 
-	const newCertificate = v?.certificateId === "new";
-	const hasCertificate = newCertificate || v?.certificateId > 0;
-	const {
-		sslForced,
-		npmplusHttp3Support,
-		hstsEnabled,
-		hstsSubdomains,
-		npmplusDnsChallenge: dnsChallenge,
-		npmplusReuseKey: reuseKey,
-		npmplusMtlsCertificateId,
-		npmplusMtlsVerifyClientOptional,
-		npmplusMtlsBypassAuthRequest,
-	} = v;
+// a message of TlsOptions.js (why a control is off, or the note of an enabled one) as the control's hint
+const hintOf = (message) => (message ? <T id={message.id} tData={message.tData} /> : null);
 
-	const mtlsBypassAuthRequestPossible =
-		npmplusMtlsVerifyClientOptional &&
-		[v, ...(v.locations ?? [])].some(({ npmplusAuthRequest = "none" }) => npmplusAuthRequest !== "none");
-	const mtlsRequired = npmplusMtlsCertificateId > 0 && !npmplusMtlsVerifyClientOptional;
-
-	useEffect(() => {
-		if (!forHttp && newCertificate && !dnsChallenge) void setFieldValue("npmplusDnsChallenge", true);
-		if (forHttp && mtlsRequired && !sslForced) void setFieldValue("sslForced", true);
-	});
-
-	const handleToggleChange = (e, fieldName) => {
-		void setFieldValue(fieldName, e.target.checked);
-		if (fieldName === "npmplusDnsChallenge" && !e.target.checked) {
-			void setFieldValue("npmplusDnsProvider", undefined);
-			void setFieldValue("npmplusDnsProviderCredentials", undefined);
-			void setFieldValue("npmplusPropagationSeconds", undefined);
-		}
-		if (fieldName === "sslForced" && !e.target.checked) {
-			void setFieldValue("hstsEnabled", false);
-			void setFieldValue("hstsSubdomains", false);
-		}
-		if (fieldName === "hstsEnabled" && !e.target.checked) {
-			void setFieldValue("hstsSubdomains", false);
-		}
-	};
-
-	const toggleClasses = "form-check-input";
-	const toggleEnabled = cn(toggleClasses, color);
-
-	const getHttpOptions = () => (
-		<div>
-			<div className="row">
-				<div className="col-6">
-					<Field name="sslForced">
-						{({ field }) => (
-							<label className="form-check form-switch mt-1">
-								<input
-									className={sslForced ? toggleEnabled : toggleClasses}
-									type="checkbox"
-									checked={sslForced}
-									onChange={(e) => handleToggleChange(e, field.name)}
-									disabled={!hasCertificate || mtlsRequired}
-								/>
-
-								<span className="form-check-label">
-									<T id="domains.force-ssl" />
-								</span>
-							</label>
-						)}
-					</Field>
-				</div>
-				<div className="col-6">
-					<Field name="npmplusHttp3Support">
-						{({ field }) => (
-							<label className="form-check form-switch mt-1">
-								<input
-									className={npmplusHttp3Support ? toggleEnabled : toggleClasses}
-									type="checkbox"
-									checked={npmplusHttp3Support}
-									onChange={(e) => handleToggleChange(e, field.name)}
-									disabled={!hasCertificate}
-								/>
-
-								<span className="form-check-label">
-									<T id="domains.http3-support" />
-								</span>
-							</label>
-						)}
-					</Field>
-				</div>
-			</div>
-			<div className="row">
-				<div className="col-6">
-					<Field name="hstsEnabled">
-						{({ field }) => (
-							<label className="form-check form-switch mt-1">
-								<input
-									className={hstsEnabled ? toggleEnabled : toggleClasses}
-									type="checkbox"
-									checked={hstsEnabled}
-									onChange={(e) => handleToggleChange(e, field.name)}
-									disabled={!hasCertificate || !sslForced}
-								/>
-
-								<span className="form-check-label">
-									<T id="host.flags.hsts-enabled" />
-								</span>
-							</label>
-						)}
-					</Field>
-				</div>
-				<div className="col-6">
-					<Field name="hstsSubdomains">
-						{({ field }) => (
-							<label className="form-check form-switch mt-1">
-								<input
-									className={hstsSubdomains ? toggleEnabled : toggleClasses}
-									type="checkbox"
-									checked={hstsSubdomains}
-									onChange={(e) => handleToggleChange(e, field.name)}
-									disabled={!hasCertificate || !hstsEnabled}
-								/>
-
-								<span className="form-check-label">
-									<T id="host.flags.hsts-subdomains" />
-								</span>
-							</label>
-						)}
-					</Field>
-				</div>
-			</div>
-		</div>
+// a switch of the TLS tab: its controller sets the value, then onTlsChange sets what it turns off or on; shown is
+// what the switch displays when that differs from the value. With a reason it is off and its hint says why;
+// without one the hint is its note, if it has any.
+function TlsSwitch({ name, onTlsChange, shown, reason, note, ...props }) {
+	const { field } = useController({ name });
+	return (
+		<SwitchField
+			{...props}
+			id={name}
+			name={field.name}
+			ref={field.ref}
+			checked={shown === undefined ? Boolean(field.value) : shown(field.value)}
+			disabled={Boolean(reason)}
+			hint={hintOf(reason ?? note)}
+			onChange={(e) => {
+				field.onChange(e.target.checked);
+				onTlsChange(name, e.target.checked);
+			}}
+			onBlur={field.onBlur}
+		/>
 	);
+}
+
+/**
+ * The TLS options of a host window, under its certificate (SSLCertificateField): the mTLS CA certificate select, the
+ * client certificate switches, the HTTPS options (HTTP hosts) and, while a new certificate is requested, its request
+ * (key reuse, DNS challenge and its box, for a stream the domain names). Each switch is a controller whose change runs
+ * useTlsChange; a switch the TLS rules turn off says why in its hint.
+ */
+export function SSLOptionsFields({ forHttp = true, forProxyHost = false }) {
+	const watched = useWatch({ name: TLS_FIELDS });
+	const domainNames = useWatch({ name: "domainNames" });
+	const values = Object.fromEntries(TLS_FIELDS.map((name, index) => [name, watched[index]]));
+	const reasons = tlsDisabledReasons(values, { forHttp, forProxyHost });
+	const redirectsAll = useRedirectsAllHttp();
+	const onTlsChange = useTlsChange({ forHttp });
+	const newCertificate = values.certificateId === "new";
+	// the last section ends the tab, without the gap under it
+	const lastSection = newCertificate ? "request" : forHttp ? "https" : "mtls";
 
 	return (
-		<div>
-			<div className="row">
-				<div className="col-6">
-					<Field name="npmplusMtlsVerifyClientOptional">
-						{({ field }) => (
-							<label className="form-check form-switch mt-1">
-								<input
-									className={npmplusMtlsVerifyClientOptional ? toggleEnabled : toggleClasses}
-									type="checkbox"
-									checked={npmplusMtlsVerifyClientOptional}
-									onChange={(e) => handleToggleChange(e, field.name)}
-									disabled={!(v?.certificateId > 0 && npmplusMtlsCertificateId > 0)}
-								/>
-
-								<span className="form-check-label">
-									<T id="domains.mtls-verify-client-optional" />
-								</span>
-							</label>
-						)}
-					</Field>
-				</div>
-				{forProxyHost ? (
-					<div className="col-6">
-						<Field name="npmplusMtlsBypassAuthRequest">
-							{({ field }) => (
-								<label className="form-check form-switch mt-1">
-									<input
-										className={
-											npmplusMtlsBypassAuthRequest === true && mtlsBypassAuthRequestPossible
-												? toggleEnabled
-												: toggleClasses
-										}
-										type="checkbox"
-										checked={npmplusMtlsBypassAuthRequest === true && mtlsBypassAuthRequestPossible}
-										onChange={(e) => handleToggleChange(e, field.name)}
-										disabled={!mtlsBypassAuthRequestPossible}
-									/>
-
-									<span className="form-check-label">
-										<T id="domains.mtls-bypass-auth-request" />
-									</span>
-								</label>
-							)}
-						</Field>
-					</div>
-				) : null}
-			</div>
-			{forHttp ? getHttpOptions() : null}
-			{newCertificate ? (
-				<div className="row">
-					<div className="col-6">
-						<Field name="npmplusReuseKey">
-							{({ field }) => (
-								<label className="form-check form-switch mt-1">
-									<input
-										className={reuseKey ? toggleEnabled : toggleClasses}
-										type="checkbox"
-										checked={Boolean(reuseKey)}
-										onChange={(e) => handleToggleChange(e, field.name)}
-									/>
-
-									<span className="form-check-label">
-										<T id="domains.reuse-key" />
-									</span>
-								</label>
-							)}
-						</Field>
-					</div>
-					<div className="col-6">
-						<Field name="npmplusDnsChallenge">
-							{({ field }) => (
-								<label className="form-check form-switch mt-1">
-									<input
-										className={dnsChallenge ? toggleEnabled : toggleClasses}
-										type="checkbox"
-										checked={!forHttp || Boolean(dnsChallenge)}
-										onChange={(e) => handleToggleChange(e, field.name)}
-										disabled={!forHttp}
-									/>
-
-									<span className="form-check-label">
-										<T id="domains.use-dns" />
-									</span>
-								</label>
-							)}
-						</Field>
-					</div>
-					{forHttp ? null : (
-						<DomainNamesField isWildcardPermitted dnsProviderWildcardSupported forCertificate />
-					)}
-					{dnsChallenge ? <DNSProviderFields showBoundaryBox /> : null}
-				</div>
+		<>
+			<MtlsCertificateField forHttp={forHttp} reason={reasons.npmproMtlsCertificateId} />
+			<FormSection
+				heading
+				legend={<T id="tls.section.mtls" />}
+				className={lastSection === "mtls" ? "mb-0" : undefined}
+			>
+				<SwitchList>
+					<TlsSwitch
+						name="npmproMtlsVerifyClientOptional"
+						label={<T id="domains.mtls-verify-client-optional" />}
+						onTlsChange={onTlsChange}
+						reason={reasons.npmproMtlsVerifyClientOptional}
+					/>
+					{forProxyHost ? (
+						<TlsSwitch
+							name="npmproMtlsBypassAuthRequest"
+							label={<T id="domains.mtls-bypass-auth-request" />}
+							onTlsChange={onTlsChange}
+							shown={(value) => value === true && !reasons.npmproMtlsBypassAuthRequest}
+							reason={reasons.npmproMtlsBypassAuthRequest}
+						/>
+					) : null}
+				</SwitchList>
+			</FormSection>
+			{forHttp ? (
+				<FormSection
+					heading
+					legend={<T id="tls.section.https" />}
+					className={lastSection === "https" ? "mb-0" : undefined}
+				>
+					<SwitchList>
+						<TlsSwitch
+							name="sslForced"
+							label={<T id="domains.force-ssl" />}
+							onTlsChange={onTlsChange}
+							reason={reasons.sslForced}
+							note={forceHttpsNote(values, redirectsAll)}
+						/>
+						<TlsSwitch
+							name="npmproHttp3Support"
+							label={<T id="domains.http3-support" />}
+							onTlsChange={onTlsChange}
+							reason={reasons.npmproHttp3Support}
+						/>
+						<TlsSwitch
+							name="hstsEnabled"
+							label={<T id="host.flags.hsts-enabled" />}
+							onTlsChange={onTlsChange}
+							reason={reasons.hstsEnabled}
+						/>
+						<TlsSwitch
+							name="hstsSubdomains"
+							label={<T id="host.flags.hsts-subdomains" />}
+							onTlsChange={onTlsChange}
+							reason={reasons.hstsSubdomains}
+						/>
+					</SwitchList>
+				</FormSection>
 			) : null}
-		</div>
+			{newCertificate ? (
+				<FormSection heading legend={<T id="certificates.request.title" />} className="mb-0">
+					{/* a gap before the domain names (streams) or the DNS challenge box under the switches */}
+					<SwitchList className={!forHttp || values.npmproDnsChallenge ? "mb-3" : undefined}>
+						<TlsSwitch
+							name="npmproReuseKey"
+							label={<T id="domains.reuse-key" />}
+							onTlsChange={onTlsChange}
+						/>
+						<TlsSwitch
+							name="npmproDnsChallenge"
+							label={<T id="domains.use-dns" />}
+							onTlsChange={onTlsChange}
+							shown={(value) => !forHttp || Boolean(value)}
+							reason={reasons.npmproDnsChallenge}
+						/>
+					</SwitchList>
+					{forHttp ? null : <DomainNamesField {...domainNamesOptions({}, { forHttp })} />}
+					{values.npmproDnsChallenge ? <DNSProviderFields className="mb-0" /> : null}
+					{/* the request uses the instance CA (the host windows have no CA select) */}
+					<CaaNote names={domainNames} dnsChallenge={Boolean(values.npmproDnsChallenge)} className="mt-3" />
+				</FormSection>
+			) : null}
+		</>
 	);
 }

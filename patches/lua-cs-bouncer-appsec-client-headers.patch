@@ -1,0 +1,36 @@
+diff --git a/lib/crowdsec.lua b/lib/crowdsec.lua
+index 9dd5b06..9779c83 100644
+--- a/lib/crowdsec.lua
++++ b/lib/crowdsec.lua
+@@ -663,6 +663,18 @@ function csmod.allowIp(ip)
+   return true, nil, nil
+ end
+ 
++-- NPMpro: the request headers as the client sent them, for the AppSec. nginx rewrites the forwarding headers and
++-- removes the client's identity headers at the end of the location rewrite phase (nginx.conf, client-headers.conf);
++-- this runs before that, from server_rewrite_by_lua_block (crowdsec-bouncer.conf). Only with AppSec on, never in a
++-- subrequest (it gets no AppSec check) or after an internal redirect (a new ngx.ctx, the headers are already NPMpro's:
++-- the AppSec then reads the request's headers as before)
++function csmod.KeepClientHeaders()
++  if not runtime.conf["APPSEC_ENABLED"] or ngx.is_subrequest or ngx.req.is_internal() then
++    return
++  end
++  ngx.ctx.npmpro_client_headers = ngx.req.get_headers(0)
++end
++
+ --- @return boolean: true if the IP did not trigger any WAF rule, false otherwise
+ --- @return string: remediation returned by the WAF
+ --- @return number: HTTP status code to return to the client
+@@ -673,7 +685,11 @@ function csmod.AppSecCheck(ip)
+   httpc:set_timeouts(runtime.conf["APPSEC_CONNECT_TIMEOUT"], runtime.conf["APPSEC_SEND_TIMEOUT"], runtime.conf["APPSEC_PROCESS_TIMEOUT"])
+ 
+   local uri = ngx.var.request_uri
+-  local headers = ngx.req.get_headers(0)
++  -- NPMpro: the client's own headers when KeepClientHeaders kept them, copied so the kept table stays as it was
++  local headers = {}
++  for name, value in pairs(ngx.ctx.npmpro_client_headers or ngx.req.get_headers(0)) do
++    headers[name] = value
++  end
+ 
+   -- overwrite headers with crowdsec appsec require headers
+   headers[APPSEC_IP_HEADER] = ip

@@ -11,14 +11,27 @@
 		"ssl_forced",
 		"hsts_enabled",
 		"hsts_subdomains",
-		"npmplus_http3_support",
+		"npmpro_http3_support",
 		"advanced_config",
 		"enabled",
-		"npmplus_nginx_online",
-		"npmplus_nginx_err",
-		"npmplus_directory",
-		"npmplus_mtls_certificate_id",
-		"npmplus_mtls_verify_client_optional"
+		"npmpro_nginx_online",
+		"npmpro_nginx_err",
+		"npmpro_directory",
+		"npmpro_description",
+		"npmpro_tags",
+		"npmpro_rate_limit_enabled",
+		"npmpro_rate_limit_rate",
+		"npmpro_rate_limit_unit",
+		"npmpro_rate_limit_burst",
+		"npmpro_rate_limit_excess",
+		"npmpro_rate_limit_delay",
+		"npmpro_rate_limit_status",
+		"npmpro_rate_limit_dry_run",
+		"npmpro_rate_limit_exclude",
+		"npmpro_rate_limit_private",
+		"npmpro_mtls_certificate_id",
+		"npmpro_mtls_verify_client_optional",
+		"npmpro_page"
 	],
 	"additionalProperties": false,
 	"properties": {
@@ -49,10 +62,11 @@
 		"hsts_subdomains": {
 			"$ref": "../common.json#/properties/hsts_subdomains"
 		},
-		"npmplus_http3_support": {
-			"$ref": "../common.json#/properties/npmplus_http3_support"
+		"npmpro_http3_support": {
+			"$ref": "../common.json#/properties/npmpro_http3_support"
 		},
 		"advanced_config": {
+			"description": "Raw nginx config. Only administrators can set or change it; other users can only keep the stored value.",
 			"type": "string",
 			"default": "",
 			"example": ""
@@ -60,20 +74,56 @@
 		"enabled": {
 			"$ref": "../common.json#/properties/enabled"
 		},
-		"npmplus_nginx_online": {
-			"$ref": "../common.json#/properties/npmplus_nginx_online"
+		"npmpro_nginx_online": {
+			"$ref": "../common.json#/properties/npmpro_nginx_online"
 		},
-		"npmplus_nginx_err": {
-			"$ref": "../common.json#/properties/npmplus_nginx_err"
+		"npmpro_nginx_err": {
+			"$ref": "../common.json#/properties/npmpro_nginx_err"
 		},
-		"npmplus_directory": {
-			"$ref": "../common.json#/properties/npmplus_directory"
+		"npmpro_directory": {
+			"$ref": "../common.json#/properties/npmpro_directory"
 		},
-		"npmplus_mtls_certificate_id": {
-			"$ref": "../common.json#/properties/npmplus_mtls_certificate_id"
+		"npmpro_description": {
+			"$ref": "../common.json#/properties/npmpro_description"
 		},
-		"npmplus_mtls_verify_client_optional": {
-			"$ref": "../common.json#/properties/npmplus_mtls_verify_client_optional"
+		"npmpro_tags": {
+			"$ref": "../common.json#/properties/npmpro_tags"
+		},
+		"npmpro_rate_limit_enabled": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_enabled"
+		},
+		"npmpro_rate_limit_rate": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_rate"
+		},
+		"npmpro_rate_limit_unit": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_unit"
+		},
+		"npmpro_rate_limit_burst": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_burst"
+		},
+		"npmpro_rate_limit_excess": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_excess"
+		},
+		"npmpro_rate_limit_delay": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_delay"
+		},
+		"npmpro_rate_limit_status": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_status"
+		},
+		"npmpro_rate_limit_dry_run": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_dry_run"
+		},
+		"npmpro_rate_limit_exclude": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_exclude"
+		},
+		"npmpro_rate_limit_private": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_private"
+		},
+		"npmpro_mtls_certificate_id": {
+			"$ref": "../common.json#/properties/npmpro_mtls_certificate_id"
+		},
+		"npmpro_mtls_verify_client_optional": {
+			"$ref": "../common.json#/properties/npmpro_mtls_verify_client_optional"
 		},
 		"certificate": {
 			"oneOf": [
@@ -85,10 +135,26 @@
 					"$ref": "./certificate-object.json"
 				}
 			],
-			"example": null
+			"example": null,
+			"description": "The host's certificate, null when it has none. Only the list answer carries it, and only with `expand=certificate`."
 		},
 		"owner": {
-			"$ref": "./user-object.json"
+			"$ref": "./user-object.json",
+			"description": "The user who created the host. Only the list answer carries it, and only with `expand=owner`."
+		},
+		"npmpro_page": {
+			"$ref": "../common.json#/properties/npmpro_page"
+		},
+		"npmpro_page_html": {
+			"$ref": "../common.json#/properties/npmpro_page_html"
+		},
+		"npmpro_dns_records": {
+			"type": "array",
+			"readOnly": true,
+			"description": "The states of the host's DNS records (the host record option), one per name, then any record row of a name the host no longer has. Present only for a host with the option (and with `expand=dns_records` in lists); a request sets the option with the field of the same name, see the request schemas.",
+			"items": {
+				"$ref": "./host-dns-record-state.json"
+			}
 		}
 	}
 }

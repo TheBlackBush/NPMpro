@@ -1,0 +1,52 @@
+{
+	"operationId": "getGeoipSettings",
+	"summary": "Get the GeoIP settings",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The GeoIP settings as they are now",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"account_id": "123456",
+								"editions": [
+									"GeoLite2-Country",
+									"GeoLite2-ASN"
+								],
+								"provider": "dbip",
+								"dbip_editions": [
+									"Country",
+									"ASN"
+								],
+								"license_key_set": true,
+								"locked": [],
+								"locked_by": {},
+								"shadowed": [],
+								"secret_error": false,
+								"last_update": "2026-11-17T09:30:00.000Z",
+								"last_check": "2026-11-17T09:30:00.000Z",
+								"last_error": null
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../components/geoip-setting-object.json"
+					}
+				}
+			}
+		}
+	},
+	"description": "Returns the GeoIP settings (the active provider, DB-IP Lite or MaxMind GeoLite2, and the databases of each) and the outcome of the last update. The license key is never returned; license_key_set says whether one exists.\n\nNeeds: an administrator (a token needs its Administrator switch)"
+}

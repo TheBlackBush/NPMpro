@@ -1,264 +1,254 @@
-import { IconEye, IconEyeOff } from "@tabler/icons-react";
-import { ErrorMessage, Field, Form, Formik } from "formik";
 import { useEffect, useRef, useState } from "react";
-import Alert from "react-bootstrap/Alert";
-import { Button, LocalePicker, Page, ThemeSwitcher } from "src/components";
+import { useWatch } from "react-hook-form";
+import { Button, ErrorAlert, HookForm, OidcButton, useAppForm } from "src/components";
+import { CodeEntry, PasswordInput, useRefusedCodeReset } from "src/components/Form";
+import { FieldMessage } from "src/components/Form/FieldMessage";
+import { Alert } from "src/components/ui/alert";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "src/components/ui/card";
+import { Field, FieldLabel, FieldSeparator } from "src/components/ui/field";
+import { Input } from "src/components/ui/input";
 import { useAuthState } from "src/context";
 import { useHealth } from "src/hooks";
 import { intl, T } from "src/locale";
-import { getCookie } from "src/modules/Cookies";
-import { validateEmail, validateString } from "src/modules/Validations";
+import { CODE_VALUES, codeComplete, codeOf } from "src/modules/AccountForms";
+import { deleteCookie, getCookie } from "src/modules/Cookies";
+import { oidcErrorKey, takeOidcError } from "src/modules/Oidc";
+import { takeSessionEnded } from "src/modules/SessionEnded";
+import { validateEmail } from "src/modules/Validations";
+import { AuthLayout } from "src/shell/AuthLayout";
 
-function TotpForm() {
-	const codeRef = useRef(null);
-	const [showCode, setShowCode] = useState(false);
-	const [formErr, setFormErr] = useState("");
-	const { submitTotp, cancelTotp } = useAuthState();
+// Sign in is enabled only for a valid email address and a password
+const checkEmail = validateEmail();
 
-	const onSubmit = async (values, { setSubmitting, resetForm }) => {
-		setFormErr("");
-		try {
-			await submitTotp(values);
-		} catch (err) {
-			setFormErr(err.message);
-			resetForm();
-		}
-		setSubmitting(false);
-	};
+// the invalid-address hint once the field was left with something typed in it (an empty field shows nothing)
+const emailHint = (value, touched) => (touched && value.trim() !== "" ? (checkEmail(value.trim()) ?? null) : null);
 
+const CODE_FIELDS = ["code", "backupCode", "useBackup"];
+
+/**
+ * The title, the line that says which code to enter (the app's, or one of the backup codes), the refusal, the code
+ * (the six boxes, or a backup code) and the buttons; Verify waits for a complete code. A refused code
+ * empties its field and puts the focus back in it.
+ */
+function TotpCodeForm({ onSubmit, error }) {
+	const { cancelTotp } = useAuthState();
+	const methods = useAppForm({ defaultValues: CODE_VALUES, keepEdits: false });
+	const { isSubmitting } = methods.formState;
+	const { setFocus } = methods;
+	const refuse = useRefusedCodeReset(methods);
+	const [code, backupCode, useBackup] = useWatch({ control: methods.control, name: CODE_FIELDS });
 	useEffect(() => {
-		codeRef.current?.focus();
-	});
-
+		setFocus("code");
+	}, [setFocus]);
+	const submit = async (values) => {
+		if (await onSubmit({ code: codeOf(values) })) return;
+		refuse(values.useBackup);
+	};
 	return (
-		<>
-			<h2 className="h2 text-center mb-4">
-				<T id="login.totp-title" />
-			</h2>
-			<p className="text-secondary text-center mb-4">
-				<T id="login.totp-description" />
-			</p>
-			{formErr !== "" && <Alert variant="danger">{intl.formatMessage({ id: formErr })}</Alert>}
-			<Formik initialValues={{ code: "" }} onSubmit={onSubmit}>
-				{({ isSubmitting }) => (
-					<Form>
-						<div className="mb-3">
-							<Field name="code" validate={validateString(6, 8)}>
-								{({ field, form }) => (
-									<label className="form-label">
-										<T id="login.totp-code" />
-										<div className="input-group input-group-flat">
-											<input
-												{...field}
-												ref={codeRef}
-												type={showCode || !field.value ? "text" : "password"}
-												autoComplete="one-time-code"
-												required
-												maxLength={8}
-												className={`form-control ${form.errors.code && form.touched.code ? "is-invalid" : ""}`}
-												placeholder={intl.formatMessage({
-													id: "login.totp-code-placeholder",
-												})}
-											/>
-
-											<span className="input-group-text">
-												<button
-													type="button"
-													tabIndex={-1}
-													aria-label="toggle visibility"
-													className="p-0 border-0 bg-transparent text-secondary d-flex align-items-center cursor-pointer"
-													onClick={() => setShowCode((v) => !v)}
-												>
-													{showCode ? <IconEyeOff size={18} /> : <IconEye size={18} />}
-												</button>
-											</span>
-										</div>
-										<ErrorMessage
-											name="code"
-											component="div"
-											className="invalid-feedback d-block"
-										/>
-									</label>
-								)}
-							</Field>
-						</div>
-						<div className="form-footer d-flex gap-2">
-							<Button type="button" fullWidth onClick={cancelTotp} disabled={isSubmitting}>
-								<T id="cancel" />
-							</Button>
-							<Button
-								type="submit"
-								fullWidth
-								color="azure"
-								isLoading={isSubmitting}
-								disabled={isSubmitting}
-							>
-								<T id="login.totp-verify" />
-							</Button>
-						</div>
-					</Form>
-				)}
-			</Formik>
-		</>
+		<HookForm methods={methods} onSubmit={submit} className="contents">
+			<CardHeader className="text-center">
+				<CardTitle role="heading" aria-level={1} className="text-xl">
+					<T id="login.totp-title" />
+				</CardTitle>
+				<CardDescription>
+					<T id={useBackup ? "login.totp-backup-description" : "login.totp-description"} />
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="flex flex-col gap-4">
+				{error && <ErrorAlert error={error} />}
+				<CodeEntry idPrefix="login-totp" label={<T id="login.totp-code" />} allowBackup />
+				<div className="grid grid-cols-2 items-start gap-2">
+					<Button type="button" fullWidth size="lg" onClick={cancelTotp} disabled={isSubmitting}>
+						<T id="cancel" />
+					</Button>
+					<Button
+						type="submit"
+						fullWidth
+						color="primary"
+						size="lg"
+						isLoading={isSubmitting}
+						disabled={isSubmitting || !codeComplete({ code, backupCode, useBackup })}
+					>
+						<T id="login.totp-verify" />
+					</Button>
+				</div>
+			</CardContent>
+		</HookForm>
 	);
 }
 
-function PasswordForm() {
+function TotpForm() {
+	const [formErr, setFormErr] = useState(null);
+	const { submitTotp } = useAuthState();
+
+	// true when signed in; a refused code shows why and the form empties the field
+	const onSubmit = async (payload) => {
+		setFormErr(null);
+		try {
+			await submitTotp(payload);
+			return true;
+		} catch (err) {
+			setFormErr(err);
+			return false;
+		}
+	};
+
+	return <TotpCodeForm onSubmit={onSubmit} error={formErr} />;
+}
+
+const redirectToOIDC = () => {
+	window.location.href = "/api/oidc";
+};
+
+/**
+ * Email and password; Sign in waits for a valid address and a password. emailRef gets the email input, for the focus.
+ */
+function PasswordFields({ emailRef, onSubmit, resetOffered }) {
+	const methods = useAppForm({ defaultValues: { email: "", password: "" } });
+	const { register } = methods;
+	const { isSubmitting, touchedFields } = methods.formState;
+	const [email, password] = useWatch({ control: methods.control, name: ["email", "password"] });
+	const hint = emailHint(email, Boolean(touchedFields.email));
+	const { ref: emailFieldRef, ...emailField } = register("email");
+	return (
+		<HookForm methods={methods} onSubmit={onSubmit}>
+			<div className="flex flex-col gap-4">
+				<Field data-invalid={hint ? true : undefined}>
+					<FieldLabel htmlFor="login-email">
+						<T id="email-address" />
+					</FieldLabel>
+					<Input
+						{...emailField}
+						ref={(input) => {
+							emailFieldRef(input);
+							emailRef.current = input;
+						}}
+						id="login-email"
+						type="email"
+						autoComplete="username"
+						required
+						aria-invalid={hint ? "true" : undefined}
+						aria-describedby={hint ? "login-email-error" : undefined}
+						placeholder={intl.formatMessage({ id: "email-address" })}
+					/>
+					{hint ? <FieldMessage id="login-email-error">{hint}</FieldMessage> : null}
+				</Field>
+				<PasswordInput
+					{...register("password")}
+					id="login-password"
+					label={<T id="password" />}
+					autoComplete="current-password"
+					required
+					maxLength={255}
+					placeholder={intl.formatMessage({ id: "password" })}
+				/>
+				<Button
+					type="submit"
+					fullWidth
+					color="primary"
+					size="lg"
+					isLoading={isSubmitting}
+					disabled={isSubmitting || Boolean(checkEmail(email.trim())) || password === ""}
+				>
+					<T id="sign-in" />
+				</Button>
+				{resetOffered ? (
+					<a href="/forgot-password" className="text-center text-sm underline underline-offset-4">
+						<T id="forgot-password.link" />
+					</a>
+				) : null}
+			</div>
+		</HookForm>
+	);
+}
+
+function PasswordForm({ oidcError, noRedirect, sessionEnded }) {
 	const emailRef = useRef(null);
-	const [showPassword, setShowPassword] = useState(false);
-	const [formErr, setFormErr] = useState("");
+	const [formErr, setFormErr] = useState(null);
 	const { login } = useAuthState();
 	const health = useHealth();
 
-	const redirectToOIDC = () => {
-		window.location.href = "/api/oidc";
-	};
-
-	const onSubmit = async (values, { setSubmitting }) => {
-		setFormErr("");
+	const onSubmit = async (values) => {
+		setFormErr(null);
 		try {
 			await login(values.email, values.password);
 		} catch (err) {
-			setFormErr(err.message);
+			setFormErr(err);
 		}
-		setSubmitting(false);
 	};
 
+	// Once, when the health check first answers: the check repeats every 15 seconds, and refocusing on each
+	// answer would move the cursor out of the password field while someone types
+	const passwordAllowed = health.data?.password;
+	const oidc = health.data?.oidc;
+	const oidcActive = oidc?.active === true;
+	const startedRef = useRef(false);
 	useEffect(() => {
-		if (health.data?.password === false) {
-			if (getCookie("__Host-npmplus_oidc_no_redirect") !== "true") {
+		if (passwordAllowed === undefined || startedRef.current) return;
+		startedRef.current = true;
+		if (passwordAllowed === false) {
+			if (oidcActive && !noRedirect) {
 				redirectToOIDC();
 			}
-		} else {
+		} else if (!emailRef.current?.form?.contains(document.activeElement)) {
 			emailRef.current?.focus();
 		}
-		window.cookieStore.delete("__Host-npmplus_oidc_no_redirect");
-	});
+		deleteCookie("__Host-npmpro_oidc_no_redirect");
+	}, [passwordAllowed, oidcActive, noRedirect]);
 
 	return (
 		<>
-			<h2 className="h2 text-center mb-4">
-				<T id="login.title" />
-			</h2>
-			{formErr !== "" && <Alert variant="danger">{intl.formatMessage({ id: formErr })}</Alert>}
-			{health.data?.password && (
-				<Formik
-					initialValues={{
-						email: "",
-						password: "",
-					}}
-					onSubmit={onSubmit}
-				>
-					{({ isSubmitting }) => (
-						<Form>
-							<div className="mb-3">
-								<Field name="email" validate={validateEmail()}>
-									{({ field, form }) => (
-										<label className="form-label">
-											<T id="email-address" />
-											<input
-												{...field}
-												ref={emailRef}
-												type="email"
-												autoComplete="username"
-												required
-												className={`form-control ${form.errors.email && form.touched.email ? " is-invalid" : ""}`}
-												placeholder={intl.formatMessage({
-													id: "email-address",
-												})}
-											/>
-
-											<div className="invalid-feedback">{form.errors.email}</div>
-										</label>
-									)}
-								</Field>
-							</div>
-							<div className="mb-2">
-								<Field name="password">
-									{({ field }) => (
-										<>
-											<label className="form-label">
-												<T id="password" />
-												<div className="input-group input-group-flat">
-													<input
-														{...field}
-														type={showPassword ? "text" : "password"}
-														autoComplete="current-password"
-														required
-														maxLength={255}
-														className="form-control"
-														placeholder={intl.formatMessage({ id: "password" })}
-													/>
-
-													<span className="input-group-text">
-														<button
-															type="button"
-															tabIndex={-1}
-															aria-label="toggle visibility"
-															className="p-0 border-0 bg-transparent text-secondary d-flex align-items-center cursor-pointer"
-															onClick={() => setShowPassword((v) => !v)}
-														>
-															{showPassword ? (
-																<IconEyeOff size={18} />
-															) : (
-																<IconEye size={18} />
-															)}
-														</button>
-													</span>
-												</div>
-											</label>
-										</>
-									)}
-								</Field>
-							</div>
-							<div className="form-footer">
-								<Button
-									type="submit"
-									fullWidth
-									color="azure"
-									isLoading={isSubmitting}
-									disabled={isSubmitting}
-								>
-									<T id="sign-in" />
-								</Button>
-							</div>
-						</Form>
-					)}
-				</Formik>
-			)}
-			{health.data?.password && health.data?.oidc && (
-				<div className="hr-text my-3">
-					<T id="or" />
-				</div>
-			)}
-			{health.data?.oidc && (
-				<div className="form-footer my-0">
-					<Button type="button" fullWidth color="azure" onClick={redirectToOIDC}>
-						<T id="sign-in-with-oidc" />
-					</Button>
-				</div>
-			)}
+			<CardHeader className="text-center">
+				<CardTitle role="heading" aria-level={1} className="text-xl">
+					<T id="login.title" />
+				</CardTitle>
+			</CardHeader>
+			<CardContent className="flex flex-col gap-4">
+				{sessionEnded && (
+					<Alert role="status">
+						<T id="login.session-ended" />
+					</Alert>
+				)}
+				{oidcError !== null && <ErrorAlert error={intl.formatMessage({ id: oidcErrorKey(oidcError) })} />}
+				{formErr && <ErrorAlert error={formErr} />}
+				{oidcActive && (
+					<OidcButton label={oidc.label} color={oidc.color} icon={oidc.icon} onClick={redirectToOIDC} />
+				)}
+				{oidcActive && passwordAllowed && (
+					<FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
+						<T id="or" />
+					</FieldSeparator>
+				)}
+				{passwordAllowed && (
+					<PasswordFields
+						emailRef={emailRef}
+						onSubmit={onSubmit}
+						resetOffered={health.data?.passwordReset === true}
+					/>
+				)}
+			</CardContent>
 		</>
 	);
 }
 
 export default function Login() {
 	const { totpChallenge } = useAuthState();
+	// Read once: this removes the parameter from the address bar, and the message must survive re-renders
+	const [oidcError] = useState(takeOidcError);
+	// Read once: the line is shown for this load only
+	const [sessionEnded] = useState(takeSessionEnded);
+	// Latched per page load: the form deletes the cookie after the first health answer
+	const [noRedirect] = useState(() => oidcError !== null || getCookie("__Host-npmpro_oidc_no_redirect") === "true");
 
 	return (
-		<Page className="page-center">
-			<div className="container container-tight py-4">
-				<div className="d-flex justify-content-between align-items-center mb-4 ps-4 pe-3">
-					<img width={200} src="/images/logo-text-horizontal-grey.png" alt="NPMplus" />
-					<div className="d-flex align-items-center gap-1">
-						<LocalePicker />
-						<ThemeSwitcher />
-					</div>
-				</div>
-				<div className="card card-md">
-					<div className="card-body">{totpChallenge ? <TotpForm /> : <PasswordForm />}</div>
-				</div>
-			</div>
-		</Page>
+		<AuthLayout>
+			<Card>
+				{totpChallenge ? (
+					<TotpForm />
+				) : (
+					<PasswordForm oidcError={oidcError} noRedirect={noRedirect} sessionEnded={sessionEnded} />
+				)}
+			</Card>
+		</AuthLayout>
 	);
 }

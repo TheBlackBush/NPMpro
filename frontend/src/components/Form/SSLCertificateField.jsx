@@ -1,196 +1,164 @@
-import { IconShield } from "@tabler/icons-react";
-import { Field, useFormikContext } from "formik";
-import Select, { components } from "react-select";
+import { ShieldIcon } from "lucide-react";
+import { memo } from "react";
+import { useController, useWatch } from "react-hook-form";
 import { certificateProviderTranslation } from "src/components";
+import { Combobox } from "src/components/Combobox";
+import { ApiErrorContent } from "src/components/ErrorAlert";
+import { Skeleton } from "src/components/ui/skeleton";
+import { useKeptObjects } from "src/context/KeptObjectsContext";
 import { useCertificates, useUser } from "src/hooks";
 import { formatDateTime, intl, T } from "src/locale";
 import { CERTIFICATES, hasPermission, MANAGE } from "src/modules/Permissions";
-import { selectClassNames } from "src/modules/Select";
+import { FieldMessage } from "./FieldMessage";
+import { FormField } from "./FormField";
+import { useReadOnly } from "./HookForm";
+import { useTlsChange } from "./useTlsChange";
 
-const Option = (props) => (
-	<components.Option {...props}>
-		<div className="flex-fill">
-			<div className="font-weight-medium">
-				{props.data.icon} <strong>{props.data.label}</strong>
-			</div>
-			<div className="text-secondary mt-1 ps-3">{props.data.subLabel}</div>
+// the fields of the certificate and of the mTLS CA certificate (HostForms.js tlsChanges works on these names)
+const CERTIFICATE = "certificateId";
+const MTLS_CERTIFICATE = "npmproMtlsCertificateId";
+
+// a certificate row in the list: the icon and name, the provider and expiry under it
+const renderOption = (option) => (
+	<div className="flex-1">
+		<div className="font-medium">
+			{option.icon} <strong>{option.label}</strong>
 		</div>
-	</components.Option>
+		<div className="mt-1 ps-3 text-muted-foreground">{option.subLabel}</div>
+	</div>
 );
 
-export function SSLCertificateField({
-	name,
-	label,
-	id = "certificateId",
-	allowNew,
-	forHttp = true,
-	mtlsName = "npmplusMtlsCertificateId",
-	mtlsLabel = "mtls-certificate",
-}) {
-	const { isPending, isError, error, data } = useCertificates();
-	const { data: user } = useUser("me");
-	const { values: v, setFieldValue } = useFormikContext();
+const certificateOption = (cert) => ({
+	value: cert.id,
+	label: cert.niceName,
+	subLabel: `${intl.formatMessage({ id: certificateProviderTranslation(cert.provider) })} \u2014 ${intl.formatMessage({ id: "expires.on" }, { date: formatDateTime(cert.expiresOn) })}`,
+	icon: <ShieldIcon aria-hidden="true" className="size-3.5 text-success" />,
+});
 
-	const handleChange = (newValue, _actionMeta) => {
-		void setFieldValue(name, newValue?.value);
+// the certificates of the user, then those of another owner this host keeps
+const certificateOptions = (own, kept, isWanted) => [
+	...(own ?? []).filter(isWanted).map(certificateOption),
+	...kept
+		.filter((cert) => isWanted(cert) && !(own ?? []).some((item) => item.id === cert.id))
+		.map(certificateOption)
+		.map((option) => ({
+			...option,
+			subLabel: `${option.subLabel} (${intl.formatMessage({ id: "object.other-owner" })})`,
+		})),
+];
 
-		if (!(newValue?.value > 0)) {
-			void setFieldValue(mtlsName, 0);
-			void setFieldValue("npmplusMtlsVerifyClientOptional", false);
-		}
+const noneOption = (subtitle) => ({
+	value: 0,
+	label: intl.formatMessage({ id: "certificate.none.title" }),
+	subLabel: intl.formatMessage({ id: subtitle }),
+	icon: <ShieldIcon aria-hidden="true" className="size-3.5 text-destructive" />,
+});
 
-		const {
-			sslForced,
-			npmplusHttp3Support,
-			hstsEnabled,
-			hstsSubdomains,
-			npmplusReuseKey,
-			npmplusDnsChallenge,
-			npmplusDnsProvider,
-			npmplusDnsProviderCredentials,
-			npmplusPropagationSeconds,
-		} = v;
-		if (forHttp && !newValue?.value) {
-			if (sslForced) void setFieldValue("sslForced", false);
-			if (npmplusHttp3Support) void setFieldValue("npmplusHttp3Support", false);
-			if (hstsEnabled) void setFieldValue("hstsEnabled", false);
-			if (hstsSubdomains) void setFieldValue("hstsSubdomains", false);
-		}
-		if (newValue?.value !== "new") {
-			if (npmplusReuseKey) void setFieldValue("npmplusReuseKey", undefined);
-			if (npmplusDnsChallenge) void setFieldValue("npmplusDnsChallenge", undefined);
-			if (npmplusDnsProvider) void setFieldValue("npmplusDnsProvider", undefined);
-			if (npmplusDnsProviderCredentials) void setFieldValue("npmplusDnsProviderCredentials", undefined);
-			if (npmplusPropagationSeconds !== undefined) void setFieldValue("npmplusPropagationSeconds", undefined);
-		}
-	};
-
-	const options =
-		data
-			?.filter((cert) => cert.provider !== "mtls")
-			.map((cert) => ({
-				value: cert.id,
-				label: cert.niceName,
-				subLabel: `${intl.formatMessage({ id: certificateProviderTranslation(cert.provider) })} — ${intl.formatMessage({ id: "expires.on" }, { date: formatDateTime(cert.expiresOn) })}`,
-				icon: <IconShield size={14} className="text-pink" />,
-			})) || [];
-
-	const mtlsOptions =
-		data
-			?.filter((cert) => cert.provider === "mtls")
-			.map((cert) => ({
-				value: cert.id,
-				label: cert.niceName,
-				subLabel: `${intl.formatMessage({ id: certificateProviderTranslation(cert.provider) })} — ${intl.formatMessage({ id: "expires.on" }, { date: formatDateTime(cert.expiresOn) })}`,
-				icon: <IconShield size={14} className="text-pink" />,
-			})) || [];
-
-	// Prepend the Add New option
-	if (allowNew && hasPermission(CERTIFICATES, MANAGE, user?.permissions, user?.roles)) {
-		options?.unshift({
-			value: "new",
-			label: intl.formatMessage({ id: "certificates.request.title" }),
-			subLabel: intl.formatMessage({ id: "certificates.request.subtitle" }),
-			icon: <IconShield size={14} className="text-lime" />,
-		});
-	}
-
-	// Prepend the None option
-	options?.unshift({
-		value: 0,
-		label: intl.formatMessage({ id: "certificate.none.title" }),
-		subLabel: forHttp
-			? intl.formatMessage({ id: "certificate.none.subtitle.for-http" })
-			: intl.formatMessage({ id: "certificate.none.subtitle" }),
-		icon: <IconShield size={14} className="text-red" />,
-	});
-
-	mtlsOptions?.unshift({
-		value: 0,
-		label: intl.formatMessage({ id: "certificate.none.title" }),
-		subLabel: intl.formatMessage({ id: "certificate.none.subtitle" }),
-		icon: <IconShield size={14} className="text-red" />,
-	});
-
+// a certificate select on FormField: the placeholder while the certificates load, their error, or the select
+function CertificateSelect({ id, label, hint, field, options, disabled, onChoose }) {
+	const { isPending, isError, error } = useCertificates();
+	const readOnly = useReadOnly();
+	// no certificate is the first option (value 0); a certificate the list does not hold shows as "#id"
+	const value = field.value || options[0].value;
+	const knownOptions = options.some((o) => o.value === value) ? options : [...options, { value, label: `#${value}` }];
 	return (
-		<>
-			<Field name={name}>
-				{({ field }) => (
-					<div className="mb-3">
-						<label className="form-label" htmlFor={id}>
-							<T id={label} />
-						</label>
-						{isPending ? <div className="placeholder placeholder-lg col-12 my-3 placeholder-glow" /> : null}
-						{isError ? (
-							<div className="invalid-feedback d-block">
-								<T id={error.message} />
-							</div>
-						) : null}
-						{!isPending && !isError ? (
-							<Select
-								inputId={id}
-								unstyled
-								classNames={selectClassNames}
-								value={
-									options.find((o) => o.value === field.value) ??
-									(field.value ? { value: field.value, label: `#${field.value}` } : options[0])
-								}
-								options={options}
-								components={{ Option }}
-								styles={{
-									option: (base) => ({
-										...base,
-										height: "100%",
-									}),
-								}}
-								onChange={handleChange}
-								isDisabled={v?.udpForwarding}
-							/>
-						) : null}
-					</div>
-				)}
-			</Field>
-			<Field name={mtlsName}>
-				{({ field }) => (
-					<div className="mb-3">
-						<label className="form-label" htmlFor="mtlsCertificate">
-							<T id={mtlsLabel} />
-						</label>
-						{isPending ? <div className="placeholder placeholder-lg col-12 my-3 placeholder-glow" /> : null}
-						{isError ? (
-							<div className="invalid-feedback d-block">
-								<T id={error.message} />
-							</div>
-						) : null}
-						{!isPending && !isError ? (
-							<Select
-								inputId="mtlsCertificate"
-								unstyled
-								classNames={selectClassNames}
-								value={
-									mtlsOptions.find((o) => o.value === field.value) ??
-									(field.value ? { value: field.value, label: `#${field.value}` } : mtlsOptions[0])
-								}
-								options={mtlsOptions}
-								components={{ Option }}
-								styles={{
-									option: (base) => ({
-										...base,
-										height: "100%",
-									}),
-								}}
-								onChange={(newValue) => {
-									void setFieldValue(mtlsName, newValue?.value);
-									if (!(newValue?.value > 0)) {
-										void setFieldValue("npmplusMtlsVerifyClientOptional", false);
-									}
-								}}
-								isDisabled={v?.udpForwarding || !(v?.certificateId > 0)}
-							/>
-						) : null}
-					</div>
-				)}
-			</Field>
-		</>
+		<FormField id={id} label={<T id={label} />} hint={hint}>
+			{(control) => (
+				<>
+					{isPending ? <Skeleton className="h-8 w-full" /> : null}
+					{isError ? (
+						<FieldMessage>
+							<ApiErrorContent error={error} />
+						</FieldMessage>
+					) : null}
+					{!isPending && !isError ? (
+						<Combobox
+							{...control}
+							ref={field.ref}
+							value={value}
+							options={knownOptions}
+							renderOption={renderOption}
+							onChange={(newValue) => {
+								field.onChange(newValue);
+								onChoose(newValue);
+							}}
+							onBlur={field.onBlur}
+							disabled={readOnly || disabled}
+						/>
+					) : null}
+				</>
+			)}
+		</FormField>
 	);
 }
+
+/**
+ * The certificate of a host (the field certificateId, a controller): None, a requested one (with the permission to
+ * manage certificates) or an existing one. A choice sets the field, then turns off what it rules out (no
+ * certificate: no HTTPS options and no mTLS; another certificate than a requested one: no request fields).
+ */
+export function SSLCertificateField({ label, allowNew, forHttp = true }) {
+	const { data } = useCertificates();
+	const { certificates } = useKeptObjects();
+	const { data: user } = useUser("me");
+	const { field } = useController({ name: CERTIFICATE });
+	const udpForwarding = useWatch({ name: "udpForwarding" });
+	const applyTlsChange = useTlsChange({ forHttp });
+
+	const options = [
+		noneOption(forHttp ? "certificate.none.subtitle.for-http" : "certificate.none.subtitle"),
+		...(allowNew && hasPermission(CERTIFICATES, MANAGE, user?.permissions, user?.roles)
+			? [
+					{
+						value: "new",
+						label: intl.formatMessage({ id: "certificates.request.title" }),
+						subLabel: intl.formatMessage({ id: "certificates.request.subtitle" }),
+						icon: <ShieldIcon aria-hidden="true" className="size-3.5 text-primary" />,
+					},
+				]
+			: []),
+		...certificateOptions(data, certificates, (cert) => cert.provider !== "mtls"),
+	];
+
+	return (
+		<CertificateSelect
+			id={CERTIFICATE}
+			label={label}
+			field={field}
+			options={options}
+			disabled={udpForwarding}
+			onChoose={(value) => applyTlsChange(CERTIFICATE, value)}
+		/>
+	);
+}
+
+/**
+ * The mTLS CA certificate of a host (the field npmproMtlsCertificateId, a controller), under the certificate select
+ * (SSLOptionsFields renders it). reason is the TLS rule that turns it off (TlsOptions.js tlsDisabledReasons, a constant
+ * object): the hint says why. Memoized, so a change elsewhere on the TLS tab (a location path) does not render it
+ * again.
+ */
+export const MtlsCertificateField = memo(({ forHttp = true, label = "mtls-certificate", reason }) => {
+	const { data } = useCertificates();
+	const { certificates } = useKeptObjects();
+	const { field } = useController({ name: MTLS_CERTIFICATE });
+	const udpForwarding = useWatch({ name: "udpForwarding" });
+	const applyTlsChange = useTlsChange({ forHttp });
+
+	const options = [
+		noneOption("certificate.none.subtitle"),
+		...certificateOptions(data, certificates, (cert) => cert.provider === "mtls"),
+	];
+
+	return (
+		<CertificateSelect
+			id="mtlsCertificate"
+			label={label}
+			hint={reason ? <T id={reason.id} tData={reason.tData} /> : undefined}
+			field={field}
+			options={options}
+			disabled={udpForwarding || Boolean(reason)}
+			onChoose={(value) => applyTlsChange(MTLS_CERTIFICATE, value)}
+		/>
+	);
+});

@@ -1,0 +1,148 @@
+{
+	"operationId": "testDnsCredentialValues",
+	"summary": "Test the values of the credential window with a read",
+	"tags": [
+		"certificates"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"requestBody": {
+		"description": "The credential window's values",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"provider"
+					],
+					"properties": {
+						"provider": {
+							"$ref": "../../../../components/dns-credential-object.json#/properties/provider"
+						},
+						"fields": {
+							"type": "array",
+							"description": "The credential values as the provider's fields, as listed by the DNS providers operation. A secret left out or empty keeps its stored value. Send either `fields` or `ini`, not both.",
+							"items": {
+								"type": "object",
+								"required": [
+									"key"
+								],
+								"additionalProperties": false,
+								"properties": {
+									"key": {
+										"type": "string",
+										"description": "Name of the provider field, such as `dns_cloudflare_api_token`",
+										"minLength": 1,
+										"maxLength": 255
+									},
+									"value": {
+										"type": "string",
+										"description": "Value of the field",
+										"maxLength": 4096
+									}
+								}
+							}
+						},
+						"ini": {
+							"$ref": "../../../../components/dns-credential-object.json#/properties/ini"
+						},
+						"id": {
+							"type": "integer",
+							"minimum": 1,
+							"description": "A saved credential whose stored secrets fill the secrets left empty (only one the user may manage, of the same provider)"
+						},
+						"domains": {
+							"type": "array",
+							"maxItems": 100,
+							"items": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 253
+							},
+							"description": "The window's domains (the first 100 at most); the Test reads one A record at the first one the provider lists as a zone"
+						}
+					}
+				},
+				"examples": {
+					"default": {
+						"value": {
+							"provider": "cloudflare",
+							"fields": [
+								{
+									"key": "dns_cloudflare_api_token",
+									"value": "YOUR_CLOUDFLARE_TOKEN"
+								}
+							],
+							"domains": [
+								"example.com"
+							]
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The result of the test; a refused or failed provider call is a state of a 200 answer, not an error",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"supported": true,
+								"state": "works",
+								"zones_seen": 3,
+								"needs": null,
+								"message": null,
+								"checked_on": "2026-11-30T09:00:00.000Z"
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../components/dns-credential-test-object.json"
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "The values are refused: an unknown provider, a missing or invalid field, or both `fields` and `ini`. A provider that refuses or fails the read is a state of a 200 answer, not an error",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../../components/error.json"
+					}
+				}
+			}
+		},
+		"403": {
+			"description": "The user may not manage certificates",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../../components/error.json"
+					}
+				}
+			}
+		},
+		"404": {
+			"description": "The credential `id` does not exist or belongs to another user",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../../components/error.json"
+					}
+				}
+			}
+		}
+	},
+	"description": "Reads through the posted values once, as the test of a saved credential does: the first page of the provider's zone list and, when a domain is sent and is one of the listed zones, one A record read at its apex. A secret left empty is taken from the saved credential `id` of the same provider. Nothing is stored and no audit row is written; the values are used for this one call and every secret is scrubbed from the provider's messages. For a provider without a read call (`supported` false) no outside request is made.\n\nNeeds: Certificates manage"
+}

@@ -1,646 +1,356 @@
-import {
-	IconAlertTriangle,
-	IconChevronDown,
-	IconChevronRight,
-	IconPlus,
-	IconSearch,
-	IconSettings,
-	IconTrash,
-	IconX,
-} from "@tabler/icons-react";
-import cn from "clsx";
-import { useFormikContext } from "formik";
-import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { AccessFields } from "src/components";
+import { ChevronDownIcon, ChevronRightIcon, PlusIcon, SearchIcon, SettingsIcon, Trash2Icon, XIcon } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useFieldArray, useFormContext, useFormState, useWatch } from "react-hook-form";
+import { AccessFields, Button, SwitchField } from "src/components";
+import { FormSelect } from "src/components/AppSelect";
+import { DESTRUCTIVE_TEXT } from "src/components/Button";
+import { TapTooltip } from "src/components/TapTooltip";
+import { Input } from "src/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "src/components/ui/input-group";
+import { useKeptObjects } from "src/context/KeptObjectsContext";
+import { useCertificates, useIsAdmin } from "src/hooks";
+import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
 import { forwardSummary } from "src/modules/Forward";
-import { upstreamUrlPattern } from "src/modules/Validations";
+import { withKeptCertificates } from "src/modules/KeptObjects";
+import { acmeRenewalNotice, locationAuthNotice, newLocation } from "src/modules/ProxyHostForms";
+import { effectiveAuthRequest } from "src/modules/ProxyOptions";
+import { NoticeAlert } from "../NoticeAlert";
+import { FormField, TextField } from "./FormField";
+import { FormSection } from "./FormSection";
+import { useListRecheck, useReadOnly, useRecheckDependent } from "./HookForm";
+import { ForwardFields, ProxyOptionsFields } from "./ProxyOptionsFields";
+import { LocationRateLimitPart } from "./RateLimitFields";
+import { UpstreamServersFields } from "./UpstreamServersFields";
 
-export function LocationsFields({ initialValues, name = "locations" }) {
-	const nextUiKey = useRef(0);
-	const createUiLocation = (item) => ({
-		npmplusEnabled: true,
-		path: "",
-		locationType: "",
-		advancedConfig: "",
-		forwardScheme: "http",
-		forwardHost: "",
-		forwardPort: "",
-		npmplusAccessListIds: [],
-		npmplusNoindex: false,
-		npmplusCrowdsecAppsec: false,
-		npmplusProxyResponseBuffering: false,
-		npmplusProxyRequestBuffering: false,
-		npmplusUpstreamCompression: false,
-		npmplusFancyindex: false,
-		npmplusXFrameOptions: "SAMEORIGIN",
-		npmplusAuthRequest: "none",
-		npmplusAuthRequestUpstream: "",
-		npmplusAccessListType: "global",
-		...item,
-		uiKey: nextUiKey.current++,
-	});
+// the nginx location modifiers; the empty one is a plain prefix match
+const LOCATION_TYPES = ["", "@", "= ", "~ ", "~* ", "^~ "].map((value) => ({ value, label: value.trim() || "\u00a0" }));
 
-	const [values, setValues] = useState(initialValues.map(createUiLocation));
-	const { setFieldValue } = useFormikContext();
+const locationLabel = (row) => `${row.locationType}${row.path}`;
+
+// one custom location: a bordered card with its header (path, target, config marker, remove) and, while open, its
+// fields; row is the row's current values (the controlled field of LocationsFields)
+function LocationRow({
+	name,
+	index,
+	rowKey,
+	row,
+	hostAuthRequest,
+	acmeNotice,
+	isAdmin,
+	readOnly,
+	open,
+	hidden,
+	advOpen,
+	onToggle,
+	onToggleAdv,
+	onRemove,
+	recheckPaths,
+	cardRef,
+}) {
+	const { register, getFieldState } = useFormContext();
+	const base = `${name}.${index}`;
+	const formState = useFormState({ name: base });
+	const recheckPath = useRecheckDependent(`${base}.path`);
+	const pathError = getFieldState(`${base}.path`, formState).error?.message ?? null;
+	const pathId = `locationPath-${rowKey}`;
+	const hasConfig = Boolean(row.advancedConfig?.trim());
+	return (
+		<div ref={cardRef} className={cn("rounded-lg border bg-card", hidden && "hidden")}>
+			<div className="flex items-center gap-2 p-2">
+				<button
+					type="button"
+					className="flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-md p-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+					aria-expanded={open}
+					aria-controls={`location-body-${rowKey}`}
+					onClick={onToggle}
+				>
+					{open ? (
+						<ChevronDownIcon className="size-4 shrink-0" aria-hidden="true" />
+					) : (
+						<ChevronRightIcon className="size-4 shrink-0" aria-hidden="true" />
+					)}
+					<span className="truncate font-medium">{locationLabel(row)}</span>
+					<span className="truncate text-muted-foreground">{forwardSummary(row)}</span>
+					{hasConfig ? (
+						// inside the row's toggle button: hover only, a click must reach the button
+						<TapTooltip content={intl.formatMessage({ id: "tooltip.location-has-config" })} tap={false}>
+							<span
+								className="flex shrink-0 items-center text-muted-foreground"
+								role="img"
+								aria-label={intl.formatMessage({ id: "nginx-config.label" })}
+							>
+								<SettingsIcon className="size-4" aria-hidden="true" />
+							</span>
+						</TapTooltip>
+					) : null}
+				</button>
+				{readOnly ? null : (
+					<Button
+						variant="ghost"
+						className={DESTRUCTIVE_TEXT}
+						size="icon-sm"
+						title={intl.formatMessage({ id: "tooltip.location-delete" })}
+						aria-label={intl.formatMessage({ id: "action.delete" })}
+						onClick={onRemove}
+					>
+						<Trash2Icon aria-hidden="true" />
+					</Button>
+				)}
+			</div>
+			<div className={cn("flex flex-col gap-4 border-t p-4", !open && "hidden")} id={`location-body-${rowKey}`}>
+				<fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4">
+					<SwitchField
+						id={`npmproEnabled-${rowKey}`}
+						label={<T id="enabled" />}
+						{...register(`${base}.npmproEnabled`)}
+					/>
+					<FormField id={pathId} label={<T id="location" />} required error={pathError} className="mb-0">
+						{(control) => (
+							<div className="flex gap-2">
+								<FormSelect
+									id={`locationType-${rowKey}`}
+									name={`${base}.locationType`}
+									options={LOCATION_TYPES}
+									className="w-auto shrink-0"
+									aria-label={intl.formatMessage({ id: "location.type" })}
+									registerOptions={{
+										// the type and the path together must be unique
+										onChange: () => {
+											recheckPath();
+											recheckPaths();
+										},
+									}}
+								/>
+								<Input
+									type="text"
+									{...register(`${base}.path`, { onChange: recheckPaths })}
+									{...control}
+									placeholder="/path"
+									autoComplete="off"
+									required
+								/>
+								{isAdmin || hasConfig ? (
+									<Button
+										variant="ghost"
+										className="w-auto shrink-0 px-2"
+										size="icon"
+										title={intl.formatMessage({ id: "location.config.toggle" })}
+										aria-label={intl.formatMessage({ id: "location.config.toggle" })}
+										aria-expanded={advOpen}
+										onClick={onToggleAdv}
+									>
+										<SettingsIcon aria-hidden="true" />
+										{hasConfig ? "*" : ""}
+									</Button>
+								) : null}
+							</div>
+						)}
+					</FormField>
+					{!pathError &&
+						!row.path?.endsWith("/") &&
+						(row.locationType === "" || row.locationType === "^~ ") && (
+							<NoticeAlert role="status">
+								<T id="proxy-host.location-no-trailing-slash-warning" />
+							</NoticeAlert>
+						)}
+					{acmeNotice ? (
+						<NoticeAlert role="status">
+							<T id="proxy-host.location-acme-override-warning" />
+						</NoticeAlert>
+					) : null}
+					<ForwardFields base={base} idSuffix={rowKey} />
+					<UpstreamServersFields base={base} idSuffix={rowKey} />
+					<ProxyOptionsFields base={base} idSuffix={rowKey} />
+					{locationAuthNotice(hostAuthRequest, row) ? (
+						<NoticeAlert role="status">
+							<T id="proxy-host.location-auth-request-none-warning" />
+						</NoticeAlert>
+					) : null}
+				</fieldset>
+				{/* outside the disabled fieldsets of a View window: its trigger opens there, its own fields are disabled */}
+				<LocationRateLimitPart base={base} idSuffix={rowKey} />
+				<fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4">
+					<FormSection heading legend={<T id="proxy-host.access-lists" />} className="mb-0">
+						<AccessFields
+							name={`${base}.npmproAccessListIds`}
+							typeName={`${base}.npmproAccessListType`}
+							location={row.path}
+							authRequest={effectiveAuthRequest(hostAuthRequest, row.npmproAuthRequest)}
+						/>
+					</FormSection>
+				</fieldset>
+				{/* outside the disabled fieldset of a View window: read-only, so it can still be focused and scrolled */}
+				{advOpen ? (
+					<TextField
+						name={`${base}.advancedConfig`}
+						id={`advancedConfig-${rowKey}`}
+						as="textarea"
+						label={<T id="location.config.label" />}
+						hint={isAdmin ? undefined : <T id="nginx-config.admin-only" />}
+						className="mb-0"
+						controlClassName="font-mono"
+						spellCheck={false}
+						placeholder={intl.formatMessage({ id: "nginx-config.placeholder" })}
+						rows={8}
+						readOnly={!isAdmin || readOnly}
+					/>
+				) : null}
+			</div>
+		</div>
+	);
+}
+
+/**
+ * The custom locations of a proxy host (useFieldArray over the form's locations): a filter, Add, and one card per
+ * location. A new card opens and scrolls into view; after a refused save a card with a message is open and shown
+ * whatever the filter. In a View window (useReadOnly) the cards still open and close, their fields are disabled and
+ * a custom nginx config shows without its button; nothing can be added or removed.
+ *
+ * @param {Object} props
+ * @param {string} [props.name]
+ */
+export function LocationsFields({ name = "locations" }) {
+	const isAdmin = useIsAdmin();
+	const readOnly = useReadOnly();
+	const { fields, append, remove } = useFieldArray({ name });
+	const rows = useWatch({ name });
+	const hostAuthRequest = useWatch({ name: "npmproAuthRequest" });
+	const [certificateId, npmproDnsChallenge] = useWatch({ name: ["certificateId", "npmproDnsChallenge"] });
+	const { data: ownCertificates } = useCertificates();
+	const { certificates: keptCertificates } = useKeptObjects();
+	const certificates = withKeptCertificates(ownCertificates, keptCertificates);
+	// the documented controlled field array: the keys of fields with the current values of the rows (useWatch may
+	// still hold the list before an append or a removal)
+	const controlledFields = fields.map((field, index) => ({ ...field, ...rows?.[index] }));
+	const { getFieldState } = useFormContext();
+	const formState = useFormState({ name });
+	const { isSubmitted } = formState;
+	const { afterRemove, recheckRows } = useListRecheck(name);
 	const [advVisible, setAdvVisible] = useState([]);
 	const [expanded, setExpanded] = useState([]);
 	const [filter, setFilter] = useState("");
 	const scrollToKey = useRef(null);
+	const added = useRef(false);
+	// the card element of each row, by row key
+	const cards = useRef(new Map());
+
+	// the row Add appended: open it (its key exists once useFieldArray rendered it)
+	useLayoutEffect(() => {
+		if (!added.current) return;
+		added.current = false;
+		const key = fields.at(-1)?.id;
+		scrollToKey.current = key;
+		setExpanded((list) => [...list, key]);
+	}, [fields]);
+
+	// then, once it renders open, scroll it into view
+	useLayoutEffect(() => {
+		const key = scrollToKey.current;
+		if (!(key && expanded.includes(key))) return;
+		scrollToKey.current = null;
+		cards.current.get(key)?.scrollIntoView({ block: "nearest" });
+	}, [expanded]);
 
 	const toggle = (key, list, set) => set(list.includes(key) ? list.filter((i) => i !== key) : [...list, key]);
+	// after a refused save a row with an error is open and not filtered away, so its error can be seen
+	const forcedOpen = (index) => isSubmitted && Boolean(getFieldState(`${name}.${index}`, formState).error);
 
 	const handleAdd = () => {
-		const item = createUiLocation();
-		const newValues = [...values, item];
-		setValues(newValues);
-		setExpanded([...expanded, item.uiKey]);
+		added.current = true;
+		append(newLocation(), { shouldFocus: false });
 		setFilter("");
-		scrollToKey.current = item.uiKey;
 	};
 
-	const handleRemove = (idx) => {
-		const newValues = values.filter((_, i) => i !== idx);
-		setValues(newValues);
-		setFormField(newValues);
+	const handleRemove = (index) => {
+		remove(index);
+		afterRemove();
 	};
 
-	const handleChange = (idx, field, fieldValue) => {
-		const newValues = values.map((v, i) => {
-			if (i !== idx) return v;
+	const matchesFilter = (row) =>
+		`${locationLabel(row)} ${forwardSummary(row)}`.toLowerCase().includes(filter.trim().toLowerCase());
 
-			const updatedLocation = { ...v, [field]: fieldValue };
-
-			if (field === "npmplusCrowdsecAppsec" && fieldValue === false) {
-				updatedLocation.npmplusProxyRequestBuffering = false;
-			}
-			if (field === "npmplusProxyRequestBuffering" && fieldValue === true) {
-				updatedLocation.npmplusCrowdsecAppsec = true;
-			}
-			if (field === "npmplusAuthRequest" && fieldValue === "none") {
-				updatedLocation.npmplusAuthRequestUpstream = "";
-			}
-			if (field === "forwardScheme" && fieldValue !== "empty") {
-				if (!["http", "https"].includes(fieldValue)) {
-					updatedLocation.npmplusProxyRequestBuffering = false;
-					updatedLocation.npmplusProxyResponseBuffering = false;
-				}
-				if (fieldValue === "path") {
-					updatedLocation.npmplusUpstreamCompression = false;
-				} else {
-					updatedLocation.npmplusFancyindex = false;
-				}
-			}
-			return updatedLocation;
-		});
-		setValues(newValues);
-		setFormField(newValues);
-	};
-
-	const handleAccessFieldsChange = (idx, changes) => {
-		const newValues = values.map((val, i) => {
-			if (i !== idx) {
-				return val;
-			}
-			return { ...val, ...changes };
-		});
-		setValues(newValues);
-		setFormField(newValues);
-	};
-
-	const setFormField = (newValues) => {
-		const filtered = newValues.filter((v) => v?.path?.trim() !== "").map(({ uiKey, ...rest }) => rest);
-		void setFieldValue(name, filtered);
-	};
-
-	const isOpen = (item) => expanded.includes(item.uiKey);
-
-	const locationLabel = (item) => `${item.locationType}${item.path}`;
-
-	const matchesFilter = (item) =>
-		`${locationLabel(item)} ${forwardSummary(item)}`.toLowerCase().includes(filter.trim().toLowerCase());
-
-	if (values.length === 0) {
+	if (fields.length === 0) {
+		if (readOnly) {
+			return (
+				<div className="my-3 text-center text-muted-foreground">
+					<T id="location.none" />
+				</div>
+			);
+		}
 		return (
 			<div className="text-center">
-				<button type="button" className="btn my-3" onClick={handleAdd}>
+				<Button className="my-3" onClick={handleAdd}>
 					<T id="action.add-location" />
-				</button>
+				</Button>
 			</div>
 		);
 	}
 
 	return (
-		<>
-			<div className="row g-2 mb-3">
-				<div className="col">
-					<div className="input-group">
-						<span className="input-group-text">
-							<IconSearch size={16} />
-						</span>
-						<input
-							type="text"
-							className="form-control"
-							autoComplete="off"
-							placeholder={intl.formatMessage({ id: "location.filter" })}
-							aria-label={intl.formatMessage({ id: "location.filter" })}
-							value={filter}
-							onChange={(e) => setFilter(e.target.value)}
-							onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-						/>
-
-						<button
-							type="button"
-							className="btn btn-icon"
-							title={intl.formatMessage({ id: "action.clear" })}
-							aria-label={intl.formatMessage({ id: "action.clear" })}
-							onClick={() => setFilter("")}
-						>
-							<IconX size={16} />
-						</button>
-					</div>
-				</div>
-				<div className="col-auto">
-					<button type="button" className="btn" onClick={handleAdd}>
-						<IconPlus size={16} className="me-1" />
+		<div className="flex flex-col gap-3">
+			<div className="flex items-center gap-2">
+				<InputGroup className="flex-1">
+					<InputGroupAddon>
+						<SearchIcon aria-hidden="true" />
+					</InputGroupAddon>
+					<InputGroupInput
+						type="text"
+						autoComplete="off"
+						placeholder={intl.formatMessage({ id: "location.filter" })}
+						aria-label={intl.formatMessage({ id: "location.filter" })}
+						value={filter}
+						onChange={(e) => setFilter(e.target.value)}
+						onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+					/>
+					<InputGroupAddon align="inline-end">
+						<TapTooltip content={intl.formatMessage({ id: "tooltip.filter-clear" })} tap={false}>
+							<InputGroupButton
+								size="icon-xs"
+								aria-label={intl.formatMessage({ id: "action.clear" })}
+								onClick={() => setFilter("")}
+							>
+								<XIcon aria-hidden="true" />
+							</InputGroupButton>
+						</TapTooltip>
+					</InputGroupAddon>
+				</InputGroup>
+				{readOnly ? null : (
+					<Button onClick={handleAdd}>
+						<PlusIcon data-icon="inline-start" aria-hidden="true" />
 						<T id="action.add-location" />
-					</button>
-				</div>
+					</Button>
+				)}
 			</div>
-			{!values.some(matchesFilter) && (
-				<div className="text-secondary text-center my-3">
+			{!controlledFields.some(matchesFilter) && (
+				<div className="my-3 text-center text-muted-foreground">
 					<T id="empty-search" />
 				</div>
 			)}
-			{values.map((item, idx) => (
-				<div
-					key={item.uiKey}
-					ref={(node) => {
-						if (node && scrollToKey.current === item.uiKey) {
-							scrollToKey.current = null;
-							node.scrollIntoView({ block: "nearest" });
-						}
+			{controlledFields.map((field, index) => (
+				<LocationRow
+					key={field.id}
+					name={name}
+					index={index}
+					rowKey={field.id}
+					row={field}
+					hostAuthRequest={hostAuthRequest}
+					acmeNotice={acmeRenewalNotice(field, { certificateId, npmproDnsChallenge }, certificates)}
+					isAdmin={isAdmin}
+					readOnly={readOnly}
+					open={expanded.includes(field.id) || forcedOpen(index)}
+					hidden={!matchesFilter(field) && !forcedOpen(index)}
+					advOpen={advVisible.includes(field.id) || (readOnly && Boolean(field.advancedConfig?.trim()))}
+					onToggle={() => toggle(field.id, expanded, setExpanded)}
+					onToggleAdv={() => toggle(field.id, advVisible, setAdvVisible)}
+					onRemove={() => handleRemove(index)}
+					recheckPaths={() => recheckRows("path")}
+					cardRef={(node) => {
+						if (node) cards.current.set(field.id, node);
+						else cards.current.delete(field.id);
 					}}
-					className={cn("card", "card-active", "mb-2", !matchesFilter(item) && "d-none")}
-					style={{ "--tblr-card-border-color": "var(--tblr-border-color)" }}
-				>
-					<div className={cn("card-header", "p-2", !isOpen(item) && "border-bottom-0")}>
-						<button
-							type="button"
-							className="d-flex flex-fill align-self-stretch align-items-center overflow-hidden p-0 text-start text-body bg-transparent border-0"
-							aria-expanded={isOpen(item)}
-							aria-controls={`location-body-${item.uiKey}`}
-							onClick={() => toggle(item.uiKey, expanded, setExpanded)}
-						>
-							{isOpen(item) ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />}
-							<span className="ms-2 fw-medium text-truncate">{locationLabel(item)}</span>
-							<span className="ms-2 text-secondary text-truncate">{forwardSummary(item)}</span>
-							{item.advancedConfig?.trim() && (
-								<span
-									className="ms-2 text-secondary d-flex align-items-center flex-shrink-0"
-									role="img"
-									title={intl.formatMessage({ id: "nginx-config.label" })}
-									aria-label={intl.formatMessage({ id: "nginx-config.label" })}
-								>
-									<IconSettings size={16} />
-								</span>
-							)}
-						</button>
-						<button
-							type="button"
-							className="btn btn-action ms-2"
-							title={intl.formatMessage({ id: "action.delete" })}
-							aria-label={intl.formatMessage({ id: "action.delete" })}
-							onClick={() => handleRemove(idx)}
-						>
-							<IconTrash size={16} className="icon" />
-						</button>
-					</div>
-					<div
-						className={cn("card-body", !isOpen(item) && "d-none")}
-						id={`location-body-${item.uiKey}`}
-						onInvalid={() =>
-							flushSync(() => {
-								setFilter("");
-								setExpanded((keys) => (keys.includes(item.uiKey) ? keys : [...keys, item.uiKey]));
-							})
-						}
-					>
-						<div className="row mb-3">
-							<label className="row cursor-pointer" htmlFor={`npmplusEnabled-${item.uiKey}`}>
-								<span className="col">
-									<T id="enabled" />
-								</span>
-								<span className="col-auto">
-									<span className="form-check form-check-single form-switch">
-										<input
-											id={`npmplusEnabled-${item.uiKey}`}
-											className={cn("form-check-input", {
-												"bg-lime": item.npmplusEnabled,
-											})}
-											type="checkbox"
-											checked={item.npmplusEnabled}
-											onChange={(e) => handleChange(idx, "npmplusEnabled", e.target.checked)}
-										/>
-									</span>
-								</span>
-							</label>
-						</div>
-						<div className="row">
-							<div className="col-md-10">
-								<div className="input-group mb-3">
-									<span className="input-group-text">Location</span>
-									<select
-										id={`locationType-${item.uiKey}`}
-										className="form-select w-auto flex-grow-0"
-										value={item.locationType}
-										onChange={(e) => handleChange(idx, "locationType", e.target.value)}
-									>
-										<option value="" />
-										<option value="@">@</option>
-										<option value="= ">=</option>
-										<option value="~ ">~</option>
-										<option value="~* ">~*</option>
-										<option value="^~ ">^~</option>
-									</select>
-									<input
-										type="text"
-										className="form-control"
-										placeholder="/path"
-										autoComplete="off"
-										required
-										pattern="\S{1,255}"
-										value={item.path}
-										onChange={(e) => handleChange(idx, "path", e.target.value)}
-									/>
-								</div>
-							</div>
-							<div className="col-md-2 text-end">
-								<button
-									type="button"
-									className="btn p-0"
-									title="Advanced"
-									onClick={() => toggle(item.uiKey, advVisible, setAdvVisible)}
-								>
-									<IconSettings size={20} />
-									{item?.advancedConfig?.trim() ? "*" : ""}
-								</button>
-							</div>
-						</div>
-						{!item.path?.endsWith("/") && (item.locationType === "" || item.locationType === "^~ ") && (
-							<p className="text-warning">
-								<IconAlertTriangle size={16} className="me-1" />
-								<T id="proxy-host.location-no-trailing-slash-warning" />
-							</p>
-						)}
-						<div className="row">
-							<div className="col-md-3">
-								<div className="mb-3">
-									<label className="form-label" htmlFor={`forwardScheme-${item.uiKey}`}>
-										<T id="host.forward-scheme" />
-									</label>
-									<select
-										id={`forwardScheme-${item.uiKey}`}
-										className="form-control"
-										value={item.forwardScheme}
-										onChange={(e) => handleChange(idx, "forwardScheme", e.target.value)}
-									>
-										<option value="http">http://</option>
-										<option value="https">https://</option>
-										<option value="path">path: </option>
-										<option value="empty">empty</option>
-										<option value="grpc">grpc://</option>
-										<option value="grpcs">grpcs://</option>
-									</select>
-								</div>
-							</div>
-							<div className="col-md-6">
-								<div className="mb-3">
-									<label className="form-label" htmlFor={`forwardHost-${item.uiKey}`}>
-										<T id="proxy-host.forward-host-path" />
-									</label>
-									<input
-										id={`forwardHost-${item.uiKey}`}
-										type="text"
-										className="form-control"
-										required={item.forwardScheme !== "empty"}
-										pattern="(?=\S{0,255}$)[^\s\/]{0,253}(\/\S*)?"
-										placeholder="eg: 10.0.0.1/path/"
-										value={item.forwardHost}
-										onChange={(e) => handleChange(idx, "forwardHost", e.target.value)}
-									/>
-								</div>
-							</div>
-							<div className="col-md-3">
-								<div className="mb-3">
-									<label className="form-label" htmlFor={`forwardPort-${item.uiKey}`}>
-										<T id="host.forward-port" />
-									</label>
-									<input
-										id={`forwardPort-${item.uiKey}`}
-										type="number"
-										min={1}
-										max={65535}
-										className="form-control"
-										placeholder="eg: 8081"
-										value={item.forwardPort || ""}
-										onChange={(e) => handleChange(idx, "forwardPort", e.target.value)}
-									/>
-								</div>
-							</div>
-
-							<div className="my-3">
-								<h4 className="py-2">
-									<T id="options" />
-								</h4>
-								<div className="divide-y">
-									<div>
-										<label className="row cursor-pointer" htmlFor={`npmplusNoindex-${item.uiKey}`}>
-											<span className="col">
-												<T id="host.flags.send-noindex" />
-											</span>
-											<span className="col-auto">
-												<span className="form-check form-check-single form-switch">
-													<input
-														id={`npmplusNoindex-${item.uiKey}`}
-														className={cn("form-check-input", {
-															"bg-lime": item.npmplusNoindex,
-														})}
-														type="checkbox"
-														checked={item.npmplusNoindex}
-														onChange={(e) =>
-															handleChange(idx, "npmplusNoindex", e.target.checked)
-														}
-													/>
-												</span>
-											</span>
-										</label>
-									</div>
-									<div>
-										<label
-											className="row cursor-pointer"
-											htmlFor={`npmplusCrowdsecAppsec-${item.uiKey}`}
-										>
-											<span className="col">
-												<T id="host.flags.disable-crowdsec-appsec" />
-											</span>
-											<span className="col-auto">
-												<span className="form-check form-check-single form-switch">
-													<input
-														id={`npmplusCrowdsecAppsec-${item.uiKey}`}
-														className={cn("form-check-input", {
-															"bg-lime": item.npmplusCrowdsecAppsec,
-														})}
-														type="checkbox"
-														checked={item.npmplusCrowdsecAppsec}
-														onChange={(e) =>
-															handleChange(idx, "npmplusCrowdsecAppsec", e.target.checked)
-														}
-													/>
-												</span>
-											</span>
-										</label>
-									</div>
-									<div>
-										<label
-											className="row cursor-pointer"
-											htmlFor={`npmplusProxyRequestBuffering-${item.uiKey}`}
-										>
-											<span className="col">
-												<T id="host.flags.disable-request-buffering" />
-											</span>
-											<span className="col-auto">
-												<span className="form-check form-check-single form-switch">
-													<input
-														id={`npmplusProxyRequestBuffering-${item.uiKey}`}
-														className={cn("form-check-input", {
-															"bg-lime": item.npmplusProxyRequestBuffering,
-														})}
-														type="checkbox"
-														checked={item.npmplusProxyRequestBuffering}
-														onChange={(e) =>
-															handleChange(
-																idx,
-																"npmplusProxyRequestBuffering",
-																e.target.checked,
-															)
-														}
-														disabled={!["http", "https"].includes(item.forwardScheme)}
-													/>
-												</span>
-											</span>
-										</label>
-									</div>
-									<div>
-										<label
-											className="row cursor-pointer"
-											htmlFor={`npmplusProxyResponseBuffering-${item.uiKey}`}
-										>
-											<span className="col">
-												<T id="host.flags.disable-response-buffering" />
-											</span>
-											<span className="col-auto">
-												<span className="form-check form-check-single form-switch">
-													<input
-														id={`npmplusProxyResponseBuffering-${item.uiKey}`}
-														className={cn("form-check-input", {
-															"bg-lime": item.npmplusProxyResponseBuffering,
-														})}
-														type="checkbox"
-														checked={item.npmplusProxyResponseBuffering}
-														onChange={(e) =>
-															handleChange(
-																idx,
-																"npmplusProxyResponseBuffering",
-																e.target.checked,
-															)
-														}
-														disabled={!["http", "https"].includes(item.forwardScheme)}
-													/>
-												</span>
-											</span>
-										</label>
-									</div>
-									<div>
-										<label
-											className="row cursor-pointer"
-											htmlFor={`npmplusUpstreamCompression-${item.uiKey}`}
-										>
-											<span className="col">
-												<T id="host.flags.upstream-compression" />
-											</span>
-											<span className="col-auto">
-												<span className="form-check form-check-single form-switch">
-													<input
-														id={`npmplusUpstreamCompression-${item.uiKey}`}
-														className={cn("form-check-input", {
-															"bg-lime": item.npmplusUpstreamCompression,
-														})}
-														type="checkbox"
-														checked={item.npmplusUpstreamCompression}
-														onChange={(e) =>
-															handleChange(
-																idx,
-																"npmplusUpstreamCompression",
-																e.target.checked,
-															)
-														}
-														disabled={["path", "empty"].includes(item.forwardScheme)}
-													/>
-												</span>
-											</span>
-										</label>
-									</div>
-									<div>
-										<label
-											className="row cursor-pointer"
-											htmlFor={`npmplusFancyindex-${item.uiKey}`}
-										>
-											<span className="col">
-												<T id="host.flags.fancyindex" />
-											</span>
-											<span className="col-auto">
-												<span className="form-check form-check-single form-switch">
-													<input
-														id={`npmplusFancyindex-${item.uiKey}`}
-														className={cn("form-check-input", {
-															"bg-lime": item.npmplusFancyindex,
-														})}
-														type="checkbox"
-														checked={item.npmplusFancyindex}
-														onChange={(e) =>
-															handleChange(idx, "npmplusFancyindex", e.target.checked)
-														}
-														disabled={item.forwardScheme !== "path"}
-													/>
-												</span>
-											</span>
-										</label>
-									</div>
-									<div>
-										<label
-											className="row cursor-pointer"
-											htmlFor={`npmplusXFrameOptions-${item.uiKey}`}
-										>
-											<span className="col">X-Frame-Options</span>
-											<span className="col-auto">
-												<select
-													id={`npmplusXFrameOptions-${item.uiKey}`}
-													className="form-select"
-													value={item.npmplusXFrameOptions}
-													onChange={(e) =>
-														handleChange(idx, "npmplusXFrameOptions", e.target.value)
-													}
-												>
-													<option value="SAMEORIGIN">SAMEORIGIN</option>
-													<option value="DENY">DENY</option>
-													<option value="none">none</option>
-													<option value="upstream">upstream</option>
-												</select>
-											</span>
-										</label>
-									</div>
-									<div>
-										<label
-											className="row cursor-pointer"
-											htmlFor={`npmplusAuthRequest-${item.uiKey}`}
-										>
-											<span className="col">
-												<T id="host.auth-request" />
-											</span>
-											<span className="col-auto">
-												<select
-													id={`npmplusAuthRequest-${item.uiKey}`}
-													className="form-select"
-													value={item.npmplusAuthRequest}
-													onChange={(e) =>
-														handleChange(idx, "npmplusAuthRequest", e.target.value)
-													}
-												>
-													<option value="none">none</option>
-													<option value="anubis">anubis</option>
-													<option value="tinyauth">tinyauth</option>
-													<option value="oauth2proxy">oauth2proxy</option>
-													<option value="voidauth">voidauth</option>
-													<option value="authelia">authelia (modern)</option>
-													<option value="authentik">authentik</option>
-													<option value="authentik-send-basic-auth">
-														authentik-send-basic-auth
-													</option>
-												</select>
-											</span>
-										</label>
-									</div>
-									{item?.npmplusAuthRequest?.length > 0 && item.npmplusAuthRequest !== "none" && (
-										<div>
-											<label
-												className="row cursor-pointer"
-												htmlFor={`npmplusAuthRequestUpstream-${item.uiKey}`}
-											>
-												<span className="col">
-													<T id="host.auth-request-upstream" />
-												</span>
-												<span className="col-auto">
-													<input
-														id={`npmplusAuthRequestUpstream-${item.uiKey}`}
-														type="text"
-														className={`form-control ${item.npmplusAuthRequestUpstream && !upstreamUrlPattern.test(item.npmplusAuthRequestUpstream) ? "is-invalid" : ""}`}
-														placeholder="keep empty to reuse env value"
-														maxLength={255}
-														pattern="^https?://(([^\s\/:]+|\[[a-fA-F0-9:]+\]):[0-9]+|cu_[^\s\/:]+)$"
-														value={item.npmplusAuthRequestUpstream}
-														onChange={(e) =>
-															handleChange(
-																idx,
-																"npmplusAuthRequestUpstream",
-																e.target.value,
-															)
-														}
-													/>
-
-													{item.npmplusAuthRequestUpstream &&
-													!upstreamUrlPattern.test(item.npmplusAuthRequestUpstream) ? (
-														<div className="invalid-feedback">
-															<T id="error.invalid-upstream-url" />
-														</div>
-													) : null}
-												</span>
-											</label>
-										</div>
-									)}
-								</div>
-							</div>
-							<div className="my-3">
-								<h4 className="py-2">
-									<T id="proxy-host.access-lists" />
-								</h4>
-								<AccessFields
-									initialAccessListType={item?.npmplusAccessListType}
-									location={item.path}
-									initialAccessListIds={item?.npmplusAccessListIds}
-									onChange={(changes) => handleAccessFieldsChange(idx, changes)}
-									authRequest={item.npmplusAuthRequest}
-								/>
-							</div>
-						</div>
-						{advVisible.includes(item.uiKey) && (
-							<div className="">
-								<textarea
-									className="form-control font-monospace"
-									spellCheck={false}
-									placeholder={intl.formatMessage({
-										id: "nginx-config.placeholder",
-									})}
-									value={item.advancedConfig}
-									onChange={(e) => handleChange(idx, "advancedConfig", e.target.value)}
-									rows={8}
-								/>
-							</div>
-						)}
-					</div>
-				</div>
+				/>
 			))}
-		</>
+		</div>
 	);
 }

@@ -1,54 +1,47 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createStream, getStream, updateStream } from "src/api/backend";
+import { createStream, getStream, getStreams, updateStream } from "src/api/backend";
+import { createHostHooks } from "./hostHooks";
 
-const fetchStream = (id) => {
-	if (id === "new") {
-		return Promise.resolve({
-			id: 0,
-			createdOn: "",
-			modifiedOn: "",
-			ownerUserId: 0,
-			incomingPort: "",
-			forwardingHost: "",
-			forwardingPort: "",
-			tcpForwarding: true,
-			udpForwarding: false,
-			npmplusProxyProtocolForwarding: 0,
-			npmplusProxyTls: false,
-			npmplusAdvancedConfig: "",
-			npmplusDirectory: "",
-			npmplusMtlsCertificateId: 0,
-			npmplusMtlsVerifyClientOptional: false,
-			enabled: true,
-			certificateId: 0,
-			npmplusDescription: "",
-		});
-	}
-	return getStream(id);
-};
+const {
+	useOne: useStream,
+	useList: useStreams,
+	useSave: useSetStream,
+} = createHostHooks("stream", {
+	get: getStream,
+	getAll: getStreams,
+	create: createStream,
+	update: updateStream,
+	empty: () => ({
+		id: 0,
+		createdOn: "",
+		modifiedOn: "",
+		ownerUserId: 0,
+		incomingPort: "",
+		forwardingHost: "",
+		forwardingPort: "",
+		npmproServers: [],
+		npmproLbMethod: "round_robin",
+		npmproLbHashKey: "",
+		npmproLbWeight: 1,
+		npmproLbMaxFails: 1,
+		npmproLbFailTimeout: 10,
+		npmproLbBackup: false,
+		npmproLbDown: false,
+		tcpForwarding: true,
+		udpForwarding: false,
+		npmproProxyProtocolForwarding: 0,
+		npmproProxyTls: false,
+		npmproAdvancedConfig: "",
+		npmproDirectory: "",
+		npmproTags: [],
+		npmproMtlsCertificateId: 0,
+		npmproMtlsVerifyClientOptional: false,
+		enabled: true,
+		certificateId: 0,
+		npmproDescription: "",
+		npmproRateLimitEnabled: false,
+		npmproRateLimitConnections: 10,
+		npmproRateLimitDryRun: false,
+	}),
+});
 
-const useStream = (id) => {
-	return useQuery({
-		queryKey: ["stream", id],
-		queryFn: () => fetchStream(id),
-		staleTime: 60 * 1000, // 1 minute
-	});
-};
-
-const useSetStream = () => {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: (values) => (values.id ? updateStream(values) : createStream(values)),
-		onSuccess: async ({ id }) => {
-			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: ["stream", id] }),
-				queryClient.invalidateQueries({ queryKey: ["streams"] }),
-				queryClient.invalidateQueries({ queryKey: ["audit-logs"] }),
-				queryClient.invalidateQueries({ queryKey: ["host-report"] }),
-				queryClient.invalidateQueries({ queryKey: ["certificates"] }),
-			]);
-		},
-	});
-};
-
-export { useSetStream, useStream };
+export { useSetStream, useStream, useStreams };

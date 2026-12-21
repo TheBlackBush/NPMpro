@@ -9,19 +9,31 @@
 		"incoming_port",
 		"forwarding_host",
 		"forwarding_port",
+		"npmpro_servers",
+		"npmpro_lb_method",
+		"npmpro_lb_hash_key",
+		"npmpro_lb_weight",
+		"npmpro_lb_max_fails",
+		"npmpro_lb_fail_timeout",
+		"npmpro_lb_backup",
+		"npmpro_lb_down",
+		"npmpro_rate_limit_enabled",
+		"npmpro_rate_limit_connections",
+		"npmpro_rate_limit_dry_run",
 		"tcp_forwarding",
 		"udp_forwarding",
-		"npmplus_proxy_protocol_forwarding",
-		"npmplus_proxy_tls",
+		"npmpro_proxy_protocol_forwarding",
+		"npmpro_proxy_tls",
 		"enabled",
-		"npmplus_advanced_config",
-		"npmplus_description",
+		"npmpro_advanced_config",
+		"npmpro_description",
+		"npmpro_tags",
 		"certificate_id",
-		"npmplus_nginx_online",
-		"npmplus_nginx_err",
-		"npmplus_directory",
-		"npmplus_mtls_certificate_id",
-		"npmplus_mtls_verify_client_optional"
+		"npmpro_nginx_online",
+		"npmpro_nginx_err",
+		"npmpro_directory",
+		"npmpro_mtls_certificate_id",
+		"npmpro_mtls_verify_client_optional"
 	],
 	"additionalProperties": false,
 	"properties": {
@@ -41,74 +53,163 @@
 			"type": "string",
 			"pattern": "^([0-9]{1,5}$|[0-9]{1,5}-[0-9]{1,5}$)",
 			"maxLength": 11,
+			"description": "A port from 1 to 65535 or a range start-end (lowest first) of at most 1000 ports. A port NPMpro listens on itself is refused for the protocols the stream uses: HTTP_PORT and NPM_PORT over TCP, HTTPS_PORT over TCP and, while HTTP/3 is on, over UDP. A stored value keeps saving; a merge or page import checks the value of every stream it writes.",
 			"example": 9090
 		},
 		"forwarding_host": {
 			"type": "string",
 			"minLength": 1,
 			"maxLength": 253,
-			"pattern": "^\\S+$",
-			"example": "127.0.0.1"
+			"pattern": "^[^\\s;{}\"'\\\\#]+$",
+			"example": "127.0.0.1",
+			"description": "Address of the upstream server: a host name or IP address. A name starting with `cu_` refers to a custom upstream block (leave the port empty then)."
 		},
 		"forwarding_port": {
 			"type": "string",
 			"pattern": "^([0-9]{0,5}|\\$server_port)$",
 			"maxLength": 12,
 			"default": "",
-			"example": 80
+			"example": 80,
+			"description": "Port of the upstream server. `$server_port` forwards to the port the visitor connected to (the way to forward a range). Empty leaves the port out of the upstream address; a stream with extra servers, a balancing method or first-server options needs a port here unless the host is a `unix:` socket."
+		},
+		"npmpro_servers": {
+			"type": "array",
+			"maxItems": 31,
+			"items": {
+				"$ref": "./upstream-server-object.json"
+			},
+			"default": [],
+			"description": "The extra servers of the upstream group, in order, after the first one in forwarding_host and forwarding_port. Each port is a whole number from 1 to 65535 (0 for a `unix:` socket): nginx has no default port for a stream server. Omitted on update: the stored ones stay. Not for a stream on $server_port or a cu_ host."
+		},
+		"npmpro_lb_method": {
+			"type": "string",
+			"enum": [
+				"round_robin",
+				"least_conn",
+				"hash",
+				"random_two"
+			],
+			"default": "round_robin",
+			"example": "round_robin",
+			"description": "How the connections are shared: `round_robin` by weight, `least_conn` to the server with the fewest active connections, `hash` by the client address, `random_two` picks two at random and takes the one with fewer connections. `hash` and `random_two` take no backup server."
+		},
+		"npmpro_lb_hash_key": {
+			"type": "string",
+			"enum": [
+				"",
+				"$remote_addr"
+			],
+			"default": "",
+			"example": "",
+			"description": "Set by NPMpro: $remote_addr for the hash method, empty otherwise."
+		},
+		"npmpro_lb_weight": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 100,
+			"default": 1,
+			"example": 1,
+			"description": "The first server's own share of the connections (nginx weight), 1 to 100."
+		},
+		"npmpro_lb_max_fails": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 100,
+			"default": 1,
+			"example": 1,
+			"description": "The first server's own failed attempts within fail_timeout after which it is taken out for fail_timeout; 0 turns the accounting off. Passive only: NPMpro sends no health probes."
+		},
+		"npmpro_lb_fail_timeout": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 3600,
+			"default": 10,
+			"example": 10,
+			"description": "The first server's own fail timeout in seconds: the window for max_fails and how long it stays out."
+		},
+		"npmpro_lb_backup": {
+			"type": "boolean",
+			"default": false,
+			"example": false,
+			"description": "The first server's own backup flag: it gets connections only when every other server is unavailable. Not with the hash or random_two methods."
+		},
+		"npmpro_lb_down": {
+			"type": "boolean",
+			"default": false,
+			"example": false,
+			"description": "The first server's own down flag: marked unavailable, it gets no connections."
+		},
+		"npmpro_rate_limit_enabled": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_enabled"
+		},
+		"npmpro_rate_limit_connections": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_connections"
+		},
+		"npmpro_rate_limit_dry_run": {
+			"$ref": "../common.json#/properties/npmpro_rate_limit_dry_run"
 		},
 		"tcp_forwarding": {
 			"type": "boolean",
 			"default": false,
-			"example": true
+			"example": true,
+			"description": "Whether TCP connections to the incoming port are forwarded."
 		},
 		"udp_forwarding": {
 			"type": "boolean",
 			"default": false,
-			"example": false
+			"example": false,
+			"description": "Whether UDP datagrams to the incoming port are forwarded."
 		},
-		"npmplus_proxy_protocol_forwarding": {
+		"npmpro_proxy_protocol_forwarding": {
+			"description": "PROXY protocol to the upstream: 0 off, 1 v1, 2 v2. UDP only sends v2, so with UDP forwarding 1 is saved as 2, and a stream with TCP and UDP forwarding then sends v2 on TCP too",
 			"type": "integer",
-			"enum": [0, 1, 2],
+			"enum": [
+				0,
+				1,
+				2
+			],
 			"default": 0,
 			"example": 0
 		},
-		"npmplus_proxy_tls": {
+		"npmpro_proxy_tls": {
 			"type": "boolean",
 			"default": false,
-			"example": false
+			"example": false,
+			"description": "Whether nginx connects to the upstream over TLS. A stream with UDP forwarding enabled is saved with this off."
 		},
 		"enabled": {
 			"$ref": "../common.json#/properties/enabled"
 		},
 		"certificate_id": {
-			"$ref": "../common.json#/properties/certificate_id"
+			"$ref": "../common.json#/properties/certificate_id",
+			"description": "The certificate id for TLS on the incoming port, 0 for none, or `new` in a request to request one. A stream with UDP forwarding enabled is saved with 0."
 		},
-		"npmplus_advanced_config": {
+		"npmpro_advanced_config": {
+			"description": "Raw nginx config. Only administrators can set or change it; other users can only keep the stored value.",
 			"type": "string",
 			"default": "",
 			"example": ""
 		},
-		"npmplus_nginx_online": {
-			"$ref": "../common.json#/properties/npmplus_nginx_online"
+		"npmpro_nginx_online": {
+			"$ref": "../common.json#/properties/npmpro_nginx_online"
 		},
-		"npmplus_nginx_err": {
-			"$ref": "../common.json#/properties/npmplus_nginx_err"
+		"npmpro_nginx_err": {
+			"$ref": "../common.json#/properties/npmpro_nginx_err"
 		},
-		"npmplus_directory": {
-			"$ref": "../common.json#/properties/npmplus_directory"
+		"npmpro_directory": {
+			"$ref": "../common.json#/properties/npmpro_directory"
 		},
-		"npmplus_mtls_certificate_id": {
-			"$ref": "../common.json#/properties/npmplus_mtls_certificate_id"
+		"npmpro_mtls_certificate_id": {
+			"$ref": "../common.json#/properties/npmpro_mtls_certificate_id"
 		},
-		"npmplus_mtls_verify_client_optional": {
-			"$ref": "../common.json#/properties/npmplus_mtls_verify_client_optional"
+		"npmpro_mtls_verify_client_optional": {
+			"$ref": "../common.json#/properties/npmpro_mtls_verify_client_optional"
 		},
-		"npmplus_description": {
-			"type": "string",
-			"maxLength": 255,
-			"default": "",
-			"example": "MariaDB database connection"
+		"npmpro_description": {
+			"$ref": "../common.json#/properties/npmpro_description"
+		},
+		"npmpro_tags": {
+			"$ref": "../common.json#/properties/npmpro_tags"
 		},
 		"certificate": {
 			"oneOf": [
@@ -119,10 +220,12 @@
 					"$ref": "./certificate-object.json"
 				}
 			],
-			"example": null
+			"example": null,
+			"description": "The host's certificate, null when it has none. Only the list answer carries it, and only with `expand=certificate`."
 		},
 		"owner": {
-			"$ref": "./user-object.json"
+			"$ref": "./user-object.json",
+			"description": "The user who created the host. Only the list answer carries it, and only with `expand=owner`."
 		}
 	}
 }

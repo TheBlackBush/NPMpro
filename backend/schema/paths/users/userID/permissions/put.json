@@ -1,6 +1,6 @@
 {
 	"operationId": "updateUserPermissions",
-	"summary": "Update a User's Permissions",
+	"summary": "Set the permissions of a user",
 	"tags": [
 		"users"
 	],
@@ -18,7 +18,7 @@
 				"minimum": 1
 			},
 			"required": true,
-			"description": "User ID",
+			"description": "ID of the user",
 			"example": 2
 		}
 	],
@@ -28,23 +28,88 @@
 		"content": {
 			"application/json": {
 				"schema": {
-					"$ref": "../../../../components/permission-object.json"
+					"type": "object",
+					"minProperties": 1,
+					"additionalProperties": false,
+					"properties": {
+						"visibility": {
+							"$ref": "../../../../components/permission-object.json#/properties/visibility"
+						},
+						"access_lists": {
+							"$ref": "../../../../components/permission-object.json#/properties/access_lists"
+						},
+						"dead_hosts": {
+							"$ref": "../../../../components/permission-object.json#/properties/dead_hosts"
+						},
+						"proxy_hosts": {
+							"$ref": "../../../../components/permission-object.json#/properties/proxy_hosts"
+						},
+						"redirection_hosts": {
+							"$ref": "../../../../components/permission-object.json#/properties/redirection_hosts"
+						},
+						"streams": {
+							"$ref": "../../../../components/permission-object.json#/properties/streams"
+						},
+						"certificates": {
+							"$ref": "../../../../components/permission-object.json#/properties/certificates"
+						},
+						"meta": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": [
+								"proxy_host_ids"
+							],
+							"properties": {
+								"proxy_host_ids": {
+									"type": "array",
+									"maxItems": 10000,
+									"items": {
+										"type": "integer",
+										"minimum": 1,
+										"maximum": 2147483647
+									},
+									"example": [
+										1,
+										2
+									],
+									"description": "The ids of the proxy hosts. Ids of hosts that do not exist are dropped, duplicates count once."
+								}
+							},
+							"description": "The proxy hosts of other users this user may use too (Allowed Proxy Hosts), in the format of nginx-proxy-manager. It replaces the stored list; a request without it keeps the list. It works only with the visibility `user` and proxy hosts that are not hidden: a save with another visibility or with hidden proxy hosts empties it, and it has no effect for an administrator."
+						}
+					}
 				},
-				"example": {
-					"visibility": "all",
-					"access_lists": "view",
-					"certificates": "view",
-					"dead_hosts": "hidden",
-					"proxy_hosts": "manage",
-					"redirection_hosts": "hidden",
-					"streams": "hidden"
+				"examples": {
+					"default": {
+						"value": {
+							"visibility": "all",
+							"access_lists": "view",
+							"certificates": "view",
+							"dead_hosts": "hidden",
+							"proxy_hosts": "manage",
+							"redirection_hosts": "hidden",
+							"streams": "hidden"
+						}
+					},
+					"allowedHosts": {
+						"value": {
+							"visibility": "user",
+							"proxy_hosts": "view",
+							"meta": {
+								"proxy_host_ids": [
+									1,
+									2
+								]
+							}
+						}
+					}
 				}
 			}
 		}
 	},
 	"responses": {
 		"200": {
-			"description": "200 response",
+			"description": "true when the permissions were saved",
 			"content": {
 				"application/json": {
 					"examples": {
@@ -57,6 +122,10 @@
 					}
 				}
 			}
+		},
+		"403": {
+			"description": "Not allowed: API tokens are refused here, use a signed-in session. The answer is an error with the message `API tokens cannot manage users`."
 		}
-	}
+	},
+	"description": "Sets the visibility and the access level (manage, view or hidden) of each section for a user; only the fields sent change. Access lists cannot be hidden while proxy hosts are visible, and certificates cannot be hidden while any host type is visible (400). Lowering a user's permissions lowers their API tokens at once.\n\nNeeds: a signed-in session of an administrator (API tokens are refused)"
 }

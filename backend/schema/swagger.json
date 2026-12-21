@@ -1,9 +1,9 @@
 {
 	"openapi": "3.1.0",
 	"info": {
-		"title": "NPMplus API",
-		"version": "2.x.x",
-		"description": "This is the official API documentation for NPMplus.\n\nMost endpoints require authentication via a token cookie. You can generate a token by logging in via the `POST /tokens` endpoint."
+		"title": "NPMpro API",
+		"version": "1",
+		"description": "Loaded from getting-started.md by schema/index.js"
 	},
 	"servers": [
 		{
@@ -17,64 +17,84 @@
 	},
 	"tags": [
 		{
-			"name": "public",
-			"description": "Endpoints that do not require authentication"
-		},
-		{
-			"name": "auth",
-			"description": "Endpoints used by the nginx auth_request directive"
-		},
-		{
-			"name": "audit-log",
-			"description": "Endpoints related to Audit Logs"
-		},
-		{
-			"name": "access-lists",
-			"description": "Endpoints related to Access Lists"
-		},
-		{
-			"name": "certificates",
-			"description": "Endpoints related to Certificates"
-		},
-		{
-			"name": "404-hosts",
-			"description": "Endpoints related to 404 Hosts"
+			"name": "reports",
+			"description": "The counts the dashboard shows: hosts per type and their state, and the backup schedules that failed."
 		},
 		{
 			"name": "proxy-hosts",
-			"description": "Endpoints related to Proxy Hosts"
+			"description": "Proxy hosts send the requests for their domains to an upstream server. Saving one writes its nginx config and reloads nginx; a config nginx refuses is stored, shown with its error (`npmpro_nginx_online` false, `npmpro_nginx_err`) and left out until it is fixed."
 		},
 		{
 			"name": "redirection-hosts",
-			"description": "Endpoints related to Redirection Hosts"
+			"description": "Redirection hosts answer the requests for their domains with a redirect to another address, keeping the path when asked. Saving one reloads nginx like a proxy host."
+		},
+		{
+			"name": "404-hosts",
+			"description": "404 hosts answer every request for their domains with a not found page: the built-in one, a global landing page or their own HTML."
 		},
 		{
 			"name": "streams",
-			"description": "Endpoints related to Streams"
+			"description": "Streams forward TCP or UDP ports to an upstream server, outside HTTP. Each one listens on its own incoming port of the container."
 		},
 		{
-			"name": "reports",
-			"description": "Endpoints for viewing reports"
+			"name": "certificates",
+			"description": "TLS certificates: requested from Let's Encrypt or another ACME server (HTTP or DNS challenge), or uploaded. NPMpro renews ACME certificates on its own; the answers never contain a private key. Saved DNS provider credentials for DNS challenges, shared by several certificates, are under this group too (`/nginx/dns-credentials`); the answers never contain the credential values."
+		},
+		{
+			"name": "access-lists",
+			"description": "Access lists protect proxy hosts with HTTP basic authentication, client address rules or both. The answers never contain password hashes."
+		},
+		{
+			"name": "monitoring",
+			"description": "Traffic statistics and the active CrowdSec decisions, as the Monitoring pages show them. Administrators only."
 		},
 		{
 			"name": "settings",
-			"description": "Endpoints for managing application settings"
+			"description": "The settings of every Settings section: the default site and landing pages, network, nginx, sign-in (OIDC), forward authentication, CrowdSec, certificates and TLS, monitoring, GeoIP, logs and the startup environment. Administrators only; a value set by an environment variable is reported as locked and cannot be saved."
 		},
 		{
-			"name": "tokens",
-			"description": "Endpoints for managing authentication tokens"
+			"name": "backups",
+			"description": "Backups of the NPMpro data: create, download, upload, schedule, and restore (replace or merge, chosen per part). Administrators only; API tokens are never part of a backup."
+		},
+		{
+			"name": "database",
+			"description": "The database in use and a move of NPMpro to another database (SQLite, MySQL or PostgreSQL). Administrators only."
 		},
 		{
 			"name": "users",
-			"description": "Endpoints for managing users"
+			"description": "User accounts, their permissions, MFA and sign-in links. Managing users needs a signed-in session: no API token can create, list, change or delete users."
+		},
+		{
+			"name": "audit-log",
+			"description": "Every change made in NPMpro, with who made it and, for a request made with an API token, the token's name. Administrators only."
+		},
+		{
+			"name": "api-tokens",
+			"description": "API tokens of the signed-in user, and every user's tokens for administrators. These routes need a signed-in session: a token cannot create, list or revoke tokens."
+		},
+		{
+			"name": "mcp",
+			"description": "The MCP endpoint for AI assistants and the list of its tools. It takes an API token as a bearer, never a session cookie; see MCP for AI assistants above."
+		},
+		{
+			"name": "tokens",
+			"description": "Signing in to the web interface with email and password (and a second factor): the session token routes. Scripts use API tokens instead."
+		},
+		{
+			"name": "public",
+			"description": "Routes that need no sign-in: the health check, the first administrator of a new instance, the OIDC sign-in redirect, callback and icon, and the password reset by mail (request, check and confirm)."
 		},
 		{
 			"name": "version",
-			"description": "Endpoints related to the running version"
+			"description": "The check for a newer NPMpro version."
 		},
 		{
 			"name": "docs",
-			"description": "Endpoints related to this API documentation"
+			"description": "This reference itself: the interactive page and the OpenAPI schema it is built from."
+		},
+		{
+			"name": "auth",
+			"description": "The checks nginx runs (auth_request) before it serves admin pages such as GoAccess and avatars. They need a signed-in session and are not meant for scripts."
 		}
 	],
 	"paths": {
@@ -103,9 +123,34 @@
 				"$ref": "./paths/oidc/get.json"
 			}
 		},
+		"/oidc/icon": {
+			"get": {
+				"$ref": "./paths/oidc/icon/get.json"
+			}
+		},
 		"/oidc/callback": {
 			"get": {
 				"$ref": "./paths/oidc/callback/get.json"
+			}
+		},
+		"/api-tokens": {
+			"get": {
+				"$ref": "./paths/api-tokens/get.json"
+			}
+		},
+		"/api-tokens/{tokenID}": {
+			"delete": {
+				"$ref": "./paths/api-tokens/tokenID/delete.json"
+			}
+		},
+		"/mcp": {
+			"post": {
+				"$ref": "./paths/mcp/post.json"
+			}
+		},
+		"/mcp/tools": {
+			"get": {
+				"$ref": "./paths/mcp/tools/get.json"
 			}
 		},
 		"/audit-log": {
@@ -118,12 +163,22 @@
 				"$ref": "./paths/audit-log/id/get.json"
 			}
 		},
+		"/nginx/retry-failed": {
+			"post": {
+				"$ref": "./paths/nginx/retry-failed/post.json"
+			}
+		},
 		"/nginx/access-lists": {
 			"get": {
 				"$ref": "./paths/nginx/access-lists/get.json"
 			},
 			"post": {
 				"$ref": "./paths/nginx/access-lists/post.json"
+			}
+		},
+		"/nginx/access-lists/geoip": {
+			"get": {
+				"$ref": "./paths/nginx/access-lists/geoip/get.json"
 			}
 		},
 		"/nginx/access-lists/{listID}": {
@@ -150,9 +205,24 @@
 				"$ref": "./paths/nginx/certificates/dns-providers/get.json"
 			}
 		},
+		"/nginx/certificates/acme-servers": {
+			"get": {
+				"$ref": "./paths/nginx/certificates/acme-servers/get.json"
+			}
+		},
 		"/nginx/certificates/validate": {
 			"post": {
 				"$ref": "./paths/nginx/certificates/validate/post.json"
+			}
+		},
+		"/nginx/certificates/caa-check": {
+			"post": {
+				"$ref": "./paths/nginx/certificates/caa-check/post.json"
+			}
+		},
+		"/nginx/certificates/caa": {
+			"get": {
+				"$ref": "./paths/nginx/certificates/caa/get.json"
 			}
 		},
 		"/nginx/certificates/test-http": {
@@ -173,14 +243,194 @@
 				"$ref": "./paths/nginx/certificates/certID/download/get.json"
 			}
 		},
+		"/nginx/certificates/{certID}/dns-credential": {
+			"put": {
+				"$ref": "./paths/nginx/certificates/certID/dns-credential/put.json"
+			}
+		},
 		"/nginx/certificates/{certID}/renew": {
 			"post": {
 				"$ref": "./paths/nginx/certificates/certID/renew/post.json"
 			}
 		},
+		"/nginx/certificates/{certID}/reissue": {
+			"post": {
+				"$ref": "./paths/nginx/certificates/certID/reissue/post.json"
+			}
+		},
+		"/nginx/certificates/{certID}/domains": {
+			"put": {
+				"$ref": "./paths/nginx/certificates/certID/domains/put.json"
+			}
+		},
 		"/nginx/certificates/{certID}/upload": {
 			"post": {
 				"$ref": "./paths/nginx/certificates/certID/upload/post.json"
+			}
+		},
+		"/nginx/dns-credentials": {
+			"get": {
+				"$ref": "./paths/nginx/dns-credentials/get.json"
+			},
+			"post": {
+				"$ref": "./paths/nginx/dns-credentials/post.json"
+			}
+		},
+		"/nginx/dns-credentials/test": {
+			"post": {
+				"$ref": "./paths/nginx/dns-credentials/test/post.json"
+			}
+		},
+		"/nginx/dns-credentials/provider-domains": {
+			"post": {
+				"$ref": "./paths/nginx/dns-credentials/provider-domains/post.json"
+			}
+		},
+		"/nginx/dns-credentials/{credentialID}": {
+			"get": {
+				"$ref": "./paths/nginx/dns-credentials/credentialID/get.json"
+			},
+			"put": {
+				"$ref": "./paths/nginx/dns-credentials/credentialID/put.json"
+			},
+			"delete": {
+				"$ref": "./paths/nginx/dns-credentials/credentialID/delete.json"
+			}
+		},
+		"/nginx/dns-credentials/{credentialID}/provider-domains": {
+			"get": {
+				"$ref": "./paths/nginx/dns-credentials/credentialID/provider-domains/get.json"
+			}
+		},
+		"/nginx/dns-credentials/{credentialID}/test": {
+			"post": {
+				"$ref": "./paths/nginx/dns-credentials/credentialID/test/post.json"
+			}
+		},
+		"/nginx/dns-credentials/{credentialID}/merge": {
+			"post": {
+				"$ref": "./paths/nginx/dns-credentials/credentialID/merge/post.json"
+			}
+		},
+		"/nginx/dns-credentials/{credentialID}/challenges": {
+			"get": {
+				"$ref": "./paths/nginx/dns-credentials/credentialID/challenges/get.json"
+			}
+		},
+		"/nginx/dns-credentials/{credentialID}/challenges/delete": {
+			"post": {
+				"$ref": "./paths/nginx/dns-credentials/credentialID/challenges/delete/post.json"
+			}
+		},
+		"/nginx/dns-check/plan": {
+			"post": {
+				"$ref": "./paths/nginx/dns-check/plan/post.json"
+			}
+		},
+		"/nginx/dns-check/reach": {
+			"post": {
+				"$ref": "./paths/nginx/dns-check/reach/post.json"
+			}
+		},
+		"/nginx/dns-check/hosts": {
+			"get": {
+				"$ref": "./paths/nginx/dns-check/hosts/get.json"
+			},
+			"post": {
+				"$ref": "./paths/nginx/dns-check/hosts/post.json"
+			}
+		},
+		"/nginx/ddns-records": {
+			"get": {
+				"$ref": "./paths/nginx/ddns-records/get.json"
+			},
+			"post": {
+				"$ref": "./paths/nginx/ddns-records/post.json"
+			}
+		},
+		"/nginx/ddns-records/{recordID}": {
+			"get": {
+				"$ref": "./paths/nginx/ddns-records/recordID/get.json"
+			},
+			"put": {
+				"$ref": "./paths/nginx/ddns-records/recordID/put.json"
+			},
+			"delete": {
+				"$ref": "./paths/nginx/ddns-records/recordID/delete.json"
+			}
+		},
+		"/nginx/ddns-records/{recordID}/update": {
+			"post": {
+				"$ref": "./paths/nginx/ddns-records/recordID/update/post.json"
+			}
+		},
+		"/nginx/ddns-records/{recordID}/adopt": {
+			"post": {
+				"$ref": "./paths/nginx/ddns-records/recordID/adopt/post.json"
+			}
+		},
+		"/nginx/ddns-records/{recordID}/leave": {
+			"post": {
+				"$ref": "./paths/nginx/ddns-records/recordID/leave/post.json"
+			}
+		},
+		"/nginx/ddns-records/{recordID}/remove-at-provider": {
+			"post": {
+				"$ref": "./paths/nginx/ddns-records/recordID/remove-at-provider/post.json"
+			}
+		},
+		"/nginx/ddns-records/{recordID}/history": {
+			"get": {
+				"$ref": "./paths/nginx/ddns-records/recordID/history/get.json"
+			}
+		},
+		"/nginx/ddns/status": {
+			"get": {
+				"$ref": "./paths/nginx/ddns/status/get.json"
+			}
+		},
+		"/nginx/ddns/check": {
+			"post": {
+				"$ref": "./paths/nginx/ddns/check/post.json"
+			}
+		},
+		"/nginx/ddns/suggestions": {
+			"get": {
+				"$ref": "./paths/nginx/ddns/suggestions/get.json"
+			}
+		},
+		"/nginx/ddns/suggestions/apply": {
+			"post": {
+				"$ref": "./paths/nginx/ddns/suggestions/apply/post.json"
+			}
+		},
+		"/nginx/ddns/providers": {
+			"get": {
+				"$ref": "./paths/nginx/ddns/providers/get.json"
+			}
+		},
+		"/nginx/dns-domains": {
+			"get": {
+				"$ref": "./paths/nginx/dns-domains/get.json"
+			},
+			"post": {
+				"$ref": "./paths/nginx/dns-domains/post.json"
+			}
+		},
+		"/nginx/dns-domains/suggestions": {
+			"get": {
+				"$ref": "./paths/nginx/dns-domains/suggestions/get.json"
+			}
+		},
+		"/nginx/dns-domains/{domainID}": {
+			"get": {
+				"$ref": "./paths/nginx/dns-domains/domainID/get.json"
+			},
+			"put": {
+				"$ref": "./paths/nginx/dns-domains/domainID/put.json"
+			},
+			"delete": {
+				"$ref": "./paths/nginx/dns-domains/domainID/delete.json"
 			}
 		},
 		"/nginx/proxy-hosts": {
@@ -205,6 +455,11 @@
 		"/nginx/proxy-hosts/{hostID}/enable": {
 			"post": {
 				"$ref": "./paths/nginx/proxy-hosts/hostID/enable/post.json"
+			}
+		},
+		"/nginx/proxy-hosts/{hostID}/retry": {
+			"post": {
+				"$ref": "./paths/nginx/proxy-hosts/hostID/retry/post.json"
 			}
 		},
 		"/nginx/proxy-hosts/{hostID}/disable": {
@@ -236,6 +491,11 @@
 				"$ref": "./paths/nginx/redirection-hosts/hostID/enable/post.json"
 			}
 		},
+		"/nginx/redirection-hosts/{hostID}/retry": {
+			"post": {
+				"$ref": "./paths/nginx/redirection-hosts/hostID/retry/post.json"
+			}
+		},
 		"/nginx/redirection-hosts/{hostID}/disable": {
 			"post": {
 				"$ref": "./paths/nginx/redirection-hosts/hostID/disable/post.json"
@@ -263,6 +523,11 @@
 		"/nginx/dead-hosts/{hostID}/enable": {
 			"post": {
 				"$ref": "./paths/nginx/dead-hosts/hostID/enable/post.json"
+			}
+		},
+		"/nginx/dead-hosts/{hostID}/retry": {
+			"post": {
+				"$ref": "./paths/nginx/dead-hosts/hostID/retry/post.json"
 			}
 		},
 		"/nginx/dead-hosts/{hostID}/disable": {
@@ -294,6 +559,11 @@
 				"$ref": "./paths/nginx/streams/streamID/enable/post.json"
 			}
 		},
+		"/nginx/streams/{streamID}/retry": {
+			"post": {
+				"$ref": "./paths/nginx/streams/streamID/retry/post.json"
+			}
+		},
 		"/nginx/streams/{streamID}/disable": {
 			"post": {
 				"$ref": "./paths/nginx/streams/streamID/disable/post.json"
@@ -314,12 +584,317 @@
 				"$ref": "./paths/settings/get.json"
 			}
 		},
+		"/settings/oidc": {
+			"get": {
+				"$ref": "./paths/settings/oidc/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/oidc/put.json"
+			}
+		},
+		"/settings/oidc/icon": {
+			"post": {
+				"$ref": "./paths/settings/oidc/icon/post.json"
+			},
+			"delete": {
+				"$ref": "./paths/settings/oidc/icon/delete.json"
+			}
+		},
+		"/settings/oidc/icon/url": {
+			"post": {
+				"$ref": "./paths/settings/oidc/icon/url/post.json"
+			}
+		},
+		"/settings/oidc/test": {
+			"post": {
+				"$ref": "./paths/settings/oidc/test/post.json"
+			}
+		},
+		"/settings/acme": {
+			"get": {
+				"$ref": "./paths/settings/acme/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/acme/put.json"
+			}
+		},
+		"/settings/acme/register": {
+			"post": {
+				"$ref": "./paths/settings/acme/register/post.json"
+			}
+		},
+		"/settings/acme/replace": {
+			"post": {
+				"$ref": "./paths/settings/acme/replace/post.json"
+			}
+		},
+		"/settings/acme/accounts": {
+			"post": {
+				"$ref": "./paths/settings/acme/accounts/post.json"
+			}
+		},
+		"/settings/acme/accounts/{accountID}": {
+			"put": {
+				"$ref": "./paths/settings/acme/accounts/accountID/put.json"
+			},
+			"delete": {
+				"$ref": "./paths/settings/acme/accounts/accountID/delete.json"
+			}
+		},
+		"/settings/acme/profiles": {
+			"get": {
+				"$ref": "./paths/settings/acme/profiles/get.json"
+			}
+		},
+		"/monitoring/traffic": {
+			"get": {
+				"$ref": "./paths/monitoring/traffic/get.json"
+			}
+		},
+		"/monitoring/logs/sources": {
+			"get": {
+				"$ref": "./paths/monitoring/logs/sources/get.json"
+			}
+		},
+		"/monitoring/logs/stream": {
+			"get": {
+				"$ref": "./paths/monitoring/logs/stream/get.json"
+			}
+		},
+		"/monitoring/crowdsec": {
+			"get": {
+				"$ref": "./paths/monitoring/crowdsec/get.json"
+			}
+		},
+		"/monitoring/summary": {
+			"get": {
+				"$ref": "./paths/monitoring/summary/get.json"
+			}
+		},
+		"/settings/monitoring": {
+			"get": {
+				"$ref": "./paths/settings/monitoring/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/monitoring/put.json"
+			}
+		},
+		"/settings/geoip": {
+			"get": {
+				"$ref": "./paths/settings/geoip/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/geoip/put.json"
+			}
+		},
+		"/settings/geoip/update": {
+			"post": {
+				"$ref": "./paths/settings/geoip/update/post.json"
+			}
+		},
+		"/settings/landing-pages": {
+			"get": {
+				"$ref": "./paths/settings/landing-pages/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/landing-pages/put.json"
+			}
+		},
+		"/settings/crowdsec": {
+			"get": {
+				"$ref": "./paths/settings/crowdsec/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/crowdsec/put.json"
+			}
+		},
+		"/settings/crowdsec/test": {
+			"post": {
+				"$ref": "./paths/settings/crowdsec/test/post.json"
+			}
+		},
+		"/settings/landing-pages/preview/global/{type}": {
+			"get": {
+				"$ref": "./paths/settings/landing-pages/preview/global/get.json"
+			}
+		},
+		"/settings/landing-pages/preview/npmpro/{type}": {
+			"get": {
+				"$ref": "./paths/settings/landing-pages/preview/npmpro/get.json"
+			}
+		},
+		"/settings/landing-pages/preview/proxy-host/{id}/{type}": {
+			"get": {
+				"$ref": "./paths/settings/landing-pages/preview/proxy-host/get.json"
+			}
+		},
+		"/settings/landing-pages/preview/dead-host/{id}": {
+			"get": {
+				"$ref": "./paths/settings/landing-pages/preview/dead-host/get.json"
+			}
+		},
+		"/settings/landing-pages/preview/access-list/{id}": {
+			"get": {
+				"$ref": "./paths/settings/landing-pages/preview/access-list/get.json"
+			}
+		},
+		"/settings/crowdsec/preview/{page}": {
+			"get": {
+				"$ref": "./paths/settings/crowdsec/preview/page/get.json"
+			}
+		},
+		"/settings/runtime/certificates": {
+			"get": {
+				"$ref": "./paths/settings/runtime/certificates/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/runtime/certificates/put.json"
+			}
+		},
+		"/settings/runtime/network": {
+			"get": {
+				"$ref": "./paths/settings/runtime/network/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/runtime/network/put.json"
+			}
+		},
+		"/settings/runtime/nginx": {
+			"get": {
+				"$ref": "./paths/settings/runtime/nginx/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/runtime/nginx/put.json"
+			}
+		},
+		"/settings/runtime/forward-auth": {
+			"get": {
+				"$ref": "./paths/settings/runtime/forward-auth/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/runtime/forward-auth/put.json"
+			}
+		},
+		"/settings/runtime/logs": {
+			"get": {
+				"$ref": "./paths/settings/runtime/logs/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/runtime/logs/put.json"
+			}
+		},
+		"/settings/runtime/ddns": {
+			"get": {
+				"$ref": "./paths/settings/runtime/ddns/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/runtime/ddns/put.json"
+			}
+		},
+		"/settings/runtime/advanced": {
+			"get": {
+				"$ref": "./paths/settings/runtime/advanced/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/runtime/advanced/put.json"
+			}
+		},
+		"/settings/environment": {
+			"get": {
+				"$ref": "./paths/settings/environment/get.json"
+			}
+		},
+		"/settings/email": {
+			"get": {
+				"$ref": "./paths/settings/email/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/email/put.json"
+			}
+		},
+		"/settings/email/test": {
+			"post": {
+				"$ref": "./paths/settings/email/test/post.json"
+			}
+		},
+		"/settings/notifications": {
+			"get": {
+				"$ref": "./paths/settings/notifications/get.json"
+			},
+			"put": {
+				"$ref": "./paths/settings/notifications/put.json"
+			}
+		},
+		"/settings/notifications/test-alert": {
+			"post": {
+				"$ref": "./paths/settings/notifications/test-alert/post.json"
+			}
+		},
+		"/notifications/events": {
+			"get": {
+				"$ref": "./paths/notifications/events/get.json"
+			}
+		},
+		"/webhooks": {
+			"get": {
+				"$ref": "./paths/webhooks/get.json"
+			},
+			"post": {
+				"$ref": "./paths/webhooks/post.json"
+			}
+		},
+		"/webhooks/{id}": {
+			"get": {
+				"$ref": "./paths/webhooks/id/get.json"
+			},
+			"put": {
+				"$ref": "./paths/webhooks/id/put.json"
+			},
+			"delete": {
+				"$ref": "./paths/webhooks/id/delete.json"
+			}
+		},
+		"/webhooks/{id}/rotate-secret": {
+			"post": {
+				"$ref": "./paths/webhooks/id/rotate-secret/post.json"
+			}
+		},
+		"/webhooks/{id}/test": {
+			"post": {
+				"$ref": "./paths/webhooks/id/test/post.json"
+			}
+		},
+		"/webhooks/{id}/deliveries": {
+			"get": {
+				"$ref": "./paths/webhooks/id/deliveries/get.json"
+			}
+		},
+		"/webhooks/{id}/deliveries/{delivery_id}/redeliver": {
+			"post": {
+				"$ref": "./paths/webhooks/id/deliveries/delivery-id/redeliver/post.json"
+			}
+		},
 		"/settings/{settingID}": {
 			"get": {
 				"$ref": "./paths/settings/settingID/get.json"
 			},
 			"put": {
 				"$ref": "./paths/settings/settingID/put.json"
+			}
+		},
+		"/password-reset": {
+			"post": {
+				"$ref": "./paths/password-reset/post.json"
+			}
+		},
+		"/password-reset/check": {
+			"post": {
+				"$ref": "./paths/password-reset/check/post.json"
+			}
+		},
+		"/password-reset/confirm": {
+			"post": {
+				"$ref": "./paths/password-reset/confirm/post.json"
 			}
 		},
 		"/tokens": {
@@ -367,12 +942,30 @@
 				"$ref": "./paths/users/userID/delete.json"
 			}
 		},
+		"/users/me/language": {
+			"put": {
+				"$ref": "./paths/users/userID/language/put.json"
+			}
+		},
 		"/users/{userID}/avatar": {
 			"post": {
 				"$ref": "./paths/users/userID/avatar/post.json"
 			},
 			"delete": {
 				"$ref": "./paths/users/userID/avatar/delete.json"
+			}
+		},
+		"/users/{userID}/api-tokens": {
+			"get": {
+				"$ref": "./paths/users/userID/api-tokens/get.json"
+			},
+			"post": {
+				"$ref": "./paths/users/userID/api-tokens/post.json"
+			}
+		},
+		"/users/{userID}/api-tokens/{tokenID}": {
+			"delete": {
+				"$ref": "./paths/users/userID/api-tokens/tokenID/delete.json"
 			}
 		},
 		"/users/{userID}/mfa": {
@@ -408,14 +1001,140 @@
 				"$ref": "./paths/users/userID/sessions/delete.json"
 			}
 		},
+		"/users/{userID}/oidc": {
+			"delete": {
+				"$ref": "./paths/users/userID/oidc/delete.json"
+			}
+		},
 		"/users/{userID}/auth": {
 			"put": {
 				"$ref": "./paths/users/userID/auth/put.json"
 			}
 		},
+		"/users/{userID}/invite": {
+			"post": {
+				"$ref": "./paths/users/userID/invite/post.json"
+			}
+		},
 		"/users/{userID}/permissions": {
 			"put": {
 				"$ref": "./paths/users/userID/permissions/put.json"
+			}
+		},
+		"/database": {
+			"get": {
+				"$ref": "./paths/database/get.json"
+			}
+		},
+		"/database/test": {
+			"post": {
+				"$ref": "./paths/database/test/post.json"
+			}
+		},
+		"/database/move": {
+			"get": {
+				"$ref": "./paths/database/move/get.json"
+			},
+			"post": {
+				"$ref": "./paths/database/move/post.json"
+			}
+		},
+		"/backups/types": {
+			"get": {
+				"$ref": "./paths/backups/types/get.json"
+			}
+		},
+		"/backups": {
+			"get": {
+				"$ref": "./paths/backups/get.json"
+			},
+			"post": {
+				"$ref": "./paths/backups/post.json"
+			}
+		},
+		"/backups/upload": {
+			"post": {
+				"$ref": "./paths/backups/upload/post.json"
+			}
+		},
+		"/backups/pending/{id}": {
+			"get": {
+				"$ref": "./paths/backups/pending/id/get.json"
+			}
+		},
+		"/backups/export/preview": {
+			"post": {
+				"$ref": "./paths/backups/export/preview/post.json"
+			}
+		},
+		"/backups/export": {
+			"post": {
+				"$ref": "./paths/backups/export/post.json"
+			}
+		},
+		"/backups/import": {
+			"post": {
+				"$ref": "./paths/backups/import/post.json"
+			}
+		},
+		"/backups/import/{id}/open": {
+			"post": {
+				"$ref": "./paths/backups/import/id/open/post.json"
+			}
+		},
+		"/backups/restore/{token}/plan": {
+			"post": {
+				"$ref": "./paths/backups/restore/token/plan/post.json"
+			}
+		},
+		"/backups/restore/{token}/check": {
+			"post": {
+				"$ref": "./paths/backups/restore/token/check/post.json"
+			}
+		},
+		"/backups/restore/{token}": {
+			"post": {
+				"$ref": "./paths/backups/restore/token/post.json"
+			},
+			"delete": {
+				"$ref": "./paths/backups/restore/token/delete.json"
+			}
+		},
+		"/backups/schedules": {
+			"get": {
+				"$ref": "./paths/backups/schedules/get.json"
+			},
+			"post": {
+				"$ref": "./paths/backups/schedules/post.json"
+			}
+		},
+		"/backups/schedules/{id}": {
+			"get": {
+				"$ref": "./paths/backups/schedules/id/get.json"
+			},
+			"put": {
+				"$ref": "./paths/backups/schedules/id/put.json"
+			},
+			"delete": {
+				"$ref": "./paths/backups/schedules/id/delete.json"
+			}
+		},
+		"/backups/schedules/{id}/run": {
+			"post": {
+				"$ref": "./paths/backups/schedules/id/run/post.json"
+			}
+		},
+		"/backups/{name}/inspect": {
+			"post": {
+				"$ref": "./paths/backups/name/inspect/post.json"
+			}
+		},
+		"/backups/{name}": {
+			"get": {
+				"$ref": "./paths/backups/name/get.json"
+			},
+			"delete": {
+				"$ref": "./paths/backups/name/delete.json"
 			}
 		}
 	}

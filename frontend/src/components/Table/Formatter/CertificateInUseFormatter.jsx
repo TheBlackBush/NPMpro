@@ -1,6 +1,5 @@
-import OverlayTrigger from "react-bootstrap/OverlayTrigger";
-import Popover from "react-bootstrap/Popover";
 import { TrueFalseFormatter } from "src/components";
+import { Popover, PopoverContent, PopoverTrigger } from "src/components/ui/popover";
 import { T } from "src/locale";
 
 const getSection = (title, items) => {
@@ -15,7 +14,7 @@ const getSection = (title, items) => {
 				</strong>
 			</div>
 			{items.map((host) => (
-				<div key={host.id} className="ms-1">
+				<div key={host.id} className="ml-1">
 					{host.domainNames.join(", ")}
 				</div>
 			))}
@@ -35,8 +34,10 @@ const getSectionStream = (items) => {
 				</strong>
 			</div>
 			{items.map((stream) => (
-				<div key={stream.id} className="ms-1">
-					{`${stream.forwardingHost}${stream.forwardingPort ? `:${stream.forwardingPort}` : ""}`}
+				<div key={stream.id} className="ml-1">
+					{stream.forwardingHost
+						? `${stream.forwardingHost}${stream.forwardingPort ? `:${stream.forwardingPort}` : ""}`
+						: stream.incomingPort}
 				</div>
 			))}
 		</>
@@ -46,25 +47,25 @@ const getSectionStream = (items) => {
 export function CertificateInUseFormatter({ proxyHosts, redirectionHosts, deadHosts, streams }) {
 	const totalCount = proxyHosts.length + redirectionHosts.length + deadHosts.length + streams.length;
 	if (totalCount === 0) {
-		return <TrueFalseFormatter value={false} falseLabel="certificate.not-in-use" />;
+		return <TrueFalseFormatter value={false} falseLabel="certificate.not-in-use" falseColor="secondary" />;
 	}
 
-	const popover = (
-		<Popover id="popover-basic">
-			<Popover.Body>
+	return (
+		<Popover>
+			<PopoverTrigger asChild>
+				<button
+					type="button"
+					className="inline-block rounded-4xl p-0 text-left align-baseline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+				>
+					<TrueFalseFormatter value trueLabel="certificate.in-use" />
+				</button>
+			</PopoverTrigger>
+			<PopoverContent side="bottom" className="w-auto max-w-sm gap-0">
 				{getSection("proxy-hosts", proxyHosts)}
 				{getSection("redirection-hosts", redirectionHosts)}
 				{getSection("dead-hosts", deadHosts)}
 				{getSectionStream(streams)}
-			</Popover.Body>
+			</PopoverContent>
 		</Popover>
-	);
-
-	return (
-		<OverlayTrigger trigger={["hover", "click", "focus"]} placement="bottom" overlay={popover}>
-			<div>
-				<TrueFalseFormatter value trueLabel="certificate.in-use" />
-			</div>
-		</OverlayTrigger>
 	);
 }

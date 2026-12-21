@@ -1,0 +1,205 @@
+{
+	"type": "object",
+	"description": "The ACME settings: the instance CA, its account and every stored account",
+	"additionalProperties": false,
+	"required": [
+		"server",
+		"server_source",
+		"email",
+		"eab_kid_set",
+		"eab_hmac_key_set",
+		"account",
+		"locked",
+		"locked_by",
+		"presets",
+		"accounts",
+		"email_sync"
+	],
+	"properties": {
+		"server": {
+			"type": "string",
+			"description": "The instance CA's ACME directory URL",
+			"example": "https://acme-v02.api.letsencrypt.org/directory"
+		},
+		"server_source": {
+			"type": "string",
+			"enum": [
+				"env",
+				"setting",
+				"default"
+			],
+			"description": "Where the CA comes from: ACME_SERVER, the saved setting or the Let's Encrypt default",
+			"example": "default"
+		},
+		"email": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "The contact email of the instance CA's account (ACME_EMAIL when set), empty when none. null for API tokens",
+			"example": "ops@example.com"
+		},
+		"eab_kid_set": {
+			"type": "boolean",
+			"description": "Whether an EAB key ID is set (by the environment or stored); the value is never returned",
+			"example": false
+		},
+		"eab_hmac_key_set": {
+			"type": "boolean",
+			"description": "Whether an EAB HMAC key is set (by the environment or stored); the value is never returned",
+			"example": false
+		},
+		"account": {
+			"description": "The instance CA's account, null when it has none yet",
+			"oneOf": [
+				{
+					"$ref": "./acme-account-object.json"
+				},
+				{
+					"type": "null"
+				}
+			]
+		},
+		"locked": {
+			"type": "array",
+			"description": "The fields an environment variable sets; a PUT ignores them",
+			"items": {
+				"type": "string",
+				"enum": [
+					"server",
+					"email",
+					"eab_kid",
+					"eab_hmac_key"
+				],
+				"description": "A locked field"
+			},
+			"example": []
+		},
+		"locked_by": {
+			"type": "object",
+			"description": "For each locked field, the environment variable that sets it",
+			"additionalProperties": {
+				"type": "string",
+				"description": "The environment variable name"
+			},
+			"example": {}
+		},
+		"presets": {
+			"type": "array",
+			"description": "The CAs the UI offers",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"id",
+					"server",
+					"eab"
+				],
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "Preset ID",
+						"example": "letsencrypt"
+					},
+					"server": {
+						"type": "string",
+						"description": "The preset's ACME directory URL",
+						"example": "https://acme-v02.api.letsencrypt.org/directory"
+					},
+					"eab": {
+						"type": "boolean",
+						"description": "Whether the CA needs an External Account Binding",
+						"example": false
+					}
+				}
+			}
+		},
+		"accounts": {
+			"type": "array",
+			"description": "Every stored account, one per CA",
+			"items": {
+				"$ref": "./acme-account-object.json"
+			}
+		},
+		"email_sync": {
+			"description": "Set while ACME_EMAIL is set and the instance CA's registered account still has another email (the update runs at the start; an account that is not registered yet registers with ACME_EMAIL, so it gives null): pending is true and error is what the last try left on the account, with any email address replaced by [email]. null when there is nothing to sync",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"pending",
+						"error"
+					],
+					"properties": {
+						"pending": {
+							"description": "Always true: the account's email is not ACME_EMAIL yet",
+							"type": "boolean",
+							"enum": [
+								true
+							],
+							"example": true
+						},
+						"error": {
+							"description": "The last failure of the update, null before the first try",
+							"type": [
+								"string",
+								"null"
+							],
+							"example": "The CA refused the contact [email]"
+						}
+					}
+				},
+				{
+					"type": "null"
+				}
+			]
+		},
+		"warning": {
+			"type": "string",
+			"enum": [
+				"unreachable"
+			],
+			"description": "unreachable: the CA could not be reached, the account is stored as pending",
+			"example": "unreachable"
+		},
+		"replaced": {
+			"type": "object",
+			"description": "Only after Replace account: what the replacement did",
+			"additionalProperties": false,
+			"required": [
+				"moved",
+				"old_account"
+			],
+			"properties": {
+				"moved": {
+					"type": "integer",
+					"description": "How many renewal configurations now use the new account",
+					"example": 2
+				},
+				"old_account": {
+					"type": "string",
+					"enum": [
+						"kept",
+						"deactivated",
+						"deactivation-failed"
+					],
+					"description": "kept: the old account is unused but still active at the CA; deactivated: it was deactivated; deactivation-failed: the switch is done, the CA refused to deactivate it",
+					"example": "kept"
+				},
+				"deactivation_error": {
+					"type": "string",
+					"description": "The CA's message when the deactivation failed",
+					"example": "server error"
+				}
+			}
+		},
+		"token_hidden": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Fields set to null because the request used an API token"
+		}
+	}
+}

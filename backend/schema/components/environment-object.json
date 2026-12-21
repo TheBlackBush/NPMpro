@@ -1,0 +1,165 @@
+{
+	"type": "object",
+	"description": "Startup environment variables (read only) and the runtime settings locked by environment variables. Secret values are never returned.",
+	"additionalProperties": false,
+	"required": [
+		"groups",
+		"locked_runtime"
+	],
+	"properties": {
+		"groups": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"id",
+					"items"
+				],
+				"properties": {
+					"id": {
+						"type": "string",
+						"enum": [
+							"network",
+							"users",
+							"nginx",
+							"modules",
+							"goaccess",
+							"database",
+							"certificates-account"
+						],
+						"description": "The group: network, users, nginx, modules, goaccess, database or certificates-account"
+					},
+					"items": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": [
+								"name",
+								"default",
+								"is_default",
+								"secret",
+								"set"
+							],
+							"properties": {
+								"name": {
+									"type": "string",
+									"description": "Environment variable name"
+								},
+								"value": {
+									"type": "string",
+									"description": "The effective value; left out for a secret variable"
+								},
+								"default": {
+									"type": [
+										"string",
+										"null"
+									],
+									"description": "The default value; null for a secret variable"
+								},
+								"is_default": {
+									"type": "boolean",
+									"description": "Whether the variable is not set or equals its default"
+								},
+								"secret": {
+									"type": "boolean",
+									"description": "Whether the variable holds a credential or personal data; its value is never returned"
+								},
+								"set": {
+									"type": "boolean",
+									"description": "Whether the variable was set when the container started"
+								},
+								"first_start_only": {
+									"type": "boolean",
+									"description": "true for a variable used on the first start only"
+								},
+								"setting": {
+									"type": "string",
+									"enum": [
+										"advanced",
+										"monitoring"
+									],
+									"description": "The settings section that also holds this variable as a setting applied after a restart; without the variable, value is the one that section has"
+								}
+							}
+						},
+						"description": "The variables of the group"
+					}
+				}
+			},
+			"description": "The startup variables, grouped as the Environment page shows them"
+		},
+		"locked_runtime": {
+			"type": "array",
+			"description": "Settings locked by an environment variable (read only in the UI): the runtime settings groups and the oidc, monitoring and geoip settings, in settings menu order",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"group",
+					"key",
+					"env",
+					"reason",
+					"shadowed"
+				],
+				"properties": {
+					"group": {
+						"type": "string",
+						"enum": [
+							"oidc",
+							"email",
+							"notifications",
+							"acme",
+							"certificates",
+							"network",
+							"nginx",
+							"forward-auth",
+							"crowdsec",
+							"logs",
+							"monitoring",
+							"geoip",
+							"advanced",
+							"ddns"
+						],
+						"description": "The settings section the locked setting belongs to"
+					},
+					"key": {
+						"type": "string",
+						"description": "The name of the locked setting in that section"
+					},
+					"env": {
+						"type": "string",
+						"description": "The environment variable that locks it (the name only, never its value)"
+					},
+					"reason": {
+						"type": [
+							"string",
+							"null"
+						],
+						"enum": [
+							"key-size",
+							"ocsp-stapling-off",
+							"must-staple",
+							"goaccess",
+							"proxy-protocol",
+							null
+						],
+						"description": "Why a variable of another setting locks it; null when the setting's own variable sets it"
+					},
+					"shadowed": {
+						"type": "boolean",
+						"description": "Whether the setting has a saved value the variable hides"
+					}
+				}
+			}
+		},
+		"token_hidden": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Variables shown as set or not set only because the request used an API token"
+		}
+	}
+}

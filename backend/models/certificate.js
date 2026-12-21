@@ -1,6 +1,3 @@
-// Objection Docs:
-// http://vincit.github.io/objection.js/
-
 import { Model } from "objection";
 import db from "../db.js";
 import { convertBoolFieldsToInt, convertIntFieldsToBool } from "../lib/helpers.js";
@@ -13,22 +10,18 @@ import userModel from "./user.js";
 
 Model.knex(db());
 
-const boolFields = ["npmplus_reuse_key", "npmplus_dns_challenge"];
+const boolFields = ["npmpro_reuse_key", "npmpro_dns_challenge"];
 
 class Certificate extends Model {
 	$beforeInsert() {
 		this.created_on = now();
 		this.modified_on = now();
 
-		// Default for expires_on
 		this.expires_on ??= now();
 
-		// Default for domain_names
 		this.domain_names ??= [];
 
-		// Default for meta
 		this.meta ??= {};
-		this.npmplus_dns_provider_credentials ??= "";
 	}
 
 	$beforeUpdate() {
@@ -96,7 +89,7 @@ class Certificate extends Model {
 				modelClass: proxyHostModel,
 				join: {
 					from: "certificate.id",
-					to: "proxy_host.npmplus_mtls_certificate_id",
+					to: "proxy_host.npmpro_mtls_certificate_id",
 				},
 			},
 			mtls_dead_hosts: {
@@ -104,7 +97,7 @@ class Certificate extends Model {
 				modelClass: deadHostModel,
 				join: {
 					from: "certificate.id",
-					to: "dead_host.npmplus_mtls_certificate_id",
+					to: "dead_host.npmpro_mtls_certificate_id",
 				},
 			},
 			mtls_redirection_hosts: {
@@ -112,7 +105,7 @@ class Certificate extends Model {
 				modelClass: redirectionHostModel,
 				join: {
 					from: "certificate.id",
-					to: "redirection_host.npmplus_mtls_certificate_id",
+					to: "redirection_host.npmpro_mtls_certificate_id",
 				},
 			},
 			mtls_streams: {
@@ -120,7 +113,7 @@ class Certificate extends Model {
 				modelClass: streamModel,
 				join: {
 					from: "certificate.id",
-					to: "stream.npmplus_mtls_certificate_id",
+					to: "stream.npmpro_mtls_certificate_id",
 				},
 			},
 		};

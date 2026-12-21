@@ -1,0 +1,86 @@
+{
+	"operationId": "updateRuntimeAdvancedSettings",
+	"summary": "Update the advanced settings",
+	"description": "Saves the advanced settings; send only what changes. Fields set by environment variables are ignored. time_zone must be one of time_zones, otherwise the answer is 400, and it applies after a container restart (it shows in restart_pending until then). The other two apply on save.\n\nNeeds: an administrator (a token needs its Administrator switch)",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"requestBody": {
+		"description": "The settings to change; fields you leave out keep their value",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"minProperties": 1,
+					"properties": {
+						"config_beautifier": {
+							"type": "boolean",
+							"description": "Format the generated nginx configs (env DISABLE_NGINX_BEAUTIFIER, inverted)"
+						},
+						"gravatar": {
+							"type": "boolean",
+							"description": "Fetch Gravatar profile pictures, sends a hash of the email address to Gravatar (env DISABLE_GRAVATAR, inverted)"
+						},
+						"time_zone": {
+							"type": "string",
+							"maxLength": 64,
+							"pattern": "^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$",
+							"description": "Time zone of the container, one of time_zones (env TZ); applies after a container restart"
+						}
+					}
+				},
+				"example": {
+					"time_zone": "Europe/Berlin"
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The advanced settings after the save, in the same form as the GET answer",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"config_beautifier": true,
+								"gravatar": true,
+								"time_zone": "Europe/Berlin",
+								"locked": [],
+								"locked_by": {},
+								"shadowed": [],
+								"locked_reason": {},
+								"applies": {
+									"config_beautifier": "immediately",
+									"gravatar": "immediately",
+									"time_zone": "restart"
+								},
+								"restart_pending": [
+									"time_zone"
+								],
+								"time_zones": [
+									"Africa/Abidjan",
+									"Europe/Berlin",
+									"UTC"
+								]
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../components/runtime-advanced-setting-object.json"
+					}
+				}
+			}
+		}
+	}
+}

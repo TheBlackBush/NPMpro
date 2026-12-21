@@ -1,30 +1,86 @@
-import { IconAlertTriangle } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Field, Form, Formik } from "formik";
-import { useState } from "react";
-import { Alert } from "react-bootstrap";
-import Modal from "react-bootstrap/Modal";
+import { useMemo, useState } from "react";
+import { useController, useFormContext } from "react-hook-form";
 import { createCertificate, uploadCertificate, validateCertificate } from "src/api/backend";
-import { Button } from "src/components";
+import {
+	ApiErrorContent,
+	AppModal,
+	Button,
+	ErrorAlert,
+	FormField,
+	FormSubmit,
+	HookForm,
+	NoticeAlert,
+	TextField,
+	useAppForm,
+} from "src/components";
+import { Input } from "src/components/ui/input";
+import { DirtyTracker, useUnsavedChangesGuard } from "src/hooks";
+import { cn } from "src/lib/utils";
 import { T } from "src/locale";
+import { savedOf } from "src/modules/ApiError";
+import { customCertificateValidate } from "src/modules/CertificateForms";
 import EasyModal from "src/modules/easyModal";
-import { validateString } from "src/modules/Validations";
+import { certificateInvalidations } from "src/modules/HostTypes";
+import { sectionAccent } from "src/modules/SectionAccents";
+import { validations } from "src/modules/Validations";
 import { showObjectSuccess } from "src/notifications";
+import { sectionIcon } from "src/shell/useNavItems";
 
 const showCustomCertificateModal = (cert, provider) => {
 	EasyModal.show(CustomCertificateModal, { cert, provider });
 };
 
+const accent = sectionAccent("certificates");
+const Icon = sectionIcon("certificates");
+
+// a required certificate file (a controller: its value is the chosen File); a chosen file is checked at once, so a
+// file that is too large is named right away
+function FileInput({ name, labelId }) {
+	const { trigger } = useFormContext();
+	const { field, fieldState } = useController({ name });
+	const error = fieldState.error?.message ?? null;
+	return (
+		<FormField id={name} label={<T id={labelId} />} required error={error}>
+			{(control) => (
+				<Input
+					{...control}
+					ref={field.ref}
+					name={name}
+					type="file"
+					required
+					autoComplete="off"
+					onBlur={field.onBlur}
+					onChange={(event) => {
+						field.onChange(event.currentTarget.files[0] ?? null);
+						void trigger(name);
+					}}
+				/>
+			)}
+		</FormField>
+	);
+}
+
 const CustomCertificateModal = EasyModal.create(({ visible, remove, cert, provider = "other" }) => {
+	const { dirtyRef, close } = useUnsavedChangesGuard(remove);
 	const queryClient = useQueryClient();
 	const [errorMsg, setErrorMsg] = useState(null);
-	const [isSubmitting, setIsSubmitting] = useState(false);
-	const isEdit = Boolean(cert);
+	// set once the certificate row exists, so a retry uploads to it instead of creating a second one
+	const [savedCertId, setSavedCertId] = useState(null);
+	const certId = cert?.id ?? savedCertId;
+	const isEdit = Boolean(certId);
 	const isMtls = (cert?.provider ?? provider) === "mtls";
+	const validate = useMemo(
+		() => customCertificateValidate(validations, { isEdit: Boolean(cert), isMtls }),
+		[cert, isMtls],
+	);
+	const methods = useAppForm({
+		defaultValues: { niceName: cert?.niceName || "", certificate: null, certificateKey: null },
+		validate,
+	});
+	const { isSubmitting } = methods.formState;
 
-	const onSubmit = async (values, { setSubmitting }) => {
-		if (isSubmitting) return;
-		setIsSubmitting(true);
+	const onSubmit = async (values) => {
 		setErrorMsg(null);
 
 		try {
@@ -36,155 +92,73 @@ const CustomCertificateModal = EasyModal.create(({ visible, remove, cert, provid
 				formData.append("certificate_key", certificateKey);
 			}
 
-			// Validate
 			await validateCertificate(formData);
 
 			if (isEdit) {
-				// Upload the certificates to the exiting certificate
-				await uploadCertificate(cert.id, formData);
+				await uploadCertificate(certId, formData);
 			} else {
-				// Create certificate with the specified provider
 				const newCert = await createCertificate({
 					niceName,
 					provider,
 				});
 
-				// Upload the certificates to the created certificate
+				setSavedCertId(newCert.id);
 				await uploadCertificate(newCert.id, formData);
 			}
 
-			// Success
 			showObjectSuccess("certificate", "saved");
 			remove();
 		} catch (err) {
-			setErrorMsg(<T id={err.message} />);
+			const saved = savedOf(err);
+			if (saved) setSavedCertId(saved.id);
+			setErrorMsg(<ApiErrorContent error={err} />);
+		} finally {
+			// also after a failed upload, as the certificate may already have been created
+			await Promise.all(certificateInvalidations.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 		}
-
-		await queryClient.invalidateQueries({ queryKey: ["certificates"] });
-		setIsSubmitting(false);
-		setSubmitting(false);
 	};
 
 	return (
-		<Modal show={visible} onHide={isSubmitting ? undefined : remove}>
-			<Formik
-				initialValues={{
-					niceName: cert?.niceName || "",
-
-					certificate: null,
-					certificateKey: null,
-				}}
-				onSubmit={onSubmit}
-			>
-				{() => (
-					<Form>
-						<Modal.Header closeButton={!isSubmitting}>
-							<Modal.Title>
-								<T
-									id={isEdit ? "object.edit" : "object.add"}
-									tData={{ object: "certificates.custom" }}
-								/>
-							</Modal.Title>
-						</Modal.Header>
-						<Modal.Body className="p-0">
-							<Alert variant="danger" show={errorMsg} onClose={() => setErrorMsg(null)} dismissible>
-								{errorMsg}
-							</Alert>
-							<div className="card m-0 border-0">
-								<div className="card-body">
-									<p className="text-warning">
-										<IconAlertTriangle size={16} className="me-1" />
-										<T id="certificates.custom.warning" />
-									</p>
-									<Field name="niceName" validate={isEdit ? undefined : validateString(1, 255)}>
-										{({ field, form }) => (
-											<div className="mb-3">
-												<label htmlFor="niceName" className="form-label">
-													<T id="column.name" />
-												</label>
-												<input
-													id="niceName"
-													type="text"
-													required
-													autoComplete="off"
-													// Disable name editing in edit mode as we only update files
-													disabled={isEdit}
-													className={`form-control ${form.errors.niceName && form.touched.niceName ? "is-invalid" : ""}`}
-													{...field}
-												/>
-
-												{form.errors.niceName ? (
-													<div className="invalid-feedback">
-														{form.touched.niceName ? form.errors.niceName : null}
-													</div>
-												) : null}
-											</div>
-										)}
-									</Field>
-									<Field name="certificate">
-										{({ field, form }) => (
-											<div className="mb-3">
-												<label htmlFor="certificate" className="form-label">
-													<T id="certificate.custom-certificate" />
-												</label>
-												<input
-													id="certificate"
-													type="file"
-													required
-													autoComplete="off"
-													className="form-control"
-													onChange={(event) => {
-														form.setFieldValue(field.name, event.currentTarget.files[0]);
-													}}
-												/>
-											</div>
-										)}
-									</Field>
-									{!isMtls && (
-										<Field name="certificateKey">
-											{({ field, form }) => (
-												<div className="mb-3">
-													<label htmlFor="certificateKey" className="form-label">
-														<T id="certificate.custom-certificate-key" />
-													</label>
-													<input
-														id="certificateKey"
-														type="file"
-														required
-														autoComplete="off"
-														className="form-control"
-														onChange={(event) => {
-															form.setFieldValue(
-																field.name,
-																event.currentTarget.files[0],
-															);
-														}}
-													/>
-												</div>
-											)}
-										</Field>
-									)}
-								</div>
-							</div>
-						</Modal.Body>
-						<Modal.Footer>
-							<Button onClick={remove} disabled={isSubmitting}>
-								<T id="cancel" />
-							</Button>
-							<Button
-								type="submit"
-								color="pink"
-								className="ms-auto"
-								isLoading={isSubmitting}
-								disabled={isSubmitting}
-							>
-								<T id="save" />
-							</Button>
-						</Modal.Footer>
-					</Form>
-				)}
-			</Formik>
-		</Modal>
+		<AppModal show={visible} onHide={isSubmitting ? undefined : close} backdrop="static">
+			<HookForm methods={methods} onSubmit={onSubmit}>
+				<DirtyTracker dirtyRef={dirtyRef} />
+				<AppModal.Header closeButton={!isSubmitting}>
+					<AppModal.Title className="flex items-center gap-2">
+						{Icon ? <Icon className={cn("size-5 shrink-0", accent.text)} aria-hidden="true" /> : null}
+						<T
+							id={isEdit ? "object.edit" : "object.add"}
+							tData={{ object: isMtls ? "mtls-certificate" : "certificates.custom" }}
+						/>
+					</AppModal.Title>
+				</AppModal.Header>
+				<AppModal.Body>
+					<ErrorAlert className="mb-3" onClose={() => setErrorMsg(null)}>
+						{errorMsg}
+					</ErrorAlert>
+					<NoticeAlert className="mb-3">
+						<T id="certificates.custom.warning" />
+					</NoticeAlert>
+					<TextField
+						name="niceName"
+						label={<T id="column.name" />}
+						autoComplete="off"
+						// the name cannot be changed once created: an edit only uploads new files
+						required={!isEdit}
+						disabled={isEdit}
+					/>
+					<FileInput name="certificate" labelId="certificate.custom-certificate" />
+					{!isMtls && <FileInput name="certificateKey" labelId="certificate.custom-certificate-key" />}
+				</AppModal.Body>
+				<AppModal.Footer>
+					<Button variant="ghost" onClick={close} disabled={isSubmitting}>
+						<T id="cancel" />
+					</Button>
+					<FormSubmit edit={isEdit} isLoading={isSubmitting} disabled={isSubmitting}>
+						<T id="save" />
+					</FormSubmit>
+				</AppModal.Footer>
+			</HookForm>
+		</AppModal>
 	);
 });
 

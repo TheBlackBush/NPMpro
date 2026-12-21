@@ -1,0 +1,54 @@
+{
+	"operationId": "unlinkUserOidc",
+	"summary": "Unlink a user's OIDC identity",
+	"tags": [
+		"users"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "userID",
+			"schema": {
+				"oneOf": [
+					{
+						"type": "string",
+						"pattern": "^me$"
+					},
+					{
+						"type": "integer",
+						"minimum": 1
+					}
+				]
+			},
+			"required": true,
+			"description": "ID of the user. `me` is also accepted for the signed-in user",
+			"example": 2
+		}
+	],
+	"responses": {
+		"200": {
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": true
+						}
+					},
+					"schema": {
+						"type": "boolean"
+					}
+				}
+			},
+			"description": "true when the link was removed or there was none"
+		},
+		"403": {
+			"description": "Not allowed: API tokens are refused here, use a signed-in session. The answer is an error with the message `API tokens cannot manage users`."
+		}
+	},
+	"description": "Removes the link between a user and their OIDC identity. The next OIDC sign-in with the same email links it again. The change is in the audit log.\n\nNeeds: a signed-in session of an administrator (API tokens are refused)"
+}

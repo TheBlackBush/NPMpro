@@ -1,0 +1,136 @@
+{
+	"type": "object",
+	"description": "The effective advanced settings: each value, the fields an environment variable sets, and when a change takes effect",
+	"additionalProperties": false,
+	"required": [
+		"config_beautifier",
+		"gravatar",
+		"time_zone",
+		"locked",
+		"locked_by",
+		"shadowed",
+		"locked_reason",
+		"applies",
+		"restart_pending"
+	],
+	"properties": {
+		"config_beautifier": {
+			"type": "boolean",
+			"description": "Format the generated nginx configs (env DISABLE_NGINX_BEAUTIFIER, inverted)"
+		},
+		"gravatar": {
+			"type": "boolean",
+			"description": "Fetch Gravatar profile pictures, sends a hash of the email address to Gravatar (env DISABLE_GRAVATAR, inverted)"
+		},
+		"time_zone": {
+			"type": "string",
+			"maxLength": 64,
+			"pattern": "^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$",
+			"description": "Time zone of the container, one of time_zones (env TZ); applies after a container restart"
+		},
+		"locked": {
+			"type": "array",
+			"items": {
+				"type": "string",
+				"enum": [
+					"config_beautifier",
+					"gravatar",
+					"time_zone"
+				]
+			},
+			"description": "Fields that cannot be changed because an environment variable sets them, or forces them (see locked_by and locked_reason). A save ignores them (read only)"
+		},
+		"locked_by": {
+			"type": "object",
+			"description": "For each locked field, the environment variable that sets it. A field locked by its own variable names that variable; a field another setting forces names the variable of that setting (read only)",
+			"additionalProperties": false,
+			"properties": {
+				"config_beautifier": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the config beautifier: DISABLE_NGINX_BEAUTIFIER"
+				},
+				"gravatar": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the gravatar: DISABLE_GRAVATAR"
+				},
+				"time_zone": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the time zone: TZ"
+				}
+			}
+		},
+		"shadowed": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "The locked fields that hold a saved value the environment variable hides (names only, never a value); the saved value applies again when the variable is removed"
+		},
+		"locked_reason": {
+			"type": "object",
+			"description": "Always empty: no field of this section is locked by the variable of another setting",
+			"additionalProperties": false,
+			"properties": {}
+		},
+		"applies": {
+			"type": "object",
+			"description": "When a change of each field takes effect",
+			"additionalProperties": false,
+			"required": [
+				"config_beautifier",
+				"gravatar",
+				"time_zone"
+			],
+			"properties": {
+				"config_beautifier": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the config beautifier takes effect: on save"
+				},
+				"gravatar": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the gravatar takes effect: on save"
+				},
+				"time_zone": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately",
+						"restart"
+					],
+					"description": "When a change of the time zone takes effect: after a container restart"
+				}
+			}
+		},
+		"restart_pending": {
+			"type": "array",
+			"description": "Settings that apply after a container restart (applies restart) saved with another value than the container runs with: restart the container to apply them",
+			"items": {
+				"type": "string",
+				"enum": [
+					"time_zone"
+				]
+			}
+		},
+		"time_zones": {
+			"type": "array",
+			"description": "The time zones the image ships (/usr/share/zoneinfo without posix/ and right/), the values time_zone accepts",
+			"items": {
+				"type": "string"
+			}
+		}
+	}
+}

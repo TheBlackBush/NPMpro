@@ -1,0 +1,180 @@
+{
+	"type": "object",
+	"description": "Dashboard numbers. Today is the UTC day so far. A field is null when its source is off or unavailable",
+	"additionalProperties": false,
+	"required": [
+		"traffic_enabled",
+		"crowdsec_enabled",
+		"crowdsec_key_refused",
+		"requests_today",
+		"series_24h",
+		"error_rate_today",
+		"client_errors_today",
+		"server_errors_today",
+		"active_bans",
+		"bans_added_24h",
+		"top_ban_reasons",
+		"top_country_today",
+		"top_countries_today",
+		"visitors_today"
+	],
+	"properties": {
+		"traffic_enabled": {
+			"type": "boolean",
+			"description": "Whether traffic statistics are on (the effective setting, environment included). The traffic numbers below are null when it is false"
+		},
+		"crowdsec_enabled": {
+			"type": "boolean",
+			"description": "Whether the CrowdSec bouncer is configured. The ban numbers below are null when it is false, and also while its last poll failed"
+		},
+		"crowdsec_key_refused": {
+			"type": "boolean",
+			"description": "Whether the CrowdSec LAPI refuses the bouncer's API key: requests then pass without bans and without the AppSec check until the key is fixed"
+		},
+		"requests_today": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"minimum": 0,
+			"description": "Requests since the start of the UTC day; null when traffic statistics are off"
+		},
+		"series_24h": {
+			"type": [
+				"array",
+				"null"
+			],
+			"description": "Requests per hour for the last 24 hours (unix hour buckets, oldest first)",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"bucket",
+					"requests"
+				],
+				"properties": {
+					"bucket": {
+						"type": "integer",
+						"description": "Start of the hour as a unix time in hours"
+					},
+					"requests": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Number of requests in this hour"
+					}
+				}
+			}
+		},
+		"error_rate_today": {
+			"type": [
+				"number",
+				"null"
+			],
+			"minimum": 0,
+			"maximum": 1,
+			"description": "Share of 4xx and 5xx responses today, from 0 to 1; null when traffic statistics are off"
+		},
+		"client_errors_today": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"minimum": 0,
+			"description": "4xx responses today (UTC day so far); null when traffic statistics are off"
+		},
+		"server_errors_today": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"minimum": 0,
+			"description": "5xx responses today (UTC day so far); null when traffic statistics are off"
+		},
+		"active_bans": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"minimum": 0,
+			"description": "Null when CrowdSec is not configured or the last poll failed"
+		},
+		"bans_added_24h": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"minimum": 0,
+			"description": "Active bans first seen in the last 24 hours. Null when CrowdSec is not configured or the last poll failed"
+		},
+		"top_ban_reasons": {
+			"type": [
+				"array",
+				"null"
+			],
+			"maxItems": 5,
+			"description": "Up to five scenarios with the most active bans, most first; bans without a scenario are left out. Null when CrowdSec is not configured or the last poll failed",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"scenario",
+					"count"
+				],
+				"properties": {
+					"scenario": {
+						"type": "string",
+						"minLength": 1,
+						"description": "CrowdSec scenario"
+					},
+					"count": {
+						"type": "integer",
+						"minimum": 1,
+						"description": "Number of active bans of this scenario"
+					}
+				}
+			}
+		},
+		"top_country_today": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "Country code with the most requests today; null when traffic statistics are off or no GeoIP database is installed"
+		},
+		"top_countries_today": {
+			"type": [
+				"array",
+				"null"
+			],
+			"maxItems": 7,
+			"description": "Up to seven countries with the most requests today, most first (equal counts by code); unknown and the local network left out. Null when traffic statistics are off or no GeoIP database is installed. top_country_today is the first of them",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"country",
+					"requests"
+				],
+				"properties": {
+					"country": {
+						"type": "string",
+						"description": "ISO 3166-1 alpha-2 country code"
+					},
+					"requests": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Number of requests from this country today"
+					}
+				}
+			}
+		},
+		"visitors_today": {
+			"type": [
+				"integer",
+				"null"
+			],
+			"minimum": 0,
+			"description": "Unique visitors today over all hosts, null when unique visitors or traffic statistics are off"
+		}
+	}
+}

@@ -1,0 +1,43 @@
+{
+	"operationId": "downloadBackup",
+	"summary": "Download a stored backup",
+	"description": "Sends the file of a stored backup as application/octet-stream. Automatic backups can be downloaded too, but only restore on this instance.\n\nNeeds: an administrator (a token needs its Administrator switch)",
+	"tags": [
+		"backups"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "name",
+			"description": "Backup file name",
+			"schema": {
+				"type": "string",
+				"pattern": "^npmpro-backup-[a-z0-9-]+-\\d{8}-\\d{6}(-\\d{1,3})?(-s\\d{1,10})?(-auto)?\\.npmpro$",
+				"maxLength": 255
+			},
+			"required": true,
+			"example": "npmpro-backup-npmpro-20261026-120000.npmpro"
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The backup file, as application/octet-stream",
+			"content": {
+				"application/octet-stream": {
+					"schema": {
+						"type": "string",
+						"format": "binary"
+					}
+				}
+			}
+		}
+	}
+}

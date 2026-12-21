@@ -1,52 +1,34 @@
-// Objection Docs:
-// http://vincit.github.io/objection.js/
-
 import { Model } from "objection";
-import db from "../db.js";
-import { convertBoolFieldsToInt, convertIntFieldsToBool, removeCertificateFields } from "../lib/helpers.js";
 import Certificate from "./certificate.js";
-import now from "./now_helper.js";
+import HostModel from "./host-model.js";
+import { StreamServer } from "./upstream_server.js";
 import User from "./user.js";
 
-Model.knex(db());
+class Stream extends HostModel {
+	static boolFields = [
+		"enabled",
+		"tcp_forwarding",
+		"udp_forwarding",
+		"npmpro_proxy_tls",
+		"npmpro_nginx_online",
+		"npmpro_mtls_verify_client_optional",
+		"npmpro_lb_backup",
+		"npmpro_lb_down",
+		"npmpro_rate_limit_enabled",
+		"npmpro_rate_limit_dry_run",
+	];
 
-const boolFields = [
-	"enabled",
-	"tcp_forwarding",
-	"udp_forwarding",
-	"npmplus_proxy_tls",
-	"npmplus_nginx_online",
-	"npmplus_mtls_verify_client_optional",
-];
+	static droppedColumns = ["is_deleted", "meta"];
 
-class Stream extends Model {
-	$beforeInsert() {
-		this.created_on = now();
-		this.modified_on = now();
+	static writeOnlyFields = ["domain_names"];
 
-		// Default for meta
-		this.meta ??= {};
-		this.npmplus_advanced_config ??= "";
-		this.npmplus_nginx_err ??= "";
-	}
-
-	$beforeUpdate() {
-		this.modified_on = now();
-	}
-
-	$parseDatabaseJson(json) {
-		const { is_deleted, meta, ...thisJson } = super.$parseDatabaseJson(json);
-		return convertIntFieldsToBool(thisJson, boolFields);
-	}
-
-	$formatDatabaseJson(json) {
-		const { domain_names, ...thisJson } = convertBoolFieldsToInt(removeCertificateFields(json), boolFields);
-		return super.$formatDatabaseJson(thisJson);
+	static insertDefaults() {
+		return { meta: {}, npmpro_tags: [], npmpro_advanced_config: "", npmpro_nginx_err: "" };
 	}
 
 	static tableName = "stream";
 
-	static jsonAttributes = ["meta"];
+	static jsonAttributes = ["meta", "npmpro_tags"];
 
 	static get relationMappings() {
 		return {
@@ -64,6 +46,17 @@ class Stream extends Model {
 				join: {
 					from: "stream.certificate_id",
 					to: "certificate.id",
+				},
+			},
+			npmpro_servers: {
+				relation: Model.HasManyRelation,
+				modelClass: StreamServer,
+				join: {
+					from: "stream.id",
+					to: "npmpro_stream_server.stream_id",
+				},
+				modify: (qb) => {
+					qb.orderBy("npmpro_stream_server.position");
 				},
 			},
 		};

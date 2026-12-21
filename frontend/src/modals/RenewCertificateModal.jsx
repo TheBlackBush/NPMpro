@@ -1,17 +1,22 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Alert } from "react-bootstrap";
-import Modal from "react-bootstrap/Modal";
 import { renewCertificate } from "src/api/backend";
-import { Button, Loading } from "src/components";
+import { ApiErrorContent, AppModal, Button, ErrorAlert, Loading, RequestProgress } from "src/components";
 import { useCertificate } from "src/hooks";
+import { cn } from "src/lib/utils";
 import { T } from "src/locale";
 import EasyModal from "src/modules/easyModal";
+import { certificateInvalidations } from "src/modules/HostTypes";
+import { sectionAccent } from "src/modules/SectionAccents";
 import { showObjectSuccess } from "src/notifications";
+import { sectionIcon } from "src/shell/useNavItems";
 
 const showRenewCertificateModal = (id) => {
 	EasyModal.show(RenewCertificateModal, { id });
 };
+
+const accent = sectionAccent("certificates");
+const Icon = sectionIcon("certificates");
 
 const RenewCertificateModal = EasyModal.create(({ id, visible, remove }) => {
 	const queryClient = useQueryClient();
@@ -29,20 +34,12 @@ const RenewCertificateModal = EasyModal.create(({ id, visible, remove }) => {
 			try {
 				await renewCertificate(id);
 				showObjectSuccess("certificate", "renewed");
-				await queryClient.invalidateQueries({ queryKey: ["certificates"] });
+				await Promise.all(
+					certificateInvalidations.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+				);
 				remove();
 			} catch (err) {
-				if (err.payload?.error?.output) {
-					setErrorMsg(
-						<div className="w-100">
-							<pre>
-								<code>{err.payload.error.output}</code>
-							</pre>
-						</div>,
-					);
-				} else {
-					setErrorMsg(<T id={err.message} />);
-				}
+				setErrorMsg(<ApiErrorContent error={err} />);
 			} finally {
 				setIsSubmitting(false);
 			}
@@ -50,30 +47,25 @@ const RenewCertificateModal = EasyModal.create(({ id, visible, remove }) => {
 	}, [id, data, isFresh, remove, queryClient]);
 
 	return (
-		<Modal show={visible} onHide={isSubmitting ? undefined : remove}>
-			<Modal.Header closeButton={!isSubmitting}>
-				<Modal.Title>
+		<AppModal size="sm" show={visible} onHide={isSubmitting ? undefined : remove}>
+			<AppModal.Header closeButton={!isSubmitting}>
+				<AppModal.Title className="flex items-center gap-2">
+					{Icon ? <Icon className={cn("size-5 shrink-0", accent.text)} aria-hidden="true" /> : null}
 					<T id="certificate.renew" />
-				</Modal.Title>
-			</Modal.Header>
-			<Modal.Body>
-				<Alert variant="danger" show={errorMsg}>
-					{errorMsg}
-				</Alert>
+				</AppModal.Title>
+			</AppModal.Header>
+			<AppModal.Body>
+				<ErrorAlert>{errorMsg}</ErrorAlert>
 				{isPending && <Loading noLogo />}
-				{error && (
-					<Alert variant="danger" className="m-3">
-						{error?.message}
-					</Alert>
-				)}
-				{isSubmitting ? <p className="text-center mt-3">Please wait ...</p> : null}
-			</Modal.Body>
-			<Modal.Footer>
-				<Button onClick={remove} disabled={isSubmitting}>
+				{error && <ErrorAlert error={error} className="m-3" />}
+				<RequestProgress running={isSubmitting} />
+			</AppModal.Body>
+			<AppModal.Footer>
+				<Button variant="ghost" onClick={remove} disabled={isSubmitting}>
 					<T id="action.close" />
 				</Button>
-			</Modal.Footer>
-		</Modal>
+			</AppModal.Footer>
+		</AppModal>
 	);
 });
 

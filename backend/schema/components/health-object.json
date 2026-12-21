@@ -21,10 +21,87 @@
 			"description": "Whether the password login is enabled",
 			"example": true
 		},
-		"oidc": {
+		"cert_warning_days": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 60,
+			"description": "Days before expiry a certificate counts as expiring soon (the Certificates setting Warning days), at most a third of its lifetime",
+			"example": 14
+		},
+		"redirect_http": {
 			"type": "boolean",
-			"description": "Whether the OIDC login is enabled",
+			"description": "Whether plain HTTP visits of every host with a certificate are redirected to HTTPS (the Network setting Redirect all HTTP to HTTPS); false while NPMpro does not listen on HTTP",
 			"example": false
+		},
+		"maintenance": {
+			"type": "string",
+			"enum": [
+				"database-move"
+			],
+			"description": "Set while a database move runs: writes are refused until the backend restarts",
+			"example": "database-move"
+		},
+		"oidc": {
+			"type": "object",
+			"description": "OIDC login state and button",
+			"additionalProperties": false,
+			"required": [
+				"active",
+				"label",
+				"color",
+				"icon"
+			],
+			"properties": {
+				"active": {
+					"type": "boolean",
+					"description": "Whether the OIDC login is active",
+					"example": false
+				},
+				"label": {
+					"type": "string",
+					"description": "Login button text",
+					"example": "OIDC"
+				},
+				"color": {
+					"type": "string",
+					"description": "Login button colour",
+					"example": "#206bc4"
+				},
+				"icon": {
+					"type": "object",
+					"description": "Login button icon: a builtin icon name or the url of the uploaded file",
+					"additionalProperties": false,
+					"required": [
+						"type"
+					],
+					"properties": {
+						"type": {
+							"type": "string",
+							"enum": [
+								"builtin",
+								"file"
+							],
+							"example": "builtin",
+							"description": "Whether the icon is one of the built-in icons (`builtin`, with `name`) or an uploaded file (`file`, with `url`)"
+						},
+						"name": {
+							"type": "string",
+							"description": "Builtin icon name",
+							"example": "key"
+						},
+						"url": {
+							"type": "string",
+							"description": "Icon file url",
+							"example": "/api/oidc/icon?v=1761300000000"
+						}
+					}
+				}
+			}
+		},
+		"password_reset": {
+			"type": "boolean",
+			"description": "Present and true only while a password reset by mail is offered: mail is set up, the public URL is set, the allow password reset switch is on and password sign-in is not turned off",
+			"example": true
 		}
 	}
 }

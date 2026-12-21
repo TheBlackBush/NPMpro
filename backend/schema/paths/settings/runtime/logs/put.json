@@ -1,0 +1,134 @@
+{
+	"operationId": "updateRuntimeLogsSettings",
+	"summary": "Update the log files settings",
+	"description": "Saves the log and GoAccess settings; send only what changes. Fields set by environment variables are ignored. tls_handshake_log can only be turned on while write_log_files is on, otherwise the answer is 400. Log file settings reload nginx; the GoAccess settings are stored and apply after a container restart. The change is applied before it is saved: when applying fails, nothing is saved.\n\nNeeds: an administrator (a token needs its Administrator switch)",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"requestBody": {
+		"description": "The settings to change; fields you leave out keep their value",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"minProperties": 1,
+					"properties": {
+						"write_log_files": {
+							"type": "boolean",
+							"description": "Write the error and stream log files; forced on by GOA (env LOGROTATE)"
+						},
+						"log_format": {
+							"type": "string",
+							"enum": [
+								"classic",
+								"json"
+							],
+							"description": "Format of the access and stream log files: classic or json; json on new installs, classic on installs from before (env NGINX_LOG_FORMAT)"
+						},
+						"tls_handshake_log": {
+							"type": "boolean",
+							"description": "Write failed and rejected TLS handshakes of the default site and the admin UI to /data/nginx/logs/tls.log at level info, while the log files are on (env NGINX_TLS_HANDSHAKE_LOG)"
+						},
+						"log_rotations": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 1000,
+							"description": "Rotated log files kept (env LOGROTATIONS)"
+						},
+						"goaccess": {
+							"type": "boolean",
+							"description": "GoAccess report (env GOA); applies after a container restart"
+						},
+						"goaccess_keep_days": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 366,
+							"description": "GoAccess keeps report data for this many days (--keep-last). Applies after a container restart"
+						},
+						"goaccess_anonymize": {
+							"type": "string",
+							"enum": [
+								"off",
+								"1",
+								"2",
+								"3"
+							],
+							"description": "Anonymize visitor IPs in the GoAccess report: off or the --anonymize-level. Applies after a container restart, locked by GOACLA"
+						},
+						"goaccess_drop_query_strings": {
+							"type": "boolean",
+							"description": "Drop query strings from the URLs in the GoAccess report (--no-query-string). Applies after a container restart, locked by GOACLA"
+						},
+						"goaccess_real_os": {
+							"type": "boolean",
+							"description": "Full operating system versions in the GoAccess report (--real-os). Applies after a container restart, locked by GOACLA"
+						},
+						"goaccess_resolve_hosts": {
+							"type": "boolean",
+							"description": "Resolve visitor host names in the GoAccess report (--with-output-resolver). Applies after a container restart, locked by GOACLA"
+						}
+					}
+				},
+				"example": {
+					"log_format": "json",
+					"log_rotations": 7
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The log files and GoAccess settings after the save, in the same form as the GET answer",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"write_log_files": false,
+								"log_format": "json",
+								"tls_handshake_log": false,
+								"log_rotations": 7,
+								"goaccess": false,
+								"goaccess_keep_days": 30,
+								"goaccess_anonymize": "1",
+								"goaccess_drop_query_strings": true,
+								"goaccess_real_os": true,
+								"goaccess_resolve_hosts": true,
+								"locked": [],
+								"locked_by": {},
+								"shadowed": [],
+								"locked_reason": {},
+								"applies": {
+									"write_log_files": "reload",
+									"log_format": "reload",
+									"tls_handshake_log": "reload",
+									"log_rotations": "immediately",
+									"goaccess": "restart",
+									"goaccess_keep_days": "restart",
+									"goaccess_anonymize": "restart",
+									"goaccess_drop_query_strings": "restart",
+									"goaccess_real_os": "restart",
+									"goaccess_resolve_hosts": "restart"
+								},
+								"restart_pending": []
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../components/runtime-logs-setting-object.json"
+					}
+				}
+			}
+		}
+	}
+}

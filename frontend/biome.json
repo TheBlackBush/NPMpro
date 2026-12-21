@@ -88,6 +88,59 @@
 			}
 		}
 	},
+	"overrides": [
+		{
+			"includes": ["src/components/ui/**", "src/lib/utils.js"],
+			"formatter": {
+				"enabled": false
+			},
+			"linter": {
+				"rules": {
+					"preset": "recommended",
+					"a11y": {
+						"useFocusableInteractive": "off",
+						"useKeyWithClickEvents": "off",
+						"useSemanticElements": "off"
+					},
+					"correctness": {
+						"noUnusedImports": "off"
+					},
+					"suspicious": {
+						"noDocumentCookie": "off",
+						"noDoubleEquals": "off"
+					}
+				}
+			},
+			"assist": {
+				"enabled": false
+			}
+		},
+		{
+			"includes": ["src/**/*.test.js"],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"noNodejsModules": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["scripts/**", "translations/*.js"],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"noNodejsModules": "off"
+					}
+				}
+			}
+		}
+	],
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
 	"javascript": {
 		"formatter": {
 			"quoteStyle": "double"

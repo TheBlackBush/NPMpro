@@ -1,0 +1,71 @@
+{
+	"operationId": "getOidcSettings",
+	"summary": "Get the OIDC settings",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The OIDC settings as they are now, without the client secret",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"enabled": true,
+								"issuer_url": "https://id.example.com/application/o/npmpro/",
+								"client_id": "npmpro",
+								"client_secret_set": true,
+								"redirect_domain": "npm.example.com",
+								"scopes": "openid email profile",
+								"require_verified_email": true,
+								"skip_mfa": false,
+								"disable_password": false,
+								"auto_create": {
+									"enabled": false,
+									"allowed_domains": [],
+									"permissions": {
+										"visibility": "user",
+										"proxy_hosts": "view",
+										"redirection_hosts": "view",
+										"dead_hosts": "view",
+										"streams": "view",
+										"access_lists": "view",
+										"certificates": "view"
+									}
+								},
+								"button": {
+									"label": "OIDC",
+									"color": "#206bc4",
+									"icon": {
+										"type": "builtin",
+										"name": "key"
+									}
+								},
+								"locked": [],
+								"locked_by": {},
+								"shadowed": [],
+								"active": true,
+								"secret_error": false,
+								"callback_url": "https://npm.example.com/api/oidc/callback",
+								"session_auth_method": "oidc"
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../components/oidc-setting-object.json"
+					}
+				}
+			}
+		}
+	},
+	"description": "Returns the effective OIDC settings: the saved values with the ones set by environment variables on top (listed in locked and locked_by). The client secret is never returned; client_secret_set says whether one exists.\n\nNeeds: an administrator (a token needs its Administrator switch)"
+}

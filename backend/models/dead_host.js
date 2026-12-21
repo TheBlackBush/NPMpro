@@ -1,56 +1,41 @@
-// Objection Docs:
-// http://vincit.github.io/objection.js/
-
 import { Model } from "objection";
-import db from "../db.js";
-import { convertBoolFieldsToInt, convertIntFieldsToBool, removeCertificateFields } from "../lib/helpers.js";
 import Certificate from "./certificate.js";
-import now from "./now_helper.js";
+import HostModel from "./host-model.js";
 import User from "./user.js";
 
-Model.knex(db());
+class DeadHost extends HostModel {
+	static boolFields = [
+		"ssl_forced",
+		"npmpro_http3_support",
+		"enabled",
+		"hsts_enabled",
+		"hsts_subdomains",
+		"npmpro_nginx_online",
+		"npmpro_mtls_verify_client_optional",
+		"npmpro_rate_limit_enabled",
+		"npmpro_rate_limit_dry_run",
+		"npmpro_rate_limit_private",
+	];
 
-const boolFields = [
-	"ssl_forced",
-	"npmplus_http3_support",
-	"enabled",
-	"hsts_enabled",
-	"hsts_subdomains",
-	"npmplus_nginx_online",
-	"npmplus_mtls_verify_client_optional",
-];
+	static droppedColumns = ["is_deleted", "meta", "http2_support"];
 
-class DeadHost extends Model {
-	$beforeInsert() {
-		this.created_on = now();
-		this.modified_on = now();
+	static emptyWhenNull = ["npmpro_page_html"];
 
-		// Default for domain_names
-		this.domain_names ??= [];
-
-		// Default for meta
-		this.meta ??= {};
-		this.advanced_config ??= "";
-		this.npmplus_nginx_err ??= "";
-	}
-
-	$beforeUpdate() {
-		this.modified_on = now();
-	}
-
-	$parseDatabaseJson(json) {
-		const { is_deleted, meta, http2_support, ...thisJson } = super.$parseDatabaseJson(json);
-		return convertIntFieldsToBool(thisJson, boolFields);
-	}
-
-	$formatDatabaseJson(json) {
-		const thisJson = convertBoolFieldsToInt(removeCertificateFields(json), boolFields);
-		return super.$formatDatabaseJson(thisJson);
+	static insertDefaults() {
+		return {
+			domain_names: [],
+			meta: {},
+			npmpro_tags: [],
+			advanced_config: "",
+			npmpro_nginx_err: "",
+			npmpro_page: "global",
+			npmpro_rate_limit_exclude: [],
+		};
 	}
 
 	static tableName = "dead_host";
 
-	static jsonAttributes = ["domain_names", "meta"];
+	static jsonAttributes = ["domain_names", "meta", "npmpro_tags", "npmpro_rate_limit_exclude"];
 
 	static get relationMappings() {
 		return {

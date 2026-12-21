@@ -1,19 +1,30 @@
 import express from "express";
-import { rateLimit } from "express-rate-limit";
 import multer from "multer";
+import internalApiToken from "../internal/api-token.js";
 import internalMfa from "../internal/mfa.js";
 import internalToken from "../internal/token.js";
 import internalTotp from "../internal/totp.js";
 import internalUser from "../internal/user.js";
 import Access from "../lib/access.js";
+import { proxyHostIdsOf } from "../lib/allowed-proxy-hosts.js";
+import { bearerOf } from "../lib/api-token.js";
+import { isLocalNetworkAddress } from "../lib/blocked-address.js";
 import errs from "../lib/error.js";
+import { createAuthLimiter } from "../lib/express/auth-limiter.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
+import pathId from "../lib/express/path-id.js";
+import { sessionOnlyFor } from "../lib/express/session-only.js";
 import userIdFromMe from "../lib/express/user-id-from-me.js";
+import { addMonitoringFlag, createMonitoringAvailable } from "../lib/monitoring-available.js";
+import { getMonitoringConfig } from "../lib/monitoring-config.js";
 import apiValidator from "../lib/validator/api.js";
 import validator from "../lib/validator/index.js";
+import { sessionOnlyEntry } from "../lib/value-registry.js";
 import { express as logger } from "../logger.js";
 import { getValidationSchema } from "../schema/index.js";
 import { isSetup } from "../setup.js";
+
+const monitoringAvailable = createMonitoringAvailable({ getConfig: getMonitoringConfig });
 
 const listSchema = {
 	type: "object",
@@ -48,17 +59,55 @@ const router = express.Router({
 
 let setupRunning = false;
 
-const limiter = rateLimit({
-	windowMs: 5 * 60 * 1000,
-	limit: 5,
-	message: { error: { message: "Too many requests, please try again later." } },
-	standardHeaders: "draft-8",
-	legacyHeaders: false,
-	ipv6Subnet: 48,
-	skipSuccessfulRequests: true,
+// Only a guess at the caller's own secret counts (a wrong current password or second factor code; a 401): a refusal
+// of someone else's user or of an API token must not lock user management for everyone behind the same address.
+const limiter = createAuthLimiter({
+	requestWasSuccessful: (_req, res) =>
+		res.statusCode !== 401 &&
+		(res.statusCode < 400 || res.locals.apiTokenRefused === true || res.locals.secretGuess !== true),
 });
 
+// marks the requests that can verify a secret of the caller: only their own account asks for one
+const markSecretGuess = (req, res, next) => {
+	res.locals.secretGuess = Number(req.params.user_id) === res.locals.access?.token.getUserId(0);
+	next();
+};
+
 router.use(limiter);
+
+// no API token manages users, not even with the Administrator switch: a token may only read its own user. The setup
+// route is unauthenticated and refuses once a user exists.
+const OWN_USER = /^\/(?:me|\d+)$/u;
+if (!sessionOnlyEntry("ALL /users")) throw new Error("No session-only registry entry for ALL /users");
+const userManagementGuard = (req, res, next) => {
+	const access = res.locals.access;
+	if (!access?.apiToken) return next();
+	const own =
+		req.method === "GET" &&
+		OWN_USER.test(req.path) &&
+		(req.path === "/me" || Number(req.path.slice(1)) === access.token.getUserId(0));
+	if (own) return next();
+	res.locals.apiTokenRefused = true;
+	next(new errs.PermissionError("API tokens cannot manage users"));
+};
+
+// a bearer is decoded here for every path but /setup (the cookie path stays per route), then the guard runs
+const [bearerLimiter, decode] = jwtdecode();
+router.use((req, res, next) => {
+	if (req.path === "/setup" || bearerOf(req.get("authorization")) === null) return next();
+	const after = (step) => (error) => (error ? next(error) : step());
+	bearerLimiter(
+		req,
+		res,
+		after(() =>
+			decode(
+				req,
+				res,
+				after(() => userManagementGuard(req, res, next)),
+			),
+		),
+	);
+});
 
 /**
  * /api/users
@@ -67,11 +116,7 @@ router
 	.route("/")
 	.all(jwtdecode())
 
-	/**
-	 * GET /api/users
-	 *
-	 * Retrieve all users
-	 */
+	/** GET /api/users */
 	.get(async (req, res) => {
 		const data = validator(listSchema, {
 			query: typeof req.query.query === "string" ? req.query.query : null,
@@ -80,11 +125,7 @@ router
 		res.status(200).send(users);
 	})
 
-	/**
-	 * POST /api/users
-	 *
-	 * Create a new User
-	 */
+	/** POST /api/users */
 	.post(async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/users", "post"), req.body);
 		const user = await internalUser.create(res.locals.access, payload);
@@ -92,8 +133,6 @@ router
 	});
 
 /**
- * Initial user
- *
  * /api/users/setup
  */
 router
@@ -105,11 +144,27 @@ router
 	 * Create the initial admin User, only possible while no User exists
 	 */
 	.post(async (req, res) => {
+		if (await isSetup()) {
+			throw new errs.PermissionError();
+		}
+		// a server on the internet must not give its first administrator to whoever reaches it first. Checked before
+		// the lock, so a bot never holds it; counted like a guess, so the limiter stops a bot after five tries.
+		if (!isLocalNetworkAddress(req.ip)) {
+			res.locals.secretGuess = true;
+			logger.warn(
+				`The first administrator was refused from ${req.ip}: setup is only open to a local address. Use the local network, an SSH tunnel, or the INITIAL_ADMIN_* variables.`,
+			);
+			throw new errs.PermissionError(
+				"Create the first administrator from your local network, or set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD.",
+				"error.setup-local-only",
+			);
+		}
 		if (setupRunning) {
 			throw new errs.PermissionError();
 		}
 		setupRunning = true;
 		try {
+			// a setup that held the lock may have finished while this request waited for the first check
 			if (await isSetup()) {
 				throw new errs.PermissionError();
 			}
@@ -118,7 +173,7 @@ router
 			const access = new Access(null);
 			await access.load(true);
 
-			// Force this first user to be an admin.
+			// the first user is always an admin
 			const payload = apiValidator(getValidationSchema("/users/setup", "post"), req.body);
 			const user = await internalUser.create(access, { ...payload, roles: ["admin"] });
 			res.status(201).send(user);
@@ -128,8 +183,6 @@ router
 	});
 
 /**
- * Specific user
- *
  * /api/users/123
  */
 router
@@ -137,11 +190,7 @@ router
 	.all(jwtdecode())
 	.all(userIdFromMe)
 
-	/**
-	 * GET /users/123 or /users/me
-	 *
-	 * Retrieve a specific user
-	 */
+	/** GET /api/users/123 or /api/users/me */
 	.get(async (req, res) => {
 		const data = validator(userSchema, {
 			user_id: req.params.user_id,
@@ -152,14 +201,17 @@ router
 			id: data.user_id,
 			expand: data.expand,
 		});
-		res.status(200).send(user);
+		// whether the menu shows Monitoring, only for the requesting user itself (not in internal calls or audit logs)
+		await addMonitoringFlag(user, res.locals.access.token.getUserId(0), monitoringAvailable);
+		const answer = user.toJSON();
+		// the list of allowed proxy hosts is for administrators only: the model leaves it out of every answer
+		if (res.locals.access.isAdmin && answer.permissions) {
+			answer.permissions.meta = { proxy_host_ids: proxyHostIdsOf(user.permissions.meta) };
+		}
+		res.status(200).send(answer);
 	})
 
-	/**
-	 * PUT /api/users/123
-	 *
-	 * Update and existing user
-	 */
+	/** PUT /api/users/123 */
 	.put(async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/users/{userID}", "put"), req.body);
 		payload.id = req.params.user_id;
@@ -167,11 +219,7 @@ router
 		res.status(200).send(result);
 	})
 
-	/**
-	 * DELETE /api/users/123
-	 *
-	 * Update and existing user
-	 */
+	/** DELETE /api/users/123 */
 	.delete(async (req, res) => {
 		const result = await internalUser.delete(res.locals.access, {
 			id: req.params.user_id,
@@ -180,20 +228,16 @@ router
 	});
 
 /**
- * Specific user auth
- *
  * /api/users/123/auth
  */
 router
 	.route("/:user_id/auth")
 	.all(jwtdecode())
 	.all(userIdFromMe)
+	.all(sessionOnlyFor("ALL /users/:user_id/auth"))
+	.all(markSecretGuess)
 
-	/**
-	 * PUT /api/users/123/auth
-	 *
-	 * Update password for a user
-	 */
+	/** PUT /api/users/123/auth */
 	.put(async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/users/{userID}/auth", "put"), req.body);
 		payload.id = req.params.user_id;
@@ -212,8 +256,21 @@ router
 	});
 
 /**
- * Specific user permissions
- *
+ * /api/users/123/invite
+ */
+router
+	.route("/:user_id/invite")
+	.all(jwtdecode())
+	.all(userIdFromMe)
+	.all(sessionOnlyFor("ALL /users/:user_id/invite"))
+
+	/** POST /api/users/123/invite: a new invitation mail; the new link replaces the old one */
+	.post(async (req, res) => {
+		const result = await internalUser.invite(res.locals.access, req.params.user_id);
+		res.status(200).send(result);
+	});
+
+/**
  * /api/users/123/permissions
  */
 router
@@ -221,11 +278,7 @@ router
 	.all(jwtdecode())
 	.all(userIdFromMe)
 
-	/**
-	 * PUT /api/users/123/permissions
-	 *
-	 * Set some or all permissions for a user
-	 */
+	/** PUT /api/users/123/permissions */
 	.put(async (req, res) => {
 		const payload = apiValidator(getValidationSchema("/users/{userID}/permissions", "put"), req.body);
 		payload.id = req.params.user_id;
@@ -234,20 +287,15 @@ router
 	});
 
 /**
- * User MFA
- *
  * /api/users/123/mfa
  */
 router
 	.route("/:user_id/mfa")
 	.all(jwtdecode())
 	.all(userIdFromMe)
+	.all(sessionOnlyFor("ALL /users/:user_id/mfa"))
 
-	/**
-	 * GET /api/users/123/mfa
-	 *
-	 * Get MFA status for a user (all factors and backup codes)
-	 */
+	/** GET /api/users/123/mfa */
 	.get(async (req, res) => {
 		const status = await internalMfa.getStatus(res.locals.access, req.params.user_id);
 		res.status(200).send(status);
@@ -264,40 +312,31 @@ router
 	});
 
 /**
- * User TOTP
- *
  * /api/users/123/mfa/totp
  */
 router
 	.route("/:user_id/mfa/totp")
 	.all(jwtdecode())
 	.all(userIdFromMe)
+	.all(sessionOnlyFor("ALL /users/:user_id/mfa/totp"))
 
-	/**
-	 * POST /api/users/123/mfa/totp
-	 *
-	 * Start TOTP setup, returns QR code URL
-	 */
+	/** POST /api/users/123/mfa/totp */
 	.post(async (req, res) => {
 		const result = await internalTotp.startSetup(res.locals.access, req.params.user_id);
 		res.status(200).send(result);
 	});
 
 /**
- * User TOTP enable
- *
  * /api/users/123/mfa/totp/enable
  */
 router
 	.route("/:user_id/mfa/totp/enable")
 	.all(jwtdecode())
 	.all(userIdFromMe)
+	.all(sessionOnlyFor("ALL /users/:user_id/mfa/totp/enable"))
+	.all(markSecretGuess)
 
-	/**
-	 * POST /api/users/123/mfa/totp/enable
-	 *
-	 * Verify code and enable TOTP
-	 */
+	/** POST /api/users/123/mfa/totp/enable */
 	.post(async (req, res) => {
 		const { code } = apiValidator(getValidationSchema("/users/{userID}/mfa/totp/enable", "post"), req.body);
 		const result = await internalMfa.enableTotp(res.locals.access, req.params.user_id, code);
@@ -316,12 +355,10 @@ router
 	.route("/:user_id/mfa/totp/disable")
 	.all(jwtdecode())
 	.all(userIdFromMe)
+	.all(sessionOnlyFor("ALL /users/:user_id/mfa/totp/disable"))
+	.all(markSecretGuess)
 
-	/**
-	 * POST /api/users/123/mfa/totp/disable
-	 *
-	 * Disable TOTP for a user
-	 */
+	/** POST /api/users/123/mfa/totp/disable */
 	.post(async (req, res) => {
 		const { code } = apiValidator(getValidationSchema("/users/{userID}/mfa/totp/disable", "post"), req.body);
 		await internalMfa.disableTotp(res.locals.access, req.params.user_id, code);
@@ -329,20 +366,16 @@ router
 	});
 
 /**
- * User TOTP backup codes
- *
  * /api/users/123/mfa/backup-codes
  */
 router
 	.route("/:user_id/mfa/backup-codes")
 	.all(jwtdecode())
 	.all(userIdFromMe)
+	.all(sessionOnlyFor("ALL /users/:user_id/mfa/backup-codes"))
+	.all(markSecretGuess)
 
-	/**
-	 * POST /api/users/123/mfa/backup-codes
-	 *
-	 * Regenerate backup codes
-	 */
+	/** POST /api/users/123/mfa/backup-codes */
 	.post(async (req, res) => {
 		const { code } = apiValidator(getValidationSchema("/users/{userID}/mfa/backup-codes", "post"), req.body);
 		const result = await internalMfa.regenerateBackupCodes(res.locals.access, req.params.user_id, code);
@@ -361,6 +394,7 @@ router
 	.route("/:user_id/sessions")
 	.all(jwtdecode())
 	.all(userIdFromMe)
+	.all(sessionOnlyFor("ALL /users/:user_id/sessions"))
 
 	/**
 	 * DELETE /api/users/123/sessions
@@ -375,7 +409,7 @@ router
 				secure: true,
 				sameSite: "Strict",
 			});
-			res.cookie("__Host-npmplus_oidc_no_redirect", "true", {
+			res.cookie("__Host-npmpro_oidc_no_redirect", "true", {
 				secure: true,
 				sameSite: "Strict",
 				maxAge: 60 * 60 * 1000,
@@ -385,20 +419,49 @@ router
 	});
 
 /**
- * User avatar
- *
+ * /api/users/123/oidc
+ */
+router
+	.route("/:user_id/oidc")
+	.all(jwtdecode())
+	.all(userIdFromMe)
+	.all(sessionOnlyFor("ALL /users/:user_id/oidc"))
+
+	/**
+	 * DELETE /api/users/123/oidc
+	 *
+	 * Remove the user's OIDC identity link (admin)
+	 */
+	.delete(async (req, res) => {
+		await internalUser.unlinkOidc(res.locals.access, req.params.user_id);
+		res.status(200).send(true);
+	});
+
+/**
+ * /api/users/me/language: the UI language of the signed-in user (never with a token)
+ */
+router
+	.route("/me/language")
+	.all(jwtdecode())
+	.all(sessionOnlyFor("ALL /users/me/language"))
+
+	/** PUT /api/users/me/language */
+	.put(async (req, res) => {
+		const { language } = apiValidator(getValidationSchema("/users/me/language", "put"), req.body);
+		await internalUser.setLanguage(res.locals.access, language);
+		res.status(204).end();
+	});
+
+/**
  * /api/users/123/avatar
  */
 router
 	.route("/:user_id/avatar")
 	.all(jwtdecode())
 	.all(userIdFromMe)
+	.all(sessionOnlyFor("ALL /users/:user_id/avatar"))
 
-	/**
-	 * POST /api/users/123/avatar
-	 *
-	 * Upload a custom avatar
-	 */
+	/** POST /api/users/123/avatar */
 	.post(
 		multer({ storage: multer.memoryStorage(), limits: { fileSize: 1024 * 1024 } }).single("avatar"),
 		async (req, res) => {
@@ -415,6 +478,44 @@ router
 	.delete(async (req, res) => {
 		const result = await internalUser.deleteAvatar(res.locals.access, req.params.user_id);
 		res.status(200).send(result);
+	});
+
+/**
+ * /api/users/me/api-tokens: the signed-in user's own API tokens (never with a token)
+ */
+router
+	.route("/:user_id/api-tokens")
+	.all(jwtdecode())
+	.all(userIdFromMe)
+	.all(sessionOnlyFor("ALL /users/:user_id/api-tokens"))
+
+	/** GET /api/users/me/api-tokens */
+	.get(async (req, res) => {
+		res.status(200).send(await internalApiToken.listOwn(res.locals.access, req.params.user_id));
+	})
+
+	/** POST /api/users/me/api-tokens */
+	.post(async (req, res) => {
+		const payload = apiValidator(getValidationSchema("/users/{userID}/api-tokens", "post"), req.body);
+		res.status(201).send(await internalApiToken.create(res.locals.access, req.params.user_id, payload));
+	});
+
+router.param("token_id", pathId);
+
+/**
+ * /api/users/me/api-tokens/123
+ */
+router
+	.route("/:user_id/api-tokens/:token_id")
+	.all(jwtdecode())
+	.all(userIdFromMe)
+	.all(sessionOnlyFor("ALL /users/:user_id/api-tokens/:token_id"))
+
+	/** DELETE /api/users/me/api-tokens/123 */
+	.delete(async (req, res) => {
+		res.status(200).send(
+			await internalApiToken.revokeOwn(res.locals.access, req.params.user_id, Number(req.params.token_id)),
+		);
 	});
 
 export default router;

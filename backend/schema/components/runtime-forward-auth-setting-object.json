@@ -1,0 +1,224 @@
+{
+	"type": "object",
+	"description": "The effective forward authentication settings: each value, the fields an environment variable sets, and when a change takes effect",
+	"additionalProperties": false,
+	"required": [
+		"anubis_upstream",
+		"tinyauth_upstream",
+		"oauth2proxy_upstream",
+		"voidauth_upstream",
+		"authelia_upstream",
+		"authentik_upstream",
+		"anubis_custom_images",
+		"locked",
+		"locked_by",
+		"shadowed",
+		"locked_reason",
+		"applies",
+		"restart_pending"
+	],
+	"properties": {
+		"anubis_upstream": {
+			"type": "string",
+			"maxLength": 255,
+			"description": "Default Anubis upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)"
+		},
+		"tinyauth_upstream": {
+			"type": "string",
+			"maxLength": 255,
+			"description": "Default Tinyauth upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)"
+		},
+		"oauth2proxy_upstream": {
+			"type": "string",
+			"maxLength": 255,
+			"description": "Default OAuth2 Proxy upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)"
+		},
+		"voidauth_upstream": {
+			"type": "string",
+			"maxLength": 255,
+			"description": "Default VoidAuth upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)"
+		},
+		"authelia_upstream": {
+			"type": "string",
+			"maxLength": 255,
+			"description": "Default Authelia upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)"
+		},
+		"authentik_upstream": {
+			"type": "string",
+			"maxLength": 255,
+			"description": "Default Authentik upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)"
+		},
+		"retried": {
+			"type": "object",
+			"description": "Only in the answer of a save: the enabled proxy hosts that had failed and follow the default upstream of a provider that now has one were written again; how many are online now (fixed) and how many still fail (failed). Zeros when there were none (read only)",
+			"additionalProperties": false,
+			"required": ["fixed", "failed"],
+			"properties": {
+				"fixed": { "type": "integer", "minimum": 0, "description": "Hosts that are online after the retry" },
+				"failed": { "type": "integer", "minimum": 0, "description": "Hosts that still fail after the retry" }
+			}
+		},
+		"anubis_custom_images": {
+			"type": "boolean",
+			"description": "Use the custom Anubis images from /data/public/anubis (env AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES)"
+		},
+		"locked": {
+			"type": "array",
+			"items": {
+				"type": "string",
+				"enum": [
+					"anubis_upstream",
+					"tinyauth_upstream",
+					"oauth2proxy_upstream",
+					"voidauth_upstream",
+					"authelia_upstream",
+					"authentik_upstream",
+					"anubis_custom_images"
+				]
+			},
+			"description": "Fields that cannot be changed because an environment variable sets them, or forces them (see locked_by and locked_reason). A save ignores them (read only)"
+		},
+		"locked_by": {
+			"type": "object",
+			"description": "For each locked field, the environment variable that sets it. A field locked by its own variable names that variable; a field another setting forces names the variable of that setting (read only)",
+			"additionalProperties": false,
+			"properties": {
+				"anubis_upstream": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the anubis upstream: AUTH_REQUEST_ANUBIS_UPSTREAM"
+				},
+				"tinyauth_upstream": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the tinyauth upstream: AUTH_REQUEST_TINYAUTH_UPSTREAM"
+				},
+				"oauth2proxy_upstream": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the oauth2proxy upstream: AUTH_REQUEST_OAUTH2PROXY_UPSTREAM"
+				},
+				"voidauth_upstream": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the voidauth upstream: AUTH_REQUEST_VOIDAUTH_UPSTREAM"
+				},
+				"authelia_upstream": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the authelia upstream: AUTH_REQUEST_AUTHELIA_UPSTREAM"
+				},
+				"authentik_upstream": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the authentik upstream: AUTH_REQUEST_AUTHENTIK_UPSTREAM"
+				},
+				"anubis_custom_images": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the anubis custom images: AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES"
+				}
+			}
+		},
+		"shadowed": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "The locked fields that hold a saved value the environment variable hides (names only, never a value); the saved value applies again when the variable is removed"
+		},
+		"locked_reason": {
+			"type": "object",
+			"description": "Always empty: no field of this section is locked by the variable of another setting",
+			"additionalProperties": false,
+			"properties": {}
+		},
+		"applies": {
+			"type": "object",
+			"description": "When a change of each field takes effect",
+			"additionalProperties": false,
+			"required": [
+				"anubis_upstream",
+				"tinyauth_upstream",
+				"oauth2proxy_upstream",
+				"voidauth_upstream",
+				"authelia_upstream",
+				"authentik_upstream",
+				"anubis_custom_images"
+			],
+			"properties": {
+				"anubis_upstream": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the anubis upstream takes effect: on save, with an nginx reload"
+				},
+				"tinyauth_upstream": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the tinyauth upstream takes effect: on save, with an nginx reload"
+				},
+				"oauth2proxy_upstream": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the oauth2proxy upstream takes effect: on save, with an nginx reload"
+				},
+				"voidauth_upstream": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the voidauth upstream takes effect: on save, with an nginx reload"
+				},
+				"authelia_upstream": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the authelia upstream takes effect: on save, with an nginx reload"
+				},
+				"authentik_upstream": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the authentik upstream takes effect: on save, with an nginx reload"
+				},
+				"anubis_custom_images": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the anubis custom images takes effect: on save, with an nginx reload"
+				}
+			}
+		},
+		"restart_pending": {
+			"type": "array",
+			"description": "Always empty: every forward authentication setting applies without a container restart",
+			"items": {
+				"type": "string"
+			},
+			"maxItems": 0
+		}
+	}
+}

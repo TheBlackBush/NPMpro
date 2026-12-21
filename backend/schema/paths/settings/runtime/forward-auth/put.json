@@ -1,0 +1,117 @@
+{
+	"operationId": "updateRuntimeForwardAuthSettings",
+	"summary": "Update the forward authentication settings",
+	"description": "Saves the forward authentication settings; send only what changes. Fields set by environment variables are ignored. An upstream is empty (none) or scheme://host:port or scheme://cu_name without a path, otherwise the answer is 400. The settings decide who can sign in to protected hosts, so a session is required and an API token gets 403. The change reloads nginx and is applied before it is saved: when applying fails, nothing is saved. After the save, the enabled proxy hosts whose config failed for a provider that now has a default upstream are tried again; `retried` counts the ones online again (`fixed`) and the ones that still fail (`failed`). A failed retry never fails the save.\n\nNeeds: a signed-in session (API tokens are refused). Administrators only",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		}
+	],
+	"requestBody": {
+		"description": "The settings to change; fields you leave out keep their value",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"minProperties": 1,
+					"properties": {
+						"anubis_upstream": {
+							"type": "string",
+							"maxLength": 255,
+							"description": "Default Anubis upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)",
+							"example": "http://192.168.1.20:8080"
+						},
+						"tinyauth_upstream": {
+							"type": "string",
+							"maxLength": 255,
+							"description": "Default Tinyauth upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)",
+							"example": "http://192.168.1.20:8080"
+						},
+						"oauth2proxy_upstream": {
+							"type": "string",
+							"maxLength": 255,
+							"description": "Default OAuth2 Proxy upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)",
+							"example": "http://192.168.1.20:8080"
+						},
+						"voidauth_upstream": {
+							"type": "string",
+							"maxLength": 255,
+							"description": "Default VoidAuth upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)",
+							"example": "http://192.168.1.20:8080"
+						},
+						"authelia_upstream": {
+							"type": "string",
+							"maxLength": 255,
+							"description": "Default Authelia upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)",
+							"example": "http://192.168.1.20:8080"
+						},
+						"authentik_upstream": {
+							"type": "string",
+							"maxLength": 255,
+							"description": "Default Authentik upstream for proxy hosts without their own: scheme://host:port or scheme://cu_name, no path; empty = none (env AUTH_REQUEST_*_UPSTREAM)",
+							"example": "http://192.168.1.20:8080"
+						},
+						"anubis_custom_images": {
+							"type": "boolean",
+							"description": "Use the custom Anubis images from /data/public/anubis (env AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES)"
+						}
+					}
+				},
+				"example": {
+					"authelia_upstream": "http://192.168.1.20:8080"
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The forward authentication settings after the save, in the same form as the GET answer, plus `retried`",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"anubis_upstream": "",
+								"tinyauth_upstream": "",
+								"oauth2proxy_upstream": "",
+								"voidauth_upstream": "",
+								"authelia_upstream": "http://192.168.1.20:8080",
+								"authentik_upstream": "",
+								"anubis_custom_images": false,
+								"locked": [],
+								"locked_by": {},
+								"shadowed": [],
+								"locked_reason": {},
+								"applies": {
+									"anubis_upstream": "reload",
+									"tinyauth_upstream": "reload",
+									"oauth2proxy_upstream": "reload",
+									"voidauth_upstream": "reload",
+									"authelia_upstream": "reload",
+									"authentik_upstream": "reload",
+									"anubis_custom_images": "reload"
+								},
+								"restart_pending": [],
+								"retried": {
+									"fixed": 1,
+									"failed": 0
+								}
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../../components/runtime-forward-auth-setting-object.json"
+					}
+				}
+			}
+		},
+		"403": {
+			"description": "Not allowed: API tokens are refused here, use a signed-in session. The answer is an error with the message `API tokens cannot be used for this request`."
+		}
+	}
+}

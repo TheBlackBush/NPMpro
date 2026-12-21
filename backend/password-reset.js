@@ -4,15 +4,26 @@
 
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { DatabaseSync } from "node:sqlite";
 import { Writable } from "node:stream";
 import { parseArgs } from "node:util";
+import db from "./db.js";
 import { hash } from "./lib/argon2.js";
+import { configGet } from "./lib/config.js";
+
+const ENGINE_NAMES = { sqlite: "SQLite", mysql: "MySQL or MariaDB", postgres: "PostgreSQL" };
+
+// knex puts the query with its bound values (the new hash) before the driver's text: "<sql> - <driver text>"
+const driverError = (error) => {
+	const message = String(error?.message ?? error);
+	const at = message.lastIndexOf(" - ");
+	const text = (at === -1 ? message : message.slice(at + 3)).split("\n")[0].slice(0, 200);
+	return error?.code ? `${error.code}: ${text}` : text;
+};
 
 function usage() {
 	console.log(`usage: ${process.argv[1]} USER_EMAIL [--disable-mfa]
 
-	Set or reset the password and/or disable MFA of a NPMplus user.
+	Set or reset the password and/or disable MFA of a NPMpro user.
 	The new password is read from stdin, leave it empty to keep the current one.
 
 	Arguments:
@@ -41,8 +52,11 @@ if (!EMAIL || rest.length > 0) {
 	usage();
 }
 
-if (!existsSync("/data/npmplus/database.sqlite")) {
-	console.error("ERROR: Cannot connect to the sqlite database.");
+// the database the backend opens: DB_* variables, then database.json, then the default SQLite file
+const { connection } = configGet("database");
+// checked before the prompt; knex would create an empty SQLite file and end in "no such table"
+if (connection.engine === "sqlite" && !existsSync(connection.file)) {
+	console.error(`ERROR: Cannot connect to the sqlite database ${connection.file}: the file does not exist.`);
 	process.exit(1);
 }
 
@@ -67,42 +81,53 @@ if (PASSWORD && (PASSWORD.length < 8 || PASSWORD.length > 255)) {
 	process.exit(1);
 }
 
-try {
-	using db = new DatabaseSync("/data/npmplus/database.sqlite");
+const knex = db();
+const engine = ENGINE_NAMES[connection.engine] ?? "the database";
+const now = knex.raw(connection.engine === "sqlite" ? "datetime('now','localtime')" : "NOW()");
 
-	const user = db.prepare("SELECT id FROM user WHERE email = ?").get(EMAIL);
+try {
+	const user = await knex("user").where({ email: EMAIL }).first("id");
 
 	if (user) {
 		if (PASSWORD) {
 			const secret = await hash(PASSWORD);
-			const { changes } = db
-				.prepare(
-					"UPDATE auth SET secret = ?, modified_on = datetime('now','localtime') WHERE user_id = ? AND type = 'password'",
-				)
-				.run(secret, user.id);
+			const changes = await knex("auth")
+				.where({ user_id: user.id, type: "password" })
+				.update({ secret, modified_on: now });
 			if (!changes) {
-				db.prepare(
-					"INSERT INTO auth (created_on, modified_on, user_id, type, secret, meta) VALUES (datetime('now','localtime'), datetime('now','localtime'), ?, 'password', ?, '{}')",
-				).run(user.id, secret);
+				await knex("auth").insert({
+					created_on: now,
+					modified_on: now,
+					user_id: user.id,
+					type: "password",
+					secret,
+					meta: "{}",
+				});
 			}
-			db.prepare("UPDATE user SET npmplus_token_valid_after = ? WHERE id = ?").run(
-				Math.floor(Date.now() / 1000),
-				user.id,
-			);
-			console.log(`Password for user ${EMAIL} has been ${changes ? "reset" : "set"}.`);
+			await knex("user")
+				.where({ id: user.id })
+				.update({ npmpro_token_valid_after: Math.floor(Date.now() / 1000) });
+			// the reset links still out would set the password again (the table is missing before its migration ran)
+			if (await knex.schema.hasTable("npmpro_password_token")) {
+				await knex("npmpro_password_token").where({ user_id: user.id }).delete();
+			}
+			console.log(`Password for user ${EMAIL} has been ${changes ? "reset" : "set"} (${engine}).`);
 		}
 
 		if (DISABLE_MFA) {
-			db.prepare("DELETE FROM auth WHERE user_id = ? AND type IN ('totp', 'totp_pending', 'backup_code')").run(
-				user.id,
-			);
-			console.log(`MFA for user ${EMAIL} has been disabled.`);
+			await knex("auth")
+				.where({ user_id: user.id })
+				.whereIn("type", ["totp", "totp_pending", "backup_code"])
+				.delete();
+			console.log(`MFA for user ${EMAIL} has been disabled (${engine}).`);
 		}
 	} else {
-		console.log(`No user found with email ${EMAIL}.`);
+		console.log(`No user found with email ${EMAIL} (${engine}).`);
 		process.exitCode = 1;
 	}
 } catch (error) {
-	console.error(error);
+	console.error(`Password reset failed: ${driverError(error)}`);
 	process.exitCode = 1;
+} finally {
+	await knex.destroy();
 }

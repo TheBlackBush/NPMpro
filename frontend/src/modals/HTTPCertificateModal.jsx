@@ -1,53 +1,67 @@
-import { IconAlertTriangle } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
-import cn from "clsx";
-import { Field, Form, Formik } from "formik";
 import { useState } from "react";
-import { Alert } from "react-bootstrap";
-import Modal from "react-bootstrap/Modal";
+import { useWatch } from "react-hook-form";
 import { createCertificate, testHttpCertificate } from "src/api/backend";
-import { Button, DomainNamesField } from "src/components";
+import {
+	AcmeServerField,
+	ApiErrorContent,
+	AppModal,
+	Button,
+	CaaNote,
+	DomainNamesField,
+	ErrorAlert,
+	FormSubmit,
+	HookForm,
+	NoticeAlert,
+	RequestProgress,
+	SwitchField,
+	SwitchList,
+	useAppForm,
+} from "src/components";
+import { DirtyTracker, useUnsavedChangesGuard } from "src/hooks";
+import { cn } from "src/lib/utils";
 import { T } from "src/locale";
+import { httpCertificateValidate, reachabilityMessage } from "src/modules/CertificateForms";
 import EasyModal from "src/modules/easyModal";
+import { certificateInvalidations } from "src/modules/HostTypes";
+import { sectionAccent } from "src/modules/SectionAccents";
+import { validations } from "src/modules/Validations";
 import { showObjectSuccess } from "src/notifications";
+import { sectionIcon } from "src/shell/useNavItems";
 
 const showHTTPCertificateModal = () => {
 	EasyModal.show(HTTPCertificateModal);
 };
 
+const validate = httpCertificateValidate(validations);
+const accent = sectionAccent("certificates");
+const Icon = sectionIcon("certificates");
+
 const HTTPCertificateModal = EasyModal.create(({ visible, remove }) => {
+	const { dirtyRef, close } = useUnsavedChangesGuard(remove);
 	const queryClient = useQueryClient();
 	const [errorMsg, setErrorMsg] = useState(null);
-	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [domains, setDomains] = useState([]);
 	const [isTesting, setIsTesting] = useState(false);
 	const [testResults, setTestResults] = useState(null);
+	const methods = useAppForm({
+		defaultValues: { domainNames: [], provider: "letsencrypt", npmproReuseKey: false },
+		validate,
+	});
+	const { isSubmitting } = methods.formState;
+	const domains = useWatch({ control: methods.control, name: "domainNames" });
+	const server = useWatch({ control: methods.control, name: "npmproAcmeServer" });
 
-	const onSubmit = async (values, { setSubmitting }) => {
-		if (isSubmitting) return;
-		setIsSubmitting(true);
+	const onSubmit = async (values) => {
 		setErrorMsg(null);
 
 		try {
 			await createCertificate(values);
 			showObjectSuccess("certificate", "saved");
 			remove();
+			await Promise.all(certificateInvalidations.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 		} catch (err) {
-			if (err.payload?.error?.output) {
-				setErrorMsg(
-					<div className="w-100">
-						<pre>
-							<code>{err.payload.error.output}</code>
-						</pre>
-					</div>,
-				);
-			} else {
-				setErrorMsg(<T id={err.message} />);
-			}
+			setErrorMsg(<ApiErrorContent error={err} />);
 		}
-		await queryClient.invalidateQueries({ queryKey: ["certificates"] });
-		setIsSubmitting(false);
-		setSubmitting(false);
 	};
 
 	const handleTest = async () => {
@@ -58,46 +72,20 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }) => {
 			const result = await testHttpCertificate(domains);
 			setTestResults(result);
 		} catch (err) {
-			setErrorMsg(<T id={err.message} />);
+			setErrorMsg(<ApiErrorContent error={err} />);
 		}
 		setIsTesting(false);
 	};
-
-	const toggleClasses = "form-check-input";
-	const toggleEnabled = cn(toggleClasses, "bg-cyan");
 
 	const parseTestResults = () => (
 		<>
 			{testResults.map((testResult) => {
 				const { domain, status } = testResult;
-				let messageComponent;
-
-				switch (status) {
-					case "ok":
-						messageComponent = <T id="certificates.http.reachability-ok" />;
-						break;
-					case "no-host":
-						messageComponent = <T id="certificates.http.reachability-not-resolved" />;
-						break;
-					case "failed":
-						messageComponent = <T id="certificates.http.reachability-failed-to-check" />;
-						break;
-					case "404":
-						messageComponent = <T id="certificates.http.reachability-404" />;
-						break;
-					case "wrong-data":
-						messageComponent = <T id="certificates.http.reachability-wrong-data" />;
-						break;
-					default: {
-						const code = status.slice(6);
-						messageComponent = <T id="certificates.http.reachability-other" data={{ code }} />;
-						break;
-					}
-				}
+				const message = reachabilityMessage(status);
 
 				return (
 					<p key={domain}>
-						<strong>{domain}:</strong> {messageComponent}
+						<strong>{domain}:</strong> <T id={message.id} data={message.data} />
 					</p>
 				);
 			})}
@@ -105,100 +93,66 @@ const HTTPCertificateModal = EasyModal.create(({ visible, remove }) => {
 	);
 
 	return (
-		<Modal show={visible} onHide={isSubmitting || isTesting ? undefined : remove}>
-			<Formik
-				initialValues={{
-					domainNames: [],
-					provider: "letsencrypt",
-					npmplusReuseKey: false,
-				}}
-				onSubmit={onSubmit}
-			>
-				{() => (
-					<Form>
-						<Modal.Header closeButton={!(isSubmitting || isTesting)}>
-							<Modal.Title>
-								<T id="object.add" tData={{ object: "lets-encrypt-via-http" }} />
-							</Modal.Title>
-						</Modal.Header>
-						<Modal.Body className="p-0">
-							<Alert variant="danger" show={errorMsg} onClose={() => setErrorMsg(null)} dismissible>
-								{errorMsg}
-							</Alert>
-							<div className="card m-0 border-0">
-								<div className="card-body">
-									<p className="text-warning">
-										<IconAlertTriangle size={16} className="me-1" />
-										<T id="certificates.http.warning" />
-									</p>
-									<DomainNamesField
-										forCertificate
-										onChange={(doms) => {
-											setDomains(doms);
-											setTestResults(null);
-										}}
-									/>
+		<AppModal show={visible} onHide={isSubmitting || isTesting ? undefined : close} backdrop="static">
+			<HookForm methods={methods} onSubmit={onSubmit}>
+				<DirtyTracker dirtyRef={dirtyRef} />
+				<AppModal.Header closeButton={!(isSubmitting || isTesting)}>
+					<AppModal.Title className="flex items-center gap-2">
+						{Icon ? <Icon className={cn("size-5 shrink-0", accent.text)} aria-hidden="true" /> : null}
+						<T id="object.add" tData={{ object: "lets-encrypt-via-http" }} />
+					</AppModal.Title>
+				</AppModal.Header>
+				<AppModal.Body>
+					<ErrorAlert className="mb-3" onClose={() => setErrorMsg(null)}>
+						{errorMsg}
+					</ErrorAlert>
+					<NoticeAlert className="mb-3">
+						<T id="certificates.http.warning" />
+					</NoticeAlert>
+					<DomainNamesField forCertificate onChange={() => setTestResults(null)} />
+					<AcmeServerField />
+					<CaaNote names={domains} server={server} className="mb-3" />
 
-									<div className="row">
-										<div className="col-6">
-											<Field name="npmplusReuseKey">
-												{({ field }) => (
-													<label className="form-check form-switch mt-1">
-														<input
-															{...field}
-															className={field.value ? toggleEnabled : toggleClasses}
-															type="checkbox"
-															checked={field.value}
-														/>
-
-														<span className="form-check-label">
-															<T id="domains.reuse-key" />
-														</span>
-													</label>
-												)}
-											</Field>
-										</div>
-									</div>
-								</div>
-								{testResults ? (
-									<div className="card-footer">
-										<h5>
-											<T id="certificates.http.test-results" />
-										</h5>
-										{parseTestResults()}
-									</div>
-								) : null}
-							</div>
-						</Modal.Body>
-						<Modal.Footer>
-							<Button onClick={remove} disabled={isSubmitting || isTesting}>
-								<T id="cancel" />
-							</Button>
-							<div className="ms-auto">
-								<Button
-									type="button"
-									actionType="secondary"
-									className="me-3"
-									isLoading={isTesting}
-									disabled={isSubmitting || domains.length === 0}
-									onClick={handleTest}
-								>
-									<T id="test" />
-								</Button>
-								<Button
-									type="submit"
-									color="pink"
-									isLoading={isSubmitting}
-									disabled={isSubmitting || isTesting}
-								>
-									<T id="save" />
-								</Button>
-							</div>
-						</Modal.Footer>
-					</Form>
-				)}
-			</Formik>
-		</Modal>
+					<SwitchList>
+						<SwitchField
+							id="npmproReuseKey"
+							label={<T id="domains.reuse-key" />}
+							{...methods.register("npmproReuseKey")}
+						/>
+					</SwitchList>
+					{testResults ? (
+						<div className="border rounded p-3 mt-3">
+							<h5>
+								<T id="certificates.http.test-results" />
+							</h5>
+							{parseTestResults()}
+						</div>
+					) : null}
+					<RequestProgress running={isSubmitting} />
+				</AppModal.Body>
+				<AppModal.Footer>
+					<Button variant="ghost" onClick={close} disabled={isSubmitting || isTesting}>
+						<T id="cancel" />
+					</Button>
+					<div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+						<Button
+							type="button"
+							color="secondary"
+							// the footer keeps the focus on mousedown; Test blurs first so a typed domain becomes a chip
+							data-blur-first=""
+							isLoading={isTesting}
+							disabled={isSubmitting || domains.length === 0}
+							onClick={handleTest}
+						>
+							<T id="test" />
+						</Button>
+						<FormSubmit isLoading={isSubmitting} disabled={isSubmitting || isTesting}>
+							<T id="save" />
+						</FormSubmit>
+					</div>
+				</AppModal.Footer>
+			</HookForm>
+		</AppModal>
 	);
 });
 

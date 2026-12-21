@@ -1,7 +1,7 @@
-import OverlayTrigger from "react-bootstrap/OverlayTrigger";
-import Popover from "react-bootstrap/Popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "src/components/ui/tooltip";
 import { intl } from "src/locale";
 import { showAccessListModal, showProxyHostModal } from "src/modals";
+import { isOthersObject } from "src/modules/KeptObjects";
 
 export function AccessListFormatter({ proxyHostId, access, type, locations }) {
 	const hasLocationAcls = locations.some((loc) => loc.accessLists.length > 0);
@@ -14,24 +14,16 @@ export function AccessListFormatter({ proxyHostId, access, type, locations }) {
 	if (access.length === 1) {
 		triggerLabel = access[0].name;
 	}
-	const popover = (
-		<Popover id={`access-list-popover-${proxyHostId}`}>
-			<Popover.Body>
-				{access.map((acl) => (
-					<div key={acl.id}>{acl.name}</div>
-				))}
-			</Popover.Body>
-		</Popover>
-	);
 
 	const button = (
 		<button
 			type="button"
-			className="btn btn-link p-0 border-0 text-decoration-none align-baseline"
+			className="inline-block rounded-sm p-0 text-left align-baseline underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
 			aria-label={triggerLabel}
 			onClick={(e) => {
 				e.preventDefault();
-				if (access.length === 1) {
+				// another owner's list has no window for this user
+				if (access.length === 1 && !isOthersObject(access[0])) {
 					showAccessListModal(access[0].id);
 				} else {
 					showProxyHostModal(proxyHostId);
@@ -43,9 +35,14 @@ export function AccessListFormatter({ proxyHostId, access, type, locations }) {
 	);
 	if (access.length > 1) {
 		return (
-			<OverlayTrigger trigger={["hover", "focus"]} placement="bottom" overlay={popover}>
-				{button}
-			</OverlayTrigger>
+			<Tooltip>
+				<TooltipTrigger asChild>{button}</TooltipTrigger>
+				<TooltipContent side="bottom" className="flex-col items-start gap-0.5">
+					{access.map((acl) => (
+						<div key={acl.id}>{acl.name}</div>
+					))}
+				</TooltipContent>
+			</Tooltip>
 		);
 	}
 	return button;

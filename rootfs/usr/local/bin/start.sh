@@ -1,106 +1,80 @@
 #!/usr/bin/env sh
+# Runs as root. With PUID set, root never runs, sources, chowns or writes through anything the PUID user can change:
+# image code stays root-owned, the few runtime folders are recreated before they are handed over (without
+# recursion), and the /data housekeeping (data-setup.sh) runs as the PUID user.
+# A fatal setting prints the reason and sleeps (sleep inf) instead of exiting:
+# a restart loop would repeat ACME requests and flood the log.
 
+umask 022
+
+if [ "$PUID" != "0" ]; then
+    if [ -n "$(getent group "$PGID" 2>/dev/null)" ]; then
+        :
+    elif [ -n "$(getent group npmpro 2>/dev/null)" ]; then
+        groupmod -g "$PGID" npmpro
+    else
+        groupadd -g "$PGID" npmpro
+    fi
+
+    if [ -n "$(getent passwd "$PUID" 2>/dev/null)" ]; then
+        :
+    elif [ -n "$(getent passwd npmpro 2>/dev/null)" ]; then
+        usermod -u "$PUID" -g "$PGID" -G "" -d /tmp npmpro
+    else
+        useradd -u "$PUID" -g "$PGID" -M -d /tmp -s /sbin/nologin npmpro
+    fi
+fi
+
+# runtime folders, recreated on every start so nothing a PUID process left there survives; root writes only into the
+# fresh /run/npmpro before it is handed over
+# nscd: musl asks /run/nscd/socket for users and groups missing from /etc/passwd and /etc/group
+rm -rf /run/npmpro /run/nginx /run/dinitctl /run/nscd /var/run/nscd
+find /run -maxdepth 1 -type s -delete
+mkdir -p /run/npmpro /run/nginx
+# the temp folders of a container that was restarted belong to the worker or PUID user and root has no DAC_OVERRIDE:
+# the content of the folder and of each folder in it goes as its owner, the rm below then only removes empty folders
+if [ -d /tmp/nginx ] && [ ! -L /tmp/nginx ]; then
+    for nginx_tmp in /tmp/nginx /tmp/nginx/*; do
+        { [ -d "$nginx_tmp" ] && [ ! -L "$nginx_tmp" ]; } || continue
+        nginx_tmp_owner="$(stat -c "%u %g" "$nginx_tmp")"
+        [ "$nginx_tmp_owner" != "0 0" ] || continue
+        setpriv --reuid "${nginx_tmp_owner% *}" --regid "${nginx_tmp_owner#* }" --clear-groups find "$nginx_tmp" -mindepth 1 -delete
+    done
+fi
+rm -rf /tmp/npmhome /tmp/goa /tmp/crontabs /tmp/certbot-log /tmp/certbot-work /tmp/certbot-credentials /tmp/certbot-python /tmp/nginx /tmp/env.sha512sum
+mkdir -p /tmp/npmhome /tmp/goa /tmp/crontabs /tmp/certbot-log /tmp/certbot-work /tmp/certbot-credentials /tmp/certbot-python /tmp/nginx
+# nginx opens its compiled-in error log (logs/error.log) before it reads nginx.conf
+rm -rf /usr/local/nginx/logs /usr/local/nginx/client_body_temp /usr/local/nginx/proxy_temp /usr/local/nginx/fastcgi_temp /usr/local/nginx/uwsgi_temp /usr/local/nginx/scgi_temp
+mkdir -p /usr/local/nginx/logs
+
+# the live certbot config; the backend rewrites it when the certificate settings change (PUID can not write /etc)
+cp /etc/certbot.ini /run/npmpro/certbot.ini
 if [ "$ACME_KEY_TYPE" = "rsa" ]; then
-    sed -i "s|key-type = ecdsa|key-type = rsa|g" /etc/certbot.ini
+    sed -i "s|key-type = ecdsa|key-type = rsa|g" /run/npmpro/certbot.ini
     if [ "$ACME_KEY_SIZE" != "4096" ]; then
-        sed -i "s|rsa-key-size = .*|rsa-key-size = $ACME_KEY_SIZE|g" /etc/certbot.ini
+        sed -i "s|rsa-key-size = .*|rsa-key-size = $ACME_KEY_SIZE|g" /run/npmpro/certbot.ini
     fi
 else
     if [ "$ACME_KEY_SIZE" != "secp384r1" ]; then
-        sed -i "s|elliptic-curve = .*|elliptic-curve = $ACME_KEY_SIZE|g" /etc/certbot.ini
+        sed -i "s|elliptic-curve = .*|elliptic-curve = $ACME_KEY_SIZE|g" /run/npmpro/certbot.ini
     fi
-fi
-if [ "$ACME_MUST_STAPLE" = "false" ]; then
-    sed -i "s|must-staple = true|must-staple = false|g" /etc/certbot.ini
 fi
 if [ "$ACME_SERVER_TLS_VERIFY" = "false" ]; then
-    sed -i "s|no-verify-ssl = false|no-verify-ssl = true|g" /etc/certbot.ini
-fi
-if [ "$ACME_PROFILE" != "none" ]; then
-    sed -i "s|#required-profile|required-profile = $ACME_PROFILE|g" /etc/certbot.ini
-else
-    find /data/tls/certbot/renewal -type f -name '*.conf' -exec sed -i "/required_profile/d" {} \;
+    sed -i "s|no-verify-ssl = false|no-verify-ssl = true|g" /run/npmpro/certbot.ini
 fi
 
+# the live logrotate config; the backend rewrites it when the log rotations setting changes
+cp /etc/logrotate /run/npmpro/logrotate
+sed -i "s|rotate [0-9]\+|rotate $LOGROTATIONS|g" /run/npmpro/logrotate
 
-if [ "$PHP83" = "true" ]; then
-    apk add --no-cache php83-fpm
-    # From https://github.com/nextcloud/all-in-one/pull/1377/files
-    if [ -n "$PHP83_APKS" ]; then
-        for apk in $(echo "$PHP83_APKS" | tr " " "\n"); do
-            if ! echo "$apk" | grep -q "^php83-.*$"; then
-                echo "$apk is a non allowed value."
-                echo "It needs to start with \"php83-\"."
-                echo "It is set to \"$apk\"."
-                sleep inf
-            fi
-            echo "Installing $apk via apk..."
-            if ! apk add --no-cache "$apk" > /dev/null 2>&1; then
-                echo "The apk \"$apk\" was not installed!"
-            fi
-        done
-    fi
-    mkdir -vp /data/php
-    cp -varnT /etc/php83 /data/php/83
-    sed -i "s|#\?listen =.*|listen = /run/php83.sock|" /data/php/83/php-fpm.d/www.conf
-    sed -i "s|;error_log =.*|error_log = /proc/self/fd/2|g" /data/php/83/php-fpm.conf
-    sed -i "s|include=.*|include=/data/php/83/php-fpm.d/*.conf|g" /data/php/83/php-fpm.conf
-fi
 
-if [ "$PHP84" = "true" ]; then
-    apk add --no-cache php84-fpm
-    # From https://github.com/nextcloud/all-in-one/pull/1377/files
-    if [ -n "$PHP84_APKS" ]; then
-        for apk in $(echo "$PHP84_APKS" | tr " " "\n"); do
-            if ! echo "$apk" | grep -q "^php84-.*$"; then
-                echo "$apk is a non allowed value."
-                echo "It needs to start with \"php84-\"."
-                echo "It is set to \"$apk\"."
-                sleep inf
-            fi
-            echo "Installing $apk via apk..."
-            if ! apk add --no-cache "$apk" > /dev/null 2>&1; then
-                echo "The apk \"$apk\" was not installed!"
-            fi
-        done
-    fi
-    mkdir -vp /data/php
-    cp -varnT /etc/php84 /data/php/84
-    sed -i "s|#\?listen =.*|listen = /run/php84.sock|" /data/php/84/php-fpm.d/www.conf
-    sed -i "s|;error_log =.*|error_log = /proc/self/fd/2|g" /data/php/84/php-fpm.conf
-    sed -i "s|include=.*|include=/data/php/84/php-fpm.d/*.conf|g" /data/php/84/php-fpm.conf
-fi
-
-if [ "$PHP85" = "true" ]; then
-    apk add --no-cache php85-fpm
-    # From https://github.com/nextcloud/all-in-one/pull/1377/files
-    if [ -n "$PHP85_APKS" ]; then
-        for apk in $(echo "$PHP85_APKS" | tr " " "\n"); do
-            if ! echo "$apk" | grep -q "^php85-.*$"; then
-                echo "$apk is a non allowed value."
-                echo "It needs to start with \"php85-\"."
-                echo "It is set to \"$apk\"."
-                sleep inf
-            fi
-            echo "Installing $apk via apk..."
-            if ! apk add --no-cache "$apk" > /dev/null 2>&1; then
-                echo "The apk \"$apk\" was not installed!"
-            fi
-        done
-    fi
-    mkdir -vp /data/php
-    cp -varnT /etc/php85 /data/php/85
-    sed -i "s|#\?listen =.*|listen = /run/php85.sock|" /data/php/85/php-fpm.d/www.conf
-    sed -i "s|;error_log =.*|error_log = /proc/self/fd/2|g" /data/php/85/php-fpm.conf
-    sed -i "s|include=.*|include=/data/php/85/php-fpm.d/*.conf|g" /data/php/85/php-fpm.conf
-fi
-
-if { [ "$PHP83" = "true" ] || [ "$PHP84" = "true" ] || [ "$PHP85" = "true" ]; } && [ -n "$PHP_APKS" ]; then
-    # From https://github.com/nextcloud/all-in-one/pull/1377/files
-    for apk in $(echo "$PHP_APKS" | tr " " "\n"); do
-        if ! echo "$apk" | grep -q "^php-.*$"; then
+# PHP from Alpine at every start (PHPxx), its extensions (PHPxx_APKS) and extra php- packages (PHP_APKS); the name
+# check is from https://github.com/nextcloud/all-in-one/pull/1377/files
+php_apks() { # $1: the prefix every name must have, $2: the list
+    for apk in $(echo "$2" | tr " " "\n"); do
+        if ! echo "$apk" | grep -q "^$1-.*$"; then
             echo "$apk is a non allowed value."
-            echo "It needs to start with \"php-\"."
+            echo "It needs to start with \"$1-\"."
             echo "It is set to \"$apk\"."
             sleep inf
         fi
@@ -109,287 +83,108 @@ if { [ "$PHP83" = "true" ] || [ "$PHP84" = "true" ] || [ "$PHP85" = "true" ]; } 
             echo "The apk \"$apk\" was not installed!"
         fi
     done
-fi
+}
 
-
-mkdir -p /tmp/npmhome \
-         /tmp/goa \
-         /tmp/crontabs \
-         /tmp/certbot-log \
-         /tmp/certbot-work \
-         /tmp/certbot-credentials
-mkdir -vp /data/npmplus/avatar \
-          /data/npmplus/gravatar \
-          /data/tls/certbot/renewal \
-          /data/tls/certbot/acme-challenge/.well-known/acme-challenge \
-          /data/tls/custom \
-          /data/tls/mtls \
-          /data/tls/ech \
-          /data/html \
-          /data/access \
-          /data/anubis \
-          /data/crowdsec \
-          /data/nginx/redirection_host \
-          /data/nginx/proxy_host \
-          /data/nginx/dead_host \
-          /data/nginx/stream \
-          /data/nginx/logs \
-          /data/custom_nginx
-
-
-if [ -n "$(ls -A /data/nginx/custom 2> /dev/null)"  ]; then
-    cp -van /data/nginx/custom/* /data/custom_nginx
-fi
-rm -vrf /data/nginx/custom
-
-#tmp
-if [ -n "$(ls -A /data/nginx_custom 2> /dev/null)"  ]; then
-    cp -van /data/nginx_custom/* /data/custom_nginx
-fi
-rm -vrf /data/nginx_custom
-
-#tmp
-if [ -n "$(ls -A /data/etc 2> /dev/null)" ]; then
-    cp -van /data/etc/* /data
-    if [ -s /data/crowdsec/crowdsec.conf ]; then
-        sed -i "s|/data/etc|/data|g" /data/crowdsec/crowdsec.conf
-    fi
-fi
-rm -vrf /data/etc
-
-#tmp
-if [ -n "$(ls -A /data/npm 2> /dev/null)" ]; then
-    cp -van /data/npm/* /data/npmplus
-fi
-rm -vrf /data/npm
-
-#tmp
-if [ -s /data/database.sqlite ]; then
-    mv -vn /data/database.sqlite /data/npmplus/database.sqlite
-fi
-
-
-if [ -n "$(ls -A /data/nginx/default_www 2> /dev/null)" ]; then
-    cp -van /data/nginx/default_www/* /data/html
-fi
-rm -vrf /data/nginx/default_www
-
-if [ -n "$(ls -A /data/custom_ssl 2> /dev/null)" ]; then
-    cp -van /data/custom_ssl/* /data/tls/custom
-fi
-rm -vrf /data/custom_ssl
-
-for dir in /data/tls/custom/npm-*; do
-    if [ -s "$dir/fullchain.pem" ] && { [ ! -s "$dir/cert.pem" ] || [ ! -s "$dir/chain.pem" ]; } then
-        awk '/-----BEGIN CERTIFICATE-----/ { n++ } n == 1' "$dir/fullchain.pem" > "$dir/cert.pem"
-        awk '/-----BEGIN CERTIFICATE-----/ { n++ } n > 1' "$dir/fullchain.pem" > "$dir/chain.pem"
+php_on=false
+for v in 83 84 85; do
+    [ "$(printenv "PHP$v")" = "true" ] || continue
+    php_on=true
+    apk add --no-cache "php$v-fpm"
+    apks="$(printenv "PHP${v}_APKS")"
+    if [ -n "$apks" ]; then
+        php_apks "php$v" "$apks"
     fi
 done
-
-
-if mountpoint -q /etc/letsencrypt; then
-  if [ -n "$(ls -A /etc/letsencrypt 2> /dev/null)" ]; then
-    cp -van /etc/letsencrypt/* /data/tls/certbot
-  fi
-  echo "All certbot certs have been copied, please remove the /etc/letsencrypt mountpoint and redeploy to continue the migration!"
-  sleep inf
-fi
-
-#tmp move to mointpoint if block
-find /data/tls/certbot/renewal -type f -name '*.conf' -exec sed -i "s|/etc/letsencrypt|/data/tls/certbot|g" {} \;
-find /data/tls/certbot/renewal -type f -name '*.conf' -exec sed -i "s|/data/tls/certbot/credentials|/tmp/certbot-credentials|g" {} \;
-
-if [ -d /data/tls/certbot/live ] && [ -d /data/tls/certbot/archive ]; then
-  find /data/tls/certbot/live ! -name "$(printf "*\n*")" -type f -name "*.pem" > /tmp/certs.txt
-  while IFS= read -r cert
-  do
-    ln -rsf "$(find /data/tls/certbot/archive/"$(echo "$cert" | sed "s|/data/tls/certbot/live/\(npm-[0-9]\+/.*\).pem|\1|g")"*.pem | sort -V | tail -n1)" "$cert"
-  done < /tmp/certs.txt
-  rm /tmp/certs.txt
-fi
-
-rm -vrf /data/tls/certbot/crs
-rm -vrf /data/tls/certbot/keys
-if [ -d /data/tls/certbot/live ] && [ -d /data/tls/certbot/archive ]; then
-    certs_in_use="$(find /data/tls/certbot/live -type l -name "*.pem" -exec readlink -f {} \;)"
-    find /data/tls/certbot/archive ! -name "$(printf "*\n*")" -type f -name "*.pem" > tmp
-    while IFS= read -r archive
-    do
-        if ! echo "$certs_in_use" | grep -q "$archive"; then
-          rm -vf "$archive"
-        fi
-    done < tmp
-    rm tmp
-fi
-
-# can be used to delete certificates which expired more than 16 weeks ago
-#for cert in $(find /data/tls/certbot/live/npm-* -type d | sed "s|/data/tls/certbot/live/||g"); do
-#    if ! openssl x509 -in "/data/tls/certbot/live/$cert/fullchain.pem" -checkend -9676800 >/dev/null; then
-#        rm -rvf "/data/tls/certbot/live/$cert"
-#        rm -rvf "/data/tls/certbot/live/$cert.der"
-#        rm -rvf "/data/tls/certbot/archive/$cert"
-#        rm -rvf "/data/tls/certbot/renewal/$cert.conf"
-#    fi
-#done
-
-rm -vrf /data/letsencrypt-acme-challenge \
-        /data/nginx/default_host \
-        /data/nginx/temp \
-        /data/logs \
-        /data/keys.json \
-        /data/npmplus/keys.json
-
-touch /data/tls/ech/nginx.conf \
-      /data/tls/ech/cron.sh \
-      /data/html/index.html \
-      /data/anubis/happy.webp \
-      /data/anubis/reject.webp \
-      /data/anubis/pensive.webp \
-      /data/custom_nginx/events.conf \
-      /data/custom_nginx/http.conf \
-      /data/custom_nginx/http_top.conf \
-      /data/custom_nginx/root_top.conf \
-      /data/custom_nginx/root.conf \
-      /data/custom_nginx/server_http.conf \
-      /data/custom_nginx/server_dead.conf \
-      /data/custom_nginx/server_proxy.conf \
-      /data/custom_nginx/server_redirect.conf \
-      /data/custom_nginx/stream.conf \
-      /data/custom_nginx/stream_top.conf \
-      /data/custom_nginx/server_stream.conf \
-      /data/custom_nginx/server_stream_tcp.conf \
-      /data/custom_nginx/server_stream_udp.conf
-
-
-if [ ! -s /data/crowdsec/ban.html ]; then
-    cp -van /etc/ban.html.original /data/crowdsec/ban.html
-fi
-cp -a /etc/ban.html.original /data/crowdsec/ban.html.example
-
-if [ ! -s /data/crowdsec/captcha.html ]; then
-    cp -van /etc/captcha.html.original /data/crowdsec/captcha.html
-fi
-cp -a /etc/captcha.html.original /data/crowdsec/captcha.html.example
-
-if [ ! -s /data/crowdsec/crowdsec.conf ]; then
-    cp -van /etc/crowdsec.conf.example /data/crowdsec/crowdsec.conf
-fi
-cp -a /etc/crowdsec.conf.example /data/crowdsec/crowdsec.conf.example
-
-if grep -iq "^ENABLED *= *true$" /data/crowdsec/crowdsec.conf; then
-    if [ ! -s /usr/local/nginx/conf/conf.d/crowdsec.conf ]; then
-        cp -van /usr/local/nginx/conf/conf.d/crowdsec.conf.disabled /usr/local/nginx/conf/conf.d/crowdsec.conf
-    fi
-else
-    rm -vf /usr/local/nginx/conf/conf.d/crowdsec.conf
+if [ "$php_on" = "true" ] && [ -n "$PHP_APKS" ]; then
+    php_apks php "$PHP_APKS"
 fi
 
 
-if [ "$DEFAULT_CERT_ID" = "0" ]; then
-    export DEFAULT_CERT=/data/tls/dummycert.pem
-    export DEFAULT_KEY=/data/tls/dummykey.pem
-    echo "no DEFAULT_CERT_ID set, using dummycerts."
-else
-    if [ -d "/data/tls/certbot/live/npm-$DEFAULT_CERT_ID" ]; then
-        if [ ! -s /data/tls/certbot/live/npm-"$DEFAULT_CERT_ID"/fullchain.pem ]; then
-            echo "/data/tls/certbot/live/npm-$DEFAULT_CERT_ID/fullchain.pem does not exist"
-            export DEFAULT_CERT=/data/tls/dummycert.pem
-            export DEFAULT_KEY=/data/tls/dummykey.pem
-            echo "using dummycerts."
-        else
-            export DEFAULT_CERT=/data/tls/certbot/live/npm-"$DEFAULT_CERT_ID"/fullchain.pem
-            echo "DEFAULT_CERT set to /data/tls/certbot/live/npm-$DEFAULT_CERT_ID/fullchain.pem"
-            if [ ! -s /data/tls/certbot/live/npm-"$DEFAULT_CERT_ID"/privkey.pem ]; then
-                echo "/data/tls/certbot/live/npm-$DEFAULT_CERT_ID/privkey.pem does not exist"
-                export DEFAULT_CERT=/data/tls/dummycert.pem
-                export DEFAULT_KEY=/data/tls/dummykey.pem
-                echo "using dummycerts."
-            else
-                export DEFAULT_KEY=/data/tls/certbot/live/npm-"$DEFAULT_CERT_ID"/privkey.pem
-                echo "DEFAULT_KEY set to /data/tls/certbot/live/npm-$DEFAULT_CERT_ID/privkey.pem"
-                if [ -s /data/tls/certbot/live/npm-"$DEFAULT_CERT_ID".der ] && [ "$ACME_OCSP_STAPLING" = "true" ]; then
-                     export DEFAULT_STAPLING_FILE=/data/tls/certbot/live/npm-"$DEFAULT_CERT_ID".der
-                     echo "DEFAULT_STAPLING_FILE set to /data/tls/certbot/live/npm-$DEFAULT_CERT_ID.der"
-                fi
-            fi
-        fi
-    elif [ -d "/data/tls/custom/npm-$DEFAULT_CERT_ID" ]; then
-        if [ ! -s /data/tls/custom/npm-"$DEFAULT_CERT_ID"/fullchain.pem ]; then
-            echo "/data/tls/custom/npm-$DEFAULT_CERT_ID/fullchain.pem does not exist"
-            export DEFAULT_CERT=/data/tls/dummycert.pem
-            export DEFAULT_KEY=/data/tls/dummykey.pem
-            echo "using dummycerts."
-        else
-            export DEFAULT_CERT=/data/tls/custom/npm-"$DEFAULT_CERT_ID"/fullchain.pem
-            echo "DEFAULT_CERT set to /data/tls/custom/npm-$DEFAULT_CERT_ID/fullchain.pem"
-            if [ ! -s /data/tls/custom/npm-"$DEFAULT_CERT_ID"/privkey.pem ]; then
-                echo "/data/tls/custom/npm-$DEFAULT_CERT_ID/privkey.pem does not exist"
-                export DEFAULT_CERT=/data/tls/dummycert.pem
-                export DEFAULT_KEY=/data/tls/dummykey.pem
-                echo "using dummycerts."
-            else
-                export DEFAULT_KEY=/data/tls/custom/npm-"$DEFAULT_CERT_ID"/privkey.pem
-                echo "DEFAULT_KEY set to /data/tls/custom/npm-$DEFAULT_CERT_ID/privkey.pem"
-                if [ -s /data/tls/custom/npm-"$DEFAULT_CERT_ID".der ] && [ "$CUSTOM_OCSP_STAPLING" = "true" ]; then
-                     export DEFAULT_STAPLING_FILE=/data/tls/custom/npm-"$DEFAULT_CERT_ID".der
-                     echo "DEFAULT_STAPLING_FILE set to /data/tls/custom/npm-$DEFAULT_CERT_ID.der"
-                fi
-            fi
-        fi
+# conf.d: start.sh edits it as root and the backend (as PUID) writes default.conf and ip_ranges.conf into it. Only
+# single-link regular files are kept, and they go back to root for the edits.
+find /usr/local/nginx/conf/conf.d -mindepth 1 \( ! -type f -o -links +1 \) -exec rm -rf {} +
+chown -R 0:0 /usr/local/nginx/conf/conf.d
+
+# As root, the nginx workers run as npmpro-worker (uid/gid 101) when the container has the capabilities for it:
+# SETUID and SETGID (start the workers as another user) and CHOWN (give them read access). Without them the workers
+# stay root, and the log says what to add.
+if [ "$PUID" = "0" ]; then
+    capeff="$(awk '/^CapEff:/ {print $2}' /proc/self/status)"
+    if [ $((0x$capeff & 0xC1)) -eq $((0xC1)) ]; then
+        export NPMPRO_NGINX_WORKER_GID=101
     else
-        export DEFAULT_CERT=/data/tls/dummycert.pem
-        export DEFAULT_KEY=/data/tls/dummykey.pem
-        echo "cert with ID $DEFAULT_CERT_ID does not exist, using dummycerts."
+        echo "The nginx workers run as root: add the SETUID and CHOWN capabilities (cap_add in compose.yaml) to run them as the unprivileged npmpro-worker user."
     fi
 fi
 
-if { [ "$DEFAULT_CERT" = "/data/tls/dummycert.pem" ] && [ "$DEFAULT_KEY" != "/data/tls/dummykey.pem" ]; } || { [ "$DEFAULT_CERT" != "/data/tls/dummycert.pem" ] && [ "$DEFAULT_KEY" = "/data/tls/dummykey.pem" ]; }; then
-    export DEFAULT_CERT=/data/tls/dummycert.pem
-    export DEFAULT_KEY=/data/tls/dummykey.pem
-    echo "something went wrong, using dummycerts."
+# /data itself stays root's (so the PUID user can not remove or swap .env or prerun); its top-level folders are
+# created here and the old top-level leftovers are removed after data-setup.sh
+chown 0:0 /data
+chmod 755 /data
+mkdir -p /data/npmpro /data/backups /data/tls /data/public /data/access /data/crowdsec /data/nginx /data/custom_nginx /data/php /data/goaccess
+
+# Migration from nginx-proxy-manager: its /etc/letsencrypt (certbot's data, private keys only root may read) is copied
+# as root, before /data is handed to PUID. The mount has to be removed afterwards, so the message only comes when
+# every file was copied.
+if mountpoint -q /etc/letsencrypt; then
+    mkdir -p /data/tls/certbot
+    if [ -n "$(ls -A /etc/letsencrypt 2> /dev/null)" ] && ! cp -van --no-preserve=ownership /etc/letsencrypt/. /data/tls/certbot/; then
+        echo "Copying /etc/letsencrypt to /data/tls/certbot failed (see above). Keep the mount, fix the cause and restart the container."
+        if find /etc/letsencrypt ! -user 0 -print -quit 2> /dev/null | grep -q . || [ "$(stat -c %u /etc/letsencrypt)" != "0" ]; then
+            echo "The files belong to another user: set PUID and PGID to that user and add the FOWNER and DAC_OVERRIDE capabilities (cap_add in compose.yaml), see the migration page of the wiki."
+        fi
+        sleep inf
+    fi
+    echo "All certbot certs have been copied, please remove the /etc/letsencrypt mountpoint and redeploy to continue the migration!"
+    sleep inf
 fi
 
-if [ "$DEFAULT_CERT" = "/data/tls/dummycert.pem" ] || [ "$DEFAULT_KEY" = "/data/tls/dummykey.pem" ]; then
-    if [ ! -s /data/tls/dummycert.pem ] || [ ! -s /data/tls/dummykey.pem ]; then
-        rm -vrf /data/tls/dummycert.pem /data/tls/dummykey.pem
-        openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 -x509 -days 365000 -nodes -subj "/" -sha512 -keyout /data/tls/dummykey.pem -out /data/tls/dummycert.pem
-    fi
-    unset DEFAULT_STAPLING_FILE
+if [ "$PUID" != "0" ]; then
+    # /data is its own filesystem; .env and prerun stay root's, and files with more than one link are skipped so a
+    # hardlink can not hand over a root file. The runtime folders get only their own owner, never their contents.
+    find /data -mindepth 1 \( -path /data/.env -o -path /data/prerun \) -prune -o \( -type d -o -links 1 \) \
+         -not \( -uid "$PUID" -and -gid "$PGID" \) \
+         -print0 \
+         | xargs -r0 -P "$(($(nproc)*4))" -n 100 chown -h "$PUID:$PGID"
+    chown "$PUID:$PGID" /run /run/npmpro /run/nginx /run/npmpro/certbot.ini /run/npmpro/logrotate \
+          /tmp/npmhome /tmp/goa /tmp/crontabs /tmp/certbot-log /tmp/certbot-work /tmp/certbot-credentials /tmp/certbot-python /tmp/nginx \
+          /usr/local/nginx/logs
+    chown "$PUID:$PGID" /proc/self/fd/2
+    su-exec "$PUID:$PGID" data-setup.sh
 else
-    rm -vrf /data/tls/dummycert.pem /data/tls/dummykey.pem
+    find /data -not \( -uid 0 -and -gid 0 \) -print0 | xargs -r0 -P "$(($(nproc)*4))" -n 100 chown -h 0:0
+    data-setup.sh
 fi
 
-sed -i "s|ssl_certificate .*|ssl_certificate $DEFAULT_CERT;|g" /app/templates/default.conf
-sed -i "s|ssl_certificate_key .*|ssl_certificate_key $DEFAULT_KEY;|g" /app/templates/default.conf
-if [ -s "$DEFAULT_STAPLING_FILE" ]; then
-    sed -i "s|#\?ssl_stapling|ssl_stapling|g" /app/templates/default.conf
-    sed -i "s|#\?ssl_stapling_file .*|ssl_stapling_file $DEFAULT_STAPLING_FILE;|g" /app/templates/default.conf
-    sed -i "s|#\?ssl_certificate_compression|ssl_certificate_compression|g" /app/templates/default.conf
+# top-level leftovers of old versions, copied by data-setup.sh (rm does not follow links)
+rm -rf /data/nginx_custom /data/etc /data/npm /data/custom_ssl /data/letsencrypt-acme-challenge /data/logs /data/keys.json
+# moved into /data/public by data-setup.sh (copied, then removed here once the copy is there)
+for kind in html anubis; do
+    if [ -d /data/"$kind" ] && [ -d /data/public/"$kind" ]; then rm -rf /data/"$kind"; fi
+done
+if [ -f /data/database.sqlite ] && [ -s /data/npmpro/database.sqlite ] && cmp -s /data/database.sqlite /data/npmpro/database.sqlite; then
+    rm -f /data/database.sqlite
+fi
+if [ -f /data/logrotate.state ] && [ -e /data/nginx/logs/logrotate.state ]; then
+    rm -f /data/logrotate.state
 fi
 
-sed -i "s|ssl_certificate .*|ssl_certificate $DEFAULT_CERT;|g" /usr/local/nginx/conf/conf.d/npmplus.conf
-sed -i "s|ssl_certificate_key .*|ssl_certificate_key $DEFAULT_KEY;|g" /usr/local/nginx/conf/conf.d/npmplus.conf
-if [ -s "$DEFAULT_STAPLING_FILE" ]; then
-    sed -i "s|#\?ssl_stapling|ssl_stapling|g" /usr/local/nginx/conf/conf.d/npmplus.conf
-    sed -i "s|#\?ssl_stapling_file .*|ssl_stapling_file $DEFAULT_STAPLING_FILE;|g" /usr/local/nginx/conf/conf.d/npmplus.conf
-    sed -i "s|#\?ssl_certificate_compression|ssl_certificate_compression|g" /usr/local/nginx/conf/conf.d/npmplus.conf
-fi
 
-sed -i "s|#\?listen 0.0.0.0:81 |listen $NPM_IPV4_BINDING:$NPM_PORT |g" /usr/local/nginx/conf/conf.d/npmplus.conf
+# the bouncer is switched by /data/npmpro/nginx/crowdsec.conf (Settings, CrowdSec); a copy of the old include in
+# conf.d would load it a second time
+rm -f /usr/local/nginx/conf/conf.d/crowdsec.conf
+
+sed -i "s|#\?listen 0.0.0.0:81 |listen $NPM_IPV4_BINDING:$NPM_PORT |g" /usr/local/nginx/conf/conf.d/npmpro.conf
 
 if [ "$DISABLE_IPV6" = "true" ]; then
     sed -i "s|ipv6=on;|ipv6=off;|g" /usr/local/nginx/conf/nginx.conf
-    sed -i "s|#\?listen \[::\]:81 |#listen $NPM_IPV6_BINDING:$NPM_PORT |g" /usr/local/nginx/conf/conf.d/npmplus.conf
+    sed -i "s|#\?listen \[::\]:81 |#listen $NPM_IPV6_BINDING:$NPM_PORT |g" /usr/local/nginx/conf/conf.d/npmpro.conf
 else
-    sed -i "s|#\?listen \[::\]:81 |listen $NPM_IPV6_BINDING:$NPM_PORT |g" /usr/local/nginx/conf/conf.d/npmplus.conf
+    sed -i "s|#\?listen \[::\]:81 |listen $NPM_IPV6_BINDING:$NPM_PORT |g" /usr/local/nginx/conf/conf.d/npmpro.conf
 fi
 
 if [ "$ENABLE_MPTCP" = "false" ]; then
-    sed -i "s| multipath||g" /usr/local/nginx/conf/conf.d/npmplus.conf
-fi
-
-if [ "$GOA" = "true" ]; then
-    mkdir -vp /data/goaccess/data /data/goaccess/geoip
+    sed -i "s| multipath||g" /usr/local/nginx/conf/conf.d/npmpro.conf
 fi
 
 if [ "$LISTEN_PROXY_PROTOCOL_HTTP" = "true" ] || [ "$LISTEN_PROXY_PROTOCOL_HTTPS" = "true" ]; then
@@ -398,141 +193,67 @@ fi
 if [ "$NGINX_QUIC_BPF" = "true" ]; then
   sed -i "s|quic_bpf.*|quic_bpf on;|g" /usr/local/nginx/conf/nginx.conf
 fi
-if [ "$NGINX_LOG_NOT_FOUND" = "true" ]; then
-    sed -i "s|log_not_found.*|log_not_found on;|g" /usr/local/nginx/conf/nginx.conf
+# CLEAR_CLIENT_HEADERS=false lets the client headers of client-headers.conf through (the forwarding headers nginx.conf
+# rewrites stay rewritten); true puts the include back, also in a container that was started with false before.
+# Only a line that has to change is written, and in place (cat to the same inode), so a bind-mounted nginx.conf works.
+if [ "$CLEAR_CLIENT_HEADERS" = "false" ]; then
+  cch_have="^[[:space:]]*include client-headers.conf;"
+  cch_edit="s|^\([[:space:]]*\)include client-headers.conf;|\1#include client-headers.conf;|"
+else
+  cch_have="^[[:space:]]*#include client-headers.conf;"
+  cch_edit="s|^\([[:space:]]*\)#include client-headers.conf;|\1include client-headers.conf;|"
 fi
-if [ "$NGINX_WORKER_PROCESSES" != "auto" ]; then
-    sed -i "s|worker_processes.*|worker_processes $NGINX_WORKER_PROCESSES;|g" /usr/local/nginx/conf/nginx.conf
+if grep -q "$cch_have" /usr/local/nginx/conf/nginx.conf; then
+  cch_tmp="$(mktemp)"
+  if ! { sed "$cch_edit" /usr/local/nginx/conf/nginx.conf > "$cch_tmp" && cat "$cch_tmp" > /usr/local/nginx/conf/nginx.conf; }; then
+    echo "CLEAR_CLIENT_HEADERS could not be applied: /usr/local/nginx/conf/nginx.conf is not writable."
+    sleep inf
+  fi
+  rm -f "$cch_tmp"
+elif ! grep -q "^[[:space:]]*#\?include client-headers.conf;" /usr/local/nginx/conf/nginx.conf; then
+  echo "CLEAR_CLIENT_HEADERS could not be applied: nginx.conf has no include client-headers.conf; line."
+  sleep inf
 fi
-if [ "$NGINX_FORCE_X25519MLKEM768" = "true" ]; then
-    sed -i "s|X25519MLKEM768:x25519:secp521r1:secp384r1:prime256v1;|X25519MLKEM768;|g" /usr/local/nginx/conf/nginx.conf
-fi
-if [ "$NGINX_WORKER_CONNECTIONS" != "512" ]; then
-    sed -i "s|#worker_connections;|worker_connections $NGINX_WORKER_CONNECTIONS;|g" /usr/local/nginx/conf/nginx.conf
-fi
-if [ "$NGINX_DISABLE_TLS12" = "true" ]; then
-    sed -i "s|ssl_protocols TLSv1.2|ssl_protocols|g" /usr/local/nginx/conf/nginx.conf
-fi
-if [ "$NGINX_TRUST_SECPR1" = "false" ]; then
-    sed -i "s|X25519MLKEM768:x25519:secp521r1:secp384r1:prime256v1;|X25519MLKEM768:x25519;|g" /usr/local/nginx/conf/nginx.conf
-fi
-if [ "$NGINX_TRUST_RSA_PKCS1" = "true" ]; then
-    sed -i "s|mldsa87:mldsa65:mldsa44:ed25519:ecdsa_secp521r1_sha512:ecdsa_secp384r1_sha384:ecdsa_secp256r1_sha256:rsa_pss_rsae_sha512:rsa_pss_rsae_sha384:rsa_pss_rsae_sha256;|mldsa87:mldsa65:mldsa44:ed25519:ecdsa_secp521r1_sha512:ecdsa_secp384r1_sha384:ecdsa_secp256r1_sha256:rsa_pss_rsae_sha512:rsa_pss_rsae_sha384:rsa_pss_rsae_sha256:rsa_pkcs1_sha512:rsa_pkcs1_sha384:rsa_pkcs1_sha256;|g" /usr/local/nginx/conf/nginx.conf
-fi
-
-if [ "$NGINX_LOAD_NJS_MODULE" = "true" ]; then
-    sed -i "s|#\(load_module.\+js_module.so;\)|\1|g" /usr/local/nginx/conf/nginx.conf
-    sed -i "s|#js_engine qjs;|js_engine qjs;|g" /usr/local/nginx/conf/nginx.conf
-fi
-if [ "$NGINX_LOAD_LDAP_MODULE" = "true" ]; then
-    sed -i "s|#\(load_module.\+ngx_http_auth_ldap_module.so;\)|\1|g" /usr/local/nginx/conf/nginx.conf
-fi
-if [ "$NGINX_LOAD_NTLM_MODULE" = "true" ]; then
-    sed -i "s|#\(load_module.\+ngx_http_upstream_ntlm_module.so;\)|\1|g" /usr/local/nginx/conf/nginx.conf
-fi
-if [ "$NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE" = "true" ]; then
-    sed -i "s|#\(load_module.\+ngx_http_vhost_traffic_status_module.so;\)|\1|g" /usr/local/nginx/conf/nginx.conf
-fi
-
-if [ "$REGENERATE_ALL" = "true" ]; then
-    find /data/nginx -name "*.conf" -delete
-fi
-
-if [ "$LOGROTATE" = "true" ]; then
-    sed -i "s|rotate [0-9]\+|rotate $LOGROTATIONS|g" /etc/logrotate
-    sed -i "s|access_log off; # http|access_log /data/nginx/logs/access.log alog;|g" /usr/local/nginx/conf/nginx.conf
-    sed -i "s|access_log off; # stream|access_log /data/nginx/logs/stream.log slog;|g" /usr/local/nginx/conf/nginx.conf
-    sed -i "s|#error_log|error_log|g" /usr/local/nginx/conf/nginx.conf
-
-    if [ ! -L /data/nginx/access.log ] && [ ! -f /data/nginx/logs/access.log ]; then mv -vn /data/nginx/access.log* /data/nginx/logs; fi
-    if [ ! -L /data/nginx/stream.log ] && [ ! -f /data/nginx/logs/stream.log ]; then mv -vn /data/nginx/stream.log* /data/nginx/logs; fi
-    if [ ! -L /data/nginx/error.log ] && [ ! -f /data/nginx/logs/error.log ]; then mv -vn /data/nginx/error.log* /data/nginx/logs; fi
-    if [ -f /data/logrotate.state ]; then mv -vn /data/logrotate.state /data/nginx/logs/logrotate.state; fi
-
-    touch /data/nginx/logs/access.log \
-          /data/nginx/logs/stream.log \
-          /data/nginx/logs/error.log
-
-    if [ ! -L /data/nginx/access.log ]; then rm -f /data/nginx/access.log; ln -rs /data/nginx/logs/access.log /data/nginx/access.log; fi
-    if [ ! -L /data/nginx/stream.log ]; then rm -f /data/nginx/stream.log; ln -rs /data/nginx/logs/stream.log /data/nginx/stream.log; fi
-    if [ ! -L /data/nginx/error.log ]; then rm -f /data/nginx/error.log; ln -rs /data/nginx/logs/error.log /data/nginx/error.log; fi
-    rm -f /data/logrotate.state
-fi
-
-find /data/tls \
-     /data/access \
-     /data/npmplus \
-     /data/nginx/logs \
-     -type d \
-     -not -perm 700 \
-     -exec chmod 700 {} \;
-
-find /data/tls \
-     /data/access \
-     /data/npmplus \
-     /data/nginx/logs \
-     -type f \
-     -not -perm 600 \
-     -exec chmod 600 {} \;
-
-rm -vf /usr/local/nginx/logs/nginx.pid
-rm -vf /run/*.sock
+# end CLEAR_CLIENT_HEADERS
 
 if [ "$PUID" != "0" ]; then
-    if [ -n "$(getent group "$PGID" 2>/dev/null)" ]; then
-        :
-    elif [ -n "$(getent group npmplus 2>/dev/null)" ]; then
-        groupmod -g "$PGID" npmplus
-    else
-        groupadd -g "$PGID" npmplus
-    fi
+    chown "$PUID:$PGID" /usr/local/nginx/conf/conf.d
+    find /usr/local/nginx/conf/conf.d -mindepth 1 -maxdepth 1 -type f -links 1 -exec chown "$PUID:$PGID" {} +
 
-    if [ -n "$(getent passwd "$PUID" 2>/dev/null)" ]; then
-        :
-    elif [ -n "$(getent passwd npmplus 2>/dev/null)" ]; then
-        usermod -u "$PUID" -g "$PGID" -G "" -d /tmp npmplus
-    else
-        useradd -u "$PUID" -g "$PGID" -M -d /tmp -s /sbin/nologin npmplus
+    # certbot DNS plugins: the image's Python (/usr/local) is root's, so pip installs them for the PUID user into a
+    # folder recreated on every start; only the PUID user ever runs certbot
+    export PIP_USER=1 PYTHONUSERBASE=/tmp/certbot-python
+    # nginx and the backend (its nginx -t binds every listen socket) keep one capability through the switch, binding
+    # ports below 1024 (with host networking the host's ip_unprivileged_port_start applies); the other services drop it
+    # in their dinit commands. Only when the container may hold it (bit 10 of the bounding set); otherwise the switch
+    # stays plain. HOME is set like su-exec does (the user's home from /etc/passwd), setpriv leaves the environment
+    # alone
+    HOME="$(getent passwd "$PUID" | cut -d: -f6)"; export HOME="${HOME:-/}"
+    if [ $(( (0x$(awk '/^CapBnd:/ {print $2}' /proc/self/status) >> 10) & 1 )) = 1 ]; then
+        exec /bin/setpriv --reuid "$PUID" --regid "$PGID" --groups "$PGID" \
+            --inh-caps=-all,+net_bind_service --ambient-caps=-all,+net_bind_service launch.sh
     fi
-
-    find /usr/local \
-         /data \
-         /run \
-         /tmp \
-         -not \( -uid "$PUID" -and -gid "$PGID" \) \
-         -print0 \
-         | xargs -r0 -P "$(($(nproc)*4))" -n 100 chown -h "$PUID:$PGID"
-    chown "$PUID:$PGID" /proc/self/fd/2
-
-    if [ "$PHP83" = "true" ]; then
-        sed -i "s|;\?user =.*|;user = root|" /data/php/83/php-fpm.d/www.conf
-        sed -i "s|;\?group =.*|;group = root|" /data/php/83/php-fpm.d/www.conf
-    fi
-    if [ "$PHP84" = "true" ]; then
-        sed -i "s|;\?user =.*|;user = root|" /data/php/84/php-fpm.d/www.conf
-        sed -i "s|;\?group =.*|;group = root|" /data/php/84/php-fpm.d/www.conf
-    fi
-    if [ "$PHP85" = "true" ]; then
-        sed -i "s|;\?user =.*|;user = root|" /data/php/85/php-fpm.d/www.conf
-        sed -i "s|;\?group =.*|;group = root|" /data/php/85/php-fpm.d/www.conf
-    fi
-
-    exec su-exec "$PUID:$PGID" launch.sh
+    echo "NET_BIND_SERVICE is not in the container's capabilities: with host networking nginx can not bind ports below 1024."
+    exec /bin/setpriv --reuid "$PUID" --regid "$PGID" --groups "$PGID" launch.sh
 else
-    find /data -not \( -uid 0 -and -gid 0 \) -print0 | xargs -r0 -P "$(($(nproc)*4))" -n 100 chown -h 0:0
-
-    if [ "$PHP83" = "true" ]; then
-        sed -i "s|;user =.*|user = root|" /data/php/83/php-fpm.d/www.conf
-        sed -i "s|;group =.*|group = root|" /data/php/83/php-fpm.d/www.conf
+    # The internet-facing workers run as npmpro-worker (uid/gid 101), the master stays root: it reads the TLS keys,
+    # the configs and opens the logs before the workers start. The workers only get what they serve or check per
+    # request; the database, keys, credentials and TLS private keys stay root-only (700/600).
+    if [ -n "$NPMPRO_NGINX_WORKER_GID" ]; then
+        sed -i "s|^#user;|user npmpro-worker npmpro-worker;|" /usr/local/nginx/conf/nginx.conf
+        # nginx's temp folders, made here: root has no DAC_OVERRIDE, so it can not create them in a folder it gave away
+        mkdir -p /tmp/nginx/client_body /tmp/nginx/proxy /tmp/nginx/fastcgi /tmp/nginx/uwsgi /tmp/nginx/scgi
+        chown 101:101 /tmp/nginx /tmp/nginx/client_body /tmp/nginx/proxy /tmp/nginx/fastcgi /tmp/nginx/uwsgi /tmp/nginx/scgi
+        # /data/public (ACME http challenges, avatars) and the htpasswd files; nothing in /data/tls or /data/npmpro
+        for dir in /data/public/acme-challenge /data/access /data/public/avatar /data/public/gravatar /data/public/pages; do
+            [ -d "$dir" ] || continue
+            # -links 1 is for files only (a hard link could point outside); a folder has a link count above 1 on most
+            # file systems, so it would skip the folders and the 750 would lock the workers out
+            find "$dir" -type d -exec chgrp -h 101 {} +
+            find "$dir" -type f -links 1 -exec chgrp -h 101 {} +
+            find "$dir" -type d -exec chmod 750 {} +
+            find "$dir" -type f -links 1 -exec chmod 640 {} +
+        done
     fi
-    if [ "$PHP84" = "true" ]; then
-        sed -i "s|;user =.*|user = root|" /data/php/84/php-fpm.d/www.conf
-        sed -i "s|;group =.*|group = root|" /data/php/84/php-fpm.d/www.conf
-    fi
-    if [ "$PHP85" = "true" ]; then
-        sed -i "s|;user =.*|user = root|" /data/php/85/php-fpm.d/www.conf
-        sed -i "s|;group =.*|group = root|" /data/php/85/php-fpm.d/www.conf
-    fi
-
     exec launch.sh
 fi

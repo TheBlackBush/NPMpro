@@ -1,0 +1,398 @@
+{
+	"type": "object",
+	"description": "Traffic statistics for a time range. Buckets are unix minutes for 1h and 24h, unix hours for 7d and 30d",
+	"additionalProperties": false,
+	"required": [
+		"totals",
+		"series",
+		"top_hosts",
+		"top_countries",
+		"top_asns",
+		"countries",
+		"recent",
+		"status"
+	],
+	"properties": {
+		"totals": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": [
+				"requests",
+				"bytes",
+				"error_rate"
+			],
+			"properties": {
+				"requests": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Number of requests"
+				},
+				"bytes": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Bytes sent to visitors"
+				},
+				"error_rate": {
+					"type": "number",
+					"minimum": 0,
+					"maximum": 1,
+					"description": "Share of 4xx and 5xx responses (0 without requests)"
+				},
+				"visitors": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Unique visitors (distinct visitor hashes per host and day). Only present when unique visitors are counted. For range 1h the count is for the current UTC day, for the other ranges from the UTC day the range starts on"
+				},
+				"visitors_capped": {
+					"type": "boolean",
+					"description": "The per host and day visitor limit was reached in the selection, so visitors is a lower bound (at least). Stays true for a day whose limit was raised later. Only present when unique visitors are counted"
+				}
+			},
+			"description": "Sums over the whole range and filter"
+		},
+		"series": {
+			"type": "array",
+			"description": "Every bucket of the range, oldest first, missing buckets are zero",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"bucket",
+					"by_class"
+				],
+				"properties": {
+					"bucket": {
+						"type": "integer",
+						"description": "Start of the bucket as a unix time in minutes (ranges 1h and 24h) or hours (7d and 30d)"
+					},
+					"by_class": {
+						"type": "object",
+						"description": "Requests per status class: 2xx, 3xx, 4xx, 5xx always, other when present",
+						"additionalProperties": {
+							"type": "integer",
+							"minimum": 0
+						}
+					}
+				}
+			}
+		},
+		"top_hosts": {
+			"type": "array",
+			"maxItems": 10,
+			"description": "Requests per NPMpro host (all its domain names together), sorted by requests. host_type deleted: a stored domain name no host lists any more (removed name or deleted host), one entry per name. host_type other: requests to names no host lists (default site, IPs)",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"host_id",
+					"host_type",
+					"name",
+					"domain_names",
+					"requests",
+					"bytes"
+				],
+				"properties": {
+					"host_id": {
+						"type": [
+							"integer",
+							"null"
+						],
+						"description": "Id of the proxy, redirection or 404 host, null for deleted and other"
+					},
+					"host_type": {
+						"type": "string",
+						"enum": [
+							"proxy",
+							"redirection",
+							"dead",
+							"deleted",
+							"other"
+						],
+						"description": "Kind of entry: a proxy, redirection or 404 host, a name no host lists any more (`deleted`), or requests to names no host lists (`other`)"
+					},
+					"name": {
+						"type": "string",
+						"description": "First domain name of the host, the stored name for deleted, _other for other"
+					},
+					"domain_names": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "All domain names of the host (lower-cased), the stored name for deleted, empty for other"
+					},
+					"requests": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Number of requests to this host"
+					},
+					"bytes": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Bytes sent for this host"
+					},
+					"visitors": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Unique visitors of this entry, only present when unique visitors are counted. For range 1h the count is for the current UTC day, for the other ranges from the UTC day the range starts on"
+					},
+					"visitors_capped": {
+						"type": "boolean",
+						"description": "The visitor limit was reached, so visitors is a lower bound (at least). Only present when unique visitors are counted"
+					}
+				}
+			}
+		},
+		"top_countries": {
+			"type": "array",
+			"maxItems": 10,
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"country",
+					"requests"
+				],
+				"properties": {
+					"country": {
+						"type": "string",
+						"description": "ISO 3166-1 alpha-2 code, `--` when unknown, `~L` for clients on the local network"
+					},
+					"requests": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Number of requests from this country"
+					}
+				}
+			},
+			"description": "Up to ten countries with the most requests, most first"
+		},
+		"top_asns": {
+			"type": "array",
+			"maxItems": 10,
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"asn",
+					"asn_name",
+					"requests"
+				],
+				"properties": {
+					"asn": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "AS number, 0 for networks over the per host and hour limit"
+					},
+					"asn_name": {
+						"type": "string",
+						"description": "Name of the network"
+					},
+					"requests": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Number of requests from this network"
+					}
+				}
+			},
+			"description": "Up to ten networks (autonomous systems) with the most requests, most first. Empty without a GeoIP ASN database"
+		},
+		"top_ips": {
+			"type": "array",
+			"maxItems": 20,
+			"description": "Only present when visitor IPs are shown; \"other\" collects IPs over the per host and hour limit",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"ip",
+					"requests"
+				],
+				"properties": {
+					"ip": {
+						"type": "string",
+						"description": "Visitor address, or `other` for the addresses over the per host and hour limit"
+					},
+					"requests": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Number of requests from this address"
+					}
+				}
+			}
+		},
+		"countries": {
+			"type": "array",
+			"description": "Requests per country code (-- when unknown, ~L for the local network), all countries of the range, sorted by requests descending, for the map",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"country",
+					"requests"
+				],
+				"properties": {
+					"country": {
+						"type": "string",
+						"description": "ISO 3166-1 alpha-2 country code, `--` when unknown, `~L` for clients on the local network"
+					},
+					"requests": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Number of requests from this country"
+					}
+				}
+			}
+		},
+		"recent": {
+			"type": "array",
+			"maxItems": 100,
+			"description": "The newest requests, newest first, kept in memory only (empty after a restart, cleared when traffic statistics are switched off; NPMpro's own requests are not recorded). For a host filter the requests of that host, otherwise of all hosts; independent of the range",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"time",
+					"host_id",
+					"host_type",
+					"name",
+					"method",
+					"path",
+					"status",
+					"bytes",
+					"country"
+				],
+				"properties": {
+					"time": {
+						"type": "string",
+						"format": "date-time",
+						"description": "When the request was logged"
+					},
+					"host_id": {
+						"type": [
+							"integer",
+							"null"
+						],
+						"description": "Id of the proxy, redirection or 404 host, null for deleted and other"
+					},
+					"host_type": {
+						"type": "string",
+						"enum": [
+							"proxy",
+							"redirection",
+							"dead",
+							"deleted",
+							"other"
+						],
+						"description": "Kind of entry: a proxy, redirection or 404 host, a name no host lists any more (`deleted`), or requests to names no host lists (`other`)"
+					},
+					"name": {
+						"type": "string",
+						"description": "First domain name of the host, the stored name for deleted, _other for other"
+					},
+					"method": {
+						"type": "string",
+						"description": "Request method as logged, - when the request line is malformed"
+					},
+					"path": {
+						"type": "string",
+						"maxLength": 200,
+						"description": "Request path without query string and fragment, at most 200 characters, empty when the request line is malformed"
+					},
+					"status": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 999,
+						"description": "HTTP status code of the answer"
+					},
+					"bytes": {
+						"type": "integer",
+						"minimum": 0,
+						"description": "Bytes sent for this request"
+					},
+					"country": {
+						"type": [
+							"string",
+							"null"
+						],
+						"description": "ISO 3166-1 alpha-2 code, `~L` for a client on the local network, null when unknown or without a GeoIP database"
+					},
+					"ip": {
+						"type": "string",
+						"description": "Client IP, only present when visitor IPs are shown"
+					}
+				}
+			}
+		},
+		"status": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": [
+				"enabled",
+				"geoip",
+				"geoip_provider",
+				"skipped_lines",
+				"dropped_requests",
+				"last_read",
+				"error",
+				"unique_visitors",
+				"visitors_error"
+			],
+			"properties": {
+				"enabled": {
+					"type": "boolean",
+					"description": "Traffic statistics are switched on"
+				},
+				"geoip": {
+					"type": "boolean",
+					"description": "A GeoIP Country or ASN database is loaded"
+				},
+				"geoip_provider": {
+					"type": "string",
+					"enum": [
+						"dbip",
+						"maxmind"
+					],
+					"description": "The active GeoIP provider, named in the credit under the map"
+				},
+				"skipped_lines": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Access log lines that could not be parsed since the backend started"
+				},
+				"dropped_requests": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Requests dropped because the database could not be written for 10 minutes, since the backend started"
+				},
+				"last_read": {
+					"type": [
+						"string",
+						"null"
+					],
+					"format": "date-time",
+					"description": "When the access log was last read, null before the first read"
+				},
+				"error": {
+					"type": [
+						"string",
+						"null"
+					],
+					"description": "The last read or write error, null when there is none"
+				},
+				"unique_visitors": {
+					"type": "boolean",
+					"description": "Unique visitors are counted (setting unique_visitors)"
+				},
+				"visitors_error": {
+					"type": [
+						"string",
+						"null"
+					],
+					"description": "Why visitors cannot be counted right now (the visitor key could not be loaded), null otherwise"
+				}
+			},
+			"description": "State of the statistics collection, so a client can tell an empty answer from a switched off one"
+		}
+	}
+}

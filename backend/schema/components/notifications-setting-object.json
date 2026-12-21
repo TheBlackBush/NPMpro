@@ -1,0 +1,104 @@
+{
+	"type": "object",
+	"description": "Effective notification settings",
+	"additionalProperties": false,
+	"required": [
+		"public_url",
+		"default_language",
+		"alerts_admins",
+		"alerts_addresses",
+		"alerts_events",
+		"reminder_hours",
+		"locked",
+		"locked_by",
+		"shadowed",
+		"config_errors"
+	],
+	"properties": {
+		"public_url": {
+			"type": "string",
+			"description": "The https address of this instance used in the links of mails; empty when not set"
+		},
+		"default_language": {
+			"type": "string",
+			"enum": [
+				"en",
+				"de",
+				"zh",
+				"fr",
+				"es",
+				"pt",
+				"ru",
+				"it",
+				"nl",
+				"pl",
+				"ja",
+				"ko",
+				"uk"
+			],
+			"description": "The language of mails to people without a language of their own. Default: en"
+		},
+		"alerts_admins": {
+			"type": "boolean",
+			"description": "Mail alerts go to every enabled administrator with a valid address. Default: true"
+		},
+		"alerts_addresses": {
+			"type": [
+				"array",
+				"null"
+			],
+			"items": {
+				"type": "string"
+			},
+			"description": "Extra addresses that get alert mails (at most 20, one plain address each). Set by ALERT_ADDRESSES (a comma list) when that variable is set. null for API tokens"
+		},
+		"alerts_events": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "The events mailed as alerts: the state events and webhook.disabled (see GET /notifications/events). Default: every state event"
+		},
+		"reminder_hours": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 168,
+			"description": "Hours between reminders of a state that is still bad, 0 for none. Default: 24"
+		},
+		"locked": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Fields set by environment variables (read only)"
+		},
+		"locked_by": {
+			"type": "object",
+			"additionalProperties": {
+				"type": "string"
+			},
+			"description": "For each locked field, the name of the environment variable that sets it"
+		},
+		"shadowed": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "The locked fields that hold a saved value the environment variable hides (names only, never a value); the saved value applies again when the variable is removed"
+		},
+		"config_errors": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Fields whose effective value is not valid (a restored row or an env value)"
+		},
+		"token_hidden": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Fields set to null because the request used an API token"
+		}
+	}
+}

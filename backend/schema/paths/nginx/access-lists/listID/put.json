@@ -1,29 +1,32 @@
 {
 	"operationId": "updateAccessList",
-	"summary": "Update a Access List",
+	"summary": "Update an access list",
 	"tags": [
 		"access-lists"
 	],
 	"security": [
 		{
 			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
 		}
 	],
 	"parameters": [
 		{
 			"in": "path",
 			"name": "listID",
-			"description": "Access List ID",
+			"description": "ID of the access list, as the list shows it",
 			"schema": {
 				"type": "integer",
 				"minimum": 1
 			},
 			"required": true,
-			"example": 2
+			"example": 3
 		}
 	],
 	"requestBody": {
-		"description": "Access List Payload",
+		"description": "The fields to change",
 		"required": true,
 		"content": {
 			"application/json": {
@@ -46,23 +49,51 @@
 						},
 						"clients": {
 							"$ref": "../../../../common.json#/properties/access_clients"
+						},
+						"npmpro_denied_page": {
+							"$ref": "../../../../components/access-list-object.json#/properties/npmpro_denied_page"
+						},
+						"npmpro_denied_page_html": {
+							"$ref": "../../../../components/access-list-object.json#/properties/npmpro_denied_page_html"
+						},
+						"npmpro_geo_mode": {
+							"$ref": "../../../../components/access-list-object.json#/properties/npmpro_geo_mode"
+						},
+						"npmpro_geo_unknown": {
+							"$ref": "../../../../components/access-list-object.json#/properties/npmpro_geo_unknown"
+						},
+						"npmpro_geo_drop": {
+							"$ref": "../../../../components/access-list-object.json#/properties/npmpro_geo_drop"
+						},
+						"npmpro_countries": {
+							"$ref": "../../../../components/access-list-object.json#/properties/npmpro_countries"
 						}
 					}
 				},
 				"example": {
-					"name": "My Access List",
-					"satisfy_any": true,
-					"pass_auth": false,
+					"name": "Office and home",
 					"items": [
 						{
-							"username": "admin2",
-							"password": "pass2"
+							"username": "jane",
+							"password": ""
+						},
+						{
+							"username": "john",
+							"password": "your-password"
 						}
 					],
 					"clients": [
 						{
 							"directive": "allow",
-							"address": "192.168.0.0/24"
+							"address": "198.51.100.0/24"
+						},
+						{
+							"directive": "allow",
+							"address": "2001:db8::/32"
+						},
+						{
+							"directive": "deny",
+							"address": "all"
 						}
 					]
 				}
@@ -71,46 +102,61 @@
 	},
 	"responses": {
 		"200": {
-			"description": "200 response",
+			"description": "The updated access list with its users and rules, without password hashes",
 			"content": {
 				"application/json": {
 					"examples": {
 						"default": {
 							"value": {
-								"id": 1,
-								"created_on": "2024-10-08T22:15:40.000Z",
-								"modified_on": "2024-10-08T22:34:34.000Z",
+								"id": 3,
+								"created_on": "2026-11-17T09:30:00.000Z",
+								"modified_on": "2026-11-18T08:00:00.000Z",
 								"owner_user_id": 1,
-								"name": "test123!!",
+								"name": "Office and home",
 								"satisfy_any": true,
 								"pass_auth": false,
-								"proxy_host_count": 0,
+								"proxy_host_count": 1,
+								"npmpro_denied_page": "global",
 								"items": [
 									{
-										"id": 1,
-										"created_on": "2024-10-08T22:15:40.000Z",
-										"modified_on": "2024-10-08T22:15:40.000Z",
-										"access_list_id": 1,
-										"username": "admin",
-										"password": ""
+										"id": 4,
+										"created_on": "2026-11-17T09:30:00.000Z",
+										"modified_on": "2026-11-17T09:30:00.000Z",
+										"access_list_id": 3,
+										"username": "jane"
 									},
 									{
-										"id": 2,
-										"created_on": "2024-10-08T22:15:40.000Z",
-										"modified_on": "2024-10-08T22:15:40.000Z",
-										"access_list_id": 1,
-										"username": "asdad",
-										"password": ""
+										"id": 7,
+										"created_on": "2026-11-18T08:00:00.000Z",
+										"modified_on": "2026-11-18T08:00:00.000Z",
+										"access_list_id": 3,
+										"username": "john"
 									}
 								],
 								"clients": [
 									{
-										"id": 1,
-										"created_on": "2024-10-08T22:15:40.000Z",
-										"modified_on": "2024-10-08T22:15:40.000Z",
-										"access_list_id": 1,
-										"address": "127.0.0.1",
+										"id": 5,
+										"created_on": "2026-11-17T09:30:00.000Z",
+										"modified_on": "2026-11-17T09:30:00.000Z",
+										"access_list_id": 3,
+										"address": "198.51.100.0/24",
 										"directive": "allow"
+									},
+									{
+										"id": 8,
+										"created_on": "2026-11-18T08:00:00.000Z",
+										"modified_on": "2026-11-18T08:00:00.000Z",
+										"access_list_id": 3,
+										"address": "2001:db8::/32",
+										"directive": "allow"
+									},
+									{
+										"id": 9,
+										"created_on": "2026-11-18T08:00:00.000Z",
+										"modified_on": "2026-11-18T08:00:00.000Z",
+										"access_list_id": 3,
+										"address": "all",
+										"directive": "deny"
 									}
 								]
 							}
@@ -122,5 +168,6 @@
 				}
 			}
 		}
-	}
+	},
+	"description": "Changes an access list: send only what changes. `items` and `clients` replace the whole set: a user sent without a password keeps their password, a user left out is removed, a new user needs a password. `npmpro_countries` also replaces the whole set when sent. The rules of the create operation apply; without a usable GeoIP country database a list can still be renamed, lose countries or turn the country rules off, but not turn a mode on, change the mode or add a country. A user who sees only created items cannot change a list that is on a proxy host (or one of its locations) they cannot open: the answer is 400 with `error.access-list-on-closed-host`. Saving rewrites the access file and the configs of the proxy hosts that use the list, and reloads nginx.\n\nNeeds: Access Lists manage"
 }

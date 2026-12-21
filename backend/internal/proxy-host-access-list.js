@@ -1,47 +1,46 @@
 import { readdir, rm } from "node:fs/promises";
 import errs from "../lib/error.js";
+import { rooted } from "../lib/paths.js";
 import { access as logger } from "../logger.js";
 import accessListModel from "../models/access_list.js";
 import internalAccessList from "./access-list.js";
 
-const GENERATED_DIR = "/data/access";
+const GENERATED_DIR = rooted("/data/access");
 
 const getMergedItems = (accessLists) => {
-	const seen = new Set();
-	const merged = [];
+	const byName = new Map();
 
 	for (const accessList of accessLists || []) {
 		for (const item of accessList.items || []) {
-			if (item.username && item.password && !seen.has(item.username)) {
-				seen.add(item.username);
-				merged.push(item);
+			if (!item.username) continue;
+			// a row with a password beats a blank one of the same name, wherever its list sits
+			if (!byName.has(item.username) || (!byName.get(item.username).password && item.password)) {
+				byName.set(item.username, item);
 			}
 		}
 	}
-	return merged;
+	return [...byName.values()];
 };
 
 const getHostFilePrefix = (proxyHost) => `host-${proxyHost.id}`;
 
 /**
- *
- * @param {*} proxyHost
- * @returns
+ * @param   {*}  proxyHost
+ * @returns {string}  the merged htpasswd file of the host's custom access lists
  */
 const getProxyHostFilename = (proxyHost) => `${GENERATED_DIR}/${getHostFilePrefix(proxyHost)}`;
 
 /**
- *
- * @param {*} proxyHost
- * @param {*} location
- * @returns
+ * @param   {*}  proxyHost
+ * @param   {*}  location
+ * @returns {string}  the merged htpasswd file of the location's custom access lists
  */
 const getProxyLocationFilename = (proxyHost, location) =>
 	`${GENERATED_DIR}/${getHostFilePrefix(proxyHost)}-location-${location.id}`;
 
-const findHostFiles = async (proxyHost) => {
+const findHostFiles = async (proxyHost, files) => {
 	const prefix = getHostFilePrefix(proxyHost);
-	const entries = await readdir(GENERATED_DIR, { withFileTypes: true });
+	const entries = files ?? (await internalProxyHostAccessList.listFiles());
 
 	return entries
 		.filter((entry) => entry.isFile() && (entry.name === prefix || entry.name.startsWith(`${prefix}-`)))
@@ -56,14 +55,15 @@ const writeHtpasswdFile = async (filename, items, label) => {
 };
 
 /**
+ * Writes the merged file of a host with two or more custom lists
  *
- * @param {*} proxyHost
- * @param {*} accessLists
- * @returns
+ * @param   {*}  proxyHost
+ * @param   {*}  accessLists
+ * @returns {Promise<void>}
  */
 const buildHostFile = async (proxyHost, accessLists) => {
 	if (accessLists.length < 2) {
-		// if size is 1 then use the default acl file. If empty, nothing to generate
+		// one list uses the default acl file, none needs no file
 		return;
 	}
 	const effectiveAccess = internalProxyHostAccessList.buildAclFile(accessLists);
@@ -73,15 +73,16 @@ const buildHostFile = async (proxyHost, accessLists) => {
 };
 
 /**
+ * Writes the merged file of a location with two or more custom lists
  *
- * @param {*} proxyHost
- * @param {*} location
- * @param {*} accessLists
- * @returns
+ * @param   {*}  proxyHost
+ * @param   {*}  location
+ * @param   {*}  accessLists
+ * @returns {Promise<void>}
  */
 const buildLocationFile = async (proxyHost, location, accessLists) => {
 	if (accessLists.length < 2) {
-		// if size is 1 then use the default acl file. If empty, nothing to generate
+		// one list uses the default acl file, none needs no file
 		return;
 	}
 	const effectiveAccess = internalProxyHostAccessList.buildAclFile(accessLists);
@@ -96,51 +97,87 @@ const buildLocationFile = async (proxyHost, location, accessLists) => {
 
 const internalProxyHostAccessList = {
 	/**
+	 * The effective access of a host or location: the merged users, the client rules, the country gates and the
+	 * satisfy, auth header and denied page settings of the lists
 	 *
-	 * @param {*} list
-	 * @returns
+	 * @param   {*}  list  the access lists in order
+	 * @returns {Object}  { items, clients, geo_gates, satisfy_any, pass_auth, denied_page, denied_list_id,
+	 *          source_acl_ids }
 	 */
 	buildAclFile: (list) => {
 		const lists = list || [];
-		const first = lists[0] || null; // satisfy any/pass auth need to be specified in the first acl
+		const first = lists[0] || null; // satisfy any and the denied page come from the first acl
 
-		const last = (first?.clients || []).at(-1);
+		const isAllowAll = (rule) => rule?.directive === "allow" && rule?.address?.trim().toLowerCase() === "all";
+		const isDenyAll = (rule) => rule?.directive === "deny" && rule?.address?.trim().toLowerCase() === "all";
+		// a list takes part with a rule for a specific address or with only deny all rules; every other all rule
+		// renders nothing as before, so a list with only allow all keeps its password under satisfy any
+		const withRules = lists.filter((l) => {
+			const rules = l.clients ?? [];
+			return (
+				rules.length > 0 &&
+				(rules.every(isDenyAll) || rules.some((c) => c.address?.trim().toLowerCase() !== "all"))
+			);
+		});
+		// allow all only when every list on the host ends with allow all; a list without client rules or with another
+		// last rule votes deny
 		const catchAll =
-			last?.directive === "allow" && last?.address?.trim().toLowerCase() === "all"
+			lists.length > 0 && lists.every((l) => isAllowAll((l.clients ?? []).at(-1)))
 				? { directive: "allow", address: "all" }
 				: { directive: "deny", address: "all" };
 
 		const specificRules = lists
 			.flatMap((l) => l.clients || [])
 			.filter((c) => c.address?.trim().toLowerCase() !== "all");
-		const clients = specificRules.length === 0 ? [] : [...specificRules, catchAll];
+		// a lone deny all renders too: without it a deny all only list left the host open
+		const clients = withRules.length === 0 ? [] : [...specificRules, catchAll];
 		return {
 			items: getMergedItems(lists),
 			clients,
+			// the country gates, in list order; the template checks them before the IP and password rules
+			geo_gates: lists
+				.filter((l) => l.npmpro_geo_mode && l.npmpro_geo_mode !== "off")
+				.map((l) => ({ id: l.id, drop: Boolean(l.npmpro_geo_drop) })),
 			satisfy_any: Boolean(first?.satisfy_any),
-			pass_auth: Boolean(first?.pass_auth),
+			// the Authorization header reaches the upstream only when every list that asks for a password allows it
+			pass_auth: lists.every((l) => l.pass_auth || !l.items?.length),
+			// the denied page of the first list counts, like satisfy any and pass auth; a custom page without html has
+			// no file, so the global page stands in
+			denied_page:
+				first?.npmpro_denied_page === "custom" && !first.npmpro_denied_page_html
+					? "global"
+					: (first?.npmpro_denied_page ?? "global"),
+			denied_list_id: first?.id ?? 0,
 			source_acl_ids: lists.map((l) => l.id).filter((id) => Number.isInteger(id)),
 		};
 	},
 
 	/**
+	 * One read of the generated folder, for a batch of build or delete calls
+	 *
+	 * @returns {Promise<import("node:fs").Dirent[]>}
+	 */
+	listFiles: () => readdir(GENERATED_DIR, { withFileTypes: true }),
+
+	/**
+	 * Removes the generated files of the host (and of its locations)
 	 *
 	 * @param {*} proxyHost
+	 * @param {import("node:fs").Dirent[]} [files]  a listFiles() result shared by a batch
 	 */
-	delete: async (proxyHost) => {
-		const oldFiles = await findHostFiles(proxyHost);
+	delete: async (proxyHost, files) => {
+		const oldFiles = await findHostFiles(proxyHost, files);
 		for (const file of oldFiles) {
 			await rm(file, { force: true });
 		}
 	},
 
 	/**
-	 *
-	 * @param {*} proxyHost
-	 * @returns
+	 * @param   {*}  proxyHost
+	 * @returns {string}  the file of its access list ("" when it has no custom list)
 	 */
 	getHostFileName: (proxyHost) => {
-		if (proxyHost.npmplus_access_list_type === "custom") {
+		if (proxyHost.npmpro_access_list_type === "custom") {
 			const accessLists = Array.isArray(proxyHost.access_lists) ? proxyHost.access_lists : [];
 			if (accessLists.length === 1) {
 				return internalAccessList.getFilename(accessLists[0]);
@@ -151,16 +188,15 @@ const internalProxyHostAccessList = {
 	},
 
 	/**
-	 *
-	 * @param {*} proxyHost
-	 * @param {*} location
-	 * @returns
+	 * @param   {*}  proxyHost
+	 * @param   {*}  location
+	 * @returns {string}  the file of its access list ("" when it has none)
 	 */
 	getLocationFileName: (proxyHost, location) => {
-		if (location.npmplus_access_list_type === "global") {
+		if (location.npmpro_access_list_type === "global") {
 			return internalProxyHostAccessList.getHostFileName(proxyHost);
 		}
-		if (location.npmplus_access_list_type === "custom") {
+		if (location.npmpro_access_list_type === "custom") {
 			const accessLists = Array.isArray(location.access_lists) ? location.access_lists : [];
 			if (accessLists.length === 1) {
 				return internalAccessList.getFilename(accessLists[0]);
@@ -171,34 +207,38 @@ const internalProxyHostAccessList = {
 	},
 
 	/**
-	 * Generates the output htpasswd file on the filesystem
+	 * Writes the merged htpasswd files of a proxy host and its locations (nothing for another host type)
+	 *
+	 * @param {string} host_type
 	 * @param {*} proxyHost
+	 * @param {import("node:fs").Dirent[]} [files]  a listFiles() result shared by a batch
 	 */
-	build: async (host_type, proxyHost) => {
+	build: async (host_type, proxyHost, files) => {
 		if (host_type !== "proxy_host") {
 			return;
 		}
 
-		// cleanup all old files for this host and regenerate
-		await internalProxyHostAccessList.delete(proxyHost);
+		await internalProxyHostAccessList.delete(proxyHost, files);
 
 		await buildHostFile(proxyHost, proxyHost.access_lists ?? []);
 
 		for (const location of proxyHost.locations || []) {
 			// global will use the host file name anyway
-			if (location.npmplus_access_list_type === "custom") {
+			if (location.npmpro_access_list_type === "custom") {
 				await buildLocationFile(proxyHost, location, location.access_lists ?? []);
 			}
 		}
 	},
 
 	/**
-	 * Ensures the provided acls are valid (if custom, at least 1 acl must be specified)
 	 * @param {Access} access
 	 * @param {*} proxyHost
-	 * @returns
+	 * @param {number[]} [keptIds]  the access lists the saved host has: they may stay, also another user's
+	 * @throws {errs.ValidationError}  a custom selection without lists, with a duplicate, or with a list that is gone
+	 *         or not the user's (unless the saved host has it)
+	 * @returns {Promise<void>}
 	 */
-	validateAccessLists: async (access, proxyHost) => {
+	validateAccessLists: async (access, proxyHost, keptIds = []) => {
 		if (!proxyHost) {
 			return;
 		}
@@ -220,13 +260,13 @@ const internalProxyHostAccessList = {
 			}
 		};
 
-		validateCustomSelection(proxyHost.npmplus_access_list_type, proxyHost.npmplus_access_list_ids);
+		validateCustomSelection(proxyHost.npmpro_access_list_type, proxyHost.npmpro_access_list_ids);
 		if (Array.isArray(proxyHost.locations)) {
 			for (const location of proxyHost.locations) {
-				validateCustomSelection(location.npmplus_access_list_type, location.npmplus_access_list_ids);
+				validateCustomSelection(location.npmpro_access_list_type, location.npmpro_access_list_ids);
 			}
 		}
-		// make sure no ACLs that are being uploaded have been deleted
+		// every uploaded access list must still exist
 		if (aclIds.size > 0) {
 			const query = accessListModel
 				.query()
@@ -234,7 +274,9 @@ const internalProxyHostAccessList = {
 				.select("id");
 
 			if (access.visibility !== "all") {
-				query.andWhere("owner_user_id", access.token.getUserId(1));
+				query.andWhere((either) =>
+					either.where("owner_user_id", access.token.getUserId(1)).orWhereIn("id", keptIds),
+				);
 			}
 
 			if (!aclIds.isSubsetOf(new Set((await query).map((row) => row.id)))) {
@@ -244,20 +286,20 @@ const internalProxyHostAccessList = {
 	},
 
 	/**
-	 * used by the create/update functions of proxy_host, this sets the npmplus_access_list_ids
+	 * Sets npmpro_access_list_ids for create and update
 	 * @param {Object} proxyHost
 	 * @returns {Object}
 	 */
 	cleanAccessListTypes(proxyHost) {
 		const getAccessListIds = (item) => {
-			if (item.npmplus_access_list_type === "custom") {
-				return item.npmplus_access_list_ids ?? item.access_lists?.map(({ id }) => id) ?? [];
+			if (item.npmpro_access_list_type === "custom") {
+				return item.npmpro_access_list_ids ?? item.access_lists?.map(({ id }) => id) ?? [];
 			}
 			return [];
 		};
 
-		proxyHost.npmplus_access_list_ids = getAccessListIds(proxyHost);
-		for (const location of proxyHost.locations ?? []) location.npmplus_access_list_ids = getAccessListIds(location);
+		proxyHost.npmpro_access_list_ids = getAccessListIds(proxyHost);
+		for (const location of proxyHost.locations ?? []) location.npmpro_access_list_ids = getAccessListIds(location);
 		return proxyHost;
 	},
 };

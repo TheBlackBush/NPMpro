@@ -1,0 +1,157 @@
+{
+	"operationId": "retryFailedHosts",
+	"summary": "Try the config of every failed host again",
+	"tags": [
+		"reports"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"requestBody": {
+		"description": "The host types to try; leave the body out for all four",
+		"required": false,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"types": {
+							"type": "array",
+							"minItems": 1,
+							"uniqueItems": true,
+							"items": {
+								"type": "string",
+								"enum": [
+									"proxy_hosts",
+									"redirection_hosts",
+									"dead_hosts",
+									"streams"
+								]
+							},
+							"description": "The permission sections to retry",
+							"example": [
+								"proxy_hosts",
+								"streams"
+							]
+						}
+					}
+				},
+				"example": {
+					"types": [
+						"proxy_hosts",
+						"streams"
+					]
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The hosts nginx accepts now (fixed) and the ones it still refuses, with the nginx message (failed)",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"fixed": [
+									{
+										"type": "proxy_hosts",
+										"id": 12
+									}
+								],
+								"failed": [
+									{
+										"type": "streams",
+										"id": 3,
+										"error": "nginx: [emerg] bind() to 0.0.0.0:25 failed (98: Address in use)"
+									}
+								]
+							}
+						}
+					},
+					"schema": {
+						"type": "object",
+						"required": [
+							"fixed",
+							"failed"
+						],
+						"properties": {
+							"fixed": {
+								"type": "array",
+								"description": "The hosts whose config nginx accepts now",
+								"items": {
+									"type": "object",
+									"properties": {
+										"type": {
+											"type": "string",
+											"enum": [
+												"proxy_hosts",
+												"redirection_hosts",
+												"dead_hosts",
+												"streams"
+											],
+											"description": "The host type, as the permission section is named",
+											"example": "proxy_hosts"
+										},
+										"id": {
+											"type": "integer",
+											"description": "The ID of the host, as the list shows it",
+											"example": 12
+										}
+									}
+								}
+							},
+							"failed": {
+								"type": "array",
+								"description": "The hosts whose config nginx still refuses, with its message",
+								"items": {
+									"type": "object",
+									"properties": {
+										"type": {
+											"type": "string",
+											"enum": [
+												"proxy_hosts",
+												"redirection_hosts",
+												"dead_hosts",
+												"streams"
+											],
+											"description": "The host type, as the permission section is named",
+											"example": "proxy_hosts"
+										},
+										"id": {
+											"type": "integer",
+											"description": "The ID of the host, as the list shows it",
+											"example": 12
+										},
+										"error": {
+											"type": "string",
+											"description": "The nginx message that came with the refusal",
+											"example": "nginx: [emerg] bind() to 0.0.0.0:25 failed (98: Address in use)"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"403": {
+			"description": "The user may manage none of the requested host types",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../components/error.json"
+					}
+				}
+			}
+		}
+	},
+	"description": "Writes the saved config of every enabled host of the requested types whose config failed the nginx check again, with one nginx check and one reload. Only hosts the user may manage and see are tried. Disabled hosts and hosts that are online are left alone.\n\nNeeds: manage of at least one requested host type (Proxy Hosts, Redirection Hosts, 404 Hosts or Streams)"
+}

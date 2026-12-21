@@ -1,122 +1,134 @@
-import { IconEye, IconEyeOff, IconX } from "@tabler/icons-react";
-import { useFormikContext } from "formik";
-import { useEffect, useState } from "react";
+import { PlusIcon, XIcon } from "lucide-react";
+import { useFieldArray, useFormContext, useFormState, useWatch } from "react-hook-form";
+import { Button, DESTRUCTIVE_TEXT } from "src/components/Button";
+import { FieldLabel } from "src/components/ui/field";
+import { Input } from "src/components/ui/input";
+import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
+import { blankUser } from "src/modules/AccessListForms";
+import { FieldMessage } from "./FieldMessage";
+import { useListRecheck, useRecheckDependent } from "./HookForm";
+import { PasswordControl } from "./PasswordInput";
 
-const blankItem = { username: "", password: "" };
+// username, password and the remove button: a grid with the remove button beside the two fields on phones (stacked),
+// all three in a row from sm
+const ROW = "grid grid-cols-[1fr_auto] items-start gap-x-2 gap-y-2 sm:grid-cols-[1fr_1fr_auto]";
 
-export function BasicAuthFields({ initialValues, name = "items" }) {
-	const [values, setValues] = useState(initialValues);
-	const [revealed, setRevealed] = useState([]);
-	const { setFieldValue } = useFormikContext();
+// one user: a new name re-checks its password (a saved user may keep it), the other rows' names (duplicates) and
+// the "at least one user or rule" message. The column headings of the list label the fields from sm; on phones
+// each row names its own fields.
+function UserRow({ name, index, rowKey, savedUsers, onRemove, recheckRows, recheckAccessRules }) {
+	const { register, getFieldState } = useFormContext();
+	const base = `${name}.${index}`;
+	const formState = useFormState({ name: base });
+	const username = useWatch({ name: `${base}.username` }) ?? "";
+	const recheckPassword = useRecheckDependent(`${base}.password`);
+	const usernameError = getFieldState(`${base}.username`, formState).error?.message ?? null;
+	const passwordError = getFieldState(`${base}.password`, formState).error?.message ?? null;
+	const saved = savedUsers.has(username);
+	const usernameId = `basicAuthUsername-${rowKey}`;
+	const passwordId = `basicAuthPassword-${rowKey}`;
+	return (
+		<div className={ROW}>
+			<div className="flex min-w-0 flex-col gap-1 sm:col-start-1">
+				<FieldLabel htmlFor={usernameId} className="sm:sr-only">
+					<T id="username" />
+				</FieldLabel>
+				<Input
+					id={usernameId}
+					type="text"
+					{...register(`${base}.username`, {
+						onChange: () => {
+							recheckPassword();
+							recheckRows("username");
+							recheckAccessRules();
+						},
+					})}
+					autoComplete="off"
+					aria-invalid={usernameError ? "true" : undefined}
+					aria-describedby={usernameError ? `${usernameId}-error` : undefined}
+				/>
+				{usernameError ? <FieldMessage id={`${usernameId}-error`}>{usernameError}</FieldMessage> : null}
+			</div>
+			<div className="flex min-w-0 flex-col gap-1 sm:col-start-2 sm:row-start-1">
+				<FieldLabel htmlFor={passwordId} className="sm:sr-only">
+					<T id="password" />
+				</FieldLabel>
+				<PasswordControl
+					id={passwordId}
+					{...register(`${base}.password`)}
+					autoComplete="new-password"
+					invalid={Boolean(passwordError)}
+					aria-describedby={passwordError ? `${passwordId}-error` : undefined}
+					required={username.trim() !== "" && !saved}
+					placeholder={saved ? "••••••••" : ""}
+				/>
+				{passwordError ? <FieldMessage id={`${passwordId}-error`}>{passwordError}</FieldMessage> : null}
+			</div>
+			<Button
+				variant="ghost"
+				className={cn(
+					"row-span-2 self-center sm:col-start-3 sm:row-span-1 sm:row-start-1 sm:self-start",
+					DESTRUCTIVE_TEXT,
+				)}
+				size="icon"
+				aria-label={intl.formatMessage({ id: "aria.remove" })}
+				title={intl.formatMessage({ id: "aria.remove" })}
+				onClick={onRemove}
+			>
+				<XIcon aria-hidden="true" />
+			</Button>
+		</div>
+	);
+}
 
-	useEffect(() => {
-		if (values.length === 0) {
-			setValues([blankItem]);
-		}
-	});
+/**
+ * The basic auth users of an access list (useFieldArray over the form's items): always at least one row, a blank row
+ * is not sent (AccessListForms.js)
+ *
+ * @param {Object}      props
+ * @param {Set<string>} props.savedUsers  the usernames of the saved list (their password may stay empty)
+ * @param {string}      [props.name]
+ */
+export function BasicAuthFields({ savedUsers, name = "items" }) {
+	const { fields, append, remove, update } = useFieldArray({ name });
+	const { afterRemove, recheckRows } = useListRecheck(name);
+	const recheckAccessRules = useRecheckDependent("accessRules");
 
-	const handleAdd = () => {
-		setValues([...values, blankItem]);
-	};
-
-	const handleRemove = (idx) => {
-		const newValues = values.filter((_, i) => i !== idx);
-		setValues(newValues);
-		setRevealed(revealed.toSpliced(idx, 1));
-		setFormField(newValues);
-	};
-
-	const handleChange = (idx, field, fieldValue) => {
-		const newValues = values.map((v, i) => (i === idx ? { ...v, [field]: fieldValue } : v));
-		setValues(newValues);
-		setFormField(newValues);
-	};
-
-	const setFormField = (newValues) => {
-		const filtered = newValues.filter((v) => v?.username?.trim() !== "");
-		void setFieldValue(name, filtered);
+	const handleRemove = (index) => {
+		// the only row is emptied instead, as there is always one
+		if (fields.length === 1) update(index, blankUser());
+		else remove(index);
+		afterRemove();
+		recheckAccessRules();
 	};
 
 	return (
-		<>
-			<div className="row">
-				<div className="col-6">
-					<div className="form-label">
-						<T id="username" />
-					</div>
+		<div className="flex flex-col gap-3">
+			<div className="hidden gap-x-2 font-medium text-sm sm:grid sm:grid-cols-[1fr_1fr_auto]" aria-hidden="true">
+				<div>
+					<T id="username" />
 				</div>
-				<div className="col-6">
-					<div className="form-label">
-						<T id="password" />
-					</div>
+				<div>
+					<T id="password" />
 				</div>
 			</div>
-			{values.map((item, idx) => (
-				<div className="row mb-3" key={idx}>
-					<div className="col-6">
-						<input
-							type="text"
-							autoComplete="off"
-							className="form-control input-sm"
-							pattern="[^:\p{Cc}]{1,255}"
-							value={item.username}
-							onChange={(e) => handleChange(idx, "username", e.target.value)}
-						/>
-					</div>
-					<div className="col-5">
-						<div className="input-group input-group-flat">
-							<input
-								type={revealed[idx] ? "text" : "password"}
-								autoComplete="new-password"
-								className="form-control"
-								ref={(input) =>
-									input?.setCustomValidity(
-										new TextEncoder().encode(item.password).length > 72
-											? intl.formatMessage({ id: "error.max-byte-length" }, { max: 72 })
-											: "",
-									)
-								}
-								required={
-									item.username.trim() !== "" &&
-									!initialValues.some((iv) => iv.username === item.username)
-								}
-								value={item.password}
-								placeholder={
-									initialValues.some((iv) => iv.username === item.username) ? "••••••••" : ""
-								}
-								onChange={(e) => handleChange(idx, "password", e.target.value)}
-							/>
-
-							<span className="input-group-text">
-								<button
-									type="button"
-									tabIndex={-1}
-									aria-label="toggle visibility"
-									className="p-0 border-0 bg-transparent text-secondary d-flex align-items-center cursor-pointer"
-									onClick={() => setRevealed((r) => Object.assign([...r], { [idx]: !r[idx] }))}
-								>
-									{revealed[idx] ? <IconEyeOff size={18} /> : <IconEye size={18} />}
-								</button>
-							</span>
-						</div>
-					</div>
-					<div className="col-1">
-						<button
-							type="button"
-							className="btn btn-ghost btn-danger p-0"
-							onClick={() => handleRemove(idx)}
-						>
-							<IconX size={16} />
-						</button>
-					</div>
-				</div>
+			{fields.map((field, index) => (
+				<UserRow
+					key={field.id}
+					name={name}
+					index={index}
+					rowKey={field.id}
+					savedUsers={savedUsers}
+					onRemove={() => handleRemove(index)}
+					recheckRows={recheckRows}
+					recheckAccessRules={recheckAccessRules}
+				/>
 			))}
-			<div>
-				<button type="button" className="btn btn-sm" onClick={handleAdd}>
-					<T id="action.add" />
-				</button>
-			</div>
-		</>
+			<Button className="self-start" size="sm" onClick={() => append(blankUser(), { shouldFocus: false })}>
+				<PlusIcon data-icon="inline-start" aria-hidden="true" />
+				<T id="action.add" />
+			</Button>
+		</div>
 	);
 }

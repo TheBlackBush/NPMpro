@@ -1,284 +1,220 @@
-import cn from "clsx";
-import { Field, Form, Formik } from "formik";
 import { useState } from "react";
-import { Alert } from "react-bootstrap";
-import Modal from "react-bootstrap/Modal";
-import { AccessClientFields, BasicAuthFields, Button, HasPermission, Loading } from "src/components";
-import { useAccessList, useSetAccessList } from "src/hooks";
-import { intl, T } from "src/locale";
+import { useFormContext, useFormState } from "react-hook-form";
+import {
+	AccessClientFields,
+	ApiErrorContent,
+	AppModal,
+	BasicAuthFields,
+	Button,
+	CountryRulesFields,
+	ErrorAlert,
+	FormSection,
+	FormSubmit,
+	HasPermission,
+	HookForm,
+	Loading,
+	ModalTabs,
+	PageChoiceField,
+	PageLines,
+	SwitchField,
+	SwitchList,
+	TabPane,
+	TextField,
+	useAppForm,
+	useReadOnly,
+} from "src/components";
+import { FieldMessage } from "src/components/Form/FieldMessage";
+import {
+	DirtyTracker,
+	useAccessList,
+	useAccessListGeoip,
+	useCanManage,
+	useIsAdmin,
+	useSetAccessList,
+	useUnsavedChangesGuard,
+} from "src/hooks";
+import { cn } from "src/lib/utils";
+import { T } from "src/locale";
+import {
+	ACCESS_LIST_TABS,
+	accessListDefaults,
+	accessListPayload,
+	accessListValidate,
+} from "src/modules/AccessListForms";
 import EasyModal from "src/modules/easyModal";
+import { windowTitleId } from "src/modules/HostForms";
+import { PLACE_FIELDS, previewPath } from "src/modules/LandingPageForms";
 import { ACCESS_LISTS, MANAGE } from "src/modules/Permissions";
-import { showTabOfInvalid, validateString } from "src/modules/Validations";
+import { sectionAccent } from "src/modules/SectionAccents";
+import { validations } from "src/modules/Validations";
 import { showObjectSuccess } from "src/notifications";
+import { sectionIcon } from "src/shell/useNavItems";
 
 const showAccessListModal = (id) => {
 	EasyModal.show(AccessListModal, { id });
 };
 
+const accent = sectionAccent("accessLists");
+const Icon = sectionIcon("accessLists");
+
+// field name -> label for the note next to Save
+const FIELD_LABELS = { accessRules: "access-list.rules-required" };
+
+// the Countries tab: the rules need to know whether a country database is usable
+function CountriesPane({ saved }) {
+	const { data: status, isPending, error } = useAccessListGeoip();
+	if (error) return <ErrorAlert error={error} />;
+	if (isPending) return <Loading noLogo />;
+	return <CountryRulesFields saved={saved} status={status} />;
+}
+
+function AccessListForm({ data, savedUsers, savedGeo, errorMsg, onCloseError, close }) {
+	const { register } = useFormContext();
+	const { errors, isSubmitted, isSubmitting } = useFormState();
+	const readOnly = useReadOnly();
+	const isAdmin = useIsAdmin();
+	return (
+		<>
+			<AppModal.Header closeButton={!isSubmitting}>
+				<AppModal.Title className="flex items-center gap-2">
+					{Icon ? <Icon className={cn("size-5 shrink-0", accent.text)} aria-hidden="true" /> : null}
+					<T id={windowTitleId({ editing: Boolean(data.id), readOnly })} tData={{ object: "access-list" }} />
+				</AppModal.Title>
+			</AppModal.Header>
+			<AppModal.Body>
+				<ErrorAlert className="mb-3" onClose={onCloseError}>
+					{errorMsg}
+				</ErrorAlert>
+				{errors.accessRules && isSubmitted ? (
+					<FieldMessage role="alert" className="mb-3">
+						{errors.accessRules.message}
+					</FieldMessage>
+				) : null}
+				<ModalTabs tabs={ACCESS_LIST_TABS}>
+					<TabPane id="details">
+						<TextField name="name" label={<T id="column.name" />} required type="text" autoComplete="off" />
+						<FormSection heading legend={<T id="options" />} className="mb-0">
+							<SwitchList>
+								<SwitchField
+									id="satisfyAny"
+									label={<T id="access-list.satisfy-any" />}
+									{...register("satisfyAny")}
+								/>
+								<SwitchField
+									id="passAuth"
+									label={<T id="access-list.pass-auth" />}
+									{...register("passAuth")}
+								/>
+							</SwitchList>
+						</FormSection>
+						<PageLines className="mt-4">
+							<PageChoiceField
+								name="npmproDeniedPage"
+								htmlName="npmproDeniedPageHtml"
+								title={<T id="landing-pages.type.denied" />}
+								codes={PLACE_FIELDS.accessList[0].codes}
+								choices={PLACE_FIELDS.accessList[0].choices}
+								field={PLACE_FIELDS.accessList[0]}
+								previewHref={
+									isAdmin && data.id ? previewPath({ source: "access-list", id: data.id }) : null
+								}
+							/>
+						</PageLines>
+					</TabPane>
+					<TabPane id="auth">
+						<BasicAuthFields savedUsers={savedUsers} />
+					</TabPane>
+					<TabPane id="rules">
+						<AccessClientFields />
+					</TabPane>
+					<TabPane id="countries">
+						<CountriesPane saved={savedGeo} />
+					</TabPane>
+				</ModalTabs>
+			</AppModal.Body>
+			<AppModal.Footer>
+				<Button variant="ghost" onClick={close} disabled={isSubmitting}>
+					<T id={readOnly ? "action.close" : "cancel"} />
+				</Button>
+				<HasPermission section={ACCESS_LISTS} permission={MANAGE} hideError>
+					<FormSubmit
+						labels={FIELD_LABELS}
+						edit={Boolean(data.id)}
+						isLoading={isSubmitting}
+						disabled={isSubmitting}
+					>
+						<T id="save" />
+					</FormSubmit>
+				</HasPermission>
+			</AppModal.Footer>
+		</>
+	);
+}
+
+// the form, mounted once the list is loaded: complete defaultValues from the first render, no reset on a refetch.
+// The saved users and rules are taken from the same data as the defaults, so a refetch while the window is open
+// changes neither the rules of the form nor the request
+function AccessListEditor({ data, onSubmit, dirtyRef, readOnly, ...formProps }) {
+	const [saved] = useState(() => ({
+		users: new Set(data.items.map((item) => item.username)),
+		clients: data.clients,
+		unknown: data.npmproGeoUnknown ?? "auto",
+		geo: { npmproGeoMode: data.npmproGeoMode ?? "off", npmproGeoUnknown: data.npmproGeoUnknown ?? "auto" },
+	}));
+	const [validate] = useState(() => accessListValidate(validations, { savedUsers: saved.users }));
+	const [defaultValues] = useState(() => accessListDefaults(data));
+	const methods = useAppForm({ defaultValues, validate });
+	return (
+		<HookForm
+			readOnly={readOnly}
+			methods={methods}
+			onSubmit={(values) => onSubmit(values, saved.clients, saved.unknown)}
+		>
+			<DirtyTracker dirtyRef={dirtyRef} />
+			<AccessListForm data={data} savedUsers={saved.users} savedGeo={saved.geo} {...formProps} />
+		</HookForm>
+	);
+}
+
 const AccessListModal = EasyModal.create(({ id, visible, remove }) => {
+	const { dirtyRef, close } = useUnsavedChangesGuard(remove);
+	// a user who may only view the section gets a View window
+	const readOnly = !useCanManage(ACCESS_LISTS);
 	const { data, isPending, error } = useAccessList(id);
-	const { mutate: setAccessList } = useSetAccessList();
+	const { mutateAsync: setAccessList, isPending: isSaving } = useSetAccessList();
 	const [errorMsg, setErrorMsg] = useState(null);
-	const [isSubmitting, setIsSubmitting] = useState(false);
 
-	const validate = (values) => {
-		// either Auths or Clients must be defined
-		if (values.items.length === 0 && values.clients.every((c) => c.address.trim().toLowerCase() === "all")) {
-			return intl.formatMessage({ id: "error.access.at-least-one" });
-		}
-
-		// ensure the items don't contain the same username twice
-		const usernames = values.items.map((i) => i.username);
-		const uniqueUsernames = Array.from(new Set(usernames));
-		if (usernames.length !== uniqueUsernames.length) {
-			return intl.formatMessage({ id: "error.access.duplicate-usernames" });
-		}
-
-		return null;
-	};
-
-	const onSubmit = (values, { setSubmitting }) => {
-		if (isSubmitting) return;
-
-		const vErr = validate(values);
-		if (vErr) {
-			setErrorMsg(vErr);
-			return;
-		}
-
-		setIsSubmitting(true);
+	// savedClients, savedUnknown: the rules and the unknown-country setting the editor's starting values were built from
+	const onSubmit = async (values, savedClients, savedUnknown) => {
 		setErrorMsg(null);
-
-		const payload = {
-			id: id === "new" ? undefined : id,
-			...values,
-		};
-
-		// Filter out "items" to only use the "username" and "password" fields
-		payload.items = values.items.map((i) => ({
-			username: i.username,
-			password: i.password,
-		}));
-
-		// Filter out "clients" to only use the "directive" and "address" fields
-		payload.clients = values.clients.map((i) => ({
-			directive: i.directive,
-			address: i.address,
-		}));
-
-		setAccessList(payload, {
-			onError: (err) => setErrorMsg(<T id={err.message} />),
-			onSuccess: () => {
-				showObjectSuccess("access-list", "saved");
-				remove();
-			},
-			onSettled: () => {
-				setIsSubmitting(false);
-				setSubmitting(false);
-			},
-		});
+		try {
+			await setAccessList({
+				id: id === "new" ? undefined : id,
+				...accessListPayload(values, savedClients, savedUnknown),
+			});
+			showObjectSuccess("access-list", "saved");
+			remove();
+		} catch (err) {
+			setErrorMsg(<ApiErrorContent error={err} />);
+		}
 	};
-
-	const toggleClasses = "form-check-input";
-	const toggleEnabled = cn(toggleClasses, "bg-cyan");
 
 	return (
-		<Modal show={visible} onHide={isSubmitting ? undefined : remove}>
-			{error && (
-				<Alert variant="danger" className="m-3">
-					{error?.message}
-				</Alert>
-			)}
+		<AppModal show={visible} onHide={isSaving ? undefined : close} backdrop="static" size="lg">
+			{error && <ErrorAlert error={error} className="m-3" />}
 			{isPending && <Loading noLogo />}
 			{data && (
-				<Formik
-					initialValues={{
-						name: data?.name,
-						satisfyAny: data?.satisfyAny,
-						passAuth: data?.passAuth,
-						items: data?.items,
-						clients: data?.clients,
-					}}
+				<AccessListEditor
+					readOnly={readOnly}
+					data={data}
 					onSubmit={onSubmit}
-				>
-					{({ setFieldValue }) => (
-						<Form onInvalid={showTabOfInvalid}>
-							<Modal.Header closeButton={!isSubmitting}>
-								<Modal.Title>
-									<T id={data?.id ? "object.edit" : "object.add"} tData={{ object: "access-list" }} />
-								</Modal.Title>
-							</Modal.Header>
-							<Modal.Body className="p-0">
-								<Alert variant="danger" show={errorMsg} onClose={() => setErrorMsg(null)} dismissible>
-									{errorMsg}
-								</Alert>
-								<div className="card m-0 border-0">
-									<div className="card-header">
-										<ul className="nav nav-tabs card-header-tabs" data-bs-toggle="tabs">
-											<li className="nav-item" role="presentation">
-												<a
-													href="#tab-details"
-													className="nav-link active"
-													data-bs-toggle="tab"
-													aria-selected="true"
-													role="tab"
-												>
-													<T id="column.details" />
-												</a>
-											</li>
-											<li className="nav-item" role="presentation">
-												<a
-													href="#tab-auth"
-													className="nav-link"
-													data-bs-toggle="tab"
-													aria-selected="false"
-													role="tab"
-												>
-													<T id="column.authorizations" />
-												</a>
-											</li>
-											<li className="nav-item" role="presentation">
-												<a
-													href="#tab-rules"
-													className="nav-link"
-													data-bs-toggle="tab"
-													aria-selected="false"
-													role="tab"
-												>
-													<T id="column.rules" />
-												</a>
-											</li>
-										</ul>
-									</div>
-									<div className="card-body">
-										<div className="tab-content">
-											<div className="tab-pane active show" id="tab-details" role="tabpanel">
-												<Field name="name" validate={validateString(1, 255)}>
-													{({ field, form }) => (
-														<div>
-															<label htmlFor="name" className="form-label">
-																<T id="column.name" />
-															</label>
-															<input
-																id="name"
-																type="text"
-																required
-																autoComplete="off"
-																className={`form-control ${form.errors.name && form.touched.name ? "is-invalid" : ""}`}
-																{...field}
-															/>
-
-															{form.errors.name ? (
-																<div className="invalid-feedback">
-																	{form.touched.name ? form.errors.name : null}
-																</div>
-															) : null}
-														</div>
-													)}
-												</Field>
-												<div className="my-3">
-													<h3 className="py-2">
-														<T id="options" />
-													</h3>
-													<div className="divide-y">
-														<div>
-															<label className="row cursor-pointer" htmlFor="satisfyAny">
-																<span className="col">
-																	<T id="access-list.satisfy-any" />
-																</span>
-																<span className="col-auto">
-																	<Field name="satisfyAny" type="checkbox">
-																		{({ field }) => (
-																			<span className="form-check form-check-single form-switch">
-																				<input
-																					id="satisfyAny"
-																					className={
-																						field.value
-																							? toggleEnabled
-																							: toggleClasses
-																					}
-																					type="checkbox"
-																					name={field.name}
-																					checked={field.value}
-																					onChange={(e) => {
-																						setFieldValue(
-																							field.name,
-																							e.target.checked,
-																						);
-																					}}
-																				/>
-																			</span>
-																		)}
-																	</Field>
-																</span>
-															</label>
-														</div>
-														<div>
-															<label className="row cursor-pointer" htmlFor="passAuth">
-																<span className="col">
-																	<T id="access-list.pass-auth" />
-																</span>
-																<span className="col-auto">
-																	<Field name="passAuth" type="checkbox">
-																		{({ field }) => (
-																			<span className="form-check form-check-single form-switch">
-																				<input
-																					id="passAuth"
-																					className={
-																						field.value
-																							? toggleEnabled
-																							: toggleClasses
-																					}
-																					type="checkbox"
-																					name={field.name}
-																					checked={field.value}
-																					onChange={(e) => {
-																						setFieldValue(
-																							field.name,
-																							e.target.checked,
-																						);
-																					}}
-																				/>
-																			</span>
-																		)}
-																	</Field>
-																</span>
-															</label>
-														</div>
-													</div>
-												</div>
-											</div>
-											<div className="tab-pane" id="tab-auth" role="tabpanel">
-												<BasicAuthFields initialValues={data?.items} />
-											</div>
-											<div className="tab-pane" id="tab-rules" role="tabpanel">
-												<AccessClientFields initialValues={data?.clients} />
-											</div>
-										</div>
-									</div>
-								</div>
-							</Modal.Body>
-							<Modal.Footer>
-								<Button onClick={remove} disabled={isSubmitting}>
-									<T id="cancel" />
-								</Button>
-								<HasPermission section={ACCESS_LISTS} permission={MANAGE} hideError>
-									<Button
-										type="submit"
-										color="cyan"
-										className="ms-auto"
-										isLoading={isSubmitting}
-										disabled={isSubmitting}
-									>
-										<T id="save" />
-									</Button>
-								</HasPermission>
-							</Modal.Footer>
-						</Form>
-					)}
-				</Formik>
+					dirtyRef={dirtyRef}
+					errorMsg={errorMsg}
+					onCloseError={() => setErrorMsg(null)}
+					close={close}
+				/>
 			)}
-		</Modal>
+		</AppModal>
 	);
 });
 

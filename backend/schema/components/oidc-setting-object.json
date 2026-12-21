@@ -1,0 +1,247 @@
+{
+	"type": "object",
+	"description": "Effective OIDC settings (the client secret is never returned)",
+	"additionalProperties": false,
+	"required": [
+		"enabled",
+		"issuer_url",
+		"client_id",
+		"client_secret_set",
+		"redirect_domain",
+		"scopes",
+		"require_verified_email",
+		"skip_mfa",
+		"disable_password",
+		"auto_create",
+		"button",
+		"locked",
+		"locked_by",
+		"shadowed",
+		"active",
+		"secret_error",
+		"callback_url",
+		"session_auth_method"
+	],
+	"properties": {
+		"enabled": {
+			"type": "boolean",
+			"description": "Whether OIDC sign-in is on. It also needs the issuer URL, client ID, client secret and redirect domain"
+		},
+		"issuer_url": {
+			"type": "string",
+			"description": "The https address of the OIDC provider (its issuer); empty when not set"
+		},
+		"client_id": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "The client ID registered for NPMpro at the provider. null for API tokens"
+		},
+		"client_secret_set": {
+			"type": "boolean",
+			"description": "Whether a client secret is saved or set by the environment. The secret itself is never returned"
+		},
+		"redirect_domain": {
+			"type": "string",
+			"description": "The domain this instance is reached on, with its port when it is not 443; the callback address is built from it"
+		},
+		"scopes": {
+			"type": "string",
+			"description": "Space separated scopes asked from the provider; it always includes openid. Default: openid email profile"
+		},
+		"require_verified_email": {
+			"type": "boolean",
+			"description": "Whether the provider must report the email address as verified. Default: on"
+		},
+		"skip_mfa": {
+			"type": "boolean",
+			"description": "Whether a user who signed in with OIDC skips NPMpro's own second factor. Default: off"
+		},
+		"disable_password": {
+			"type": "boolean",
+			"description": "Whether password sign-in is refused so that only OIDC works. Default: off"
+		},
+		"auto_create": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"enabled": {
+					"type": "boolean",
+					"description": "Whether an account is created on the first OIDC sign-in of an unknown email address. Default: off"
+				},
+				"allowed_domains": {
+					"type": "array",
+					"maxItems": 100,
+					"items": {
+						"type": "string",
+						"pattern": "^(?=.{1,253}$)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}$",
+						"example": "example.com"
+					},
+					"description": "Email domains that may get an account; empty allows any domain"
+				},
+				"permissions": {
+					"$ref": "./permission-object.json",
+					"description": "The permissions a created account gets, in the shape of a user's permissions"
+				}
+			},
+			"required": [
+				"enabled",
+				"allowed_domains",
+				"permissions"
+			],
+			"description": "What happens when someone signs in with OIDC and has no account yet"
+		},
+		"button": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"label": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 40,
+					"description": "Text of the button, 1 to 40 characters. Default: OIDC",
+					"example": "OIDC"
+				},
+				"color": {
+					"type": "string",
+					"pattern": "^#[0-9a-fA-F]{6}$",
+					"description": "Background colour of the button as #rrggbb. Default: #206bc4",
+					"example": "#206bc4"
+				},
+				"icon": {
+					"oneOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": [
+								"type",
+								"name"
+							],
+							"properties": {
+								"type": {
+									"type": "string",
+									"enum": [
+										"builtin"
+									],
+									"description": "builtin for an icon of the list, file for an uploaded or downloaded image"
+								},
+								"name": {
+									"type": "string",
+									"enum": [
+										"key",
+										"lock",
+										"login",
+										"shield-lock",
+										"user-circle",
+										"brand-google",
+										"brand-github",
+										"brand-gitlab",
+										"brand-windows",
+										"brand-authentik",
+										"brand-authelia",
+										"brand-keycloak",
+										"brand-okta",
+										"brand-auth0",
+										"brand-openid",
+										"brand-gitea",
+										"cloud"
+									],
+									"description": "Name of the built-in icon"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": [
+								"type",
+								"ext",
+								"updated_on"
+							],
+							"properties": {
+								"type": {
+									"type": "string",
+									"enum": [
+										"file"
+									],
+									"description": "builtin for an icon of the list, file for an uploaded or downloaded image"
+								},
+								"ext": {
+									"type": "string",
+									"enum": [
+										"png",
+										"jpg",
+										"webp",
+										"svg"
+									],
+									"description": "File type of the saved image"
+								},
+								"updated_on": {
+									"type": "integer",
+									"description": "When the image was saved, as a Unix time in milliseconds"
+								}
+							}
+						}
+					],
+					"description": "The icon on the button: one of the built-in icons, or an image that was uploaded or downloaded"
+				}
+			},
+			"required": [
+				"label",
+				"color",
+				"icon"
+			],
+			"description": "How the OIDC button on the sign-in page looks"
+		},
+		"locked": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Fields set by environment variables (read only)"
+		},
+		"locked_by": {
+			"type": "object",
+			"additionalProperties": {
+				"type": "string"
+			},
+			"description": "The environment variable that sets each locked field (name only, never the value)"
+		},
+		"shadowed": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "The locked fields that hold a saved value the environment variable hides (names only, never a value); the saved value applies again when the variable is removed"
+		},
+		"active": {
+			"type": "boolean",
+			"description": "Whether OIDC sign-in works with the effective settings"
+		},
+		"secret_error": {
+			"type": "boolean",
+			"description": "Whether the saved client secret cannot be decrypted and must be entered again"
+		},
+		"callback_url": {
+			"type": "string",
+			"description": "The redirect address to register at the provider; empty until the redirect domain is set",
+			"example": "https://npm.example.com/api/oidc/callback"
+		},
+		"session_auth_method": {
+			"type": "string",
+			"enum": [
+				"oidc",
+				"password"
+			],
+			"description": "How the session that made this request signed in: oidc or password. A request made with an API token reads password"
+		},
+		"token_hidden": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "Fields set to null because the request used an API token"
+		}
+	}
+}

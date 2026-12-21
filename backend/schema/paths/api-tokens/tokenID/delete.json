@@ -1,0 +1,52 @@
+{
+	"operationId": "revokeApiToken",
+	"summary": "Revoke any API token",
+	"tags": [
+		"api-tokens"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "tokenID",
+			"schema": {
+				"type": "integer",
+				"minimum": 1
+			},
+			"required": true,
+			"description": "ID of the API token, from the list of every token",
+			"example": 1
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "true when the token was revoked",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": true
+						}
+					},
+					"schema": {
+						"type": "boolean"
+					}
+				}
+			}
+		},
+		"400": {
+			"description": "The token id in the path is not a positive integer"
+		},
+		"403": {
+			"description": "Not allowed: the request was made with an API token, or the user is not an administrator"
+		},
+		"404": {
+			"description": "No token has this id"
+		}
+	},
+	"description": "Deletes a token of any user. It stops working at once and the revocation is in the audit log. Administrators cannot create or edit tokens for others.\n\nNeeds: a signed-in session of an administrator (API tokens are refused)"
+}

@@ -1,10 +1,32 @@
-const createLogger = (scope) =>
-	Object.fromEntries(
+import { format } from "node:util";
+import { backendRing } from "./lib/logs/backend-ring.js";
+import { createLiveScrub } from "./lib/logs/value-scrub.js";
+
+// The set secret variables (envs.sh has already turned NAME_FILE into NAME) and the instance key once it has resolved.
+// When none is long enough to be scrubbed, hideValues is the identity and a log call takes the plain path below.
+const hideValues = createLiveScrub(process.env);
+
+const createLogger = (scope) => {
+	const name = scope.trim();
+	return Object.fromEntries(
 		["info", "warn", "error", "success", "start", "complete", "fatal", "debug"].map((type) => [
 			type,
-			(...args) => console.log(`[${scope}] › ${type.padEnd(9)}`, ...args),
+			(...args) => {
+				const prefix = `[${scope}] › ${type.padEnd(9)}`;
+				// stdout: what console.log(prefix, ...args) prints, so the first argument stays literal, with the secret
+				// values hidden. The ring gets the formatted arguments and runs its key-name scrub on top.
+				const text = hideValues.active ? hideValues(format(...args)) : undefined;
+				if (text === undefined) console.log(prefix, ...args);
+				else console.log(hideValues(format(prefix, ...args)));
+				try {
+					backendRing.push({ time: Date.now(), scope: name, type, args: text === undefined ? args : [text] });
+				} catch {
+					// the ring is a copy for the live log: a failure there never breaks logging
+				}
+			},
 		]),
 	);
+};
 
 const global = createLogger("Global        ");
 const migrate = createLogger("Migrate       ");

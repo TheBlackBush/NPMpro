@@ -1,16 +1,19 @@
 {
 	"operationId": "createRedirectionHost",
-	"summary": "Create a Redirection Host",
+	"summary": "Create a redirection host",
 	"tags": [
 		"redirection-hosts"
 	],
 	"security": [
 		{
 			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
 		}
 	],
 	"requestBody": {
-		"description": "Redirection Host Payload",
+		"description": "Redirection Host fields",
 		"required": true,
 		"content": {
 			"application/json": {
@@ -21,18 +24,19 @@
 						{
 							"if": {
 								"properties": {
-									"npmplus_dns_challenge": {
+									"npmpro_dns_challenge": {
 										"type": "boolean",
 										"const": true
 									}
 								},
 								"required": [
-									"npmplus_dns_challenge"
+									"npmpro_dns_challenge"
 								]
 							},
 							"then": {
 								"required": [
-									"npmplus_dns_provider"
+									"npmpro_dns_provider",
+									"npmpro_dns_credential_id"
 								]
 							}
 						},
@@ -50,13 +54,13 @@
 							"then": {
 								"if": {
 									"properties": {
-										"npmplus_dns_challenge": {
+										"npmpro_dns_challenge": {
 											"type": "boolean",
 											"const": true
 										}
 									},
 									"required": [
-										"npmplus_dns_challenge"
+										"npmpro_dns_challenge"
 									]
 								},
 								"then": {
@@ -78,17 +82,17 @@
 						{
 							"if": {
 								"properties": {
-									"npmplus_mtls_certificate_id": {
+									"npmpro_mtls_certificate_id": {
 										"type": "integer",
 										"minimum": 1
 									},
-									"npmplus_mtls_verify_client_optional": {
+									"npmpro_mtls_verify_client_optional": {
 										"type": "boolean",
 										"const": false
 									}
 								},
 								"required": [
-									"npmplus_mtls_certificate_id"
+									"npmpro_mtls_certificate_id"
 								]
 							},
 							"then": {
@@ -133,86 +137,153 @@
 						"hsts_subdomains": {
 							"$ref": "../../../components/redirection-host-object.json#/properties/hsts_subdomains"
 						},
-						"npmplus_http3_support": {
-							"$ref": "../../../components/redirection-host-object.json#/properties/npmplus_http3_support"
+						"npmpro_http3_support": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_http3_support"
 						},
 						"advanced_config": {
 							"$ref": "../../../components/redirection-host-object.json#/properties/advanced_config"
 						},
-						"npmplus_directory": {
-							"$ref": "../../../components/redirection-host-object.json#/properties/npmplus_directory"
+						"npmpro_directory": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_directory"
 						},
-						"npmplus_mtls_certificate_id": {
-							"$ref": "../../../components/redirection-host-object.json#/properties/npmplus_mtls_certificate_id"
+						"npmpro_description": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_description"
 						},
-						"npmplus_mtls_verify_client_optional": {
-							"$ref": "../../../components/redirection-host-object.json#/properties/npmplus_mtls_verify_client_optional"
+						"npmpro_tags": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_tags"
 						},
-						"npmplus_reuse_key": {
-							"$ref": "../../../components/certificate-object.json#/properties/npmplus_reuse_key"
+						"npmpro_rate_limit_enabled": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_enabled"
 						},
-						"npmplus_dns_challenge": {
-							"$ref": "../../../components/certificate-object.json#/properties/npmplus_dns_challenge"
+						"npmpro_rate_limit_rate": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_rate"
 						},
-						"npmplus_dns_provider": {
-							"$ref": "../../../components/certificate-object.json#/properties/npmplus_dns_provider"
+						"npmpro_rate_limit_unit": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_unit"
 						},
-						"npmplus_dns_provider_credentials": {
-							"$ref": "../../../components/certificate-object.json#/properties/npmplus_dns_provider_credentials"
+						"npmpro_rate_limit_burst": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_burst"
 						},
-						"npmplus_propagation_seconds": {
-							"$ref": "../../../components/certificate-object.json#/properties/npmplus_propagation_seconds"
+						"npmpro_rate_limit_excess": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_excess"
+						},
+						"npmpro_rate_limit_delay": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_delay"
+						},
+						"npmpro_rate_limit_status": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_status"
+						},
+						"npmpro_rate_limit_dry_run": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_dry_run"
+						},
+						"npmpro_rate_limit_exclude": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_exclude"
+						},
+						"npmpro_rate_limit_private": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_rate_limit_private"
+						},
+						"npmpro_mtls_certificate_id": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_mtls_certificate_id"
+						},
+						"npmpro_mtls_verify_client_optional": {
+							"$ref": "../../../components/redirection-host-object.json#/properties/npmpro_mtls_verify_client_optional"
+						},
+						"npmpro_reuse_key": {
+							"$ref": "../../../components/certificate-object.json#/properties/npmpro_reuse_key"
+						},
+						"npmpro_dns_challenge": {
+							"$ref": "../../../components/certificate-object.json#/properties/npmpro_dns_challenge"
+						},
+						"npmpro_dns_provider": {
+							"$ref": "../../../components/certificate-object.json#/properties/npmpro_dns_provider"
+						},
+						"npmpro_dns_credential_id": {
+							"$ref": "../../../components/certificate-object.json#/properties/npmpro_dns_credential_id"
+						},
+						"npmpro_propagation_seconds": {
+							"$ref": "../../../components/certificate-object.json#/properties/npmpro_propagation_seconds"
+						},
+						"npmpro_dns_records": {
+							"$ref": "../../../common.json#/properties/npmpro_dns_records"
 						}
 					}
 				},
-				"example": {
-					"domain_names": [
-						"test.example.com"
-					],
-					"forward_domain_name": "example.com",
-					"forward_scheme": "$scheme",
-					"forward_http_code": 301,
-					"preserve_path": false,
-					"certificate_id": 0,
-					"ssl_forced": false,
-					"npmplus_http3_support": false,
-					"hsts_enabled": false,
-					"hsts_subdomains": false,
-					"advanced_config": ""
+				"examples": {
+					"default": {
+						"summary": "With an existing certificate",
+						"value": {
+							"domain_names": [
+								"www.example.com"
+							],
+							"forward_domain_name": "app.example.com",
+							"forward_scheme": "https",
+							"forward_http_code": 301,
+							"preserve_path": true,
+							"certificate_id": 5,
+							"ssl_forced": true,
+							"hsts_enabled": true,
+							"npmpro_description": "Old www address"
+						}
+					},
+					"newCertificate": {
+						"summary": "Requesting a new certificate",
+						"value": {
+							"domain_names": [
+								"www.example.com"
+							],
+							"forward_domain_name": "app.example.com",
+							"forward_scheme": "https",
+							"forward_http_code": 301,
+							"certificate_id": "new",
+							"ssl_forced": true
+						}
+					}
 				}
 			}
 		}
 	},
 	"responses": {
 		"201": {
-			"description": "201 response",
+			"description": "The created redirection host",
 			"content": {
 				"application/json": {
 					"examples": {
 						"default": {
 							"value": {
-								"id": 2,
-								"created_on": "2025-10-30T01:27:04.000Z",
-								"modified_on": "2025-10-30T01:27:04.000Z",
+								"id": 8,
+								"created_on": "2026-11-17T09:30:00.000Z",
+								"modified_on": "2026-11-17T09:30:00.000Z",
 								"owner_user_id": 1,
 								"domain_names": [
-									"test.example.com"
+									"www.example.com"
 								],
-								"forward_domain_name": "example.com",
-								"preserve_path": false,
-								"certificate_id": 0,
-								"ssl_forced": false,
+								"forward_domain_name": "app.example.com",
+								"preserve_path": true,
+								"certificate_id": 5,
+								"ssl_forced": true,
 								"advanced_config": "",
-								"npmplus_nginx_online": false,
-								"npmplus_nginx_err": "",
-								"npmplus_directory": "",
-								"npmplus_mtls_certificate_id": 0,
-								"npmplus_mtls_verify_client_optional": false,
-								"npmplus_http3_support": false,
+								"npmpro_nginx_online": true,
+								"npmpro_nginx_err": "",
+								"npmpro_directory": "",
+								"npmpro_tags": [],
+								"npmpro_rate_limit_enabled": false,
+								"npmpro_rate_limit_rate": 10,
+								"npmpro_rate_limit_unit": "s",
+								"npmpro_rate_limit_burst": 20,
+								"npmpro_rate_limit_excess": "nodelay",
+								"npmpro_rate_limit_delay": 0,
+								"npmpro_rate_limit_status": 429,
+								"npmpro_rate_limit_dry_run": false,
+								"npmpro_rate_limit_exclude": [],
+								"npmpro_rate_limit_private": false,
+								"npmpro_description": "Old www address",
+								"npmpro_mtls_certificate_id": 0,
+								"npmpro_mtls_verify_client_optional": false,
+								"npmpro_http3_support": false,
 								"enabled": true,
-								"hsts_enabled": false,
+								"hsts_enabled": true,
 								"hsts_subdomains": false,
-								"forward_scheme": "$scheme",
+								"forward_scheme": "https",
 								"forward_http_code": 301
 							}
 						}
@@ -223,5 +294,6 @@
 				}
 			}
 		}
-	}
+	},
+	"description": "Creates a redirection host, writes its nginx config and reloads nginx. A domain name already used by another enabled host is refused with a 400. Set `certificate_id` to `new` to request a Let's Encrypt certificate for the domain names in the same call (HTTP challenge, or the DNS challenge fields; it also needs Certificates manage). A config nginx refuses is still stored: the answer then has `npmpro_nginx_online` false and the nginx message in `npmpro_nginx_err`, and the config stays out of nginx until it is fixed.\n\nNeeds: Redirection Hosts manage"
 }

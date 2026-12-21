@@ -1,9 +1,8 @@
-import { Alert } from "react-bootstrap";
-import Modal from "react-bootstrap/Modal";
 import { decamelizeKeys } from "src/api/backend/caseConvert";
-import { Button, EventFormatter, GravatarFormatter, Loading } from "src/components";
+import { AppModal, Button, ErrorAlert, EventFormatter, GravatarFormatter, Loading } from "src/components";
 import { useAuditLog } from "src/hooks";
-import { T } from "src/locale";
+import { intl, T } from "src/locale";
+import { auditActorName } from "src/modules/AuditLog";
 import EasyModal from "src/modules/easyModal";
 
 const showEventDetailsModal = (id) => {
@@ -14,46 +13,41 @@ const EventDetailsModal = EasyModal.create(({ id, visible, remove }) => {
 	const { data, isPending, error } = useAuditLog(id);
 
 	return (
-		<Modal show={visible} onHide={remove}>
-			{error && (
-				<Alert variant="danger" className="m-3">
-					{error?.message}
-				</Alert>
-			)}
-			{isPending && <Loading noLogo />}
-			{data && (
-				<>
-					<Modal.Header closeButton>
-						<Modal.Title>
-							<T id="action.view-details" />
-						</Modal.Title>
-					</Modal.Header>
-					<Modal.Body>
-						<div className="row">
-							<div className="col-md-2">
-								<GravatarFormatter url={data.user?.avatar} />
-							</div>
-							<div className="col-md-10">
-								<EventFormatter row={data} />
-							</div>
-							<hr className="mt-4 mb-3" />
-							<textarea
-								className="form-control font-monospace"
-								spellCheck={false}
-								rows={9}
-								readOnly
-								value={JSON.stringify(decamelizeKeys(data.meta), null, 2)}
+		<AppModal show={visible} onHide={remove} size="lg" scrollable>
+			<AppModal.Header closeButton>
+				<AppModal.Title>
+					<T id="action.view-details" />
+				</AppModal.Title>
+			</AppModal.Header>
+			<AppModal.Body>
+				{error ? <ErrorAlert error={error} /> : null}
+				{isPending ? <Loading noLogo /> : null}
+				{data ? (
+					<>
+						<div className="mb-3 flex flex-wrap items-center gap-3">
+							<GravatarFormatter
+								url={data.user?.avatar}
+								name={auditActorName(data, {
+									system: intl.formatMessage({ id: "auditlog.system" }),
+									deleted: intl.formatMessage({ id: "user.deleted" }),
+								})}
+								email={data.user?.email}
 							/>
+							<EventFormatter row={data} />
 						</div>
-					</Modal.Body>
-					<Modal.Footer>
-						<Button onClick={remove}>
-							<T id="action.close" />
-						</Button>
-					</Modal.Footer>
-				</>
-			)}
-		</Modal>
+						{/* pre-wrap wraps long values instead of scrolling sideways */}
+						<pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-md border bg-muted/40 p-3 font-mono text-sm">
+							{JSON.stringify(decamelizeKeys(data.meta), null, 2)}
+						</pre>
+					</>
+				) : null}
+			</AppModal.Body>
+			<AppModal.Footer>
+				<Button variant="ghost" onClick={remove}>
+					<T id="action.close" />
+				</Button>
+			</AppModal.Footer>
+		</AppModal>
 	);
 });
 

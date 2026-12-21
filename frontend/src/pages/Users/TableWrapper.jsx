@@ -1,35 +1,43 @@
-import { IconSearch } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import Alert from "react-bootstrap/Alert";
-import { adminDisableMfa, deleteUser, revokeSessions, toggleUser } from "src/api/backend";
-import { Button, LoadingPage } from "src/components";
-import { useUser, useUsers } from "src/hooks";
-import { T } from "src/locale";
-import { showDeleteConfirmModal, showPermissionsModal, showSetPasswordModal, showUserModal } from "src/modals";
-import { showError, showObjectSuccess } from "src/notifications";
-import Table from "./Table";
+import { Plus } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router";
+import { deleteUser, inviteUser, toggleUser } from "src/api/backend";
+import { Button, ErrorAlert, ListToolbar, LoadingPage } from "src/components";
+import { useInvitationsOffered, useIsAdmin, useListFilters, useUser, useUsers, useUsersMfa } from "src/hooks";
+import { intl, T } from "src/locale";
+import {
+	showDeleteConfirmModal,
+	showPermissionsModal,
+	showUserAccountModal,
+	showUserModal,
+	showUserSignInAction,
+} from "src/modals";
+import { rowUser } from "src/modules/AccountWindow";
+import { invitationFailureText } from "src/modules/InvitationMessages";
+import { invitationOutcome, listedUsers } from "src/modules/Invitations";
+import { activeFilterCount } from "src/modules/ListFilters";
+import { showApiError, showError, showObjectSuccess, showSuccess } from "src/notifications";
+import { SettingsHeading } from "../Settings/SettingsHeading";
+import { SettingsLead } from "../Settings/SettingsLead";
+import Table, { useColumns } from "./Table";
+
+const hasText = (id) => Boolean(intl.messages[id]);
+const formatText = (id, values) => intl.formatMessage({ id }, values);
 
 export default function TableWrapper() {
 	const queryClient = useQueryClient();
-	const [search, setSearch] = useState("");
+	const [sorting, setSorting] = useState([{ id: "name", desc: false }]);
+	// only the ids, headers and sortability are read here; the cells render in Table
+	const columns = useColumns();
+	const { filters, setFilter, clear } = useListFilters();
 	const { isFetching, isPending, isError, error, data } = useUsers();
-
-	useEffect(() => {
-		// this can happen if someone deletes the last item while searching
-		if (search !== "" && !data?.length) {
-			setSearch("");
-		}
-	});
 	const { data: currentUser } = useUser("me");
+	const mfaUserIds = useUsersMfa(data, currentUser?.id);
+	const invitationsOffered = useInvitationsOffered(useIsAdmin() === true);
 
-	if (isPending) {
-		return <LoadingPage />;
-	}
-
-	if (isError) {
-		return <Alert variant="danger">{error?.message}</Alert>;
-	}
+	// null when a refetch removed the row while its menu was open: its sign-in actions then open nothing
+	const userOf = (id) => rowUser(data, id);
 
 	const handleDisableToggle = async (id, enabled) => {
 		try {
@@ -40,103 +48,108 @@ export default function TableWrapper() {
 			]);
 			showObjectSuccess("user", enabled ? "enabled" : "disabled");
 		} catch (err) {
-			showError(<T id={err.message} />);
+			showApiError(err);
 		}
 	};
 
-	let filtered = null;
-	if (search) {
-		filtered = data?.filter((item) => item.name.toLowerCase().includes(search) || item.email.includes(search));
-	}
+	const handleInviteAgain = async (id) => {
+		try {
+			const outcome = invitationOutcome(await inviteUser(id));
+			if (outcome?.sent === false) {
+				showError(invitationFailureText(outcome, { created: false, format: formatText, has: hasText }));
+			} else {
+				showSuccess(<T id="user.invitation.sent" />);
+			}
+		} catch (err) {
+			showApiError(err);
+		}
+	};
+
+	const needle = filters.q.trim().toLowerCase();
+	const displayed = listedUsers(data, invitationsOffered).filter(
+		(item) =>
+			needle === "" || item.name.toLowerCase().includes(needle) || item.email.toLowerCase().includes(needle),
+	);
+	const isFiltered = activeFilterCount(filters, []) > 0 && Boolean(data?.length);
+
+	const loaded = !(isPending || isError);
 
 	return (
-		<div className="card mt-4">
-			<div className="card-status-top bg-orange" />
-			<div className="card-table">
-				<div className="card-header">
-					<div className="row w-full">
-						<div className="col">
-							<h2 className="mt-1 mb-0">
-								<T id="users" />
-							</h2>
-						</div>
-						{data?.length ? (
-							<div className="col-md-auto col-sm-12">
-								<div className="ms-auto d-flex flex-wrap btn-list">
-									<div className="input-group input-group-flat w-auto">
-										<span className="input-group-text input-group-text-sm">
-											<IconSearch size={16} />
-										</span>
-										<input
-											type="text"
-											className="form-control form-control-sm"
-											autoComplete="off"
-											onChange={(e) => setSearch(e.target.value.toLowerCase().trim())}
-										/>
-									</div>
-
-									<Button size="sm" className="btn-orange" onClick={() => showUserModal("new")}>
-										<T id="object.add" tData={{ object: "user" }} />
-									</Button>
-								</div>
-							</div>
-						) : null}
-					</div>
+		<section className="space-y-4">
+			<SettingsHeading
+				titleId="users"
+				actions={
+					data?.length ? (
+						<Button color="primary" size="sm" onClick={() => showUserModal("new")}>
+							<Plus data-icon="inline-start" aria-hidden="true" />
+							<T id="object.add" tData={{ object: "user" }} />
+						</Button>
+					) : null
+				}
+			/>
+			<SettingsLead id="users.lead" />
+			<div className="overflow-hidden rounded-xl border bg-card text-card-foreground">
+				<div className="border-b px-4 py-3 text-sm text-muted-foreground">
+					<T id="users.oidc-hint" />{" "}
+					<Link to="/settings/authentication" className="underline underline-offset-4">
+						<T id="users.oidc-hint.link" />
+					</Link>
 				</div>
-				<Table
-					data={filtered ?? data ?? []}
-					isFiltered={search}
-					isFetching={isFetching}
-					currentUserId={currentUser?.id}
-					onEditUser={(id) => showUserModal(id)}
-					onEditPermissions={(id) => showPermissionsModal(id)}
-					onSetPassword={(id) => showSetPasswordModal(id)}
-					onResetMfa={(id) => {
-						const user = data?.find((item) => item.id === id);
-						showDeleteConfirmModal({
-							tTitle: "user.reset-mfa",
-							children: <T id="user.reset-mfa.content" />,
-							subject: user?.name,
-							details: user?.email,
-							onConfirm: async () => {
-								await adminDisableMfa(id);
-								showObjectSuccess("user", "updated");
-							},
-							invalidations: [["users"], ["user", id]],
-						});
-					}}
-					onRevokeSessions={(id) => {
-						const user = data?.find((item) => item.id === id);
-						showDeleteConfirmModal({
-							tTitle: "user.revoke-sessions",
-							children: <T id="user.revoke-sessions.content" />,
-							subject: user?.name,
-							details: user?.email,
-							onConfirm: async () => {
-								await revokeSessions(id);
-								showObjectSuccess("user", "updated");
-							},
-							invalidations: [["users"], ["user", id]],
-						});
-					}}
-					onDeleteUser={(id) => {
-						const user = data?.find((item) => item.id === id);
-						showDeleteConfirmModal({
-							title: <T id="object.delete" tData={{ object: "user" }} />,
-							onConfirm: async () => {
-								await deleteUser(id);
-								showObjectSuccess("user", "deleted");
-							},
-							invalidations: [["users"], ["user", id]],
-							children: <T id="object.delete.content" tData={{ object: "user" }} />,
-							subject: user?.name,
-							details: user?.email,
-						});
-					}}
-					onDisableToggle={handleDisableToggle}
-					onNewUser={() => showUserModal("new")}
-				/>
+				{loaded ? (
+					<>
+						<ListToolbar
+							filters={filters}
+							setFilter={setFilter}
+							clear={clear}
+							total={data?.length ?? 0}
+							shown={displayed.length}
+							kinds={[]}
+							sorting={{ columns, state: sorting, onChange: setSorting }}
+						/>
+						<Table
+							data={displayed}
+							isFiltered={isFiltered}
+							sorting={sorting}
+							onSortingChange={setSorting}
+							isFetching={isFetching}
+							currentUserId={currentUser?.id}
+							mfaUserIds={mfaUserIds}
+							invitationsOffered={invitationsOffered}
+							// the own row opens the own Account window: the window itself tells (isOwnUser), also while
+							// /users/me still loads
+							onEditUser={(id) => showUserAccountModal(id)}
+							onEditPermissions={(id) => showPermissionsModal(id)}
+							onSetPassword={(id) => showUserSignInAction("set-password", userOf(id))}
+							onInviteAgain={handleInviteAgain}
+							onResetMfa={(id) => showUserSignInAction("reset-mfa", userOf(id))}
+							onRevokeSessions={(id) => showUserSignInAction("revoke-sessions", userOf(id))}
+							onUnlinkOidc={(id) => showUserSignInAction("unlink-oidc", userOf(id))}
+							onDeleteUser={(id) => {
+								const user = userOf(id);
+								showDeleteConfirmModal({
+									title: <T id="object.delete" tData={{ object: "user" }} />,
+									onConfirm: async () => {
+										await deleteUser(id);
+										showObjectSuccess("user", "deleted");
+									},
+									invalidations: [["users"], ["user", id]],
+									children: <T id="object.delete.content" tData={{ object: "user" }} />,
+									subject: user?.name,
+									details: user?.email,
+								});
+							}}
+							onDisableToggle={handleDisableToggle}
+							onNewUser={() => showUserModal("new")}
+						/>
+					</>
+				) : isPending ? (
+					<LoadingPage noLogo delay={300} />
+				) : (
+					<div className="p-4">
+						<ErrorAlert error={error} />
+					</div>
+				)}
 			</div>
-		</div>
+		</section>
 	);
 }

@@ -1,0 +1,463 @@
+import db from "../../db.js";
+import { LOCAL_NETWORK } from "../blocked-address.js";
+import { ALL_HOSTS, cutoffs, errorRate, fillSeries, minutesToHours } from "./rollup.js";
+
+const MINUTE = 60000;
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
+
+// unit "minute" reads traffic_minute, unit "hour" reads traffic_hour plus the minute rows not rolled up yet
+const RANGES = {
+	"1h": { unit: "minute", count: 60 },
+	"24h": { unit: "minute", count: 24 * 60 },
+	"7d": { unit: "hour", count: 7 * 24 },
+	"30d": { unit: "hour", count: 30 * 24 },
+};
+
+const TOP = 10;
+const TOP_IPS = 10;
+// countries on the dashboard card
+const TOP_COUNTRIES_TODAY = 7;
+
+const num = (v) => Number(v);
+
+const TABLES = {
+	minutes: ["traffic_minute", ["bucket", "host", "status_class"], ["requests", "bytes"]],
+	hours: ["traffic_hour", ["bucket", "host", "status_class"], ["requests", "bytes"]],
+	countries: ["traffic_country_hour", ["bucket", "host", "country"], ["requests"]],
+	asns: ["traffic_asn_hour", ["bucket", "host", "asn"], ["requests"]],
+	ips: ["traffic_ip_hour", ["bucket", "host", "ip"], ["requests"]],
+};
+
+const ALL_TABLES = [
+	"traffic_minute",
+	"traffic_hour",
+	"traffic_country_hour",
+	"traffic_asn_hour",
+	"traffic_ip_hour",
+	"traffic_visitor",
+];
+
+const CHUNK_BUCKETS = 500;
+const CHUNK_INSERT = 200;
+
+const chunks = (list, size) => {
+	const out = [];
+	for (let i = 0; i < list.length; i += size) {
+		out.push(list.slice(i, i + size));
+	}
+	return out;
+};
+
+/**
+ * Adds the counters to the stored rows with the same unique key and inserts the rest: one select per bucket chunk,
+ * chunked inserts for new rows, one update per existing row (`col = col + ?`). Portable across SQLite, MySQL and
+ * Postgres; the caller runs it in a transaction.
+ */
+const addRows = async (trx, kind, rows = []) => {
+	const [table, keys, adds] = TABLES[kind];
+	const keyOf = (row) => keys.map((c) => String(row[c])).join("|");
+
+	// merge duplicate keys inside the batch first
+	const merged = new Map();
+	for (const row of rows) {
+		const hit = merged.get(keyOf(row));
+		if (hit) {
+			for (const c of adds) {
+				hit[c] += row[c];
+			}
+			// the all-hosts ASN row keeps the greatest name, as a read of every host does (max(asn_name))
+			if (kind === "asns" && row.asn_name > hit.asn_name) hit.asn_name = row.asn_name;
+		} else {
+			merged.set(keyOf(row), { ...row });
+		}
+	}
+	if (merged.size === 0) {
+		return;
+	}
+
+	const existing = new Map();
+	const buckets = [...new Set([...merged.values()].map((r) => r.bucket))];
+	for (const part of chunks(buckets, CHUNK_BUCKETS)) {
+		for (const found of await trx(table)
+			.whereIn("bucket", part)
+			.select("id", ...keys)) {
+			existing.set(keyOf(found), found.id);
+		}
+	}
+
+	const fresh = [];
+	for (const [key, row] of merged) {
+		const id = existing.get(key);
+		if (id === undefined) {
+			fresh.push(row);
+			continue;
+		}
+		const patch = {};
+		for (const c of adds) {
+			patch[c] = trx.raw("?? + ?", [c, row[c]]);
+		}
+		if (kind === "asns" && row.host === ALL_HOSTS) {
+			patch.asn_name = trx.raw("case when ?? < ? then ? else ?? end", [
+				"asn_name",
+				row.asn_name,
+				row.asn_name,
+				"asn_name",
+			]);
+		}
+		await trx(table).where({ id }).update(patch);
+	}
+	for (const part of chunks(fresh, CHUNK_INSERT)) {
+		await trx(table).insert(part);
+	}
+};
+
+// the rows plus their all-hosts copy: addRows merges the copies per key, so the "*" row holds the sum of the batch's
+// host rows, the same rows a read of every host adds up (also the ASN and IP rows a host's cap turned into "other")
+const withTotals = (rows = []) => [...rows, ...rows.map((row) => ({ ...row, host: ALL_HOSTS }))];
+
+const top = (rows, limit) => rows.slice(0, limit);
+
+/**
+ * Single-writer assumption: flush and rollUpAndPrune must run through one queue (never concurrently), because the
+ * select-then-write upserts would race on the unique indexes. The traffic service serialises them.
+ *
+ * @param   {Object}  knex  knex instance
+ * @returns {Object}  store functions
+ */
+const createStore = (knex) => {
+	// host: one key, a list of keys (an empty list matches nothing), or empty for all hosts: their total rows
+	const hostFilter = (query, host) => {
+		if (Array.isArray(host)) {
+			return query.whereIn("host", host);
+		}
+		return query.where("host", host || ALL_HOSTS);
+	};
+
+	/** Adds the drained counters to the stored rows in one transaction. */
+	const flush = ({ minutes, countries, asns, ips, visitors = [] }) =>
+		knex.transaction(async (trx) => {
+			await addRows(trx, "minutes", withTotals(minutes));
+			await addRows(trx, "countries", withTotals(countries));
+			await addRows(trx, "asns", withTotals(asns));
+			await addRows(trx, "ips", withTotals(ips));
+			// duplicates (re-sent after a restart) are ignored by the unique index
+			for (const part of chunks(visitors, CHUNK_INSERT)) {
+				await trx("traffic_visitor").insert(part).onConflict(["day", "host", "hash"]).ignore();
+			}
+		});
+
+	/**
+	 * Rolls minute rows older than 24 hours into traffic_hour, then deletes the hour, top list and visitor rows past the
+	 * retention.
+	 */
+	const rollUpAndPrune = async ({ now, retentionDays }) => {
+		const { minuteBefore, hourBefore } = cutoffs({ now, retentionDays });
+		await knex.transaction(async (trx) => {
+			const old = await trx("traffic_minute").where("bucket", "<", minuteBefore);
+			await addRows(trx, "hours", minutesToHours(old));
+			await trx("traffic_minute").where("bucket", "<", minuteBefore).del();
+			for (const table of ["traffic_hour", "traffic_country_hour", "traffic_asn_hour", "traffic_ip_hour"]) {
+				await trx(table).where("bucket", "<", hourBefore).del();
+			}
+			await trx("traffic_visitor")
+				.where("day", "<", Math.floor(now / DAY) - retentionDays)
+				.del();
+		});
+	};
+
+	const deleteIps = () => knex("traffic_ip_hour").del();
+
+	const deleteVisitors = async () => {
+		await knex("traffic_visitor").del();
+	};
+
+	/** Deletes every stored count, top list row, IP row and visitor hash in one transaction. */
+	const deleteAll = () =>
+		knex.transaction(async (trx) => {
+			for (const table of ALL_TABLES) {
+				await trx(table).del();
+			}
+		});
+
+	/**
+	 * Distinct visitor hashes from startDay (UTC day number) on. The empty hash is the cap marker: it is not counted and
+	 * sets `capped` when it matches the same filter. A marker stays when the cap is raised later, so a day that reached
+	 * the old cap still reports `capped` while it counts more visitors.
+	 *
+	 * @param   {Object}         args
+	 * @param   {Number}         args.startDay
+	 * @param   {String[]|null}  args.hosts     host keys, null for all hosts
+	 * @returns {Promise<{visitors: Number, capped: Boolean}>}
+	 */
+	const countVisitors = async ({ startDay, hosts = null }) => {
+		const base = () => {
+			const query = knex("traffic_visitor").where("day", ">=", startDay);
+			return hosts === null ? query : query.whereIn("host", hosts);
+		};
+		const [counted] = await base().where("hash", "<>", "").countDistinct({ visitors: "hash" });
+		const marker = await base().where("hash", "").first("id");
+		return { visitors: num(counted?.visitors ?? 0), capped: Boolean(marker) };
+	};
+
+	/**
+	 * Stored visitor hashes (without the empty marker) and the cap marker per (day, host) for the given days, so the
+	 * counter can keep the per day cap across restarts without counting returning visitors twice.
+	 *
+	 * @param   {Object}    args
+	 * @param   {Number[]}  args.days  UTC day numbers
+	 * @returns {Promise<Array<{day: Number, host: String, hashes: String[], capped: Boolean}>>}
+	 */
+	const visitorDayHashes = async ({ days }) => {
+		const out = new Map();
+		const entry = (day, host) => {
+			const key = `${day}|${host}`;
+			let row = out.get(key);
+			if (!row) {
+				row = { day: num(day), host, hashes: [], capped: false };
+				out.set(key, row);
+			}
+			return row;
+		};
+		const stored = await knex("traffic_visitor")
+			.whereIn("day", days)
+			.where("hash", "<>", "")
+			.select("day", "host", "hash");
+		for (const row of stored) entry(row.day, row.host).hashes.push(row.hash);
+		const markers = await knex("traffic_visitor").whereIn("day", days).where("hash", "").distinct("day", "host");
+		for (const row of markers) entry(row.day, row.host).capped = true;
+		return [...out.values()];
+	};
+
+	// the hour of a minute bucket (integer division; bucket is an integer column in every dialect)
+	const client = knex.client?.config?.client;
+	const hourOfMinute = client === "mysql2" || client === "mysql" ? "bucket DIV 60" : "bucket / 60";
+
+	const toRows = (rows) =>
+		rows.map((r) => ({
+			...r,
+			bucket: num(r.bucket),
+			requests: num(r.requests),
+			bytes: num(r.bytes),
+		}));
+
+	/**
+	 * Requests and bytes per bucket and status class, summed in SQL: minute buckets, or with hourly the minute rows
+	 * summed per hour. Grouped by the expression, not an alias (Postgres would take the column of the same name).
+	 */
+	const seriesRows = async (table, from, host, { hourly = false } = {}) => {
+		const bucket = hourly ? hourOfMinute : "bucket";
+		const query = knex(table)
+			.where("bucket", ">=", from)
+			.select(knex.raw(`${bucket} as bucket`), "status_class")
+			.sum({ requests: "requests", bytes: "bytes" })
+			.groupByRaw(`${bucket}, status_class`);
+		return toRows(await hostFilter(query, host));
+	};
+
+	/** Requests and bytes per host key, summed in SQL; for all hosts every key but the total. */
+	const hostRows = async (table, from, host) => {
+		const query = knex(table)
+			.where("bucket", ">=", from)
+			.select("host")
+			.sum({ requests: "requests", bytes: "bytes" })
+			.groupBy("host");
+		const filtered = host ? hostFilter(query, host) : query.whereNot("host", ALL_HOSTS);
+		return toRows(await filtered).map(({ bucket: _bucket, ...row }) => row);
+	};
+
+	/** Series and per host sums from startHour on: stored hour rows plus the minute rows not rolled up yet. */
+	const hourSeries = async (startHour, host) => [
+		...(await seriesRows("traffic_hour", startHour, host)),
+		...(await seriesRows("traffic_minute", startHour * 60, host, { hourly: true })),
+	];
+
+	const sumBy = (rows, keyOf, make) => {
+		const out = new Map();
+		for (const row of rows) {
+			const key = keyOf(row);
+			const hit = out.get(key) || make(row);
+			hit.requests += num(row.requests);
+			if ("bytes" in hit) {
+				hit.bytes += num(row.bytes);
+			}
+			out.set(key, hit);
+		}
+		return [...out.values()].sort((a, b) => b.requests - a.requests);
+	};
+
+	// Top lists read whole hour rows from the range's first hour on, so for 1h and 24h they can include up to
+	// one extra partial hour compared with the totals, which count exact minutes.
+	const hourTop = async (table, startHour, host, columns) => {
+		const query = knex(table)
+			.where("bucket", ">=", startHour)
+			.groupBy(columns)
+			.select(columns)
+			.sum({ requests: "requests" });
+		return (await hostFilter(query, host)).map((r) => ({ ...r, requests: num(r.requests) }));
+	};
+
+	const queryTraffic = async ({ range, host = "", showIps = false, now = Date.now() }) => {
+		const spec = RANGES[range];
+		if (!spec) {
+			throw new Error(`Unknown range ${range}`);
+		}
+		const size = spec.unit === "minute" ? MINUTE : HOUR;
+		const current = Math.floor(now / size);
+		const start = current - spec.count + 1;
+		const startHour = Math.floor((start * size) / HOUR);
+
+		let rows;
+		let hostSums;
+		if (spec.unit === "minute") {
+			rows = await seriesRows("traffic_minute", start, host);
+			hostSums = await hostRows("traffic_minute", start, host);
+		} else {
+			rows = await hourSeries(start, host);
+			hostSums = [
+				...(await hostRows("traffic_hour", start, host)),
+				...(await hostRows("traffic_minute", start * 60, host)),
+			];
+		}
+		rows = rows.filter((r) => r.bucket >= start);
+
+		const totals = {
+			requests: rows.reduce((n, r) => n + r.requests, 0),
+			bytes: rows.reduce((n, r) => n + r.bytes, 0),
+			error_rate: errorRate(rows),
+		};
+
+		const countryRows = await hourTop("traffic_country_hour", startHour, host, ["country"]);
+		const asnRows = await hourTop("traffic_asn_hour", startHour, host, ["asn"]);
+		// asn_name: an upsert keeps the first name seen for a row; across hours max() picks one name per asn
+		const asnNames = await hostFilter(
+			knex("traffic_asn_hour")
+				.where("bucket", ">=", startHour)
+				.groupBy("asn")
+				.select("asn")
+				.max({ asn_name: "asn_name" }),
+			host,
+		);
+		const names = new Map(asnNames.map((r) => [num(r.asn), r.asn_name]));
+		const byCountry = sumBy(
+			countryRows,
+			(r) => r.country,
+			(r) => ({ country: r.country, requests: 0 }),
+		);
+		const byAsn = sumBy(
+			asnRows,
+			(r) => num(r.asn),
+			(r) => ({ asn: num(r.asn), asn_name: names.get(num(r.asn)) || "", requests: 0 }),
+		);
+		const ipRows = showIps ? await hourTop("traffic_ip_hour", startHour, host, ["ip"]) : [];
+
+		return {
+			totals,
+			series: fillSeries(rows, start, spec.count),
+			// every host key of the range, sorted by requests: the API groups them per NPMpro host before trimming
+			hosts: sumBy(
+				hostSums,
+				(r) => r.host,
+				(r) => ({ host: r.host, requests: 0, bytes: 0 }),
+			),
+			top_countries: top(byCountry, TOP),
+			top_asns: top(byAsn, TOP),
+			top_ips: showIps
+				? top(
+						sumBy(
+							ipRows,
+							(r) => r.ip,
+							(r) => ({ ip: r.ip, requests: 0 }),
+						),
+						TOP_IPS,
+					)
+				: [],
+			countries: Object.fromEntries(byCountry.map((r) => [r.country, r.requests])),
+		};
+	};
+
+	// the requests of one status class ("4xx", "5xx") in hour rows
+	const countClass = (rows, statusClass) =>
+		rows.reduce((n, r) => (r.status_class === statusClass ? n + Number(r.requests) : n), 0);
+
+	/**
+	 * Numbers for the dashboard. "Today" is the UTC day so far (since 00:00 UTC).
+	 *
+	 * @returns {Promise<{requests_today: Number, series_24h: Array, error_rate_today: Number,
+	 *   client_errors_today: Number, server_errors_today: Number, top_country_today: String|null, top_countries_today: Array<{country: String, requests: Number}>}>}
+	 */
+	const summary = async ({ now = Date.now() } = {}) => {
+		const currentHour = Math.floor(now / HOUR);
+		const startHour = currentHour - 23;
+		const todayHour = Math.floor(now / DAY) * 24;
+		const rows = (await hourSeries(startHour, "")).filter((r) => r.bucket >= startHour);
+		const today = rows.filter((r) => r.bucket >= todayHour);
+		const countries = await hourTop("traffic_country_hour", todayHour, "", ["country"]);
+		// most requests first and equal counts by code, so two reads give the same order; unknown (--) and the
+		// local network (~L) left out
+		const known = sumBy(
+			countries,
+			(r) => r.country,
+			(r) => ({ country: r.country, requests: 0 }),
+		)
+			.filter((r) => r.country !== "--" && r.country !== LOCAL_NETWORK)
+			.sort((a, b) => b.requests - a.requests || (a.country < b.country ? -1 : 1));
+		return {
+			requests_today: today.reduce((n, r) => n + r.requests, 0),
+			series_24h: fillSeries(rows, startHour, 24).map((p) => ({
+				bucket: p.bucket,
+				requests: Object.values(p.by_class).reduce((a, b) => a + b, 0),
+			})),
+			error_rate_today: errorRate(today),
+			client_errors_today: countClass(today, "4xx"),
+			server_errors_today: countClass(today, "5xx"),
+			top_country_today: known[0]?.country ?? null,
+			top_countries_today: known.slice(0, TOP_COUNTRIES_TODAY),
+		};
+	};
+
+	return {
+		flush,
+		rollUpAndPrune,
+		deleteIps,
+		deleteVisitors,
+		deleteAll,
+		countVisitors,
+		visitorDayHashes,
+		queryTraffic,
+		summary,
+	};
+};
+
+// Bound to the application database on first use, so importing this file does not open it.
+let instance = null;
+const lazy =
+	(name) =>
+	(...args) => {
+		instance ??= createStore(db());
+		return instance[name](...args);
+	};
+
+const flush = lazy("flush");
+// biome-ignore lint/security/noSecrets: a function name, not a secret
+const rollUpAndPrune = lazy("rollUpAndPrune");
+const deleteIps = lazy("deleteIps");
+const deleteVisitors = lazy("deleteVisitors");
+const deleteAll = lazy("deleteAll");
+const countVisitors = lazy("countVisitors");
+const visitorDayHashes = lazy("visitorDayHashes");
+const queryTraffic = lazy("queryTraffic");
+const summary = lazy("summary");
+
+export {
+	countVisitors,
+	createStore,
+	deleteAll,
+	deleteIps,
+	deleteVisitors,
+	flush,
+	queryTraffic,
+	rollUpAndPrune,
+	summary,
+	visitorDayHashes,
+};

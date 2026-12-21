@@ -1,17 +1,25 @@
+import { dropFromLists, whereReachable } from "../lib/allowed-proxy-hosts.js";
 import errs from "../lib/error.js";
-import { castJsonIfNeed } from "../lib/helpers.js";
+import { missingUpstreams, PROVIDER_NAMES, upstreamConflicts } from "../lib/forward-auth.js";
+import { locationKey } from "../lib/host-config-guard.js";
+import { PROXY_HOST_EXPAND, PROXY_HOST_GRAPH } from "../lib/host-expand.js";
+import { assertPageFields, keepSavedPages } from "../lib/landing-pages/html.js";
+import { cleanRateLimit, LOCATION_RATE_LIMIT_DEFAULTS } from "../lib/rate-limit.js";
+import { RESPONSE_BUFFERING_DEFAULT } from "../lib/response-buffering.js";
+import { effectiveEnv } from "../lib/runtime-config.js";
+import { assertServerRules, cleanLbFields, LB_DEFAULTS } from "../lib/upstream-servers.js";
 import locationModel from "../models/location.js";
 import proxyHostModel from "../models/proxy_host.js";
-import internalAuditLog from "./audit-log.js";
-import internalCertificate from "./certificate.js";
+import { shownHost, withKeptCertificates } from "./allowed-host-view.js";
 import internalHost from "./host.js";
-import internalNginx from "./nginx.js";
+import createHostService from "./host-service.js";
 import internalProxyHostAccessList from "./proxy-host-access-list.js";
+import { deleteLocationServers, deleteServers, replaceServers } from "./upstream-server-rows.js";
 
 const replaceLocationsAndAccessLists = async (trx, proxyHostId, data) => {
 	const insertAccessLists = async (locationId, accessListIds) => {
 		if (accessListIds.length > 0) {
-			await trx("npmplus_proxy_host_access_list").insert(
+			await trx("npmpro_proxy_host_access_list").insert(
 				accessListIds.map((access_list_id, position) => ({
 					proxy_host_id: proxyHostId,
 					location_id: locationId,
@@ -22,14 +30,15 @@ const replaceLocationsAndAccessLists = async (trx, proxyHostId, data) => {
 		}
 	};
 
-	await trx("npmplus_proxy_host_access_list").where("proxy_host_id", proxyHostId).delete();
+	await trx("npmpro_proxy_host_access_list").where("proxy_host_id", proxyHostId).delete();
+	await deleteLocationServers(trx, proxyHostId);
 	await locationModel.query(trx).where("proxy_host_id", proxyHostId).delete();
-	await insertAccessLists(0, data.npmplus_access_list_ids);
-	for (const { id, npmplus_access_list_ids: accessListIds, ...location } of data.locations ?? []) {
-		await insertAccessLists(
-			(await locationModel.query(trx).insert({ ...location, proxy_host_id: proxyHostId })).id,
-			accessListIds,
-		);
+	await insertAccessLists(0, data.npmpro_access_list_ids);
+	for (const { id, npmpro_access_list_ids: accessListIds, npmpro_servers: servers, ...location } of data.locations ??
+		[]) {
+		const newId = (await locationModel.query(trx).insert({ ...location, proxy_host_id: proxyHostId })).id;
+		await insertAccessLists(newId, accessListIds);
+		await replaceServers(trx, "location", newId, servers);
 	}
 };
 
@@ -37,378 +46,159 @@ const cleanForwardOptions = (item) => {
 	const scheme = item.forward_scheme ?? "http";
 	if (scheme !== "empty") {
 		if (!["http", "https"].includes(scheme)) {
-			item.npmplus_proxy_request_buffering = false;
-			item.npmplus_proxy_response_buffering = false;
+			item.npmpro_proxy_request_buffering = false;
+			item.npmpro_proxy_response_buffering = RESPONSE_BUFFERING_DEFAULT;
 		}
 		if (scheme === "path") {
-			item.npmplus_upstream_compression = false;
+			item.npmpro_upstream_compression = false;
 		} else {
-			item.npmplus_fancyindex = false;
+			item.npmpro_fancyindex = false;
 		}
 	}
-	if (!item.npmplus_crowdsec_appsec) item.npmplus_proxy_request_buffering = false;
-	if ((item.npmplus_auth_request ?? "none") === "none") item.npmplus_auth_request_upstream = "";
+	if (!item.npmpro_crowdsec_appsec) item.npmpro_proxy_request_buffering = false;
+	// none has no upstream, global uses the host's
+	if (["none", "global"].includes(item.npmpro_auth_request ?? "none")) item.npmpro_auth_request_upstream = "";
 };
 
-const internalProxyHost = {
-	/**
-	 * @param   {Access}  access
-	 * @param   {Object}  data
-	 * @returns {Promise}
-	 */
-	create: async (access, data) => {
-		let thisData = data;
-		const createCertificate = thisData.certificate_id === "new";
-
-		if (createCertificate) {
-			delete thisData.certificate_id;
-		} else if (thisData.certificate_id > 0) {
-			await internalCertificate.get(access, { id: thisData.certificate_id });
+/**
+ * A location that leaves out its servers, any balancing option or any rate limit field keeps each left-out one from
+ * the stored location with the same type and path; a location without a match gets the defaults.
+ *
+ * @param {Object[]} [locations]        payload locations (changed in place)
+ * @param {Object[]} [storedLocations]
+ */
+const keepLocationFields = (locations, storedLocations) => {
+	const stored = new Map((storedLocations ?? []).map((location) => [locationKey(location), location]));
+	for (const location of locations ?? []) {
+		const match = stored.get(locationKey(location));
+		if (!match) continue;
+		if (location.npmpro_servers === undefined) location.npmpro_servers = match.npmpro_servers;
+		for (const key of Object.keys(LB_DEFAULTS)) {
+			if (location[key] === undefined && match[key] !== undefined) location[key] = match[key];
 		}
-		if (thisData.npmplus_mtls_certificate_id > 0) {
-			await internalCertificate.get(access, { id: thisData.npmplus_mtls_certificate_id });
+		for (const key of Object.keys(LOCATION_RATE_LIMIT_DEFAULTS)) {
+			if (location[key] === undefined && match[key] !== undefined) location[key] = match[key];
 		}
+	}
+};
 
-		access.can("proxy_hosts:manage");
-
-		// Get a list of the domain names and check each of them against existing records
-		const checkResults = await Promise.all(
-			thisData.domain_names.map((domainName) => internalHost.isHostnameTaken(domainName)),
+/**
+ * Refuses a host that uses a forward authentication provider with no upstream. A stored host keeps saving while its
+ * stored row misses the same provider.
+ *
+ * @param {Object}  host         the payload or row with its locations
+ * @param {Object}  [existingRow]
+ */
+const assertUpstreams = (host, existingRow) => {
+	const env = effectiveEnv();
+	const stored = existingRow ? missingUpstreams(existingRow, env) : [];
+	const provider = missingUpstreams(host, env).find((name) => !stored.includes(name));
+	if (provider) {
+		throw new errs.ValidationError(
+			`Forward authentication with ${PROVIDER_NAMES[provider]} has no upstream. Set one on this host or as the default in Settings, Forward authentication.`,
+			"error.auth-request-no-upstream",
+			{ values: { provider: PROVIDER_NAMES[provider] } },
 		);
-		const taken = checkResults.find((result) => result.is_taken);
-		if (taken) {
-			throw new errs.ValidationError(`${taken.hostname} is already in use`);
-		}
+	}
+};
 
-		// At this point the domains should have been checked
-		thisData.owner_user_id = access.token.getUserId(1);
-		thisData = internalHost.cleanSslHstsData(createCertificate, thisData);
-		thisData = internalProxyHostAccessList.cleanAccessListTypes(thisData);
-		for (const item of [thisData, ...(thisData.locations ?? [])]) cleanForwardOptions(item);
-		await internalProxyHostAccessList.validateAccessLists(access, thisData);
+/**
+ * The certificate and the mTLS CA the saved host has: a save may keep them, also when they belong to another user (an
+ * allowed user put them there, or the host is the allowed one). Nothing for All Items, which needs no exception, and for
+ * a host the request does not reach.
+ */
+const keptCertificates = (access, id) => {
+	if (access.visibility === "all") return;
+	return whereReachable(proxyHostModel.query(), access, "proxy_host")
+		.where({ id })
+		.select("id", "certificate_id", "npmpro_mtls_certificate_id")
+		.first();
+};
 
-		if (createCertificate) {
-			thisData.certificate_id = (await internalCertificate.createQuickCertificate(access, thisData)).id;
-		}
+/** The access lists the saved host and its locations have: they may stay, also another user's */
+const keptAccessLists = (existingRow) =>
+	[existingRow, ...(existingRow?.locations ?? [])].flatMap((item) =>
+		(item?.access_lists ?? []).map((list) => list.id),
+	);
 
-		const createdRow = await proxyHostModel.transaction(async (trx) => {
-			const insertedRow = await proxyHostModel.query(trx).insertAndFetch(thisData);
-			await replaceLocationsAndAccessLists(trx, insertedRow.id, thisData);
-			return insertedRow;
-		});
-
-		let savedRow;
-		try {
-			const row = await internalProxyHost.get(access, {
-				id: createdRow.id,
-				expand: ["certificate", "access_lists.[clients,items]", "locations.access_lists.[clients,items]"],
-			});
-
-			// Configure nginx
-			await internalNginx.configure(proxyHostModel, "proxy_host", row);
-		} finally {
-			savedRow = await internalProxyHost.get(access, { id: createdRow.id });
-
-			// Add to audit log
-			await internalAuditLog.add(access, {
-				action: "created",
-				object_type: "proxy-host",
-				object_id: savedRow.id,
-				meta: savedRow,
-			});
-		}
-
-		return savedRow;
+const internalProxyHost = createHostService({
+	type: {
+		hostType: "proxy_host",
+		auditType: "proxy-host",
+		permission: "proxy_hosts",
+		takenType: "proxy",
+		label: "Host",
 	},
-
-	/**
-	 * @param  {Access}  access
-	 * @param  {Object}  data
-	 * @param  {Number}  data.id
-	 * @return {Promise}
-	 */
-	update: async (access, data) => {
-		let thisData = data;
-		const createCertificate = thisData.certificate_id === "new";
-
-		if (createCertificate) {
-			delete thisData.certificate_id;
-		} else if (thisData.certificate_id > 0) {
-			await internalCertificate.get(access, { id: thisData.certificate_id });
-		}
-		if (thisData.npmplus_mtls_certificate_id > 0) {
-			await internalCertificate.get(access, { id: thisData.npmplus_mtls_certificate_id });
-		}
-
-		access.can("proxy_hosts:manage");
-
-		const existingRow = await internalProxyHost.get(access, { id: thisData.id });
-
-		// Get a list of the domain names and check each of them against existing records
-		if (thisData.domain_names !== undefined) {
-			const checkResults = await Promise.all(
-				thisData.domain_names.map((domainName) =>
-					internalHost.isHostnameTaken(domainName, "proxy", thisData.id),
-				),
+	model: proxyHostModel,
+	expand: PROXY_HOST_EXPAND,
+	hooks: {
+		keptCertificates,
+		shownRow: shownHost,
+		withKeptCertificates,
+		// the access list check runs here, so it stays before the new certificate is requested
+		cleanData: async (access, createCertificate, data, existingRow) => {
+			assertPageFields("proxy_host", data, existingRow ?? {});
+			keepSavedPages("proxy_host", data, existingRow);
+			const cleaned = internalProxyHostAccessList.cleanAccessListTypes(
+				internalHost.cleanSslHstsData(createCertificate, data, existingRow),
 			);
-			const taken = checkResults.find((result) => result.is_taken);
-			if (taken) {
-				throw new errs.ValidationError(`${taken.hostname} is already in use`);
+			// an API request that leaves out a location's Auth Request means Same as host
+			for (const location of cleaned.locations ?? []) location.npmpro_auth_request ??= "global";
+			for (const item of [cleaned, ...(cleaned.locations ?? [])]) cleanForwardOptions(item);
+			keepLocationFields(cleaned.locations, existingRow?.locations);
+			for (const item of [cleaned, ...(cleaned.locations ?? [])]) {
+				cleanLbFields(item, "http");
+				assertServerRules(item, "http");
 			}
-		}
-
-		if (createCertificate) {
-			const cert = await internalCertificate.createQuickCertificate(access, {
-				...thisData,
-				domain_names: thisData.domain_names || existingRow.domain_names,
-			});
-
-			// update host with cert id
-			thisData.certificate_id = cert.id;
-		}
-
-		thisData = internalHost.cleanSslHstsData(createCertificate, thisData, existingRow);
-		thisData = internalProxyHostAccessList.cleanAccessListTypes(thisData);
-		for (const item of [thisData, ...(thisData.locations ?? [])]) cleanForwardOptions(item);
-		await internalProxyHostAccessList.validateAccessLists(access, thisData);
-
-		await proxyHostModel.transaction(async (trx) => {
-			await proxyHostModel.query(trx).where({ id: thisData.id }).patch(thisData);
-			await replaceLocationsAndAccessLists(trx, thisData.id, thisData);
-		});
-
-		let savedRow;
-		try {
-			const row = await internalProxyHost.get(access, {
-				id: thisData.id,
-				expand: ["certificate", "access_lists.[clients,items]", "locations.access_lists.[clients,items]"],
-			});
-
-			// Configure nginx
-			await internalNginx.configure(proxyHostModel, "proxy_host", row);
-		} finally {
-			savedRow = await internalProxyHost.get(access, { id: thisData.id });
-
-			// Add to audit log
-			await internalAuditLog.add(access, {
-				action: "updated",
-				object_type: "proxy-host",
-				object_id: savedRow.id,
-				meta: savedRow,
-			});
-		}
-
-		return savedRow;
+			cleanRateLimit(cleaned);
+			// a host stored with such a pair keeps saving while that pair stays (in any location order); any other
+			// conflict is refused
+			const sameSet = (left, right) => left.toSorted().join("\n") === right.toSorted().join("\n");
+			const stored = existingRow ? upstreamConflicts(existingRow) : [];
+			const conflict = upstreamConflicts(cleaned).find(
+				(entry) =>
+					!stored.some((old) => old.provider === entry.provider && sameSet(old.upstreams, entry.upstreams)),
+			);
+			if (conflict) {
+				throw new errs.ValidationError(
+					`The host and its custom locations set different Auth Request upstreams for ${conflict.provider} (${conflict.upstreams.join(", ")}). Use one upstream per provider, or leave the location's upstream empty.`,
+					"error.auth-request-upstream-conflict",
+					{ values: { provider: conflict.provider } },
+				);
+			}
+			assertUpstreams(cleaned, existingRow);
+			await internalProxyHostAccessList.validateAccessLists(access, cleaned, keptAccessLists(existingRow));
+			return cleaned;
+		},
+		assertOnEnable: (row) => assertUpstreams(row),
+		insertRow: (data) =>
+			proxyHostModel.transaction(async (trx) => {
+				const insertedRow = await proxyHostModel.query(trx).insertAndFetch(data);
+				await replaceServers(trx, "proxy_host", insertedRow.id, data.npmpro_servers);
+				await replaceLocationsAndAccessLists(trx, insertedRow.id, data);
+				return insertedRow;
+			}),
+		patchRow: (data) =>
+			proxyHostModel.transaction(async (trx) => {
+				await proxyHostModel.query(trx).where({ id: data.id }).patch(data);
+				await replaceServers(trx, "proxy_host", data.id, data.npmpro_servers);
+				await replaceLocationsAndAccessLists(trx, data.id, data);
+			}),
+		deleteRow: (row) =>
+			proxyHostModel.transaction(async (trx) => {
+				await trx("npmpro_proxy_host_access_list").where("proxy_host_id", row.id).delete();
+				await deleteLocationServers(trx, row.id);
+				await locationModel.query(trx).where("proxy_host_id", row.id).delete();
+				await deleteServers(trx, "proxy_host", row.id);
+				await proxyHostModel.query(trx).deleteById(row.id);
+				await dropFromLists(trx, row.id);
+			}),
+		removeOptions: (row) => ({ also: () => internalProxyHostAccessList.delete(row) }),
+		allowGraph: PROXY_HOST_GRAPH,
+		baseGraph: "[access_lists, locations.[access_lists, npmpro_servers], npmpro_servers]",
+		listGraph: "[owner,access_lists,certificate,locations.[access_lists,npmpro_servers],npmpro_servers]",
 	},
+});
 
-	/**
-	 * @param  {Access}   access
-	 * @param  {Object}   data
-	 * @param  {Number}   data.id
-	 * @param  {Array}    [data.expand]
-	 * @return {Promise}
-	 */
-	get: async (access, data) => {
-		access.can("proxy_hosts:view");
-
-		const query = proxyHostModel
-			.query()
-			.where("id", data.id)
-			.allowGraph("[access_lists.[clients,items],certificate,locations.access_lists.[clients,items]]")
-			.withGraphFetched("[access_lists, locations.access_lists]")
-			.first();
-
-		if (access.visibility !== "all") {
-			query.andWhere("owner_user_id", access.token.getUserId(1));
-		}
-
-		if (data.expand) query.withGraphFetched(`[${data.expand.join(", ")}]`);
-
-		const row = await query;
-		if (!row?.id) {
-			throw new errs.ItemNotFoundError(data.id);
-		}
-
-		return row;
-	},
-
-	/**
-	 * @param {Access}  access
-	 * @param {Object}  data
-	 * @param {Number}  data.id
-	 * @param {String}  [data.reason]
-	 * @returns {Promise}
-	 */
-	delete: async (access, data) => {
-		access.can("proxy_hosts:manage");
-
-		const row = await internalProxyHost.get(access, { id: data.id });
-
-		await proxyHostModel.transaction(async (trx) => {
-			await trx("npmplus_proxy_host_access_list").where("proxy_host_id", row.id).delete();
-			await locationModel.query(trx).where("proxy_host_id", row.id).delete();
-			await proxyHostModel.query(trx).deleteById(row.id);
-		});
-
-		try {
-			// Delete Nginx Config
-			await internalNginx.deleteConfig("proxy_host", row);
-
-			await internalProxyHostAccessList.delete(row);
-			await internalNginx.reload();
-		} finally {
-			// Add to audit log
-			await internalAuditLog.add(access, {
-				action: "deleted",
-				object_type: "proxy-host",
-				object_id: row.id,
-				meta: row,
-			});
-		}
-
-		return row;
-	},
-
-	/**
-	 * @param {Access}  access
-	 * @param {Object}  data
-	 * @param {Number}  data.id
-	 * @param {String}  [data.reason]
-	 * @returns {Promise}
-	 */
-	enable: async (access, data) => {
-		access.can("proxy_hosts:manage");
-
-		const row = await internalProxyHost.get(access, {
-			id: data.id,
-			expand: ["certificate", "access_lists.[clients,items]", "locations.access_lists.[clients,items]"],
-		});
-		if (row.enabled) {
-			throw new errs.ValidationError("Host is already enabled");
-		}
-
-		const checkResults = await Promise.all(
-			row.domain_names.map((domainName) => internalHost.isHostnameTaken(domainName)),
-		);
-		const taken = checkResults.find((result) => result.is_taken);
-		if (taken) {
-			throw new errs.ValidationError(`${taken.hostname} is already in use by an active host`);
-		}
-
-		row.enabled = 1;
-
-		await proxyHostModel.query().where("id", row.id).patch({
-			enabled: 1,
-		});
-
-		let savedRow;
-		try {
-			// Configure nginx
-			await internalNginx.configure(proxyHostModel, "proxy_host", row);
-		} finally {
-			savedRow = await internalProxyHost.get(access, { id: row.id });
-
-			// Add to audit log
-			await internalAuditLog.add(access, {
-				action: "enabled",
-				object_type: "proxy-host",
-				object_id: row.id,
-				meta: savedRow,
-			});
-		}
-
-		return savedRow;
-	},
-
-	/**
-	 * @param {Access}  access
-	 * @param {Object}  data
-	 * @param {Number}  data.id
-	 * @param {String}  [data.reason]
-	 * @returns {Promise}
-	 */
-	disable: async (access, data) => {
-		access.can("proxy_hosts:manage");
-
-		const row = await internalProxyHost.get(access, { id: data.id });
-		if (!row.enabled) {
-			throw new errs.ValidationError("Host is already disabled");
-		}
-
-		await proxyHostModel.query().where("id", row.id).patch({
-			enabled: 0,
-		});
-
-		let savedRow;
-		try {
-			// Delete Nginx Config
-			await internalNginx.deleteConfig("proxy_host", row);
-			await internalNginx.reload();
-		} finally {
-			savedRow = await internalProxyHost.get(access, { id: row.id });
-
-			// Add to audit log
-			await internalAuditLog.add(access, {
-				action: "disabled",
-				object_type: "proxy-host",
-				object_id: row.id,
-				meta: savedRow,
-			});
-		}
-
-		return savedRow;
-	},
-
-	/**
-	 * All Hosts
-	 *
-	 * @param   {Access}  access
-	 * @param   {Array}   [expand]
-	 * @param   {String}  [searchQuery]
-	 * @returns {Promise}
-	 */
-	getAll: (access, expand, searchQuery) => {
-		access.can("proxy_hosts:view");
-
-		const query = proxyHostModel
-			.query()
-			.groupBy("id")
-			.allowGraph("[owner,access_lists,certificate,locations.access_lists]")
-			.withGraphFetched("[access_lists, locations.access_lists]")
-			.orderBy(castJsonIfNeed("domain_names"), "ASC");
-
-		if (access.visibility !== "all") {
-			query.andWhere("owner_user_id", access.token.getUserId(1));
-		}
-
-		// Query is used for searching
-		if (typeof searchQuery === "string" && searchQuery.length > 0) {
-			query.where(function () {
-				this.where(castJsonIfNeed("domain_names"), "like", `%${searchQuery}%`);
-			});
-		}
-
-		if (expand) query.withGraphFetched(`[${expand.join(", ")}]`);
-
-		return query;
-	},
-
-	/**
-	 * Report use
-	 *
-	 * @param   {Number}  user_id
-	 * @param   {String}  visibility
-	 * @returns {Promise}
-	 */
-	getCount: (user_id, visibility) => {
-		const query = proxyHostModel.query();
-
-		if (visibility !== "all") {
-			query.andWhere("owner_user_id", user_id);
-		}
-
-		return query.resultSize();
-	},
-};
-
+export { keepLocationFields };
 export default internalProxyHost;

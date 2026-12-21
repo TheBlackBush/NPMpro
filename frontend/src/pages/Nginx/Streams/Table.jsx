@@ -1,271 +1,156 @@
-import { IconDotsVertical, IconEdit, IconPower, IconTrash } from "@tabler/icons-react";
-import {
-	createColumnHelper,
-	createSortedRowModel,
-	rowSortingFeature,
-	sortFn_alphanumeric,
-	sortFn_datetime,
-	sortFn_text,
-	tableFeatures,
-	useTable,
-} from "@tanstack/react-table";
+import { Disc3 } from "lucide-react";
 import { useMemo } from "react";
+import { RateLimitBadge } from "src/components/RateLimitBadge";
+import { BreakableHost } from "src/components/Table/Formatter/BreakableHost";
+import { HostLabels } from "src/components/Table/Formatter/HostLabels";
+import { ValueWithDateFormatter } from "src/components/Table/Formatter/ValueWithDateFormatter";
+import { HostTable } from "src/components/Table/HostTable";
 import {
-	CertificateFormatter,
-	EmptyData,
-	GravatarFormatter,
-	HasPermission,
-	StatusFormatter,
-	ValueWithDateFormatter,
-} from "src/components";
-import { TableLayout } from "src/components/Table/TableLayout";
+	actionsColumn,
+	certificateColumn,
+	idColumn,
+	ownerColumn,
+	statusColumn,
+} from "src/components/Table/hostColumns";
+import { appColumnHelper as columnHelper } from "src/components/Table/useAppTable";
+import { Badge } from "src/components/ui/badge";
 import { intl, T } from "src/locale";
-import { MANAGE, STREAMS } from "src/modules/Permissions";
+import { moreServersLabel } from "src/modules/Forward";
+import { STREAMS } from "src/modules/Permissions";
 
-const features = tableFeatures({
-	rowSortingFeature,
-	sortedRowModel: createSortedRowModel(),
-	sortFns: {
-		alphanumeric: sortFn_alphanumeric,
-		datetime: sortFn_datetime,
-		text: sortFn_text,
-	},
-});
+const ROW = {
+	permission: STREAMS,
+	object: "stream",
+	rowName: (stream) => String(stream.incomingPort ?? `#${stream.id}`),
+};
+const EMPTY = { icon: Disc3, section: STREAMS, object: "stream", objects: "streams" };
 
-export default function Table({
-	data,
-	isFetching,
-	isFiltered,
-	onEdit,
-	onDelete,
-	onDisableToggle,
-	onNew,
-	sorting,
-	onSortingChange,
-	showHeader,
-	groupBy,
-	renderGroupLabel,
-}) {
-	const columnHelper = createColumnHelper();
-	const columns = useMemo(
+const streamDestination = (row) => `${row.forwardingHost}${row.forwardingPort ? `:${row.forwardingPort}` : ""}`;
+const streamProtocols = (row) => {
+	const protocols = [];
+	if (row.tcpForwarding) protocols.push("TCP");
+	if (row.npmproProxyProtocolForwarding) {
+		protocols.push(row.npmproProxyProtocolForwarding === 1 ? "PPv1" : "PPv2");
+	}
+	if (row.npmproProxyTls) protocols.push("TLS");
+	if (row.udpForwarding) protocols.push("UDP");
+	return protocols;
+};
+// upstream TLS gets its own words, so it does not read like the certificate's "TLS" / "No TLS" next to it
+const protocolSummary = (row) => {
+	const transport = streamProtocols(row).filter((protocol) => protocol !== "TLS");
+	const parts = [transport.join("/"), row.npmproProxyTls ? intl.formatMessage({ id: "streams.tls" }) : ""];
+	return parts.filter(Boolean).join(" · ") || null;
+};
+
+// shared with the list page, which hands the sortable columns to the phone "Sort by" in ListToolbar
+export function useColumns() {
+	return useMemo(
 		() => [
-			columnHelper.accessor((row) => row.owner?.name, {
-				id: "owner",
-				cell: (info) => {
-					const value = info.row.original.owner;
-					return (
-						<GravatarFormatter
-							url={value ? value.avatar : ""}
-							name={value ? value.name : intl.formatMessage({ id: "user.deleted" })}
-						/>
-					);
-				},
-				meta: {
-					className: "w-1",
-				},
-			}),
+			ownerColumn(),
 			columnHelper.accessor((row) => row.incomingPort, {
 				id: "incomingPort",
+				meta: { mobile: "title" },
 				header: intl.formatMessage({ id: "column.incoming-port" }),
 				cell: (info) => {
 					const value = info.row.original;
-					return <ValueWithDateFormatter value={value.incomingPort} createdOn={value.createdOn} />;
+					return (
+						<ValueWithDateFormatter
+							value={value.incomingPort}
+							createdOn={value.createdOn}
+							after={<RateLimitBadge host={value} />}
+							below={
+								<HostLabels
+									tags={value.npmproTags}
+									onTagClick={info.table.options.meta?.actions?.onTagClick}
+								/>
+							}
+						/>
+					);
 				},
 			}),
-			columnHelper.accessor((row) => row.npmplusDescription, {
-				id: "npmplusDescription",
+			columnHelper.accessor((row) => row.npmproDescription, {
+				id: "npmproDescription",
+				meta: { mobile: "summary", summaryText: (row) => row.npmproDescription || null },
 				header: intl.formatMessage({ id: "column.description" }),
 				cell: (info) => {
-					const value = info.row.original.npmplusDescription;
-					return value || <span className="text-secondary">—</span>;
+					const value = info.row.original.npmproDescription;
+					return value || null;
 				},
 			}),
-			columnHelper.accessor(
-				(row) => `${row.forwardingHost}${row.forwardingPort ? `:${row.forwardingPort}` : ""}`,
-				{
-					id: "destination",
-					header: intl.formatMessage({ id: "column.destination" }),
-					cell: (info) => info.getValue(),
-				},
-			),
-			columnHelper.accessor(
-				(row) => {
-					const protocols = [];
-					if (row.tcpForwarding) protocols.push("TCP");
-					if (row.npmplusProxyProtocolForwarding) {
-						protocols.push(row.npmplusProxyProtocolForwarding === 1 ? "PPv1" : "PPv2");
-					}
-					if (row.npmplusProxyTls) protocols.push("TLS");
-					if (row.udpForwarding) protocols.push("UDP");
-					return protocols.join(" ");
-				},
-				{
-					id: "protocol",
-					header: intl.formatMessage({ id: "column.protocol" }),
-					cell: (info) => {
-						const value = info.row.original;
-						return (
-							<>
-								{value.tcpForwarding ? (
-									<span className="badge badge-lg font-monospace">
-										<T id="streams.tcp" />
-									</span>
-								) : null}
-								{value.npmplusProxyProtocolForwarding ? (
-									<span className="badge badge-lg font-monospace">
-										<T
-											id={
-												value.npmplusProxyProtocolForwarding === 1
-													? "streams.pp.v1"
-													: "streams.pp.v2"
-											}
-										/>
-									</span>
-								) : null}
-								{value.npmplusProxyTls ? (
-									<span className="badge badge-lg font-monospace">
-										<T id="streams.tls" />
-									</span>
-								) : null}
-								{value.udpForwarding ? (
-									<span className="badge badge-lg font-monospace">
-										<T id="streams.udp" />
-									</span>
-								) : null}
-							</>
-						);
-					},
-				},
-			),
-			columnHelper.accessor((row) => (row.certificate ? row.certificate.provider : "http-only"), {
-				id: "certificate",
-				header: intl.formatMessage({ id: "column.ssl" }),
-				cell: (info) => <CertificateFormatter certificate={info.row.original.certificate} />,
-			}),
-			columnHelper.accessor(
-				(row) => {
-					if (!row.enabled) return "3disabled";
-					if (row.npmplusNginxOnline) return "2online";
-					return "1offline";
-				},
-				{
-					id: "enabled",
-					header: intl.formatMessage({ id: "column.status" }),
-					cell: (info) => {
-						const value = info.row.original;
-						return (
-							<StatusFormatter
-								enabled={value.enabled}
-								nginxOnline={value.npmplusNginxOnline}
-								nginxErr={value.npmplusNginxErr}
-							/>
-						);
-					},
-				},
-			),
-			columnHelper.accessor((row) => row.id, {
-				id: "id",
-				header: "ID",
-				cell: (info) => info.getValue(),
+			columnHelper.accessor(streamDestination, {
+				id: "destination",
 				meta: {
-					className: "text-end w-1",
+					mobile: "summary",
+					summaryText: (row) => {
+						const more = moreServersLabel(row);
+						return more ? `${streamDestination(row)} ${more.text}` : streamDestination(row);
+					},
+				},
+				header: intl.formatMessage({ id: "column.destination" }),
+				cell: (info) => {
+					const more = moreServersLabel(info.row.original);
+					if (!more) return <BreakableHost value={info.getValue()} />;
+					const moreText = intl.formatMessage({ id: "upstream.more-servers" }, { count: more.count });
+					// "+2" is read as its words ("2 more servers")
+					return (
+						<>
+							<BreakableHost value={info.getValue()} />
+							<Badge variant="secondary" className="ms-2" title={moreText}>
+								<span aria-hidden="true">{more.text}</span>
+								<span className="sr-only">{moreText}</span>
+							</Badge>
+						</>
+					);
 				},
 			}),
-			columnHelper.display({
-				id: "actions",
-				cell: (info) => (
-					<span className="dropdown">
-						<button
-							type="button"
-							className="btn dropdown-toggle btn-action btn-sm px-1"
-							data-bs-boundary="viewport"
-							data-bs-toggle="dropdown"
-							data-bs-popper-config='{"strategy":"fixed"}'
-						>
-							<IconDotsVertical />
-						</button>
-						<div className="dropdown-menu dropdown-menu-end">
-							<span className="dropdown-header">
-								<T
-									id="object.actions-title"
-									tData={{ object: "stream" }}
-									data={{ id: info.row.original.id }}
-								/>
-							</span>
-							<button
-								type="button"
-								className="dropdown-item"
-								onClick={() => {
-									onEdit?.(info.row.original.id);
-								}}
-							>
-								<IconEdit size={16} />
-								<T id="action.edit" />
-							</button>
-							<HasPermission section={STREAMS} permission={MANAGE} hideError>
-								<button
-									type="button"
-									className="dropdown-item"
-									onClick={() => {
-										onDisableToggle?.(info.row.original.id, !info.row.original.enabled);
-									}}
-								>
-									<IconPower size={16} />
-									<T id={info.row.original.enabled ? "action.disable" : "action.enable"} />
-								</button>
-								<div className="dropdown-divider" />
-								<button
-									type="button"
-									className="dropdown-item"
-									onClick={() => {
-										onDelete?.(info.row.original.id);
-									}}
-								>
-									<IconTrash size={16} />
-									<T id="action.delete" />
-								</button>
-							</HasPermission>
+			columnHelper.accessor((row) => streamProtocols(row).join(" "), {
+				id: "protocol",
+				meta: { mobile: "summary", summaryText: protocolSummary },
+				header: intl.formatMessage({ id: "column.protocol" }),
+				cell: (info) => {
+					const value = info.row.original;
+					return (
+						<div className="flex flex-wrap gap-1">
+							{value.tcpForwarding ? (
+								<Badge variant="outline" className="font-mono">
+									<T id="streams.tcp" />
+								</Badge>
+							) : null}
+							{value.npmproProxyProtocolForwarding ? (
+								<Badge variant="outline" className="font-mono">
+									<T
+										id={
+											value.npmproProxyProtocolForwarding === 1
+												? "streams.pp.v1"
+												: "streams.pp.v2"
+										}
+									/>
+								</Badge>
+							) : null}
+							{value.npmproProxyTls ? (
+								<Badge variant="outline" className="font-mono">
+									<T id="streams.tls" />
+								</Badge>
+							) : null}
+							{value.udpForwarding ? (
+								<Badge variant="outline" className="font-mono">
+									<T id="streams.udp" />
+								</Badge>
+							) : null}
 						</div>
-					</span>
-				),
-				meta: {
-					className: "text-end w-1",
+					);
 				},
 			}),
+			certificateColumn(),
+			statusColumn(),
+			idColumn(),
+			actionsColumn(ROW),
 		],
-		[columnHelper, onEdit, onDisableToggle, onDelete],
+		[],
 	);
+}
 
-	const tableInstance = useTable({
-		features,
-		columns: columnHelper.columns(columns),
-		data,
-		getRowId: (row) => `${row.id}`,
-		meta: {
-			isFetching,
-		},
-		enableSortingRemoval: false,
-		state: { sorting },
-		onSortingChange,
-	});
-
-	return (
-		<TableLayout
-			tableInstance={tableInstance}
-			showHeader={showHeader}
-			groupBy={groupBy}
-			renderGroupLabel={renderGroupLabel}
-			emptyState={
-				<EmptyData
-					object="stream"
-					objects="streams"
-					tableInstance={tableInstance}
-					onNew={onNew}
-					isFiltered={isFiltered}
-					color="blue"
-					permissionSection={STREAMS}
-				/>
-			}
-		/>
-	);
+export default function Table(props) {
+	return <HostTable {...props} columns={useColumns()} empty={EMPTY} />;
 }

@@ -1,16 +1,19 @@
 {
 	"operationId": "createProxyHost",
-	"summary": "Create a Proxy Host",
+	"summary": "Create a proxy host",
 	"tags": [
 		"proxy-hosts"
 	],
 	"security": [
 		{
 			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
 		}
 	],
 	"requestBody": {
-		"description": "Proxy Host Payload",
+		"description": "Proxy Host fields",
 		"required": true,
 		"content": {
 			"application/json": {
@@ -21,18 +24,19 @@
 						{
 							"if": {
 								"properties": {
-									"npmplus_dns_challenge": {
+									"npmpro_dns_challenge": {
 										"type": "boolean",
 										"const": true
 									}
 								},
 								"required": [
-									"npmplus_dns_challenge"
+									"npmpro_dns_challenge"
 								]
 							},
 							"then": {
 								"required": [
-									"npmplus_dns_provider"
+									"npmpro_dns_provider",
+									"npmpro_dns_credential_id"
 								]
 							}
 						},
@@ -50,13 +54,13 @@
 							"then": {
 								"if": {
 									"properties": {
-										"npmplus_dns_challenge": {
+										"npmpro_dns_challenge": {
 											"type": "boolean",
 											"const": true
 										}
 									},
 									"required": [
-										"npmplus_dns_challenge"
+										"npmpro_dns_challenge"
 									]
 								},
 								"then": {
@@ -97,20 +101,20 @@
 						{
 							"if": {
 								"properties": {
-									"npmplus_access_list_type": {
+									"npmpro_access_list_type": {
 										"const": "custom"
 									}
 								},
 								"required": [
-									"npmplus_access_list_type"
+									"npmpro_access_list_type"
 								]
 							},
 							"then": {
 								"required": [
-									"npmplus_access_list_ids"
+									"npmpro_access_list_ids"
 								],
 								"properties": {
-									"npmplus_access_list_ids": {
+									"npmpro_access_list_ids": {
 										"minItems": 1
 									}
 								}
@@ -119,17 +123,17 @@
 						{
 							"if": {
 								"properties": {
-									"npmplus_mtls_certificate_id": {
+									"npmpro_mtls_certificate_id": {
 										"type": "integer",
 										"minimum": 1
 									},
-									"npmplus_mtls_verify_client_optional": {
+									"npmpro_mtls_verify_client_optional": {
 										"type": "boolean",
 										"const": false
 									}
 								},
 								"required": [
-									"npmplus_mtls_certificate_id"
+									"npmpro_mtls_certificate_id"
 								]
 							},
 							"then": {
@@ -159,6 +163,30 @@
 						"forward_port": {
 							"$ref": "../../../components/proxy-host-object.json#/properties/forward_port"
 						},
+						"npmpro_servers": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_servers"
+						},
+						"npmpro_lb_method": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_lb_method"
+						},
+						"npmpro_lb_hash_key": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_lb_hash_key"
+						},
+						"npmpro_lb_weight": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_lb_weight"
+						},
+						"npmpro_lb_max_fails": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_lb_max_fails"
+						},
+						"npmpro_lb_fail_timeout": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_lb_fail_timeout"
+						},
+						"npmpro_lb_backup": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_lb_backup"
+						},
+						"npmpro_lb_down": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_lb_down"
+						},
 						"certificate_id": {
 							"$ref": "../../../components/proxy-host-object.json#/properties/certificate_id"
 						},
@@ -171,134 +199,327 @@
 						"hsts_subdomains": {
 							"$ref": "../../../components/proxy-host-object.json#/properties/hsts_subdomains"
 						},
-						"npmplus_http3_support": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_http3_support"
+						"npmpro_http3_support": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_http3_support"
 						},
-						"npmplus_access_list_ids": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_access_list_ids"
+						"npmpro_access_list_ids": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_access_list_ids"
 						},
-						"npmplus_access_list_type": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_access_list_type"
+						"npmpro_access_list_type": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_access_list_type"
 						},
-						"npmplus_noindex": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_noindex"
+						"npmpro_noindex": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_noindex"
 						},
-						"npmplus_crowdsec_appsec": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_crowdsec_appsec"
+						"npmpro_crowdsec_appsec": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_crowdsec_appsec"
 						},
-						"npmplus_proxy_request_buffering": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_proxy_request_buffering"
+						"npmpro_proxy_request_buffering": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_proxy_request_buffering"
 						},
-						"npmplus_proxy_response_buffering": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_proxy_response_buffering"
+						"npmpro_proxy_response_buffering": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_proxy_response_buffering"
 						},
-						"npmplus_upstream_compression": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_upstream_compression"
+						"npmpro_upstream_compression": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_upstream_compression"
 						},
-						"npmplus_fancyindex": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_fancyindex"
+						"npmpro_fancyindex": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_fancyindex"
 						},
-						"npmplus_x_frame_options": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_x_frame_options"
+						"npmpro_x_frame_options": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_x_frame_options"
 						},
-						"npmplus_auth_request": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_auth_request"
+						"npmpro_auth_request": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_auth_request"
 						},
-						"npmplus_auth_request_upstream": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_auth_request_upstream"
+						"npmpro_auth_request_upstream": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_auth_request_upstream"
 						},
 						"advanced_config": {
 							"$ref": "../../../components/proxy-host-object.json#/properties/advanced_config"
 						},
-						"npmplus_location_config": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_location_config"
+						"npmpro_location_config": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_location_config"
 						},
-						"npmplus_directory": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_directory"
+						"npmpro_directory": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_directory"
 						},
-						"npmplus_mtls_certificate_id": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_mtls_certificate_id"
+						"npmpro_description": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_description"
 						},
-						"npmplus_mtls_verify_client_optional": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_mtls_verify_client_optional"
+						"npmpro_tags": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_tags"
 						},
-						"npmplus_mtls_bypass_auth_request": {
-							"$ref": "../../../components/proxy-host-object.json#/properties/npmplus_mtls_bypass_auth_request"
+						"npmpro_rate_limit_enabled": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_enabled"
 						},
-						"npmplus_reuse_key": {
-							"$ref": "../../../components/certificate-object.json#/properties/npmplus_reuse_key"
+						"npmpro_rate_limit_rate": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_rate"
 						},
-						"npmplus_dns_challenge": {
-							"$ref": "../../../components/certificate-object.json#/properties/npmplus_dns_challenge"
+						"npmpro_rate_limit_unit": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_unit"
 						},
-						"npmplus_dns_provider": {
-							"$ref": "../../../components/certificate-object.json#/properties/npmplus_dns_provider"
+						"npmpro_rate_limit_burst": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_burst"
 						},
-						"npmplus_dns_provider_credentials": {
-							"$ref": "../../../components/certificate-object.json#/properties/npmplus_dns_provider_credentials"
+						"npmpro_rate_limit_excess": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_excess"
 						},
-						"npmplus_propagation_seconds": {
-							"$ref": "../../../components/certificate-object.json#/properties/npmplus_propagation_seconds"
+						"npmpro_rate_limit_delay": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_delay"
+						},
+						"npmpro_rate_limit_status": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_status"
+						},
+						"npmpro_rate_limit_dry_run": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_dry_run"
+						},
+						"npmpro_rate_limit_exclude": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_exclude"
+						},
+						"npmpro_rate_limit_private": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_rate_limit_private"
+						},
+						"npmpro_mtls_certificate_id": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_mtls_certificate_id"
+						},
+						"npmpro_mtls_verify_client_optional": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_mtls_verify_client_optional"
+						},
+						"npmpro_mtls_bypass_auth_request": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_mtls_bypass_auth_request"
+						},
+						"npmpro_reuse_key": {
+							"$ref": "../../../components/certificate-object.json#/properties/npmpro_reuse_key"
+						},
+						"npmpro_dns_challenge": {
+							"$ref": "../../../components/certificate-object.json#/properties/npmpro_dns_challenge"
+						},
+						"npmpro_dns_provider": {
+							"$ref": "../../../components/certificate-object.json#/properties/npmpro_dns_provider"
+						},
+						"npmpro_dns_credential_id": {
+							"$ref": "../../../components/certificate-object.json#/properties/npmpro_dns_credential_id"
+						},
+						"npmpro_propagation_seconds": {
+							"$ref": "../../../components/certificate-object.json#/properties/npmpro_propagation_seconds"
 						},
 						"locations": {
 							"$ref": "../../../components/proxy-host-object.json#/properties/locations"
+						},
+						"npmpro_maintenance": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_maintenance"
+						},
+						"npmpro_page_not_found": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_page_not_found"
+						},
+						"npmpro_page_upstream": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_page_upstream"
+						},
+						"npmpro_page_maintenance": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_page_maintenance"
+						},
+						"npmpro_page_not_found_html": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_page_not_found_html"
+						},
+						"npmpro_page_upstream_html": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_page_upstream_html"
+						},
+						"npmpro_page_maintenance_html": {
+							"$ref": "../../../components/proxy-host-object.json#/properties/npmpro_page_maintenance_html"
+						},
+						"npmpro_dns_records": {
+							"$ref": "../../../common.json#/properties/npmpro_dns_records"
 						}
 					}
 				},
-				"example": {
-					"domain_names": [
-						"test.example.com"
-					],
-					"forward_scheme": "http",
-					"forward_host": "127.0.0.1",
-					"forward_port": 8080
+				"examples": {
+					"default": {
+						"summary": "With an existing certificate",
+						"value": {
+							"domain_names": [
+								"app.example.com"
+							],
+							"forward_scheme": "http",
+							"forward_host": "192.168.1.20",
+							"forward_port": 8080,
+							"certificate_id": 5,
+							"ssl_forced": true,
+							"hsts_enabled": true,
+							"npmpro_http3_support": true,
+							"npmpro_access_list_type": "custom",
+							"npmpro_access_list_ids": [
+								3
+							],
+							"npmpro_description": "Internal app",
+							"npmpro_tags": [
+								"Production"
+							],
+							"npmpro_rate_limit_enabled": true,
+							"npmpro_rate_limit_rate": 10,
+							"npmpro_rate_limit_unit": "s",
+							"npmpro_rate_limit_burst": 20,
+							"npmpro_rate_limit_excess": "nodelay",
+							"npmpro_rate_limit_delay": 0,
+							"npmpro_rate_limit_status": 429,
+							"npmpro_rate_limit_dry_run": false,
+							"npmpro_rate_limit_exclude": [
+								"203.0.113.7"
+							],
+							"npmpro_rate_limit_private": false
+						}
+					},
+					"newCertificate": {
+						"summary": "Requesting a new certificate",
+						"value": {
+							"domain_names": [
+								"app.example.com"
+							],
+							"forward_scheme": "http",
+							"forward_host": "192.168.1.20",
+							"forward_port": 8080,
+							"certificate_id": "new",
+							"ssl_forced": true
+						}
+					}
 				}
 			}
 		}
 	},
 	"responses": {
 		"201": {
-			"description": "201 response",
+			"description": "The created proxy host",
 			"content": {
 				"application/json": {
 					"examples": {
 						"default": {
 							"value": {
-								"id": 3,
-								"created_on": "2025-10-30T01:12:05.000Z",
-								"modified_on": "2025-10-30T01:12:05.000Z",
+								"id": 12,
+								"created_on": "2026-11-17T09:30:00.000Z",
+								"modified_on": "2026-11-17T09:30:00.000Z",
 								"owner_user_id": 1,
 								"domain_names": [
-									"test.example.com"
+									"app.example.com"
 								],
-								"forward_host": "127.0.0.1",
+								"forward_host": "192.168.1.20",
 								"forward_port": 8080,
-								"npmplus_access_list_type": "public",
-								"certificate_id": 0,
-								"ssl_forced": false,
-								"npmplus_noindex": false,
-								"npmplus_crowdsec_appsec": false,
-								"npmplus_proxy_request_buffering": false,
-								"npmplus_proxy_response_buffering": false,
-								"npmplus_upstream_compression": false,
-								"npmplus_fancyindex": false,
-								"npmplus_x_frame_options": "DENY",
-								"npmplus_auth_request": "none",
-								"npmplus_auth_request_upstream": "",
+								"npmpro_access_list_type": "custom",
+								"certificate_id": 5,
+								"ssl_forced": true,
+								"npmpro_noindex": false,
+								"npmpro_crowdsec_appsec": false,
+								"npmpro_proxy_request_buffering": false,
+								"npmpro_proxy_response_buffering": "on_auto",
+								"npmpro_upstream_compression": false,
+								"npmpro_fancyindex": false,
+								"npmpro_x_frame_options": "SAMEORIGIN",
+								"npmpro_auth_request": "none",
+								"npmpro_auth_request_upstream": "",
 								"advanced_config": "",
-								"npmplus_location_config": "",
-								"npmplus_nginx_online": false,
-								"npmplus_nginx_err": "",
-								"npmplus_directory": "",
-								"npmplus_mtls_certificate_id": 0,
-								"npmplus_mtls_verify_client_optional": false,
-								"npmplus_mtls_bypass_auth_request": false,
-								"npmplus_http3_support": false,
+								"npmpro_location_config": "",
+								"npmpro_nginx_online": true,
+								"npmpro_nginx_err": "",
+								"npmpro_directory": "",
+								"npmpro_tags": [
+									"Production"
+								],
+								"npmpro_rate_limit_enabled": true,
+								"npmpro_rate_limit_rate": 10,
+								"npmpro_rate_limit_unit": "s",
+								"npmpro_rate_limit_burst": 20,
+								"npmpro_rate_limit_excess": "nodelay",
+								"npmpro_rate_limit_delay": 0,
+								"npmpro_rate_limit_status": 429,
+								"npmpro_rate_limit_dry_run": false,
+								"npmpro_rate_limit_exclude": [
+									"203.0.113.7"
+								],
+								"npmpro_rate_limit_private": false,
+								"npmpro_description": "Internal app",
+								"npmpro_mtls_certificate_id": 0,
+								"npmpro_mtls_verify_client_optional": false,
+								"npmpro_mtls_bypass_auth_request": false,
+								"npmpro_http3_support": true,
 								"forward_scheme": "http",
 								"enabled": true,
-								"locations": [],
-								"hsts_enabled": false,
-								"hsts_subdomains": false
+								"locations": [
+									{
+										"path": "/api",
+										"location_type": "",
+										"forward_scheme": "http",
+										"forward_host": "192.168.1.21",
+										"forward_port": 8080,
+										"npmpro_servers": [
+											{
+												"host": "192.168.1.22",
+												"port": 8080,
+												"weight": 1,
+												"max_fails": 1,
+												"fail_timeout": 10,
+												"backup": false,
+												"down": false
+											}
+										],
+										"npmpro_lb_method": "round_robin",
+										"npmpro_lb_hash_key": "",
+										"npmpro_lb_weight": 1,
+										"npmpro_lb_max_fails": 1,
+										"npmpro_lb_fail_timeout": 10,
+										"npmpro_lb_backup": false,
+										"npmpro_lb_down": false,
+										"npmpro_rate_limit_mode": "own",
+										"npmpro_rate_limit_rate": 5,
+										"npmpro_rate_limit_unit": "m",
+										"npmpro_rate_limit_burst": 0,
+										"npmpro_rate_limit_excess": "nodelay",
+										"npmpro_rate_limit_delay": 0
+									}
+								],
+								"npmpro_servers": [
+									{
+										"host": "192.168.1.21",
+										"port": 8080,
+										"weight": 1,
+										"max_fails": 1,
+										"fail_timeout": 10,
+										"backup": false,
+										"down": false
+									},
+									{
+										"host": "192.168.1.22",
+										"port": 8080,
+										"weight": 3,
+										"max_fails": 1,
+										"fail_timeout": 10,
+										"backup": true,
+										"down": false
+									}
+								],
+								"npmpro_lb_method": "least_conn",
+								"npmpro_lb_hash_key": "",
+								"npmpro_lb_weight": 2,
+								"npmpro_lb_max_fails": 1,
+								"npmpro_lb_fail_timeout": 10,
+								"npmpro_lb_backup": false,
+								"npmpro_lb_down": false,
+								"hsts_enabled": true,
+								"hsts_subdomains": false,
+								"npmpro_maintenance": false,
+								"npmpro_page_not_found": "upstream",
+								"npmpro_page_upstream": "global",
+								"npmpro_page_maintenance": "global",
+								"access_lists": [
+									{
+										"id": 3,
+										"created_on": "2026-11-17T09:30:00.000Z",
+										"modified_on": "2026-11-17T09:30:00.000Z",
+										"owner_user_id": 1,
+										"name": "Office only",
+										"satisfy_any": false,
+										"pass_auth": false,
+										"npmpro_denied_page": "global"
+									}
+								]
 							}
 						}
 					},
@@ -308,5 +529,6 @@
 				}
 			}
 		}
-	}
+	},
+	"description": "Creates a proxy host, writes its nginx config and reloads nginx. A domain name already used by another enabled host is refused with a 400. Set `certificate_id` to `new` to request a Let's Encrypt certificate for the domain names in the same call (HTTP challenge, or the DNS challenge fields; it also needs Certificates manage). A config nginx refuses is still stored: the answer then has `npmpro_nginx_online` false and the nginx message in `npmpro_nginx_err`, and the config stays out of nginx until it is fixed.\n\nNeeds: Proxy Hosts manage"
 }

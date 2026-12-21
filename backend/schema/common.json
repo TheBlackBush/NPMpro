@@ -4,13 +4,14 @@
 	"type": "object",
 	"properties": {
 		"id": {
-			"description": "Unique identifier",
 			"readOnly": true,
 			"type": "integer",
+			"description": "Identifier of the item, assigned when it is created",
 			"minimum": 1,
 			"example": 11
 		},
 		"expand": {
+			"description": "Relations to add to each item of the answer, by name; null adds none",
 			"anyOf": [
 				{
 					"type": "null"
@@ -26,6 +27,7 @@
 			]
 		},
 		"query": {
+			"description": "Text to search for in the items; null or no value returns every item",
 			"anyOf": [
 				{
 					"type": "null"
@@ -38,25 +40,25 @@
 			]
 		},
 		"created_on": {
-			"description": "Date and time of creation",
 			"readOnly": true,
 			"type": "string",
+			"description": "When the item was created (ISO 8601, UTC)",
 			"example": "2025-10-28T04:17:54.000Z"
 		},
 		"modified_on": {
-			"description": "Date and time of last update",
 			"readOnly": true,
 			"type": "string",
+			"description": "When the item was last changed (ISO 8601, UTC)",
 			"example": "2025-10-28T04:17:54.000Z"
 		},
 		"user_id": {
-			"description": "User ID",
 			"type": "integer",
+			"description": "Identifier of the user who owns the item",
 			"minimum": 1,
 			"example": 2
 		},
 		"certificate_id": {
-			"description": "Certificate ID",
+			"description": "Certificate ID: a server certificate (not an mTLS CA) with its files present, 0 for none, or new to request one",
 			"anyOf": [
 				{
 					"type": "integer",
@@ -72,8 +74,8 @@
 			"example": 5
 		},
 		"domain_names": {
-			"description": "Domain Names array",
 			"type": "array",
+			"description": "Domain names the host answers for, one to 100, each once",
 			"minItems": 1,
 			"maxItems": 100,
 			"uniqueItems": true,
@@ -81,7 +83,8 @@
 				"type": "string",
 				"minLength": 1,
 				"maxLength": 253,
-				"pattern": "^(~\\S*|(?!.*:[0-9]+$)[^\\s/]+)$"
+				"description": "A host name, a wildcard name or a regular expression starting with ~ (nginx server_name); a name that is not a regular expression has no nginx syntax characters",
+				"pattern": "^(~\\S*|(?!.*:[0-9]+$)[^\\s/;{}\"'\\\\#]+)$"
 			},
 			"example": [
 				"example.com",
@@ -89,117 +92,256 @@
 			]
 		},
 		"enabled": {
-			"description": "Is Enabled",
 			"type": "boolean",
+			"description": "Whether the host is active; a disabled host stays saved but is left out of the nginx config",
 			"default": true,
 			"example": false
 		},
 		"ssl_forced": {
-			"description": "Is SSL Forced",
 			"type": "boolean",
+			"description": "Whether plain HTTP requests are redirected to HTTPS (needs a certificate)",
 			"default": false,
 			"example": true
 		},
 		"hsts_enabled": {
-			"description": "Is HSTS Enabled",
 			"type": "boolean",
+			"description": "Whether the Strict-Transport-Security header is sent (needs a certificate and forced HTTPS)",
 			"default": false,
 			"example": true
 		},
 		"hsts_subdomains": {
-			"description": "Is HSTS applicable to all subdomains",
 			"type": "boolean",
+			"description": "Whether the HSTS header also covers every subdomain (includeSubDomains)",
 			"default": false,
 			"example": true
 		},
 		"ssl_provider": {
 			"type": "string",
+			"description": "Where the certificate comes from: letsencrypt (an ACME server), other (uploaded) or mtls (a client CA)",
 			"pattern": "^(letsencrypt|other|mtls)$",
 			"example": "letsencrypt"
 		},
-		"npmplus_http3_support": {
-			"description": "HTTP3 Protocol Support",
+		"npmpro_http3_support": {
 			"type": "boolean",
+			"description": "Whether the host also listens for HTTP/3 (QUIC); needs a certificate",
 			"default": false,
 			"example": true
 		},
-		"npmplus_nginx_online": {
+		"npmpro_nginx_online": {
 			"description": "Whether the nginx config of this host is loaded",
 			"type": "boolean",
 			"readOnly": true,
 			"example": true
 		},
-		"npmplus_nginx_err": {
+		"npmpro_nginx_err": {
 			"description": "nginx error if the config of this host could not be loaded",
 			"type": "string",
 			"readOnly": true,
 			"example": ""
 		},
-		"npmplus_directory": {
+		"npmpro_directory": {
 			"description": "Directory to group this host in the UI",
 			"type": "string",
 			"maxLength": 255,
 			"default": "",
 			"example": "Production"
 		},
-		"npmplus_mtls_certificate_id": {
-			"description": "mTLS Certificate ID",
+		"npmpro_description": {
+			"description": "A one-line note on what this host is for, shown in the lists",
+			"type": "string",
+			"maxLength": 255,
+			"default": "",
+			"example": "Home Assistant on the NAS"
+		},
+		"npmpro_tags": {
+			"description": "Labels of this host for the lists, at most 10. A tag has 1 to 32 letters, digits, spaces, \"-\", \"_\" or \".\" and no space at either end; tags that differ only in case are one tag, the first is kept",
+			"type": "array",
+			"maxItems": 10,
+			"default": [],
+			"items": {
+				"type": "string",
+				"minLength": 1,
+				"maxLength": 32,
+				"pattern": "^[\\p{L}\\p{M}\\p{N}._-](?:[\\p{L}\\p{M}\\p{N} ._-]*[\\p{L}\\p{M}\\p{N}._-])?$"
+			},
+			"example": [
+				"Production",
+				"Home lab"
+			]
+		},
+		"npmpro_mtls_certificate_id": {
+			"description": "mTLS Certificate ID: an mTLS CA certificate with its file present, 0 for none",
 			"type": "integer",
 			"minimum": 0,
 			"default": 0,
 			"example": 0
 		},
-		"npmplus_mtls_verify_client_optional": {
+		"npmpro_mtls_verify_client_optional": {
 			"description": "Make the mTLS client verification optional",
 			"type": "boolean",
 			"default": false,
 			"example": false
 		},
-		"npmplus_mtls_bypass_auth_request": {
+		"npmpro_mtls_bypass_auth_request": {
 			"description": "Skip the auth request if the mTLS client verification succeeded",
 			"type": "boolean",
 			"default": false,
 			"example": false
 		},
-		"npmplus_noindex": {
+		"npmpro_noindex": {
 			"description": "Send noindex header and block some user agents",
 			"type": "boolean",
 			"default": false,
 			"example": false
 		},
-		"npmplus_crowdsec_appsec": {
+		"npmpro_rate_limit_enabled": {
+			"description": "Limit requests per client IP with nginx limit_req, in location / and the custom locations.",
+			"type": "boolean",
+			"default": false,
+			"example": false
+		},
+		"npmpro_rate_limit_rate": {
+			"description": "Requests per unit each client IP may make.",
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 10000,
+			"default": 10,
+			"example": 10
+		},
+		"npmpro_rate_limit_connections": {
+			"description": "Concurrent connections (TCP) or sessions (UDP) per client address; the stream sees the connecting peer's address, never X-Forwarded-For.",
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 100000,
+			"default": 10,
+			"example": 10
+		},
+		"npmpro_rate_limit_unit": {
+			"description": "s: requests per second, m: requests per minute.",
+			"type": "string",
+			"enum": [
+				"s",
+				"m"
+			],
+			"default": "s",
+			"example": "s"
+		},
+		"npmpro_rate_limit_burst": {
+			"description": "Requests above the rate that are still accepted at once or delayed (nginx burst).",
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 10000,
+			"default": 20,
+			"example": 20
+		},
+		"npmpro_rate_limit_excess": {
+			"description": "nodelay: requests within the burst are served at once; delay: the first npmpro_rate_limit_delay are served at once, the rest delayed to the rate; delay_all: all are delayed.",
+			"type": "string",
+			"enum": [
+				"nodelay",
+				"delay",
+				"delay_all"
+			],
+			"default": "nodelay",
+			"example": "nodelay"
+		},
+		"npmpro_rate_limit_delay": {
+			"description": "With delay: how many excess requests are served at once, 1 to the burst minus 1. Kept and ignored with the other modes.",
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 10000,
+			"default": 0,
+			"example": 0
+		},
+		"npmpro_rate_limit_status": {
+			"description": "Status of a refused request. 503 shows the host's upstream error page on proxy hosts only when one is set; redirection and 404 hosts show nginx's own page.",
+			"type": "integer",
+			"enum": [
+				429,
+				503
+			],
+			"default": 429,
+			"example": 429
+		},
+		"npmpro_rate_limit_dry_run": {
+			"description": "Count and log only: nothing is refused. Dry-run lines never trigger a CrowdSec ban.",
+			"type": "boolean",
+			"default": false,
+			"example": false
+		},
+		"npmpro_rate_limit_exclude": {
+			"description": "IPv4/IPv6 addresses and CIDR ranges that are never limited. Stored as networks: host bits masked (198.51.100.5/24 becomes 198.51.100.0/24), a /32 or /128 as the bare address, IPv6 compressed in lower case, each network once.",
+			"type": "array",
+			"maxItems": 100,
+			"items": {
+				"type": "string",
+				"minLength": 1,
+				"maxLength": 43,
+				"pattern": "^[0-9a-fA-F.:/]+$"
+			},
+			"default": [],
+			"example": [
+				"203.0.113.7"
+			]
+		},
+		"npmpro_rate_limit_private": {
+			"description": "Also limit private and local addresses (by default they are never limited, like for country rules).",
+			"type": "boolean",
+			"default": false,
+			"example": false
+		},
+		"npmpro_rate_limit_mode": {
+			"description": "host: the host's limit; own: this location's own rate, unit, burst, excess and delay with the host's status, dry run and exclusions; off: no limit. Only while the host's limit is on.",
+			"type": "string",
+			"enum": [
+				"host",
+				"own",
+				"off"
+			],
+			"default": "host",
+			"example": "host"
+		},
+		"npmpro_crowdsec_appsec": {
 			"description": "Disable Crowdsec Appsec",
 			"type": "boolean",
 			"default": false,
 			"example": false
 		},
-		"npmplus_proxy_request_buffering": {
+		"npmpro_proxy_request_buffering": {
 			"description": "Disable Request Buffering",
 			"type": "boolean",
 			"default": false,
 			"example": false
 		},
-		"npmplus_proxy_response_buffering": {
-			"description": "Disable Response Buffering",
-			"type": "boolean",
-			"default": false,
-			"example": false
+		"npmpro_proxy_response_buffering": {
+			"description": "Response buffering of the answers from the upstream, for the http and https schemes (any other scheme stores on_auto). on_auto is nginx's default: buffered in memory and, for a large answer, on disk. ram_only_auto and ram_only_forced buffer in memory only, never on disk. off_auto and off_forced pass the answer on as it arrives. With an _auto mode the upstream can switch buffering for one answer with the X-Accel-Buffering header; a _forced mode ignores that header. A boolean is refused: off_auto is the old true, on_auto the old false.",
+			"type": "string",
+			"enum": [
+				"on_auto",
+				"on_forced",
+				"ram_only_auto",
+				"ram_only_forced",
+				"off_auto",
+				"off_forced"
+			],
+			"default": "on_auto",
+			"example": "on_auto"
 		},
-		"npmplus_upstream_compression": {
+		"npmpro_upstream_compression": {
 			"description": "Enable compression by upstream",
 			"type": "boolean",
 			"default": false,
 			"example": false
 		},
-		"npmplus_fancyindex": {
+		"npmpro_fancyindex": {
 			"description": "Enable fancyindex",
 			"type": "boolean",
 			"default": false,
 			"example": false
 		},
 		"email": {
-			"description": "Email address",
 			"type": "string",
+			"description": "Email address, used to sign in and for notices",
 			"pattern": "@",
 			"minLength": 3,
 			"maxLength": 255,
@@ -207,6 +349,7 @@
 		},
 		"directive": {
 			"type": "string",
+			"description": "What the rule does to a matching address: allow or deny",
 			"enum": [
 				"allow",
 				"deny"
@@ -215,11 +358,13 @@
 		},
 		"address": {
 			"type": "string",
+			"description": "A client address or network (IPv4 or IPv6, with an optional /prefix), a unix: socket, or all",
 			"maxLength": 255,
-			"pattern": "^\\S*$",
+			"pattern": "^([Aa][Ll][Ll]|unix:|[0-9A-Fa-f.:/]*)$",
 			"example": "192.168.0.11"
 		},
 		"access_items": {
+			"description": "Basic auth users, each username once",
 			"type": "array",
 			"items": {
 				"type": "object",
@@ -231,12 +376,14 @@
 				"properties": {
 					"username": {
 						"type": "string",
+						"description": "Name to sign in with; no colon or control character, each name once in the list",
 						"minLength": 1,
 						"pattern": "^[^:\\p{Cc}]+$",
 						"maxLength": 255
 					},
 					"password": {
-						"type": "string"
+						"type": "string",
+						"description": "Password to sign in with, stored only as a hash; never part of an answer"
 					}
 				},
 				"example": {
@@ -253,6 +400,7 @@
 			]
 		},
 		"access_clients": {
+			"description": "Access rules in order: rules without an address are dropped, an all rule can only be the last one",
 			"type": "array",
 			"items": {
 				"type": "object",
@@ -263,10 +411,19 @@
 				],
 				"properties": {
 					"address": {
+						"description": "A client address or network (IPv4 or IPv6, with an optional /prefix), a unix: socket, or all",
 						"$ref": "#/properties/address"
 					},
 					"directive": {
+						"description": "What the rule does to a matching address: allow or deny",
 						"$ref": "#/properties/directive"
+					},
+					"npmpro_comment": {
+						"type": "string",
+						"description": "A note for the rule, shown with the rule (it is not written into the nginx config)",
+						"maxLength": 255,
+						"default": "",
+						"example": "Head office"
 					}
 				},
 				"example": {
@@ -282,9 +439,10 @@
 				}
 			]
 		},
-		"npmplus_access_list_ids": {
+		"npmpro_access_list_ids": {
 			"writeOnly": true,
 			"type": "array",
+			"description": "Identifiers of the access lists applied, each once; never part of an answer",
 			"uniqueItems": true,
 			"items": {
 				"type": "integer",
@@ -292,16 +450,18 @@
 			},
 			"default": []
 		},
-		"npmplus_host_access_list_type": {
+		"npmpro_host_access_list_type": {
 			"type": "string",
+			"description": "Which access lists protect the host: public (none) or custom (the chosen ones)",
 			"enum": [
 				"public",
 				"custom"
 			],
 			"default": "public"
 		},
-		"npmplus_location_access_list_type": {
+		"npmpro_location_access_list_type": {
 			"type": "string",
+			"description": "Which access lists protect the location: global (the host's), public (none) or custom (the chosen ones)",
 			"enum": [
 				"global",
 				"public",
@@ -337,6 +497,125 @@
 					}
 				}
 			}
+		},
+		"npmpro_maintenance": {
+			"description": "Maintenance mode: every request gets the maintenance page (503), except ACME challenges",
+			"type": "boolean",
+			"example": false
+		},
+		"npmpro_page_not_found": {
+			"description": "Page for 404: global (Settings, Landing pages), npmpro (the built-in page), custom, upstream (the upstream's own answer)",
+			"type": "string",
+			"enum": [
+				"global",
+				"npmpro",
+				"custom",
+				"upstream"
+			],
+			"example": "upstream"
+		},
+		"npmpro_page_upstream": {
+			"description": "Page for 502, 503 and 504: global, npmpro, custom, upstream (the upstream's own error)",
+			"type": "string",
+			"enum": [
+				"global",
+				"npmpro",
+				"custom",
+				"upstream"
+			],
+			"example": "global"
+		},
+		"npmpro_page_maintenance": {
+			"description": "Maintenance page: global, npmpro, custom",
+			"type": "string",
+			"enum": [
+				"global",
+				"npmpro",
+				"custom"
+			],
+			"example": "global"
+		},
+		"npmpro_page": {
+			"description": "Page of a 404 host: global, npmpro, custom",
+			"type": "string",
+			"enum": [
+				"global",
+				"npmpro",
+				"custom"
+			],
+			"example": "global"
+		},
+		"npmpro_denied_page": {
+			"description": "Page for 401 and 403 of an access list: global, npmpro, custom, plain (nginx's plain page)",
+			"type": "string",
+			"enum": [
+				"global",
+				"npmpro",
+				"custom",
+				"plain"
+			],
+			"example": "global"
+		},
+		"npmpro_page_html": {
+			"description": "Custom page: one HTML file, at most 1 MiB in UTF-8; SSI only echo of remote_addr, date_gmt, date_local, status, host and config timefmt",
+			"type": "string",
+			"maxLength": 1048576,
+			"example": ""
+		},
+		"npmpro_dns_records": {
+			"writeOnly": true,
+			"type": "array",
+			"maxItems": 100,
+			"description": "The host record option: one entry per host name that gets its own DNS record (an A record, and an AAAA with `ipv6`) at the provider of the one DNS credential that covers it, kept current by the Dynamic DNS updater. Names left out are released: a record NPMpro created is deleted at the provider, an adopted one is only released. For a request that sees only its own items, a record of another user's credential stays when its name is left out. Leave the field out to keep the option as it is; an empty array turns it off. Ticking a name needs Certificates manage and a visible covering credential; without it that name answers `unavailable` and the host still saves. An entry with `mode` needs Certificates manage (403 otherwise). An array with only `wildcard` entries still sets the option: every other name of the host with a record is released, as an array without them always does. The answer lists the states in `npmpro_dns_records`.",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"name"
+				],
+				"properties": {
+					"name": {
+						"type": "string",
+						"maxLength": 255,
+						"description": "A plain host name of the host",
+						"example": "app.example.com"
+					},
+					"proxied": {
+						"type": "boolean",
+						"default": false,
+						"description": "Cloudflare only: create the record proxied. Used when the record is created, never changed later",
+						"example": false
+					},
+					"ipv6": {
+						"type": "boolean",
+						"default": false,
+						"description": "Also an AAAA record, when a public IPv6 address was found",
+						"example": false
+					},
+					"reach_confirmed": {
+						"type": "boolean",
+						"default": false,
+						"description": "The user checked from outside that ports 80 and 443 reach this server; needed when the reach probe did not prove it",
+						"example": false
+					},
+					"mode": {
+						"type": "string",
+						"enum": [
+							"own_record",
+							"adopt",
+							"wildcard"
+						],
+						"description": "Optional, needs Certificates manage. own_record: create the name's own record even where a wildcard covers it (the wildcard stays). adopt: take over another single-value record at the name in this save (it gets this server's address; NPMpro never deletes an adopted record). wildcard: the name is not ticked and its record, which NPMpro must have created, is deleted at the provider so the wildcard answers again; refused for any other record. Leave it out for a plain tick",
+						"example": "own_record"
+					}
+				}
+			},
+			"example": [
+				{
+					"name": "app.example.com",
+					"ipv6": false
+				}
+			]
 		}
 	}
 }

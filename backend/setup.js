@@ -1,22 +1,29 @@
+import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import dnsPlugins from "./certbot/dns-plugins.json" with { type: "json" };
+import { installCertificatePlugins } from "./internal/certificate-plugins.js";
 import internalHost from "./internal/host.js";
 import internalNginx from "./internal/nginx.js";
 import internalProxyHost from "./internal/proxy-host.js";
+import {
+	HOST_TYPES,
+	loadEnabledHosts,
+	rebuildAccessListFiles,
+	regenerateAllHosts,
+	regenerateDefaultSite,
+} from "./internal/regenerate.js";
 import internalUser from "./internal/user.js";
 import Access from "./lib/access.js";
-import { installPlugins } from "./lib/certbot.js";
+import { aioHost } from "./lib/aio-host.js";
+import { missingUpstreams } from "./lib/forward-auth.js";
+import { rooted } from "./lib/paths.js";
+import { effectiveEnv } from "./lib/runtime-config.js";
 import { setup as logger } from "./logger.js";
 import certificateModel from "./models/certificate.js";
-import deadModel from "./models/dead_host.js";
-import proxyModel from "./models/proxy_host.js";
-import redirectionModel from "./models/redirection_host.js";
 import settingModel from "./models/setting.js";
-import streamModel from "./models/stream.js";
 import userModel from "./models/user.js";
 
 /**
- * Creates a default admin users if one doesn't already exist in the database
+ * Creates the first administrator from INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD when no user exists
  *
  * @returns {Promise}
  */
@@ -24,10 +31,7 @@ const setupDefaultUser = async () => {
 	const initialAdminEmail = process.env.INITIAL_ADMIN_EMAIL?.trim();
 	const initialAdminPassword = process.env.INITIAL_ADMIN_PASSWORD;
 
-	// This will only create a new user when there are no active users in the database
-	// and the INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD environment variables are set.
-	// Otherwise, users should be shown the setup wizard in the frontend.
-	// I'm keeping this legacy behavior in case some people are automating deployments.
+	// only when both variables are set (for automated deployments) and no user exists; otherwise the setup wizard runs
 
 	if (!initialAdminEmail || !initialAdminPassword) {
 		return;
@@ -35,13 +39,12 @@ const setupDefaultUser = async () => {
 
 	const userIsetup = await isSetup();
 	if (!userIsetup) {
-		// Create a new user and set password
-		logger.info(`Creating initial user: ${initialAdminEmail}`);
+		logger.info("Creating the first administrator from INITIAL_ADMIN_EMAIL");
 
 		const access = new Access(null);
 		await access.load(true);
 
-		await internalUser.create(access, {
+		const user = await internalUser.create(access, {
 			email: initialAdminEmail,
 			name: "Administrator",
 			roles: ["admin"],
@@ -50,12 +53,12 @@ const setupDefaultUser = async () => {
 				secret: initialAdminPassword,
 			},
 		});
-		logger.info(`Initial admin user creation completed: ${initialAdminEmail}`);
+		logger.info(`Created the first administrator (user ${user.id})`);
 	}
 };
 
 /**
- * Creates default settings if they don't already exist in the database
+ * Adds the default site setting when it is missing, then regenerates the default site
  *
  * @returns {Promise}
  */
@@ -71,9 +74,7 @@ const setupDefaultSettings = async () => {
 		logger.info("Default settings added");
 	}
 
-	await settingModel.query().deleteById("oidc-config");
-
-	await internalNginx.generateConfig("default", await settingModel.query().where({ id: "default-site" }).first());
+	await regenerateDefaultSite();
 };
 
 /**
@@ -82,69 +83,51 @@ const setupDefaultSettings = async () => {
  * @returns {Promise}
  */
 const setupCertbotPlugins = async () => {
-	const plugins = [];
-
-	for (const certificate of await certificateModel.query().where("provider", "letsencrypt")) {
-		if (certificate.npmplus_dns_challenge) {
-			if (dnsPlugins[certificate.npmplus_dns_provider]?.package_name === undefined) {
-				logger.warn(
-					`Unknown DNS provider '${certificate.npmplus_dns_provider}' for Cert #${certificate.id}, skipping Certbot plugin installation`,
-				);
-			} else if (!plugins.includes(certificate.npmplus_dns_provider)) {
-				plugins.push(certificate.npmplus_dns_provider);
-			}
-
-			await writeFile(
-				`/tmp/certbot-credentials/credentials-${certificate.id}`,
-				certificate.npmplus_dns_provider_credentials,
-				{ mode: 0o600 },
-			);
-		}
-	}
-
-	try {
-		await installPlugins(plugins);
-	} catch (err) {
-		logger.error(err.message);
-		return;
-	}
-
-	if (plugins.length > 0) {
-		logger.info(`Added Certbot plugins ${plugins.join(", ")}`);
-	}
+	await installCertificatePlugins(await certificateModel.query().where("provider", "letsencrypt"));
 };
 
 /**
- * regenerate all hosts if needed
+ * Regenerates host configs. All enabled hosts when an env or the template version changed, otherwise only enabled
+ * hosts whose config file is missing, e.g. because a previous start stopped before regenerating them.
  *
  * @returns {Promise}
  */
-const regenerateAllHosts = async () => {
-	if (process.env.REGENERATE_ALL === "true") {
-		const proxyHosts = await proxyModel
-			.query()
-			.where("enabled", 1)
-			.withGraphFetched("[access_lists.[clients,items],certificate,locations.access_lists.[clients,items]]");
-		for (const host of proxyHosts) {
-			await internalNginx.configure(proxyModel, "proxy_host", host, { skipReload: true });
-		}
+const regenerateHosts = async () => {
+	const regenerateAll = process.env.REGENERATE_ALL === "true";
 
-		const redirectionHosts = await redirectionModel.query().where("enabled", 1).withGraphFetched("certificate");
-		for (const host of redirectionHosts) {
-			await internalNginx.configure(redirectionModel, "redirection_host", host, { skipReload: true });
+	if (regenerateAll) {
+		// host saves only write the merged files: a single-list file may still hold a line an older version wrote
+		try {
+			await rebuildAccessListFiles();
+		} catch (err) {
+			logger.error(`Access list files not rebuilt, save each access list once: ${err.message}`);
 		}
+		const hosts = await loadEnabledHosts();
+		await regenerateAllHosts(hosts);
+		await writeFile(rooted("/data/npmpro/env.sha512sum"), process.env.ENV_SHA512SUM);
+		logger.info(`Regenerated ${hosts.length} host config(s)`);
+		return;
+	}
 
-		const deadHosts = await deadModel.query().where("enabled", 1).withGraphFetched("certificate");
-		for (const host of deadHosts) {
-			await internalNginx.configure(deadModel, "dead_host", host, { skipReload: true });
+	let regenerated = 0;
+	for (const [model, hostType, graph] of HOST_TYPES) {
+		for (const host of await model.query().where("enabled", 1).withGraphFetched(graph)) {
+			const configFile = internalNginx.getConfigName(hostType, host.id);
+			// a config nginx rejected is kept as .err, regenerating it on every start would only fail again
+			if (existsSync(configFile) || existsSync(`${configFile}.err`)) continue;
+			// a proxy host that waits for a forward authentication upstream has no config on purpose: it is only marked
+			if (hostType === "proxy_host" && missingUpstreams(host, effectiveEnv()).length > 0) {
+				if (host.npmpro_nginx_online) await internalNginx.markMissingUpstream(hostType, host);
+				continue;
+			}
+			// launch.sh and the startup apply fetched the OCSP responses, the reload below fetches the rest once
+			await internalNginx.configure(model, hostType, host, { skipReload: true, fetchMissingOcsp: false });
+			regenerated++;
 		}
+	}
 
-		const streamHosts = await streamModel.query().where("enabled", 1).withGraphFetched("certificate");
-		for (const host of streamHosts) {
-			await internalNginx.configure(streamModel, "stream", host, { skipReload: true });
-		}
-
-		await writeFile("/data/npmplus/env.sha512sum", process.env.ENV_SHA512SUM);
+	if (regenerated > 0) {
+		logger.warn(`Regenerated ${regenerated} host config(s) that were missing`);
 		await internalNginx.reload();
 	}
 };
@@ -163,24 +146,10 @@ const setupAio = async () => {
 	await access.load(true);
 
 	try {
-		await internalProxyHost.create(access, {
-			domain_names: [domain],
-			forward_scheme: "http",
-			forward_host: "127.0.0.1",
-			forward_port: 11000,
-			npmplus_crowdsec_appsec: true,
-			npmplus_proxy_request_buffering: true,
-			npmplus_proxy_response_buffering: true,
-			npmplus_upstream_compression: true,
-			certificate_id: "new",
-			ssl_forced: true,
-			hsts_enabled: true,
-			hsts_subdomains: true,
-			npmplus_http3_support: true,
-		});
+		await internalProxyHost.create(access, aioHost(domain));
 		logger.info("AIO proxy host created");
 	} catch (err) {
-		logger.error(`AIO proxy host setup failed, create it manually in the NPMplus UI: ${err.message}`);
+		logger.error(`AIO proxy host setup failed, create it manually in the NPMpro UI: ${err.message}`);
 	}
 };
 
@@ -193,6 +162,6 @@ export default async () => {
 	await setupDefaultUser();
 	await setupDefaultSettings();
 	await setupCertbotPlugins();
-	await regenerateAllHosts();
+	await regenerateHosts();
 	await setupAio();
 };

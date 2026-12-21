@@ -1,23 +1,55 @@
-import { IconEye, IconEyeOff } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ErrorMessage, Field, Form, Formik } from "formik";
 import { useState } from "react";
-import { Alert } from "react-bootstrap";
 import { createSetupUser } from "src/api/backend";
-import { Button, LocalePicker, Page, ThemeSwitcher } from "src/components";
+import { ApiErrorContent, ErrorAlert, FormSubmit, HookForm, useAppForm } from "src/components";
+import { PasswordInput } from "src/components/Form";
+import { FieldMessage } from "src/components/Form/FieldMessage";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "src/components/ui/card";
+import { Field, FieldLabel } from "src/components/ui/field";
+import { Input } from "src/components/ui/input";
 import { useAuthState } from "src/context";
 import { useHealth } from "src/hooks";
 import { intl, T } from "src/locale";
-import { validateEmail, validateString } from "src/modules/Validations";
+import { setupValidate } from "src/modules/AccountForms";
+import { validations } from "src/modules/Validations";
+import { AuthLayout } from "src/shell/AuthLayout";
+
+const validate = setupValidate(validations);
+
+/** A labelled text input with its error under it, for the setup form */
+function TextField({ id, type = "text", autoComplete, labelId, register, error }) {
+	return (
+		<Field data-invalid={error ? true : undefined}>
+			<FieldLabel htmlFor={id}>
+				<T id={labelId} />
+			</FieldLabel>
+			<Input
+				{...register(id)}
+				id={id}
+				type={type}
+				autoComplete={autoComplete}
+				required
+				aria-invalid={error ? "true" : undefined}
+				aria-describedby={error ? `${id}-error` : undefined}
+				placeholder={intl.formatMessage({ id: labelId })}
+			/>
+			{error ? <FieldMessage id={`${id}-error`}>{error.message}</FieldMessage> : null}
+		</Field>
+	);
+}
 
 export default function Setup() {
 	const queryClient = useQueryClient();
 	const { login } = useAuthState();
 	const health = useHealth();
 	const [errorMsg, setErrorMsg] = useState(null);
-	const [showPassword, setShowPassword] = useState(false);
+	const methods = useAppForm({ defaultValues: { name: "", email: "", password: "" }, validate });
+	const {
+		register,
+		formState: { errors, isSubmitting },
+	} = methods;
 
-	const onSubmit = async (values, { setSubmitting }) => {
+	const onSubmit = async (values) => {
 		setErrorMsg(null);
 
 		const { password, ...payload } = {
@@ -32,173 +64,75 @@ export default function Setup() {
 			const user = await createSetupUser(payload);
 			if (health.data?.password === false) {
 				window.location.href = "/api/oidc";
-				return;
+				// the browser leaves for the sign-in provider: the button stays busy until it has left
+				return new Promise(() => undefined);
 			}
 			try {
 				await login(user.email, password);
-				// Trigger a Health change
+				// refetched so the health data says a user exists
 				await queryClient.refetchQueries({ queryKey: ["health"] });
-				// window.location.reload();
 			} catch (err) {
-				setErrorMsg(<T id={err.message} />);
+				setErrorMsg(<ApiErrorContent error={err} />);
 			}
 		} catch (err) {
-			setErrorMsg(<T id={err.message} />);
+			setErrorMsg(<ApiErrorContent error={err} />);
 		}
-		setSubmitting(false);
 	};
 
 	return (
-		<Page className="page-center">
-			<div className="container container-tight py-4">
-				<div className="d-flex justify-content-between align-items-center mb-4 ps-4 pe-3">
-					<img width={200} src="/images/logo-text-horizontal-grey.png" alt="NPMplus" />
-					<div className="d-flex align-items-center gap-1">
-						<LocalePicker />
-						<ThemeSwitcher />
-					</div>
-				</div>
-				<div className="card card-md">
-					<Alert variant="danger" show={errorMsg} onClose={() => setErrorMsg(null)} dismissible>
-						{errorMsg}
-					</Alert>
-					<Formik
-						initialValues={{
-							name: "",
-							email: "",
-							password: "",
-						}}
-						onSubmit={onSubmit}
-					>
-						{({ isSubmitting }) => (
-							<Form>
-								<div className="card-body text-center py-4 p-sm-5">
-									<h1 className="mt-5">
-										<T id="setup.title" />
-									</h1>
-									<p className="text-secondary">
-										<T id="setup.preamble" />
-									</p>
-								</div>
-								<hr />
-								<div className="card-body">
-									<div className="mb-3">
-										<Field name="name" validate={validateString(1, 255)}>
-											{({ field, form }) => (
-												<div className="form-floating mb-3">
-													<input
-														id="name"
-														autoComplete="name"
-														required
-														className={`form-control ${form.errors.name && form.touched.name ? "is-invalid" : ""}`}
-														placeholder={intl.formatMessage({
-															id: "user.full-name",
-														})}
-														{...field}
-													/>
-
-													<label htmlFor="name">
-														<T id="user.full-name" />
-													</label>
-													{form.errors.name ? (
-														<div className="invalid-feedback">
-															{form.touched.name ? form.errors.name : null}
-														</div>
-													) : null}
-												</div>
-											)}
-										</Field>
-									</div>
-									<div className="mb-3">
-										<Field name="email" validate={validateEmail()}>
-											{({ field, form }) => (
-												<div className="form-floating mb-3">
-													<input
-														id="email"
-														type="email"
-														autoComplete="username"
-														required
-														className={`form-control ${form.errors.email && form.touched.email ? "is-invalid" : ""}`}
-														placeholder={intl.formatMessage({
-															id: "email-address",
-														})}
-														{...field}
-													/>
-
-													<label htmlFor="email">
-														<T id="email-address" />
-													</label>
-													{form.errors.email ? (
-														<div className="invalid-feedback">
-															{form.touched.email ? form.errors.email : null}
-														</div>
-													) : null}
-												</div>
-											)}
-										</Field>
-									</div>
-									<div className="mb-3">
-										<Field name="password" validate={validateString(8, 255, false)}>
-											{({ field, form }) => (
-												<div className="input-group input-group-flat">
-													<div className="form-floating">
-														<input
-															id="password"
-															type={showPassword ? "text" : "password"}
-															autoComplete="new-password"
-															required
-															className={`form-control ${form.errors.password && form.touched.password ? "is-invalid" : ""}`}
-															placeholder={intl.formatMessage({
-																id: "user.new-password",
-															})}
-															{...field}
-														/>
-
-														<label htmlFor="password">
-															<T id="user.new-password" />
-														</label>
-													</div>
-													<span className="input-group-text">
-														<button
-															type="button"
-															tabIndex={-1}
-															aria-label="toggle visibility"
-															className="p-0 border-0 bg-transparent text-secondary d-flex align-items-center cursor-pointer"
-															onClick={() => setShowPassword((v) => !v)}
-														>
-															{showPassword ? (
-																<IconEyeOff size={18} />
-															) : (
-																<IconEye size={18} />
-															)}
-														</button>
-													</span>
-												</div>
-											)}
-										</Field>
-										<ErrorMessage
-											name="password"
-											component="div"
-											className="invalid-feedback d-block"
-										/>
-									</div>
-								</div>
-								<div className="text-center my-3 mx-3">
-									<Button
-										type="submit"
-										actionType="primary"
-										isLoading={isSubmitting}
-										disabled={isSubmitting}
-										className="w-100"
-									>
-										<T id="save" />
-									</Button>
-								</div>
-							</Form>
-						)}
-					</Formik>
-				</div>
-			</div>
-		</Page>
+		<AuthLayout width="md">
+			<Card>
+				<HookForm methods={methods} onSubmit={onSubmit} className="contents">
+					<CardHeader className="text-center">
+						<CardTitle role="heading" aria-level={1} className="text-xl">
+							<T id="setup.title" />
+						</CardTitle>
+						<CardDescription>
+							<T id="setup.preamble" />
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="flex flex-col gap-4">
+						<ErrorAlert onClose={() => setErrorMsg(null)}>{errorMsg}</ErrorAlert>
+						<TextField
+							id="name"
+							autoComplete="name"
+							labelId="user.full-name"
+							register={register}
+							error={errors.name}
+						/>
+						<TextField
+							id="email"
+							type="email"
+							autoComplete="username"
+							labelId="email-address"
+							register={register}
+							error={errors.email}
+						/>
+						<PasswordInput
+							{...register("password")}
+							id="password"
+							label={<T id="user.new-password" />}
+							autoComplete="new-password"
+							required
+							error={errors.password?.message ?? null}
+							placeholder={intl.formatMessage({ id: "user.new-password" })}
+						/>
+					</CardContent>
+					<CardFooter className="flex-col">
+						<FormSubmit
+							stacked
+							className="w-full"
+							messageId="form.fix-fields.continue"
+							color="primary"
+							size="lg"
+							isLoading={isSubmitting}
+							disabled={isSubmitting}
+						>
+							<T id="setup.create-account" />
+						</FormSubmit>
+					</CardFooter>
+				</HookForm>
+			</Card>
+		</AuthLayout>
 	);
 }

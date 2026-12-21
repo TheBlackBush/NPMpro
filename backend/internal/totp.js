@@ -1,27 +1,29 @@
 import { createGuardrails, generateSecret, generateURI, verify } from "otplib";
+import { maintenance } from "../lib/database/maintenance.js";
 import errs from "../lib/error.js";
+import { isSealed, openSecret, sealSecret } from "../lib/totp-secret.js";
 import authModel from "../models/auth.js";
 import now from "../models/now_helper.js";
 import userModel from "../models/user.js";
 import internalAuditLog from "./audit-log.js";
 import internalUser from "./user.js";
 
-const APP_NAME = "NPMplus";
+const APP_NAME = "NPMpro";
 
 const usedSteps = new Map();
 const startStep = Math.floor(Date.now() / 30000);
 
 const internalTotp = {
 	/**
-	 * Check if user has TOTP enabled
 	 * @param {number} userId
+	 * @param {Object} [trx]
 	 * @returns {Promise<boolean>}
 	 */
 	isEnabled: async (userId, trx) =>
 		(await authModel.query(trx).where("user_id", userId).andWhere("type", "totp").resultSize()) > 0,
 
 	/**
-	 * Start TOTP setup - store pending secret
+	 * Stores the pending secret
 	 *
 	 * @param   {Access}  access
 	 * @param   {number} userId
@@ -33,7 +35,6 @@ const internalTotp = {
 		}
 		const user = await internalUser.get(access, { id: userId });
 
-		// ensure user isn't already setup for totp
 		if (await internalTotp.isEnabled(userId)) {
 			throw new errs.ValidationError("TOTP is already enabled");
 		}
@@ -47,18 +48,21 @@ const internalTotp = {
 
 		await authModel.transaction(async (trx) => {
 			await authModel.query(trx).where("user_id", userId).andWhere("type", "totp_pending").delete();
-			await authModel.query(trx).insert({ user_id: userId, type: "totp_pending", secret, meta: {} });
+			await authModel
+				.query(trx)
+				.insert({ user_id: userId, type: "totp_pending", secret: sealSecret(secret), meta: {} });
 		});
 
 		return { secret, otpauth_url };
 	},
 
 	/**
-	 * Enable TOTP after verifying code
+	 * Confirms the pending setup with a code (within 10 minutes); the user's older sessions end
 	 *
 	 * @param   {Access}  access
 	 * @param   {number}  userId
 	 * @param   {string}  code
+	 * @param   {Function}  [onEnable]  async (trx), runs in the transaction of the switch
 	 * @returns {Promise<void>}
 	 */
 	enable: async (access, userId, code, onEnable) => {
@@ -87,7 +91,7 @@ const internalTotp = {
 			throw new errs.ValidationError("TOTP setup has expired");
 		}
 
-		const result = await verify({ token: code, secret: pending.secret });
+		const result = await verify({ token: code, secret: openSecret(pending.secret) });
 		if (!result.valid) {
 			throw new errs.ValidationError("Invalid verification code", "error.invalid-code");
 		}
@@ -106,7 +110,7 @@ const internalTotp = {
 			await userModel
 				.query(trx)
 				.where("id", userId)
-				.patch({ npmplus_token_valid_after: Math.floor(Date.now() / 1000) });
+				.patch({ npmpro_token_valid_after: Math.floor(Date.now() / 1000) });
 
 			await onEnable?.(trx);
 		});
@@ -124,11 +128,12 @@ const internalTotp = {
 	},
 
 	/**
-	 * Disable TOTP (checks and code verification happen on the MFA layer)
+	 * Checks and code verification happen on the MFA layer
 	 *
 	 * @param   {Access}  access
 	 * @param   {number}  userId
 	 * @param   {boolean} skipAudit
+	 * @param   {Function}  [onDisable]  async (trx), runs in the transaction of the removal
 	 * @returns {Promise<void>}
 	 */
 	disable: async (access, userId, skipAudit, onDisable) => {
@@ -152,7 +157,8 @@ const internalTotp = {
 	},
 
 	/**
-	 * Verify a TOTP code
+	 * Whether the code is the current code of the enrolled secret. Each 30 second step counts once, and a secret that is
+	 * still stored in plain text is sealed at the first good code.
 	 *
 	 * @param   {number} userId
 	 * @param   {string} code
@@ -165,13 +171,17 @@ const internalTotp = {
 			return false;
 		}
 
+		let secret;
+		try {
+			secret = openSecret(enrolled.secret);
+		} catch {
+			// the encryption key changed: the code cannot be checked (backup codes still work)
+			return false;
+		}
 		const result = await verify({
 			token: code,
-			secret: enrolled.secret,
-			// These guardrails lower the minimum length requirement for secrets.
-			// In v12 of otplib the default minimum length is 10 and in v13 it is 16.
-			// Since there are totp secrets in the wild generated with v12 we need to allow shorter secrets
-			// so people won't be locked out when upgrading.
+			secret,
+			// otplib v12 accepted secrets of 10 bytes (v13: 16); v12 secrets exist, so keep 10 or users are locked out
 			guardrails: createGuardrails({
 				MIN_SECRET_BYTES: 10,
 			}),
@@ -180,6 +190,18 @@ const internalTotp = {
 		if (!result.valid || (usedSteps.get(enrolled.id) ?? startStep) >= result.timeStep) return false;
 
 		usedSteps.set(enrolled.id, result.timeStep);
+		// not during a database move: the secret is sealed at a later login
+		const release = isSealed(enrolled.secret) ? null : maintenance.tryBeginWrite();
+		if (release) {
+			try {
+				await authModel
+					.query()
+					.findById(enrolled.id)
+					.patch({ secret: sealSecret(secret) });
+			} finally {
+				release();
+			}
+		}
 		return true;
 	},
 };

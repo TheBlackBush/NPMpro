@@ -1,27 +1,28 @@
-import {
-	createColumnHelper,
-	createSortedRowModel,
-	rowSortingFeature,
-	sortFn_alphanumeric,
-	sortFn_datetime,
-	sortFn_text,
-	tableFeatures,
-	useTable,
-} from "@tanstack/react-table";
+import { createColumnHelper } from "@tanstack/react-table";
+import { Eye } from "lucide-react";
 import { useMemo } from "react";
 import { EventFormatter, GravatarFormatter } from "src/components";
+import { Button } from "src/components/Button";
 import { TableLayout } from "src/components/Table/TableLayout";
-import { intl, T } from "src/locale";
+import { useAppTable } from "src/components/Table/useAppTable";
+import { formatDateTime, intl } from "src/locale";
+import { auditActorName } from "src/modules/AuditLog";
 
-const features = tableFeatures({
-	rowSortingFeature,
-	sortedRowModel: createSortedRowModel(),
-	sortFns: {
-		alphanumeric: sortFn_alphanumeric,
-		datetime: sortFn_datetime,
-		text: sortFn_text,
-	},
-});
+const actorName = (row) =>
+	auditActorName(row, {
+		system: intl.formatMessage({ id: "auditlog.system" }),
+		deleted: intl.formatMessage({ id: "user.deleted" }),
+	});
+
+// what a row shows first: the object (type and name or domains), the user and the date; each button gets its own name
+function eventName(row) {
+	const type = intl.formatMessage({ id: row.objectType, defaultMessage: row.objectType });
+	const value = row.meta?.domainNames?.join(", ") || row.meta?.name || row.meta?.id || row.meta?.server || "";
+	const via = row.npmproApiTokenName
+		? intl.formatMessage({ id: "audit.via-token" }, { name: row.npmproApiTokenName })
+		: "";
+	return [`${type} ${value}`.trim(), actorName(row), via, formatDateTime(row.createdOn)].filter(Boolean).join(", ");
+}
 
 export default function Table({ data, isFetching, onSelectItem }) {
 	const columnHelper = createColumnHelper();
@@ -29,56 +30,59 @@ export default function Table({ data, isFetching, onSelectItem }) {
 		() => [
 			columnHelper.accessor((row) => row.user?.name, {
 				id: "avatar",
+				enableSorting: false,
 				cell: (info) => {
-					const value = info.row.original.user;
-					return (
-						<GravatarFormatter
-							url={value ? value.avatar : ""}
-							name={value ? value.name : intl.formatMessage({ id: "user.deleted" })}
-						/>
-					);
+					const row = info.row.original;
+					return <GravatarFormatter url={row.user ? row.user.avatar : ""} name={actorName(row)} />;
 				},
 				meta: {
-					className: "w-1",
+					className: "w-px whitespace-nowrap pr-4",
 				},
 			}),
 			columnHelper.accessor((row) => row.createdOn, {
 				id: "log",
 				header: intl.formatMessage({ id: "column.event" }),
 				cell: (info) => <EventFormatter row={info.row.original} />,
+				// long domain lists wrap instead of widening the scroll area
+				meta: {
+					className: "whitespace-normal",
+				},
 			}),
 			columnHelper.display({
 				id: "details",
 				cell: (info) => (
-					<button
+					<Button
 						type="button"
-						className="btn btn-action btn-sm px-1"
+						variant="ghost"
+						size="icon-sm"
+						aria-label={intl.formatMessage(
+							{ id: "auditlog.details-for" },
+							{ name: eventName(info.row.original) },
+						)}
+						title={intl.formatMessage({ id: "tooltip.event-details" })}
 						onClick={(e) => {
 							e.preventDefault();
 							onSelectItem?.(info.row.original.id);
 						}}
 					>
-						<T id="action.view-details" />
-					</button>
+						<Eye aria-hidden="true" />
+					</Button>
 				),
 				meta: {
-					className: "text-end w-1",
+					className: "text-right whitespace-nowrap",
 				},
 			}),
 		],
 		[columnHelper, onSelectItem],
 	);
 
-	const tableInstance = useTable({
-		features,
+	const tableInstance = useAppTable({
 		columns: columnHelper.columns(columns),
 		data,
-		getRowId: (row) => `${row.id}`,
-		meta: {
-			isFetching,
-		},
-		enableSortingRemoval: false,
+		meta: { isFetching },
 	});
 
-	return <TableLayout tableInstance={tableInstance} />;
+	return (
+		<TableLayout tableInstance={tableInstance} layout="scroll" label={intl.formatMessage({ id: "auditlogs" })} />
+	);
 }

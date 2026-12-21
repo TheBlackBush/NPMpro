@@ -1,18 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useState } from "react";
-import { useIntervalWhen } from "rooks";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { deleteToken, getToken, refreshToken, revokeSessions, verifyTotp } from "src/api/backend";
 import AuthStore from "src/modules/AuthStore";
-import { getCookie } from "src/modules/Cookies";
+import { deleteCookie, getCookie } from "src/modules/Cookies";
+import { clearOidcError } from "src/modules/Oidc";
+import { signingOut } from "src/modules/SessionEnded";
 
 const AuthContext = createContext(null);
 
 function AuthProvider({ children, tokenRefreshInterval = 5 * 60 * 1000 }) {
 	const queryClient = useQueryClient();
 	const [authenticated, setAuthenticated] = useState(AuthStore.hasActiveToken());
-	const [totpChallenge, setTotpChallenge] = useState(() => getCookie("__Host-npmplus_oidc_totp_required") === "true");
+	const [totpChallenge, setTotpChallenge] = useState(() => getCookie("__Host-npmpro_oidc_totp_required") === "true");
 
 	const handleTokenUpdate = (response) => {
+		clearOidcError();
 		AuthStore.set(response);
 		setAuthenticated(true);
 		setTotpChallenge(false);
@@ -39,19 +41,19 @@ function AuthProvider({ children, tokenRefreshInterval = 5 * 60 * 1000 }) {
 		setTotpChallenge(false);
 	};
 
-	const logout = async () => {
-		await deleteToken();
-		AuthStore.clear();
-		setAuthenticated(false);
-		queryClient.clear();
-	};
+	// signingOut: a request in flight that meets the deleted session does not show "Your session ended" after a sign-out
+	const signOut = (request) =>
+		signingOut(async () => {
+			await request();
+			clearOidcError();
+			AuthStore.clear();
+			setAuthenticated(false);
+			queryClient.clear();
+		});
 
-	const logoutEverywhere = async () => {
-		await revokeSessions("me");
-		AuthStore.clear();
-		setAuthenticated(false);
-		queryClient.clear();
-	};
+	const logout = () => signOut(() => deleteToken());
+
+	const logoutEverywhere = () => signOut(() => revokeSessions("me"));
 
 	const refresh = async (reload = true) => {
 		try {
@@ -65,22 +67,26 @@ function AuthProvider({ children, tokenRefreshInterval = 5 * 60 * 1000 }) {
 	useEffect(() => {
 		if (!authenticated) {
 			if (totpChallenge) {
-				window.cookieStore.delete("__Host-npmplus_oidc_totp_required");
+				deleteCookie("__Host-npmpro_oidc_totp_required");
 				return;
 			}
 			void refresh(false);
 		}
 	});
 
-	useIntervalWhen(
-		() => {
+	// refreshes the token every tokenRefreshInterval while signed in; the latest render's state is read through a ref
+	const refreshTick = useRef(null);
+	useEffect(() => {
+		refreshTick.current = () => {
 			if (authenticated) {
 				void refresh();
 			}
-		},
-		tokenRefreshInterval,
-		true,
-	);
+		};
+	});
+	useEffect(() => {
+		const timer = window.setInterval(() => refreshTick.current?.(), tokenRefreshInterval);
+		return () => window.clearInterval(timer);
+	}, [tokenRefreshInterval]);
 
 	const value = {
 		authenticated,
@@ -90,6 +96,7 @@ function AuthProvider({ children, tokenRefreshInterval = 5 * 60 * 1000 }) {
 		cancelTotp,
 		logout,
 		logoutEverywhere,
+		refresh,
 	};
 
 	return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

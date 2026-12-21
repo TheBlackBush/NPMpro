@@ -1,104 +1,85 @@
-import { IconCopy, IconDotsVertical, IconEdit, IconPower, IconTrash } from "@tabler/icons-react";
-import {
-	createColumnHelper,
-	createSortedRowModel,
-	rowSortingFeature,
-	sortFn_alphanumeric,
-	sortFn_datetime,
-	sortFn_text,
-	tableFeatures,
-	useTable,
-} from "@tanstack/react-table";
+import { Zap } from "lucide-react";
 import { useMemo } from "react";
+import { AccessListFormatter } from "src/components/Table/Formatter/AccessListformatter";
+import { HostTable } from "src/components/Table/HostTable";
 import {
-	AccessListFormatter,
-	CertificateFormatter,
-	DomainsFormatter,
-	EmptyData,
-	GravatarFormatter,
-	HasPermission,
-	StatusFormatter,
-} from "src/components";
-import { TableLayout } from "src/components/Table/TableLayout";
-import { intl, T } from "src/locale";
-import { forwardSummary } from "src/modules/Forward";
-import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
+	actionsColumn,
+	certificateColumn,
+	domainsColumn,
+	idColumn,
+	ownerColumn,
+	statusColumn,
+} from "src/components/Table/hostColumns";
+import { appColumnHelper as columnHelper } from "src/components/Table/useAppTable";
+import { Badge } from "src/components/ui/badge";
+import { intl } from "src/locale";
+import { forwardSummary, moreServersLabel } from "src/modules/Forward";
+import { PROXY_HOSTS } from "src/modules/Permissions";
 
-const features = tableFeatures({
-	rowSortingFeature,
-	sortedRowModel: createSortedRowModel(),
-	sortFns: {
-		alphanumeric: sortFn_alphanumeric,
-		datetime: sortFn_datetime,
-		text: sortFn_text,
-	},
-});
+const ROW = { permission: PROXY_HOSTS, object: "proxy-host", rowName: (host) => host.domainNames[0] ?? `#${host.id}` };
+const EMPTY = { icon: Zap, section: PROXY_HOSTS, object: "proxy-host", objects: "proxy-hosts" };
 
-export default function Table({
-	data,
-	isFetching,
-	onEdit,
-	onClone,
-	onDelete,
-	onDisableToggle,
-	onNew,
-	isFiltered,
-	sorting,
-	onSortingChange,
-	showHeader,
-	groupBy,
-	renderGroupLabel,
-}) {
-	const columnHelper = createColumnHelper();
-	const columns = useMemo(
+const accessSummary = (row) =>
+	row.accessLists.length > 0
+		? row.accessLists.map((list) => list.name).join(", ")
+		: intl.formatMessage({
+				id: row.npmproAccessListType === "custom" ? "access-list.custom" : "access-list.public",
+			});
+
+// shared with the list page, which hands the sortable columns to the phone "Sort by" in ListToolbar
+export function useColumns() {
+	return useMemo(
 		() => [
-			columnHelper.accessor((row) => row.owner?.name, {
-				id: "owner",
-				cell: (info) => {
-					const value = info.row.original.owner;
-					return (
-						<GravatarFormatter
-							url={value ? value.avatar : ""}
-							name={value ? value.name : intl.formatMessage({ id: "user.deleted" })}
-						/>
-					);
-				},
-				meta: {
-					className: "w-1",
-				},
-			}),
-			columnHelper.accessor((row) => row.domainNames.join(", "), {
-				id: "domainNames",
-				header: intl.formatMessage({ id: "column.source" }),
-				cell: (info) => {
-					const value = info.row.original;
-					return <DomainsFormatter domains={value.domainNames} createdOn={value.createdOn} />;
-				},
-			}),
+			ownerColumn(),
+			domainsColumn(),
 			columnHelper.accessor(forwardSummary, {
 				id: "forwardHost",
+				meta: {
+					mobile: "summary",
+					summaryText: (row) => {
+						const more = moreServersLabel(row);
+						const summary = forwardSummary(row);
+						if (!summary && !more) return null;
+						return more ? `${summary} ${more.text}`.trim() : summary;
+					},
+				},
 				header: intl.formatMessage({ id: "column.destination" }),
 				cell: (info) => {
+					const more = moreServersLabel(info.row.original);
+					const moreText = more
+						? intl.formatMessage({ id: "upstream.more-servers" }, { count: more.count })
+						: "";
+					// "+2" is read as its words ("2 more servers")
+					const badge = more ? (
+						<Badge variant="secondary" className="ms-2" title={moreText}>
+							<span aria-hidden="true">{more.text}</span>
+							<span className="sr-only">{moreText}</span>
+						</Badge>
+					) : null;
 					if (info.row.original.forwardScheme === "path" || !info.getValue()) {
-						return info.getValue();
+						return (
+							<>
+								{info.getValue()}
+								{badge}
+							</>
+						);
 					}
 					return (
-						<a href={info.getValue()} target="_blank" rel="noopener">
-							{info.getValue()}
-						</a>
+						<>
+							<a href={info.getValue()} target="_blank" rel="noopener">
+								{info.getValue()}
+							</a>
+							{badge}
+						</>
 					);
 				},
 			}),
-			columnHelper.accessor((row) => (row.certificate ? row.certificate.provider : "http-only"), {
-				id: "certificate",
-				header: intl.formatMessage({ id: "column.ssl" }),
-				cell: (info) => <CertificateFormatter certificate={info.row.original.certificate} />,
-			}),
+			certificateColumn(),
 			columnHelper.accessor(
 				(row) => {
 					const { accessLists } = row;
 					const triggerLabel = intl.formatMessage({
-						id: row.npmplusAccessListType === "custom" ? "access-list.custom" : "access-list.public",
+						id: row.npmproAccessListType === "custom" ? "access-list.custom" : "access-list.public",
 					});
 					if (accessLists.length === 1) {
 						return accessLists[0].name;
@@ -107,151 +88,26 @@ export default function Table({
 				},
 				{
 					id: "accessList",
+					meta: { mobile: "summary", summaryText: accessSummary },
 					header: intl.formatMessage({ id: "column.access" }),
 					cell: (info) => (
 						<AccessListFormatter
 							proxyHostId={info.row.original.id}
 							locations={info.row.original.locations}
 							access={info.row.original.accessLists}
-							type={info.row.original.npmplusAccessListType}
+							type={info.row.original.npmproAccessListType}
 						/>
 					),
 				},
 			),
-			columnHelper.accessor(
-				(row) => {
-					if (!row.enabled) return "3disabled";
-					if (row.npmplusNginxOnline) return "2online";
-					return "1offline";
-				},
-				{
-					id: "enabled",
-					header: intl.formatMessage({ id: "column.status" }),
-					cell: (info) => {
-						const value = info.row.original;
-						return (
-							<StatusFormatter
-								enabled={value.enabled}
-								nginxOnline={value.npmplusNginxOnline}
-								nginxErr={value.npmplusNginxErr}
-							/>
-						);
-					},
-				},
-			),
-			columnHelper.accessor((row) => row.id, {
-				id: "id",
-				header: "ID",
-				cell: (info) => info.getValue(),
-				meta: {
-					className: "text-end w-1",
-				},
-			}),
-			columnHelper.display({
-				id: "actions",
-				cell: (info) => (
-					<span className="dropdown">
-						<button
-							type="button"
-							className="btn dropdown-toggle btn-action btn-sm px-1"
-							data-bs-boundary="viewport"
-							data-bs-toggle="dropdown"
-							data-bs-popper-config='{"strategy":"fixed"}'
-						>
-							<IconDotsVertical />
-						</button>
-						<div className="dropdown-menu dropdown-menu-end">
-							<span className="dropdown-header">
-								<T
-									id="object.actions-title"
-									tData={{ object: "proxy-host" }}
-									data={{ id: info.row.original.id }}
-								/>
-							</span>
-							<button
-								type="button"
-								className="dropdown-item"
-								onClick={() => {
-									onEdit?.(info.row.original.id);
-								}}
-							>
-								<IconEdit size={16} />
-								<T id="action.edit" />
-							</button>
-							<HasPermission section={PROXY_HOSTS} permission={MANAGE} hideError>
-								<button
-									type="button"
-									className="dropdown-item"
-									onClick={() => {
-										onClone?.(info.row.original.id);
-									}}
-								>
-									<IconCopy size={16} />
-									<T id="action.clone" />
-								</button>
-								<button
-									type="button"
-									className="dropdown-item"
-									onClick={() => {
-										onDisableToggle?.(info.row.original.id, !info.row.original.enabled);
-									}}
-								>
-									<IconPower size={16} />
-									<T id={info.row.original.enabled ? "action.disable" : "action.enable"} />
-								</button>
-								<div className="dropdown-divider" />
-								<button
-									type="button"
-									className="dropdown-item"
-									onClick={() => {
-										onDelete?.(info.row.original.id);
-									}}
-								>
-									<IconTrash size={16} />
-									<T id="action.delete" />
-								</button>
-							</HasPermission>
-						</div>
-					</span>
-				),
-				meta: {
-					className: "text-end w-1",
-				},
-			}),
+			statusColumn(),
+			idColumn(),
+			actionsColumn(ROW),
 		],
-		[columnHelper, onEdit, onClone, onDisableToggle, onDelete],
+		[],
 	);
+}
 
-	const tableInstance = useTable({
-		features,
-		columns: columnHelper.columns(columns),
-		data,
-		getRowId: (row) => `${row.id}`,
-		meta: {
-			isFetching,
-		},
-		enableSortingRemoval: false,
-		state: { sorting },
-		onSortingChange,
-	});
-
-	return (
-		<TableLayout
-			tableInstance={tableInstance}
-			showHeader={showHeader}
-			groupBy={groupBy}
-			renderGroupLabel={renderGroupLabel}
-			emptyState={
-				<EmptyData
-					object="proxy-host"
-					objects="proxy-hosts"
-					tableInstance={tableInstance}
-					onNew={onNew}
-					isFiltered={isFiltered}
-					color="lime"
-					permissionSection={PROXY_HOSTS}
-				/>
-			}
-		/>
-	);
+export default function Table(props) {
+	return <HostTable {...props} columns={useColumns()} empty={EMPTY} />;
 }

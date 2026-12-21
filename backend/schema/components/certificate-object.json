@@ -10,10 +10,12 @@
 		"nice_name",
 		"domain_names",
 		"expires_on",
-		"npmplus_reuse_key",
-		"npmplus_dns_challenge",
-		"npmplus_dns_provider",
-		"npmplus_propagation_seconds"
+		"npmpro_reuse_key",
+		"npmpro_acme_server",
+		"npmpro_dns_challenge",
+		"npmpro_dns_provider",
+		"npmpro_dns_credential_id",
+		"npmpro_propagation_seconds"
 	],
 	"additionalProperties": false,
 	"properties": {
@@ -30,6 +32,7 @@
 			"$ref": "../common.json#/properties/user_id"
 		},
 		"provider": {
+			"description": "Where the certificate comes from: letsencrypt (an ACME server), other (uploaded) or mtls (a client CA)",
 			"$ref": "../common.json#/properties/ssl_provider"
 		},
 		"nice_name": {
@@ -96,37 +99,58 @@
 		"owner": {
 			"$ref": "./user-object.json"
 		},
-		"npmplus_reuse_key": {
+		"npmpro_valid_from": {
+			"description": "Date and time the certificate becomes valid, null until it is read from the certificate file",
+			"readOnly": true,
+			"type": [
+				"string",
+				"null"
+			],
+			"example": "2025-07-30T04:17:54.000Z"
+		},
+		"npmpro_reuse_key": {
 			"description": "Reuse the private key on renewal",
 			"type": "boolean",
 			"default": false,
 			"example": false
 		},
-		"npmplus_dns_challenge": {
+		"npmpro_dns_challenge": {
 			"description": "Use the DNS challenge",
 			"type": "boolean",
 			"default": false,
 			"example": false
 		},
-		"npmplus_dns_provider": {
+		"npmpro_acme_server": {
+			"description": "The CA that issued the certificate (an ACME directory URL); null for custom and mTLS certificates. On a create request: the CA to request from, default the instance CA",
+			"type": [
+				"string",
+				"null"
+			],
+			"maxLength": 255,
+			"pattern": "^https?://\\S+$",
+			"example": "https://acme-v02.api.letsencrypt.org/directory"
+		},
+		"npmpro_dns_provider": {
 			"description": "DNS provider",
 			"type": "string",
 			"maxLength": 255,
 			"default": "",
 			"example": "cloudflare"
 		},
-		"npmplus_dns_provider_credentials": {
-			"description": "DNS provider credentials",
-			"type": "string",
-			"writeOnly": true,
-			"default": "",
-			"example": "dns_cloudflare_api_token=123"
+		"npmpro_dns_credential_id": {
+			"description": "Saved DNS credential used for the DNS challenge",
+			"type": [
+				"integer",
+				"null"
+			],
+			"minimum": 1,
+			"example": 1
 		},
-		"npmplus_propagation_seconds": {
-			"description": "DNS propagation seconds, 0 uses the default of the DNS plugin",
+		"npmpro_propagation_seconds": {
+			"description": "DNS propagation seconds (0 to 3600), 0 uses the default of the DNS plugin",
 			"type": "integer",
 			"minimum": 0,
-			"maximum": 7200,
+			"maximum": 3600,
 			"default": 0,
 			"example": 0
 		}

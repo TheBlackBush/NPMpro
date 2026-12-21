@@ -1,0 +1,59 @@
+{
+	"operationId": "deleteBackupSchedule",
+	"summary": "Delete a backup schedule",
+	"description": "Deletes the schedule. Its stored files stay as plain stored backups, unless files is true, which removes them too and fails with busy (409) while a backup or restore runs.\n\nNeeds: an administrator (a token needs its Administrator switch) and the token's Allow delete switch",
+	"tags": [
+		"backups"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "id",
+			"description": "Schedule id",
+			"required": true,
+			"schema": {
+				"type": "string",
+				"pattern": "^[1-9]\\d{0,9}$"
+			},
+			"example": "1"
+		},
+		{
+			"in": "query",
+			"name": "files",
+			"description": "true removes the schedule's stored files as well; anything else keeps them.",
+			"required": false,
+			"schema": {
+				"type": "string",
+				"enum": [
+					"true",
+					"false"
+				]
+			}
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "true when the schedule was deleted",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "boolean"
+					},
+					"examples": {
+						"default": {
+							"value": true
+						}
+					}
+				}
+			}
+		}
+	}
+}

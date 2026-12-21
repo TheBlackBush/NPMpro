@@ -1,0 +1,486 @@
+{
+	"type": "object",
+	"description": "The effective nginx settings: each value, the fields an environment variable sets, and when a change takes effect",
+	"additionalProperties": false,
+	"required": [
+		"worker_processes",
+		"worker_connections",
+		"worker_shutdown_timeout",
+		"cpu_affinity",
+		"resolver_addresses",
+		"resolver_hosts",
+		"resolver_ipv6",
+		"resolver_valid",
+		"log_not_found",
+		"tls12",
+		"force_mlkem",
+		"secp_curves",
+		"rsa_pkcs1",
+		"module_njs",
+		"module_ldap",
+		"module_ntlm",
+		"module_vts",
+		"locked",
+		"locked_by",
+		"shadowed",
+		"locked_reason",
+		"applies",
+		"restart_pending"
+	],
+	"properties": {
+		"worker_processes": {
+			"type": "string",
+			"pattern": "^(auto|[1-9][0-9]{0,3})$",
+			"maxLength": 4,
+			"description": "Worker processes: auto or a number from 1 to cpu_count (env NGINX_WORKER_PROCESSES)"
+		},
+		"worker_connections": {
+			"type": "integer",
+			"minimum": 64,
+			"maximum": 65535,
+			"description": "Connections per worker process (env NGINX_WORKER_CONNECTIONS)"
+		},
+		"worker_shutdown_timeout": {
+			"type": "string",
+			"pattern": "^[0-9]+(ms|s|m|h|d|w|M|y)?([0-9]+(ms|s|m|h|d|w|M|y))*$",
+			"maxLength": 32,
+			"description": "How long an old worker may finish its connections after a reload: 0 or an nginx time such as 1h or 30s (env NGINX_WORKER_SHUTDOWN_TIMEOUT)"
+		},
+		"cpu_affinity": {
+			"type": "string",
+			"pattern": "^(off|auto|[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*)$",
+			"maxLength": 256,
+			"description": "Pin the workers to CPUs: off, auto (the CPUs the container may use) or a CPU list such as 16-19 or 16,18,20, cut to the CPUs the container may use when nginx starts or reloads (env NGINX_CPU_AFFINITY)"
+		},
+		"resolver_addresses": {
+			"type": "array",
+			"maxItems": 8,
+			"items": {
+				"type": "string",
+				"minLength": 1,
+				"maxLength": 64
+			},
+			"description": "Addresses of the DNS servers nginx asks for upstream names: IPv4 addresses or IPv6 addresses in brackets, each with an optional :port, at most 8; empty: the container's own resolvers from /etc/resolv.conf (env NGINX_RESOLVER, space separated)"
+		},
+		"resolver_hosts": {
+			"type": "boolean",
+			"description": "Let nginx resolve names from /etc/hosts before asking the DNS servers (env NGINX_RESOLVER_HOSTS)"
+		},
+		"resolver_ipv6": {
+			"type": "boolean",
+			"description": "Let nginx resolve names to IPv6 addresses (AAAA records) (env NGINX_RESOLVER_IPV6)"
+		},
+		"resolver_valid": {
+			"type": "string",
+			"pattern": "^([0-9]+(s|m|h|d|w|M|y)?([0-9]+(s|m|h|d|w|M|y))*)?$",
+			"maxLength": 32,
+			"description": "How long nginx keeps an answer, overriding the TTL of the record: an nginx time in seconds or longer such as 30s or 5m, not 0 and not ms; empty: the TTL of each answer (env NGINX_RESOLVER_VALID)"
+		},
+		"log_not_found": {
+			"type": "boolean",
+			"description": "Log requests for missing files in the error log (env NGINX_LOG_NOT_FOUND)"
+		},
+		"tls12": {
+			"type": "boolean",
+			"description": "Allow TLS 1.2 besides TLS 1.3 (env NGINX_DISABLE_TLS12, inverted); off while force_mlkem is on"
+		},
+		"force_mlkem": {
+			"type": "boolean",
+			"description": "Only offer the post-quantum key exchange X25519MLKEM768, which turns TLS 1.2 and the NIST P curves off (env NGINX_FORCE_X25519MLKEM768)"
+		},
+		"secp_curves": {
+			"type": "boolean",
+			"description": "Trust the NIST P (secp) curves (env NGINX_TRUST_SECPR1); off while force_mlkem is on"
+		},
+		"rsa_pkcs1": {
+			"type": "boolean",
+			"description": "Allow RSA PKCS#1 v1.5 signatures (env NGINX_TRUST_RSA_PKCS1)"
+		},
+		"module_njs": {
+			"type": "boolean",
+			"description": "Load the njs module (env NGINX_LOAD_NJS_MODULE)"
+		},
+		"module_ldap": {
+			"type": "boolean",
+			"description": "Load the LDAP auth module (env NGINX_LOAD_LDAP_MODULE)"
+		},
+		"module_ntlm": {
+			"type": "boolean",
+			"description": "Load the NTLM module (env NGINX_LOAD_NTLM_MODULE)"
+		},
+		"module_vts": {
+			"type": "boolean",
+			"description": "Load the virtual host traffic status module (env NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE)"
+		},
+		"locked": {
+			"type": "array",
+			"items": {
+				"type": "string",
+				"enum": [
+					"worker_processes",
+					"worker_connections",
+					"worker_shutdown_timeout",
+					"cpu_affinity",
+					"resolver_addresses",
+					"resolver_hosts",
+					"resolver_ipv6",
+					"resolver_valid",
+					"log_not_found",
+					"tls12",
+					"force_mlkem",
+					"secp_curves",
+					"rsa_pkcs1",
+					"module_njs",
+					"module_ldap",
+					"module_ntlm",
+					"module_vts"
+				]
+			},
+			"description": "Fields that cannot be changed because an environment variable sets them, or forces them (see locked_by and locked_reason). A save ignores them (read only)"
+		},
+		"locked_by": {
+			"type": "object",
+			"description": "For each locked field, the environment variable that sets it. A field locked by its own variable names that variable; a field another setting forces names the variable of that setting (read only)",
+			"additionalProperties": false,
+			"properties": {
+				"worker_processes": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the worker processes: NGINX_WORKER_PROCESSES"
+				},
+				"worker_connections": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the worker connections: NGINX_WORKER_CONNECTIONS"
+				},
+				"worker_shutdown_timeout": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the worker shutdown timeout: NGINX_WORKER_SHUTDOWN_TIMEOUT"
+				},
+				"cpu_affinity": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the cpu affinity: NGINX_CPU_AFFINITY"
+				},
+				"resolver_addresses": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the resolver addresses: NGINX_RESOLVER"
+				},
+				"resolver_hosts": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the resolver hosts: NGINX_RESOLVER_HOSTS"
+				},
+				"resolver_ipv6": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the resolver ipv6: NGINX_RESOLVER_IPV6"
+				},
+				"resolver_valid": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the resolver valid: NGINX_RESOLVER_VALID"
+				},
+				"log_not_found": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the log not found: NGINX_LOG_NOT_FOUND"
+				},
+				"tls12": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the tls12: NGINX_DISABLE_TLS12, or NGINX_FORCE_X25519MLKEM768 when it forces the field"
+				},
+				"force_mlkem": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the force mlkem: NGINX_FORCE_X25519MLKEM768"
+				},
+				"secp_curves": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the secp curves: NGINX_TRUST_SECPR1, or NGINX_FORCE_X25519MLKEM768 when it forces the field"
+				},
+				"rsa_pkcs1": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the rsa pkcs1: NGINX_TRUST_RSA_PKCS1"
+				},
+				"module_njs": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the module njs: NGINX_LOAD_NJS_MODULE"
+				},
+				"module_ldap": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the module ldap: NGINX_LOAD_LDAP_MODULE"
+				},
+				"module_ntlm": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the module ntlm: NGINX_LOAD_NTLM_MODULE"
+				},
+				"module_vts": {
+					"type": "string",
+					"pattern": "^[A-Z][A-Z0-9_]*$",
+					"description": "Name of the variable that locks the module vts: NGINX_LOAD_VHOST_TRAFFIC_STATUS_MODULE"
+				}
+			}
+		},
+		"shadowed": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"description": "The locked fields that hold a saved value the environment variable hides (names only, never a value); the saved value applies again when the variable is removed"
+		},
+		"locked_reason": {
+			"type": "object",
+			"description": "Fields locked by the post-quantum only setting (an indirect lock), with the reason: force-mlkem (turned on by NGINX_FORCE_X25519MLKEM768), force-mlkem-setting (turned on by the setting: not an env lock). Fields locked by their own variable are not listed.",
+			"additionalProperties": false,
+			"properties": {
+				"tls12": {
+					"type": "string",
+					"enum": [
+						"force-mlkem",
+						"force-mlkem-setting"
+					],
+					"description": "Why the tls12 is locked by another setting's variable: force-mlkem or force-mlkem-setting (post-quantum only is on)"
+				},
+				"secp_curves": {
+					"type": "string",
+					"enum": [
+						"force-mlkem",
+						"force-mlkem-setting"
+					],
+					"description": "Why the secp curves is locked by another setting's variable: force-mlkem or force-mlkem-setting (post-quantum only is on)"
+				}
+			}
+		},
+		"applies": {
+			"type": "object",
+			"description": "When a change of each field takes effect",
+			"additionalProperties": false,
+			"required": [
+				"worker_processes",
+				"worker_connections",
+				"worker_shutdown_timeout",
+				"cpu_affinity",
+				"resolver_addresses",
+				"resolver_hosts",
+				"resolver_ipv6",
+				"resolver_valid",
+				"log_not_found",
+				"tls12",
+				"force_mlkem",
+				"secp_curves",
+				"rsa_pkcs1",
+				"module_njs",
+				"module_ldap",
+				"module_ntlm",
+				"module_vts"
+			],
+			"properties": {
+				"worker_processes": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the worker processes takes effect: on save, with an nginx reload"
+				},
+				"worker_connections": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the worker connections takes effect: on save, with an nginx reload"
+				},
+				"worker_shutdown_timeout": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the worker shutdown timeout takes effect: on save, with an nginx reload"
+				},
+				"cpu_affinity": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the cpu affinity takes effect: on save, with an nginx reload"
+				},
+				"resolver_addresses": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the resolver addresses takes effect: on save, with an nginx reload"
+				},
+				"resolver_hosts": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the resolver hosts takes effect: on save, with an nginx reload"
+				},
+				"resolver_ipv6": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the resolver ipv6 takes effect: on save, with an nginx reload"
+				},
+				"resolver_valid": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the resolver valid takes effect: on save, with an nginx reload"
+				},
+				"log_not_found": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the log not found takes effect: on save, with an nginx reload"
+				},
+				"tls12": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the tls12 takes effect: on save, with an nginx reload"
+				},
+				"force_mlkem": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the force mlkem takes effect: on save, with an nginx reload"
+				},
+				"secp_curves": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the secp curves takes effect: on save, with an nginx reload"
+				},
+				"rsa_pkcs1": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the rsa pkcs1 takes effect: on save, with an nginx reload"
+				},
+				"module_njs": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the module njs takes effect: on save, with an nginx reload"
+				},
+				"module_ldap": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the module ldap takes effect: on save, with an nginx reload"
+				},
+				"module_ntlm": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the module ntlm takes effect: on save, with an nginx reload"
+				},
+				"module_vts": {
+					"type": "string",
+					"enum": [
+						"next-certificate",
+						"reload",
+						"immediately"
+					],
+					"description": "When a change of the module vts takes effect: on save, with an nginx reload"
+				}
+			}
+		},
+		"restart_pending": {
+			"type": "array",
+			"description": "Always empty: every nginx setting applies with a reload",
+			"maxItems": 0,
+			"items": {
+				"type": "string"
+			}
+		},
+		"warnings": {
+			"type": "array",
+			"description": "Only in the answer of a save: notes that did not stop it. A resolver address added by the save that did not answer a DNS query within 3 seconds (the value is saved and applied anyway)",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["key", "address", "message_i18n"],
+				"properties": {
+					"key": {
+						"type": "string",
+						"description": "The setting the note is about: resolver_addresses"
+					},
+					"address": {
+						"type": "string",
+						"description": "The resolver address that did not answer, as saved"
+					},
+					"message_i18n": {
+						"type": "string",
+						"description": "The translation key of the note: warning.resolver-no-answer"
+					}
+				}
+			}
+		},
+		"cpu_count": {
+			"type": "integer",
+			"minimum": 1,
+			"description": "CPU threads of the container, the maximum of worker_processes (read only)"
+		},
+		"cpus_allowed": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "The CPUs the container may use (Cpus_allowed_list of the backend process), null when it cannot be read (read only)"
+		}
+	}
+}

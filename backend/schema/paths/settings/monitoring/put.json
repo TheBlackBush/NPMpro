@@ -1,0 +1,99 @@
+{
+	"operationId": "updateMonitoringSettings",
+	"summary": "Update the traffic statistics settings",
+	"description": "Saves the traffic statistics settings; send only what changes. Fields set by environment variables are ignored. Switching traffic_enabled changes the nginx access log; if that fails nothing is saved. delete_stats removes the stored statistics and is refused with 400 unless the same request switches traffic_enabled from true to false.\n\nNeeds: an administrator (a token needs its Administrator switch)",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"requestBody": {
+		"description": "The settings to change",
+		"required": true,
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"minProperties": 1,
+					"properties": {
+						"traffic_enabled": {
+							"type": "boolean",
+							"description": "Whether traffic statistics are on, which writes the nginx access log. Default: off"
+						},
+						"retention_days": {
+							"type": "integer",
+							"minimum": 7,
+							"maximum": 365,
+							"description": "Days the hourly statistics are kept",
+							"example": 30
+						},
+						"show_ips": {
+							"type": "boolean",
+							"description": "Store and show client IP addresses"
+						},
+						"unique_visitors": {
+							"type": "boolean",
+							"description": "Count unique visitors with keyed IP hashes; turning it off deletes them"
+						},
+						"visitors_cap": {
+							"type": "integer",
+							"minimum": 1000,
+							"maximum": 1000000,
+							"description": "Distinct visitors counted per host and day; beyond it new visitors are not counted and the day is marked as capped",
+							"example": 100000
+						},
+						"live_log_history": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 1000,
+							"description": "Lines the Live log shows when it opens (0: only new lines)",
+							"example": 200
+						},
+						"delete_stats": {
+							"type": "boolean",
+							"description": "Whether to delete all stored statistics (counts, top lists, IPs, visitor hashes) with this save. Only allowed together with traffic_enabled going from true to false"
+						}
+					}
+				},
+				"example": {
+					"traffic_enabled": true,
+					"retention_days": 30
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The traffic statistics settings as they are now",
+			"content": {
+				"application/json": {
+					"examples": {
+						"default": {
+							"value": {
+								"traffic_enabled": true,
+								"retention_days": 30,
+								"show_ips": false,
+								"unique_visitors": false,
+								"visitors_cap": 100000,
+								"live_log_history": 200,
+								"locked": [],
+								"locked_by": {},
+								"shadowed": []
+							}
+						}
+					},
+					"schema": {
+						"$ref": "../../../components/monitoring-setting-object.json"
+					}
+				}
+			}
+		}
+	}
+}
