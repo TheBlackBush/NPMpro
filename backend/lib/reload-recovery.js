@@ -47,7 +47,9 @@ const portHolders = async (ports, netstat = runNetstat) => {
 		const { protocol, port, owner } = LISTENER.exec(line.trim())?.groups ?? {};
 		if (!ports.includes(port)) continue;
 		const { pid, name } = OWNER.exec(owner)?.groups ?? {};
-		found.add(`${port}/${protocol}: ${pid ? `${name} (pid ${pid})` : "a process outside this container"}`);
+		found.add(
+			`${port}/${protocol}: ${pid ? `${name || "a process"} (pid ${pid})` : "a process outside this container"}`,
+		);
 	}
 	return [...found];
 };

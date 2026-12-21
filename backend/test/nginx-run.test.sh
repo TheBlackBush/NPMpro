@@ -243,20 +243,35 @@ busy_case x 'tcp 0 0 127.0.0.1:81 0.0.0.0:* LISTEN 9/node' "NPM_IPV4_BINDING=192
 grep -q '^nginx ' "$work/log" && [ ! -s "$work/err" ]
 check "a different admin address does not block" $?
 
-busy_case x 'tcp6 0 0 :::80 :::* LISTEN 9/node' "DISABLE_IPV6=true"
+# busybox netstat prints v6 sockets as tcp/udp with a v6 address, never tcp6
+busy_case x 'tcp 0 0 ::1:80 :::* LISTEN 9/node' "DISABLE_IPV6=true"
 grep -q '^nginx ' "$work/log" && [ ! -s "$work/err" ]
-check "DISABLE_IPV6: a held v6 port does not block" $?
+check "DISABLE_IPV6: a v6 holder on another address does not block" $?
 
-busy_case x 'tcp6 0 0 ::1:80 :::* LISTEN 9/node' "IPV6_BINDING=[2001:db8::5]"
+busy_case x 'tcp 0 0 ::1:80 :::* LISTEN 9/node' "IPV6_BINDING=[2001:db8::5]"
 grep -q '^nginx ' "$work/log" && [ ! -s "$work/err" ]
 check "a different v6 address does not block" $?
 
 fresh
-printf 'tcp6 0 0 :::80 :::* LISTEN 9/node\n' > "$work/netstat"
+printf 'tcp 0 0 :::80 :::* LISTEN 9/node\n' > "$work/netstat"
 (sleep 1; : > "$work/netstat") &
 run_busy
 grep -q 'waiting for port 80/tcp, in use by node (pid 9)' "$work/err"
 check "a wildcard v6 listener blocks the v6 binding" $?
+
+fresh
+printf 'tcp 0 0 :::80 :::* LISTEN 9/node\n' > "$work/netstat"
+(sleep 1; : > "$work/netstat") &
+BUSY_ENV="DISABLE_IPV6=true" run_busy
+grep -q 'waiting for port 80/tcp, in use by node (pid 9)' "$work/err"
+check "DISABLE_IPV6: a dual-stack v6 wildcard listener blocks the v4 binding" $?
+
+fresh
+printf 'tcp 0 0 ::1:81 :::* LISTEN 9/node\n' > "$work/netstat"
+(sleep 1; : > "$work/netstat") &
+BUSY_ENV="NPM_IPV4_BINDING=127.0.0.1 NPM_IPV6_BINDING=[::1]" run_busy
+grep -q 'waiting for port 81/tcp, in use by node (pid 9)' "$work/err"
+check "an equal v6 admin address blocks" $?
 
 fresh
 printf 'tcp 0 0 192.168.1.5:80 0.0.0.0:* LISTEN 9/node\n' > "$work/netstat"

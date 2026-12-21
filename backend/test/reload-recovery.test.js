@@ -96,6 +96,12 @@ it("names who holds the ports, without other ports", async () => {
 	]);
 });
 
+it("names a holder without a name (a process that is ending) by its pid", async () => {
+	const netstat = async () =>
+		"tcp        0      0 0.0.0.0:443             0.0.0.0:*               LISTEN      752/\n";
+	assert.deepEqual(await portHolders(["443"], netstat), ["443/tcp: a process (pid 752)"]);
+});
+
 it("a missing netstat names nobody", async () => {
 	const netstat = () => Promise.reject(new Error("ENOENT"));
 	assert.deepEqual(await portHolders(["443"], netstat), []);

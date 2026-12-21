@@ -62,8 +62,9 @@ end_leftovers() {
     return 0
 }
 
-# "port/protocol holder" for each listener on an address and port nginx binds: a v4 listener blocks the v4 binding only, a
-# v6 one the v6 binding only, and a wildcard (0.0.0.0, ::) or an equal address blocks. The holder is "name (pid N)" or
+# "port/protocol holder" for each listener on an address and port nginx binds. busybox netstat labels v6 sockets tcp/udp
+# too, so the address tells the family: a v4 listener blocks the v4 binding, a v6 one the v6 binding, and a v6 wildcard
+# (normally dual-stack) both; a wildcard (0.0.0.0, ::) or an equal address blocks. The holder is "name (pid N)" or
 # "a process outside this container".
 port_holders() {
     http="${HTTP_PORT:-80}"
@@ -89,11 +90,11 @@ port_holders() {
         $1 ~ /^(tcp|udp)/ {
             addr = $4; sub(/:[0-9]+$/, "", addr); addr = bare(addr)
             port = $4; sub(/^.*:/, "", port)
-            family = ($1 ~ /6$/) ? "6" : "4"; proto = substr($1, 1, 3); key = port "/" proto
+            family = (addr ~ /:/) ? "6" : "4"; proto = substr($1, 1, 3); key = port "/" proto
             hit = 0
             for (i = 1; i <= count; i++) {
                 split(entries[i], e, ",")
-                if (e[1] == family && e[3] == port && e[4] == proto && (any(addr) || any(bare(e[2])) || addr == bare(e[2]))) hit = 1
+                if ((e[1] == family || addr == "::") && e[3] == port && e[4] == proto && (any(addr) || any(bare(e[2])) || addr == bare(e[2]))) hit = 1
             }
             if (!hit || seen[key]++) next
             owner = ""; for (i = ($6 == "LISTEN" ? 7 : 6); i <= NF; i++) owner = owner (owner == "" ? "" : " ") $i
