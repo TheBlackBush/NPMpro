@@ -1,9 +1,10 @@
 #!/usr/bin/env sh
 # Writes the log includes nginx.conf and the default servers read (access-log.conf, error-log.conf, stream-log.conf,
-# tls-log.conf) into $1 from LOGROTATE, TRAFFIC_STATS, NGINX_LOG_FORMAT, NGINX_TLS_HANDSHAKE_LOG, LISTEN_PROXY_PROTOCOL_HTTPS and CrowdSec
-# (CROWDSEC_ENABLED, else ENABLED in the crowdsec.conf $2 the backend writes): CrowdSec reads the log files, so it keeps them on like Write log files. The same lines as
-# backend/lib/log-files.js and backend/lib/traffic/access-log.js (backend/test/log-includes.test.js compares them);
-# the backend rewrites them at start and on every save.
+# tls-log.conf) into $1 from LOGROTATE, TRAFFIC_STATS, NGINX_LOG_FORMAT, NGINX_TLS_HANDSHAKE_LOG,
+# LISTEN_PROXY_PROTOCOL_HTTPS and CrowdSec (CROWDSEC_ENABLED, else ENABLED in the crowdsec.conf $2 the backend writes):
+# CrowdSec reads the log files, so it keeps them on like Write log files. The same lines as backend/lib/log-files.js
+# and backend/lib/traffic/access-log.js (backend/test/log-includes.test.js compares them); the backend rewrites them at
+# start and on every save.
 set -eu
 dir="$1"
 crowdsec_conf="$2"

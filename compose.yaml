@@ -167,7 +167,7 @@ services:
 #      - "AUTH_REQUEST_OAUTH2PROXY_UPSTREAM=http://127.0.0.1:4180"
 #      - "AUTH_REQUEST_VOIDAUTH_UPSTREAM=http://127.0.0.1:3000"
 #      - "AUTH_REQUEST_AUTHELIA_UPSTREAM=http://127.0.0.1:9091"
-#      - "AUTH_REQUEST_AUTHENTIK_UPSTREAM=https://127.0.0.1:9443" # currently only works with the embedded outpost
+#      - "AUTH_REQUEST_AUTHENTIK_UPSTREAM=https://127.0.0.1:9443" # only works with the embedded outpost
 #      - "AUTH_REQUEST_ANUBIS_USE_CUSTOM_IMAGES=false" # use your images from /opt/npmpro/public/anubis (happy.webp, reject.webp, pensive.webp), default true when all three files exist and are not empty
 
       # Logs & monitoring

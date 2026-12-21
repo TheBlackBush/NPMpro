@@ -157,7 +157,7 @@ jobs:
       - name: Translation Placeholders Match
         run: node translations/check-placeholders.js
       - name: Unit Tests with Coverage Floor
-        # the floor covers src/modules, the code with a test harness (measured 98.63, 95.19, 97.34); node's own
+        # the floor covers src/modules, the code with a test harness; node's own
         # --test-coverage-* flags read 98.5 as 98, so scripts/coverage-floor.js checks the decimals
         run: |
           set -o pipefail

@@ -111,8 +111,8 @@ try {
 		report("create_queries", queries, { domains });
 	}
 
-	// the all-hosts traffic view (PERF-3 fix 1): 30 days of hour rows and one day of minute rows per host; the totals
-	// migration, once it exists, writes the all-hosts rows from them
+	// the all-hosts traffic view: 30 days of hour rows and one day of minute rows per host; the totals migration
+	// writes the all-hosts rows from them
 	const { createStore } = await import("../../backend/lib/traffic/store.js");
 	const store = createStore(api.db);
 	const now = Date.UTC(2026, 10, 10, 12, 0, 0);
