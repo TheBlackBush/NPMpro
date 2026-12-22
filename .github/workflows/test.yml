@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:19-alpine@sha256:13bce259ad07db8cc889c7b393bcaef807dd1a3d0d858dfcbbd22d42ac12f357
+        image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
         env:
           POSTGRES_USER: npmpro
           POSTGRES_PASSWORD: ci-throwaway
@@ -30,7 +30,7 @@ jobs:
           --health-timeout 3s
           --health-retries 24
       mysql:
-        image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+        image: mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
         env:
           MYSQL_ROOT_PASSWORD: ci-throwaway-root
           MYSQL_DATABASE: npmpro_test_unit

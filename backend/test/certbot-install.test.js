@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { after, before, beforeEach, it } from "node:test";
+import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
 import { startApi } from "./support/api.js";
 
 // The check after a plugin install: certbot loads every installed plugin at every start, so one that does not load
@@ -9,6 +10,8 @@ import { startApi } from "./support/api.js";
 let api;
 let certbot;
 const PIP = "pip install --no-cache-dir --constraint /usr/local/share/npmpro/certbot-constraints.txt";
+// the pin moves with every certbot update
+const CLOUDFLARE = `certbot-dns-cloudflare==${dnsPlugins.cloudflare.version}`;
 const NOT_REMOVED = /^The certbot plugin of the DNS provider Hetzner stops certbot and could not be removed: /u;
 const NOT_CHECKED = /^certbot could not be checked after the install of the plugin of the DNS provider Cloudflare/u;
 const BROKEN = "The 'certbot_dns_x.dns_x' plugin errored while loading: No module named 'zope'.";
@@ -46,11 +49,7 @@ beforeEach(async () => {
 it("checks once after an install that certbot starts", async () => {
 	await fakeInstalls({ broken: "none" });
 	await certbot.installPlugin("cloudflare");
-	assert.deepEqual(await calls(), [
-		"certbot --version",
-		`${PIP} certbot-dns-cloudflare==5.11.0`,
-		"certbot --version",
-	]);
+	assert.deepEqual(await calls(), ["certbot --version", `${PIP} ${CLOUDFLARE}`, "certbot --version"]);
 });
 
 it("runs the two steps in order and stops when the first one fails", async () => {
@@ -111,11 +110,7 @@ it("keeps a plugin when certbot did not start before the install either, and say
 	await assert.rejects(certbot.installPlugin("cloudflare"), {
 		message: `certbot does not start before the install of the plugin of the DNS provider Cloudflare either: ${BROKEN}`,
 	});
-	assert.deepEqual(await calls(), [
-		"certbot --version",
-		`${PIP} certbot-dns-cloudflare==5.11.0`,
-		"certbot --version",
-	]);
+	assert.deepEqual(await calls(), ["certbot --version", `${PIP} ${CLOUDFLARE}`, "certbot --version"]);
 });
 
 it("keeps a plugin when the check fails without any text", async () => {

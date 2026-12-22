@@ -60,6 +60,12 @@
 		{ "matchManagers": ["docker-compose"], "pinDigests": false },
 		{ "matchManagers": ["nodenv"], "enabled": false },
 		{ "matchManagers": ["pip_requirements"], "enabled": false },
+		{
+			"description": "the oci SDK of certbot-dns-oraclecloud takes cryptography below 51 (cap in backend/certbot/requirements.in): remove this rule with the cap; lock file maintenance still refreshes it within the cap",
+			"matchManagers": ["pip-compile"],
+			"matchDepNames": ["cryptography"],
+			"enabled": false
+		},
 		{ "matchDepNames": ["openresty/lua-nginx-module", "openresty/lua-resty-core"], "ignoreUnstable": false },
 		{
 			"groupName": "nginx stack",
