@@ -103,4 +103,5 @@
 
 **Project**
 - [README](https://github.com/TheBlackBush/NPMpro#readme)
+- [Discussions](https://github.com/TheBlackBush/NPMpro/discussions)
 - [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/main/compose.yaml)
