@@ -1,6 +1,6 @@
 # Installation on Unraid
 
-NPMpro has an Unraid template, `unraid-npmpro.xml` in the repository. It starts the container with bridge networking, the ports 81, 8080 and 8443, the data in `/mnt/user/appdata/npmpro` and the same reduced capabilities as `compose.yaml`.
+NPMpro has an Unraid template, [npmpro.xml](https://github.com/TheBlackBush/unraid-templates/blob/main/templates/npmpro.xml) in the [unraid-templates](https://github.com/TheBlackBush/unraid-templates) repository. It starts the container with bridge networking, the ports 81, 8080 and 8443, the data in `/mnt/user/appdata/npmpro` and the same reduced capabilities as `compose.yaml`.
 
 ## Install
 
@@ -9,7 +9,7 @@ NPMpro has an Unraid template, `unraid-npmpro.xml` in the repository. It starts 
 **From the template file** (works now): open a terminal on the Unraid server (the `>_` icon) and run
 
 ```sh
-wget -O /boot/config/plugins/dockerMan/templates-user/my-NPMpro.xml https://raw.githubusercontent.com/TheBlackBush/NPMpro/main/unraid-npmpro.xml
+wget -O /boot/config/plugins/dockerMan/templates-user/my-NPMpro.xml https://raw.githubusercontent.com/TheBlackBush/unraid-templates/main/templates/npmpro.xml
 ```
 
 Then Docker, Add Container, Template: choose NPMpro under User templates. Check the fields (below) and Apply.

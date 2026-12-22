@@ -21,9 +21,6 @@ import {
 } from "../lib/value-registry.js";
 
 const SEAL_CALL = /\bencrypt\(|\bsealSecret\(|\bsealWebhookText\(/u;
-const CONFIG_TAG = /<Config\s[^>]*>/gu;
-const TARGET = /\bTarget="(?<name>[^"]*)"/u;
-const MASKED = /\bMask="true"/u;
 const SERVICE_KEY = /^ {2}[a-z][\w-]*:\s*$/mu;
 const ROOT = new URL("../../", import.meta.url).pathname;
 const BACKEND = path.join(ROOT, "backend");
@@ -253,7 +250,7 @@ describe("value registry and the seal call sites", () => {
 	});
 });
 
-describe("value registry, compose.yaml and the Unraid template", () => {
+describe("value registry and compose.yaml", () => {
 	it("gives every secret that compose.yaml lists its commented NAME_FILE line", () => {
 		const compose = readFileSync(path.join(ROOT, "compose.yaml"), "utf8");
 		const service = compose.split(SERVICE_KEY)[1] ?? "";
@@ -265,20 +262,6 @@ describe("value registry, compose.yaml and the Unraid template", () => {
 			[],
 			`compose.yaml lists ${missing.join(", ")} without its NAME_FILE=/run/secrets/ line`,
 		);
-	});
-
-	it("masks exactly the secrets in the Unraid template", () => {
-		const xml = readFileSync(path.join(ROOT, "unraid-npmpro.xml"), "utf8");
-		const secrets = secretEnvNames();
-		for (const tag of xml.match(CONFIG_TAG) ?? []) {
-			const target = TARGET.exec(tag)?.groups.name;
-			const masked = MASKED.test(tag);
-			assert.equal(
-				masked,
-				secrets.includes(target),
-				`unraid-npmpro.xml: ${target} is ${masked ? "masked but is no secret" : 'a secret without Mask="true"'}`,
-			);
-		}
 	});
 });
 

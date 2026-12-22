@@ -199,10 +199,6 @@ jobs:
         run: sh .github/scripts/check-names.sh
       - name: Compose Variables
         run: sh .github/scripts/check-compose-envs.sh
-      - name: Unraid Template
-        run: |
-          python3 -I .github/scripts/check-unraid-template.py
-          sh .github/scripts/check-unraid-template.test.sh
       - name: Release Version Script
         run: |
           sh .github/scripts/release-version.test.sh
