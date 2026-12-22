@@ -1,6 +1,6 @@
 # Compatibility
 
-What NPMpro needs to run and how it differs from the upstream project.
+What NPMpro needs to run, what it adds to Nginx Proxy Manager and what behaves differently.
 
 ## Requirements
 
@@ -9,7 +9,27 @@ What NPMpro needs to run and how it differs from the upstream project.
 - SQLite is the default and recommended. MySQL, MariaDB and PostgreSQL work (MySQL and PostgreSQL are tested in CI); Settings, Database moves an instance between them (see [Database](Database)).
 - The web UI uses https instead of http and needs a current browser, see [Installation](Installation#requirements).
 
-## What differs from upstream
+## What NPMpro adds
+
+Compared with Nginx Proxy Manager 2.17.1 (December 2026), NPMpro has these features built in. [Features](Features) has the full list.
+
+| Topic | NPMpro adds |
+|---|---|
+| Protocols | HTTP/3, zstd and brotli compression, and optional [encrypted client hello](Security-Network-and-TLS) |
+| Attack protection | A [CrowdSec](CrowdSec) bouncer with AppSec (WAF) support; the CrowdSec engine runs in its own container |
+| Access control | [Country rules](Security-Geoblocking), client certificates (mTLS), and several access lists per host and location |
+| Traffic control | [Rate limiting](Rate-limiting) and [load balancing](Load-balancing), set in the host window |
+| Signing in | [OIDC](Authentication) for the web UI, and [forward authentication](Forward-Authentication) for your services |
+| Certificates | A choice of [certificate authority](Security-Network-and-TLS#acme-servers) per certificate, and saved [DNS credentials](DNS-Credentials) shared by several certificates |
+| DNS | [Dynamic DNS](DNS-Dynamic-DNS), and [DNS records](DNS-Host-records) created and removed with a host |
+| Monitoring | [Traffic statistics](Monitoring), and [mail alerts and webhooks](Notifications) |
+| Automation | [API tokens](API-tokens-and-MCP) with their own permissions, and an [MCP server](MCP-server) |
+| Data | [Backup and restore](Backup-and-restore) in the web UI, and [moves between databases](Database) |
+| Visitor pages | [Landing pages](Landing-pages) for errors, maintenance and bans, in the visitor's language |
+
+## What behaves differently
+
+If you come from Nginx Proxy Manager, read these before you move. The steps are in [Migrating from Nginx Proxy Manager](Migrating-from-Nginx-Proxy-Manager).
 
 - NPMpro does not trust Cloudflare until you turn on Trust Cloudflare (Settings, Network, or `TRUST_CLOUDFLARE=true`); read [this](Security-Network-and-TLS#cloudflare-checklist) first.
 - route53 is not supported as a DNS challenge provider, and Amazon CloudFront IPs cannot be trusted automatically, even with Trust Cloudflare on.

@@ -60,12 +60,13 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 ## Upgrading and migrating
 
 - [Upgrade notes](Upgrade-notes): what changed for installs that update, and removed variables
-- [Compatibility](Compatibility): differences to the upstream project and what NPMpro needs to run
+- [Compatibility](Compatibility): what NPMpro needs to run, what it adds to Nginx Proxy Manager and what behaves differently
 - [Upgrading from NPMplus](Upgrading-from-NPMplus): taking over an NPMplus data volume
 - [Migrating from Nginx Proxy Manager](Migrating-from-Nginx-Proxy-Manager): moving from the original project
 
 ## Getting help
 
-Questions, feature requests and reproducible bugs: https://github.com/TheBlackBush/NPMpro/issues
+- Questions and ideas: [Discussions](https://github.com/TheBlackBush/NPMpro/discussions)
+- Feature requests and reproducible bugs: [Issues](https://github.com/TheBlackBush/NPMpro/issues)
 
 This wiki is generated from the `wiki/` folder of the repository: corrections go there, as a pull request.
