@@ -4,9 +4,9 @@ NPMpro has an Unraid template, [npmpro.xml](https://github.com/TheBlackBush/unra
 
 ## Install
 
-**From the Apps tab** (once NPMpro is listed in Community Applications): Apps, search for NPMpro, Install.
+**From the Apps tab:** Apps, search for NPMpro, Install. NPMpro is listed in [Community Applications](https://ca.unraid.net/apps/npmpro-14z7vlh10di5tl).
 
-**From the template file** (works now): open a terminal on the Unraid server (the `>_` icon) and run
+**From the template file:** open a terminal on the Unraid server (the `>_` icon) and run
 
 ```sh
 wget -O /boot/config/plugins/dockerMan/templates-user/my-NPMpro.xml https://raw.githubusercontent.com/TheBlackBush/unraid-templates/main/templates/npmpro.xml
