@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="images/brand/npmpro-stacked-dark.svg">
-    <img src="images/brand/npmpro-stacked-light.svg" alt="NPMpro" width="300">
-  </picture>
+  <img src="images/brand/npmpro-stacked.svg" alt="NPMpro" width="300">
 </p>
 
 <p align="center">
