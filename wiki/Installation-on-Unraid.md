@@ -77,3 +77,7 @@ The template has only the fields above. Every other variable (`ACME_EMAIL`, `TRU
 Docker, Check for Updates, then apply the update: Unraid pulls the new image and recreates the container with the same fields; the data in the Appdata folder stays. Read the [Upgrade notes](Upgrade-notes) first. The template uses the `latest` image. A container installed before the first release (2026.12.0) may still use `ghcr.io/theblackbush/npmpro:develop`: change its Repository field to `ghcr.io/theblackbush/npmpro:latest` once.
 
 An existing NPMpro data folder works as it is: point Appdata at it.
+
+## Help
+
+Unraid questions: the [support thread](https://forums.unraid.net/topic/201703-support-npmpro-reverse-proxy-with-a-web-ui/) on the Unraid forum. Common problems, and what to include in a bug report: [Troubleshooting](Troubleshooting).
