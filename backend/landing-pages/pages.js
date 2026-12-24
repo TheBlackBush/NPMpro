@@ -5,7 +5,7 @@
 // IP and the time.
 // footer: the key of the line under the card.
 
-export const TONES = {
+const TONES = {
 	red: { accent: "#dc2626", tint: "#fef2f2", accentDark: "#f87171", tintDark: "rgba(248,113,113,.14)" },
 	amber: { accent: "#d97706", tint: "#fffbeb", accentDark: "#fbbf24", tintDark: "rgba(251,191,36,.14)" },
 	neutral: { accent: "#52525b", tint: "#f4f4f5", accentDark: "#a1a1aa", tintDark: "rgba(161,161,170,.14)" },
@@ -15,7 +15,7 @@ export const TONES = {
 const svg = (paths) =>
 	`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 
-export const ICONS = {
+const ICONS = {
 	shieldOff: svg(
 		'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m4.243 5.21 14.39 12.472"/>',
 	),
@@ -49,10 +49,10 @@ export const ICONS = {
 
 // the states of the bot detection page (challenge-script.js maps CrowdSec's statuses to them); cookies shows the icon
 // of failed
-export const CHALLENGE_STATES = ["pending", "ok", "failed", "rejected", "cookies"];
-export const CHALLENGE_ICONS = { pending: "bot", ok: "shieldCheck", failed: "triangleAlert", rejected: "shieldX" };
+const CHALLENGE_STATES = ["pending", "ok", "failed", "rejected", "cookies"];
+const CHALLENGE_ICONS = { pending: "bot", ok: "shieldCheck", failed: "triangleAlert", rejected: "shieldX" };
 
-export const PAGES = [
+const PAGES = [
 	{
 		id: "ban",
 		file: "ban.html",
@@ -135,3 +135,5 @@ export const PAGES = [
 		captcha: false,
 	},
 ];
+
+export { CHALLENGE_ICONS, CHALLENGE_STATES, ICONS, PAGES, TONES };
