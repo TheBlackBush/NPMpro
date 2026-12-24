@@ -22,6 +22,10 @@ beforeEach(async () => {
 		await writeFile(path.join(dir, name), text);
 		await chmod(path.join(dir, name), 0o755);
 	};
+	// every rename, copy and removal is followed by a look at what a reload would find at that moment
+	for (const name of ["mv", "cp", "rm"]) {
+		await script(name, `#!/bin/sh\n/bin/${name} "$@"\n${missing()}\n`);
+	}
 	for (const name of ["ech.sh", "cron-ech.sh"]) {
 		const text = await readFile(new URL(name, BIN), "utf8");
 		await script(name, text.replaceAll("/tmp/", `${dir}/`).replaceAll("/data/tls/ech", ech));
@@ -76,7 +80,7 @@ it("keeps the keys nginx.conf names on disk while the hook runs, and turns the n
 	);
 	const ids = JSON.parse(await readFile(path.join(ech, "config-ids.json"), "utf8"));
 	assert.equal(ids.current.length, 1);
-	assert.equal(ids.previous.length, 1);
+	assert.equal(ids.previous.length, 2);
 	assert.deepEqual(ids.new, []);
 });
 
@@ -90,6 +94,28 @@ it("keeps the published key and its id when the hook makes no new one", async ()
 	assert.deepEqual(await keys(), ["main-current.ech"]);
 	assert.equal(await key("main-current.ech"), published);
 	assert.deepEqual(JSON.parse(await readFile(path.join(ech, "config-ids.json"), "utf8")), JSON.parse(ids));
+});
+
+it("turns a key live that an interrupted run left behind, since it can be published already", async () => {
+	await hook("ech.sh example.com main");
+	await rotate();
+	await run(path.join(dir, "ech.sh"), ["example.com", "main"], { env });
+	const left = await key("main-new.ech");
+	await hook("exit 1");
+	await rotate();
+	assert.equal(await key("main-current.ech"), left);
+	assert.deepEqual(await keys(), ["main-current.ech", "main-previous.ech"]);
+});
+
+it("keeps the id of a key that got no new one, so no other key takes it", async () => {
+	await hook("ech.sh example.com one\nech.sh example.org two");
+	await rotate();
+	const [, two] = JSON.parse(await readFile(path.join(ech, "config-ids.json"), "utf8")).current;
+	await hook("ech.sh example.com one");
+	for (let round = 0; round < 3; round += 1) await rotate();
+	const ids = JSON.parse(await readFile(path.join(ech, "config-ids.json"), "utf8"));
+	assert.ok([...ids.current, ...ids.previous].includes(two));
+	assert.ok((await keys()).includes("two-current.ech"));
 });
 
 it("does not reload at the container start, and an emptied hook turns ECH off", async () => {

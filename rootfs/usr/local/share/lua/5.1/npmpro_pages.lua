@@ -72,8 +72,20 @@ end
 -- bot detection challenge goes the same way and keeps the CSP CrowdSec sends with it
 local ADMIN_PAGES = { ban = "/.npmpro/crowdsec-ban", captcha = "/.npmpro/crowdsec-captcha", challenge = "/.npmpro/crowdsec-challenge" }
 local modules = {}
--- the challenge answers on their way to the internal location, by request id: ngx.exec clears ngx.ctx
+-- the challenge answers on their way to the internal location, by request id: ngx.exec clears ngx.ctx. One that does
+-- not arrive (nginx refused the request on the way) is dropped after CHALLENGE_SECONDS, when the next one is stored
+local CHALLENGE_SECONDS = 10
 local challenges = {}
+
+local function keep_challenge(...)
+  local now = ngx.now()
+  for id, answer in pairs(challenges) do
+    if answer.at < now - CHALLENGE_SECONDS then
+      challenges[id] = nil
+    end
+  end
+  challenges[ngx.var.request_id] = { at = now, args = { n = select("#", ...), ... } }
+end
 
 local function on_admin_ui()
   return ngx.var.npmpro_host_id == "npmpro"
@@ -89,7 +101,7 @@ function M.serve(kind)
     if answer == nil then
       return ngx.exit(403)
     end
-    return modules.challenge_apply(answer.status, answer.body, answer.headers, answer.cookies)
+    return modules.challenge_apply(unpack(answer.args, 1, answer.args.n))
   end
   local status
   if kind == "ban" then
@@ -149,12 +161,12 @@ function M.wrap(ban, captcha, challenge)
     ngx.say(page)
     ngx.exit(captcha.ret_code)
   end
-  challenge.apply = function(status, body, headers, cookies)
+  challenge.apply = function(...)
     if on_admin_ui() then
-      challenges[ngx.var.request_id] = { status = status, body = body, headers = headers, cookies = cookies }
+      keep_challenge(...)
       return ngx.exec(ADMIN_PAGES.challenge)
     end
-    return modules.challenge_apply(status, body, headers, cookies)
+    return modules.challenge_apply(...)
   end
   ngx.log(ngx.INFO, "[NPMpro pages] the ban and captcha pages are filled")
 end

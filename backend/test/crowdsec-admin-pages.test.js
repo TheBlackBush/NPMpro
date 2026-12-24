@@ -54,6 +54,13 @@ it("leaves the CSP and caching of the bot detection challenge to CrowdSec", () =
 	assert.ok(!block(CHALLENGE).includes("more_set_headers"));
 });
 
+it("never refuses a challenge on its way to its location, and drops one that did not arrive", () => {
+	const text = block(CHALLENGE);
+	assert.ok(text.includes("\n    client_max_body_size 0;\n"));
+	assert.ok(text.includes("\n    allow all;\n"));
+	assert.ok(lua.includes("if answer.at < now - CHALLENGE_SECONDS then"));
+});
+
 it("keeps the same hash in the provider CSP builder", () => {
 	assert.ok(captchaCsp("turnstile").includes(`script-src '${scriptHash()}' `));
 });

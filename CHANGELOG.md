@@ -16,7 +16,7 @@ release notes.
 ### Fixed
 
 - **Encrypted Client Hello:** a reload while your ECH script runs (a renewed certificate, a saved host) no longer fails on a key file that was already removed, and a script that makes no new key no longer drops the previous one.
-- **CrowdSec bot detection on the admin UI:** the challenge page works there. The admin UI's own content security policy replaced the one of the challenge, so the page never finished.
+- **CrowdSec bot detection on the admin UI:** the challenge page keeps CrowdSec's content security policy. The admin UI's own policy replaced it, so the page never finished.
 
 ### Security
 
