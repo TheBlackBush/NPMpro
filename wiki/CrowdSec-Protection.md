@@ -57,7 +57,7 @@ For hosts used by apps, turn on Disable Crowdsec Appsec (this also turns off bot
 
 ### The page visitors see
 
-While CrowdSec checks a browser, the visitor sees a page of CrowdSec. CrowdSec 1.8.3 or newer can show NPMpro's page instead, which looks like the other [landing pages](Landing-pages) and follows the visitor's language. CrowdSec loads the page itself, so it is set up there and not in the NPMpro settings. The folders below are those of the [install guide](CrowdSec-Install):
+While CrowdSec checks a browser, the visitor sees a page of CrowdSec. CrowdSec 1.8.3 or newer can show NPMpro's page instead, which looks like the other [landing pages](Landing-pages) and follows the visitor's language. CrowdSec loads the page itself, so it is set up there and not in the NPMpro settings. Check the version first with `docker exec crowdsec cscli version`: an older CrowdSec does not start with this config. The folders below are those of the [install guide](CrowdSec-Install):
 
 1. Download the page and its config file on the host:
    ```bash
@@ -71,13 +71,13 @@ While CrowdSec checks a browser, the visitor sees a page of CrowdSec. CrowdSec 1
      - crowdsecurity/appsec-bot-*
      - npmpro/appsec-bot-challenge-page
    ```
-3. Check the configuration, and restart CrowdSec only if the check reports no error:
+3. Check the configuration, and restart CrowdSec only if the check reports no error (otherwise remove the line of step 2 again):
    ```bash
    docker exec crowdsec crowdsec -t
    docker restart crowdsec
    ```
 
-The CrowdSec log then says `using custom challenge page challenge/npmpro-challenge.html`. A browser that has passed the check does not see the page again until its cookie expires, so look at it in a private window.
+The CrowdSec log then says `using custom challenge page challenge/npmpro-challenge.html`. A browser that has passed the check does not see the page again until its cookie expires (12 hours by default) or CrowdSec restarts, so look at it in a private window.
 
 An NPMpro update does not change the page: repeat steps 1 and 3 to get a newer one. To go back to CrowdSec's page, remove the line of step 2 and restart CrowdSec. The label "Security check powered by CrowdSec" comes from CrowdSec and is on every page. The texts and the logo are in the HTML file, which you can edit; keep `{{.CrowdsecChallenge}}` exactly once, because the check does not work without it ([CrowdSec's documentation](https://docs.crowdsec.net/docs/appsec/bot_detection/custom_page/)).
 

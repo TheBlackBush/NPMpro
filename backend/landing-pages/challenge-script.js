@@ -21,8 +21,11 @@
 	const own = texts[code];
 	document.documentElement.lang = code;
 	for (const element of document.querySelectorAll("[data-t]")) element.textContent = own[element.dataset.t];
+	let shown = "";
 	const show = (status) => {
 		const state = Object.hasOwn(states, status ?? "") ? states[status] : "pending";
+		if (state === shown) return;
+		shown = state;
 		document.documentElement.dataset.state = state;
 		document.title = own[state].title;
 		for (const element of document.querySelectorAll("[data-c]")) {

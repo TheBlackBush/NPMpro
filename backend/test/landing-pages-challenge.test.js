@@ -10,7 +10,11 @@ const html = buildChallenge();
 const texts = loadTexts();
 const SCRIPT = /<script>(?<code>[\s\S]*?)<\/script>/u;
 const TEXTS = /<script type="application\/json" id="npmpro-texts">(?<json>[^<]*)<\/script>/u;
-const OUTSIDE = /(?:src|href)="(?!data:)[^"]*"/gu;
+const OUTSIDE = /(?:src|href)="(?!data:)[^"]*"|url\((?!["']?data:)[^)]*\)|@import/gu;
+const CONFIG_NAME = /^name: npmpro\/appsec-bot-challenge-page$/mu;
+const NOSCRIPT = /<main[\s\S]*<noscript><h1>[^<]*JavaScript[^<]*<\/h1>[\s\S]*<\/noscript>[\s\S]*<\/main>/u;
+const NOSCRIPT_STYLE = /<noscript><style>\.live,\.track,\.why\{display:none\}<\/style><\/noscript>/u;
+const ICON_RULE = /(?<selectors>\[data-state=pending\] \.i-pending[^{]*)\{display:flex\}/u;
 // the statuses CrowdSec documents, and the state the page shows for each
 const STATUSES = {
 	pending: "pending",
@@ -48,6 +52,7 @@ const runScript = (languages, status) => {
 	return {
 		root,
 		document: context.document,
+		titleElement: found["[data-c]"].find((item) => item.dataset.c === "title"),
 		fixed: Object.fromEntries(found["[data-t]"].map((item) => [item.dataset.t, item.textContent])),
 		shown: () => Object.fromEntries(found["[data-c]"].map((item) => [item.dataset.c, item.textContent])),
 		report: (detail) => listeners["crowdsec-challenge-status"]({ detail }),
@@ -100,14 +105,33 @@ it("shows a status reported before the script ran, and an unknown or missing one
 	assert.equal(page.root.dataset.state, "pending");
 });
 
+it("says without JavaScript that the check needs it, and hides the parts that need the script", () => {
+	assert.match(html, NOSCRIPT);
+	assert.match(html, NOSCRIPT_STYLE);
+});
+
+it("runs its script before CrowdSec's, so the visitor's language shows at once", () => {
+	assert.ok(html.indexOf("<script>") < html.indexOf("{{.CrowdsecChallenge}}"));
+});
+
+it("writes a repeated status once, so a screen reader does not read it twice", () => {
+	const page = runScript(["en"]);
+	page.titleElement.textContent = "untouched";
+	page.report({ status: "pending" });
+	assert.equal(page.titleElement.textContent, "untouched");
+	page.report({ status: "ok" });
+	assert.equal(page.titleElement.textContent, texts.en["challenge_ok.title"]);
+});
+
 it("has a style for every state and moves only without prefers-reduced-motion", () => {
-	for (const state of CHALLENGE_STATES) assert.ok(html.includes(`[data-state=${state}] .i-`), state);
+	const { selectors } = html.match(ICON_RULE).groups;
+	for (const state of CHALLENGE_STATES) assert.ok(selectors.includes(`[data-state=${state}] .i-`), state);
 	const still = html.replaceAll(/@media \(prefers-reduced-motion:no-preference\)\{(?:[^{}]*\{[^{}]*\})*\}/gu, "");
 	assert.ok(!still.includes("animation:"));
 });
 
 it("the config file loads the page under its own name", () => {
 	const config = readFileSync(path.join(path.dirname(CHALLENGE_FILE), "npmpro-challenge-page.yaml"), "utf8");
-	assert.match(config, /^name: npmpro\/appsec-bot-challenge-page$/mu);
+	assert.match(config, CONFIG_NAME);
 	assert.ok(config.includes(`  template_path: challenge/${path.basename(CHALLENGE_FILE)}\n`));
 });
