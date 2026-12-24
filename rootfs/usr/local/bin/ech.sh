@@ -8,12 +8,8 @@ if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
   exit 1
 fi
 
-if [ -s "/data/tls/ech/${2%.ech}-current.ech" ]; then
-  mv "/data/tls/ech/${2%.ech}-current.ech" "/data/tls/ech/${2%.ech}-previous.ech"
-fi
-
 ECHCID="$(hexdump -n 1 -e '"%u"' /dev/urandom)"
-while jq -r '.previous[], .current[]' /data/tls/ech/config-ids.json | grep -qw "$ECHCID"; do
+while jq -r '.[][]' /data/tls/ech/config-ids.json | grep -qw "$ECHCID"; do
   ECHCID="$(hexdump -n 1 -e '"%u"' /dev/urandom)"
 done
 
@@ -35,10 +31,10 @@ bssl generate-ech \
   echo "-----BEGIN ECHCONFIG-----"
   openssl base64 -in "$ECHCL"
   echo "-----END ECHCONFIG-----"
-} > "/data/tls/ech/${2%.ech}-current.ech"
+} > "/data/tls/ech/${2%.ech}-new.ech" # cron-ech.sh makes it the current key
 
 openssl base64 -A -in "$ECHCL"
 echo
 
 rm "$ECHPK" "$ECHCL"
-jq --argjson id "$ECHCID" '.current += [$id]' /data/tls/ech/config-ids.json > /data/tls/ech/config-ids.json.tmp && mv /data/tls/ech/config-ids.json.tmp /data/tls/ech/config-ids.json
+jq --argjson id "$ECHCID" '.new += [$id]' /data/tls/ech/config-ids.json > /data/tls/ech/config-ids.json.tmp && mv /data/tls/ech/config-ids.json.tmp /data/tls/ech/config-ids.json
