@@ -31,7 +31,9 @@ bssl generate-ech \
   echo "-----BEGIN ECHCONFIG-----"
   openssl base64 -in "$ECHCL"
   echo "-----END ECHCONFIG-----"
-} > "/data/tls/ech/${2%.ech}-new.ech" # cron-ech.sh makes it the current key
+} > "/data/tls/ech/${2%.ech}-new.tmp"
+# complete, so cron-ech.sh can make it the current key
+mv "/data/tls/ech/${2%.ech}-new.tmp" "/data/tls/ech/${2%.ech}-new.ech"
 
 openssl base64 -A -in "$ECHCL"
 echo

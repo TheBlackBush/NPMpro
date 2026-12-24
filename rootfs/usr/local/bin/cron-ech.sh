@@ -17,7 +17,7 @@ rotate() {
         rotated=true
     done
     if [ "$rotated" = "true" ]; then
-        # the last 32 ids stay known, so a new key takes none of a key that is still in use
+        # the last 32 ids stay known, so a new key rarely takes the one of a key that is still in use
         jq '{current: .new, previous: ((.current + .previous)[0:32]), new: []}' /data/tls/ech/config-ids.json > /data/tls/ech/config-ids.json.tmp && mv /data/tls/ech/config-ids.json.tmp /data/tls/ech/config-ids.json
     fi
 }

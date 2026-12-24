@@ -107,6 +107,17 @@ it("turns a key live that an interrupted run left behind, since it can be publis
 	assert.deepEqual(await keys(), ["main-current.ech", "main-previous.ech"]);
 });
 
+it("never turns a half-written key live", async () => {
+	await hook("ech.sh example.com main");
+	await rotate();
+	const published = await key("main-current.ech");
+	await writeFile(path.join(dir, "openssl"), "#!/bin/sh\nexit 1\n");
+	await chmod(path.join(dir, "openssl"), 0o755);
+	await rotate();
+	assert.deepEqual(await keys(), ["main-current.ech"]);
+	assert.equal(await key("main-current.ech"), published);
+});
+
 it("keeps the id of a key that got no new one, so no other key takes it", async () => {
 	await hook("ech.sh example.com one\nech.sh example.org two");
 	await rotate();
