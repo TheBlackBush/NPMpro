@@ -18,6 +18,15 @@ release notes.
 - **Landing pages:** the short line under the title is violet, like the buttons of the interface.
 - **Updates:** certbot 5.12.1 and certbot's own DNS plugins, Alpine 3.25.1, aws-lc 5.18.0 and the newest patch and minor releases of the backend and web UI libraries.
 
+### Fixed
+
+- **Encrypted Client Hello:** a reload while your ECH script runs (a renewed certificate, a saved host) no longer fails on a key file that was already removed, and a script that makes no new key no longer drops the previous one.
+- **CrowdSec bot detection on the admin UI:** the challenge page keeps CrowdSec's content security policy. The admin UI's own policy replaced it, so the page never finished.
+
+### Security
+
+- **LDAP module:** nginx-auth-ldap 1.4.1 refuses a user whose DN template gives an empty DN. This matters only if you turned the LDAP module on.
+
 ## [2026.12.0] - 2026-12-21
 
 ### Added
