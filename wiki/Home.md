@@ -23,7 +23,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 - [Security](Security): hardening, ECH, geoblocking and notes on Cloudflare
   - Sub pages: [Network and TLS](Security-Network-and-TLS), [Geoblocking](Security-Geoblocking), [Feature notes](Security-Feature-notes)
 - [CrowdSec](CrowdSec): blocking attackers with CrowdSec and AppSec, step by step
-  - Sub pages: [Install](CrowdSec-Install), [Settings](CrowdSec-Settings), [Log format](CrowdSec-Log-format), [TLS handshake log](CrowdSec-TLS-handshake-log), [Protection](CrowdSec-Protection), [Troubleshooting](CrowdSec-Troubleshooting)
+  - Sub pages: [Install](CrowdSec-Install), [Settings](CrowdSec-Settings), [Log format](CrowdSec-Log-format), [TLS handshake log](CrowdSec-TLS-handshake-log), [Protection](CrowdSec-Protection), [Bot detection](CrowdSec-Bot-detection), [Troubleshooting](CrowdSec-Troubleshooting)
 - [Authentication](Authentication): signing in to the web UI, two-factor authentication and OIDC
 - [API tokens and MCP](API-tokens-and-MCP): tokens for scripts and AI clients
   - Sub pages: [MCP server](MCP-server)

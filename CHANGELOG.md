@@ -11,7 +11,7 @@ release notes.
 
 ### Added
 
-- **CrowdSec:** a page in the look of the landing pages, in 13 languages, for CrowdSec's bot detection check. It is optional and [set up in CrowdSec](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Protection#the-page-visitors-see) (1.8.3 or newer).
+- **CrowdSec:** a page in the look of the landing pages, in 13 languages, for CrowdSec's bot detection check. It is optional and [set up in CrowdSec](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Bot-detection#the-page-visitors-see) (1.8.3 or newer).
 
 ### Changed
 
