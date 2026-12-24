@@ -1,5 +1,4 @@
 {
-	"access_list#idx": [],
 	"access_list": [
 		"created_on datetime NN",
 		"id INTEGER NN PK",
@@ -7,11 +6,16 @@
 		"meta json NN ='{}'",
 		"modified_on datetime NN",
 		"name varchar(255) NN",
+		"npmplus_geo_countries json NN ='[]'",
+		"npmplus_geo_mode varchar(255) NN ='deny'",
+		"npmplus_geo_status INTEGER NN ='444'",
+		"npmplus_group varchar(255) NN =''",
+		"npmplus_notes TEXT NN",
 		"owner_user_id INTEGER NN",
 		"pass_auth INTEGER NN ='0'",
 		"satisfy_any INTEGER NN ='0'"
 	],
-	"access_list_auth#idx": [],
+	"access_list#idx": [],
 	"access_list_auth": [
 		"access_list_id INTEGER NN",
 		"created_on datetime NN",
@@ -21,7 +25,7 @@
 		"password varchar(255) NN",
 		"username varchar(255) NN"
 	],
-	"access_list_client#idx": [],
+	"access_list_auth#idx": [],
 	"access_list_client": [
 		"access_list_id INTEGER NN",
 		"address varchar(255) NN",
@@ -31,20 +35,20 @@
 		"meta json NN ='{}'",
 		"modified_on datetime NN"
 	],
-	"audit_log#idx": [],
+	"access_list_client#idx": [],
 	"audit_log": [
 		"action varchar(255) NN",
 		"created_on datetime NN",
 		"id INTEGER NN PK",
 		"meta json NN",
 		"modified_on datetime NN",
+		"npmplus_ip varchar(255) NN =''",
+		"npmplus_user_agent TEXT NN =''",
 		"object_id INTEGER NN ='0'",
 		"object_type varchar(255) NN",
 		"user_id INTEGER NN"
 	],
-	"auth#idx": [
-		"auth_user_id_type_index"
-	],
+	"audit_log#idx": [],
 	"auth": [
 		"created_on datetime NN",
 		"id INTEGER NN PK",
@@ -55,7 +59,9 @@
 		"type varchar(30) NN",
 		"user_id INTEGER NN"
 	],
-	"certificate#idx": [],
+	"auth#idx": [
+		"auth_user_id_type_index"
+	],
 	"certificate": [
 		"created_on datetime NN",
 		"domain_names json NN ='[]'",
@@ -72,7 +78,7 @@
 		"owner_user_id INTEGER NN",
 		"provider varchar(255) NN"
 	],
-	"dead_host#idx": [],
+	"certificate#idx": [],
 	"dead_host": [
 		"advanced_config TEXT NN",
 		"certificate_id INTEGER",
@@ -86,30 +92,29 @@
 		"is_deleted INTEGER NN ='0'",
 		"meta json NN ='{}'",
 		"modified_on datetime NN",
-		"npmplus_directory varchar(255) NN =''",
+		"npmplus_group varchar(255) NN =''",
 		"npmplus_http3_support INTEGER NN ='0'",
 		"npmplus_mtls_certificate_id INTEGER",
 		"npmplus_mtls_verify_client_optional INTEGER NN ='0'",
 		"npmplus_nginx_err TEXT NN",
 		"npmplus_nginx_online INTEGER NN ='0'",
+		"npmplus_notes TEXT NN",
 		"owner_user_id INTEGER NN",
 		"ssl_forced INTEGER NN ='0'"
 	],
-	"migrations#idx": [],
+	"dead_host#idx": [],
 	"migrations": [
 		"batch INTEGER",
 		"id INTEGER NN PK",
 		"migration_time datetime",
 		"name varchar(255)"
 	],
-	"migrations_lock#idx": [],
+	"migrations#idx": [],
 	"migrations_lock": [
 		"index INTEGER NN PK",
 		"is_locked INTEGER"
 	],
-	"npmplus_location#idx": [
-		"npmplus_location_proxy_host_id_index"
-	],
+	"migrations_lock#idx": [],
 	"npmplus_location": [
 		"enabled INTEGER NN ='1'",
 		"forward_host varchar(255) NN =''",
@@ -131,14 +136,108 @@
 		"path TEXT NN",
 		"proxy_host_id INTEGER NN"
 	],
-	"npmplus_proxy_host_access_list#idx": [],
+	"npmplus_location#idx": [
+		"npmplus_location_proxy_host_id_index"
+	],
 	"npmplus_proxy_host_access_list": [
 		"access_list_id INTEGER NN PK",
 		"location_id INTEGER NN PK",
 		"position INTEGER NN",
 		"proxy_host_id INTEGER NN PK"
 	],
-	"proxy_host#idx": [],
+	"npmplus_proxy_host_access_list#idx": [],
+	"npmplus_proxy_upstream": [
+		"created_on datetime NN",
+		"hash_consistent INTEGER NN ='0'",
+		"hash_key varchar(255) NN =''",
+		"id INTEGER NN PK",
+		"least_time_inflight INTEGER NN ='0'",
+		"least_time_mode varchar(255) NN ='header'",
+		"method varchar(255) NN ='round_robin'",
+		"modified_on datetime NN",
+		"name varchar(255) NN",
+		"nginx_err TEXT NN",
+		"nginx_online INTEGER NN ='0'",
+		"npmplus_group varchar(255) NN =''",
+		"npmplus_notes TEXT NN",
+		"owner_user_id INTEGER NN",
+		"random_two INTEGER NN ='0'",
+		"sticky_cookie INTEGER NN ='0'",
+		"sticky_cookie_name varchar(255) NN =''",
+		"sticky_domain varchar(255) NN =''",
+		"sticky_expires varchar(255) NN =''",
+		"sticky_httponly INTEGER NN ='0'",
+		"sticky_path varchar(255) NN =''",
+		"sticky_samesite varchar(255) NN =''",
+		"sticky_secure INTEGER NN ='0'"
+	],
+	"npmplus_proxy_upstream#idx": [],
+	"npmplus_proxy_upstream_server": [
+		"backup INTEGER NN ='0'",
+		"down INTEGER NN ='0'",
+		"drain INTEGER NN ='0'",
+		"fail_timeout INTEGER",
+		"host varchar(255) NN",
+		"id INTEGER NN PK",
+		"max_fails INTEGER",
+		"port INTEGER",
+		"position INTEGER NN",
+		"service varchar(255) NN =''",
+		"upstream_id INTEGER NN",
+		"weight INTEGER"
+	],
+	"npmplus_proxy_upstream_server#idx": [
+		"npmplus_proxy_upstream_server_upstream_id_index"
+	],
+	"npmplus_session": [
+		"created_on datetime NN",
+		"expires_on datetime NN",
+		"id varchar(16) PK",
+		"ip varchar(255) NN",
+		"jti varchar(255) NN",
+		"method varchar(255) NN",
+		"modified_on datetime NN",
+		"prev_jti varchar(255) NN =''",
+		"user_agent TEXT NN",
+		"user_id INTEGER NN"
+	],
+	"npmplus_session#idx": [
+		"npmplus_session_user_id_index"
+	],
+	"npmplus_stream_upstream": [
+		"created_on datetime NN",
+		"hash_consistent INTEGER NN ='0'",
+		"hash_key varchar(255) NN =''",
+		"id INTEGER NN PK",
+		"least_time_inflight INTEGER NN ='0'",
+		"least_time_mode varchar(255) NN ='connect'",
+		"method varchar(255) NN ='round_robin'",
+		"modified_on datetime NN",
+		"name varchar(255) NN",
+		"nginx_err TEXT NN",
+		"nginx_online INTEGER NN ='0'",
+		"npmplus_group varchar(255) NN =''",
+		"npmplus_notes TEXT NN",
+		"owner_user_id INTEGER NN",
+		"random_two INTEGER NN ='0'"
+	],
+	"npmplus_stream_upstream#idx": [],
+	"npmplus_stream_upstream_server": [
+		"backup INTEGER NN ='0'",
+		"down INTEGER NN ='0'",
+		"fail_timeout INTEGER",
+		"host varchar(255) NN",
+		"id INTEGER NN PK",
+		"max_fails INTEGER",
+		"port INTEGER",
+		"position INTEGER NN",
+		"service varchar(255) NN =''",
+		"upstream_id INTEGER NN",
+		"weight INTEGER"
+	],
+	"npmplus_stream_upstream_server#idx": [
+		"npmplus_stream_upstream_server_upstream_id_index"
+	],
 	"proxy_host": [
 		"access_list_id INTEGER NN ='0'",
 		"advanced_config TEXT NN",
@@ -163,10 +262,10 @@
 		"npmplus_access_list_type varchar(255) NN ='public'",
 		"npmplus_auth_request varchar(255) NN ='none'",
 		"npmplus_auth_request_upstream varchar(255) NN =''",
-		"npmplus_directory varchar(255) NN =''",
 		"npmplus_disable_crowdsec_appsec INTEGER NN ='0'",
 		"npmplus_disable_proxy_request_buffering INTEGER NN ='0'",
 		"npmplus_fancyindex INTEGER NN ='0'",
+		"npmplus_group varchar(255) NN =''",
 		"npmplus_http3_support INTEGER NN ='0'",
 		"npmplus_location_config TEXT NN",
 		"npmplus_mtls_bypass_auth_request INTEGER NN ='0'",
@@ -175,6 +274,7 @@
 		"npmplus_nginx_err TEXT NN",
 		"npmplus_nginx_online INTEGER NN ='0'",
 		"npmplus_noindex INTEGER NN ='0'",
+		"npmplus_notes TEXT NN",
 		"npmplus_proxy_response_buffering varchar(255) NN ='on_auto'",
 		"npmplus_upstream_compression INTEGER NN ='0'",
 		"npmplus_x_frame_options varchar(255) NN ='SAMEORIGIN'",
@@ -182,7 +282,7 @@
 		"ssl_forced INTEGER NN ='0'",
 		"trust_forwarded_proto tinyint NN ='0'"
 	],
-	"redirection_host#idx": [],
+	"proxy_host#idx": [],
 	"redirection_host": [
 		"advanced_config TEXT NN",
 		"block_exploits INTEGER NN ='0'",
@@ -200,17 +300,18 @@
 		"is_deleted INTEGER NN ='0'",
 		"meta json NN ='{}'",
 		"modified_on datetime NN",
-		"npmplus_directory varchar(255) NN =''",
+		"npmplus_group varchar(255) NN =''",
 		"npmplus_http3_support INTEGER NN ='0'",
 		"npmplus_mtls_certificate_id INTEGER",
 		"npmplus_mtls_verify_client_optional INTEGER NN ='0'",
 		"npmplus_nginx_err TEXT NN",
 		"npmplus_nginx_online INTEGER NN ='0'",
+		"npmplus_notes TEXT NN",
 		"owner_user_id INTEGER NN",
 		"preserve_path INTEGER NN ='0'",
 		"ssl_forced INTEGER NN ='0'"
 	],
-	"setting#idx": [],
+	"redirection_host#idx": [],
 	"setting": [
 		"description varchar(255) NN =''",
 		"id varchar(255) NN PK",
@@ -221,7 +322,7 @@
 		"npmplus_status INTEGER",
 		"value varchar(255) NN"
 	],
-	"stream#idx": [],
+	"setting#idx": [],
 	"stream": [
 		"certificate_id INTEGER",
 		"created_on datetime NN",
@@ -234,19 +335,20 @@
 		"meta json NN ='{}'",
 		"modified_on datetime NN",
 		"npmplus_advanced_config TEXT NN",
-		"npmplus_description varchar(255) NN =''",
-		"npmplus_directory varchar(255) NN =''",
+		"npmplus_group varchar(255) NN =''",
 		"npmplus_mtls_certificate_id INTEGER",
 		"npmplus_mtls_verify_client_optional INTEGER NN ='0'",
+		"npmplus_name varchar(255) NN =''",
 		"npmplus_nginx_err TEXT NN",
 		"npmplus_nginx_online INTEGER NN ='0'",
+		"npmplus_notes TEXT NN",
 		"npmplus_proxy_protocol_forwarding INTEGER NN ='0'",
 		"npmplus_proxy_tls INTEGER NN ='0'",
 		"owner_user_id INTEGER NN",
 		"tcp_forwarding INTEGER NN ='0'",
 		"udp_forwarding INTEGER NN ='0'"
 	],
-	"user#idx": [],
+	"stream#idx": [],
 	"user": [
 		"avatar varchar(255) NN =''",
 		"created_on datetime NN",
@@ -258,12 +360,11 @@
 		"name varchar(255) NN",
 		"nickname varchar(255) NN =''",
 		"npmplus_is_admin INTEGER NN ='0'",
-		"npmplus_revoked_sessions json NN ='[]'",
 		"npmplus_token_valid_after bigint NN =<migration time>",
 		"roles json NN ='[]'"
 	],
-	"user_permission#idx": [
-		"user_permission_user_id_unique"
+	"user#idx": [
+		"user_email_unique"
 	],
 	"user_permission": [
 		"access_lists varchar(255) NN",
@@ -273,10 +374,15 @@
 		"id INTEGER NN PK",
 		"meta json NN ='{}'",
 		"modified_on datetime NN",
+		"npmplus_proxy_upstreams varchar(255) NN",
+		"npmplus_stream_upstreams varchar(255) NN",
 		"proxy_hosts varchar(255) NN",
 		"redirection_hosts varchar(255) NN",
 		"streams varchar(255) NN",
 		"user_id INTEGER NN",
 		"visibility varchar(255) NN"
+	],
+	"user_permission#idx": [
+		"user_permission_user_id_unique"
 	]
 }

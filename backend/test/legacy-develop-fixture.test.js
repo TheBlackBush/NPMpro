@@ -18,7 +18,7 @@ it("the fixture has the structure the upstream develop migrations build", async 
 	}
 });
 
-it("the fixture lists the 13 develop migrations and not the five rows the image deletes", async () => {
+it("the fixture lists the 24 develop migrations and not the five rows the image deletes", async () => {
 	const db = await developSqlite();
 	try {
 		const names = await db.knex("migrations").pluck("name");

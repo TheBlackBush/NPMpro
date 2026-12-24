@@ -20,11 +20,13 @@ release notes.
 
 ### Fixed
 
+- **Databases of the develop image** of the project NPMpro is based on: a database of its state up to 2026-12-24 is taken over at the first start; 2026.12.0 refuses one that is newer than 2026-12-04. Shared upstreams go into the hosts that use them, and country rules, groups and notes are kept as far as NPMpro has a place for them: see [Upgrade notes](https://github.com/TheBlackBush/NPMpro/wiki/Upgrade-notes#before-you-upgrade).
 - **Encrypted Client Hello:** a reload while your ECH script runs (a renewed certificate, a saved host) no longer fails on a key file that was already removed, and a script that makes no new key no longer drops the previous one.
 - **CrowdSec bot detection on the admin UI:** the challenge page keeps CrowdSec's content security policy. The admin UI's own policy replaced it, so the page never finished.
 
 ### Security
 
+- **Databases of the develop image** of the project NPMpro is based on: a host with its "dummy certificate" is now turned off at the takeover and named in the log. 2026.12.0 let such a host answer without TLS and without its client certificate check. If you came from that image with 2026.12.0, check that your hosts and streams still have a certificate.
 - **LDAP module:** nginx-auth-ldap 1.4.1 refuses a user whose DN template gives an empty DN. This matters only if you turned the LDAP module on.
 
 ## [2026.12.0] - 2026-12-21

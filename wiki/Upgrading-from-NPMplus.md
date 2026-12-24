@@ -24,12 +24,22 @@ NPMpro can take over an existing NPMplus data volume. Paths like `/data/...` are
 
 The first start converts the data. NPMpro first saves a copy of the database in `/data/backups/database` (SQLite, `develop-conversion-<date>-v<version>.sqlite`; delete it yourself), then converts and migrates it.
 
-- **Everyone signs in again** once, because sessions revoked there have no counterpart in NPMpro.
+- **Everyone signs in again** once, because the sessions saved there have no counterpart in NPMpro.
 - **Proxy buffering:** the six response buffering modes are kept as they are.
 - **Dates** are stored in the container's time zone (`TZ`). On MySQL without time zone tables, dates from the other daylight saving season can come back one hour off: load them before the first start (`mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root mysql`). SQLite and PostgreSQL are not affected.
 - **Kept:** the administrator role, the default site, custom locations, the CrowdSec AppSec and request buffering switches and the DNS challenge of certificates.
 - **`$` locations:** a custom location of the `$` type becomes a prefix location whose path begins with `$` (`$` with `/api` becomes `$/api`). nginx matches it the same way. The log names each one. A location whose path would pass 255 characters is kept as it is: change its path before you save that host.
-- **A newer develop image:** if the database lists migrations NPMpro does not know, the container does not start and the log names them. No data is changed. Start the image that wrote them, or restore a backup.
+- **Dummy certificate:** NPMpro has none. A host that used it is turned off, because it would answer without TLS and without asking for a client certificate. The log names each one, also a host that was off already: choose a certificate before you enable it.
+- **Load balancing:** a shared upstream becomes part of every proxy host, custom location and stream that used it, because NPMpro keeps the servers in the host (see [Load balancing](Load-balancing)). An upstream no host used is not kept. The log names each one, with "check:" when something is not the same:
+  - A sticky cookie becomes IP hash, or is dropped when the group has backup servers or uses a hash.
+  - Least time becomes least connections, random becomes random two, and a hash key NPMpro does not offer becomes the client address.
+  - A draining server is marked down, and servers found through SRV records are left out. A group of only such servers keeps their names: set the port by hand.
+  - An auth request that used an upstream gets the address of one of its servers.
+- **`AUTH_REQUEST_*_UPSTREAM` with an `up_` name:** NPMpro has no such upstreams. Put `http://host:port` there before the first start. The same goes for an `up_` name in an advanced config or in `/data/custom_nginx`: write the address, or a custom upstream (`cu_`) of your own.
+- **Country rules** of access lists are kept with their answer (403 or no answer). NPMpro downloads its own country database about a minute after the first start. Until that download has worked, the country rules let everyone pass. Private and local addresses always pass here, so block them with an IP rule. A host with several access lists has to pass the country rules of each one (see [Geoblocking](Security-Geoblocking)). To use your own GeoLite2 files, put them in `/data/goaccess/geoip` and set `GEOIP_PROVIDER=maxmind`.
+- **Groups, names and notes:** groups stay, and a stream keeps its name as its description. Notes of a host become its description, one line of at most 255 characters. The notes of a stream that has a name, and the group and notes of an access list, are not kept.
+- **Audit log:** the entries stay, without the IP address and browser.
+- **A newer develop image:** NPMpro knows the develop image up to 2026-12-24. If the database lists migrations NPMpro does not know, the container does not start and the log names them. No data is changed. Start the image that wrote them, or restore a backup.
 
 </details>
 
