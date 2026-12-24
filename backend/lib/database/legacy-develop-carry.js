@@ -72,7 +72,7 @@ const dummyCertificatesOf = async (knex) => {
 	if (!(await knex(MIGRATIONS.tableName).where("name", NULLABLE).first())) return [];
 	const rows = [];
 	for (const table of HOST_TABLES) {
-		const ids = await knex(table).where({ certificate_id: 0, enabled: 1 }).orderBy("id").pluck("id");
+		const ids = await knex(table).where("certificate_id", 0).orderBy("id").pluck("id");
 		rows.push(...ids.map((id) => ({ table, id })));
 	}
 	return rows;

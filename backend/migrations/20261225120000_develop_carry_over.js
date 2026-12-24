@@ -244,7 +244,7 @@ const streamUpstreams = async (knex, upstreams) => {
 const reportGroups = (groups) => {
 	for (const { name, usedBy, changes } of groups.values()) {
 		if (usedBy.size === 0) {
-			logger.warn(`[${migrateName}] upstream group "${name}" was not used by any host and is not kept`);
+			logger.warn(`[${migrateName}] no host uses the upstream group "${name}" (any more), it is not kept`);
 			continue;
 		}
 		const users = [...usedBy].join(", ");
@@ -263,7 +263,7 @@ const unknownOf = ({ mode, countries }) => {
 	return mode === "allow" ? "pass" : "block";
 };
 
-const warnCountryRules = (list, codes) => {
+const warnCountryRules = (list, withoutCountry) => {
 	const label = `[${migrateName}] access list ${list.id} (${list.name})`;
 	const local = ["private", "cgnat"].filter((code) => list.countries.includes(code) === (list.mode === "deny"));
 	if (local.length > 0) {
@@ -271,7 +271,7 @@ const warnCountryRules = (list, codes) => {
 			`${label} kept local addresses out (${local.join(", ")}); country rules let them pass here, use an IP rule`,
 		);
 	}
-	if (codes.length === 0) logger.warn(`${label} has country rules without a country, choose one at the next save`);
+	if (withoutCountry) logger.warn(`${label} has country rules without a country, choose one at the next save`);
 };
 
 const countryRules = async (knex, lists) => {
@@ -280,8 +280,9 @@ const countryRules = async (knex, lists) => {
 	for (const list of lists ?? []) {
 		const codes = [...new Set(list.countries.filter((code) => COUNTRY.test(code)))];
 		const unknown = unknownOf(list);
-		warnCountryRules(list, codes);
-		if (list.mode === "deny" && codes.length === 0 && unknown === "auto") continue;
+		const carried = list.mode === "allow" || codes.length > 0 || unknown !== "auto";
+		warnCountryRules(list, carried && codes.length === 0);
+		if (!carried) continue;
 		used += 1;
 		if (list.mode === "allow") allowLists.push(list.id);
 		await knex("npmpro_access_list_country").where("access_list_id", list.id).del();
@@ -328,7 +329,7 @@ const dummyCertificates = async (knex, rows) => {
 	for (const { table, id } of rows ?? []) {
 		await knex(table).where({ id }).update({ enabled: 0 });
 		logger.warn(
-			`[${migrateName}] ${table.replaceAll("_", " ")} ${id} used the dummy certificate and is turned off: choose a certificate, then enable it`,
+			`[${migrateName}] ${table.replaceAll("_", " ")} ${id} used the dummy certificate and is off now: choose a certificate before you enable it, without one it answers without TLS`,
 		);
 	}
 };

@@ -22,8 +22,9 @@ const start = async (change = async () => {}) => {
 	await change(db.knex);
 	const { log, lines } = recorder();
 	await prepareMigrations(db.knex, { log, backup: async () => {} });
+	const { meta: packed } = await db.knex("setting").where("id", CARRY_ID).first();
 	await migrateRest(db.knex, db);
-	return { ...db, lines };
+	return { ...db, lines, packed };
 };
 
 const shared = await start();
@@ -193,9 +194,15 @@ it("20261225120000_develop_carry_over changes nothing on a database without the 
 it("turns a host with the dummy certificate off instead of opening it without TLS", async () => {
 	const db = await start(async (develop) => {
 		await develop("stream").update({ certificate_id: 0 });
-		await develop("dead_host").update({ certificate_id: 0 });
+		await develop("dead_host").update({ certificate_id: 0, enabled: 0 });
 	});
 	try {
+		// also the one that was off already: whoever enables it has to know
+		const { dummyCertificates } = JSON.parse(db.packed);
+		assert.deepEqual(dummyCertificates, [
+			{ table: "dead_host", id: 1 },
+			{ table: "stream", id: 1 },
+		]);
 		assert.equal((await db.knex("stream").where("id", 1).first()).enabled, 0);
 		assert.equal((await db.knex("dead_host").where("id", 1).first()).enabled, 0);
 		assert.equal((await db.knex("redirection_host").where("id", 1).first()).enabled, 1, "no certificate");
