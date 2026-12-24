@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!-- NPMpro's page for CrowdSec's bot detection challenge, built by backend/landing-pages/build.js. CrowdSec 1.8.3 or
+newer loads it through challenge.template_path. -->
+<html lang="en" data-state="pending">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>@@TITLE@@</title>
+{{.Meta}}
+<style>
+@@STYLE@@
+[data-state=ok]{--accent:#16a34a;--tint:#f0fdf4}
+[data-state=failed],[data-state=cookies]{--accent:#d97706;--tint:#fffbeb}
+[data-state=rejected]{--accent:#dc2626;--tint:#fef2f2}
+@media (prefers-color-scheme:dark){[data-state=ok]{--accent:#4ade80;--tint:rgba(74,222,128,.14)}[data-state=failed],[data-state=cookies]{--accent:#fbbf24;--tint:rgba(251,191,36,.14)}[data-state=rejected]{--accent:#f87171;--tint:rgba(248,113,113,.14)}}
+body{padding-bottom:64px}
+h1{text-wrap:balance}
+.ic span{display:none}
+[data-state=pending] .i-pending,[data-state=ok] .i-ok,[data-state=failed] .i-failed,[data-state=cookies] .i-failed,[data-state=rejected] .i-rejected{display:flex}
+.track{height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin:18px auto 0;max-width:220px}
+.track i{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,#FFAC1C,#FF1457,#DB00DC,#5415FF)}
+[data-state]:not([data-state=pending]) .track{display:none}
+.why{margin-top:18px;font-size:13px;color:var(--muted);line-height:1.6}
+.why summary{cursor:pointer;display:inline-block;list-style:none;text-decoration:underline;text-underline-offset:3px}
+.why summary::-webkit-details-marker{display:none}
+.why p{margin:8px 0 0}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion:no-preference){.track i{width:40%;animation:slide 1.5s ease-in-out infinite}}
+</style>
+<noscript><style>.live,.track,.why{display:none}</style></noscript>
+</head>
+<body>
+<img class="logo logo-light" src="@@LOGO_LIGHT@@" alt="NPMpro">
+<img class="logo logo-dark" src="@@LOGO_DARK@@" alt="NPMpro">
+<main class="frame"><div class="card">
+<div class="ic" aria-hidden="true">@@ICONS@@</div>
+<noscript><h1>JavaScript is turned off</h1><div class="bar"></div><p class="text">This site checks your browser first, and the check needs JavaScript. Turn it on, then reload the page.</p></noscript>
+<div class="live" role="status" aria-live="polite">
+<h1 data-c="title">@@TITLE@@</h1>
+<div class="bar"></div>
+<p class="text" data-c="text">@@TEXT@@</p>
+<p class="witty" data-c="witty">@@WITTY@@</p>
+</div>
+<div class="track" aria-hidden="true"><i></i></div>
+<details class="why"><summary data-t="why">@@WHY@@</summary><p data-t="whyText">@@WHY_TEXT@@</p></details>
+</div></main>
+<div class="foot" data-t="footer">@@FOOTER@@</div>
+{{.CrowdsecChallenge}}
+<script type="application/json" id="npmpro-texts">@@TEXTS@@</script>
+<script>@@SCRIPT@@</script>
+</body>
+</html>

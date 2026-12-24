@@ -7,7 +7,13 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**", "!**/*.json", "!**/*.yaml", "!landing-pages/page-template.html"]
+		"includes": [
+			"**",
+			"!**/*.json",
+			"!**/*.yaml",
+			"!landing-pages/page-template.html",
+			"!landing-pages/challenge-template.html"
+		]
 	},
 	"formatter": {
 		"enabled": true,

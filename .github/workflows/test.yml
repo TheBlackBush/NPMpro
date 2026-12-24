@@ -230,5 +230,5 @@ jobs:
         with:
           check_filenames: true
           check_hidden: true
-          skip: pnpm-lock.yaml,./backend/lib/country-codes.json,./frontend/src/modules/Countries.js,./frontend/translations,./frontend/patches,./backend/landing-pages/texts,./backend/mail/translations,./backend/test/fixtures/mail-text-parts.json,./rootfs/usr/local/nginx/html/npmpro
+          skip: pnpm-lock.yaml,./backend/lib/country-codes.json,./frontend/src/modules/Countries.js,./frontend/translations,./frontend/patches,./backend/landing-pages/texts,./backend/mail/translations,./backend/test/fixtures/mail-text-parts.json,./rootfs/usr/local/nginx/html/npmpro,./scripts/crowdsec-challenge/npmpro-challenge.html
           ignore_words_list: afterAll,alog,clen,Nd,hasTable,MapPin,statics

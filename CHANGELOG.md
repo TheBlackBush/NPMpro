@@ -9,6 +9,10 @@ release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **CrowdSec:** a page in the look of the landing pages, in 13 languages, for CrowdSec's bot detection check. It is optional and [set up in CrowdSec](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Protection#the-page-visitors-see) (1.8.3 or newer).
+
 ### Changed
 
 - **Updates:** certbot 5.12.1 and certbot's own DNS plugins, Alpine 3.25.1, aws-lc 5.18.0 and the newest patch and minor releases of the backend and web UI libraries.

@@ -1,0 +1,6 @@
+# Shows NPMpro's page while CrowdSec's bot detection checks a visitor (CrowdSec 1.8.3 or newer). The page itself,
+# npmpro-challenge.html, goes into the folder challenge of CrowdSec's data directory. Steps:
+# https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Protection#the-page-visitors-see
+name: npmpro/appsec-bot-challenge-page
+challenge:
+  template_path: challenge/npmpro-challenge.html

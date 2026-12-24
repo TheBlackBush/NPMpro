@@ -47,11 +47,39 @@ The bouncer runs before access lists and forward authentication. A banned IP get
 
 Bot detection challenges every request without a valid cookie, so clients that cannot solve the challenge, such as mobile apps or API clients, are blocked. Use it only for hosts that are opened in a browser. Full documentation: https://doc.crowdsec.net/docs/next/appsec/bot_detection/enable. The short version:
 
-1. Add `crowdsecurity/appsec-bot-challenge`, `crowdsecurity/appsec-bot-challenge-strict` or `crowdsecurity/appsec-bot-challenge-permissive` to the `COLLECTIONS` variable of the CrowdSec container, depending on the threshold you want, and run `docker compose up -d crowdsec`.
+1. Add `crowdsecurity/appsec-bot-challenge`, `crowdsecurity/appsec-bot-challenge-strict` or `crowdsecurity/appsec-bot-challenge-permissive` to the `COLLECTIONS` variable of the CrowdSec container, depending on how strict the check should be, and run `docker compose up -d crowdsec`.
 2. Uncomment `crowdsecurity/appsec-bot-*` in the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file). The wildcard only matches the AppSec configs you actually installed.
 3. Restart CrowdSec: `docker restart crowdsec`.
 
+The three collections run the same checks and add up a score. They refuse a visitor from a score of 100 (permissive, the fewest real visitors refused by mistake), 75 (the default) or 45 (strict, catches more bots and refuses more real visitors).
+
 For hosts used by apps, turn on Disable Crowdsec Appsec (this also turns off bot detection there).
+
+### The page visitors see
+
+While CrowdSec checks a browser, the visitor sees a page of CrowdSec. CrowdSec 1.8.3 or newer can show NPMpro's page instead, which looks like the other [landing pages](Landing-pages) and follows the visitor's language. CrowdSec loads the page itself, so it is set up there and not in the NPMpro settings. The folders below are those of the [install guide](CrowdSec-Install):
+
+1. Download the page and its config file on the host:
+   ```bash
+   url=https://raw.githubusercontent.com/TheBlackBush/NPMpro/develop/scripts/crowdsec-challenge
+   mkdir -p /opt/crowdsec/data/challenge /opt/crowdsec/conf/appsec-configs
+   curl -fsSL "$url/npmpro-challenge.html" -o /opt/crowdsec/data/challenge/npmpro-challenge.html
+   curl -fsSL "$url/npmpro-challenge-page.yaml" -o /opt/crowdsec/conf/appsec-configs/npmpro-challenge-page.yaml
+   ```
+2. Add the config to the `appsec_configs` list of the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file), below the bot detection line. The wildcard of that line does not include it:
+   ```yaml
+     - crowdsecurity/appsec-bot-*
+     - npmpro/appsec-bot-challenge-page
+   ```
+3. Check the configuration, and restart CrowdSec only if the check reports no error:
+   ```bash
+   docker exec crowdsec crowdsec -t
+   docker restart crowdsec
+   ```
+
+The CrowdSec log then says `using custom challenge page challenge/npmpro-challenge.html`. A browser that has passed the check does not see the page again until its cookie expires, so look at it in a private window.
+
+An NPMpro update does not change the page: repeat steps 1 and 3 to get a newer one. To go back to CrowdSec's page, remove the line of step 2 and restart CrowdSec. The label "Security check powered by CrowdSec" comes from CrowdSec and is on every page. The texts and the logo are in the HTML file, which you can edit; keep `{{.CrowdsecChallenge}}` exactly once, because the check does not work without it ([CrowdSec's documentation](https://docs.crowdsec.net/docs/appsec/bot_detection/custom_page/)).
 
 ## Rate limiting
 
