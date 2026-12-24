@@ -20,19 +20,22 @@ const cspOf = (head) => block(head).match(CSP_LINE).groups.csp;
 const PREVIEW = "location ~ ^/api/settings/(landing-pages/preview/";
 const BAN = "location = /.npmpro/crowdsec-ban {";
 const CAPTCHA = "location = /.npmpro/crowdsec-captcha {";
+const CHALLENGE = "location = /.npmpro/crowdsec-challenge {";
 const directive = (csp, name) => csp.split("; ").find((part) => part.startsWith(`${name} `));
 const adminFile = (values) =>
 	crowdsecFiles({ ...CROWDSEC_DEFAULTS, ...values }).find((file) => file.path.endsWith("crowdsec-admin.conf"))
 		.content;
 const DEFAULT_LINE = /^ {2}set \$npmpro_captcha_csp "(?<csp>[^"]*)";$/mu;
-const ADMIN_PAGES = /local ADMIN_PAGES = \{ ban = "(?<ban>[^"]+)", captcha = "(?<captcha>[^"]+)" \}/u;
+const ADMIN_PAGES =
+	/local ADMIN_PAGES = \{ ban = "(?<ban>[^"]+)", captcha = "(?<captcha>[^"]+)", challenge = "(?<challenge>[^"]+)" \}/u;
 const EXEC_GUARD = /^\s*if on_admin_ui\(\) then\s*$/mu;
 const setLine = /^set \$npmpro_captcha_csp "(?<csp>[^"]*)";\n$/mu;
 
-it("has the two internal locations, each skipping the bouncer and serving its page", () => {
+it("has the three internal locations, each skipping the bouncer and serving its page", () => {
 	for (const [head, kind] of [
 		[BAN, "ban"],
 		[CAPTCHA, "captcha"],
+		[CHALLENGE, "challenge"],
 	]) {
 		const text = block(head);
 		assert.ok(text.includes("\n    internal;\n"), head);
@@ -45,6 +48,17 @@ it("gives the ban page the CSP of the landing page previews, with the page scrip
 	const ban = cspOf(BAN);
 	assert.equal(ban, cspOf(PREVIEW));
 	assert.ok(ban.includes(`script-src '${scriptHash()}';`));
+});
+
+it("leaves the CSP and caching of the bot detection challenge to CrowdSec", () => {
+	assert.ok(!block(CHALLENGE).includes("more_set_headers"));
+});
+
+it("never refuses a challenge on its way to its location, and drops one that did not arrive", () => {
+	const text = block(CHALLENGE);
+	assert.ok(text.includes("\n    client_max_body_size 0;\n"));
+	assert.ok(text.includes("\n    allow all;\n"));
+	assert.ok(lua.includes("if answer.at < now - CHALLENGE_SECONDS then"));
 });
 
 it("keeps the same hash in the provider CSP builder", () => {
@@ -104,12 +118,19 @@ it("writes no captcha line without a provider, and one for each admin UI choice 
 	}
 });
 
-it("sends the pages from the lua wrapper to the two locations, only on the admin UI", () => {
+it("sends the pages from the lua wrapper to their locations, only on the admin UI", () => {
 	const pages = lua.match(ADMIN_PAGES).groups;
-	assert.deepEqual({ ...pages }, { ban: "/.npmpro/crowdsec-ban", captcha: "/.npmpro/crowdsec-captcha" });
+	assert.deepEqual(
+		{ ...pages },
+		{
+			ban: "/.npmpro/crowdsec-ban",
+			captcha: "/.npmpro/crowdsec-captcha",
+			challenge: "/.npmpro/crowdsec-challenge",
+		},
+	);
 	for (const location of Object.values(pages)) assert.ok(conf.includes(`location = ${location} {`), location);
 	const uses = [...lua.matchAll(/ngx\.exec\(/gu)];
-	assert.equal(uses.length, 2);
+	assert.equal(uses.length, 3);
 	for (const use of uses) {
 		const before = lua.slice(0, use.index);
 		assert.match(before.slice(before.lastIndexOf("\n", before.lastIndexOf("if ")) + 1), EXEC_GUARD);

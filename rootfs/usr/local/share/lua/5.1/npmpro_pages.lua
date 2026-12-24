@@ -68,9 +68,24 @@ end
 
 -- On the admin UI (the admin server sets $npmpro_host_id to npmpro) every location sends a strict CSP that also reaches
 -- the bouncer's answer and would block the page's styles and the captcha: the page is answered from an internal
--- location of conf.d/npmpro.conf instead, with the CSP of a landing page (and, for the captcha, of its provider)
-local ADMIN_PAGES = { ban = "/.npmpro/crowdsec-ban", captcha = "/.npmpro/crowdsec-captcha" }
+-- location of conf.d/npmpro.conf instead, with the CSP of a landing page (and, for the captcha, of its provider). The
+-- bot detection challenge goes the same way and keeps the CSP CrowdSec sends with it
+local ADMIN_PAGES = { ban = "/.npmpro/crowdsec-ban", captcha = "/.npmpro/crowdsec-captcha", challenge = "/.npmpro/crowdsec-challenge" }
 local modules = {}
+-- the challenge answers on their way to the internal location, by request id: ngx.exec clears ngx.ctx. One that does
+-- not arrive (nginx refused the request on the way) is dropped after CHALLENGE_SECONDS, when the next one is stored
+local CHALLENGE_SECONDS = 10
+local challenges = {}
+
+local function keep_challenge(...)
+  local now = ngx.now()
+  for id, answer in pairs(challenges) do
+    if answer.at < now - CHALLENGE_SECONDS then
+      challenges[id] = nil
+    end
+  end
+  challenges[ngx.var.request_id] = { at = now, args = { n = select("#", ...), ... } }
+end
 
 local function on_admin_ui()
   return ngx.var.npmpro_host_id == "npmpro"
@@ -79,6 +94,15 @@ end
 -- The page of the internal location: filled again here (the request is the same, so are the IP, host and time), with
 -- the status the bouncer chose; the bare status when the page cannot be filled
 function M.serve(kind)
+  if kind == "challenge" then
+    local id = ngx.var.request_id
+    local answer = challenges[id]
+    challenges[id] = nil
+    if answer == nil then
+      return ngx.exit(403)
+    end
+    return modules.challenge_apply(unpack(answer.args, 1, answer.args.n))
+  end
   local status
   if kind == "ban" then
     status = tonumber(ngx.var.arg_status)
@@ -102,8 +126,8 @@ end
 -- The bouncer's own ban.apply and captcha.apply (lib/plugins/crowdsec/ban.lua and captcha.lua at LCSB_VER), with the
 -- page filled. Compare them with the new upstream files when LCSB_VER changes (the Dockerfile checks their hashes).
 -- When the fill fails, the original function answers with the unfilled page.
-function M.wrap(ban, captcha)
-  modules.ban, modules.captcha = ban, captcha
+function M.wrap(ban, captcha, challenge)
+  modules.ban, modules.captcha, modules.challenge_apply = ban, captcha, challenge.apply
   local ban_apply, captcha_apply = ban.apply, captcha.apply
   ban.apply = function(ret_code)
     local status = ret_code or ban.ret_code
@@ -136,6 +160,13 @@ function M.wrap(ban, captcha)
     ngx.status = captcha.ret_code
     ngx.say(page)
     ngx.exit(captcha.ret_code)
+  end
+  challenge.apply = function(...)
+    if on_admin_ui() then
+      keep_challenge(...)
+      return ngx.exec(ADMIN_PAGES.challenge)
+    end
+    return modules.challenge_apply(...)
   end
   ngx.log(ngx.INFO, "[NPMpro pages] the ban and captcha pages are filled")
 end
