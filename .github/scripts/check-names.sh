@@ -3,7 +3,7 @@
 # Wiki pages that need it: the NPMplus upgrade page (folder and table names) and the pages that link to it (Home,
 # sidebar, Troubleshooting, Upgrade-notes, CrowdSec-Log-format). The old CrowdSec hub items ZoeyVid/npmplus keep their
 # name, and scripts/crowdsec-npmpro.sh switches acquisition files of the old log type.
-# The converter of older develop image databases (backend/lib/database/legacy-develop.js, its tests and fixtures) reads
+# The converter of older develop image databases (backend/lib/database/legacy-develop*.js, their tests and fixtures) reads
 # the old column names, like the migrations.
 set -u
 
@@ -16,7 +16,7 @@ hits="$(git grep -n -i npmplus -- . \
     ':!frontend/src/shell/Credits.jsx' \
     ':!backend/migrations' \
     ':!backend/test/*migration*.test.js' \
-    ':!backend/lib/database/legacy-develop.js' \
+    ':!backend/lib/database/legacy-develop*.js' \
     ':!backend/test/legacy-develop*.test.js' \
     ':!backend/test/support/legacy-develop.js' \
     ':!backend/test/fixtures/develop-structure.json' \

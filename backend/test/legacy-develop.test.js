@@ -41,7 +41,7 @@ const dump = async (knex) => {
 	return { schema: await schemaSnapshot(knex), rows };
 };
 
-it("names the 13 develop migrations, the known 14 and the five old rows", () => {
+it("names the 24 develop migrations, the known 25 and the five old rows", () => {
 	assert.deepEqual(DEVELOP_ONLY, DEVELOP_MIGRATION_NAMES);
 	assert.deepEqual(DEVELOP_KNOWN, ["20260906220000_user_permission_meta.js", ...DEVELOP_ONLY]);
 	assert.deepEqual(RESTORED_OLD, [

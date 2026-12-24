@@ -1,9 +1,10 @@
 import { readdir } from "node:fs/promises";
 import errs from "../error.js";
 import { engineOf } from "./engine.js";
+import { carryOver } from "./legacy-develop-carry.js";
 import { MIGRATIONS } from "./schema.js";
 
-// Older develop image databases list 13 migrations NPMpro has no file for. They change the schema and data in
+// Older develop image databases list up to 24 migrations NPMpro has no file for. They change the schema and data in
 // ways NPMpro's code does not read (admin flag, renamed columns, UTC dates, ...). Before knex runs,
 // such a database is turned back into the shape NPMpro's own chain has just before 20261023120000_dns_credentials, and
 // its migrations table into the one of a release-image database; knex then runs NPMpro's own migrations on it.
@@ -24,6 +25,17 @@ const DEVELOP_ONLY = [
 	"20261130215000_consistent_defaults.js",
 	"20261130222038_nullable_placeholders.js",
 	"20261204114207_revoked_sessions.js",
+	"20261208200836_unique_user_email.js",
+	"20261212225000_audit_log_request.js",
+	"20261213205750_sessions.js",
+	"20261213214000_session_jti.js",
+	"20261214180000_hash_access_list_passwords.js",
+	"20261218160000_upstreams.js",
+	"20261221180000_access_list_geo.js",
+	"20261222180420_group_columns.js",
+	"20261222192723_stream_name.js",
+	"20261222194500_notes.js",
+	"20261224025953_default_avatar_svg.js",
 ];
 // every develop migration name; the first is not develop-only (nginx-proxy-manager 2.17.0 wrote it too and NPMpro
 // has the file), so it never marks a develop database
@@ -57,6 +69,8 @@ const inspectMigrations = async (knex, { directory = MIGRATIONS.directory } = {}
 	};
 };
 
+const HOST_TABLES = ["proxy_host", "redirection_host", "dead_host", "stream"];
+
 const hasColumn = (knex, table, column) => knex.schema.hasColumn(table, column);
 const json = (value) => (typeof value === "string" ? JSON.parse(value || "null") : value);
 const renameColumn = async (knex, table, from, to) => {
@@ -89,13 +103,52 @@ const admins = async (knex, { log }) => {
 	log.info(`Database conversion: ${ids.length} administrator(s) keep the admin role`);
 };
 
-// NPMpro revokes sessions by id in session_revocation; the develop list has no equivalent, so every token issued so far
-// stops working once (its signing key is not taken over either)
+// NPMpro revokes sessions by id in session_revocation; the develop list (later its session table) has no equivalent, so
+// every token issued so far stops working once (its signing key is not taken over either)
 const sessions = async (knex, { log, now }) => {
-	if (!(await hasColumn(knex, "user", "npmplus_revoked_sessions"))) return;
+	const revokedList = await hasColumn(knex, "user", "npmplus_revoked_sessions");
+	const sessionTable = await knex.schema.hasTable("npmplus_session");
+	if (!(revokedList || sessionTable)) return;
 	await knex("user").update({ npmplus_token_valid_after: Math.floor(now() / 1000) });
-	await knex.schema.alterTable("user", (t) => t.dropColumn("npmplus_revoked_sessions"));
+	if (revokedList) await knex.schema.alterTable("user", (t) => t.dropColumn("npmplus_revoked_sessions"));
+	await knex.schema.dropTableIfExists("npmplus_session");
 	log.info("Database conversion: every user has to sign in again");
+};
+
+// a group is what the release images call a directory, a stream's name is its description
+const groupsAndStreamNames = async (knex) => {
+	for (const table of HOST_TABLES) await renameColumn(knex, table, "npmplus_group", "npmplus_directory");
+	await renameColumn(knex, "stream", "npmplus_name", "npmplus_description");
+};
+
+const EMAIL_INDEX = "user_email_unique";
+// NPMpro keeps addresses distinct in its code, a fresh database has no such index
+const emailIndex = async (knex, { engine }) => {
+	if (engine === "sqlite") await knex.raw("DROP INDEX IF EXISTS ??", [EMAIL_INDEX]);
+	else if (engine === "postgres") {
+		await knex.raw('ALTER TABLE "user" DROP CONSTRAINT IF EXISTS ??', [EMAIL_INDEX]);
+	} else {
+		const found = await knex("information_schema.statistics")
+			.whereRaw("table_schema = DATABASE()")
+			.where({ table_name: "user", index_name: EMAIL_INDEX })
+			.first(knex.raw("1 as found"));
+		if (found) await knex.schema.alterTable("user", (t) => t.dropUnique(["email"], EMAIL_INDEX));
+	}
+};
+
+// the address and browser of an audit log entry have no place in NPMpro, the entry itself stays
+const auditLogRequest = async (knex, { log }) => {
+	const columns = [];
+	for (const column of ["npmplus_ip", "npmplus_user_agent"]) {
+		if (await hasColumn(knex, "audit_log", column)) columns.push(column);
+	}
+	if (columns.length === 0) return;
+	await knex.schema.alterTable("audit_log", (t) => t.dropColumns(...columns));
+	log.info("Database conversion: the audit log is kept without the IP address and browser of its entries");
+};
+
+const defaultAvatars = async (knex) => {
+	await knex("user").where("avatar", "/images/default-avatar.svg").update({ avatar: "/images/default-avatar.jpg" });
 };
 
 const defaultSiteSettings = async (knex) => {
@@ -178,7 +231,6 @@ const locationTypes = async (knex, { log }) => {
 	if (changed > 0) log.info(`Database conversion: ${changed} location type(s) written as NPMpro reads them`);
 };
 
-const HOST_TABLES = ["proxy_host", "redirection_host", "dead_host", "stream"];
 const placeholders = async (knex) => {
 	for (const table of HOST_TABLES) {
 		await knex(table).whereNull("certificate_id").update({ certificate_id: 0 });
@@ -282,11 +334,17 @@ const shiftDates = async (trx, engine) => {
 
 // filled by the conversion tasks; each step is idempotent: a start that died after any step converts again from there
 const CONVERSION_STEPS = [
+	{ name: "groups and stream names", run: groupsAndStreamNames },
+	{ name: "email index", run: emailIndex },
+	{ name: "audit log request", run: auditLogRequest },
+	{ name: "default avatars", run: defaultAvatars },
 	{ name: "location column names", run: locationColumnNames },
 	{ name: "disable columns", run: disableColumns },
 	{ name: "admins", run: admins },
 	{ name: "sessions", run: sessions },
 	{ name: "default site settings", run: defaultSiteSettings },
+	// after the settings step: until then the settings table has columns the packed row does not fill
+	{ name: "carry over", run: carryOver },
 	{ name: "user and setting defaults", run: userAndSettingDefaults },
 	{ name: "location types", run: locationTypes },
 	{ name: "placeholders", run: placeholders },
