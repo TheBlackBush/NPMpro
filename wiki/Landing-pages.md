@@ -89,7 +89,7 @@ nginx sends this page with HTTP status 400 (the page itself shows 495). A custom
 
 ## CrowdSec
 
-Settings, CrowdSec decides how a ban is answered: a page, a redirect, or a status code (see [CrowdSec](CrowdSec)). Settings, Landing pages decides what the ban and captcha pages look like.
+Settings, CrowdSec decides how a ban is answered: a page, a redirect, or a status code (see [CrowdSec](CrowdSec)). Settings, Landing pages decides what the ban and captcha pages look like. The page of CrowdSec's bot detection is not one of these settings, because CrowdSec sends it itself; to give it the same look, see [The page visitors see](CrowdSec-Bot-detection#the-page-visitors-see).
 
 A custom captcha page needs the three placeholders of the bouncer and its form (it is sent when the visitor solves the captcha), otherwise a visitor cannot solve the captcha. The form must have the id `captcha-form`. A minimal example:
 

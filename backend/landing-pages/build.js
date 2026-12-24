@@ -1,13 +1,15 @@
 // Builds the eight built-in landing pages into rootfs/usr/local/nginx/html/npmpro/ from page-template.html, pages.js,
 // page-script.js, texts/<code>.json and the brand logos. The pages are committed; test/landing-pages-build.test.js
-// fails when they differ from a fresh build.
+// fails when they differ from a fresh build. The page of the CrowdSec bot detection challenge,
+// scripts/crowdsec-challenge/npmpro-challenge.html, is built too, from challenge-template.html, challenge-script.js and the
+// same styles, logos and texts: CrowdSec fills and sends that one, so it is not in the image.
 // Usage (from backend/): node landing-pages/build.js          writes the pages and prints the script's CSP hash
 //                        node landing-pages/build.js --check  exits 1 when a committed page is stale
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { ICONS, PAGES, TONES } from "./pages.js";
+import { CHALLENGE_ICONS, CHALLENGE_STATES, ICONS, PAGES, TONES } from "./pages.js";
 
 const HERE = import.meta.dirname;
 const REPO = path.join(HERE, "../..");
@@ -29,6 +31,8 @@ const logo = (name) =>
 	`data:image/svg+xml;base64,${readFileSync(path.join(REPO, "images/brand", name)).toString("base64")}`;
 
 const OUT_DIR = path.join(REPO, "rootfs/usr/local/nginx/html/npmpro");
+const CHALLENGE_FILE = path.join(REPO, "scripts/crowdsec-challenge/npmpro-challenge.html");
+const STYLE = /<style>\n(?<css>[\s\S]*?)\n<\/style>/u;
 // the UI's languages (frontend/translations/ui), English first: the HTML holds its texts, the script the others
 const LANGUAGES = ["en", "de", "zh", "fr", "es", "pt", "ru", "it", "nl", "pl", "ja", "ko", "uk"];
 
@@ -64,6 +68,22 @@ const codeLine = (page) => {
 	return `<div class="code"><!--# echo var="status" default="${page.status}" --></div>`;
 };
 
+const fill = (name, values) =>
+	read(name).replace(PLACEHOLDER, (whole, key) => {
+		if (!Object.hasOwn(values, key)) throw new Error(`${name}: unknown placeholder ${whole}`);
+		return values[key];
+	});
+
+const toneValues = (tone) => ({
+	ACCENT: tone.accent,
+	TINT: tone.tint,
+	ACCENT_DARK: tone.accentDark,
+	TINT_DARK: tone.tintDark,
+});
+
+// inside <script>, so no "</script>" can end it early
+const scriptJson = (value) => JSON.stringify(value).replaceAll("<", "\\u003c");
+
 /**
  * @param   {Object} page   an entry of PAGES
  * @param   {Object} texts  loadTexts()
@@ -71,12 +91,8 @@ const codeLine = (page) => {
  */
 const renderPage = (page, texts) => {
 	const own = textsOf(page, texts);
-	const tone = TONES[page.tone];
-	const values = {
-		ACCENT: tone.accent,
-		TINT: tone.tint,
-		ACCENT_DARK: tone.accentDark,
-		TINT_DARK: tone.tintDark,
+	return fill("page-template.html", {
+		...toneValues(TONES[page.tone]),
 		HEAD_EXTRA: page.captcha ? CAPTCHA_HEAD : "",
 		LOGO_LIGHT: logo("npmpro-horizontal-light.svg"),
 		LOGO_DARK: logo("npmpro-horizontal-dark.svg"),
@@ -88,13 +104,54 @@ const renderPage = (page, texts) => {
 		CAPTCHA: page.captcha ? CAPTCHA_FORM : "",
 		CHIPS: page.chips ? CHIPS : "",
 		FOOTER: escapeHtml(own.en.footer),
-		// inside <script>, so no "</script>" can end it early
-		TEXTS: JSON.stringify(own).replaceAll("<", "\\u003c"),
+		TEXTS: scriptJson(own),
 		SCRIPT: pageScript(),
+	});
+};
+
+/** @returns {string} the bot detection page, a Go template: CrowdSec fills {{.Meta}} and {{.CrowdsecChallenge}} */
+const buildChallenge = () => {
+	const texts = loadTexts();
+	const text = (code, key) => {
+		const value = texts[code][key];
+		if (typeof value !== "string" || value.trim() === "") throw new Error(`${code}: ${key} is missing`);
+		return value;
 	};
-	return read("page-template.html").replace(PLACEHOLDER, (whole, name) => {
-		if (!Object.hasOwn(values, name)) throw new Error(`page-template.html: unknown placeholder ${whole}`);
-		return values[name];
+	const own = Object.fromEntries(
+		LANGUAGES.map((code) => [
+			code,
+			{
+				why: text(code, "challenge_why.title"),
+				whyText: text(code, "challenge_why.text"),
+				footer: text(code, "footer.npmpro"),
+				...Object.fromEntries(
+					CHALLENGE_STATES.map((state) => [
+						state,
+						Object.fromEntries(
+							["title", "text", "witty"].map((key) => [key, text(code, `challenge_${state}.${key}`)]),
+						),
+					]),
+				),
+			},
+		]),
+	);
+	const style = read("page-template.html").match(STYLE).groups.css;
+	const tone = toneValues(TONES.blue);
+	return fill("challenge-template.html", {
+		STYLE: style.replace(PLACEHOLDER, (_, key) => tone[key]),
+		LOGO_LIGHT: logo("npmpro-horizontal-light.svg"),
+		LOGO_DARK: logo("npmpro-horizontal-dark.svg"),
+		ICONS: Object.entries(CHALLENGE_ICONS)
+			.map(([state, icon]) => `<span class="i-${state}">${ICONS[icon]}</span>`)
+			.join(""),
+		TITLE: escapeHtml(own.en.pending.title),
+		TEXT: escapeHtml(own.en.pending.text),
+		WITTY: escapeHtml(own.en.pending.witty),
+		WHY: escapeHtml(own.en.why),
+		WHY_TEXT: escapeHtml(own.en.whyText),
+		FOOTER: escapeHtml(own.en.footer),
+		TEXTS: scriptJson(own),
+		SCRIPT: read("challenge-script.js").trim(),
 	});
 };
 
@@ -105,22 +162,25 @@ const buildAll = () => {
 };
 
 if (process.argv[1] === import.meta.filename) {
-	const pages = buildAll();
+	const pages = [
+		...buildAll().map(({ file, html }) => ({ file: path.join(OUT_DIR, file), html })),
+		{ file: CHALLENGE_FILE, html: buildChallenge() },
+	];
 	if (process.argv.includes("--check")) {
 		const stale = pages.filter(({ file, html }) => {
 			try {
-				return readFileSync(path.join(OUT_DIR, file), "utf8") !== html;
+				return readFileSync(file, "utf8") !== html;
 			} catch {
 				return true;
 			}
 		});
-		for (const { file } of stale) console.error(`stale: ${file}`);
+		for (const { file } of stale) console.error(`stale: ${path.relative(REPO, file)}`);
 		process.exitCode = stale.length > 0 ? 1 : 0;
 	} else {
 		mkdirSync(OUT_DIR, { recursive: true });
-		for (const { file, html } of pages) writeFileSync(path.join(OUT_DIR, file), html);
-		console.log(`wrote ${pages.length} pages to ${OUT_DIR}, script ${scriptHash()}`);
+		for (const { file, html } of pages) writeFileSync(file, html);
+		console.log(`wrote ${pages.length} pages, script of the landing pages ${scriptHash()}`);
 	}
 }
 
-export { buildAll, LANGUAGES, loadTexts, OUT_DIR, scriptHash };
+export { buildAll, buildChallenge, CHALLENGE_FILE, LANGUAGES, loadTexts, OUT_DIR, scriptHash };

@@ -1,6 +1,6 @@
 # CrowdSec: Protection
 
-For administrators who run the bouncer and want to tune AppSec, bot detection and rate limits for their hosts, or to trace a blocked request. Part of [CrowdSec](CrowdSec).
+For administrators who run the bouncer and want to tune AppSec and rate limits for their hosts, or to trace a blocked request. Part of [CrowdSec](CrowdSec).
 
 ## AppSec and your hosts
 
@@ -45,13 +45,7 @@ The bouncer runs before access lists and forward authentication. A banned IP get
 
 ## Bot detection (optional)
 
-Bot detection challenges every request without a valid cookie, so clients that cannot solve the challenge, such as mobile apps or API clients, are blocked. Use it only for hosts that are opened in a browser. Full documentation: https://doc.crowdsec.net/docs/next/appsec/bot_detection/enable. The short version:
-
-1. Add `crowdsecurity/appsec-bot-challenge`, `crowdsecurity/appsec-bot-challenge-strict` or `crowdsecurity/appsec-bot-challenge-permissive` to the `COLLECTIONS` variable of the CrowdSec container, depending on the threshold you want, and run `docker compose up -d crowdsec`.
-2. Uncomment `crowdsecurity/appsec-bot-*` in the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file). The wildcard only matches the AppSec configs you actually installed.
-3. Restart CrowdSec: `docker restart crowdsec`.
-
-For hosts used by apps, turn on Disable Crowdsec Appsec (this also turns off bot detection there).
+CrowdSec can check each new browser with a short page before it reaches your site. Which collection it needs, how to turn it on and off, and how to use NPMpro's page for the check: [CrowdSec: Bot detection](CrowdSec-Bot-detection).
 
 ## Rate limiting
 
