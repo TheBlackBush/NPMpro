@@ -44,7 +44,7 @@ While CrowdSec checks a browser, the visitor sees a page of CrowdSec. CrowdSec 1
 
 1. Download the page and its config file on the host:
    ```bash
-   url=https://raw.githubusercontent.com/TheBlackBush/NPMpro/develop/scripts/crowdsec-challenge
+   url=https://raw.githubusercontent.com/TheBlackBush/NPMpro/main/scripts/crowdsec-challenge
    mkdir -p /opt/crowdsec/data/challenge /opt/crowdsec/conf/appsec-configs
    curl -fsSL "$url/npmpro-challenge.html" -o /opt/crowdsec/data/challenge/npmpro-challenge.html
    curl -fsSL "$url/npmpro-challenge-page.yaml" -o /opt/crowdsec/conf/appsec-configs/npmpro-challenge-page.yaml
