@@ -72,6 +72,97 @@ end
 -- bot detection challenge goes the same way and keeps the CSP CrowdSec sends with it
 local ADMIN_PAGES = { ban = "/.npmpro/crowdsec-ban", captcha = "/.npmpro/crowdsec-captcha", challenge = "/.npmpro/crowdsec-challenge" }
 local modules = {}
+
+-- The bot detection page (Settings, Landing pages). CrowdSec sends a whole page; the check itself is one block in it, the
+-- same in every page (challenge_block.html.tmpl of CrowdSec). The block is taken out and put into the chosen page in
+-- place of {{.CrowdsecChallenge}}. Without the file CrowdSec's own page is shown
+local CHALLENGE_PAGE = "/data/public/pages/global/challenge.html"
+local CHALLENGE_SLOT = "{{.CrowdsecChallenge}}"
+local BLOCK_START = "<!-- Attribution. Part of the challenge block"
+local BLOCK_MODULE = '<script type="module">'
+-- parts of the check: all of them in the block, none outside it, or the page is not one this code knows
+local BLOCK_PARTS = { "__crowdsecChallengeStatus =", "_powP=", "/crowdsec-internal/challenge/", BLOCK_MODULE }
+
+local function has(text, part)
+  return string.find(text, part, 1, true) ~= nil
+end
+
+-- the page with exactly one slot, as the parts before and after it; nil when it cannot be used
+function M.split_challenge_page(html)
+  if type(html) ~= "string" then
+    return nil
+  end
+  local from, to = string.find(html, CHALLENGE_SLOT, 1, true)
+  if from == nil or string.find(html, CHALLENGE_SLOT, to + 1, true) ~= nil then
+    return nil
+  end
+  -- another template action of a page written for CrowdSec ({{.Meta}}) has no value here
+  local function clean(part)
+    return (string.gsub(part, "{{%.%a+}}", ""))
+  end
+  return { before = clean(string.sub(html, 1, from - 1)), after = clean(string.sub(html, to + 1)) }
+end
+
+-- the block of the check in CrowdSec's page, or nil
+function M.challenge_block(body)
+  local from = string.find(body, BLOCK_START, 1, true)
+  local module_at = from and string.find(body, BLOCK_MODULE, from, true)
+  local _, to
+  if module_at then
+    _, to = string.find(body, "</script>", module_at, true)
+  end
+  if to == nil then
+    return nil
+  end
+  local block, rest = string.sub(body, from, to), string.sub(body, 1, from - 1) .. string.sub(body, to + 1)
+  for _, part in ipairs(BLOCK_PARTS) do
+    if not has(block, part) or (part ~= BLOCK_PARTS[1] and has(rest, part)) then
+      return nil
+    end
+  end
+  return block
+end
+
+local warned = false
+local function challenge_apply(status_code, body, headers, cookies)
+  local page = modules.challenge_page
+  -- the scripts of the check, its result and its redirect come this way too and pass unchanged
+  if page and type(body) == "string" and has(body, "_powP=") and has(body, "<html") then
+    local ok, answer = pcall(function()
+      local block = M.challenge_block(body)
+      return block and M.fill(page.before, status_code) .. block .. M.fill(page.after, status_code)
+    end)
+    if ok and answer then
+      body = answer
+      local kept = {}
+      for name, values in pairs(headers or {}) do
+        if string.lower(name) ~= "content-length" then
+          kept[name] = values
+        end
+      end
+      headers = kept
+    elseif not warned then
+      warned = true
+      ngx.log(ngx.WARN, "[NPMpro pages] the bot detection check was not found in CrowdSec's page, which is shown as it is")
+    end
+  end
+  return modules.challenge_original(status_code, body, headers, cookies)
+end
+
+local function read_challenge_page()
+  local file = io.open(CHALLENGE_PAGE, "rb")
+  if file == nil then
+    return nil
+  end
+  local html = file:read("*a")
+  file:close()
+  local page = M.split_challenge_page(html)
+  if page == nil then
+    ngx.log(ngx.ERR, "[NPMpro pages] the bot detection page needs {{.CrowdsecChallenge}} exactly once, CrowdSec's page is shown")
+  end
+  return page
+end
+
 -- the challenge answers on their way to the internal location, by request id: ngx.exec clears ngx.ctx. One that does
 -- not arrive (nginx refused the request on the way) is dropped after CHALLENGE_SECONDS, when the next one is stored
 local CHALLENGE_SECONDS = 10
@@ -127,7 +218,9 @@ end
 -- page filled. Compare them with the new upstream files when LCSB_VER changes (the Dockerfile checks their hashes).
 -- When the fill fails, the original function answers with the unfilled page.
 function M.wrap(ban, captcha, challenge)
-  modules.ban, modules.captcha, modules.challenge_apply = ban, captcha, challenge.apply
+  modules.ban, modules.captcha, modules.challenge_original = ban, captcha, challenge.apply
+  modules.challenge_apply = challenge_apply
+  modules.challenge_page = read_challenge_page()
   local ban_apply, captcha_apply = ban.apply, captcha.apply
   ban.apply = function(ret_code)
     local status = ret_code or ban.ret_code
