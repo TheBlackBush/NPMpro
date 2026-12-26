@@ -30,7 +30,17 @@ All three run the same checks, which add up to the score of a browser. Keep only
    ```
 3. Restart CrowdSec: `docker restart crowdsec`.
 
-To see the check, open one of your hosts in a private window.
+To see the check, open one of your hosts in a private window. NPMpro also shows whether it is on: open **Settings, Landing pages** and look at the label beside **CrowdSec bot detection**.
+
+| Label | Meaning |
+|---|---|
+| Active | AppSec sends the check to new browsers. |
+| Not active | AppSec answers without the check: the collection or the line of step 2 is missing, or CrowdSec was not restarted. A check that you limited to some hosts or paths can show this too. |
+| CrowdSec not set up | The bouncer is off in **Settings, CrowdSec**, or nginx did not load it (the status there says so). |
+| AppSec not set up | No AppSec URL is set in **Settings, CrowdSec**. |
+| Unknown | AppSec does not answer, refuses the API key or blocks the question. **Test connection** in **Settings, CrowdSec** shows the first two. |
+
+NPMpro asks when you open the page, with one harmless request to AppSec, and keeps the answer for 30 seconds. After a change in CrowdSec, wait that long and reload the page.
 
 ## Turn it off
 

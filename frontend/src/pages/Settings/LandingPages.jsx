@@ -14,9 +14,10 @@ import {
 	useResetToSaved,
 	useSavedValue,
 } from "src/components";
-import { useIsAdmin, useLandingPages, useSaveLandingPages } from "src/hooks";
+import { useCrowdsecBotDetection, useIsAdmin, useLandingPages, useSaveLandingPages } from "src/hooks";
 import { intl, T } from "src/locale";
 import {
+	botDetectionBadge,
 	DEFAULT_PAGE,
 	defaultSitePreview,
 	GLOBAL_CHOICES,
@@ -134,6 +135,7 @@ function PageGroup({ labelId, infoId, children }) {
 function LandingPagesForm({ data }) {
 	const isAdmin = useIsAdmin();
 	const { mutateAsync: save } = useSaveLandingPages();
+	const botDetection = useCrowdsecBotDetection({ enabled: isAdmin });
 	const [errorMsg, setErrorMsg] = useState(null);
 	const [defaultValues] = useState(() => landingValues(data));
 	const methods = useAppForm({ defaultValues, validate });
@@ -174,6 +176,12 @@ function LandingPagesForm({ data }) {
 								id={`landing-${key}`}
 								title={<T id={page.labelId} />}
 								codes={page.codes}
+								{...(key === "challenge"
+									? {
+											info: <T id="landing-pages.bot-detection.info" />,
+											status: botDetectionBadge(botDetection),
+										}
+									: {})}
 								hint={<T id={`${page.labelId}.description`} />}
 								choices={page.choices ?? GLOBAL_CHOICES}
 								field={page}

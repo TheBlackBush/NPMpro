@@ -45,25 +45,29 @@ const checkLapi = async (values, { fetch, timeoutMs }) => {
 	}
 };
 
+// one harmless request to AppSec with the bouncer's headers: a GET of "/" by the given visitor
+const askAppsec = (values, { ip, userAgent, timeoutMs }) =>
+	undiciFetch(values.appsec_url, {
+		method: "GET",
+		headers: {
+			"x-crowdsec-appsec-api-key": values.api_key,
+			"x-crowdsec-appsec-ip": ip,
+			"x-crowdsec-appsec-host": "npmpro.invalid",
+			"x-crowdsec-appsec-verb": "GET",
+			"x-crowdsec-appsec-uri": "/",
+			"x-crowdsec-appsec-user-agent": userAgent,
+			"User-Agent": USER_AGENT,
+		},
+		dispatcher: agentFor(values.ssl_verify !== false),
+		// the key header must not follow a redirect to a host nobody entered: a 3xx is reported as a status
+		redirect: "manual",
+		signal: AbortSignal.timeout(timeoutMs),
+	});
+
 const checkAppsec = async (values, { timeoutMs }) => {
 	if (values.api_key === "") return check("appsec", "no_key", "No API key is set");
 	try {
-		const res = await undiciFetch(values.appsec_url, {
-			method: "GET",
-			headers: {
-				"x-crowdsec-appsec-api-key": values.api_key,
-				"x-crowdsec-appsec-ip": TEST_IP,
-				"x-crowdsec-appsec-host": "npmpro.invalid",
-				"x-crowdsec-appsec-verb": "GET",
-				"x-crowdsec-appsec-uri": "/",
-				"x-crowdsec-appsec-user-agent": "NPMpro connection test",
-				"User-Agent": USER_AGENT,
-			},
-			dispatcher: agentFor(values.ssl_verify !== false),
-			// the key header must not follow a redirect to a host nobody entered: a 3xx is reported as a status
-			redirect: "manual",
-			signal: AbortSignal.timeout(timeoutMs),
-		});
+		const res = await askAppsec(values, { ip: TEST_IP, userAgent: "NPMpro connection test", timeoutMs });
 		await res.body?.cancel().catch(() => undefined);
 		if (res.ok) return check("appsec", "ok");
 		// AppSec answered and blocked the test request: it runs and took the key
@@ -92,4 +96,57 @@ const testConnection = async (values, { fetch = globalThis.fetch, timeoutMs = 50
 	return { ok: checks.every((item) => item.result === "ok"), checks };
 };
 
-export { testConnection };
+// The visitor of the bot detection question: a documentation address and a browser, because AppSec rules often leave
+// out local addresses and known tools
+const VISITOR_IP = "192.0.2.1";
+const VISITOR_AGENT =
+	"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+const BOT_DETECTION_STATES = { challenge: "active", allow: "inactive" };
+
+/**
+ * Whether AppSec sends its bot detection check to a new browser. The action in the body tells, the HTTP status is the
+ * administrator's choice in CrowdSec (only a 401 is about the key).
+ *
+ * @param   {Object} values  settings in the API shape, secrets in plain text, with an AppSec URL
+ * @param   {Object} [options]
+ * @param   {number} [options.timeoutMs]
+ * @returns {Promise<"active"|"inactive"|"unknown">}  unknown: no answer, a refused key, or the request was blocked
+ */
+const askBotDetection = async (values, { timeoutMs = 5000 } = {}) => {
+	if (values.api_key === "") return "unknown";
+	try {
+		const res = await askAppsec(values, { ip: VISITOR_IP, userAgent: VISITOR_AGENT, timeoutMs });
+		if (res.status === 401) {
+			await res.body?.cancel();
+			return "unknown";
+		}
+		const { action } = await res.json();
+		return Object.hasOwn(BOT_DETECTION_STATES, action) ? BOT_DETECTION_STATES[action] : "unknown";
+	} catch {
+		return "unknown";
+	}
+};
+
+// Every question is a visitor who never solves the check, and CrowdSec bans an address after about ten of them (one is
+// forgotten every 20 seconds). So an answer is kept for a while, and requests that overlap share one question.
+const KEEP_MS = 30_000;
+let kept = { about: "", until: 0, state: null };
+
+/**
+ * askBotDetection at most every 30 seconds for the same AppSec address and key; "unknown" is not kept.
+ *
+ * @param   {Object} values
+ * @param   {Object} [options]
+ * @returns {Promise<"active"|"inactive"|"unknown">}
+ */
+const botDetectionState = async (values, options) => {
+	const about = JSON.stringify([values.appsec_url, values.api_key, values.ssl_verify]);
+	if (kept.about === about && Date.now() < kept.until) return await kept.state;
+	const mine = { about, until: Date.now() + KEEP_MS, state: askBotDetection(values, options) };
+	kept = mine;
+	const state = await mine.state;
+	if (state === "unknown") mine.until = 0;
+	return state;
+};
+
+export { botDetectionState, testConnection };

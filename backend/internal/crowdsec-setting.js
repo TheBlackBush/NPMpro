@@ -1,5 +1,5 @@
 import { accessSync, constants, existsSync } from "node:fs";
-import { testConnection } from "../lib/crowdsec/connection-test.js";
+import { botDetectionState, testConnection } from "../lib/crowdsec/connection-test.js";
 import { applyCrowdsecFiles, bouncerLoaded } from "../lib/crowdsec/files.js";
 import {
 	hasHandEditedLegacyConf,
@@ -433,6 +433,21 @@ const internalCrowdsecSetting = {
 		const saved = effectiveCrowdsec(before.stored).values;
 		if (sameTarget(values, saved)) feedKeyState(saved, result);
 		return result;
+	},
+
+	/**
+	 * Whether visitors get CrowdSec's bot detection check, asked from AppSec with the saved settings. While the bouncer
+	 * is not loaded nobody gets it, whatever AppSec says.
+	 *
+	 * @param   {Access}  access
+	 * @returns {Promise<{ state: "active"|"inactive"|"crowdsec_off"|"appsec_off"|"unknown" }>}
+	 */
+	botDetection: async (access) => {
+		access.canAdmin();
+		const { values } = await getCrowdsecConfig();
+		if (!values.enabled || !(await bouncerLoaded())) return { state: "crowdsec_off" };
+		if (values.appsec_url === "") return { state: "appsec_off" };
+		return { state: await botDetectionState(values, { timeoutMs: TEST_TIMEOUT_MS }) };
 	},
 
 	/**

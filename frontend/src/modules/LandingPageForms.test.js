@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import {
+	botDetectionBadge,
 	choiceLabelId,
 	DEFAULT_SITE_PREVIEWS,
 	defaultSitePreview,
@@ -70,6 +71,22 @@ it("bot detection: the place of CrowdSec's check exactly once, its own choices, 
 	assert.equal(landingValidate(rules)(bad).pages.challenge.html, "landing-pages.error.challenge");
 	bad.pages.challenge.choice = "crowdsec";
 	assert.deepEqual(landingPayload(bad, values), { pages: { challenge: { choice: "crowdsec" } } });
+});
+
+it("bot detection: a label per state, none while loading, unknown for a failed or strange answer", () => {
+	const label = (query) => botDetectionBadge(query)?.labelId.replace("landing-pages.bot-detection.", "");
+	assert.equal(botDetectionBadge({}), null);
+	assert.deepEqual(botDetectionBadge({ data: { state: "active" } }), {
+		tone: "success",
+		labelId: "landing-pages.bot-detection.active",
+	});
+	assert.equal(label({ data: { state: "inactive" } }), "inactive");
+	assert.equal(label({ data: { state: "crowdsec_off" } }), "crowdsec-off");
+	assert.equal(label({ data: { state: "appsec_off" } }), "appsec-off");
+	assert.equal(label({ data: { state: "unknown" } }), "unknown");
+	assert.equal(label({ data: { state: "toString" } }), "unknown");
+	// the last answer is old news once the question fails
+	assert.equal(label({ data: { state: "active" }, isError: true }), "unknown");
 });
 
 it("reads an uploaded file: UTF-8 only, at most 1 MiB", () => {

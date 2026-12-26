@@ -1,7 +1,7 @@
-import { ChevronDown, Info } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import { useFormState } from "react-hook-form";
-import { TapTooltip } from "src/components/TapTooltip";
+import { InfoTip } from "src/components/InfoTip";
 import { cn } from "src/lib/utils";
 import { openOnRefusedSave, settingsCardClass } from "src/modules/SettingLayout";
 
@@ -49,16 +49,7 @@ function CardFrame({
 						) : null}
 						{info ? (
 							// above the stretched trigger, so the icon keeps its own hover, focus and clicks
-							<TapTooltip content={info}>
-								<button
-									type="button"
-									data-card-info=""
-									aria-labelledby={titleId}
-									className="relative z-10 inline-flex shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-								>
-									<Info aria-hidden="true" className="size-3.5" />
-								</button>
-							</TapTooltip>
+							<InfoTip content={info} labelledBy={titleId} data-card-info="" className="relative z-10" />
 						) : null}
 					</div>
 					{actions ? (
