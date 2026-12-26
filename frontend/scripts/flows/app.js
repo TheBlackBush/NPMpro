@@ -453,6 +453,8 @@ async function landingPagesSettings({ admin, base, browser }) {
 		if (await page.getByText("Fix before saving").count()) {
 			throw new Error("leaving Custom page kept the HTML field's error");
 		}
+		// the line says whether the check is on: the instance of the flows has no CrowdSec
+		await page.locator('[data-page-status="landing-challenge"]').getByText("CrowdSec not set up").waitFor();
 		// a bot detection page without the place of CrowdSec's check is refused with that reason
 		await page.locator("#landing-challenge").click();
 		await page.getByRole("option", { name: "Custom page", exact: true }).click();

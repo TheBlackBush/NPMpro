@@ -2,6 +2,8 @@ import { ExternalLink, Upload } from "lucide-react";
 import { useRef } from "react";
 import { get, useFormContext, useFormState, useWatch } from "react-hook-form";
 import { CodeText } from "src/components/CodeText";
+import { InfoTip } from "src/components/InfoTip";
+import { StatusBadge } from "src/components/StatusBadge";
 import { Button } from "src/components/ui/button";
 import { intl, T } from "src/locale";
 import { choiceLabelId, hasPreview, readPageFile } from "src/modules/LandingPageForms";
@@ -92,19 +94,31 @@ function CodeBadges({ codes }) {
  * @param {string} props.id
  * @param {*}      props.title      the page name
  * @param {string[]} [props.codes]  status codes, shown as badges
+ * @param {*}      [props.info]     the tooltip of an info icon beside the name
+ * @param {{ tone: string, labelId: string }|null} [props.status]  a state label beside the name
  * @param {*}      [props.hint]
  * @param {*}      props.control    the select
  * @param {*}      [props.preview]  the Preview icon
  * @param {*}      [props.editor]   under the line (PageEditor)
  */
-function PageLine({ id, title, codes, hint, control, preview, editor }) {
+function PageLine({ id, title, codes, info, status, hint, control, preview, editor }) {
 	return (
 		<SettingLine
 			id={id}
 			titleId={`${id}-title`}
 			hintId={`${id}-description`}
 			title={title}
-			badges={codes?.length ? <CodeBadges codes={codes} /> : null}
+			badges={
+				<>
+					<CodeBadges codes={codes} />
+					{info ? <InfoTip content={info} labelledBy={`${id}-title`} /> : null}
+					{status ? (
+						<StatusBadge tone={status.tone} data-page-status={id}>
+							<T id={status.labelId} />
+						</StatusBadge>
+					) : null}
+				</>
+			}
 			hint={hint}
 			control={control}
 			aside={preview}
@@ -135,6 +149,8 @@ function PageEditor({ children }) {
  * @param {string}   [props.id]
  * @param {*}        props.title      the page name; it also names the dropdown, the HTML field and Preview for screen readers
  * @param {string[]} [props.codes]    status codes
+ * @param {*}        [props.info]     see PageLine
+ * @param {{ tone: string, labelId: string }|null} [props.status]  see PageLine
  * @param {*}        [props.hint]
  * @param {string[]} props.choices
  * @param {{ api: string, htmlHintId?: string }} props.field  for the choice labels (choiceLabelId) and the HTML field's hint
@@ -146,6 +162,8 @@ function PageChoiceField({
 	id = name.replaceAll(".", "-"),
 	title,
 	codes,
+	info,
+	status,
 	hint,
 	choices,
 	field,
@@ -165,6 +183,8 @@ function PageChoiceField({
 			id={id}
 			title={title}
 			codes={codes}
+			info={info}
+			status={status}
 			hint={hint}
 			control={
 				<SelectField

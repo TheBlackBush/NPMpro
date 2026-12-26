@@ -51,6 +51,27 @@ export const PAGE_TYPES = Object.freeze([
 ]);
 export const GLOBAL_CHOICES = Object.freeze(["npmpro", "custom"]);
 
+// the label of the bot detection line per state of GET /settings/crowdsec/bot-detection
+const BOT_DETECTION_BADGES = Object.freeze({
+	active: { tone: "success", labelId: "landing-pages.bot-detection.active" },
+	inactive: { tone: "muted", labelId: "landing-pages.bot-detection.inactive" },
+	crowdsec_off: { tone: "muted", labelId: "landing-pages.bot-detection.crowdsec-off" },
+	appsec_off: { tone: "muted", labelId: "landing-pages.bot-detection.appsec-off" },
+	unknown: { tone: "warning", labelId: "landing-pages.bot-detection.unknown" },
+});
+
+/**
+ * @param   {{ data?: { state: string }, isError?: boolean }} query  the answer about the bot detection check
+ * @returns {{ tone: string, labelId: string } | null}  null while the answer is not there yet
+ */
+export function botDetectionBadge({ data, isError = false }) {
+	if (isError) return BOT_DETECTION_BADGES.unknown;
+	if (!data) return null;
+	return Object.hasOwn(BOT_DETECTION_BADGES, data.state)
+		? BOT_DETECTION_BADGES[data.state]
+		: BOT_DETECTION_BADGES.unknown;
+}
+
 // the groups of Settings, Landing pages, in order, with the pages of each
 export const PAGE_GROUPS = Object.freeze([
 	{

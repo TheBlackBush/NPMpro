@@ -55,6 +55,7 @@ export * from "./getCertificate";
 export * from "./getCertificateCaa";
 export * from "./getCertificateDNSProviders";
 export * from "./getCertificates";
+export * from "./getCrowdsecBotDetection";
 export * from "./getCrowdsecSettings";
 export * from "./getDatabase";
 export * from "./getDatabaseMove";
