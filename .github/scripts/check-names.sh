@@ -13,7 +13,6 @@ hits="$(git grep -n -i npmplus -- . \
     ':!README.md' ':!LICENSE' ':!MIT.LICENSE' \
     ':!wiki/Upgrading-from-NPMplus.md' ':!wiki/Home.md' ':!wiki/_Sidebar.md' \
     ':!wiki/Upgrade-notes.md' ':!wiki/Troubleshooting.md' ':!wiki/CrowdSec-Log-format.md' \
-    ':!frontend/src/shell/Credits.jsx' \
     ':!backend/migrations' \
     ':!backend/test/*migration*.test.js' \
     ':!backend/lib/database/legacy-develop*.js' \

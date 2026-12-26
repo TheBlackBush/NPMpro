@@ -29,7 +29,9 @@ export function AuthLayout({ width = "sm", children }) {
 					{children}
 				</div>
 			</main>
-			<Credits className="justify-center px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" />
+			<div className="@container">
+				<Credits className="justify-center px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" />
+			</div>
 		</div>
 	);
 }

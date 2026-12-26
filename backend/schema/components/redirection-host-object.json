@@ -83,7 +83,7 @@
 			"minLength": 1,
 			"maxLength": 253,
 			"pattern": "^[^\\s;{}\"'\\\\#]+$",
-			"example": "jc21.com"
+			"example": "example.com"
 		},
 		"preserve_path": {
 			"description": "Whether the path and query string of the request are appended to the redirect address.",

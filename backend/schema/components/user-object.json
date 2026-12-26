@@ -41,14 +41,14 @@
 			"pattern": "@",
 			"minLength": 3,
 			"maxLength": 255,
-			"example": "jc@jc21.com"
+			"example": "admin@example.com"
 		},
 		"name": {
 			"type": "string",
 			"description": "Name",
 			"minLength": 1,
 			"maxLength": 255,
-			"example": "Jamie Curnow"
+			"example": "Jane Doe"
 		},
 		"avatar": {
 			"type": "string",
