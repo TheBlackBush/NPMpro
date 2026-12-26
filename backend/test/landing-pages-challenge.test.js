@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { buildChallenge, CHALLENGE_FILE, LANGUAGES, loadTexts } from "../landing-pages/build.js";
 import { CHALLENGE_STATES } from "../landing-pages/pages.js";
 import { pageHtmlProblems } from "../lib/landing-pages/html.js";
-import { CHALLENGE_SLOT, GLOBAL_DIR, PAGE_FILES } from "../lib/landing-pages/types.js";
+import { BUILTIN_DIR, CHALLENGE_SLOT, GLOBAL_DIR, PAGE_FILES } from "../lib/landing-pages/types.js";
 
 const html = buildChallenge();
 const texts = loadTexts();
@@ -134,5 +134,6 @@ it("has a style for every state and moves only without prefers-reduced-motion", 
 it("npmpro_pages.lua reads the page from its file and looks for the same place", () => {
 	const lua = readFileSync(new URL("../../rootfs/usr/local/share/lua/5.1/npmpro_pages.lua", import.meta.url), "utf8");
 	assert.ok(lua.includes(`local CHALLENGE_PAGE = "${GLOBAL_DIR}/${PAGE_FILES.challenge}"`));
+	assert.ok(lua.includes(`local CHALLENGE_ADMIN_PAGE = "${BUILTIN_DIR}/${PAGE_FILES.challenge}"`));
 	assert.ok(lua.includes(`local CHALLENGE_SLOT = "${CHALLENGE_SLOT}"`));
 });

@@ -436,8 +436,8 @@ async function visitTimePreview(admin, base, browser, choice) {
 }
 
 // Settings, Landing pages: a custom maintenance page is pasted and saved, the API returns it, the old
-// /settings/default-site address leads here, the bot detection choice is saved, each visit time is saved and read in the ban preview, and the page and
-// the visit time are set back
+// /settings/default-site address leads here, the bot detection choice is saved, each visit time is saved and read in
+// the ban preview, and the pages and the visit time are set back
 async function landingPagesSettings({ admin, base, browser }) {
 	const { page, api } = admin;
 	const before = await api("GET", "/settings/landing-pages");

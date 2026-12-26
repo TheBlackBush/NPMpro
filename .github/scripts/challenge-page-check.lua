@@ -4,6 +4,7 @@
 -- Usage: luajit challenge-page-check.lua <npmpro_pages.lua> <NPMpro's challenge.html> [CrowdSec's page]
 local MODULE, BUILTIN, REAL = arg[1], arg[2], arg[3]
 local PAGE = "/data/public/pages/global/challenge.html"
+local ADMIN_PAGE = "/usr/local/nginx/html/npmpro/challenge.html"
 local SLOT = "{{.CrowdsecChallenge}}"
 
 local function read(name)
@@ -12,6 +13,9 @@ local function read(name)
   file:close()
   return text
 end
+
+-- read before io.open is replaced: the smoke test passes the file the backend wrote, which has the path of PAGE
+local builtin = read(BUILTIN)
 
 local BLOCK = [[<!-- Attribution. Part of the challenge block so it is present on every page. -->
 <style>#crowdsec-attribution{position:fixed}</style>
@@ -28,6 +32,9 @@ local SAMPLE = '<!DOCTYPE html>\n<html lang="en"><body>\n<div id="coin"></div>\n
 local logs, sent, page_file
 local io_open = io.open
 io.open = function(name, mode)
+  if name == ADMIN_PAGE then
+    return { read = function() return builtin end, close = function() end }
+  end
   if name ~= PAGE then
     return io_open(name, mode)
   end
@@ -56,6 +63,7 @@ local function load(chosen)
       sent = { status = status, body = body, headers = headers, cookies = cookies }
     end,
   }
+  ngx.exec = function() end
   local pages = dofile(MODULE)
   pages.wrap({ apply = function() end }, { apply = function() end }, challenge)
   return challenge, pages
@@ -133,7 +141,21 @@ challenge = load('<!--# config timefmt="%Y" -->' .. SLOT .. '<!--# echo var="dat
 challenge.apply(200, body, nil, nil)
 check("a time format set above the slot holds below it", sent.body == block .. "1970")
 
-challenge = load(read(BUILTIN))
+-- the admin UI (npmpro_host_id npmpro): the answer goes through ngx.exec and serve
+local function on_admin_ui(chosen)
+  local admin, module = load(chosen)
+  ngx.var.npmpro_host_id = "npmpro"
+  admin.apply(200, body, nil, nil)
+  module.serve("challenge")
+  return sent.body
+end
+local custom_there = on_admin_ui("<script>custom()</script>" .. SLOT)
+check("the admin UI shows NPMpro's page in place of a custom one, with the block",
+  not string.find(custom_there, "custom()", 1, true) and string.find(custom_there, block, 1, true) ~= nil
+    and string.find(custom_there, "npmpro-texts", 1, true) ~= nil)
+check("the admin UI shows CrowdSec's own page when that is chosen", on_admin_ui("") == body)
+
+challenge = load(builtin)
 challenge.apply(200, body, nil, nil)
 local at = string.find(sent.body, block, 1, true)
 check("NPMpro's page holds the block and no template action",

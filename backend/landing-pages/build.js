@@ -1,8 +1,8 @@
 // Builds the eight built-in landing pages into rootfs/usr/local/nginx/html/npmpro/ from page-template.html, pages.js,
 // page-script.js, texts/<code>.json and the brand logos. The pages are committed; test/landing-pages-build.test.js
-// fails when they differ from a fresh build. The bot detection page, challenge.html, is
-// built too, from challenge-template.html, challenge-script.js and the same styles, logos and texts: npmpro_pages.lua
-// puts CrowdSec's check into it.
+// fails when they differ from a fresh build. The bot detection page, challenge.html, is built too, from
+// challenge-template.html, challenge-script.js and the same styles, logos and texts: npmpro_pages.lua puts CrowdSec's
+// check into it.
 // Usage (from backend/): node landing-pages/build.js          writes the pages and prints the CSP hashes of the scripts
 //                        node landing-pages/build.js --check  exits 1 when a committed page is stale
 import { createHash } from "node:crypto";

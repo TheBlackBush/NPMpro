@@ -52,10 +52,12 @@ NPMpro takes the check out of CrowdSec's page and puts it into the chosen one. T
 
 ### Your own page
 
-The rules of [custom pages](Landing-pages#custom-pages) apply, and two more:
+The rules of [custom pages](Landing-pages#custom-pages) apply, with two more rules:
 
 - Put `{{.CrowdsecChallenge}}` exactly once where the check goes, best right before `</body>`. A page without it is refused when you save, because no visitor could pass the check.
-- Files from other hosts are blocked by the policy CrowdSec sends with the page. Keep styles, scripts and images inside the page.
+- Files from other hosts are blocked by the policy CrowdSec sends with the page. Keep styles, scripts and images inside the page. Fonts inside the page are blocked too, although Preview shows them: use fonts of the system.
+
+The admin UI never shows your own page: it uses the Browser check page there, because a script in a custom page could act with the session of an administrator.
 
 ```html
 <!DOCTYPE html>

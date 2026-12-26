@@ -80,6 +80,9 @@ local modules = {}
 -- place of {{.CrowdsecChallenge}}. Without the file, or with an empty one (the choice "CrowdSec's own page"), CrowdSec's
 -- page is shown
 local CHALLENGE_PAGE = "/data/public/pages/global/challenge.html"
+-- CrowdSec's policy for this page allows inline scripts, so a custom page could use the session of whoever opens the
+-- admin UI: there the built-in page takes its place
+local CHALLENGE_ADMIN_PAGE = "/usr/local/nginx/html/npmpro/challenge.html"
 local CHALLENGE_SLOT = "{{.CrowdsecChallenge}}"
 local BLOCK_START = "<!-- Attribution. Part of the challenge block"
 local BLOCK_MODULE = '<script type="module">'
@@ -126,9 +129,16 @@ function M.challenge_block(body)
   return block
 end
 
+local function on_admin_ui()
+  return ngx.var.npmpro_host_id == "npmpro"
+end
+
 local warned = false
 local function challenge_apply(status_code, body, headers, cookies)
   local page = modules.challenge_page
+  if page and on_admin_ui() then
+    page = modules.challenge_admin_page
+  end
   -- the scripts of the check, its result and its redirect come this way too and pass unchanged
   if page and type(body) == "string" and has(body, "_powP=") and has(body, "<html") then
     local ok, answer = pcall(function()
@@ -156,8 +166,8 @@ local function challenge_apply(status_code, body, headers, cookies)
   return modules.challenge_original(status_code, body, headers, cookies)
 end
 
-local function read_challenge_page()
-  local file = io.open(CHALLENGE_PAGE, "rb")
+local function read_challenge_page(name)
+  local file = io.open(name, "rb")
   if file == nil then
     return nil
   end
@@ -186,10 +196,6 @@ local function keep_challenge(...)
     end
   end
   challenges[ngx.var.request_id] = { at = now, args = { n = select("#", ...), ... } }
-end
-
-local function on_admin_ui()
-  return ngx.var.npmpro_host_id == "npmpro"
 end
 
 -- The page of the internal location: filled again here (the request is the same, so are the IP, host and time), with
@@ -230,7 +236,8 @@ end
 function M.wrap(ban, captcha, challenge)
   modules.ban, modules.captcha, modules.challenge_original = ban, captcha, challenge.apply
   modules.challenge_apply = challenge_apply
-  modules.challenge_page = read_challenge_page()
+  modules.challenge_page = read_challenge_page(CHALLENGE_PAGE)
+  modules.challenge_admin_page = modules.challenge_page and read_challenge_page(CHALLENGE_ADMIN_PAGE)
   local ban_apply, captcha_apply = ban.apply, captcha.apply
   ban.apply = function(ret_code)
     local status = ret_code or ban.ret_code

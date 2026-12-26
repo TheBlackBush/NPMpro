@@ -2,8 +2,7 @@ import { fillPlaceholders } from "./placeholders.js";
 import { SAMPLE_STATUS } from "./types.js";
 
 // What a preview shows: the page with sample values, and the bouncer's captcha placeholders (filled by the bouncer for
-// visitors) replaced so the page loads no provider script. The bot detection page is shown without
-// CrowdSec's check.
+// visitors) replaced so the page loads no provider script. The bot detection page is shown without CrowdSec's check.
 const SAMPLE = { remote_addr: "203.0.113.7", host: "example.com" };
 const CAPTCHA = {
 	"{{captcha_frontend_js}}": "data:,",
