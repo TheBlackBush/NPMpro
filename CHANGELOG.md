@@ -18,6 +18,7 @@ release notes.
 ### Changed
 
 - **Landing pages:** the short line under the title is violet, like the buttons of the interface.
+- **Interface:** footer redesign.
 - **Updates:** certbot 5.12.1 and certbot's own DNS plugins, Alpine 3.25.1, aws-lc 5.18.0 and the newest patch and minor releases of the backend and web UI libraries.
 
 ### Fixed
