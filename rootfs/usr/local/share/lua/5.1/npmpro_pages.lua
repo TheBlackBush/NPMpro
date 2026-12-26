@@ -12,10 +12,11 @@ local function escape(text)
   return (string.gsub(text, "[&<>\"']", ESCAPES))
 end
 
-function M.fill(html, status)
-  local timefmt = DEFAULT_TIMEFMT
+-- the filled text and the time format at its end, for a page filled in two parts
+function M.fill(html, status, timefmt)
+  timefmt = timefmt or DEFAULT_TIMEFMT
   local now = ngx.time()
-  return (string.gsub(html, "<!%-%-#%s*(%l+)(.-)%-%->", function(command, attributes)
+  local text = string.gsub(html, "<!%-%-#%s*(%l+)(.-)%-%->", function(command, attributes)
     local values = {}
     for name, value in string.gmatch(attributes, '(%l+)="([^"]*)"') do
       values[name] = value
@@ -49,7 +50,8 @@ function M.fill(html, status)
       value = values.default or ""
     end
     return escape(value)
-  end))
+  end)
+  return text, timefmt
 end
 
 -- The page filled, or nil with the error logged: the caller then falls back to the bouncer's own answer.
@@ -75,7 +77,8 @@ local modules = {}
 
 -- The bot detection page (Settings, Landing pages). CrowdSec sends a whole page; the check itself is one block in it, the
 -- same in every page (challenge_block.html.tmpl of CrowdSec). The block is taken out and put into the chosen page in
--- place of {{.CrowdsecChallenge}}. Without the file CrowdSec's own page is shown
+-- place of {{.CrowdsecChallenge}}. Without the file, or with an empty one (the choice "CrowdSec's own page"), CrowdSec's
+-- page is shown
 local CHALLENGE_PAGE = "/data/public/pages/global/challenge.html"
 local CHALLENGE_SLOT = "{{.CrowdsecChallenge}}"
 local BLOCK_START = "<!-- Attribution. Part of the challenge block"
@@ -130,7 +133,11 @@ local function challenge_apply(status_code, body, headers, cookies)
   if page and type(body) == "string" and has(body, "_powP=") and has(body, "<html") then
     local ok, answer = pcall(function()
       local block = M.challenge_block(body)
-      return block and M.fill(page.before, status_code) .. block .. M.fill(page.after, status_code)
+      if block == nil then
+        return nil
+      end
+      local before, timefmt = M.fill(page.before, status_code)
+      return before .. block .. (M.fill(page.after, status_code, timefmt))
     end)
     if ok and answer then
       body = answer
@@ -156,6 +163,9 @@ local function read_challenge_page()
   end
   local html = file:read("*a")
   file:close()
+  if html == "" then
+    return nil
+  end
   local page = M.split_challenge_page(html)
   if page == nil then
     ngx.log(ngx.ERR, "[NPMpro pages] the bot detection page needs {{.CrowdsecChallenge}} exactly once, CrowdSec's page is shown")

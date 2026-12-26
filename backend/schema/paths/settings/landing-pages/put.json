@@ -1,7 +1,7 @@
 {
 	"operationId": "updateLandingPages",
 	"summary": "Update the landing pages",
-	"description": "Saves the default site, any of the seven global pages and the visit time; send only what changes. A custom page needs its HTML: custom with an empty html keeps the saved page, another choice keeps the saved HTML for later. The page files are written, nginx is tested and reloaded, and a failure puts everything back and answers 400.\n\nNeeds: an administrator (a token needs its Administrator switch)",
+	"description": "Saves the default site, any of the eight global pages and the visit time; send only what changes. A custom page needs its HTML: custom with an empty html keeps the saved page, another choice keeps the saved HTML for later. The page files are written, nginx is tested and reloaded, and a failure puts everything back and answers 400.\n\nNeeds: an administrator (a token needs its Administrator switch)",
 	"tags": [
 		"settings"
 	],
@@ -207,9 +207,28 @@
 										}
 									},
 									"description": "Shown to a visitor CrowdSec sends to a captcha"
+								},
+								"challenge": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"choice": {
+											"type": "string",
+											"enum": [
+												"npmpro",
+												"crowdsec",
+												"custom"
+											],
+											"description": "npmpro for the built-in page, crowdsec for the page CrowdSec sends, custom for the HTML in html, which needs {{.CrowdsecChallenge}} exactly once"
+										},
+										"html": {
+											"$ref": "../../../common.json#/properties/npmpro_page_html"
+										}
+									},
+									"description": "Shown while CrowdSec's bot detection checks a visitor's browser (CrowdSec 1.8.3 or newer; an older one shows its own page)"
 								}
 							},
-							"description": "The seven global pages, one per kind. A host or access list can use them or its own page"
+							"description": "The eight global pages, one per kind. A host or access list can use them or its own page"
 						}
 					}
 				},
@@ -266,6 +285,10 @@
 										"html": ""
 									},
 									"captcha": {
+										"choice": "npmpro",
+										"html": ""
+									},
+									"challenge": {
 										"choice": "npmpro",
 										"html": ""
 									}

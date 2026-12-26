@@ -45,7 +45,7 @@ The bouncer runs before access lists and forward authentication. A banned IP get
 
 ## Bot detection (optional)
 
-CrowdSec can check each new browser with a short page before it reaches your site. Which collection it needs, how to turn it on and off, and how to use NPMpro's page for the check: [CrowdSec: Bot detection](CrowdSec-Bot-detection).
+CrowdSec can check each new browser with a short page before it reaches your site. Which collection it needs, how to turn it on and off, and which page visitors see during the check: [CrowdSec: Bot detection](CrowdSec-Bot-detection).
 
 ## Rate limiting
 

@@ -26,6 +26,7 @@
 					"certificate",
 					"ban",
 					"captcha",
+					"challenge",
 					"default_site"
 				]
 			},

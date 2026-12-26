@@ -1,9 +1,11 @@
 #!/usr/bin/env sh
-# Runs NPMpro's real log lines through a real CrowdSec with the collection published on the hub (docker.yml, job
-# crowdsec-parser). Two steps, so a failed download and a parser that does not read our lines look different.
+# Runs NPMpro's real log lines through a real CrowdSec with the collection published on the hub, and looks for the
+# bot detection check in the page that CrowdSec sends (docker.yml, job crowdsec-parser). Separate steps, so a failed
+# download and a failed check look different.
 # cscli uses the hub branch of its version (master for the newest release), like the users of $CROWDSEC_IMAGE.
 # Usage: crowdsec-parser-check.sh download            start CrowdSec ($CROWDSEC_IMAGE), install the collection
 #        crowdsec-parser-check.sh parse <folder>      explain the lines of the folder log-sample-check.js wrote
+#        crowdsec-parser-check.sh challenge           put the check of CrowdSec's page into NPMpro's page
 set -eu
 
 name="${CROWDSEC_CONTAINER:-crowdsec-parser}"
@@ -49,7 +51,8 @@ download() {
 		sleep 2
 	done
 	retry "cscli hub update" docker exec "$name" cscli hub update
-	retry "cscli collections install" docker exec "$name" cscli collections install TheBlackBush/npmpro
+	retry "cscli collections install" docker exec "$name" cscli collections install TheBlackBush/npmpro crowdsecurity/appsec-bot-challenge
+	command -v luajit > /dev/null || retry "luajit" sudo apt-get install -y luajit
 	docker exec "$name" cscli parsers list
 }
 
@@ -67,11 +70,43 @@ parse() {
 	node "$(dirname "$0")/crowdsec-explain-check.js" "$folder"
 }
 
+# the page of the bot detection as the bouncer gets it, through the code that puts its check into NPMpro's page
+challenge() {
+	scripts="$(dirname "$0")"
+	files="$scripts/../../rootfs/usr/local"
+	work="$(mktemp -d)"
+	printf 'listen_addr: 0.0.0.0:7422\nappsec_configs:\n  - crowdsecurity/appsec-bot-*\nname: appsec\nsource: appsec\nlabels:\n  type: appsec\n' > "$work/appsec.yaml"
+	docker exec "$name" mkdir -p /etc/crowdsec/acquis.d
+	docker cp "$work/appsec.yaml" "$name:/etc/crowdsec/acquis.d/appsec.yaml"
+	key="$(docker exec "$name" cscli bouncers add challenge-check -o raw)"
+	docker restart "$name" > /dev/null
+	url="http://$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$name"):7422/"
+	for attempt in $(seq 1 45); do
+		curl -s --max-time 10 "$url" -H "X-Crowdsec-Appsec-Api-Key: $key" -H "X-Crowdsec-Appsec-Ip: 203.0.113.9" \
+			-H "X-Crowdsec-Appsec-Uri: /" -H "X-Crowdsec-Appsec-Host: check.example.com" -H "X-Crowdsec-Appsec-Verb: GET" \
+			-H "X-Crowdsec-Appsec-User-Agent: Mozilla/5.0" > "$work/answer.json" || true
+		jq -rj '.user_body_content // empty' "$work/answer.json" > "$work/page.html" 2> /dev/null || true
+		[ -s "$work/page.html" ] && break
+		if [ "$attempt" -eq 45 ]; then
+			head -c 300 "$work/answer.json"
+			docker logs --tail 50 "$name"
+			echo "::error title=No bot detection page::CrowdSec did not answer with its bot detection page"
+			exit 1
+		fi
+		sleep 2
+	done
+	luajit "$scripts/challenge-page-check.lua" "$files/share/lua/5.1/npmpro_pages.lua" "$files/nginx/html/npmpro/challenge.html" "$work/page.html" || {
+		echo "::error title=CrowdSec's bot detection page changed::npmpro_pages.lua does not find the check in it: visitors see CrowdSec's own page"
+		exit 1
+	}
+}
+
 case "${1:-}" in
 download) download ;;
 parse) parse "$2" ;;
+challenge) challenge ;;
 *)
-	echo "usage: crowdsec-parser-check.sh download | parse <folder>" >&2
+	echo "usage: crowdsec-parser-check.sh download | parse <folder> | challenge" >&2
 	exit 2
 	;;
 esac

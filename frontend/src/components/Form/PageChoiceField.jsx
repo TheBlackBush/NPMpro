@@ -137,7 +137,7 @@ function PageEditor({ children }) {
  * @param {string[]} [props.codes]    status codes
  * @param {*}        [props.hint]
  * @param {string[]} props.choices
- * @param {{ api: string }} props.field  for the choice labels (choiceLabelId)
+ * @param {{ api: string, htmlHintId?: string }} props.field  for the choice labels (choiceLabelId) and the HTML field's hint
  * @param {string|null} [props.previewHref]
  */
 function PageChoiceField({
@@ -198,7 +198,11 @@ function PageChoiceField({
 									<T id="landing-pages.html" />: {title}
 								</span>
 							}
-							hint={<CodeText>{intl.formatMessage({ id: "landing-pages.html.hint" })}</CodeText>}
+							hint={
+								<CodeText>
+									{intl.formatMessage({ id: field.htmlHintId ?? "landing-pages.html.hint" })}
+								</CodeText>
+							}
 							describedBy={hint ? `${id}-description` : undefined}
 							as="textarea"
 							rows={8}

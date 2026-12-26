@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { it } from "node:test";
-import { scriptHash } from "../landing-pages/build.js";
+import { challengeScriptHash, scriptHash } from "../landing-pages/build.js";
 import { ADMIN_BANS, ADMIN_CHECKED, ADMIN_OUT, captchaCsp, crowdsecFiles } from "../lib/crowdsec/files.js";
 import { CROWDSEC_DEFAULTS } from "../lib/crowdsec/settings.js";
 
@@ -46,7 +46,8 @@ it("has the three internal locations, each skipping the bouncer and serving its 
 
 it("gives the ban page the CSP of the landing page previews, with the page script's hash", () => {
 	const ban = cspOf(BAN);
-	assert.equal(ban, cspOf(PREVIEW));
+	// the previews also show the bot detection page, which has its own script
+	assert.equal(cspOf(PREVIEW), ban.replace(`'${scriptHash()}'`, `'${scriptHash()}' '${challengeScriptHash()}'`));
 	assert.ok(ban.includes(`script-src '${scriptHash()}';`));
 });
 

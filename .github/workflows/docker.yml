@@ -184,6 +184,10 @@ jobs:
         env:
           CHECK_PASSWORD: ${{ env.CHECK_PASSWORD }}
         run: .github/scripts/nginx-restart-check.sh npmpro
+      - name: Bot Detection Page Keeps the Check
+        run: |
+          docker cp .github/scripts/challenge-page-check.lua npmpro:/tmp/challenge-page-check.lua
+          docker exec npmpro luajit /tmp/challenge-page-check.lua /usr/local/share/lua/5.1/npmpro_pages.lua /data/public/pages/global/challenge.html
       - name: PUID Binds Low Ports
         run: .github/scripts/puid-low-ports.sh npmpro:test npmpro-puid
       - name: Container Logs
@@ -217,9 +221,13 @@ jobs:
           name: log-samples
           path: ${{ runner.temp }}/log-samples
       - name: Download CrowdSec and the Collection
+        id: download
         run: .github/scripts/crowdsec-parser-check.sh download
       - name: The Published Parser Reads Our Logs
         run: .github/scripts/crowdsec-parser-check.sh parse "$RUNNER_TEMP/log-samples"
+      - name: The Bot Detection Check Fits Our Page
+        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
+        run: .github/scripts/crowdsec-parser-check.sh challenge
 
   browser-cache:
     # a pull request reads only its own caches and its base branch's: this job writes the smoke test's browser cache in
