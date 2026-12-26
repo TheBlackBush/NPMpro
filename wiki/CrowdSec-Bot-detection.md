@@ -67,6 +67,8 @@ The rules of [custom pages](Landing-pages#custom-pages) apply, with two more rul
 - Put `{{.CrowdsecChallenge}}` exactly once where the check goes, best right before `</body>`. A page without it is refused when you save, because no visitor could pass the check.
 - Files from other hosts are blocked by the policy CrowdSec sends with the page. Keep styles, scripts and images inside the page. Fonts inside the page are blocked too, although Preview shows them: use fonts of the system.
 
+NPMpro fills in only `{{.CrowdsecChallenge}}`. The other template values in CrowdSec's documentation do not work here: `{{.Title}}` and `{{.Meta}}` are removed, longer ones such as `{{or .Vars.lang "en"}}` stay in the page as text. Write the title and the language into your HTML. If you need those values, set the page up in CrowdSec (`challenge.template_path`) and choose **CrowdSec's own page**.
+
 The admin UI never shows your own page: it uses the Browser check page there, because a script in a custom page could act with the session of an administrator.
 
 ```html
