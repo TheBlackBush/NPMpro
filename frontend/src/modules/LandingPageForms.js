@@ -40,7 +40,16 @@ export const PAGE_TYPES = Object.freeze([
 		api: "captcha",
 		labelId: "landing-pages.type.captcha",
 	},
+	{
+		key: "challenge",
+		api: "challenge",
+		labelId: "landing-pages.type.challenge",
+		// crowdsec: the page CrowdSec sends with its bot detection check
+		choices: ["npmpro", "crowdsec", "custom"],
+		htmlHintId: "landing-pages.html.hint.challenge",
+	},
 ]);
+export const GLOBAL_CHOICES = Object.freeze(["npmpro", "custom"]);
 
 // the groups of Settings, Landing pages, in order, with the pages of each
 export const PAGE_GROUPS = Object.freeze([
@@ -49,7 +58,7 @@ export const PAGE_GROUPS = Object.freeze([
 		labelId: "landing-pages.group.errors",
 		keys: ["notFound", "upstreamError", "maintenance", "certificate"],
 	},
-	{ id: "access", labelId: "landing-pages.group.access", keys: ["denied", "ban", "captcha"] },
+	{ id: "access", labelId: "landing-pages.group.access", keys: ["denied", "ban", "captcha", "challenge"] },
 ]);
 export const DEFAULT_PAGE = Object.freeze({
 	key: "defaultSite",
@@ -127,10 +136,10 @@ export const choiceLabelId = (field, choice) => {
 	return `landing-pages.choice.${choice}`;
 };
 
-const COMMAND = /<!--#\s*([a-z]+)((?:\s+[a-z]+="[^"]*")*)\s*-->/gu;
-const ATTRIBUTE = /([a-z]+)="([^"]*)"/gu;
+const COMMAND = /<!--#\s*(?<command>[a-z]+)(?<attributes>(?:\s+[a-z]+="[^"]*")*)\s*-->/gu;
+const ATTRIBUTE = /(?<name>[a-z]+)="(?<value>[^"]*)"/gu;
 const OPENER = /<!--#/gu;
-const SPECIFIER = /%(.)/gsu;
+const SPECIFIER = /%(?<letter>.)/gsu;
 const ECHO_VARS = new Set(["remote_addr", "date_gmt", "date_local", "status", "host", "npmpro_visit_time"]);
 const ECHO_ATTRIBUTES = new Set(["var", "default", "encoding"]);
 const TIME_LETTERS = new Set(["Y", "m", "d", "H", "M", "S", "Z", "A", "b", "%"]);
@@ -163,16 +172,21 @@ export function ssiAllowed(html) {
 	});
 }
 
+// where NPMpro puts CrowdSec's check into a custom bot detection page (backend CHALLENGE_SLOT)
+const CHALLENGE_SLOT = "{{.CrowdsecChallenge}}";
+
 /**
  * @param   {string} html
+ * @param   {string} [type]  the page type (api name)
  * @returns {string|null}  the message id of what is wrong, null when the page can be saved
  */
-export function pageHtmlError(html) {
+export function pageHtmlError(html, type) {
 	const text = String(html ?? "");
 	if (text.trim() === "") return "error.required";
 	if (new TextEncoder().encode(text).length > MAX_PAGE_BYTES) return "landing-pages.error.too-large";
 	if (!text.isWellFormed() || text.includes("\u0000")) return "landing-pages.error.not-utf8";
 	if (!ssiAllowed(text)) return "landing-pages.error.ssi";
+	if (type === "challenge" && text.split(CHALLENGE_SLOT).length !== 2) return "landing-pages.error.challenge";
 	return null;
 }
 
@@ -293,10 +307,10 @@ export const landingValidate = (rules) => {
 		const errors = {};
 		const siteErrors = site(values.defaultSite);
 		if (Object.keys(siteErrors).length > 0) errors.defaultSite = siteErrors;
-		for (const { key } of PAGE_TYPES) {
+		for (const { key, api } of PAGE_TYPES) {
 			const page = values.pages[key];
 			// only a custom page is checked: another choice does not send its html (landingPayload)
-			const id = page.choice === "custom" ? pageHtmlError(page.html) : null;
+			const id = page.choice === "custom" ? pageHtmlError(page.html, api) : null;
 			if (id) {
 				errors.pages ??= {};
 				errors.pages[key] = { html: rules.message(id) };

@@ -13,7 +13,7 @@ release notes.
 
 ### Added
 
-- **CrowdSec:** a page in the look of the landing pages, in 13 languages, for CrowdSec's bot detection check. It is optional and [set up in CrowdSec](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Bot-detection#the-page-visitors-see) (1.8.3 or newer).
+- **Landing pages:** a page for CrowdSec's bot detection check, in the look of the other landing pages and in 13 languages. NPMpro shows it by default with CrowdSec 1.8.3 or newer, with nothing to set up in CrowdSec; CrowdSec's own page or your own HTML can be chosen in Settings, Landing pages. If you gave CrowdSec a page of your own for the check, choose "CrowdSec's own page" to keep it: see [The page visitors see](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Bot-detection#the-page-visitors-see).
 
 ### Changed
 

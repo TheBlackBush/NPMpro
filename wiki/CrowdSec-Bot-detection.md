@@ -40,26 +40,43 @@ To see the check, open one of your hosts in a private window.
 
 ## The page visitors see
 
-While CrowdSec checks a browser, the visitor sees a page of CrowdSec. CrowdSec 1.8.3 or newer can show NPMpro's page instead, which looks like the other [landing pages](Landing-pages) and follows the visitor's language. CrowdSec loads the page itself, so it is set up there and not in the NPMpro settings. Check the version first with `docker exec crowdsec cscli version`: an older CrowdSec does not start with this config. The folders below are those of the [install guide](CrowdSec-Install):
+While CrowdSec checks a browser, the visitor sees a short page. You choose it in **Settings, Landing pages**, card **Access and security**, line **CrowdSec bot detection**. There is nothing to set up in CrowdSec for it:
 
-1. Download the page and its config file on the host:
-   ```bash
-   url=https://raw.githubusercontent.com/TheBlackBush/NPMpro/main/scripts/crowdsec-challenge
-   mkdir -p /opt/crowdsec/data/challenge /opt/crowdsec/conf/appsec-configs
-   curl -fsSL "$url/npmpro-challenge.html" -o /opt/crowdsec/data/challenge/npmpro-challenge.html
-   curl -fsSL "$url/npmpro-challenge-page.yaml" -o /opt/crowdsec/conf/appsec-configs/npmpro-challenge-page.yaml
-   ```
-2. Add the config to the `appsec_configs` list of the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file), below the bot detection line. The wildcard of that line does not include it:
-   ```yaml
-     - crowdsecurity/appsec-bot-*
-     - npmpro/appsec-bot-challenge-page
-   ```
-3. Check the configuration, and restart CrowdSec only if the check reports no error (otherwise remove the line of step 2 again):
-   ```bash
-   docker exec crowdsec crowdsec -t
-   docker restart crowdsec
-   ```
+- **Browser check page** (the default): NPMpro's page. It looks like the other [landing pages](Landing-pages) and follows the visitor's language.
+- **CrowdSec's own page:** the page CrowdSec sends, unchanged. Choose this if you gave CrowdSec a page of your own (`challenge.template_path`), or NPMpro's page takes its place.
+- **Custom page:** your own HTML, see [Your own page](#your-own-page).
 
-The CrowdSec log then says `using custom challenge page challenge/npmpro-challenge.html`. A browser that has passed the check does not see the page again until its cookie expires (12 hours by default) or CrowdSec restarts, so look at it in a private window.
+**Preview** shows the saved page without the check. To see the real one, open a host in a private window: a browser that has passed the check does not see the page again until its cookie expires (12 hours by default) or CrowdSec restarts.
 
-An NPMpro update does not change the page: repeat steps 1 and 3 to get a newer one. To go back to CrowdSec's page, remove the line of step 2 and restart CrowdSec. The label "Security check powered by CrowdSec" comes from CrowdSec and is on every page. The texts and the logo are in the HTML file, which you can edit; keep `{{.CrowdsecChallenge}}` exactly once, because the check does not work without it ([CrowdSec's documentation](https://docs.crowdsec.net/docs/appsec/bot_detection/custom_page/)).
+NPMpro takes the check out of CrowdSec's page and puts it into the chosen one. This needs CrowdSec 1.8.3 or newer (`docker exec crowdsec cscli version` shows yours). With an older version, or when a future CrowdSec sends a page NPMpro does not know, visitors get CrowdSec's own page and the check still works; the nginx error log then says `the bot detection check was not found in CrowdSec's page`. The label "Security check powered by CrowdSec" is part of the check and is on every page.
+
+### Your own page
+
+The rules of [custom pages](Landing-pages#custom-pages) apply, with two more rules:
+
+- Put `{{.CrowdsecChallenge}}` exactly once where the check goes, best right before `</body>`. A page without it is refused when you save, because no visitor could pass the check.
+- Files from other hosts are blocked by the policy CrowdSec sends with the page. Keep styles, scripts and images inside the page. Fonts inside the page are blocked too, although Preview shows them: use fonts of the system.
+
+The admin UI never shows your own page: it uses the Browser check page there, because a script in a custom page could act with the session of an administrator.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>One moment</title>
+</head>
+<body>
+  <h1>Checking your browser</h1>
+  <p id="state">This takes a few seconds.</p>
+  <script>
+    addEventListener("crowdsec-challenge-status", (event) => {
+      if (event.detail.status === "rejected") document.getElementById("state").textContent = "Your browser was refused.";
+    });
+  </script>
+  {{.CrowdsecChallenge}}
+</body>
+</html>
+```
+
+The page can listen to the event `crowdsec-challenge-status` to show how the check is going. The states are in [CrowdSec's documentation](https://docs.crowdsec.net/docs/appsec/bot_detection/custom_page/).

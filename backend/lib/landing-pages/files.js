@@ -7,19 +7,24 @@ import { BUILTIN_DIR, GLOBAL_DIR, PAGE_FILES, PAGE_TYPES, PLACES, placeDir } fro
 // pages of a place. 0644 in 0755 folders: the nginx workers run as npmpro-worker.
 const FILE_MODE = 0o644;
 
+// CrowdSec's own bot detection page is an empty file (npmpro_pages.lua then leaves CrowdSec's page as it is), so a
+// failed save puts the previous page back like every other file
+const contentOf = async (type, { choice, html }, fs) => {
+	if (choice === "custom") return html;
+	if (choice === "crowdsec") return "";
+	return await fs.readFile(rooted(`${BUILTIN_DIR}/${PAGE_FILES[type]}`), "utf8");
+};
+
 /**
  * @param   {Object} pages  effectivePages
  * @param   {Object} [deps]
- * @returns {Promise<{ path: string, content: string }[]>}  the seven global files, rooted
+ * @returns {Promise<{ path: string, content: string }[]>}  the eight global files, rooted
  */
 export const globalPageFiles = async (pages, { fs = nodeFs } = {}) =>
 	await Promise.all(
 		PAGE_TYPES.map(async (type) => ({
 			path: rooted(`${GLOBAL_DIR}/${PAGE_FILES[type]}`),
-			content:
-				pages[type].choice === "custom"
-					? pages[type].html
-					: await fs.readFile(rooted(`${BUILTIN_DIR}/${PAGE_FILES[type]}`), "utf8"),
+			content: await contentOf(type, pages[type], fs),
 		})),
 	);
 

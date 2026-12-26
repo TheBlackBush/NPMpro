@@ -19,6 +19,7 @@ import { intl, T } from "src/locale";
 import {
 	DEFAULT_PAGE,
 	defaultSitePreview,
+	GLOBAL_CHOICES,
 	landingPayload,
 	landingValidate,
 	landingValues,
@@ -37,7 +38,6 @@ import { SettingsHeading } from "./SettingsHeading";
 import { SettingsLead } from "./SettingsLead";
 
 const validate = landingValidate(validations);
-const GLOBAL_CHOICES = ["npmpro", "custom"];
 
 function DefaultPageRow({ isAdmin }) {
 	const { clearErrors } = useFormContext();
@@ -175,7 +175,7 @@ function LandingPagesForm({ data }) {
 								title={<T id={page.labelId} />}
 								codes={page.codes}
 								hint={<T id={`${page.labelId}.description`} />}
-								choices={GLOBAL_CHOICES}
+								choices={page.choices ?? GLOBAL_CHOICES}
 								field={page}
 								previewHref={isAdmin ? previewPath({ source: "global", type: page.api }) : null}
 							/>

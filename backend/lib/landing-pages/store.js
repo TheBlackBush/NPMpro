@@ -1,4 +1,4 @@
-import { GLOBAL_CHOICES, PAGE_TYPES } from "./types.js";
+import { globalChoices, PAGE_TYPES } from "./types.js";
 
 // The landing_pages settings row: meta.pages holds { choice, html } per type, meta.imported_on the time of the one
 // import of the old CrowdSec pages. No row means the first start after the update (migrations insert no rows), and a
@@ -20,7 +20,7 @@ export const effectivePages = (stored) =>
 		PAGE_TYPES.map((type) => {
 			const page = stored?.pages?.[type] ?? {};
 			const html = typeof page.html === "string" ? page.html : "";
-			const valid = GLOBAL_CHOICES.includes(page.choice) && !(page.choice === "custom" && html === "");
+			const valid = globalChoices(type).includes(page.choice) && !(page.choice === "custom" && html === "");
 			return [type, valid ? { choice: page.choice, html } : { ...NPMPRO, html }];
 		}),
 	);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, it } from "node:test";
-import { scriptHash } from "../landing-pages/build.js";
+import { challengeScriptHash, scriptHash } from "../landing-pages/build.js";
 import { startApi } from "./support/api.js";
 
 let api;
@@ -85,14 +85,17 @@ it("admins only", async () => {
 	assert.equal((await user.get("/settings/landing-pages/preview/npmpro/ban")).status, 403);
 });
 
-it("nginx serves the previews sandboxed, scripts limited to the built-in pages' one script", async () => {
+it("nginx serves the previews sandboxed, scripts limited to the built-in pages' own two", async () => {
 	const conf = await readFile(
 		new URL("../../rootfs/usr/local/nginx/conf/conf.d/npmpro.conf", import.meta.url),
 		"utf8",
 	);
 	const block = conf.slice(conf.indexOf("location ~ ^/api/settings/(landing-pages/preview/"));
 	const csp = block.slice(0, block.indexOf("\n", block.indexOf("Content-Security-Policy")));
-	assert.ok(csp.includes(`script-src '${scriptHash()}';`), "the hash of backend/landing-pages/page-script.js");
+	assert.ok(
+		csp.includes(`script-src '${scriptHash()}' '${challengeScriptHash()}';`),
+		"page-script.js, challenge-script.js",
+	);
 	assert.ok(csp.includes("sandbox allow-scripts;"));
 	assert.ok(!csp.includes("allow-same-origin"));
 	assert.ok(csp.includes("default-src 'none';"));

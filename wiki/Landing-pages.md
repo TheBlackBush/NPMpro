@@ -14,6 +14,7 @@ Landing pages are the pages NPMpro shows instead of a site: for unknown addresse
 | Denied | 401, 403 | An access list turns a visitor away |
 | CrowdSec ban | set in CrowdSec | A banned visitor |
 | CrowdSec captcha | 200 | A visitor CrowdSec checks with a captcha |
+| CrowdSec bot detection | 200 | While CrowdSec checks a visitor's browser |
 
 ## Settings, Landing pages
 
@@ -21,7 +22,7 @@ Settings, Landing pages (administrators) has four cards. Every page line has a d
 
 - **Default site:** the answer to a request that matches no host. Options: **Congratulations Page** (the default), **404 Page**, **No Response (444)**, **Redirect** (to an address you enter) and **Custom HTML** (your own page, with an optional status code).
 - **Errors:** the Page not found, Upstream error, Maintenance and Certificate problem pages.
-- **Access and security:** the Denied, CrowdSec ban and CrowdSec captcha pages.
+- **Access and security:** the Denied, CrowdSec ban, CrowdSec captcha and CrowdSec bot detection pages.
 - **Page details:** **Visit time** sets how the Upstream error, Denied, CrowdSec ban and CrowdSec captcha pages show the time of the visit. The change applies on save, without a restart.
 
 | Visit time | Shown as |
@@ -32,7 +33,7 @@ Settings, Landing pages (administrators) has four cards. Every page line has a d
 
 The time is always the server's; only the zone and the format come from the visitor's browser. Without JavaScript the pages show UTC.
 
-Each line in Errors and in Access and security offers the NPMpro page of that line or **Custom page**.
+Each line in Errors and in Access and security offers the NPMpro page of that line or **Custom page**. CrowdSec bot detection also offers **CrowdSec's own page**.
 
 ### Custom pages
 
@@ -89,7 +90,7 @@ nginx sends this page with HTTP status 400 (the page itself shows 495). A custom
 
 ## CrowdSec
 
-Settings, CrowdSec decides how a ban is answered: a page, a redirect, or a status code (see [CrowdSec](CrowdSec)). Settings, Landing pages decides what the ban and captcha pages look like. The page of CrowdSec's bot detection is not one of these settings, because CrowdSec sends it itself; to give it the same look, see [The page visitors see](CrowdSec-Bot-detection#the-page-visitors-see).
+Settings, CrowdSec decides how a ban is answered: a page, a redirect, or a status code (see [CrowdSec](CrowdSec)). Settings, Landing pages decides what the ban, captcha and bot detection pages look like. For the bot detection page and what a page of your own needs there, see [The page visitors see](CrowdSec-Bot-detection#the-page-visitors-see).
 
 A custom captcha page needs the three placeholders of the bouncer and its form (it is sent when the visitor solves the captcha), otherwise a visitor cannot solve the captcha. The form must have the id `captcha-form`. A minimal example:
 

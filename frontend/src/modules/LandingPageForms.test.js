@@ -27,10 +27,10 @@ const DATA = {
 	pages: Object.fromEntries(PAGE_TYPES.map(({ key }) => [key, { choice: "npmpro", html: "" }])),
 };
 
-it("knows the seven global types in the order Settings shows them", () => {
+it("knows the eight global types in the order Settings shows them", () => {
 	assert.deepEqual(
 		PAGE_TYPES.map(({ api }) => api),
-		["not_found", "upstream_error", "denied", "maintenance", "certificate", "ban", "captcha"],
+		["not_found", "upstream_error", "denied", "maintenance", "certificate", "ban", "captcha", "challenge"],
 	);
 });
 
@@ -52,6 +52,24 @@ it("checks a page like the backend: size in bytes, UTF-8, the allowed SSI", () =
 	assert.ok(!ssiAllowed('<!--# config timefmt="%j" -->'));
 	assert.ok(!ssiAllowed('<!--# config other="x" -->'));
 	assert.ok(!ssiAllowed("<!--#"));
+});
+
+it("bot detection: the place of CrowdSec's check exactly once, its own choices, no preview of CrowdSec's page", () => {
+	const slot = "{{.CrowdsecChallenge}}";
+	assert.equal(pageHtmlError(`<p>${slot}</p>`, "challenge"), null);
+	assert.equal(pageHtmlError("<p></p>", "challenge"), "landing-pages.error.challenge");
+	assert.equal(pageHtmlError(slot + slot, "challenge"), "landing-pages.error.challenge");
+	assert.equal(pageHtmlError("<p></p>", "ban"), null);
+	const page = PAGE_TYPES.find(({ api }) => api === "challenge");
+	assert.deepEqual(page.choices, ["npmpro", "crowdsec", "custom"]);
+	assert.equal(choiceLabelId(page, "crowdsec"), "landing-pages.choice.crowdsec");
+	assert.equal(hasPreview("crowdsec"), false);
+	const values = landingValues(DATA);
+	const bad = structuredClone(values);
+	bad.pages.challenge = { choice: "custom", html: "<p>no check</p>" };
+	assert.equal(landingValidate(rules)(bad).pages.challenge.html, "landing-pages.error.challenge");
+	bad.pages.challenge.choice = "crowdsec";
+	assert.deepEqual(landingPayload(bad, values), { pages: { challenge: { choice: "crowdsec" } } });
 });
 
 it("reads an uploaded file: UTF-8 only, at most 1 MiB", () => {

@@ -436,8 +436,8 @@ async function visitTimePreview(admin, base, browser, choice) {
 }
 
 // Settings, Landing pages: a custom maintenance page is pasted and saved, the API returns it, the old
-// /settings/default-site address leads here, each visit time is saved and read in the ban preview, and the page and
-// the visit time are set back
+// /settings/default-site address leads here, the bot detection choice is saved, each visit time is saved and read in
+// the ban preview, and the pages and the visit time are set back
 async function landingPagesSettings({ admin, base, browser }) {
 	const { page, api } = admin;
 	const before = await api("GET", "/settings/landing-pages");
@@ -453,6 +453,14 @@ async function landingPagesSettings({ admin, base, browser }) {
 		if (await page.getByText("Fix before saving").count()) {
 			throw new Error("leaving Custom page kept the HTML field's error");
 		}
+		// a bot detection page without the place of CrowdSec's check is refused with that reason
+		await page.locator("#landing-challenge").click();
+		await page.getByRole("option", { name: "Custom page", exact: true }).click();
+		await page.locator("#landing-challenge-html").fill("<p>no check</p>");
+		await page.locator("#landing-challenge-html").blur();
+		await page.getByText("The page needs {{.CrowdsecChallenge}} exactly once.").first().waitFor();
+		await page.locator("#landing-challenge").click();
+		await page.getByRole("option", { name: "CrowdSec's own page", exact: true }).click();
 		await page.locator("#landing-maintenance").click();
 		await page.getByRole("option", { name: "Custom page", exact: true }).click();
 		await page.locator("#landing-maintenance-html").fill(MAINTENANCE_PAGE);
@@ -462,6 +470,9 @@ async function landingPagesSettings({ admin, base, browser }) {
 		const after = await api("GET", "/settings/landing-pages");
 		if (after.pages.maintenance.choice !== "custom" || after.pages.maintenance.html !== MAINTENANCE_PAGE) {
 			throw new Error(`the maintenance page was not saved: ${JSON.stringify(after.pages.maintenance)}`);
+		}
+		if (after.pages.challenge.choice !== "crowdsec") {
+			throw new Error(`the bot detection choice was not saved: ${after.pages.challenge.choice}`);
 		}
 		await page.goto("/settings/default-site");
 		await page.waitForURL("**/settings/landing-pages");
@@ -487,10 +498,10 @@ async function landingPagesSettings({ admin, base, browser }) {
 			await visitTimePreview(admin, base, browser, choice);
 		}
 	} finally {
-		const { choice, html } = before.pages.maintenance;
+		const back = ({ choice, html }) => (choice === "custom" ? { choice, html } : { choice });
 		await api("PUT", "/settings/landing-pages", {
 			visit_time: before.visit_time,
-			pages: { maintenance: choice === "custom" ? { choice, html } : { choice } },
+			pages: { maintenance: back(before.pages.maintenance), challenge: back(before.pages.challenge) },
 		});
 	}
 }

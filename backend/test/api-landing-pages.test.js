@@ -175,3 +175,35 @@ it("a failure writing the global files at start is logged and does not throw", a
 	}
 	assert.match(await api.read("/data/public/pages/global/404.html"), /Page not found/u);
 });
+
+const CHALLENGE_FILE = "/data/public/pages/global/challenge.html";
+const SLOT = "{{.CrowdsecChallenge}}";
+
+it("bot detection: NPMpro's page by default, CrowdSec's own as an empty file, no such choice for the others", async () => {
+	assert.deepEqual((await admin.get("/settings/landing-pages")).body.pages.challenge, { choice: "npmpro", html: "" });
+	assert.ok((await api.read(CHALLENGE_FILE)).includes(SLOT));
+	const own = await admin.put("/settings/landing-pages", { pages: { challenge: { choice: "crowdsec" } } });
+	assert.equal(own.status, 200);
+	assert.equal(own.body.pages.challenge.choice, "crowdsec");
+	assert.equal(await api.read(CHALLENGE_FILE), "");
+	assert.equal((await admin.get("/settings/landing-pages/preview/global/challenge")).status, 404);
+	assert.equal((await admin.put("/settings/landing-pages", { pages: { ban: { choice: "crowdsec" } } })).status, 400);
+	const back = await admin.put("/settings/landing-pages", { pages: { challenge: { choice: "npmpro" } } });
+	assert.equal(back.body.pages.challenge.choice, "npmpro");
+	assert.ok((await api.read(CHALLENGE_FILE)).includes(SLOT));
+});
+
+it("bot detection: a custom page needs the place of the check exactly once", async () => {
+	const put = (html) => admin.put("/settings/landing-pages", { pages: { challenge: { choice: "custom", html } } });
+	for (const html of ["<p>no check</p>", `${SLOT}<p>two</p>${SLOT}`]) {
+		const res = await put(html);
+		assert.equal(res.status, 400);
+		assert.ok(res.body.error.message.includes(`pages.challenge.html: The page needs ${SLOT} exactly once.`));
+	}
+	const page = `<p>Checking <!--# echo var="host" --></p>{{.Meta}}${SLOT}`;
+	assert.equal((await put(page)).status, 200);
+	assert.equal(await api.read(CHALLENGE_FILE), page);
+	const preview = await admin.get("/settings/landing-pages/preview/global/challenge");
+	assert.equal(preview.text, "<p>Checking example.com</p>");
+	await admin.put("/settings/landing-pages", { pages: { challenge: { choice: "npmpro", html: "" } } });
+});

@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import path from "node:path";
 import { it } from "node:test";
 import vm from "node:vm";
 import { buildChallenge, CHALLENGE_FILE, LANGUAGES, loadTexts } from "../landing-pages/build.js";
 import { CHALLENGE_STATES } from "../landing-pages/pages.js";
+import { pageHtmlProblems } from "../lib/landing-pages/html.js";
+import { BUILTIN_DIR, CHALLENGE_SLOT, GLOBAL_DIR, PAGE_FILES } from "../lib/landing-pages/types.js";
 
 const html = buildChallenge();
 const texts = loadTexts();
 const SCRIPT = /<script>(?<code>[\s\S]*?)<\/script>/u;
 const TEXTS = /<script type="application\/json" id="npmpro-texts">(?<json>[^<]*)<\/script>/u;
 const OUTSIDE = /(?:src|href)="(?!data:)[^"]*"|url\((?!["']?data:)[^)]*\)|@import/gu;
-const CONFIG_NAME = /^name: npmpro\/appsec-bot-challenge-page$/mu;
 const NOSCRIPT = /<main[\s\S]*<noscript><h1>[^<]*JavaScript[^<]*<\/h1>[\s\S]*<\/noscript>[\s\S]*<\/main>/u;
 const NOSCRIPT_STYLE = /<noscript><style>\.live,\.track,\.why\{display:none\}<\/style><\/noscript>/u;
 const ICON_RULE = /(?<selectors>\[data-state=pending\] \.i-pending[^{]*)\{display:flex\}/u;
@@ -66,8 +66,9 @@ it("the committed page is the build's output", () => {
 	assert.equal(readFileSync(CHALLENGE_FILE, "utf8"), html, "stale: run node landing-pages/build.js");
 });
 
-it("is a template CrowdSec accepts: its challenge exactly once, no other action than the meta tags", () => {
-	assert.deepEqual(html.match(/\{\{[^}]*\}?\}?/gu), ["{{.Meta}}", "{{.CrowdsecChallenge}}"]);
+it("holds the place of CrowdSec's check exactly once and no other template action", () => {
+	assert.deepEqual(html.match(/\{\{[^}]*\}?\}?/gu), [CHALLENGE_SLOT]);
+	assert.deepEqual(pageHtmlProblems(html, "challenge"), []);
 	assert.ok(!html.includes("@@"));
 });
 
@@ -130,8 +131,9 @@ it("has a style for every state and moves only without prefers-reduced-motion", 
 	assert.ok(!still.includes("animation:"));
 });
 
-it("the config file loads the page under its own name", () => {
-	const config = readFileSync(path.join(path.dirname(CHALLENGE_FILE), "npmpro-challenge-page.yaml"), "utf8");
-	assert.match(config, CONFIG_NAME);
-	assert.ok(config.includes(`  template_path: challenge/${path.basename(CHALLENGE_FILE)}\n`));
+it("npmpro_pages.lua reads the page from its file and looks for the same place", () => {
+	const lua = readFileSync(new URL("../../rootfs/usr/local/share/lua/5.1/npmpro_pages.lua", import.meta.url), "utf8");
+	assert.ok(lua.includes(`local CHALLENGE_PAGE = "${GLOBAL_DIR}/${PAGE_FILES.challenge}"`));
+	assert.ok(lua.includes(`local CHALLENGE_ADMIN_PAGE = "${BUILTIN_DIR}/${PAGE_FILES.challenge}"`));
+	assert.ok(lua.includes(`local CHALLENGE_SLOT = "${CHALLENGE_SLOT}"`));
 });

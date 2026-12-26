@@ -75,7 +75,7 @@ it("global files: the custom page or the built-in page", async () => {
 	}
 	const pages = effectivePages({ pages: { ban: { choice: "custom", html: "<p>mine</p>" } } });
 	const files = await globalPageFiles(pages, { fs });
-	assert.equal(files.length, 7);
+	assert.equal(files.length, 8);
 	assert.deepEqual(files.find((file) => file.path.endsWith("/global/ban.html")).content, "<p>mine</p>");
 	assert.equal(files.find((file) => file.path.endsWith("/global/404.html")).content, "built-in not_found");
 });

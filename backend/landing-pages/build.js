@@ -1,9 +1,9 @@
 // Builds the eight built-in landing pages into rootfs/usr/local/nginx/html/npmpro/ from page-template.html, pages.js,
 // page-script.js, texts/<code>.json and the brand logos. The pages are committed; test/landing-pages-build.test.js
-// fails when they differ from a fresh build. The page of the CrowdSec bot detection challenge,
-// scripts/crowdsec-challenge/npmpro-challenge.html, is built too, from challenge-template.html, challenge-script.js and the
-// same styles, logos and texts: CrowdSec fills and sends that one, so it is not in the image.
-// Usage (from backend/): node landing-pages/build.js          writes the pages and prints the script's CSP hash
+// fails when they differ from a fresh build. The bot detection page, challenge.html, is built too, from
+// challenge-template.html, challenge-script.js and the same styles, logos and texts: npmpro_pages.lua puts CrowdSec's
+// check into it.
+// Usage (from backend/): node landing-pages/build.js          writes the pages and prints the CSP hashes of the scripts
 //                        node landing-pages/build.js --check  exits 1 when a committed page is stale
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,7 +31,7 @@ const logo = (name) =>
 	`data:image/svg+xml;base64,${readFileSync(path.join(REPO, "images/brand", name)).toString("base64")}`;
 
 const OUT_DIR = path.join(REPO, "rootfs/usr/local/nginx/html/npmpro");
-const CHALLENGE_FILE = path.join(REPO, "scripts/crowdsec-challenge/npmpro-challenge.html");
+const CHALLENGE_FILE = path.join(OUT_DIR, "challenge.html");
 const STYLE = /<style>\n(?<css>[\s\S]*?)\n<\/style>/u;
 // the UI's languages (frontend/translations/ui), English first: the HTML holds its texts, the script the others
 const LANGUAGES = ["en", "de", "zh", "fr", "es", "pt", "ru", "it", "nl", "pl", "ja", "ko", "uk"];
@@ -42,8 +42,15 @@ const loadTexts = () => Object.fromEntries(LANGUAGES.map((code) => [code, JSON.p
 /** @returns {string} the inline script, as every page holds it */
 const pageScript = () => read("page-script.js").trim();
 
+const challengeScript = () => read("challenge-script.js").trim();
+
+const hashOf = (script) => `sha256-${createHash("sha256").update(script).digest("base64")}`;
+
 /** @returns {string} the CSP source of the inline script, "sha256-<base64>" */
-const scriptHash = () => `sha256-${createHash("sha256").update(pageScript()).digest("base64")}`;
+const scriptHash = () => hashOf(pageScript());
+
+/** @returns {string} the CSP source of the bot detection page's script (only its preview needs it) */
+const challengeScriptHash = () => hashOf(challengeScript());
 
 const textsOf = (page, texts) =>
 	Object.fromEntries(
@@ -109,7 +116,7 @@ const renderPage = (page, texts) => {
 	});
 };
 
-/** @returns {string} the bot detection page, a Go template: CrowdSec fills {{.Meta}} and {{.CrowdsecChallenge}} */
+/** @returns {string} the bot detection page, with {{.CrowdsecChallenge}} where CrowdSec's check goes */
 const buildChallenge = () => {
 	const texts = loadTexts();
 	const text = (code, key) => {
@@ -151,7 +158,7 @@ const buildChallenge = () => {
 		WHY_TEXT: escapeHtml(own.en.whyText),
 		FOOTER: escapeHtml(own.en.footer),
 		TEXTS: scriptJson(own),
-		SCRIPT: read("challenge-script.js").trim(),
+		SCRIPT: challengeScript(),
 	});
 };
 
@@ -179,8 +186,10 @@ if (process.argv[1] === import.meta.filename) {
 	} else {
 		mkdirSync(OUT_DIR, { recursive: true });
 		for (const { file, html } of pages) writeFileSync(file, html);
-		console.log(`wrote ${pages.length} pages, script of the landing pages ${scriptHash()}`);
+		console.log(
+			`wrote ${pages.length} pages, scripts: landing pages ${scriptHash()}, bot detection ${challengeScriptHash()}`,
+		);
 	}
 }
 
-export { buildAll, buildChallenge, CHALLENGE_FILE, LANGUAGES, loadTexts, OUT_DIR, scriptHash };
+export { buildAll, buildChallenge, CHALLENGE_FILE, challengeScriptHash, LANGUAGES, loadTexts, OUT_DIR, scriptHash };
