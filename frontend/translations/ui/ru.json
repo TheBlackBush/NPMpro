@@ -1252,7 +1252,7 @@
 	"landing-pages.bot-detection.appsec-off": "AppSec не настроен",
 	"landing-pages.bot-detection.crowdsec-off": "CrowdSec не настроен",
 	"landing-pages.bot-detection.inactive": "Не включено",
-	"landing-pages.bot-detection.info": "Эта строка выбирает только страницу. Сама проверка включается в CrowdSec с помощью коллекции crowdsecurity/appsec-bot-challenge: см. «CrowdSec: Bot detection» в вики. Метка показывает, что AppSec отвечает сейчас. «Не включено» может также означать, что проверка действует только для некоторых хостов или путей, а «Неизвестно», что AppSec не отвечает или отклоняет ключ API.",
+	"landing-pages.bot-detection.info": "Здесь выбирается только страница. Проверка включается в CrowdSec.",
 	"landing-pages.bot-detection.unknown": "Неизвестно",
 	"landing-pages.choice.crowdsec": "Собственная страница CrowdSec",
 	"landing-pages.choice.custom": "Своя страница",

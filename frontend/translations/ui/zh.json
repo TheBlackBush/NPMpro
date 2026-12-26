@@ -1252,7 +1252,7 @@
 	"landing-pages.bot-detection.appsec-off": "未设置 AppSec",
 	"landing-pages.bot-detection.crowdsec-off": "未设置 CrowdSec",
 	"landing-pages.bot-detection.inactive": "未启用",
-	"landing-pages.bot-detection.info": "此行只选择页面。检查本身需要在 CrowdSec 中通过集合 crowdsecurity/appsec-bot-challenge 启用：请参阅 wiki 中的“CrowdSec: Bot detection”。标签显示 AppSec 当前的应答。“未启用”也可能表示检查只覆盖部分主机或路径，“未知”表示 AppSec 没有应答或拒绝了 API 密钥。",
+	"landing-pages.bot-detection.info": "此处只选择页面。检查需要在 CrowdSec 中启用。",
 	"landing-pages.bot-detection.unknown": "未知",
 	"landing-pages.choice.crowdsec": "CrowdSec 自身的页面",
 	"landing-pages.choice.custom": "自定义页面",

@@ -1252,7 +1252,7 @@
 	"landing-pages.bot-detection.appsec-off": "AppSec not set up",
 	"landing-pages.bot-detection.crowdsec-off": "CrowdSec not set up",
 	"landing-pages.bot-detection.inactive": "Not active",
-	"landing-pages.bot-detection.info": "This line only chooses the page. The check itself is turned on in CrowdSec, with the collection crowdsecurity/appsec-bot-challenge: see \"CrowdSec: Bot detection\" in the wiki. The label shows what AppSec answers now. \"Not active\" can also mean that the check covers only some hosts or paths, \"Unknown\" that AppSec does not answer or refuses the API key.",
+	"landing-pages.bot-detection.info": "This chooses only the page. Turn the check on in CrowdSec.",
 	"landing-pages.bot-detection.unknown": "Unknown",
 	"landing-pages.choice.crowdsec": "CrowdSec's own page",
 	"landing-pages.choice.custom": "Custom page",

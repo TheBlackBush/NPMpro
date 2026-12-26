@@ -15,13 +15,15 @@ const useCrowdsecSettings = ({ enabled = true } = {}) =>
 		enabled,
 	});
 
-// asked again each time the page opens: the check is turned on in CrowdSec, which NPMpro does not notice. Under the key
+// asked when the page opens, not on every return to the tab: the check is turned on in CrowdSec, which NPMpro does not notice. Under the key
 // of the settings, so a save of them asks again too
 const useCrowdsecBotDetection = ({ enabled = true } = {}) =>
 	useQuery({
 		queryKey: ["crowdsec-settings", "bot-detection"],
 		queryFn: () => getCrowdsecBotDetection(),
 		staleTime: 0,
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
 		retry: false,
 		enabled,
 	});

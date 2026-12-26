@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
+import path from "node:path";
 import { after, before, it } from "node:test";
 import { startApi } from "./support/api.js";
 
@@ -13,6 +15,9 @@ let server;
 let base;
 let answer = { status: 200, body: ALLOW };
 const seen = [];
+const BROWSER = /^Mozilla\//u;
+// the questions about the check, without the connection tests a save makes
+const questions = () => seen.filter((headers) => BROWSER.test(headers["x-crowdsec-appsec-user-agent"]));
 
 before(async () => {
 	api = await startApi();
@@ -37,13 +42,18 @@ after(async () => {
 
 const stateOf = async () => {
 	const res = await admin.get(URL_PATH);
-	assert.equal(res.status, 200, res.text);
-	assert.deepEqual(Object.keys(res.body), ["state"]);
-	return res.body.state;
+	return res.status === 200 ? res.body.state : `HTTP ${res.status}`;
 };
 const save = async (values) => {
 	const res = await admin.put("/settings/crowdsec", { force: true, ...values });
-	assert.equal(res.status, 200, res.text);
+	if (res.status !== 200) throw new Error(res.text);
+};
+// an answer is kept for a while per AppSec address, so each new answer gets an address of its own
+let addresses = 0;
+const answerWith = async (next) => {
+	answer = next;
+	addresses += 1;
+	await save({ appsec_url: `${base}/appsec-${addresses}` });
 };
 
 it("is for administrators only", async () => {
@@ -60,20 +70,28 @@ it("says that CrowdSec or AppSec is not set up, without a request", async () => 
 });
 
 it("reads the state from AppSec's answer, whatever its HTTP status", async () => {
-	await save({ appsec_url: `${base}/appsec`, appsec_failure_action: "passthrough" });
-	answer = { status: 403, body: CHALLENGE };
+	await save({ appsec_failure_action: "passthrough" });
+	await answerWith({ status: 403, body: CHALLENGE });
 	assert.equal(await stateOf(), "active");
-	answer = { status: 200, body: CHALLENGE };
+	await answerWith({ status: 200, body: CHALLENGE });
 	assert.equal(await stateOf(), "active");
-	answer = { status: 200, body: ALLOW };
-	assert.equal(await stateOf(), "inactive");
-	const last = seen.at(-1);
+	await answerWith({ status: 200, body: ALLOW });
+	assert.deepEqual((await admin.get(URL_PATH)).body, { state: "inactive" });
+	const last = questions().at(-1);
 	assert.equal(last["x-crowdsec-appsec-api-key"], KEY);
 	assert.equal(last["x-crowdsec-appsec-uri"], "/");
-	assert.match(last["x-crowdsec-appsec-user-agent"], /^Mozilla\//u);
+});
+
+it("asks AppSec once for many requests: CrowdSec bans an address that leaves many checks unsolved", async () => {
+	await answerWith({ status: 403, body: CHALLENGE });
+	const asked = questions().length;
+	assert.deepEqual(await Promise.all([stateOf(), stateOf(), stateOf()]), ["active", "active", "active"]);
+	assert.equal(await stateOf(), "active");
+	assert.equal(questions().length - asked, 1);
 });
 
 it("is unknown when AppSec refuses the key, blocks the request, or gives no usable answer", async () => {
+	const states = [];
 	for (const next of [
 		{ status: 401, body: CHALLENGE },
 		{ status: 403, body: '{"action":"ban","http_status":403}' },
@@ -81,10 +99,24 @@ it("is unknown when AppSec refuses the key, blocks the request, or gives no usab
 		{ status: 200, body: "null" },
 		{ status: 500, body: "" },
 	]) {
-		answer = next;
-		// biome-ignore lint/performance/noAwaitInLoops: the fake AppSec has one answer at a time
-		assert.equal(await stateOf(), "unknown", JSON.stringify(next));
+		await answerWith(next);
+		states.push(await stateOf());
 	}
+	assert.deepEqual(states, ["unknown", "unknown", "unknown", "unknown", "unknown"]);
+	// not kept: the next request asks again
+	answer = { status: 200, body: ALLOW };
+	assert.equal(await stateOf(), "inactive");
 	await save({ appsec_url: "http://127.0.0.1:1" });
 	assert.equal(await stateOf(), "unknown");
+});
+
+it("nobody gets the check while nginx has not loaded the bouncer", async () => {
+	await answerWith({ status: 403, body: CHALLENGE });
+	assert.equal(await stateOf(), "active");
+	const include = path.join(api.root, "data/npmpro/nginx/crowdsec.conf");
+	const loaded = readFileSync(include, "utf8");
+	writeFileSync(include, "");
+	assert.equal(await stateOf(), "crowdsec_off");
+	writeFileSync(include, loaded);
+	assert.equal(await stateOf(), "active");
 });

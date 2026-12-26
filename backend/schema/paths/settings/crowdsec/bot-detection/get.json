@@ -1,7 +1,7 @@
 {
 	"operationId": "getCrowdsecBotDetection",
 	"summary": "Get whether CrowdSec's bot detection check is on",
-	"description": "Asks AppSec about one harmless request, with the saved address and key, and tells from the answer whether CrowdSec's bot detection check is on. The check itself is turned on in CrowdSec.\n\nstate: `active` (AppSec sends the check), `inactive` (AppSec answers without it), `crowdsec_off` (CrowdSec is not turned on in NPMpro), `appsec_off` (no AppSec address is set) or `unknown` (AppSec does not answer, refuses the key or blocks the request). A check limited to some hosts or paths can read as `inactive`.\n\nNeeds: an administrator (a token needs its Administrator switch)",
+	"description": "Asks AppSec about one harmless request, with the saved address and key, and tells from the answer whether CrowdSec's bot detection check is on. The check itself is turned on in CrowdSec.\n\nstate: `active` (AppSec sends the check), `inactive` (AppSec answers without it), `crowdsec_off` (CrowdSec is not turned on in NPMpro, or nginx did not load it), `appsec_off` (no AppSec address is set) or `unknown` (AppSec does not answer, refuses the key or blocks the request). A check limited to some hosts or paths can read as `inactive`. An answer is kept for 30 seconds.\n\nNeeds: an administrator (a token needs its Administrator switch)",
 	"tags": [
 		"settings"
 	],

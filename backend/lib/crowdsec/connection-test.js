@@ -112,7 +112,7 @@ const BOT_DETECTION_STATES = { challenge: "active", allow: "inactive" };
  * @param   {number} [options.timeoutMs]
  * @returns {Promise<"active"|"inactive"|"unknown">}  unknown: no answer, a refused key, or the request was blocked
  */
-const botDetectionState = async (values, { timeoutMs = 5000 } = {}) => {
+const askBotDetection = async (values, { timeoutMs = 5000 } = {}) => {
 	if (values.api_key === "") return "unknown";
 	try {
 		const res = await askAppsec(values, { ip: VISITOR_IP, userAgent: VISITOR_AGENT, timeoutMs });
@@ -125,6 +125,28 @@ const botDetectionState = async (values, { timeoutMs = 5000 } = {}) => {
 	} catch {
 		return "unknown";
 	}
+};
+
+// Every question is a visitor who never solves the check, and CrowdSec bans an address after about ten of them (one is
+// forgotten every 20 seconds). So an answer is kept for a while, and requests that overlap share one question.
+const KEEP_MS = 30_000;
+let kept = { about: "", until: 0, state: null };
+
+/**
+ * askBotDetection at most every 30 seconds for the same AppSec address and key; "unknown" is not kept.
+ *
+ * @param   {Object} values
+ * @param   {Object} [options]
+ * @returns {Promise<"active"|"inactive"|"unknown">}
+ */
+const botDetectionState = async (values, options) => {
+	const about = JSON.stringify([values.appsec_url, values.api_key, values.ssl_verify]);
+	if (kept.about === about && Date.now() < kept.until) return await kept.state;
+	const mine = { about, until: Date.now() + KEEP_MS, state: askBotDetection(values, options) };
+	kept = mine;
+	const state = await mine.state;
+	if (state === "unknown") mine.until = 0;
+	return state;
 };
 
 export { botDetectionState, testConnection };

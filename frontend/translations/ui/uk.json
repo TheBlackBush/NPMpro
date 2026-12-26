@@ -1252,7 +1252,7 @@
 	"landing-pages.bot-detection.appsec-off": "AppSec не налаштовано",
 	"landing-pages.bot-detection.crowdsec-off": "CrowdSec не налаштовано",
 	"landing-pages.bot-detection.inactive": "Не ввімкнено",
-	"landing-pages.bot-detection.info": "Цей рядок вибирає лише сторінку. Сама перевірка вмикається в CrowdSec за допомогою колекції crowdsecurity/appsec-bot-challenge: див. «CrowdSec: Bot detection» у вікі. Мітка показує, що AppSec відповідає зараз. «Не ввімкнено» може також означати, що перевірка діє лише для деяких хостів або шляхів, а «Невідомо», що AppSec не відповідає або відхиляє ключ API.",
+	"landing-pages.bot-detection.info": "Тут вибирається лише сторінка. Перевірка вмикається в CrowdSec.",
 	"landing-pages.bot-detection.unknown": "Невідомо",
 	"landing-pages.choice.crowdsec": "Власна сторінка CrowdSec",
 	"landing-pages.choice.custom": "Власна сторінка",
