@@ -136,10 +136,10 @@ export const choiceLabelId = (field, choice) => {
 	return `landing-pages.choice.${choice}`;
 };
 
-const COMMAND = /<!--#\s*([a-z]+)((?:\s+[a-z]+="[^"]*")*)\s*-->/gu;
-const ATTRIBUTE = /([a-z]+)="([^"]*)"/gu;
+const COMMAND = /<!--#\s*(?<command>[a-z]+)(?<attributes>(?:\s+[a-z]+="[^"]*")*)\s*-->/gu;
+const ATTRIBUTE = /(?<name>[a-z]+)="(?<value>[^"]*)"/gu;
 const OPENER = /<!--#/gu;
-const SPECIFIER = /%(.)/gsu;
+const SPECIFIER = /%(?<letter>.)/gsu;
 const ECHO_VARS = new Set(["remote_addr", "date_gmt", "date_local", "status", "host", "npmpro_visit_time"]);
 const ECHO_ATTRIBUTES = new Set(["var", "default", "encoding"]);
 const TIME_LETTERS = new Set(["Y", "m", "d", "H", "M", "S", "Z", "A", "b", "%"]);
