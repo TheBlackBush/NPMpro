@@ -1252,7 +1252,7 @@
 	"landing-pages.bot-detection.appsec-off": "未设置 AppSec",
 	"landing-pages.bot-detection.crowdsec-off": "未设置 CrowdSec",
 	"landing-pages.bot-detection.inactive": "未启用",
-	"landing-pages.bot-detection.info": "此处只选择页面。检查需要在 CrowdSec 中启用。",
+	"landing-pages.bot-detection.info": "检查需要在 CrowdSec 中启用。",
 	"landing-pages.bot-detection.unknown": "未知",
 	"landing-pages.choice.crowdsec": "CrowdSec 自身的页面",
 	"landing-pages.choice.custom": "自定义页面",

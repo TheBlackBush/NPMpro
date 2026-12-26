@@ -1252,7 +1252,7 @@
 	"landing-pages.bot-detection.appsec-off": "AppSec niet ingesteld",
 	"landing-pages.bot-detection.crowdsec-off": "CrowdSec niet ingesteld",
 	"landing-pages.bot-detection.inactive": "Niet actief",
-	"landing-pages.bot-detection.info": "Hier kiest u alleen de pagina. De controle zet u aan in CrowdSec.",
+	"landing-pages.bot-detection.info": "De controle zet u aan in CrowdSec.",
 	"landing-pages.bot-detection.unknown": "Onbekend",
 	"landing-pages.choice.crowdsec": "De eigen pagina van CrowdSec",
 	"landing-pages.choice.custom": "Aangepaste pagina",

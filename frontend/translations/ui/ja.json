@@ -1252,7 +1252,7 @@
 	"landing-pages.bot-detection.appsec-off": "AppSec 未設定",
 	"landing-pages.bot-detection.crowdsec-off": "CrowdSec 未設定",
 	"landing-pages.bot-detection.inactive": "無効",
-	"landing-pages.bot-detection.info": "ここで選ぶのはページだけです。ブラウザの確認は CrowdSec で有効にします。",
+	"landing-pages.bot-detection.info": "ブラウザの確認は CrowdSec で有効にします。",
 	"landing-pages.bot-detection.unknown": "不明",
 	"landing-pages.choice.crowdsec": "CrowdSec 自身のページ",
 	"landing-pages.choice.custom": "カスタムページ",

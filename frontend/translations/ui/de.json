@@ -1252,7 +1252,7 @@
 	"landing-pages.bot-detection.appsec-off": "AppSec nicht eingerichtet",
 	"landing-pages.bot-detection.crowdsec-off": "CrowdSec nicht eingerichtet",
 	"landing-pages.bot-detection.inactive": "Nicht aktiv",
-	"landing-pages.bot-detection.info": "Hier wird nur die Seite gewählt. Die Prüfung schalten Sie in CrowdSec ein.",
+	"landing-pages.bot-detection.info": "Die Prüfung wird in CrowdSec eingeschaltet.",
 	"landing-pages.bot-detection.unknown": "Unbekannt",
 	"landing-pages.choice.crowdsec": "Die eigene Seite von CrowdSec",
 	"landing-pages.choice.custom": "Benutzerdefinierte Seite",
