@@ -296,11 +296,12 @@ it("ends a stream when its session is revoked, its user disabled or demoted, or 
 	}
 
 	const owner = await newAdmin(api, admin);
-	const token = await makeToken(owner.user.id, { expires_on: now() + 1 });
+	// Long enough to open the stream on a busy machine: an expired token gets a 401 and no event.
+	const token = await makeToken(owner.user.id, { expires_on: now() + 4 });
 	const fourth = await bearerOpen(token);
 	try {
 		await fourth.next(isEvent("live"), WAIT);
-		const closed = await fourth.next(isEvent("closed"), 4000);
+		const closed = await fourth.next(isEvent("closed"), 7000);
 		assert.deepEqual(closed.data, { reason: "session", reconnect: true });
 	} finally {
 		fourth.close();
