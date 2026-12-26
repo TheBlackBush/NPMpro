@@ -200,9 +200,9 @@ it("bot detection: a custom page needs the place of the check exactly once", asy
 		assert.equal(res.status, 400);
 		assert.ok(res.body.error.message.includes(`pages.challenge.html: The page needs ${SLOT} exactly once.`));
 	}
-	const html = `<p>Checking <!--# echo var="host" --></p>{{.Meta}}${SLOT}`;
-	assert.equal((await put(html)).status, 200);
-	assert.equal(await api.read(CHALLENGE_FILE), html);
+	const page = `<p>Checking <!--# echo var="host" --></p>{{.Meta}}${SLOT}`;
+	assert.equal((await put(page)).status, 200);
+	assert.equal(await api.read(CHALLENGE_FILE), page);
 	const preview = await admin.get("/settings/landing-pages/preview/global/challenge");
 	assert.equal(preview.text, "<p>Checking example.com</p>");
 	await admin.put("/settings/landing-pages", { pages: { challenge: { choice: "npmpro", html: "" } } });
