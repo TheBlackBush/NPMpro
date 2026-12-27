@@ -247,6 +247,12 @@
 	},
 	{
 		"type": "index",
+		"name": "user_npmpro_username_uq",
+		"table": "user",
+		"sql": "CREATE UNIQUE INDEX `user_npmpro_username_uq` on `user` (`npmpro_username`)"
+	},
+	{
+		"type": "index",
 		"name": "user_permission_user_id_unique",
 		"table": "user_permission",
 		"sql": "CREATE UNIQUE INDEX `user_permission_user_id_unique` on `user_permission` (`user_id`)"
@@ -465,7 +471,7 @@
 		"type": "table",
 		"name": "user",
 		"table": "user",
-		"sql": "CREATE TABLE \"user\" (`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL, `created_on` datetime NOT NULL, `modified_on` datetime NOT NULL, `is_deleted` integer NOT NULL DEFAULT '0', `is_disabled` integer NOT NULL DEFAULT '0', `email` varchar(255) NOT NULL, `name` varchar(255) NOT NULL, `nickname` varchar(255) NOT NULL DEFAULT '', `avatar` varchar(255) NOT NULL, `roles` json NOT NULL, \"npmpro_token_valid_after\" bigint NOT NULL DEFAULT '<migration time>', `npmpro_oidc_issuer` varchar(255) null, `npmpro_oidc_subject` varchar(255) null, `npmpro_oidc_linked_on` datetime null, `npmpro_language` varchar(8) null)"
+		"sql": "CREATE TABLE \"user\" (`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL, `created_on` datetime NOT NULL, `modified_on` datetime NOT NULL, `is_deleted` integer NOT NULL DEFAULT '0', `is_disabled` integer NOT NULL DEFAULT '0', `email` varchar(255) NOT NULL, `name` varchar(255) NOT NULL, `nickname` varchar(255) NOT NULL DEFAULT '', `avatar` varchar(255) NOT NULL, `roles` json NOT NULL, \"npmpro_token_valid_after\" bigint NOT NULL DEFAULT '<migration time>', `npmpro_oidc_issuer` varchar(255) null, `npmpro_oidc_subject` varchar(255) null, `npmpro_oidc_linked_on` datetime null, `npmpro_language` varchar(8) null, `npmpro_username` varchar(32) null)"
 	},
 	{
 		"type": "table",

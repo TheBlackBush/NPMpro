@@ -10,8 +10,14 @@ it("the API never sees the issuer or subject (Review Focus 4)", () => {
 		npmpro_oidc_subject: "s1",
 		npmpro_oidc_linked_on: "2026-11-12 12:00:00",
 	});
-	assert.deepEqual(json, { id: 1, email: "a@example.com", npmpro_oidc_linked_on: "2026-11-12 12:00:00" });
-	assert.deepEqual(publicUserJson({ id: 2 }), { id: 2, npmpro_oidc_linked_on: null });
+	assert.deepEqual(json, {
+		id: 1,
+		email: "a@example.com",
+		npmpro_oidc_linked_on: "2026-11-12 12:00:00",
+		npmpro_username: null,
+	});
+	assert.deepEqual(publicUserJson({ id: 2 }), { id: 2, npmpro_oidc_linked_on: null, npmpro_username: null });
+	assert.equal(publicUserJson({ id: 3, npmpro_username: "jane" }).npmpro_username, "jane");
 });
 
 it("marks the users that have a password and the invited ones (enabled, no password, no OIDC link)", () => {

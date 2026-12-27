@@ -322,7 +322,15 @@ it("reads personal values of an entry as null for an API token, and unchanged in
 	assert.equal(userRow.meta.name, null);
 	assert.equal(userRow.meta.email, null);
 	assert.deepEqual(userRow.user, { ...userRow.user, id: 1, email: null, name: null });
-	assert.deepEqual(userRow.token_hidden, ["meta.email", "meta.name", "user.email", "user.name"]);
+	assert.equal(userRow.meta.npmpro_username, null);
+	assert.deepEqual(userRow.token_hidden, [
+		"meta.email",
+		"meta.name",
+		"meta.npmpro_username",
+		"user.email",
+		"user.name",
+		"user.npmpro_username",
+	]);
 	assert.equal(userRow.user_id, 1);
 	assert.equal(JSON.stringify(userRow).includes("token-subject@example.com"), false);
 

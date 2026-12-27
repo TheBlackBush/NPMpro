@@ -47,6 +47,7 @@
 								"is_disabled": false,
 								"email": "jane@example.com",
 								"name": "Jane Doe",
+								"npmpro_username": "jane.doe",
 								"roles": [],
 								"avatar": "/images/default-avatar.jpg"
 							}

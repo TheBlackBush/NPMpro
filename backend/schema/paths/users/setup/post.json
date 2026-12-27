@@ -86,6 +86,7 @@
 								"is_disabled": false,
 								"email": "admin@example.com",
 								"name": "Admin User",
+								"npmpro_username": null,
 								"avatar": "//www.gravatar.com/avatar/5c1f7a9e3b2d4c6f8a0e1b3d5f7a9c2e?default=mm",
 								"roles": [
 									"admin"

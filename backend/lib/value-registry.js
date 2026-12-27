@@ -381,6 +381,7 @@ const STORED_VALUES = freezeAll([
 	columnOf("user", "email", { class: "personal", backupType: "users" }),
 	columnOf("user", "name", { class: "personal", backupType: "users" }),
 	columnOf("user", "nickname", { class: "personal", backupType: "users" }),
+	columnOf("user", "npmpro_username", { class: "personal", backupType: "users" }),
 	// the plain crowdsec.conf copy the lua bouncer reads
 	{
 		store: "file:crowdsec.conf",
