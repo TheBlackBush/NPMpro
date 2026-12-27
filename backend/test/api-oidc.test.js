@@ -557,6 +557,35 @@ it("reads the email from the user info when the id token has none", async () => 
 	assert.equal((await login.browser.get("/users/me")).status, 200);
 });
 
+it("a new user takes over the provider's username when it is valid and free, and signs in without one otherwise", async () => {
+	await admin.put(SETTINGS, { auto_create: { enabled: true, allowed_domains: ["names.example.org"] } });
+	const signIn = async (email, preferred_username) => {
+		const login = await startLogin();
+		seen.idToken = idToken({ nonce: login.params.get("nonce"), email, email_verified: true, preferred_username });
+		const done = await finishLogin(login.browser, login.params.get("state"));
+		assert.equal(done.headers.get("location"), "/", email);
+		return (await login.browser.get("/users/me")).body;
+	};
+	assert.equal((await signIn("ada@names.example.org", "Ada.L")).npmpro_username, "ada.l");
+	// a user that exists keeps what they have
+	assert.equal((await signIn("ada@names.example.org", "other")).npmpro_username, "ada.l");
+	assert.equal((await signIn("taken@names.example.org", "ADA.L")).npmpro_username, null);
+	assert.equal((await signIn("upn@names.example.org", "upn@names.example.org")).npmpro_username, null);
+	assert.equal((await signIn("none@names.example.org", undefined)).npmpro_username, null);
+	const users = await api.db("user").where("email", "like", "%@names.example.org");
+	assert.equal(users.length, 4);
+	const audit = await api
+		.db("audit_log")
+		.where({
+			object_type: "user",
+			action: "created",
+			object_id: users.find(({ npmpro_username }) => npmpro_username).id,
+		})
+		.first();
+	assert.equal(JSON.parse(audit.meta).npmpro_username, "ada.l");
+	await admin.put(SETTINGS, { auto_create: { enabled: false } });
+});
+
 it("creates a user on the first login when auto creation allows the domain, with the default permissions", async () => {
 	await admin.put(SETTINGS, {
 		auto_create: {

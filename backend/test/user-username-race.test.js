@@ -50,6 +50,23 @@ it("two real saves at once: one gets the username, the other the message", async
 	assert.equal((await api.db("user").where({ npmpro_username: "both" })).length, 1);
 });
 
+it("a first OIDC sign-in goes on without the username when it was saved between the check and the insert", async () => {
+	const { default: oidcProvision } = await import("../internal/oidc-provision.js");
+	const { OIDC_DEFAULTS } = await import("../lib/oidc-rules.js");
+	const { permissions } = OIDC_DEFAULTS.auto_create;
+	const check = passOneCheck();
+	const created = await oidcProvision.createUser(
+		{ email: "sso@example.com", name: "Single", preferred_username: "race" },
+		permissions,
+	);
+	check.mock.restore();
+	assert.equal(created.npmpro_username, null);
+	assert.equal(created.name, "Single");
+	assert.equal((await api.db("user").where({ email: "sso@example.com" })).length, 1);
+	assert.equal((await api.db("user_permission").where({ user_id: created.id })).length, 1);
+	assert.equal((await api.db("audit_log").where({ object_type: "user", object_id: created.id })).length, 1);
+});
+
 it("passes another failure of the write on", async () => {
 	const access = { canAdmin: () => undefined, canUser: () => undefined, token: { getUserId: () => 1 } };
 	const permissions = mock.method(internalUser, "isUsernameAvailable", async () => {
