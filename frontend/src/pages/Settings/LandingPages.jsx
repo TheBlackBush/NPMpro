@@ -176,12 +176,7 @@ function LandingPagesForm({ data }) {
 								id={`landing-${key}`}
 								title={<T id={page.labelId} />}
 								codes={page.codes}
-								{...(key === "challenge"
-									? {
-											info: <T id="landing-pages.bot-detection.info" />,
-											status: botDetectionBadge(botDetection),
-										}
-									: {})}
+								status={key === "challenge" ? botDetectionBadge(botDetection) : null}
 								hint={<T id={`${page.labelId}.description`} />}
 								choices={page.choices ?? GLOBAL_CHOICES}
 								field={page}
