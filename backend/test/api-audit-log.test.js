@@ -27,12 +27,14 @@ const writeHost = async (session = admin) => {
 		forward_host: `10.0.6.${writes}`,
 		forward_port: 8080,
 	});
-	assert.equal(done.status, 201, done.text);
+	if (done.status !== 201) throw new Error(`expected 201, got ${done.status}: ${done.text}`);
 	return done.body;
 };
+// the query string of a filter
+const where = (filter) => `?${new URLSearchParams(filter)}`;
 const list = async (query = "") => {
 	const done = await admin.get(`${BASE}${query}`);
-	assert.equal(done.status, 200, done.text);
+	if (done.status !== 200) throw new Error(`expected 200, got ${done.status}: ${done.text}`);
 	return done;
 };
 
@@ -80,7 +82,7 @@ it("leaves a row for an update, a disable, an enable and a delete, each with its
 it("expands the user of an entry", async () => {
 	const plain = await list("?limit=1");
 	assert.equal("user" in plain.body[0], false);
-	const expanded = await list("?limit=1&expand=user");
+	const expanded = await list(where({ limit: "1", expand: "user" }));
 	assert.equal(expanded.body[0].user.email, "admin@example.com");
 	assert.equal("password" in expanded.body[0].user, false);
 	assert.equal((await admin.get(`${BASE}?expand=owner`)).status, 400);
@@ -99,7 +101,7 @@ it("filters by object type, action and user, and searches the details", async ()
 	const hosts = (await list("?object_type=proxy-host&limit=200")).body;
 	assert.ok(hosts.length > 0);
 	assert.ok(hosts.every((entry) => entry.object_type === "proxy-host"));
-	const users = (await list("?object_type=user&action=created&limit=200")).body;
+	const users = (await list(where({ object_type: "user", action: "created", limit: "200" }))).body;
 	assert.ok(users.some((entry) => entry.object_id === user.body.id));
 	assert.ok(users.every((entry) => entry.object_type === "user" && entry.action === "created"));
 	assert.equal((await list("?object_type=access-list")).body.length, 0);
@@ -158,15 +160,12 @@ it("filters the audit log by the backup entries", async () => {
 	assert.equal(made.status, 200, made.text);
 	assert.equal((await admin.delete(`/backups/${made.body.entry.name}`)).status, 200);
 
-	const byType = (await list("?object_type=backup&limit=200")).body;
+	const byType = (await list(where({ object_type: "backup", limit: "200" }))).body;
 	assert.deepEqual([...new Set(byType.map((entry) => entry.object_type))], ["backup"]);
-	assert.deepEqual([...new Set(byType.map((entry) => entry.action))].sort(), [
-		"created",
-		"deleted",
-		"merged",
-		"restored",
-		"uploaded",
-	]);
+	assert.deepEqual(
+		[...new Set(byType.map((entry) => entry.action))].sort((a, b) => a.localeCompare(b)),
+		["created", "deleted", "merged", "restored", "uploaded"],
+	);
 	const expected = {
 		created: "backup",
 		deleted: "backup",
@@ -189,7 +188,7 @@ it("filters the audit log by the backup entries", async () => {
 			`${action} reaches a ${objectType} row`,
 		);
 	}
-	const both = (await list("?object_type=backup&action=restored&limit=200")).body;
+	const both = (await list(where({ object_type: "backup", action: "restored", limit: "200" }))).body;
 	assert.ok(both.length > 0);
 	assert.ok(both.every((entry) => entry.object_type === "backup" && entry.action === "restored"));
 	assert.equal((await admin.get(`${BASE}?object_type=backups`)).status, 400);
@@ -202,7 +201,7 @@ it("pages with limit and offset, and the total counts every match", async () => 
 	const total = Number((await list("?limit=1")).headers.get("x-total-count"));
 	assert.equal(all.length, total);
 	const first = await list("?limit=2");
-	const second = await list("?limit=2&offset=2");
+	const second = await list(where({ limit: "2", offset: "2" }));
 	assert.equal(first.body.length, 2);
 	assert.deepEqual(
 		[...first.body, ...second.body].map((entry) => entry.id),
@@ -273,7 +272,7 @@ it("records the writes of a user with limited rights under that user", async () 
 		certificates: "view",
 	});
 	const host = await writeHost(limited);
-	const row = (await list("?object_type=proxy-host&limit=1&expand=user")).body[0];
+	const row = (await list(where({ object_type: "proxy-host", limit: "1", expand: "user" }))).body[0];
 	assert.equal(row.object_id, host.id);
 	assert.equal(row.user_id, limited.user.id);
 	assert.equal(row.user.email, limited.user.email);
