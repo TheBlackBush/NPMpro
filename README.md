@@ -63,6 +63,15 @@ The documentation is in the [wiki](https://github.com/TheBlackBush/NPMpro/wiki).
 - Data and operations: [Backup and restore](https://github.com/TheBlackBush/NPMpro/wiki/Backup-and-restore), [Database](https://github.com/TheBlackBush/NPMpro/wiki/Database), [Troubleshooting](https://github.com/TheBlackBush/NPMpro/wiki/Troubleshooting)
 - Upgrading: [Upgrade notes](https://github.com/TheBlackBush/NPMpro/wiki/Upgrade-notes), [Compatibility](https://github.com/TheBlackBush/NPMpro/wiki/Compatibility), [Upgrading from NPMplus](https://github.com/TheBlackBush/NPMpro/wiki/Upgrading-from-NPMplus), [Migrating from Nginx Proxy Manager](https://github.com/TheBlackBush/NPMpro/wiki/Migrating-from-Nginx-Proxy-Manager)
 
+## Roadmap
+
+What is new and what is planned, one public roadmap per monthly release:
+
+- [2026.12](https://github.com/users/TheBlackBush/projects/2/views/2): the first release and its updates
+- [2027.1](https://github.com/users/TheBlackBush/projects/3/views/2): planned next, items can still change
+
+Missing something? Open a [feature request](https://github.com/TheBlackBush/NPMpro/issues/new?template=feature.yml).
+
 ## Good to know
 
 - **Certificates:** by running NPMpro you agree to the ToS of Let's Encrypt or your custom CA.
