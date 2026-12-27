@@ -1,3 +1,4 @@
+import { domainToASCII } from "node:url";
 import { loginTiming } from "../lib/argon2.js";
 import { carryAuthMethod } from "../lib/auth-method.js";
 import { maintenance } from "../lib/database/maintenance.js";
@@ -51,20 +52,32 @@ const prunePendingLinks = () => {
 const invalidAuthError = () => new errs.PermissionError(ERROR_MESSAGE_INVALID_AUTH, ERROR_MESSAGE_INVALID_AUTH_I18N);
 
 /**
+ * The address with its domain in the ASCII form: Chromium's email fields save "me@bücher.de" as "me@xn--bcher-kva.de",
+ * and the sign-in field sends it as typed
+ *
+ * @param   {string}  email
+ * @returns {string}
+ */
+const asciiDomain = (email) => {
+	const at = email.lastIndexOf("@") + 1;
+	return email.slice(0, at) + (domainToASCII(email.slice(at)) || email.slice(at));
+};
+
+/**
  * The enabled user of a sign-in name: with an @ it is an email address, anything else a username. A name that cannot be
  * a username is not looked up: MySQL compares without accents, so it would find the user "jose" for "josé".
  *
  * @param   {string}  identity
  * @returns {Promise<Object|undefined>}
  */
-const userOfIdentity = (identity) => {
+const userOfIdentity = async (identity) => {
 	const username = normalizeUsername(identity);
-	if (!username && !identity.includes("@")) return Promise.resolve();
-	return userModel
-		.query()
-		.where(username ? { npmpro_username: username } : { email: identity.toLowerCase() })
-		.andWhere("is_disabled", 0)
-		.first();
+	if (username) return userModel.query().where({ npmpro_username: username, is_disabled: 0 }).first();
+	if (!identity.includes("@")) return;
+	const email = identity.toLowerCase();
+	const ascii = asciiDomain(email);
+	const users = await userModel.query().whereIn("email", [email, ascii]).andWhere("is_disabled", 0);
+	return users.find((user) => user.email === email) ?? users.find((user) => user.email === ascii) ?? users[0];
 };
 
 /**

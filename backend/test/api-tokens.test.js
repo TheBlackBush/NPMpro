@@ -215,6 +215,24 @@ it("keeps an email address and a username apart: a name without @ never reaches 
 	assert.equal(await signedInAs(address.email), address.id);
 });
 
+it("finds an address with an international domain as typed and as Chromium's email fields save it", async () => {
+	const punycode = await account();
+	const typed = await account();
+	await api.db("user").where({ id: punycode.id }).update({ email: "me@xn--bcher-kva.example" });
+	const signIn = async (identity) => {
+		const session = api.client();
+		const { status } = await session.post("/tokens", { identity, secret: PASSWORD });
+		return status === 200 ? (await session.get("/users/me")).body.id : status;
+	};
+	assert.equal(await signIn("me@xn--bcher-kva.example"), punycode.id);
+	assert.equal(await signIn("Me@B\u00fccher.example"), punycode.id);
+	assert.equal(await signIn("me@bucher.example"), 403);
+	// the address as it was typed comes first (Safari and Firefox save it so)
+	await api.db("user").where({ id: typed.id }).update({ email: "me@b\u00fccher.example" });
+	assert.equal(await signIn("me@b\u00fccher.example"), typed.id);
+	assert.equal(await signIn("me@xn--bcher-kva.example"), punycode.id);
+});
+
 it("limits the sixth failed login of an address and keeps it out even with the right password", async () => {
 	const { email } = await account();
 	const client = api.client();
