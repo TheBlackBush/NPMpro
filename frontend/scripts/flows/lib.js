@@ -12,6 +12,7 @@ const FLOW_RECORD = /(?:^|\.)flow-/u;
 export const ADMIN_EMAIL = "admin@example.com";
 export const VIEWER_EMAIL = "flow-viewer@example.com";
 export const DDNS_MANAGER_EMAIL = "flow-ddns-manager@example.com";
+export const USERNAME_EMAIL = "flow-username@example.com";
 
 const CONTEXT = { ignoreHTTPSErrors: true, locale: "en-US", viewport: { width: 1440, height: 900 } };
 
@@ -348,8 +349,8 @@ export async function cleanUp(api) {
 
 /**
  * Removes what the flows create: the hosts, streams, access lists, certificates, API tokens, webhooks, DNS
- * credentials and Dynamic DNS records named flow-..., the DDNS manager user and the viewer (not the viewer when
- * withViewer is false, for a flow that is not the last)
+ * credentials and Dynamic DNS records named flow-..., the DDNS manager user, the user of the username flow and the
+ * viewer (not the viewer when withViewer is false, for a flow that is not the last)
  */
 export async function removeFlowData(api, withViewer = true) {
 	const isFlow = (text) => String(text ?? "").startsWith("flow-");
@@ -379,7 +380,11 @@ export async function removeFlowData(api, withViewer = true) {
 		...streams.filter((row) => isFlow(row.npmpro_description)).map((row) => `/nginx/streams/${row.id}`),
 		...lists.filter((row) => isFlow(row.name)).map((row) => `/nginx/access-lists/${row.id}`),
 		...users
-			.filter((row) => row.email === DDNS_MANAGER_EMAIL || (withViewer && row.email === VIEWER_EMAIL))
+			.filter(
+				(row) =>
+					[DDNS_MANAGER_EMAIL, USERNAME_EMAIL].includes(row.email) ||
+					(withViewer && row.email === VIEWER_EMAIL),
+			)
 			.map((row) => `/users/${row.id}`),
 		...certificates.filter((row) => isFlow(row.nice_name)).map((row) => `/nginx/certificates/${row.id}`),
 		...tokens.filter((row) => isFlow(row.name)).map((row) => `/api-tokens/${row.id}`),
