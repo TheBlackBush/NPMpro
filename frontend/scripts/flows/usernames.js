@@ -122,8 +122,10 @@ async function usernameSignIn({ admin, base, browser }) {
 		await named.page.goto("/");
 		await named.page.locator("#login-email").waitFor();
 		await signInWaits(named.page);
-		// one refused try only: the sign-in limit counts 5 of them per address in 5 minutes
+		// with the right password, so only the removed name can be the reason; one refused try, since the sign-in limit
+		// counts 5 of them per address in 5 minutes
 		await named.page.locator("#login-email").fill("flow.second");
+		await named.page.locator("#login-password").fill(password);
 		await named.page.locator("form button[type=submit]").click();
 		await named.page.getByText(REFUSED, { exact: true }).waitFor();
 		sessions.push(await signIn(browser, base, USERNAME_EMAIL, password));
