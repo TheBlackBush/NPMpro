@@ -17,7 +17,7 @@ Most settings live in the web UI under Settings. Startup-only options, and any s
 | Run scripts before NPMpro starts | [Prerun scripts](Configuration-Secrets-from-files#prerun-scripts-expert-option) |
 | See which variables were removed | [Upgrade notes](Upgrade-notes) |
 
-Settings, Environment lists every startup variable with its value or default, and every setting a variable locks. Passwords and keys show only whether they are set. The `INITIAL_*` variables are read on the first start only. `INITIAL_ADMIN_USERNAME` (optional) gives the first administrator a username next to `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD`, see [Quick setup](Quick-setup#3-sign-in-the-first-time). Time zone, GoAccess report and the GoAccess options are read at start: saving stores the value, then restart (`docker restart npmpro`).
+Settings, Environment lists every startup variable with its value or default, and every setting a variable locks. Passwords and keys show only whether they are set. The `INITIAL_*` variables are read on the first start only. `INITIAL_ADMIN_USERNAME` (optional) gives the first administrator a username and works only together with `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD`, see [Quick setup](Quick-setup#3-sign-in-the-first-time). Time zone, GoAccess report and the GoAccess options are read at start: saving stores the value, then restart (`docker restart npmpro`).
 
 `ACME_SERVER`, `ACME_EMAIL`, `ACME_EAB_KID` and `ACME_EAB_HMAC_KEY` set the ACME account of the instance. Each wins over Settings, Certificates & TLS and locks its field. Without them the first certificate request registers the account. The email is kept in backups, the EAB keys never.
 
@@ -26,7 +26,7 @@ Settings, Environment lists every startup variable with its value or default, an
 Every setting and variable is one of three classes. The class decides where a value is shown and what a backup keeps.
 
 - **Secret** (passwords, keys, tokens): never shown, the page and the API only say whether it is set. A secret saved in the UI is sealed with the [instance key](Instance-key); one given as a variable is never copied into the database (the first administrator's password only as a hash). Secrets are hidden in the backend log ([Monitoring](Monitoring)), and a backup holds them only when it includes secrets. The CrowdSec API key is also written to `/data/npmpro/crowdsec.conf` (mode 600) for the bouncer.
-- **Personal** (email addresses and names of people): shown to signed-in administrators and present in every backup. API tokens read personal values and credential ids (SMTP username, OIDC client id, GeoIP account id, database users) as null, see [API tokens and MCP](API-tokens-and-MCP#what-a-token-reads).
+- **Personal** (email addresses, usernames and names of people): shown to signed-in administrators and present in every backup. API tokens read personal values and credential ids (SMTP username, OIDC client id, GeoIP account id, database users) as null, see [API tokens and MCP](API-tokens-and-MCP#what-a-token-reads).
 - **Plain** (everything else): shown.
 
 ## When a variable and a saved setting disagree

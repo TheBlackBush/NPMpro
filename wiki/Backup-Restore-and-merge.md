@@ -22,6 +22,7 @@ What happens:
 - [Allowed Proxy Hosts](Usage-Settings-and-users#allowed-proxy-hosts) stay when you restore users and proxy hosts together. Restoring only users or only proxy hosts empties the lists that could point at other hosts (only users: those of the restored users; only proxy hosts: every list). The result says how many users lost hosts: set their lists again under Users.
 - NPMpro makes an automatic backup first. If the restore fails (for example because nginx rejects a restored custom nginx file), everything is rolled back and the error shows the nginx message.
 - Hosts that nginx rejects on their own are taken offline and listed in the result; fix them on their host page.
+- You keep your own [username](Authentication#usernames). A restored user whose username is yours, or is not valid, comes back without it, and the result names them.
 - When restored settings only apply at start-up, the result asks you to restart the container.
 
 One backup or restore runs at a time. Certificate renewal and the Dynamic DNS updater pause while a restore or merge runs. A backup made by a newer NPMpro version cannot be restored: update NPMpro first.
@@ -36,11 +37,13 @@ Choose **Merge** in the restore window to add the items of a backup to this inst
    - a proxy, redirection or 404 host whose domain is already used by a host here, or a stream with the same port and protocol: **Skip** or **Replace the existing one** (the existing host is overwritten and keeps its id). A host that meets several hosts, or a host of another type, can only be skipped.
    - a certificate with the same domains: **Use the existing one** or **Add as new**
    - an access list or DNS credential with the same name: **Use the existing one** or **Add as new** (a DNS credential gets " (2)" after its name)
-   - a user with the same email: **Use the existing one** or **Replace the existing one**. Your own account is never replaced. A username that another user has (here, or earlier in the same backup) or that is not valid is left out, and the result names the user who lost it. A merged user's OIDC link is cleared; the user links again at the next OIDC sign-in.
+   - a user with the same email: **Use the existing one** or **Replace the existing one**. Your own account is never replaced. A merged user's OIDC link is cleared; the user links again at the next OIDC sign-in.
    - a settings group or custom file that differs from this instance: **Keep this instance's** or **Take the backup's**
 4. Check the linked items and the lists below them, then tick the confirmation and click **Restore** (in a page import the button is **Import**, see below).
 
 Linked items: the certificate, mTLS CA, access list and DNS credential that a chosen host or certificate uses come along and show which items need them. Untick one to leave it out: the host then uses the matching item on this instance, or loses the link if there is none. Every link that is cleared is listed before you confirm, and so are the imported items that need their passwords, keys or credentials filled in (a backup without secrets).
+
+An added or replaced user whose [username](Authentication#usernames) another user has, or whose username is not valid, comes without it. The result names them.
 
 Imported items belong to the user with the same email on this instance, otherwise to you.
 
