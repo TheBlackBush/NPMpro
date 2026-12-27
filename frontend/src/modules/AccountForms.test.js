@@ -138,8 +138,7 @@ it("setup: a name, an email address and a password of eight characters or more",
 });
 
 it("user and setup: the optional username follows the shared rule, empty is allowed", () => {
-	const message =
-		"2 to 32 letters (a to z), digits, dots, dashes or underscores, starting and ending with a letter or digit";
+	const message = "This username is not valid";
 	const user = { name: "Ann", email: "a@b" };
 	for (const [validate, values] of [
 		[userValidate(rules), user],

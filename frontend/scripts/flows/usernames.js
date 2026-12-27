@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { cleanUp, rowAction, rowOf, rowShows, signIn, USERNAME_EMAIL, windowClosed, withToast } from "./lib.js";
 
-const RULE = "2 to 32 letters (a to z)";
+const INVALID = "This username is not valid";
 const REFUSED = "Invalid email address, username or password";
 
 const profile = (page) => {
@@ -94,7 +94,7 @@ async function usernameSignIn({ admin, base, browser }) {
 		const edit = profile(page);
 		await edit.field.fill("flow user");
 		await edit.save.click();
-		await edit.error.filter({ hasText: RULE }).waitFor();
+		await edit.error.filter({ hasText: INVALID }).waitFor();
 		await saveUsername(page, "Flow.User", "flow.user");
 		// the stored name typed again with capitals: nothing changes on the server, the field still goes back
 		await saveUsername(page, "FLOW.User", "flow.user");
