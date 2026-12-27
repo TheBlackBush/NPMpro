@@ -26,7 +26,7 @@ Settings, Environment lists every startup variable with its value or default, an
 Every setting and variable is one of three classes. The class decides where a value is shown and what a backup keeps.
 
 - **Secret** (passwords, keys, tokens): never shown, the page and the API only say whether it is set. A secret saved in the UI is sealed with the [instance key](Instance-key); one given as a variable is never copied into the database (the first administrator's password only as a hash). Secrets are hidden in the backend log ([Monitoring](Monitoring)), and a backup holds them only when it includes secrets. The CrowdSec API key is also written to `/data/npmpro/crowdsec.conf` (mode 600) for the bouncer.
-- **Personal** (email addresses, usernames and names of people): shown to signed-in administrators and present in every backup. API tokens read personal values and credential ids (SMTP username, OIDC client id, GeoIP account id, database users) as null, see [API tokens and MCP](API-tokens-and-MCP#what-a-token-reads).
+- **Personal** (email addresses, usernames and names of people): shown to signed-in administrators and present in every backup. API tokens read personal values and credential ids (SMTP username, OIDC client id, GeoIP account id, database users) as null, except the name, email address and username of a user, see [API tokens and MCP](API-tokens-and-MCP#what-a-token-reads).
 - **Plain** (everything else): shown.
 
 ## When a variable and a saved setting disagree

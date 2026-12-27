@@ -3120,7 +3120,7 @@
 	"user.sign-in.oidc-linked-on": "Vinculado el {date}",
 	"user.unlink-oidc": "Desvincular OIDC",
 	"user.unlink-oidc.content": "El próximo inicio de sesión OIDC con esta dirección de correo vuelve a vincular la cuenta, a la cuenta del proveedor que inicia sesión. ¿Continuar?",
-	"user.username.hint": "Opcional: puede iniciar sesión con él en lugar de la dirección de correo electrónico. De 2 a 32 letras (a a z), dígitos, puntos, guiones o guiones bajos, con una letra o un dígito al principio y al final.",
+	"user.username.hint": "Opcional: puede iniciar sesión con él en lugar de la dirección de correo electrónico. De 2 a 32 letras (de la a a la z), dígitos, puntos, guiones o guiones bajos, con una letra o un dígito al principio y al final.",
 	"username": "Nombre de Usuario",
 	"users": "Usuarios",
 	"users.lead": "Quién puede iniciar sesión en NPMpro y qué puede hacer cada cuenta.",

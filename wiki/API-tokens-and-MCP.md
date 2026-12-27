@@ -83,6 +83,7 @@ Secrets are never returned to anyone.
   meta are `null` too. The expanded user of an entry keeps its id only. `token_hidden` lists the nulled paths. The
   `list_audit_log` and `get_audit_entry` MCP tools read the same filter. The audit log search `query` still matches the
   stored meta, so a token can test whether a given personal value appears in the log.
+- **Users.** The token's own user and the expanded owner of an item show the name, email address and username.
 
 ## Rules
 
