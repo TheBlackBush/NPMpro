@@ -44,6 +44,13 @@ const prunePendingLinks = () => {
 };
 
 /**
+ * The refusal of every failed password check: the same error for an unknown name, a wrong password and a disabled user
+ *
+ * @returns {errs.PermissionError}
+ */
+const invalidAuthError = () => new errs.PermissionError(ERROR_MESSAGE_INVALID_AUTH, ERROR_MESSAGE_INVALID_AUTH_I18N);
+
+/**
  * The enabled user of a sign-in name: with an @ it is an email address, anything else a username. A name that cannot be
  * a username is not looked up: MySQL compares without accents, so it would find the user "jose" for "josé".
  *
@@ -133,6 +140,18 @@ const linkAfterChallenge = async (user, identity) => {
 
 export default {
 	/**
+	 * Refuses unless the secret is the password of this user's own account (no password row refuses too). Issues no token.
+	 *
+	 * @param   {Number} userId
+	 * @param   {String} secret
+	 * @returns {Promise<void>}
+	 */
+	verifyPasswordOf: async (userId, secret) => {
+		const auth = await authModel.getPasswordAuth(userId);
+		if (!auth || !(await auth.verifyPassword(secret))) throw invalidAuthError();
+	},
+
+	/**
 	 * Checks the password; a user with a second factor gets a challenge token (3 minutes), or with data.code the full
 	 * token (a wrong code is refused)
 	 *
@@ -149,19 +168,19 @@ export default {
 
 		if (!user) {
 			await loginTiming.verifyDummy(data.secret);
-			throw new errs.PermissionError(ERROR_MESSAGE_INVALID_AUTH, ERROR_MESSAGE_INVALID_AUTH_I18N);
+			throw invalidAuthError();
 		}
 
 		const auth = await authModel.getPasswordAuth(user.id);
 
 		if (!auth) {
 			await loginTiming.verifyDummy(data.secret);
-			throw new errs.PermissionError(ERROR_MESSAGE_INVALID_AUTH, ERROR_MESSAGE_INVALID_AUTH_I18N);
+			throw invalidAuthError();
 		}
 
 		const valid = await auth.verifyPassword(data.secret);
 		if (!valid) {
-			throw new errs.PermissionError(ERROR_MESSAGE_INVALID_AUTH, ERROR_MESSAGE_INVALID_AUTH_I18N);
+			throw invalidAuthError();
 		}
 
 		const hasMfa = await mfa.isAnyEnabled(user.id);

@@ -186,13 +186,33 @@ it("answers every refused username like an unknown address, with one password ch
 	}
 });
 
-it("never takes a username for an email address or the other way round", async () => {
-	const { email } = await account();
-	const [local] = email.split("@");
-	assert.equal((await api.client().post("/tokens", { identity: local, secret: PASSWORD })).status, 403);
-	const { id } = await account();
-	assert.equal((await admin.put(`/users/${id}`, { npmpro_username: "example.com" })).status, 200);
-	assert.equal((await api.client().post("/tokens", { identity: "@example.com", secret: PASSWORD })).status, 403);
+it("looks a username up only with its own letters: a Kelvin sign or an accent finds no one", async () => {
+	const kate = await account();
+	assert.equal((await admin.put(`/users/${kate.id}`, { npmpro_username: "kate" })).status, 200);
+	const jose = await account();
+	assert.equal((await admin.put(`/users/${jose.id}`, { npmpro_username: "jose" })).status, 200);
+	const signIn = (identity) => api.client().post("/tokens", { identity, secret: PASSWORD });
+	assert.equal((await signIn("kate")).status, 200);
+	// the Kelvin sign lower-cases to k: only the format rule keeps it from finding kate
+	assert.equal((await signIn("\u212Aate")).status, 403);
+	// MySQL would find "jose" for "josé" without the rule
+	assert.equal((await signIn("jos\u00e9")).status, 403);
+	assert.equal((await signIn("jose")).status, 200);
+});
+
+it("keeps an email address and a username apart: a name without @ never reaches an address", async () => {
+	const address = await account();
+	const [local] = address.email.split("@");
+	// another account has the local part of the address as its username
+	const named = await account();
+	assert.equal((await admin.put(`/users/${named.id}`, { npmpro_username: local.toLowerCase() })).status, 200);
+	const signedInAs = async (identity) => {
+		const session = api.client();
+		assert.equal((await session.post("/tokens", { identity, secret: PASSWORD })).status, 200, identity);
+		return (await session.get("/users/me")).body.id;
+	};
+	assert.equal(await signedInAs(local.toLowerCase()), named.id);
+	assert.equal(await signedInAs(address.email), address.id);
 });
 
 it("limits the sixth failed login of an address and keeps it out even with the right password", async () => {

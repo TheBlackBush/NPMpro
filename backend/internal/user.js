@@ -508,10 +508,7 @@ const internalUser = {
 			// they're setting their own password. Make sure their current password is correct
 			if (!data.current) throw new errs.ValidationError("Current password was not supplied");
 
-			await internalToken.getTokenFromPassword({
-				identity: user.email,
-				secret: data.current,
-			});
+			await internalToken.verifyPasswordOf(user.id, data.current);
 		}
 
 		await userModel.transaction((trx) => writePassword(trx, user.id, data.type, data.secret));
