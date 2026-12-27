@@ -46,6 +46,9 @@
 						"email": {
 							"$ref": "../../../components/user-object.json#/properties/email"
 						},
+						"npmpro_username": {
+							"$ref": "../../../components/user-object.json#/properties/npmpro_username"
+						},
 						"roles": {
 							"$ref": "../../../components/user-object.json#/properties/roles"
 						},
@@ -58,7 +61,8 @@
 					"default": {
 						"value": {
 							"name": "Jane Roe",
-							"email": "jane@example.com"
+							"email": "jane@example.com",
+							"npmpro_username": "jane.doe"
 						}
 					}
 				}
@@ -95,5 +99,5 @@
 			"description": "Not allowed: API tokens are refused here, use a signed-in session. The answer is an error with the message `API tokens cannot manage users`."
 		}
 	},
-	"description": "Changes the name, email, roles or disabled state of a user; only the fields sent change. Changing roles needs an administrator, and nobody can change their own roles or disable themselves (403). Disabling a user ends their sessions and stops their API tokens.\n\nNeeds: a signed-in session as that user or as an administrator (API tokens are refused)"
+	"description": "Changes the name, email, username, roles or disabled state of a user; only the fields sent change. A username of null or an empty text removes it, and one that another user has is refused (400, `error.username-in-use`). Sessions go on after a changed email or username. Changing roles needs an administrator, and nobody can change their own roles or disable themselves (403). Disabling a user ends their sessions and stops their API tokens.\n\nNeeds: a signed-in session as that user or as an administrator (API tokens are refused)"
 }

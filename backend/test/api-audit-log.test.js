@@ -300,6 +300,7 @@ it("reads personal values of an entry as null for an API token, and unchanged in
 	const made = await admin.post("/users", {
 		name: "Token Subject",
 		email: "token-subject@example.com",
+		npmpro_username: "token.subject",
 		roles: [],
 		auth: { type: "password", secret: "correct-horse-battery-9" },
 	});
@@ -333,6 +334,7 @@ it("reads personal values of an entry as null for an API token, and unchanged in
 	]);
 	assert.equal(userRow.user_id, 1);
 	assert.equal(JSON.stringify(userRow).includes("token-subject@example.com"), false);
+	assert.equal(JSON.stringify(userRow).includes("token.subject"), false);
 
 	const oneUser = await token.get(`${BASE}/${userRow.id}?expand=user`);
 	assert.equal(oneUser.status, 200, oneUser.text);
