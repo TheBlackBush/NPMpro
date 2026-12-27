@@ -21,7 +21,7 @@ Settings (administrators) has these pages: Landing pages, Authentication, Certif
 
 ## Users and permissions
 
-Under Users an administrator creates users, sets or resets their password, resets their MFA, revokes their sessions and sets their permissions: for each section (proxy hosts, redirection hosts, 404 hosts, streams, access lists, certificates) "Manage", "View Only" or "Hidden", and whether they see all items or only the ones they created.
+Under Users an administrator creates users with a name, an email address and an optional [username](Authentication#usernames), sets or resets their password, resets their MFA, revokes their sessions and sets their permissions: for each section (proxy hosts, redirection hosts, 404 hosts, streams, access lists, certificates) "Manage", "View Only" or "Hidden", and whether they see all items or only the ones they created.
 
 Give **Manage** on Certificates only to people you trust with the network of the server: a user who manages certificates can save a self-hosted DNS provider endpoint (such as PowerDNS) and so make NPMpro call https addresses on your local network.
 

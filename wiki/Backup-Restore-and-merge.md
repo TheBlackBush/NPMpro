@@ -36,7 +36,7 @@ Choose **Merge** in the restore window to add the items of a backup to this inst
    - a proxy, redirection or 404 host whose domain is already used by a host here, or a stream with the same port and protocol: **Skip** or **Replace the existing one** (the existing host is overwritten and keeps its id). A host that meets several hosts, or a host of another type, can only be skipped.
    - a certificate with the same domains: **Use the existing one** or **Add as new**
    - an access list or DNS credential with the same name: **Use the existing one** or **Add as new** (a DNS credential gets " (2)" after its name)
-   - a user with the same email: **Use the existing one** or **Replace the existing one**. Your own account is never replaced. A merged user's OIDC link is cleared; the user links again at the next OIDC sign-in.
+   - a user with the same email: **Use the existing one** or **Replace the existing one**. Your own account is never replaced. A username that another user has (here, or earlier in the same backup) or that is not valid is left out, and the result names the user who lost it. A merged user's OIDC link is cleared; the user links again at the next OIDC sign-in.
    - a settings group or custom file that differs from this instance: **Keep this instance's** or **Take the backup's**
 4. Check the linked items and the lists below them, then tick the confirmation and click **Restore** (in a page import the button is **Import**, see below).
 
