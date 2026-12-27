@@ -26,6 +26,7 @@ release notes.
 - **Databases of the develop image** of the project NPMpro is based on: a database of its state up to 2026-12-24 is taken over at the first start; 2026.12.0 refuses one that is newer than 2026-12-04. Shared upstreams go into the hosts that use them, and country rules, groups and notes are kept as far as NPMpro has a place for them: see [Upgrade notes](https://github.com/TheBlackBush/NPMpro/wiki/Upgrade-notes#before-you-upgrade).
 - **Encrypted Client Hello:** a reload while your ECH script runs (a renewed certificate, a saved host) no longer fails on a key file that was already removed, and a script that makes no new key no longer drops the previous one.
 - **CrowdSec bot detection on the admin UI:** the challenge page keeps CrowdSec's content security policy. The admin UI's own policy replaced it, so the page never finished.
+- **Custom nginx files:** a `map` with a long key, such as a long domain name, in `http_top.conf` or `stream_top.conf` no longer stops nginx.
 
 ### Security
 

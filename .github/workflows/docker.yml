@@ -184,6 +184,8 @@ jobs:
         env:
           CHECK_PASSWORD: ${{ env.CHECK_PASSWORD }}
         run: .github/scripts/nginx-restart-check.sh npmpro
+      - name: Long Map Keys in Custom Files
+        run: .github/scripts/custom-map-check.sh npmpro
       - name: Bot Detection Page Keeps the Check
         run: |
           docker cp .github/scripts/challenge-page-check.lua npmpro:/tmp/challenge-page-check.lua
