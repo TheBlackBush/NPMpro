@@ -3,6 +3,7 @@
  * React Hook Form's resolver
  */
 import { fieldsValidate } from "./HookForm.js";
+import { USERNAME_PATTERN } from "./Username.js";
 
 const SIX_DIGITS = /^\d{6}$/u;
 // a backup code: 8 of the backend's Crockford Base32 characters (it reads O as 0, I and L as 1)
@@ -136,6 +137,26 @@ export const mfaCodeValidate = (rules, step) =>
 				}
 			: { code: rules.validateText({ required: true, pattern: SIX_DIGITS, messageId: "error.code-six-digits" }) },
 	);
+
+/**
+ * The sign-in name: with an @ an email address, anything else a username, as the backend reads it
+ *
+ * @param   {Object} rules  createValidations(intl)
+ * @returns {Function}  (value) => the message of a name that cannot sign in, or undefined
+ */
+export const signInNameValidate = (rules) => {
+	const username = rules.validateText({
+		required: true,
+		pattern: USERNAME_PATTERN,
+		messageId: "error.invalid-identity",
+	});
+	const email = rules.validateEmail();
+	return (value) => {
+		const name = value.trim();
+		if (!name.includes("@")) return username(name);
+		return email(name) ? rules.message("error.invalid-identity") : undefined;
+	};
+};
 
 /**
  * The user window: full name 1 to 255 characters (trimmed) and an email address
