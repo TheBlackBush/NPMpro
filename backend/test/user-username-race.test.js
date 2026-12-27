@@ -67,3 +67,39 @@ it("passes another failure of the write on", async () => {
 	}
 	assert.equal(await api.db("user").where({ email: "x@example.com" }).first(), undefined);
 });
+
+// a save whose check answers "free" once, with a database that then refuses the write
+const failedWrite = async (email, extra, trouble, repair) => {
+	await api.db.raw(trouble);
+	const check = passOneCheck();
+	try {
+		return await admin.post("/users", user(email, extra));
+	} finally {
+		check.mock.restore();
+		await api.db.raw(repair);
+	}
+};
+
+it("passes on a unique violation of something else while the username is free", async () => {
+	assert.equal((await admin.post("/users", user("solo@example.com", { name: "Solo" }))).status, 201);
+	const refused = await failedWrite(
+		"free@example.com",
+		{ name: "Solo", npmpro_username: "still-free" },
+		"CREATE UNIQUE INDEX one_name ON user (name) WHERE name = 'Solo'",
+		"DROP INDEX one_name",
+	);
+	assert.equal(refused.status, 500, refused.text);
+	assert.equal(refused.body.error.message_i18n, undefined);
+});
+
+it("passes on a failure that is no unique violation while the username is taken", async () => {
+	assert.equal((await admin.post("/users", user("held@example.com", { npmpro_username: "held" }))).status, 201);
+	const refused = await failedWrite(
+		"late@example.com",
+		{ npmpro_username: "held" },
+		"CREATE TRIGGER refuse BEFORE INSERT ON user BEGIN SELECT raise(abort, 'boom'); END",
+		"DROP TRIGGER refuse",
+	);
+	assert.equal(refused.status, 500, refused.text);
+	assert.equal(refused.body.error.message_i18n, undefined);
+});

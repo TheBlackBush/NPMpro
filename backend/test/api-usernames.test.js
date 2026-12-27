@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, it } from "node:test";
 import { PASSWORD, startApi } from "./support/api.js";
-import { newAdmin } from "./support/auth.js";
 
 const RULE = /2 to 32 letters/u;
 
@@ -9,7 +8,7 @@ let api;
 let admin;
 let accounts = 0;
 
-// a user of its own for every test, and never more than four refused requests on one client (the limiter)
+// a user of its own for every test
 const create = async (overrides = {}) => {
 	accounts += 1;
 	const email = `named${accounts}@example.com`;
@@ -46,8 +45,7 @@ it("saves the username of a new user in lower case, and every answer has the fie
 
 it("refuses a username that is not valid, says what is, and does not repeat it", async () => {
 	for (const username of ["a", "two words", "jane@example.com", "jos\u00e9", ".dot", "x".repeat(33)]) {
-		const session = await newAdmin(api, admin);
-		const refused = await session.post("/users", {
+		const refused = await admin.post("/users", {
 			name: "Bad",
 			email: "bad@example.com",
 			npmpro_username: username,
@@ -62,12 +60,11 @@ it("refuses a username that is not valid, says what is, and does not repeat it",
 it("refuses the username of another user in any letter case, also of a disabled one", async () => {
 	const taken = await create({ npmpro_username: "taken" });
 	const other = await create();
-	const session = await newAdmin(api, admin);
 	const copy = { name: "Copy", email: "copy@example.com", npmpro_username: "TAKEN" };
-	assert.deepEqual(refusal(await session.post("/users", copy)), IN_USE);
-	assert.deepEqual(refusal(await session.put(`/users/${other.id}`, { npmpro_username: "Taken" })), IN_USE);
+	assert.deepEqual(refusal(await admin.post("/users", copy)), IN_USE);
+	assert.deepEqual(refusal(await admin.put(`/users/${other.id}`, { npmpro_username: "Taken" })), IN_USE);
 	assert.equal((await admin.put(`/users/${taken.id}`, { is_disabled: true })).status, 200);
-	assert.deepEqual(refusal(await session.put(`/users/${other.id}`, { npmpro_username: "taken" })), IN_USE);
+	assert.deepEqual(refusal(await admin.put(`/users/${other.id}`, { npmpro_username: "taken" })), IN_USE);
 	assert.equal(await stored(other.id), null);
 	assert.equal(await api.db("user").where({ email: "copy@example.com" }).first(), undefined);
 	// their own username again is no clash

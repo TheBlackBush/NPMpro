@@ -526,6 +526,14 @@ it("an email change by the user or by an administrator ends an open link", async
 	});
 });
 
+it("a changed username keeps an open link", async () => {
+	const user = await newUser();
+	const token = await issue(user);
+	must(await admin.put(`/users/${user.id}`, { npmpro_username: `kept-link-${counter}` }));
+	const confirm = await api.client().post("/password-reset/confirm", { token, password: NEW_PASSWORD });
+	assert.equal(confirm.status, 200, confirm.text);
+});
+
 it("a disable ends an open link, so enabling the user again brings none back", async () => {
 	const user = await newUser();
 	const token = await issue(user);
