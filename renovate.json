@@ -8,6 +8,7 @@
 	"schedule": ["on monday"],
 	"timezone": "UTC",
 	"automerge": false,
+	"labels": ["dependencies"],
 	"prConcurrentLimit": 10,
 	"prHourlyLimit": 0,
 	"lockFileMaintenance": { "enabled": true, "schedule": ["on monday"] },
