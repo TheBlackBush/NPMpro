@@ -68,7 +68,6 @@ base; { echo '<!-- wiki-check: long -->'; cat "$dir/r/wiki/Page-One.md"; awk 'BE
 
 # every file group that is scanned for wiki links
 base; echo 'https://github.com/TheBlackBush/NPMpro/wiki/Gone' >> "$dir/r/compose.yaml"; bad "compose page"
-base; echo '<description>https://github.com/TheBlackBush/NPMpro/wiki/Gone</description>' > "$dir/r/unraid-npmpro.xml"; bad "unraid template page"
 base; mkdir -p "$dir/r/backend" && echo '// https://github.com/TheBlackBush/NPMpro/wiki/Gone' > "$dir/r/backend/x.js"; bad "backend page"
 base; echo 'const u = "https://github.com/TheBlackBush/NPMpro/wiki/Gone#x";' > "$dir/r/frontend/src/x.jsx"; bad "frontend page"
 base; echo 'const u = "https://github.com/TheBlackBush/NPMpro/wiki/Page-One#notes-1";' > "$dir/r/frontend/src/x.jsx"; good "frontend page that exists"

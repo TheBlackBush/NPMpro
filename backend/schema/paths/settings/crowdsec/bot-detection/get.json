@@ -1,0 +1,52 @@
+{
+	"operationId": "getCrowdsecBotDetection",
+	"summary": "Get whether CrowdSec's bot detection check is on",
+	"description": "Asks AppSec about one harmless request, with the saved address and key, and tells from the answer whether CrowdSec's bot detection check is on. The check itself is turned on in CrowdSec.\n\nstate: `active` (AppSec sends the check), `inactive` (AppSec answers without it), `crowdsec_off` (CrowdSec is not turned on in NPMpro, or nginx did not load it), `appsec_off` (no AppSec address is set) or `unknown` (AppSec does not answer, refuses the key or blocks the request). A check limited to some hosts or paths can read as `inactive`. An answer is kept for 30 seconds.\n\nNeeds: an administrator (a token needs its Administrator switch)",
+	"tags": [
+		"settings"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		},
+		{
+			"bearerAuth": []
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The state of the check",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"state"
+						],
+						"properties": {
+							"state": {
+								"type": "string",
+								"enum": [
+									"active",
+									"inactive",
+									"crowdsec_off",
+									"appsec_off",
+									"unknown"
+								],
+								"description": "Whether AppSec sends the check, or why that is not known"
+							}
+						}
+					},
+					"examples": {
+						"default": {
+							"value": {
+								"state": "active"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

@@ -127,3 +127,11 @@ it("expanded hosts and access lists lose their HTML, also in a host's own answer
 	// the row itself keeps its relations' pages (the config is rendered from it)
 	assert.deepEqual(row, host());
 });
+
+it("the bot detection page needs the place of the check exactly once, the others do not", () => {
+	assert.deepEqual(pageHtmlProblems("<p>{{.CrowdsecChallenge}}</p>", "challenge"), []);
+	for (const html of ["<p></p>", "{{ .CrowdsecChallenge }}", "{{.CrowdsecChallenge}}{{.CrowdsecChallenge}}"]) {
+		assert.deepEqual(pageHtmlProblems(html, "challenge"), ["The page needs {{.CrowdsecChallenge}} exactly once."]);
+		assert.deepEqual(pageHtmlProblems(html, "ban"), []);
+	}
+});

@@ -713,6 +713,11 @@
 				"$ref": "./paths/settings/crowdsec/test/post.json"
 			}
 		},
+		"/settings/crowdsec/bot-detection": {
+			"get": {
+				"$ref": "./paths/settings/crowdsec/bot-detection/get.json"
+			}
+		},
 		"/settings/landing-pages/preview/global/{type}": {
 			"get": {
 				"$ref": "./paths/settings/landing-pages/preview/global/get.json"

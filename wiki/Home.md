@@ -23,7 +23,7 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 - [Security](Security): hardening, ECH, geoblocking and notes on Cloudflare
   - Sub pages: [Network and TLS](Security-Network-and-TLS), [Geoblocking](Security-Geoblocking), [Feature notes](Security-Feature-notes)
 - [CrowdSec](CrowdSec): blocking attackers with CrowdSec and AppSec, step by step
-  - Sub pages: [Install](CrowdSec-Install), [Settings](CrowdSec-Settings), [Log format](CrowdSec-Log-format), [TLS handshake log](CrowdSec-TLS-handshake-log), [Protection](CrowdSec-Protection), [Troubleshooting](CrowdSec-Troubleshooting)
+  - Sub pages: [Install](CrowdSec-Install), [Settings](CrowdSec-Settings), [Log format](CrowdSec-Log-format), [TLS handshake log](CrowdSec-TLS-handshake-log), [Protection](CrowdSec-Protection), [Bot detection](CrowdSec-Bot-detection), [Troubleshooting](CrowdSec-Troubleshooting)
 - [Authentication](Authentication): signing in to the web UI, two-factor authentication and OIDC
 - [API tokens and MCP](API-tokens-and-MCP): tokens for scripts and AI clients
   - Sub pages: [MCP server](MCP-server)
@@ -60,12 +60,13 @@ This wiki is the documentation. The [README](https://github.com/TheBlackBush/NPM
 ## Upgrading and migrating
 
 - [Upgrade notes](Upgrade-notes): what changed for installs that update, and removed variables
-- [Compatibility](Compatibility): differences to the upstream project and what NPMpro needs to run
+- [Compatibility](Compatibility): what NPMpro needs to run, what it adds to Nginx Proxy Manager and what behaves differently
 - [Upgrading from NPMplus](Upgrading-from-NPMplus): taking over an NPMplus data volume
 - [Migrating from Nginx Proxy Manager](Migrating-from-Nginx-Proxy-Manager): moving from the original project
 
 ## Getting help
 
-Questions, feature requests and reproducible bugs: https://github.com/TheBlackBush/NPMpro/issues
+- Questions and ideas: [Discussions](https://github.com/TheBlackBush/NPMpro/discussions)
+- Feature requests and reproducible bugs: [Issues](https://github.com/TheBlackBush/NPMpro/issues)
 
 This wiki is generated from the `wiki/` folder of the repository: corrections go there, as a pull request.

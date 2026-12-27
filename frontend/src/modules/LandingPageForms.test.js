@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import {
+	botDetectionBadge,
 	choiceLabelId,
 	DEFAULT_SITE_PREVIEWS,
 	defaultSitePreview,
@@ -27,10 +28,10 @@ const DATA = {
 	pages: Object.fromEntries(PAGE_TYPES.map(({ key }) => [key, { choice: "npmpro", html: "" }])),
 };
 
-it("knows the seven global types in the order Settings shows them", () => {
+it("knows the eight global types in the order Settings shows them", () => {
 	assert.deepEqual(
 		PAGE_TYPES.map(({ api }) => api),
-		["not_found", "upstream_error", "denied", "maintenance", "certificate", "ban", "captcha"],
+		["not_found", "upstream_error", "denied", "maintenance", "certificate", "ban", "captcha", "challenge"],
 	);
 });
 
@@ -52,6 +53,40 @@ it("checks a page like the backend: size in bytes, UTF-8, the allowed SSI", () =
 	assert.ok(!ssiAllowed('<!--# config timefmt="%j" -->'));
 	assert.ok(!ssiAllowed('<!--# config other="x" -->'));
 	assert.ok(!ssiAllowed("<!--#"));
+});
+
+it("bot detection: the place of CrowdSec's check exactly once, its own choices, no preview of CrowdSec's page", () => {
+	const slot = "{{.CrowdsecChallenge}}";
+	assert.equal(pageHtmlError(`<p>${slot}</p>`, "challenge"), null);
+	assert.equal(pageHtmlError("<p></p>", "challenge"), "landing-pages.error.challenge");
+	assert.equal(pageHtmlError(slot + slot, "challenge"), "landing-pages.error.challenge");
+	assert.equal(pageHtmlError("<p></p>", "ban"), null);
+	const page = PAGE_TYPES.find(({ api }) => api === "challenge");
+	assert.deepEqual(page.choices, ["npmpro", "crowdsec", "custom"]);
+	assert.equal(choiceLabelId(page, "crowdsec"), "landing-pages.choice.crowdsec");
+	assert.equal(hasPreview("crowdsec"), false);
+	const values = landingValues(DATA);
+	const bad = structuredClone(values);
+	bad.pages.challenge = { choice: "custom", html: "<p>no check</p>" };
+	assert.equal(landingValidate(rules)(bad).pages.challenge.html, "landing-pages.error.challenge");
+	bad.pages.challenge.choice = "crowdsec";
+	assert.deepEqual(landingPayload(bad, values), { pages: { challenge: { choice: "crowdsec" } } });
+});
+
+it("bot detection: a label per state, none while loading, unknown for a failed or strange answer", () => {
+	const label = (query) => botDetectionBadge(query)?.labelId.replace("landing-pages.bot-detection.", "");
+	assert.equal(botDetectionBadge({}), null);
+	assert.deepEqual(botDetectionBadge({ data: { state: "active" } }), {
+		tone: "success",
+		labelId: "landing-pages.bot-detection.active",
+	});
+	assert.equal(label({ data: { state: "inactive" } }), "inactive");
+	assert.equal(label({ data: { state: "crowdsec_off" } }), "crowdsec-off");
+	assert.equal(label({ data: { state: "appsec_off" } }), "appsec-off");
+	assert.equal(label({ data: { state: "unknown" } }), "unknown");
+	assert.equal(label({ data: { state: "toString" } }), "unknown");
+	// the last answer is old news once the question fails
+	assert.equal(label({ data: { state: "active" }, isError: true }), "unknown");
 });
 
 it("reads an uploaded file: UTF-8 only, at most 1 MiB", () => {

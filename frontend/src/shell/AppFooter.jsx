@@ -38,21 +38,24 @@ export function AppFooter() {
 		// a container: the content column decides the layout (narrower than the viewport in the sidebar layout);
 		// the safe-area padding is 0 unless the page opts into viewport-fit=cover
 		<footer className="@container border-t pb-[env(safe-area-inset-bottom)] print:hidden">
-			<div className="mx-auto flex max-w-screen-2xl flex-col items-center gap-x-6 px-3 py-2 text-center text-muted-foreground text-xs sm:items-start sm:px-5 sm:text-left @5xl:flex-row @5xl:items-center @5xl:justify-between">
-				<Credits className="justify-center sm:justify-start" />
-				<div className="flex flex-wrap items-center justify-center gap-x-4 sm:justify-start">
-					<span className="inline-flex min-h-6 items-center">
-						&copy; {new Date().getFullYear()} AGPL-3.0 (and MIT)
-					</span>
-					{version ? <ExternalA href={versionUrl}>{version}</ExternalA> : null}
-					{versionData?.updateAvailable ? (
-						<ExternalA
-							href={`${repoUrl}/releases/tag/${versionData.latest}`}
-							className="inline-flex min-h-6 items-center font-medium text-primary underline-offset-4 hover:underline"
-						>
-							<T id="update-available" data={{ latestVersion: versionData.latest }} />
-						</ExternalA>
-					) : null}
+			<div className="mx-auto flex max-w-screen-2xl flex-col items-center gap-x-6 px-3 py-2 text-center text-muted-foreground text-xs sm:px-5 @xl:items-start @xl:text-left @5xl:flex-row @5xl:items-center @5xl:justify-between">
+				<Credits />
+				{/* in a narrow container the repository link is the last line */}
+				<div className="flex flex-col items-center gap-x-4 @xl:flex-row @xl:flex-wrap">
+					<div className="flex flex-wrap items-center justify-center gap-x-4">
+						<span className="inline-flex min-h-6 items-center">
+							&copy; {new Date().getFullYear()} AGPL-3.0 (and MIT)
+						</span>
+						{version ? <ExternalA href={versionUrl}>{version}</ExternalA> : null}
+						{versionData?.updateAvailable ? (
+							<ExternalA
+								href={`${repoUrl}/releases/tag/${versionData.latest}`}
+								className="inline-flex min-h-6 items-center font-medium text-primary underline-offset-4 hover:underline"
+							>
+								<T id="update-available" data={{ latestVersion: versionData.latest }} />
+							</ExternalA>
+						) : null}
+					</div>
 					<ExternalA href={repoUrl} className={`gap-1.5 ${LINK}`}>
 						<GithubMark className="size-3.5" />
 						<T id="footer.github" />

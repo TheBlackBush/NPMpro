@@ -22,9 +22,9 @@ const parseMeta = (meta) => {
 };
 
 // null, a missing value and "" are "no custom page"; any other value that is not a page the API accepts fails
-const checked = (html) => {
+const checked = (html, type) => {
 	if (html === null || html === undefined || html === "") return false;
-	return typeof html !== "string" || pageHtmlProblems(html).length > 0;
+	return typeof html !== "string" || pageHtmlProblems(html, type).length > 0;
 };
 
 // what a log line may name of a backup's data: a positive integer id and keys from the known lists, never other text
@@ -53,7 +53,7 @@ const settingRow = (row, log) => {
 	let changed = false;
 	const pages = Object.fromEntries(
 		Object.entries(meta.pages).map(([type, page]) => {
-			if (!checked(page?.html)) return [type, page];
+			if (!checked(page?.html, type)) return [type, page];
 			log.warn(
 				`Backup: setting ${LANDING_ID} pages.${keyOf(type, PAGE_TYPES)}.html is not a valid page, it is not restored`,
 			);

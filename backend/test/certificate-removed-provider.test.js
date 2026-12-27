@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { cp, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, beforeEach, it } from "node:test";
+import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
 import { setup as setupLogger } from "../logger.js";
 import { startApi } from "./support/api.js";
 import {
@@ -145,7 +146,7 @@ it("the start logs one line per certificate of a removed provider, installs the 
 	);
 	const pips = await normalizedCalls(api, "pip");
 	assert.equal(pips.length, 1);
-	assert.ok(pips[0].endsWith(" certbot-dns-cloudflare==5.11.0"));
+	assert.ok(pips[0].endsWith(` certbot-dns-cloudflare==${dnsPlugins.cloudflare.version}`));
 });
 
 it("renews an Oracle certificate of the old plugin with the new one, by certbot's own arguments", async () => {

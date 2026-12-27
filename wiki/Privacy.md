@@ -32,7 +32,7 @@ Usually not needed:
 |---|---|
 | Your clients, upstreams and DNS server | Always |
 | Your ACME and OCSP server | Certificates |
-| GitHub | An hourly check for a new version |
+| GitHub | A signed-in user has the web UI open: a check for a new version, at most once an hour (sooner after a failed check) |
 | Gravatar | Profile pictures, unless turned off in Settings, Advanced. A lookup by email address |
 | Your OIDC provider | OIDC sign-in, and a button icon downloaded from a URL |
 | PyPI | Certbot plugins are downloaded |

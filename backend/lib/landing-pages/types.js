@@ -19,7 +19,16 @@ export const PAGES_DIR = "/data/public/pages";
 export const GLOBAL_DIR = `${PAGES_DIR}/global`;
 
 // the types of the landing_pages row; the Default page is the default-site row
-export const PAGE_TYPES = ["not_found", "upstream_error", "denied", "maintenance", "certificate", "ban", "captcha"];
+export const PAGE_TYPES = [
+	"not_found",
+	"upstream_error",
+	"denied",
+	"maintenance",
+	"certificate",
+	"ban",
+	"captcha",
+	"challenge",
+];
 export const PAGE_FILES = {
 	not_found: "404.html",
 	upstream_error: "upstream-error.html",
@@ -28,6 +37,7 @@ export const PAGE_FILES = {
 	certificate: "certificate.html",
 	ban: "ban.html",
 	captcha: "captcha.html",
+	challenge: "challenge.html",
 	default_site: "default.html",
 };
 // the status code of a type's preview
@@ -39,9 +49,16 @@ export const SAMPLE_STATUS = {
 	certificate: 495,
 	ban: 403,
 	captcha: 200,
+	challenge: 200,
 	default_site: 200,
 };
-export const GLOBAL_CHOICES = ["npmpro", "custom"];
+/**
+ * @param   {string} type  a PAGE_TYPES entry
+ * @returns {string[]}  what Settings, Landing pages offers; crowdsec: the page CrowdSec sends with its bot detection
+ */
+export const globalChoices = (type) => (type === "challenge" ? ["npmpro", "crowdsec", "custom"] : ["npmpro", "custom"]);
+// where rootfs/usr/local/share/lua/5.1/npmpro_pages.lua puts CrowdSec's bot detection check into the page
+export const CHALLENGE_SLOT = "{{.CrowdsecChallenge}}";
 
 // each field's HTML is the column <column>_html. upstream: the upstream's own answer, plain: nginx's plain page
 export const PLACES = {

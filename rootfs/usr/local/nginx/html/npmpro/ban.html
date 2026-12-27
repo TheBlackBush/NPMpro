@@ -9,8 +9,8 @@
 <title data-t="title">Access blocked</title>
 <style>
 @property --a{syntax:"<angle>";initial-value:0deg;inherits:false}
-:root{--bg:#f4f4f5;--dot:rgba(9,9,11,.12);--fg:#09090b;--muted:#52525b;--card:#fff;--line:#e4e4e7;--chip:#f4f4f5;--accent:#dc2626;--tint:#fef2f2}
-@media (prefers-color-scheme:dark){:root{--bg:#09090b;--dot:rgba(255,255,255,.10);--fg:#fafafa;--muted:#a1a1aa;--card:#111114;--line:#27272a;--chip:#18181b;--accent:#f87171;--tint:rgba(248,113,113,.14)}}
+:root{--bg:#f4f4f5;--dot:rgba(9,9,11,.12);--fg:#09090b;--muted:#52525b;--card:#fff;--line:#e4e4e7;--chip:#f4f4f5;--violet:#7c38ee;--accent:#dc2626;--tint:#fef2f2}
+@media (prefers-color-scheme:dark){:root{--bg:#09090b;--dot:rgba(255,255,255,.10);--fg:#fafafa;--muted:#a1a1aa;--card:#111114;--line:#27272a;--chip:#18181b;--violet:#a584ff;--accent:#f87171;--tint:rgba(248,113,113,.14)}}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:18px;color:var(--fg);background:radial-gradient(var(--dot) 1px,transparent 1px) 0 0/22px 22px,var(--bg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .logo{height:64px;width:auto}
@@ -22,7 +22,7 @@ body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:ce
 .card{position:relative;background:var(--card);border-radius:13.5px;padding:26px 26px 24px;text-align:center}
 .ic{position:relative;margin:0 auto;width:48px;height:48px;border-radius:50%;background:var(--tint);color:var(--accent);display:flex;align-items:center;justify-content:center}
 h1{font-size:22px;margin:16px 0 0;font-weight:700;letter-spacing:-.01em}
-.bar{width:32px;height:3px;border-radius:2px;background:linear-gradient(90deg,#FFAC1C,#FF1457,#DB00DC,#5415FF);margin:10px auto}
+.bar{width:32px;height:3px;border-radius:2px;background:var(--violet);margin:10px auto}
 .code{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;margin-bottom:14px}
 .gap{height:4px}
 .text{margin:0;color:var(--muted);line-height:1.6;font-size:14px}

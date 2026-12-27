@@ -36,7 +36,8 @@
   - [Settings](CrowdSec-Settings)
   - [Log format](CrowdSec-Log-format)
   - [TLS handshake log](CrowdSec-TLS-handshake-log)
-  - [AppSec, bots, rate limits](CrowdSec-Protection)
+  - [AppSec, rate limits](CrowdSec-Protection)
+  - [Bot detection](CrowdSec-Bot-detection)
   - [Troubleshooting](CrowdSec-Troubleshooting)
   - [Locked out of the admin UI](CrowdSec-Troubleshooting#locked-out-of-the-admin-ui)
 - [Authentication](Authentication)
@@ -103,4 +104,5 @@
 
 **Project**
 - [README](https://github.com/TheBlackBush/NPMpro#readme)
+- [Discussions](https://github.com/TheBlackBush/NPMpro/discussions)
 - [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/main/compose.yaml)

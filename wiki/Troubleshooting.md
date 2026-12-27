@@ -135,7 +135,7 @@ This happens when the data folder is not kept or `cookie-secret` in it cannot be
 
 ## Reporting a bug
 
-Open an issue at https://github.com/TheBlackBush/NPMpro/issues with:
+Questions: [Discussions](https://github.com/TheBlackBush/NPMpro/discussions). Bugs: open an [issue](https://github.com/TheBlackBush/NPMpro/issues) with:
 
 - the image tag (or the version in the footer of the web UI)
 - what you did and what you expected

@@ -39,7 +39,7 @@
 				"null"
 			],
 			"description": "Email, null for an API token",
-			"example": "jc@jc21.com"
+			"example": "admin@example.com"
 		},
 		"name": {
 			"type": [
@@ -47,7 +47,7 @@
 				"null"
 			],
 			"description": "Name, null for an API token",
-			"example": "Jamie Curnow"
+			"example": "Jane Doe"
 		},
 		"avatar": {
 			"type": "string",

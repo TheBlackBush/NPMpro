@@ -14,11 +14,13 @@ import {
 	useResetToSaved,
 	useSavedValue,
 } from "src/components";
-import { useIsAdmin, useLandingPages, useSaveLandingPages } from "src/hooks";
+import { useCrowdsecBotDetection, useIsAdmin, useLandingPages, useSaveLandingPages } from "src/hooks";
 import { intl, T } from "src/locale";
 import {
+	botDetectionBadge,
 	DEFAULT_PAGE,
 	defaultSitePreview,
+	GLOBAL_CHOICES,
 	landingPayload,
 	landingValidate,
 	landingValues,
@@ -37,7 +39,6 @@ import { SettingsHeading } from "./SettingsHeading";
 import { SettingsLead } from "./SettingsLead";
 
 const validate = landingValidate(validations);
-const GLOBAL_CHOICES = ["npmpro", "custom"];
 
 function DefaultPageRow({ isAdmin }) {
 	const { clearErrors } = useFormContext();
@@ -134,6 +135,7 @@ function PageGroup({ labelId, infoId, children }) {
 function LandingPagesForm({ data }) {
 	const isAdmin = useIsAdmin();
 	const { mutateAsync: save } = useSaveLandingPages();
+	const botDetection = useCrowdsecBotDetection({ enabled: isAdmin });
 	const [errorMsg, setErrorMsg] = useState(null);
 	const [defaultValues] = useState(() => landingValues(data));
 	const methods = useAppForm({ defaultValues, validate });
@@ -174,8 +176,9 @@ function LandingPagesForm({ data }) {
 								id={`landing-${key}`}
 								title={<T id={page.labelId} />}
 								codes={page.codes}
+								status={key === "challenge" ? botDetectionBadge(botDetection) : null}
 								hint={<T id={`${page.labelId}.description`} />}
-								choices={GLOBAL_CHOICES}
+								choices={page.choices ?? GLOBAL_CHOICES}
 								field={page}
 								previewHref={isAdmin ? previewPath({ source: "global", type: page.api }) : null}
 							/>

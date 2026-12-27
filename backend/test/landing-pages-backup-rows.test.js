@@ -82,3 +82,16 @@ it("never writes backup-provided text into the log", () => {
 	assert.match(log.lines[1], /pages\.unknown\.html/u);
 	for (const line of log.lines) assert.equal(/[\n\r]/u.test(line), false);
 });
+
+it("does not restore a bot detection page without the place of the check, and keeps the choice of CrowdSec's own", () => {
+	const restored = (challenge) => {
+		const log = logs();
+		const out = withValidPages({ setting: [{ id: "landing_pages", meta: { pages: { challenge } } }] }, log);
+		return [out.setting[0].meta.pages.challenge, log.lines.length];
+	};
+	assert.deepEqual(restored({ choice: "custom", html: "<p>x</p>" }), [{ choice: "npmpro", html: "" }, 1]);
+	const custom = { choice: "custom", html: "<p>{{.CrowdsecChallenge}}</p>" };
+	assert.deepEqual(restored(custom), [custom, 0]);
+	const own = { choice: "crowdsec", html: "" };
+	assert.deepEqual(restored(own), [own, 0]);
+});

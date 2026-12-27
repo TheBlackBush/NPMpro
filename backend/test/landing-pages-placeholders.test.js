@@ -76,7 +76,7 @@ it("npmpro_pages.lua knows the same variables and default timefmt", () => {
 	);
 	assert.ok(
 		conf.includes(
-			'require("npmpro_pages").wrap(require "plugins.crowdsec.ban", require "plugins.crowdsec.captcha")',
+			'require("npmpro_pages").wrap(require "plugins.crowdsec.ban", require "plugins.crowdsec.captcha", require "plugins.crowdsec.challenge")',
 		),
 	);
 	assert.ok(conf.includes("pcall(function()"), "the wrap call is guarded");

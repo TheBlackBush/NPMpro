@@ -1,20 +1,24 @@
 import errs from "../error.js";
 import { ssiProblems } from "./placeholders.js";
-import { PLACES } from "./types.js";
+import { CHALLENGE_SLOT, PLACES } from "./types.js";
 
 // one custom page: at most 1 MiB in UTF-8, well-formed, no NUL, the SSI rules of placeholders.js
 export const MAX_PAGE_BYTES = 1024 * 1024;
 
 /**
  * @param   {string} html
+ * @param   {string} [type]  the page type; the bot detection page needs the place of CrowdSec's check
  * @returns {string[]}  English sentences for the API error, empty when the page can be saved
  */
-export const pageHtmlProblems = (html) => {
+export const pageHtmlProblems = (html, type) => {
 	if (typeof html !== "string" || html.trim() === "") return ["The page is empty."];
 	const problems = [];
 	if (Buffer.byteLength(html, "utf8") > MAX_PAGE_BYTES) problems.push("The page is larger than 1 MiB.");
 	if (!html.isWellFormed()) problems.push("The page is not valid UTF-8.");
 	if (html.includes("\u0000")) problems.push("The page holds a NUL character.");
+	if (type === "challenge" && html.split(CHALLENGE_SLOT).length !== 2) {
+		problems.push(`The page needs ${CHALLENGE_SLOT} exactly once.`);
+	}
 	return [...problems, ...ssiProblems(html)];
 };
 

@@ -1,15 +1,15 @@
 # Installation on Unraid
 
-NPMpro has an Unraid template, `unraid-npmpro.xml` in the repository. It starts the container with bridge networking, the ports 81, 8080 and 8443, the data in `/mnt/user/appdata/npmpro` and the same reduced capabilities as `compose.yaml`.
+NPMpro has an Unraid template, [npmpro.xml](https://github.com/TheBlackBush/unraid-templates/blob/main/templates/npmpro.xml) in the [unraid-templates](https://github.com/TheBlackBush/unraid-templates) repository. It starts the container with bridge networking, the ports 81, 8080 and 8443, the data in `/mnt/user/appdata/npmpro` and the same reduced capabilities as `compose.yaml`.
 
 ## Install
 
-**From the Apps tab** (once NPMpro is listed in Community Applications): Apps, search for NPMpro, Install.
+**From the Apps tab:** Apps, search for NPMpro, Install. NPMpro is listed in [Community Applications](https://ca.unraid.net/apps/npmpro-14z7vlh10di5tl).
 
-**From the template file** (works now): open a terminal on the Unraid server (the `>_` icon) and run
+**From the template file:** open a terminal on the Unraid server (the `>_` icon) and run
 
 ```sh
-wget -O /boot/config/plugins/dockerMan/templates-user/my-NPMpro.xml https://raw.githubusercontent.com/TheBlackBush/NPMpro/main/unraid-npmpro.xml
+wget -O /boot/config/plugins/dockerMan/templates-user/my-NPMpro.xml https://raw.githubusercontent.com/TheBlackBush/unraid-templates/main/templates/npmpro.xml
 ```
 
 Then Docker, Add Container, Template: choose NPMpro under User templates. Check the fields (below) and Apply.
@@ -77,3 +77,7 @@ The template has only the fields above. Every other variable (`ACME_EMAIL`, `TRU
 Docker, Check for Updates, then apply the update: Unraid pulls the new image and recreates the container with the same fields; the data in the Appdata folder stays. Read the [Upgrade notes](Upgrade-notes) first. The template uses the `latest` image. A container installed before the first release (2026.12.0) may still use `ghcr.io/theblackbush/npmpro:develop`: change its Repository field to `ghcr.io/theblackbush/npmpro:latest` once.
 
 An existing NPMpro data folder works as it is: point Appdata at it.
+
+## Help
+
+Unraid questions: the [support thread](https://forums.unraid.net/topic/201703-support-npmpro-reverse-proxy-with-a-web-ui/) on the Unraid forum. Common problems, and what to include in a bug report: [Troubleshooting](Troubleshooting).

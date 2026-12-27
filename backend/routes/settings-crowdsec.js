@@ -39,6 +39,15 @@ router
 	});
 
 router
+	.route("/bot-detection")
+	.all(jwtdecode())
+
+	/** GET /api/settings/crowdsec/bot-detection: asks the saved AppSec whether it sends the bot detection check */
+	.get(async (_, res) => {
+		res.status(200).send(await internalCrowdsecSetting.botDetection(res.locals.access));
+	});
+
+router
 	.route("/preview/:page")
 	.all(jwtdecode())
 

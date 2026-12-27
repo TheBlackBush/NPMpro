@@ -1,0 +1,94 @@
+# CrowdSec: Bot detection
+
+For administrators who want to keep automated browsers away from their hosts, and to choose the page visitors see during the check. Part of [CrowdSec](CrowdSec).
+
+Bot detection checks every new browser with a short page before it reaches your site. It is off until you set it up in CrowdSec: the default collection `TheBlackBush/npmpro` does not include it. Clients that cannot solve the check, such as mobile apps or API clients, are blocked, so use it only for hosts that are opened in a browser. AppSec must work first ([steps 4 and 7 of the install guide](CrowdSec-Install#4-create-the-acquisition-file)). Full documentation: https://doc.crowdsec.net/docs/next/appsec/bot_detection/enable.
+
+## Which collection
+
+Install one of these. Start with `crowdsecurity/appsec-bot-challenge`:
+
+| Collection | Refuses from a score of | Choose it when |
+|---|---|---|
+| `crowdsecurity/appsec-bot-challenge` | 75 | you are not sure: the balanced default |
+| `crowdsecurity/appsec-bot-challenge-permissive` | 100 | real visitors are refused by mistake |
+| `crowdsecurity/appsec-bot-challenge-strict` | 45 | too many bots still get through; expect more real visitors to be refused |
+
+All three run the same checks, which add up to the score of a browser. Keep only one installed, because the lowest limit wins. To change it, put the new one into the `COLLECTIONS` variable and remove the old one, for example `docker exec crowdsec cscli collections remove crowdsecurity/appsec-bot-challenge`, then restart CrowdSec.
+
+## Turn it on
+
+1. Add the collection to the `COLLECTIONS` variable of the CrowdSec container, next to the one that is there, and run `docker compose up -d crowdsec`:
+   ```yaml
+   - "COLLECTIONS=TheBlackBush/npmpro crowdsecurity/appsec-bot-challenge"
+   ```
+2. Uncomment the bot detection line in the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file). The wildcard matches the bot detection configs of the installed collection:
+   ```yaml
+   appsec_configs:
+     - crowdsecurity/appsec-default
+     - crowdsecurity/appsec-bot-*
+   ```
+3. Restart CrowdSec: `docker restart crowdsec`.
+
+To see the check, open one of your hosts in a private window. NPMpro also shows whether it is on: open **Settings, Landing pages** and look at the label beside **CrowdSec bot detection**.
+
+| Label | Meaning |
+|---|---|
+| Active | AppSec sends the check to new browsers. |
+| Not active | AppSec answers without the check: the collection or the line of step 2 is missing, or CrowdSec was not restarted. A check that you limited to some hosts or paths can show this too. |
+| CrowdSec not set up | The bouncer is off in **Settings, CrowdSec**, or nginx did not load it (the status there says so). |
+| AppSec not set up | No AppSec URL is set in **Settings, CrowdSec**. |
+| Unknown | AppSec does not answer, refuses the API key or blocks the question. **Test connection** in **Settings, CrowdSec** shows the first two. |
+
+NPMpro asks when you open the page, with one harmless request to AppSec, and keeps the answer for 30 seconds. After a change in CrowdSec, wait that long and reload the page.
+
+## Turn it off
+
+- **For one host:** turn on **Disable Crowdsec Appsec** on the host (each custom location has its own switch). This turns off all of AppSec there, not only bot detection. Use it for hosts that apps connect to.
+- **For the admin UI:** choose **Bans only** in **Settings, CrowdSec, Admin UI and CrowdSec**.
+- **Everywhere:** comment the line of step 2 out again and restart CrowdSec. Installing the collection alone does not turn the check on: the line decides.
+
+## The page visitors see
+
+While CrowdSec checks a browser, the visitor sees a short page. You choose it in **Settings, Landing pages**, card **Access and security**, line **CrowdSec bot detection**. There is nothing to set up in CrowdSec for it:
+
+- **Browser check page** (the default): NPMpro's page. It looks like the other [landing pages](Landing-pages) and follows the visitor's language.
+- **CrowdSec's own page:** the page CrowdSec sends, unchanged. Choose this if you gave CrowdSec a page of your own (`challenge.template_path`), or NPMpro's page takes its place.
+- **Custom page:** your own HTML, see [Your own page](#your-own-page).
+
+**Preview** shows the saved page without the check. To see the real one, open a host in a private window: a browser that has passed the check does not see the page again until its cookie expires (12 hours by default) or CrowdSec restarts.
+
+NPMpro takes the check out of CrowdSec's page and puts it into the chosen one. This needs CrowdSec 1.8.3 or newer (`docker exec crowdsec cscli version` shows yours). With an older version, or when a future CrowdSec sends a page NPMpro does not know, visitors get CrowdSec's own page and the check still works; the nginx error log then says `the bot detection check was not found in CrowdSec's page`. The label "Security check powered by CrowdSec" is part of the check and is on every page.
+
+### Your own page
+
+The rules of [custom pages](Landing-pages#custom-pages) apply, with two more rules:
+
+- Put `{{.CrowdsecChallenge}}` exactly once where the check goes, best right before `</body>`. A page without it is refused when you save, because no visitor could pass the check.
+- Files from other hosts are blocked by the policy CrowdSec sends with the page. Keep styles, scripts and images inside the page. Fonts inside the page are blocked too, although Preview shows them: use fonts of the system.
+
+NPMpro fills in only `{{.CrowdsecChallenge}}`. The other template values in CrowdSec's documentation do not work here: `{{.Title}}` and `{{.Meta}}` are removed, longer ones such as `{{or .Vars.lang "en"}}` stay in the page as text. Write the title and the language into your HTML. If you need those values, set the page up in CrowdSec (`challenge.template_path`) and choose **CrowdSec's own page**.
+
+The admin UI never shows your own page: it uses the Browser check page there, because a script in a custom page could act with the session of an administrator.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>One moment</title>
+</head>
+<body>
+  <h1>Checking your browser</h1>
+  <p id="state">This takes a few seconds.</p>
+  <script>
+    addEventListener("crowdsec-challenge-status", (event) => {
+      if (event.detail.status === "rejected") document.getElementById("state").textContent = "Your browser was refused.";
+    });
+  </script>
+  {{.CrowdsecChallenge}}
+</body>
+</html>
+```
+
+The page can listen to the event `crowdsec-challenge-status` to show how the check is going. The states are in [CrowdSec's documentation](https://docs.crowdsec.net/docs/appsec/bot_detection/custom_page/).

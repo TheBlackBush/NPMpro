@@ -10,7 +10,8 @@ New to it? Start with [Install](CrowdSec-Install).
 | Change a bouncer setting, or understand one | [CrowdSec: Settings](CrowdSec-Settings) |
 | Read the access log or write my own parser | [CrowdSec: Log format](CrowdSec-Log-format) |
 | Ban clients that scan or probe the TLS port | [CrowdSec: TLS handshake log](CrowdSec-TLS-handshake-log) |
-| Protect hosts with AppSec, bot detection or rate limits | [CrowdSec: Protection](CrowdSec-Protection) |
+| Check visitors for bots, and choose the collection for it | [CrowdSec: Bot detection](CrowdSec-Bot-detection) |
+| Protect hosts with AppSec or rate limits | [CrowdSec: Protection](CrowdSec-Protection) |
 | Fix a problem | [CrowdSec: Troubleshooting](CrowdSec-Troubleshooting) |
 | Get back into the admin UI after a ban | [Locked out of the admin UI](CrowdSec-Troubleshooting#locked-out-of-the-admin-ui) |
 

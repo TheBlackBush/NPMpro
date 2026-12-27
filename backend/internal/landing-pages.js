@@ -26,7 +26,7 @@ import internalAuditLog from "./audit-log.js";
 import internalNginx from "./nginx.js";
 import { runtimeExclusive } from "./runtime-queue.js";
 
-// Settings, Landing pages: the seven global pages (the landing_pages row) and the Default page (the default-site row,
+// Settings, Landing pages: the eight global pages (the landing_pages row) and the Default page (the default-site row,
 // which keeps its own route). The global files under /data/public/pages/global/ are written from the row at every
 // start and save; host configs and crowdsec.conf point at them, so a change needs only a reload.
 
@@ -44,7 +44,7 @@ const viewOf = async () => {
 };
 
 /**
- * Writes the seven global files and the visit time include from the row's meta, runs fn and puts the previous files
+ * Writes the eight global files and the visit time include from the row's meta, runs fn and puts the previous files
  * back when fn throws. For code in the runtime queue (a save, the start, a restore).
  *
  * @param   {Object|null} stored  the landing_pages row's meta
@@ -69,7 +69,7 @@ const writeGlobalPages = async (stored, fn = async () => {}) => {
 const assertPages = (pages) => {
 	for (const [type, page] of Object.entries(pages ?? {})) {
 		if (typeof page?.html !== "string" || page.html === "") continue;
-		const problems = pageHtmlProblems(page.html);
+		const problems = pageHtmlProblems(page.html, type);
 		if (problems.length > 0) throw new errs.ValidationError(`pages.${type}.html: ${problems.join(" ")}`);
 	}
 };
@@ -187,7 +187,7 @@ const internalLandingPages = {
 
 	/**
 	 * The page a place shows, as saved, with sample values; ItemNotFoundError when it shows no page of its own
-	 * (upstream, plain, a redirect or 444 default site, an unknown type or id)
+	 * (upstream, plain, CrowdSec's own, a redirect or 444 default site, an unknown type or id)
 	 *
 	 * @param   {Access} access
 	 * @param   {{ source: string, type?: string, id?: number }} what  source: global, npmpro, proxy-host, dead-host,
@@ -213,6 +213,7 @@ const internalLandingPages = {
 				}
 			}
 			const page = effectivePages(await readStoredLandingPages())[pageType];
+			if (page.choice === "crowdsec") throw notFound();
 			return page.choice === "custom" ? page.html : await builtin(pageType);
 		};
 		const ofPlace = async (kind, model, pageType) => {

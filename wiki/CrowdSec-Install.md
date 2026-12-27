@@ -36,6 +36,7 @@ Optional collections go into the same variable, separated by spaces (for example
 |---|---|
 | [crowdsecurity/http-dos](https://app.crowdsec.net/hub/author/crowdsecurity/collections/http-dos) | detects HTTP DoS tools that the default HTTP scenarios miss; expect some false positives |
 | [crowdsecurity/appsec-crs](https://app.crowdsec.net/hub/author/crowdsecurity/collections/appsec-crs) | the OWASP Core Rule Set for AppSec. It is loaded out-of-band: matching requests are not blocked, but an IP that triggers more than 5 rules gets banned. Also uncomment `crowdsecurity/crs` in [step 4](#4-create-the-acquisition-file) |
+| [crowdsecurity/appsec-bot-challenge](https://app.crowdsec.net/hub/author/crowdsecurity/collections/appsec-bot-challenge) | bot detection: a short browser check before a visitor reaches the site. It needs one more step, see [Bot detection](CrowdSec-Bot-detection) |
 | [crowdsecurity/http-extended-context](https://app.crowdsec.net/hub/author/crowdsecurity/collections/http-extended-context) | adds the attacked domain to the alert context, which is sent to CrowdSec if your engine is enrolled in the CrowdSec console |
 
 Start it once, so that it creates its configuration in `/opt/crowdsec/conf`:
@@ -89,7 +90,7 @@ labels:
 - `tls.log` exists only after the [TLS handshake log](CrowdSec-TLS-handshake-log) has been turned on once. CrowdSec does not wait for a listed file that is missing at its start: it logs `No matching files for pattern` and never reads the file when it appears later. Restart CrowdSec once after turning the setting on for the first time. Without the TLS handshake log, leave the line out or ignore the message.
 - The second part (after `---`) starts the AppSec listener on port 7422 inside the CrowdSec container. `0.0.0.0` is correct here: step 1 publishes the port on `127.0.0.1` of the host only.
 - Without AppSec, leave out everything from `---` on, and leave the AppSec URL empty in [step 7](#7-set-up-the-bouncer-in-npmpro).
-- The `appsec-bot-*` line belongs to [Bot detection](CrowdSec-Protection#bot-detection-optional).
+- The `appsec-bot-*` line belongs to [Bot detection](CrowdSec-Bot-detection).
 
 ## 5. Restart CrowdSec
 
