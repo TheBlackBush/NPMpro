@@ -2,7 +2,6 @@ import { ExternalLink, Upload } from "lucide-react";
 import { useRef } from "react";
 import { get, useFormContext, useFormState, useWatch } from "react-hook-form";
 import { CodeText } from "src/components/CodeText";
-import { InfoTip } from "src/components/InfoTip";
 import { StatusBadge } from "src/components/StatusBadge";
 import { Button } from "src/components/ui/button";
 import { intl, T } from "src/locale";
@@ -94,14 +93,13 @@ function CodeBadges({ codes }) {
  * @param {string} props.id
  * @param {*}      props.title      the page name
  * @param {string[]} [props.codes]  status codes, shown as badges
- * @param {*}      [props.info]     the tooltip of an info icon beside the name
  * @param {{ tone: string, labelId: string }|null} [props.status]  a state label beside the name
  * @param {*}      [props.hint]
  * @param {*}      props.control    the select
  * @param {*}      [props.preview]  the Preview icon
  * @param {*}      [props.editor]   under the line (PageEditor)
  */
-function PageLine({ id, title, codes, info, status, hint, control, preview, editor }) {
+function PageLine({ id, title, codes, status, hint, control, preview, editor }) {
 	return (
 		<SettingLine
 			id={id}
@@ -111,7 +109,6 @@ function PageLine({ id, title, codes, info, status, hint, control, preview, edit
 			badges={
 				<>
 					<CodeBadges codes={codes} />
-					{info ? <InfoTip content={info} labelledBy={`${id}-title`} /> : null}
 					{status ? (
 						<StatusBadge tone={status.tone} data-page-status={id}>
 							<T id={status.labelId} />
@@ -149,7 +146,6 @@ function PageEditor({ children }) {
  * @param {string}   [props.id]
  * @param {*}        props.title      the page name; it also names the dropdown, the HTML field and Preview for screen readers
  * @param {string[]} [props.codes]    status codes
- * @param {*}        [props.info]     see PageLine
  * @param {{ tone: string, labelId: string }|null} [props.status]  see PageLine
  * @param {*}        [props.hint]
  * @param {string[]} props.choices
@@ -162,7 +158,6 @@ function PageChoiceField({
 	id = name.replaceAll(".", "-"),
 	title,
 	codes,
-	info,
 	status,
 	hint,
 	choices,
@@ -183,7 +178,6 @@ function PageChoiceField({
 			id={id}
 			title={title}
 			codes={codes}
-			info={info}
 			status={status}
 			hint={hint}
 			control={
