@@ -83,6 +83,13 @@ const ENV_VALUES = freezeAll([
 		page: "database",
 	},
 	{
+		name: "INITIAL_ADMIN_USERNAME",
+		class: "personal",
+		seed: "user.npmpro_username",
+		firstStartOnly: true,
+		page: "database",
+	},
+	{
 		name: "INITIAL_ADMIN_PASSWORD",
 		class: "secret",
 		fileForm: true,

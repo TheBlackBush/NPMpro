@@ -831,6 +831,7 @@
 	"environment.database.ENABLE_PRERUN": "NPMpro가 시작되기 전에 /data/prerun/*.sh의 스크립트를 실행합니다.",
 	"environment.database.INITIAL_ADMIN_EMAIL": "첫 시작 시 생성되는 첫 번째 관리자의 이메일 주소입니다. 이후에는 제거하세요.",
 	"environment.database.INITIAL_ADMIN_PASSWORD": "첫 시작 시 생성되는 첫 번째 관리자의 비밀번호입니다. 이후에는 제거하세요.",
+	"environment.database.INITIAL_ADMIN_USERNAME": "첫 시작 시 생성되는 첫 번째 관리자의 사용자 이름입니다(선택 사항). 이후에는 제거하세요.",
 	"environment.database.INITIAL_DEFAULT_PAGE": "첫 시작 시의 기본 사이트: 404, 444, redirect, congratulations 또는 html. 설정하지 않으면 congratulations가 사용됩니다. 이후에는 제거하세요.",
 	"environment.database.NPMPRO_SECRET_KEY_FILE": "저장된 시크릿을 암호화하는 인스턴스 키의 경로입니다. 데이터와 함께 보관하세요. 없으면 저장된 시크릿을 다시 입력해야 합니다.",
 	"environment.database.SECRET_KEY": "저장된 비밀 값을 암호화하는 인스턴스 키로, 32바이트의 base64입니다. 키를 데이터 폴더 밖에 두려면 이 값(또는 SECRET_KEY_FILE)을 설정하세요. 변경하려면 secret-key.js rotate가 필요합니다.",

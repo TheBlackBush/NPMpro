@@ -831,6 +831,7 @@
 	"environment.database.ENABLE_PRERUN": "Запускає скрипти /data/prerun/*.sh перед стартом NPMpro.",
 	"environment.database.INITIAL_ADMIN_EMAIL": "Адреса ел. пошти першого адміністратора, якого створюють під час першого запуску. Потім видаліть змінну.",
 	"environment.database.INITIAL_ADMIN_PASSWORD": "Пароль першого адміністратора, якого створюють під час першого запуску. Потім видаліть змінну.",
+	"environment.database.INITIAL_ADMIN_USERNAME": "Ім'я користувача першого адміністратора (необов'язково), якого створюють під час першого запуску. Потім видаліть змінну.",
 	"environment.database.INITIAL_DEFAULT_PAGE": "Сторінка за замовчуванням для першого запуску: 404, 444, redirect, congratulations або html. Без неї використовується congratulations. Потім видаліть змінну.",
 	"environment.database.NPMPRO_SECRET_KEY_FILE": "Шлях до ключа екземпляра, яким шифруються збережені секрети. Зберігайте його разом із даними; без нього збережені секрети доведеться вводити знову.",
 	"environment.database.SECRET_KEY": "Ключ екземпляра, яким шифруються збережені секрети, у вигляді base64 із 32 байтів. Задайте його (або SECRET_KEY_FILE), щоб зберігати ключ поза папкою даних. Для зміни потрібен secret-key.js rotate.",

@@ -831,6 +831,7 @@
 	"environment.database.ENABLE_PRERUN": "在 NPMpro 启动前运行 /data/prerun/*.sh 中的脚本。",
 	"environment.database.INITIAL_ADMIN_EMAIL": "首次启动时创建的第一个管理员的电子邮件地址。之后请将其删除。",
 	"environment.database.INITIAL_ADMIN_PASSWORD": "首次启动时创建的第一个管理员的密码。之后请将其删除。",
+	"environment.database.INITIAL_ADMIN_USERNAME": "首次启动时创建的第一个管理员的用户名（可选）。之后请将其删除。",
 	"environment.database.INITIAL_DEFAULT_PAGE": "首次启动时的默认站点：404、444、redirect、congratulations 或 html。未设置时使用 congratulations。之后请将其删除。",
 	"environment.database.NPMPRO_SECRET_KEY_FILE": "加密已保存机密的实例密钥的路径。请与数据一起保存;没有它,已保存的机密必须重新输入。",
 	"environment.database.SECRET_KEY": "用于加密已保存密钥类信息的实例密钥，为 32 字节的 base64。设置它（或 SECRET_KEY_FILE）可使密钥不放在数据文件夹中。更改它需要运行 secret-key.js rotate。",

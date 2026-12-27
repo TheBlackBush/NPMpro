@@ -831,6 +831,7 @@
 	"environment.database.ENABLE_PRERUN": "Voert de scripts in /data/prerun/*.sh uit voordat NPMpro start.",
 	"environment.database.INITIAL_ADMIN_EMAIL": "E-mailadres van de eerste beheerder, aangemaakt bij de eerste start. Verwijder het daarna.",
 	"environment.database.INITIAL_ADMIN_PASSWORD": "Wachtwoord van de eerste beheerder, aangemaakt bij de eerste start. Verwijder het daarna.",
+	"environment.database.INITIAL_ADMIN_USERNAME": "Gebruikersnaam van de eerste beheerder (optioneel), aangemaakt bij de eerste start. Verwijder hem daarna.",
 	"environment.database.INITIAL_DEFAULT_PAGE": "Standaardsite voor de eerste start: 404, 444, redirect, congratulations of html. Zonder deze variabele wordt congratulations gebruikt. Verwijder hem daarna.",
 	"environment.database.NPMPRO_SECRET_KEY_FILE": "Pad van de instantiesleutel die opgeslagen geheimen versleutelt. Bewaar hem bij je gegevens; zonder deze sleutel moeten opgeslagen geheimen opnieuw worden ingevoerd.",
 	"environment.database.SECRET_KEY": "De instantiesleutel die opgeslagen geheimen versleutelt, als base64 van 32 bytes. Stel hem in (of SECRET_KEY_FILE) om de sleutel buiten de datamap te houden. Wijzigen vereist secret-key.js rotate.",

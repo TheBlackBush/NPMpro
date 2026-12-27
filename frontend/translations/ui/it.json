@@ -831,6 +831,7 @@
 	"environment.database.ENABLE_PRERUN": "Esegue gli script in /data/prerun/*.sh prima dell'avvio di NPMpro.",
 	"environment.database.INITIAL_ADMIN_EMAIL": "Indirizzo e-mail del primo amministratore, creato al primo avvio. Rimuovila in seguito.",
 	"environment.database.INITIAL_ADMIN_PASSWORD": "Password del primo amministratore, creato al primo avvio. Rimuovila in seguito.",
+	"environment.database.INITIAL_ADMIN_USERNAME": "Nome utente del primo amministratore (facoltativo), creato al primo avvio. Rimuovilo in seguito.",
 	"environment.database.INITIAL_DEFAULT_PAGE": "Sito predefinito per il primo avvio: 404, 444, redirect, congratulations o html. Se non impostata, viene usato congratulations. Rimuovila in seguito.",
 	"environment.database.NPMPRO_SECRET_KEY_FILE": "Percorso della chiave dell'istanza che cifra i segreti salvati. Conservala insieme ai tuoi dati; senza di essa i segreti salvati devono essere inseriti di nuovo.",
 	"environment.database.SECRET_KEY": "La chiave dell'istanza che cifra i segreti salvati, come base64 di 32 byte. Impostala (o SECRET_KEY_FILE) per tenere la chiave fuori dalla cartella dei dati. Per cambiarla serve secret-key.js rotate.",
