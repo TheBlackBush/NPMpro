@@ -36,6 +36,7 @@
 								"is_disabled": false,
 								"email": "jane@example.com",
 								"name": "Jane Doe",
+								"npmpro_username": "jane.doe",
 								"avatar": "//www.gravatar.com/avatar/0f3a8c5d9e1b4a7c2d6e8f0a1b3c5d7e?default=mm",
 								"roles": []
 							}

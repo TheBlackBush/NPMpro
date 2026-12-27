@@ -27,7 +27,7 @@ O botão na página de início de sessão: **Nome apresentado** (o texto depois 
 
 ### Novos utilizadores
 
-- **Criar utilizadores no primeiro início de sessão** (predefinição: desativado): uma pessoa sem conta recebe uma com as permissões abaixo.
+- **Criar utilizadores no primeiro início de sessão** (predefinição: desativado): uma pessoa sem conta recebe uma com as permissões abaixo. O nome de utilizador do fornecedor (`preferred_username`) é adotado se for válido e estiver livre.
 - **Domínios de email permitidos**: separados por vírgulas; vazio permite qualquer domínio. Com uma lista vazia e sem exigir email verificado, qualquer pessoa que o seu fornecedor aceite obtém uma conta.
 - **Permissões predefinidas para novos utilizadores**: definidas por secção. Os novos utilizadores nunca são administradores.
 

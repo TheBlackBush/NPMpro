@@ -17,6 +17,7 @@ import {
 import { coerceRow } from "./rows.js";
 import { ITEM_TYPES } from "./select.js";
 import { RESTORE_ORDER, TYPES } from "./types.js";
+import { createUsernameClaims } from "./usernames.js";
 
 // Replace restore of the database rows: the chosen types' rows are deleted and the backup's rows inserted with their
 // ids, in one transaction. The restoring admin's user, auth and user_permission rows are never touched.
@@ -435,8 +436,11 @@ const insertUsers = async ({ trx, inserter, rowsByTable, adminUserId, now }) => 
 	const admin = await findAdmin(trx, adminUserId);
 	const split = splitUsers(rowsByTable.user, admin);
 	const unlinked = unlinkAdminIdentity(admin);
-	const stamp =
-		now === null ? (row) => unlinked(row) : (row) => ({ ...unlinked(row), npmpro_token_valid_after: now });
+	const usernames = createUsernameClaims([admin.npmpro_username]);
+	const stamp = (row) => ({
+		...usernames.claim(unlinked(row)),
+		...(now === null ? {} : { npmpro_token_valid_after: now }),
+	});
 	await inserter.insert("user", split.users.map(stamp));
 	let moved = null;
 	if (split.moved) {
@@ -460,6 +464,7 @@ const insertUsers = async ({ trx, inserter, rowsByTable, adminUserId, now }) => 
 	return {
 		idMap: split.idMap,
 		skipped: split.skipped,
+		droppedUsernames: usernames.dropped,
 		count: restoredIds.size,
 		users: {
 			ids: [...split.users.map((row) => row.id), ...(moved ? [moved.to] : [])],
@@ -482,7 +487,8 @@ const insertUsers = async ({ trx, inserter, rowsByTable, adminUserId, now }) => 
  * @param   {?number}   [options.now]         seconds, npmpro_token_valid_after of the restored users; null keeps the
  *                                            backup's values (the rollback to the automatic backup)
  * @param   {?Object[]}  [options.hostLists]  readHostLists() from before: written back as they were (the rollback)
- * @returns {Promise<{ references: Array, skippedUsers: Array, counts: Object<string, number>, users: ?Object, revokedTokens: Array }>}
+ * @returns {Promise<{ references: Array, skippedUsers: Array, droppedUsernames: Array, counts: Object<string, number>, users: ?Object, revokedTokens: Array }>}
+ *          droppedUsernames: the { id, email, name } of the backup users restored without their username;
  *          revokedTokens: the { id, name, user_id } of the API tokens a users restore deleted;
  *          users, when users were restored: { ids, moved: { from, to } of the backup user that held the admin's id or
  *          null, skippedIds: the backup ids of the skipped users }
@@ -506,6 +512,7 @@ const replaceTypes = async ({
 		const counts = {};
 		let idMap = new Map();
 		let skippedUsers = [];
+		let droppedUsernames = [];
 		let users = null;
 		const revokedTokens = [];
 		// domains of a credential the backup does not hold: dropped before the insert (MySQL and Postgres enforce the key)
@@ -529,6 +536,7 @@ const replaceTypes = async ({
 				const result = await insertUsers({ trx, inserter, rowsByTable, adminUserId, now });
 				({ idMap } = result);
 				skippedUsers = result.skipped;
+				({ droppedUsernames } = result);
 				counts[typeId] = result.count;
 				({ users } = result);
 				continue;
@@ -588,7 +596,7 @@ const replaceTypes = async ({
 				adminUserId,
 			});
 		}
-		return { references, skippedUsers, counts, users, revokedTokens, changedHostLists };
+		return { references, skippedUsers, droppedUsernames, counts, users, revokedTokens, changedHostLists };
 	});
 };
 

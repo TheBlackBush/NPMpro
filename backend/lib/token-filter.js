@@ -98,7 +98,7 @@ const forReaderEnvironment = (access, answer, lookup = envEntry) => {
 const AUDIT_PERSONAL_KEYS = Object.freeze(
 	[...new Set([...STORED_VALUES.filter(isTokenHidden).map((entry) => entry.key), "identity"])].sort(byText),
 );
-const USER_PERSONAL_KEYS = Object.freeze(["email", "name", "nickname"]);
+const USER_PERSONAL_KEYS = Object.freeze(["email", "name", "nickname", "npmpro_username"]);
 
 // Nulls every personal key at any depth of a copy and adds the dotted paths to `hidden` ("list[]" for an array)
 const nullPersonal = (node, prefix, hidden) => {

@@ -164,12 +164,19 @@ export function useColumns() {
 				header: intl.formatMessage({ id: "column.name" }),
 				cell: (info) => {
 					const value = info.row.original;
-					// the name with its creation date, in the formatter of the host lists' domains
+					// the name with the username and the creation date, in the formatter of the host lists' domains
 					return (
 						<ValueWithDateFormatter
 							value={value.name}
 							createdOn={value.createdOn}
 							disabled={value.isDisabled}
+							below={
+								value.npmproUsername ? (
+									<div className="text-muted-foreground" data-testid="user-username">
+										{value.npmproUsername}
+									</div>
+								) : null
+							}
 						/>
 					);
 				},

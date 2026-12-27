@@ -78,7 +78,7 @@
 		},
 		{
 			"name": "tokens",
-			"description": "Signing in to the web interface with email and password (and a second factor): the session token routes. Scripts use API tokens instead."
+			"description": "Signing in to the web interface with an email address or username and password (and a second factor): the session token routes. Scripts use API tokens instead."
 		},
 		{
 			"name": "public",

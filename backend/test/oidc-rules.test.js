@@ -6,6 +6,7 @@ import {
 	mergeOidcConfig,
 	OIDC_DEFAULTS,
 	userNameFromClaims,
+	usernameFromClaims,
 	validateDefaultPermissions,
 } from "../lib/oidc-rules.js";
 
@@ -101,6 +102,13 @@ it("derives a user name from claims", () => {
 		"ada",
 	);
 	assert.equal(userNameFromClaims({ name: "   ", preferred_username: " ada_l ", email: "ada@example.com" }), "ada_l");
+});
+
+it("takes a username over only from a preferred_username that follows the rule", () => {
+	assert.equal(usernameFromClaims({ preferred_username: " Ada.L " }), "ada.l");
+	for (const preferred_username of ["ada@example.com", "a", "ada l", "", null, undefined, 42, ["ada"]]) {
+		assert.equal(usernameFromClaims({ preferred_username, name: "ada" }), null, String(preferred_username));
+	}
 });
 
 it("partial stored permissions and button keep the other defaults", () => {

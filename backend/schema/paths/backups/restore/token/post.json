@@ -244,6 +244,33 @@
 								},
 								"description": "Replace only: backup users that were not restored because they are the restoring administrator."
 							},
+							"droppedUsernames": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"id",
+										"email",
+										"name"
+									],
+									"properties": {
+										"id": {
+											"type": "integer",
+											"description": "The user's id in the backup."
+										},
+										"email": {
+											"type": "string",
+											"description": "The user's email address, which still signs them in."
+										},
+										"name": {
+											"type": "string",
+											"description": "The user's name."
+										}
+									}
+								},
+								"description": "Backup users that came back without their username, because another user has it or it is not a valid username. Empty when none."
+							},
 							"changedHostLists": {
 								"type": "integer",
 								"minimum": 0,
@@ -382,7 +409,7 @@
 								}
 							}
 						},
-						"description": "Replace returns references, skippedUsers and changedHostLists; merge returns cleared and needsSecrets"
+						"description": "Replace returns references, skippedUsers and changedHostLists; merge returns cleared and needsSecrets; both return droppedUsernames"
 					},
 					"examples": {
 						"default": {
@@ -399,6 +426,7 @@
 										"name": "Jane Doe"
 									}
 								],
+								"droppedUsernames": [],
 								"changedHostLists": 0,
 								"restartNeeded": false,
 								"runtimeFailed": [],
@@ -424,6 +452,7 @@
 								"needsSecrets": [],
 								"skippedDomains": [],
 								"skippedRecords": [],
+								"droppedUsernames": [],
 								"restartNeeded": false,
 								"runtimeFailed": [],
 								"offlineHosts": [],

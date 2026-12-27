@@ -1,6 +1,6 @@
 {
 	"operationId": "requestToken",
-	"summary": "Sign in with email and password",
+	"summary": "Sign in with an email address or username, and password",
 	"tags": [
 		"tokens"
 	],
@@ -16,7 +16,7 @@
 							"minLength": 1,
 							"type": "string",
 							"example": "admin@example.com",
-							"description": "The user's email address, not case sensitive"
+							"description": "The user's email address or username, not case sensitive: with an `@` it is an email address, anything else a username"
 						},
 						"secret": {
 							"minLength": 1,

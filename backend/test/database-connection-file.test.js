@@ -211,6 +211,13 @@ it("never shows the password and builds the knex config per engine", () => {
 	assert.equal(typeof lite.pool.afterCreate, "function");
 });
 
+it("keeps the values of a failed statement out of its error message, on every engine", () => {
+	const lite = { engine: "sqlite", file: "/x/database.sqlite" };
+	for (const connection of [lite, { ...postgres, engine: "mysql" }, postgres]) {
+		assert.equal(knexConfigOf(connection).compileSqlOnError, false, connection.engine);
+	}
+});
+
 const TRUTHY = /^(?:1|true|yes|on)$/iu;
 
 // the knex config lib/config.js and db.js built before database.json existed
@@ -274,6 +281,8 @@ it("complete env vars give the same knex config as before (the port as a number)
 	for (const env of envs) {
 		const old = oldKnexConfig(env);
 		old.connection.port = Number(old.connection.port);
+		// added on purpose: no stored value in a driver error message
+		old.compileSqlOnError = false;
 		const config = knexConfigOf(choose(env).connection);
 		if (config.client === "mysql2") {
 			// dates in the session's zone (database-mysql-zone.test.js)

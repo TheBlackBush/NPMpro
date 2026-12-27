@@ -27,7 +27,7 @@ Der Button auf der Anmeldeseite: **Anzeigename** (der Text nach „Mit“ und vo
 
 ### Neue Benutzer
 
-- **Benutzer bei der ersten Anmeldung erstellen** (Standard: aus): Eine Person ohne Konto bekommt eines mit den unten genannten Berechtigungen.
+- **Benutzer bei der ersten Anmeldung erstellen** (Standard: aus): Eine Person ohne Konto bekommt eines mit den unten genannten Berechtigungen. Der Benutzername des Anbieters (`preferred_username`) wird übernommen, wenn er gültig und frei ist.
 - **Erlaubte E-Mail-Domains**: durch Kommas getrennt; leer erlaubt jede Domain. Bei leerer Liste und ohne verlangte verifizierte E-Mail bekommt jeder ein Konto, den Ihr Anbieter akzeptiert.
 - **Standardberechtigungen für neue Benutzer**: pro Bereich festgelegt. Neue Benutzer sind nie Administratoren.
 

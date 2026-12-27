@@ -424,9 +424,10 @@ const createBackupService = ({
 		 * Replaces the chosen types with the backup's, or merges the backup's items into the instance
 		 * when the plan is still the one with planHash
 		 *
-		 * @returns {Promise<Object>}  replace: { counts, references, skippedUsers, restartNeeded, runtimeFailed,
-		 *          offlineHosts, lockedAccessLists };
-		 *          merge: { counts, cleared, needsSecrets, lockedAccessLists, restartNeeded, runtimeFailed, offlineHosts }
+		 * @returns {Promise<Object>}  replace: { counts, references, skippedUsers, droppedUsernames, restartNeeded,
+		 *          runtimeFailed, offlineHosts, lockedAccessLists };
+		 *          merge: { counts, cleared, droppedUsernames, needsSecrets, lockedAccessLists, restartNeeded, runtimeFailed,
+		 *          offlineHosts }
 		 */
 		restore: async (access, token, { mode = "replace", types, items, choices, planHash } = {}) => {
 			refuseTokenUsers(access, types);

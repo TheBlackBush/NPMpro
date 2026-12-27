@@ -83,6 +83,13 @@ const ENV_VALUES = freezeAll([
 		page: "database",
 	},
 	{
+		name: "INITIAL_ADMIN_USERNAME",
+		class: "personal",
+		seed: "user.npmpro_username",
+		firstStartOnly: true,
+		page: "database",
+	},
+	{
 		name: "INITIAL_ADMIN_PASSWORD",
 		class: "secret",
 		fileForm: true,
@@ -381,6 +388,7 @@ const STORED_VALUES = freezeAll([
 	columnOf("user", "email", { class: "personal", backupType: "users" }),
 	columnOf("user", "name", { class: "personal", backupType: "users" }),
 	columnOf("user", "nickname", { class: "personal", backupType: "users" }),
+	columnOf("user", "npmpro_username", { class: "personal", backupType: "users" }),
 	// the plain crowdsec.conf copy the lua bouncer reads
 	{
 		store: "file:crowdsec.conf",

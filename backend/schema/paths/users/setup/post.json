@@ -24,6 +24,9 @@
 						"email": {
 							"$ref": "../../../components/user-object.json#/properties/email"
 						},
+						"npmpro_username": {
+							"$ref": "../../../components/user-object.json#/properties/npmpro_username"
+						},
 						"auth": {
 							"type": "object",
 							"description": "Password sign-in for the user: the type is `password` and the secret is 8 to 255 characters",
@@ -59,6 +62,7 @@
 						"value": {
 							"name": "Admin User",
 							"email": "admin@example.com",
+							"npmpro_username": "admin",
 							"auth": {
 								"type": "password",
 								"secret": "your-password"
@@ -86,6 +90,7 @@
 								"is_disabled": false,
 								"email": "admin@example.com",
 								"name": "Admin User",
+								"npmpro_username": "admin",
 								"avatar": "//www.gravatar.com/avatar/5c1f7a9e3b2d4c6f8a0e1b3d5f7a9c2e?default=mm",
 								"roles": [
 									"admin"
@@ -97,5 +102,5 @@
 			}
 		}
 	},
-	"description": "Creates the first user of a new instance: always an administrator, with a password. It works only while no user exists and then answers 403. Failed requests count toward a limit of 5 per 5 minutes for each address.\n\nNeeds: nothing (public, only while no user exists)"
+	"description": "Creates the first user of a new instance: always an administrator, with a password and, if you like, a username. It works only while no user exists and then answers 403. Failed requests count toward a limit of 5 per 5 minutes for each address.\n\nNeeds: nothing (public, only while no user exists)"
 }

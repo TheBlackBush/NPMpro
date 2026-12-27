@@ -230,7 +230,13 @@ const createMerge = (
 							action: "merged",
 							object_type: "backup",
 							object_id: 0,
-							meta: { name: entry.file, types, counts: merged.counts, automatic_backup: autoName },
+							meta: {
+								name: entry.file,
+								types,
+								counts: merged.counts,
+								dropped_usernames: merged.dropped_usernames.length,
+								automatic_backup: autoName,
+							},
 						},
 		});
 		const takenIds = new Set(taken.map((item) => item.key));
@@ -240,6 +246,7 @@ const createMerge = (
 			cleared: plan.cleared_links,
 			skippedDomains: result.skipped_domains,
 			skippedRecords: result.skipped_records,
+			droppedUsernames: result.dropped_usernames,
 			needsSecrets: plan.needs_secrets,
 			lockedAccessLists: await lockedLists(
 				plan.items

@@ -9,6 +9,10 @@ release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Sign in with a username:** a user can have a username next to the email address and sign in with either. It is optional and the email address always works. Everyone sets their own in the Account window, administrators set it for others, and the setup page and `INITIAL_ADMIN_USERNAME` set it for the first administrator. A user that OIDC creates takes over the provider's username when it is valid and free. See [Authentication](https://github.com/TheBlackBush/NPMpro/wiki/Authentication#usernames).
+
 ## [2026.12.1] - 2026-12-27
 
 ### Added

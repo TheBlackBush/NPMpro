@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { createIntl } from "react-intl";
+import cases from "../../../backend/test/fixtures/username-cases.json" with { type: "json" };
 import en from "../../translations/ui/en.json" with { type: "json" };
 import {
 	CODE_VALUES,
@@ -14,6 +15,8 @@ import {
 	resetPasswordValidate,
 	setPasswordValidate,
 	setupValidate,
+	signInNameValidate,
+	userMatches,
 	userValidate,
 } from "./AccountForms.js";
 import { createValidations } from "./ValidationRules.js";
@@ -94,6 +97,20 @@ it("two-factor codes: the code sent, when it is complete, and the switch to a ba
 	assert.deepEqual(codeModeChanges(false), { useBackup: false, code: "" });
 });
 
+it("sign-in name: an email address or a username", () => {
+	const validate = signInNameValidate(rules);
+	const invalid = "Invalid email address or username";
+	const usernames = cases.names.filter(([name]) => typeof name === "string" && name.trim() && !name.includes("@"));
+	for (const [name, stored] of usernames) {
+		assert.equal(validate(name), stored === null ? invalid : undefined, JSON.stringify(name));
+	}
+	assert.equal(validate("  "), "This is required");
+	assert.equal(validate(" jane@example.com "), undefined);
+	for (const name of ["@", "jane@", "@example.com", "ja ne@example.com", `${"x".repeat(255)}@example.com`]) {
+		assert.equal(validate(name), invalid, name);
+	}
+});
+
 it("user: a name and an email address", () => {
 	const validate = userValidate(rules);
 	assert.deepEqual(validate({ name: " ", email: "" }), { name: "This is required", email: "This is required" });
@@ -118,6 +135,35 @@ it("setup: a name, an email address and a password of eight characters or more",
 	assert.deepEqual(validate({ name: "Ann", email: "a@b", password: "x".repeat(256) }), {
 		password: "Maximum length is 255 characters",
 	});
+});
+
+it("user and setup: the optional username follows the shared rule, empty is allowed", () => {
+	const message = "This username is not valid";
+	const user = { name: "Ann", email: "a@b" };
+	for (const [validate, values] of [
+		[userValidate(rules), user],
+		[setupValidate(rules), { ...user, password: "12345678" }],
+	]) {
+		for (const [name, stored] of cases.names.filter(([text]) => typeof text === "string")) {
+			const accepted = name.trim() === "" || stored !== null;
+			const expected = accepted ? {} : { npmproUsername: message };
+			assert.deepEqual(validate({ ...values, npmproUsername: name }), expected, JSON.stringify(name));
+		}
+		assert.deepEqual(validate({ ...values, npmproUsername: null }), {});
+	}
+});
+
+it("filters users by name, email address or username", () => {
+	const users = [
+		{ id: 1, name: "Ann", email: "a@example.com", npmproUsername: "boss" },
+		{ id: 2, name: "Bob", email: "bob@example.com", npmproUsername: null },
+	];
+	const ids = (query) => users.filter((user) => userMatches(user, query)).map((user) => user.id);
+	assert.deepEqual(ids(""), [1, 2]);
+	assert.deepEqual(ids(" BOSS "), [1]);
+	assert.deepEqual(ids("bob@"), [2]);
+	assert.deepEqual(ids("ann"), [1]);
+	assert.deepEqual(ids("null"), []);
 });
 
 it("pastedCodeValue puts a partial paste at the caret and a complete code over the whole value", () => {

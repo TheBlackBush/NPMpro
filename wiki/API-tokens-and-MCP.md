@@ -75,14 +75,15 @@ Secrets are never returned to anyone.
   Notifications (alert addresses), GeoIP (account id) and ACME (the account email, also in the accounts list) these
   values are `null` and `token_hidden` lists the names that were present. `GET /api/settings` adds `token_hidden`
   only to a row that had a hidden field. A session gets every value and no `token_hidden`.
-- **Environment page.** A variable that holds an email address or an id (`INITIAL_ADMIN_EMAIL`) is returned as set or
-  not set only, and its name is in `token_hidden`.
+- **Environment page.** A variable that holds an email address, a username or an id (`INITIAL_ADMIN_EMAIL`,
+  `INITIAL_ADMIN_USERNAME`) is returned as set or not set only, and its name is in `token_hidden`.
 - **Database.** For everyone, the Database page and API return no database user, only `user_set`.
-- **Audit log.** In `meta`, every key that holds a personal value (such as `email`, `name`, `client_id`,
+- **Audit log.** In `meta`, every key that holds a personal value (such as `email`, `name`, `npmpro_username`, `client_id`,
   `from_address`, `account_id` or `identity`) is `null` at any depth, so the names of access lists or webhooks in the
   meta are `null` too. The expanded user of an entry keeps its id only. `token_hidden` lists the nulled paths. The
   `list_audit_log` and `get_audit_entry` MCP tools read the same filter. The audit log search `query` still matches the
   stored meta, so a token can test whether a given personal value appears in the log.
+- **Users.** The token's own user and the expanded owner of an item show the name, email address and username.
 
 ## Rules
 
@@ -110,7 +111,7 @@ Some writes need a signed-in session, whatever the token's switches. A token tha
 | Setting or action | Why a token may not change it |
 | --- | --- |
 | Users: create, list, edit, disable, delete, their permissions and tokens | No token manages users. A token reads only its own user (`GET /api/users/me`, or its own id). |
-| Your own password, MFA, sessions, picture, language, OIDC link, name and email, and refreshing a sign-in token (`GET /api/tokens`) | They belong to the person signing in, and a refresh is for someone who already has a session token. |
+| Your own password, MFA, sessions, picture, language, OIDC link, name, username and email, and refreshing a sign-in token (`GET /api/tokens`) | They belong to the person signing in, and a refresh is for someone who already has a session token. |
 | API tokens: create, list, revoke | A token cannot manage tokens. |
 | OIDC settings (including password login on or off), the OIDC test and the button icon | They decide who can sign in. The test sends the stored client secret to the issuer in the request, and the icon address is fetched. |
 | Forward authentication settings | They decide who signs in. |

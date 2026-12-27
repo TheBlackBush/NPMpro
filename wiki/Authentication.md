@@ -14,7 +14,17 @@ Signing in to the NPMpro web UI: passwords, two-factor authentication and OIDC. 
 
 ## Passwords and two-factor authentication
 
-Every user signs in with an email address and a password. Two-factor authentication (TOTP, with one-time backup codes) is turned on per account in the user menu (Account window, **MFA** part).
+Every user signs in with an email address, or a [username](#usernames) if they have one, and a password. Two-factor authentication (TOTP, with one-time backup codes) is turned on per account in the user menu (Account window, **MFA** part).
+
+### Usernames
+
+A username is an extra beside the email address, which stays required and always works for signing in. **Forgot password?** and `password-reset.js` need the email address; a username does not work there.
+
+- It has 2 to 32 characters: the letters a to z, digits, dots, dashes and underscores. The first and the last are a letter or digit. Upper case is accepted and saved in lower case, and signing in ignores the case.
+- A name with an `@` is read as an email address, anything else as a username. An old account whose stored address has no `@` cannot sign in with it: an administrator corrects the address in Settings, Users.
+- No two users can have the same one, disabled users included.
+- Everyone sets, changes or removes their own in the user menu (Account window, **Profile** part). Administrators do it for others in Settings, Users. An empty field means no username.
+- A changed username does not end the user's sessions. The change is in the audit log.
 
 ## If you are locked out
 
@@ -63,7 +73,7 @@ Administrators set up OIDC under Settings, Authentication: enter the issuer URL,
 - Disable password login: only OIDC can then sign in. Turn it on from a session that signed in with OIDC. A session that signed in with a password cannot save a change that would switch it on in effect (for example enabling OIDC while it is still set).
 - To undo it, set `OIDC_DISABLE_PASSWORD=false` and recreate the container (`docker compose up -d`).
 - Require a verified email (default on) refuses unverified addresses. Skip two-factor after OIDC (default off) trusts the provider's multi-factor check.
-- Create users on their first sign-in (default off): a person without an account gets one with the default permissions set on the page. Allowed email domains limit this (comma separated, empty allows any; dotted host names such as `example.com`). Enabled users can always sign in. New users are never administrators; the default permissions must keep access lists visible while proxy hosts are, and certificates visible while any host type is.
+- Create users on their first sign-in (default off): a person without an account gets one with the default permissions set on the page. The provider's username (`preferred_username`) becomes the [username](#usernames) when it is valid and free; otherwise the user is created without one. NPMpro never changes the username of a user who already exists. Allowed email domains limit this (comma separated, empty allows any; dotted host names such as `example.com`). Enabled users can always sign in. New users are never administrators; the default permissions must keep access lists visible while proxy hosts are, and certificates visible while any host type is.
 - Warning: with an empty domain list and Require a verified email off, anyone your provider authenticates gets an account, under any address they can set there.
 - Button icon: a built-in icon, an uploaded file or one downloaded from a URL. PNG, JPEG, WebP and SVG are accepted, up to 256 KB. An SVG with scripts, event handlers or references to other files is refused.
 

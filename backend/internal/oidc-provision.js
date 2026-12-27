@@ -1,6 +1,7 @@
 import { maintenance } from "../lib/database/maintenance.js";
+import { isUniqueViolation } from "../lib/database/unique-violation.js";
 import { logValue, newUserPermissions, OidcLoginError } from "../lib/oidc-login.js";
-import { userNameFromClaims } from "../lib/oidc-rules.js";
+import { userNameFromClaims, usernameFromClaims } from "../lib/oidc-rules.js";
 import { createSerializer } from "../lib/serializer.js";
 import { oidc as logger } from "../logger.js";
 import auditLogModel from "../models/audit-log.js";
@@ -14,14 +15,15 @@ const byEmail = createSerializer();
 const findByEmail = (email, trx) =>
 	userModel.query(trx).where("email", email).orderBy("is_disabled").orderBy("id").first();
 
-const insertUser = async (email, name, permissions) => {
-	const created = await userModel.transaction(async (trx) => {
+const insertRows = (email, name, username, permissions) =>
+	userModel.transaction(async (trx) => {
 		const existing = await findByEmail(email, trx);
 		if (existing) return { user: existing, isNew: false };
 
 		const user = await userModel.query(trx).insertAndFetch({
 			email,
 			name,
+			npmpro_username: username,
 			avatar: "",
 			roles: [],
 			is_disabled: false,
@@ -32,14 +34,29 @@ const insertUser = async (email, name, permissions) => {
 			action: "created",
 			object_type: "user",
 			object_id: user.id,
-			meta: { name: user.name, email: user.email, via: "oidc" },
+			meta: { name: user.name, email: user.email, npmpro_username: user.npmpro_username, via: "oidc" },
 		});
 		return { user, isNew: true };
 	});
+
+// a username another user has never stops the sign-in: the user is made without one. The second try is for a username
+// that was saved between the check and the insert.
+const insertUser = async (email, name, wanted, permissions) => {
+	const username = wanted && (await internalUser.isUsernameAvailable(wanted)) ? wanted : null;
+	let created;
+	try {
+		created = await insertRows(email, name, username, permissions);
+	} catch (err) {
+		if (!username || !isUniqueViolation(err)) throw err;
+		created = await insertRows(email, name, null, permissions);
+	}
 	if (!created.isNew) return created.user;
 
 	const { user } = created;
 	logger.info(`Created user ${user.id} from an OIDC sign-in`);
+	if (wanted && !user.npmpro_username) {
+		logger.info(`User ${user.id} has no username, another user has the one the provider sent`);
+	}
 	try {
 		await userModel
 			.query()
@@ -76,7 +93,7 @@ export default {
 		const release = maintenance.tryBeginWrite();
 		if (!release) throw new OidcLoginError("maintenance", "A database move is in progress");
 		try {
-			return await byEmail(() => insertUser(email, name, checked.permissions), email);
+			return await byEmail(() => insertUser(email, name, usernameFromClaims(claims), checked.permissions), email);
 		} finally {
 			release();
 		}

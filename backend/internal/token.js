@@ -1,3 +1,4 @@
+import { domainToASCII } from "node:url";
 import { loginTiming } from "../lib/argon2.js";
 import { carryAuthMethod } from "../lib/auth-method.js";
 import { maintenance } from "../lib/database/maintenance.js";
@@ -7,6 +8,7 @@ import { identityOf, linkAction } from "../lib/oidc-identity.js";
 import { OidcLoginError } from "../lib/oidc-login.js";
 import { emailDomainAllowed } from "../lib/oidc-rules.js";
 import { continueSession, newSession } from "../lib/session.js";
+import { normalizeUsername } from "../lib/username.js";
 import { oidc as logger } from "../logger.js";
 import auditLogModel from "../models/audit-log.js";
 import authModel from "../models/auth.js";
@@ -17,7 +19,7 @@ import { createOidcIdentity } from "./oidc-identity.js";
 import oidcProvision from "./oidc-provision.js";
 import totp from "./totp.js";
 
-const ERROR_MESSAGE_INVALID_AUTH = "Invalid email or password";
+const ERROR_MESSAGE_INVALID_AUTH = "Invalid email address, username or password";
 const ERROR_MESSAGE_INVALID_AUTH_I18N = "error.invalid-auth";
 const ERROR_MESSAGE_INVALID_CODE = "Invalid verification code";
 const ERROR_MESSAGE_INVALID_CODE_I18N = "error.invalid-code";
@@ -40,6 +42,51 @@ const CHALLENGE_SECONDS = 180;
 const prunePendingLinks = () => {
 	const now = Math.floor(Date.now() / 1000);
 	for (const [jti, pending] of pendingLinks) if (pending.exp <= now) pendingLinks.delete(jti);
+};
+
+/**
+ * The refusal of every failed password check: the same error for an unknown name, a wrong password and a disabled user
+ *
+ * @returns {errs.PermissionError}
+ */
+const invalidAuthError = () => new errs.PermissionError(ERROR_MESSAGE_INVALID_AUTH, ERROR_MESSAGE_INVALID_AUTH_I18N);
+
+// letters, marks, digits, dots and dashes, at least one of them outside ASCII
+const INTERNATIONAL_DOMAIN = /^(?=.*\P{ASCII})[\p{L}\p{M}\p{N}.-]+$/u;
+
+/**
+ * The address with its domain in the ASCII form: Chromium's email fields save "me@bücher.de" as "me@xn--bcher-kva.de",
+ * and the sign-in field sends it as typed. Only an international name is converted: domainToASCII reads its input as the
+ * host of a URL, so "example.com/x" would become "example.com".
+ *
+ * @param   {string}  email
+ * @returns {string}
+ */
+const asciiDomain = (email) => {
+	const at = email.lastIndexOf("@") + 1;
+	const domain = email.slice(at);
+	if (!INTERNATIONAL_DOMAIN.test(domain)) return email;
+	return email.slice(0, at) + (domainToASCII(domain) || domain);
+};
+
+/**
+ * The enabled user of a sign-in name: with an @ it is an email address, anything else a username. A name that cannot be
+ * a username is not looked up: MySQL compares without accents, so it would find the user "jose" for "josé".
+ * An address is looked up as typed and with its domain in ASCII, since the browser decides which form was saved. Both
+ * can belong to different users: the typed one wins. The last choice is a row that only MySQL or MariaDB finds equal
+ * (they ignore accents), as before the second form was added.
+ *
+ * @param   {string}  identity
+ * @returns {Promise<Object|undefined>}
+ */
+const userOfIdentity = async (identity) => {
+	const username = normalizeUsername(identity);
+	if (username) return userModel.query().where({ npmpro_username: username, is_disabled: 0 }).first();
+	if (!identity.includes("@")) return;
+	const email = identity.toLowerCase();
+	const ascii = asciiDomain(email);
+	const users = await userModel.query().whereIn("email", [email, ascii]).andWhere("is_disabled", 0);
+	return users.find((user) => user.email === email) ?? users.find((user) => user.email === ascii) ?? users[0];
 };
 
 /**
@@ -115,39 +162,47 @@ const linkAfterChallenge = async (user, identity) => {
 
 export default {
 	/**
+	 * Refuses unless the secret is the password of this user's own account (no password row refuses too). Issues no token.
+	 *
+	 * @param   {Number} userId
+	 * @param   {String} secret
+	 * @returns {Promise<void>}
+	 */
+	verifyPasswordOf: async (userId, secret) => {
+		const auth = await authModel.getPasswordAuth(userId);
+		if (!auth || !(await auth.verifyPassword(secret))) throw invalidAuthError();
+	},
+
+	/**
 	 * Checks the password; a user with a second factor gets a challenge token (3 minutes), or with data.code the full
 	 * token (a wrong code is refused)
 	 *
 	 * @param   {Object} data
-	 * @param   {String} data.identity
+	 * @param   {String} data.identity  the email address or the username
 	 * @param   {String} data.secret
 	 * @param   {String} [data.code]  the TOTP or backup code
 	 * @returns {Promise<{token: string, expires: string, requiresTotp?: boolean}>}  requiresTotp only with a challenge
 	 */
-	getTokenFromEmail: async (data) => {
+	getTokenFromPassword: async (data) => {
 		const Token = TokenModel();
 
-		const user = await userModel
-			.query()
-			.where("email", data.identity.toLowerCase())
-			.andWhere("is_disabled", 0)
-			.first();
+		const user = await userOfIdentity(data.identity);
 
 		if (!user) {
 			await loginTiming.verifyDummy(data.secret);
-			throw new errs.PermissionError(ERROR_MESSAGE_INVALID_AUTH, ERROR_MESSAGE_INVALID_AUTH_I18N);
+			throw invalidAuthError();
 		}
 
 		const auth = await authModel.getPasswordAuth(user.id);
 
 		if (!auth) {
 			await loginTiming.verifyDummy(data.secret);
-			throw new errs.PermissionError(ERROR_MESSAGE_INVALID_AUTH, ERROR_MESSAGE_INVALID_AUTH_I18N);
+			throw invalidAuthError();
 		}
 
 		const valid = await auth.verifyPassword(data.secret);
 		if (!valid) {
-			throw new errs.PermissionError(ERROR_MESSAGE_INVALID_AUTH, ERROR_MESSAGE_INVALID_AUTH_I18N);
+			throw invalidAuthError();
 		}
 
 		const hasMfa = await mfa.isAnyEnabled(user.id);

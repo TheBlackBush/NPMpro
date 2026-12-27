@@ -18,16 +18,17 @@ import { T } from "src/locale";
 import { userValidate } from "src/modules/AccountForms";
 import { isOwnUser } from "src/modules/AccountWindow";
 import { isAdmin } from "src/modules/Permissions";
+import { normalizeUsername } from "src/modules/Username";
 import { validations } from "src/modules/Validations";
 import { showObjectSuccess } from "src/notifications";
 import { AccountPart, PartFormReport } from "./AccountPart";
 
 const validate = userValidate(validations);
-const EMPTY = { name: "", email: "", isAdmin: false, isDisabled: false };
+const EMPTY = { name: "", email: "", npmproUsername: "", isAdmin: false, isDisabled: false };
 
-// a user's picture, name and email (the signed-in user's, or another user's for an administrator, who also sees the
-// Administrator and Disabled switches); Save keeps the window open (the other parts and their edits stay). The own
-// account by its id counts as the own too, and so does any user while /users/me loads (the frame waits for it): the
+// a user's picture, name, email and username (the signed-in user's, or another user's for an administrator, who also
+// sees the Administrator and Disabled switches); Save keeps the window open (the other parts and their edits stay). The
+// own account by its id counts as the own too, and so does any user while /users/me loads (the frame waits for it): the
 // switches never show for it and Save never sends its roles or disabled flag.
 export function ProfilePart({ userId = "me" }) {
 	const { data: me } = useUser("me");
@@ -41,6 +42,7 @@ export function ProfilePart({ userId = "me" }) {
 			? {
 					name: data.name ?? "",
 					email: data.email ?? "",
+					npmproUsername: data.npmproUsername ?? "",
 					isAdmin: Boolean(isAdmin(data.roles)),
 					isDisabled: Boolean(data.isDisabled),
 				}
@@ -54,17 +56,26 @@ export function ProfilePart({ userId = "me" }) {
 			// the own roles and disabled flag are never sent (no lock-out)
 			await setUser(
 				self
-					? { id: "me", name: values.name, email: values.email }
+					? {
+							id: "me",
+							name: values.name,
+							email: values.email,
+							npmproUsername: values.npmproUsername,
+						}
 					: {
 							id: userId,
 							name: values.name,
 							email: values.email,
+							npmproUsername: values.npmproUsername,
 							roles: values.isAdmin ? ["admin"] : [],
 							isDisabled: values.isDisabled,
 						},
 			);
 			showObjectSuccess("user", "saved");
-			methods.reset(values);
+			// the username is stored in lower case; the reset alone would keep the typed text
+			const npmproUsername = normalizeUsername(values.npmproUsername) ?? "";
+			methods.setValue("npmproUsername", npmproUsername);
+			methods.reset({ ...values, npmproUsername });
 		} catch (err) {
 			setErrorMsg(<ApiErrorContent error={err} />);
 		}
@@ -95,6 +106,15 @@ export function ProfilePart({ userId = "me" }) {
 							label={<T id="email-address" />}
 							autoComplete="off"
 							required
+						/>
+						<TextField
+							name="npmproUsername"
+							label={<T id="username" />}
+							hint={<T id="user.username.hint" />}
+							autoComplete="off"
+							autoCapitalize="none"
+							autoCorrect="off"
+							spellCheck={false}
 						/>
 						{self ? null : (
 							<FormSection legend={<T id="options" />} className="mb-0">

@@ -10,18 +10,18 @@ import { Input } from "src/components/ui/input";
 import { useAuthState } from "src/context";
 import { useHealth } from "src/hooks";
 import { intl, T } from "src/locale";
-import { CODE_VALUES, codeComplete, codeOf } from "src/modules/AccountForms";
+import { CODE_VALUES, codeComplete, codeOf, signInNameValidate } from "src/modules/AccountForms";
 import { deleteCookie, getCookie } from "src/modules/Cookies";
 import { oidcErrorKey, takeOidcError } from "src/modules/Oidc";
 import { takeSessionEnded } from "src/modules/SessionEnded";
-import { validateEmail } from "src/modules/Validations";
+import { validations } from "src/modules/Validations";
 import { AuthLayout } from "src/shell/AuthLayout";
 
-// Sign in is enabled only for a valid email address and a password
-const checkEmail = validateEmail();
+// Sign in is enabled only for a valid email address or username, and a password
+const checkIdentity = signInNameValidate(validations);
 
-// the invalid-address hint once the field was left with something typed in it (an empty field shows nothing)
-const emailHint = (value, touched) => (touched && value.trim() !== "" ? (checkEmail(value.trim()) ?? null) : null);
+// the hint about an invalid name once the field was left with something typed in it (an empty field shows nothing)
+const identityHint = (value, touched) => (touched && value.trim() !== "" ? (checkIdentity(value) ?? null) : null);
 
 const CODE_FIELDS = ["code", "backupCode", "useBackup"];
 
@@ -101,35 +101,40 @@ const redirectToOIDC = () => {
 };
 
 /**
- * Email and password; Sign in waits for a valid address and a password. emailRef gets the email input, for the focus.
+ * Email address or username, and password; Sign in waits for both. identityRef gets the first input, for the focus.
  */
-function PasswordFields({ emailRef, onSubmit, resetOffered }) {
-	const methods = useAppForm({ defaultValues: { email: "", password: "" } });
+function PasswordFields({ identityRef, onSubmit, resetOffered }) {
+	const methods = useAppForm({ defaultValues: { identity: "", password: "" } });
 	const { register } = methods;
 	const { isSubmitting, touchedFields } = methods.formState;
-	const [email, password] = useWatch({ control: methods.control, name: ["email", "password"] });
-	const hint = emailHint(email, Boolean(touchedFields.email));
-	const { ref: emailFieldRef, ...emailField } = register("email");
+	const [identity, password] = useWatch({ control: methods.control, name: ["identity", "password"] });
+	const hint = identityHint(identity, Boolean(touchedFields.identity));
+	const { ref: identityFieldRef, ...identityField } = register("identity");
 	return (
 		<HookForm methods={methods} onSubmit={onSubmit}>
 			<div className="flex flex-col gap-4">
 				<Field data-invalid={hint ? true : undefined}>
 					<FieldLabel htmlFor="login-email">
-						<T id="email-address" />
+						<T id="login.identity" />
 					</FieldLabel>
 					<Input
-						{...emailField}
+						{...identityField}
 						ref={(input) => {
-							emailFieldRef(input);
-							emailRef.current = input;
+							identityFieldRef(input);
+							identityRef.current = input;
 						}}
 						id="login-email"
-						type="email"
+						// text, as a browser refuses a username in an email field; phones still show the @ key
+						type="text"
+						inputMode="email"
+						autoCapitalize="none"
+						autoCorrect="off"
+						spellCheck={false}
 						autoComplete="username"
 						required
 						aria-invalid={hint ? "true" : undefined}
 						aria-describedby={hint ? "login-email-error" : undefined}
-						placeholder={intl.formatMessage({ id: "email-address" })}
+						placeholder={intl.formatMessage({ id: "login.identity" })}
 					/>
 					{hint ? <FieldMessage id="login-email-error">{hint}</FieldMessage> : null}
 				</Field>
@@ -148,7 +153,7 @@ function PasswordFields({ emailRef, onSubmit, resetOffered }) {
 					color="primary"
 					size="lg"
 					isLoading={isSubmitting}
-					disabled={isSubmitting || Boolean(checkEmail(email.trim())) || password === ""}
+					disabled={isSubmitting || Boolean(checkIdentity(identity)) || password === ""}
 				>
 					<T id="sign-in" />
 				</Button>
@@ -163,7 +168,7 @@ function PasswordFields({ emailRef, onSubmit, resetOffered }) {
 }
 
 function PasswordForm({ oidcError, noRedirect, sessionEnded }) {
-	const emailRef = useRef(null);
+	const identityRef = useRef(null);
 	const [formErr, setFormErr] = useState(null);
 	const { login } = useAuthState();
 	const health = useHealth();
@@ -171,7 +176,7 @@ function PasswordForm({ oidcError, noRedirect, sessionEnded }) {
 	const onSubmit = async (values) => {
 		setFormErr(null);
 		try {
-			await login(values.email, values.password);
+			await login(values.identity.trim(), values.password);
 		} catch (err) {
 			setFormErr(err);
 		}
@@ -190,8 +195,8 @@ function PasswordForm({ oidcError, noRedirect, sessionEnded }) {
 			if (oidcActive && !noRedirect) {
 				redirectToOIDC();
 			}
-		} else if (!emailRef.current?.form?.contains(document.activeElement)) {
-			emailRef.current?.focus();
+		} else if (!identityRef.current?.form?.contains(document.activeElement)) {
+			identityRef.current?.focus();
 		}
 		deleteCookie("__Host-npmpro_oidc_no_redirect");
 	}, [passwordAllowed, oidcActive, noRedirect]);
@@ -221,7 +226,7 @@ function PasswordForm({ oidcError, noRedirect, sessionEnded }) {
 				)}
 				{passwordAllowed && (
 					<PasswordFields
-						emailRef={emailRef}
+						identityRef={identityRef}
 						onSubmit={onSubmit}
 						resetOffered={health.data?.passwordReset === true}
 					/>

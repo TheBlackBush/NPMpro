@@ -45,7 +45,7 @@ router
 		}
 
 		const data = apiValidator(getValidationSchema("/tokens", "post"), req.body);
-		const result = await internalToken.getTokenFromEmail(data);
+		const result = await internalToken.getTokenFromPassword(data);
 		const { token, ...responseBody } = result;
 
 		if (result.requiresTotp) {

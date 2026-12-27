@@ -12,6 +12,7 @@ import { coerceRow } from "./rows.js";
 import { TABLE as SCHEDULE_TABLE, SCHEDULE_TYPE } from "./schedule-rows.js";
 import { ITEM_TYPES } from "./select.js";
 import { CATEGORIES, RESTORE_ORDER, TYPES } from "./types.js";
+import { createUsernameClaims } from "./usernames.js";
 
 // The merge apply in the database: writes a merge plan (merge-plan.js) in one transaction. Added rows get new ids,
 // replaced rows keep the instance row's id, links are mapped to the added or matching row or cleared. Nothing is
@@ -126,7 +127,7 @@ const checkedItems = (plan) => {
  *          maps: String(backup id) -> instance id per table, for added, replaced and matched rows (and the locations
  *          of written proxy hosts); certificateMoves: backup id -> new id of added certificates; avatarMoves: backup
  *          id -> instance id of every added or replaced user; cleared: links whose target is neither imported nor
- *          matched
+ *          matched; dropped_usernames: the { id, email, name } of the backup users written without their username
  */
 const mergeTypes = async ({
 	knex,
@@ -178,7 +179,8 @@ const mergeTypes = async ({
 
 		// the instance users by email, read before any user is written
 		const instanceByEmail = new Map();
-		for (const user of await trx("user").select("id", "email").orderBy("id")) {
+		const instanceUsers = await trx("user").select("id", "email", "npmpro_username").orderBy("id");
+		for (const user of instanceUsers) {
 			if (!instanceByEmail.has(lower(user.email))) instanceByEmail.set(lower(user.email), user.id);
 		}
 		const ownerOf = (backupOwner) => {
@@ -207,9 +209,22 @@ const mergeTypes = async ({
 			await trx(table).where({ id }).update(values);
 		};
 
+		// a replaced user takes the backup's username (or none), so its old one is free for this merge: cleared before
+		// any user is written, or two users that swapped their usernames would clash on the unique index
+		const replacedUsernames = items
+			.filter((item) => item.type === "users" && item.action === "replace")
+			.filter((item) => rowOf(item).npmpro_username !== undefined)
+			.map((item) => key(item.target.id));
+		for (const id of replacedUsernames) await trx("user").where({ id }).update({ npmpro_username: null });
+		const usernames = createUsernameClaims(
+			instanceUsers
+				.filter((user) => !replacedUsernames.includes(key(user.id)))
+				.map((user) => user.npmpro_username),
+		);
+
 		const writeUser = async (item) => {
 			const row = {
-				...rowOf(item),
+				...usernames.claim(rowOf(item)),
 				npmpro_token_valid_after: now,
 				// a merged user links again at its next OIDC sign-in, so its link never collides with an instance user
 				npmpro_oidc_issuer: null,
@@ -631,6 +646,7 @@ const mergeTypes = async ({
 			cleared: cleared.size,
 			skipped_domains: skippedDomains,
 			skipped_records: skippedRecords,
+			dropped_usernames: usernames.dropped,
 		};
 	});
 };

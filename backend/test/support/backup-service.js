@@ -36,6 +36,7 @@ const silent = { info: () => {}, warn: () => {}, error: () => {} };
  * @param {Function} [options.notifyPause]    runs in the recording notify pause
  * @param {Function} [options.notifyCleanup]  runs in the recording notify cleanup
  * @param {Function} [options.audited]      (entry) => Promise, runs in the fake audit log write
+ * @param {Object}   [options.log]          { info, warn, error }, silent by default
  */
 const setup = async ({
 	test = async () => {},
@@ -51,6 +52,7 @@ const setup = async ({
 	maxUpload,
 	maxImport,
 	audited = async () => {},
+	log = silent,
 	notifyPause = async () => {},
 	notifyCleanup = async () => {},
 } = {}) => {
@@ -200,7 +202,7 @@ const setup = async ({
 		...(maxImport ? { maxImport } : {}),
 		hostname,
 		clock,
-		log: silent,
+		log,
 	});
 	const cleanup = async () => {
 		await knex.destroy();

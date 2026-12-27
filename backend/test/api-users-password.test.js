@@ -60,11 +60,33 @@ it("refuses the own password change without the current password (400) or with a
 		secret: NEW_PASSWORD,
 	});
 	assert.equal(wrong.status, 403);
-	assert.equal(wrong.body.error.message, "Invalid email or password");
+	assert.equal(wrong.body.error.message, "Invalid email address, username or password");
 	assert.equal(await secretOf(id), hashBefore);
 	assert.equal(await loginStatus(email, PASSWORD), 200);
 	assert.equal(await loginStatus(email, NEW_PASSWORD), 403);
 	assert.equal((await user.get("/users/me")).status, 200);
+});
+
+it("checks the own password against the own account, also when the stored address has no @", async () => {
+	const user = await api.limited({ visibility: "user" });
+	const { id } = user.user;
+	await api.db("user").where({ id }).update({ email: "rootadmin" });
+	// another account is named rootadmin and has a password of its own
+	const other = await api.limited({ visibility: "user" });
+	const OTHER_PASSWORD = "another-password-for-rootadmin-2";
+	assert.equal((await admin.put(`/users/${other.user.id}`, { npmpro_username: "rootadmin" })).status, 200);
+	assert.equal(
+		(await admin.put(`/users/${other.user.id}/auth`, { type: "password", secret: OTHER_PASSWORD })).status,
+		200,
+	);
+	const refused = await user.put(`/users/${id}/auth`, {
+		type: "password",
+		current: OTHER_PASSWORD,
+		secret: NEW_PASSWORD,
+	});
+	assert.equal(refused.status, 403);
+	const changed = await user.put(`/users/${id}/auth`, { type: "password", current: PASSWORD, secret: NEW_PASSWORD });
+	assert.equal(changed.status, 200);
 });
 
 it("answers 400 for a password payload that does not match the schema", async () => {

@@ -115,6 +115,7 @@ services:
 #      - "DB_POSTGRES_NAME=npmpro"
 #      - "INITIAL_ADMIN_EMAIL=<initial@email.tld>" # email of the first admin, only with INITIAL_ADMIN_PASSWORD and only on the first start; without both the setup page in the web UI creates the first user
 #      - "INITIAL_ADMIN_EMAIL_FILE=/run/secrets/initial_admin_email" # INITIAL_ADMIN_EMAIL from a file instead (a Docker secret, see secrets: below)
+#      - "INITIAL_ADMIN_USERNAME=<initial-username>" # optional username of the first admin (2 to 32 letters, digits, dots, dashes or underscores), only with INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD and only on the first start
 #      - "INITIAL_ADMIN_PASSWORD=<initial-password>" # password of the first admin (8 to 255 characters), only with INITIAL_ADMIN_EMAIL and only on the first start
 #      - "INITIAL_ADMIN_PASSWORD_FILE=/run/secrets/initial_admin_password" # INITIAL_ADMIN_PASSWORD from a file instead (a Docker secret, see secrets: below)
 #      - "INITIAL_DEFAULT_PAGE=444" # default site on the first start: 404, 444, redirect, congratulations or html, default congratulations

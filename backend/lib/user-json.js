@@ -1,12 +1,17 @@
 /**
- * The user as the API sends it: the OIDC issuer and subject stay on the server, the link date is always present
+ * The user as the API sends it: the OIDC issuer and subject stay on the server, the link date and the username are
+ * always present
  *
  * @param   {Object}  json  the formatted user
  * @returns {Object}
  */
 const publicUserJson = (json) => {
 	const { npmpro_oidc_issuer: _issuer, npmpro_oidc_subject: _subject, ...rest } = json;
-	return { ...rest, npmpro_oidc_linked_on: rest.npmpro_oidc_linked_on ?? null };
+	return {
+		...rest,
+		npmpro_oidc_linked_on: rest.npmpro_oidc_linked_on ?? null,
+		npmpro_username: rest.npmpro_username ?? null,
+	};
 };
 
 /**

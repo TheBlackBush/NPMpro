@@ -2,7 +2,7 @@
 
 Las personas que pueden iniciar sesión en este NPMpro. Solo los administradores ven esta lista. También se puede iniciar sesión con un proveedor OIDC, que se configura en Configuración, Autenticación.
 
-La lista muestra el nombre, el correo, los roles y el estado de cada usuario. Busca por nombre o correo y ordena por una columna.
+La lista muestra el nombre, el correo, los roles y el estado de cada usuario. Busca por nombre, nombre de usuario o correo y ordena por una columna.
 
 ### Añadir o editar un usuario
 
@@ -12,6 +12,8 @@ La lista muestra el nombre, el correo, los roles y el estado de cada usuario. Bu
 - **Deshabilitado**: el usuario ya no puede iniciar sesión y sus sesiones abiertas terminan.
 
 No puedes cambiar tus propios roles, deshabilitarte ni eliminarte, y tu propia fila solo ofrece Editar.
+
+El **Nombre de Usuario** es opcional. Con él, el usuario inicia sesión con el nombre de usuario o con la dirección de correo electrónico, que siempre funciona. Cada persona puede establecer, cambiar o quitar su propio nombre de usuario en la ventana de la cuenta.
 
 ### Menú de la fila
 

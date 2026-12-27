@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isUniqueViolation } from "../database/unique-violation.js";
 import { createKeyedLock } from "../keyed-lock.js";
 import { resolvedOf, stateEvents } from "./catalogue.js";
 import { dbTimeOf, msOfDbTime } from "./db-time.js";
@@ -21,8 +22,6 @@ const PRUNE_OK_DAYS = 30;
 const DAY_MS = 24 * HOUR_MS;
 const ATTEMPTS = 3;
 const DELETE_CHUNK = 500;
-// SQLite (better-sqlite3 and sqlite3) constraint codes, MySQL ER_DUP_ENTRY, Postgres 23505
-const UNIQUE_CODES = new Set(["SQLITE_CONSTRAINT_UNIQUE", "SQLITE_CONSTRAINT_PRIMARYKEY", "ER_DUP_ENTRY", "23505"]);
 const LIKE_SPECIAL = /[!%_]/gu;
 
 /**
@@ -43,8 +42,6 @@ const keyOf = (event, objectPart) => `${event}:${objectPart}`;
 const assertEvent = (event) => {
 	if (!STATE_IDS.has(event)) throw new Error(`${event} is not a notification state event`);
 };
-
-const isUniqueViolation = (error) => UNIQUE_CODES.has(error?.code);
 
 const parseData = (text) => {
 	try {
