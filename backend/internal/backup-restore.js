@@ -16,6 +16,7 @@ import {
 	swapFiles,
 } from "../lib/backup/restore-files.js";
 import { allowFile, RESTORE_ORDER, TYPES } from "../lib/backup/types.js";
+import { isUniqueViolation } from "../lib/database/unique-violation.js";
 import { caaCache } from "../lib/dns-check/caa-cache.js";
 import { hostCheckCache } from "../lib/dns-check/host-cache.js";
 import { withAllOwnerLocks } from "../lib/dns-domain-lock.js";
@@ -29,6 +30,11 @@ const TYPE_OF_TABLE = Object.fromEntries(
 		type.tables.filter(({ where }) => !where).map(({ table }) => [table, typeId]),
 	),
 );
+
+// MySQL and MariaDB write the refused value of a duplicate (which can be a username) into the message: only its code is
+// logged
+const logReason = (error) =>
+	isUniqueViolation(error) ? `a value is already in use (${(error.nativeError ?? error).code})` : error.message;
 
 const unknownKey = (cause) =>
 	new BackupError("unknown-key", "This automatic backup was made with a key this instance no longer has", { cause });
@@ -286,7 +292,7 @@ const createRestore = (
 			result = await withAllOwnerLocks(knex, dbStep);
 		} catch (error) {
 			// the database transaction rolled back, the files are untouched
-			log.error(`The ${what} failed before any change: ${error.message}`);
+			log.error(`The ${what} failed before any change: ${logReason(error)}`);
 			if (error.public) throw error;
 			throw new BackupError("restore-failed", `The ${what} failed and nothing was changed`, { cause: error });
 		}
@@ -313,7 +319,7 @@ const createRestore = (
 						adminUserId,
 					});
 				} catch (rollbackError) {
-					log.error(`The rollback failed: ${rollbackError.message}`);
+					log.error(`The rollback failed: ${logReason(rollbackError)}`);
 					throw Object.assign(
 						new BackupError(
 							"rollback-failed",

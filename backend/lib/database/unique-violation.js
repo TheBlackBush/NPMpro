@@ -1,5 +1,5 @@
-// a refused duplicate in a unique index or primary key, by driver code (the message holds the SQL with its values): SQLite
-// (better-sqlite3 and sqlite3) constraint codes, MySQL and MariaDB ER_DUP_ENTRY, Postgres 23505
+// a refused duplicate in a unique index or primary key, by driver code (the MySQL and MariaDB message holds the refused
+// value): SQLite (better-sqlite3 and sqlite3) constraint codes, MySQL and MariaDB ER_DUP_ENTRY, Postgres 23505
 const UNIQUE_CODES = new Set(["SQLITE_CONSTRAINT_UNIQUE", "SQLITE_CONSTRAINT_PRIMARYKEY", "ER_DUP_ENTRY", "23505"]);
 
 /**

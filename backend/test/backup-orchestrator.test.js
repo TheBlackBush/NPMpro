@@ -515,6 +515,85 @@ it("reports a failure before the database commit as a restore that changed nothi
 	}
 });
 
+// MySQL and MariaDB write the refused value of a duplicate into the message
+const duplicate = () =>
+	Object.assign(new Error("insert into `user` - Duplicate entry 'racename' for key 'user.user_npmpro_username_uq'"), {
+		code: "ER_DUP_ENTRY",
+	});
+
+// the nth transaction from now fails with error after its statements, so it rolls back
+const failTransaction = (knex, nth, error) => {
+	const real = knex.transaction.bind(knex);
+	let call = 0;
+	const transaction = (work) => {
+		call += 1;
+		if (call !== nth) return real(work);
+		return real(async (trx) => {
+			await work(trx);
+			throw error;
+		});
+	};
+	// knex defines the property as read only
+	Object.defineProperty(knex, "transaction", { configurable: true, value: transaction });
+};
+
+const collected = () => {
+	const lines = [];
+	const add = (line) => lines.push(line);
+	return { lines, log: { info: add, warn: add, error: add } };
+};
+
+// the first transaction is the export of the automatic backup, the second the database step
+for (const mode of ["replace", "merge"]) {
+	it(`logs no value of a duplicate that the ${mode} database step was refused`, TIMEOUT, async () => {
+		const { lines, log } = collected();
+		const ctx = await setup({ log });
+		try {
+			const entry = await backupThenChange(ctx, { secrets: false, types: ["proxy_hosts"] });
+			const { token } = await ctx.service.inspect(access, entry.name, {});
+			const options = { mode, types: ["proxy_hosts"] };
+			const admin = { ...access, isAdmin: true, can: () => true, visibility: "all" };
+			if (mode === "merge") options.planHash = (await ctx.service.plan(admin, token, options)).hash;
+			failTransaction(ctx.knex, 2, duplicate());
+			const what = mode === "merge" ? "merge" : "restore";
+			await assert.rejects(ctx.service.restore(admin, token, options), (error) => {
+				assert.equal(error.code, "restore-failed");
+				assert.equal(error.message, `The ${what} failed and nothing was changed`);
+				return true;
+			});
+			assert.deepEqual(lines, [`The ${what} failed before any change: a value is already in use (ER_DUP_ENTRY)`]);
+			assert.deepEqual(await hostIds(ctx.knex), [2]);
+		} finally {
+			await ctx.cleanup();
+		}
+	});
+}
+
+it("logs no value of a duplicate that the rollback was refused", TIMEOUT, async () => {
+	const { lines, log } = collected();
+	const ctx = await setup({
+		log,
+		test: () => {
+			throw new Error("nginx: [emerg] broken");
+		},
+	});
+	try {
+		const entry = await backupThenChange(ctx, { secrets: false });
+		const { token } = await ctx.service.inspect(access, entry.name, {});
+		failTransaction(ctx.knex, 3, duplicate());
+		await assert.rejects(
+			ctx.service.restore(access, token, { types: ["proxy_hosts"] }),
+			hasCode("rollback-failed"),
+		);
+		assert.deepEqual(lines, [
+			"The restore failed, rolling back: nginx: [emerg] broken",
+			"The rollback failed: a value is already in use (ER_DUP_ENTRY)",
+		]);
+	} finally {
+		await ctx.cleanup();
+	}
+});
+
 it("reports a committed restore as done when its audit log entry cannot be written", TIMEOUT, async () => {
 	const ctx = await setup({
 		audited: (entry) =>

@@ -269,7 +269,7 @@
 										}
 									}
 								},
-								"description": "Backup users that came back without their username, because another user has it. Empty when none."
+								"description": "Backup users that came back without their username, because another user has it or it is not a valid username. Empty when none."
 							},
 							"changedHostLists": {
 								"type": "integer",
