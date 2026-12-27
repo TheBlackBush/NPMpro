@@ -1354,7 +1354,7 @@
 	"location.path.duplicate": "Otra ubicación tiene el mismo tipo y la misma ruta",
 	"location.path.invalid": "Una ruta de hasta 255 caracteres sin espacios",
 	"location.type": "Tipo de ubicación",
-	"login.identity": "Dirección de correo electrónico o nombre de usuario",
+	"login.identity": "Correo electrónico o nombre de usuario",
 	"login.oidc-error.domain_not_allowed": "Las cuentas de este dominio de correo no se crean automáticamente.",
 	"login.oidc-error.email_not_verified": "Tu dirección de correo no está verificada en el proveedor de inicio de sesión.",
 	"login.oidc-error.identity_mismatch": "Esta cuenta está vinculada a otra cuenta del proveedor de inicio de sesión. Pide a tu administrador que la desvincule.",
