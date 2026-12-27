@@ -140,10 +140,12 @@ it("refuses a wrong code and a setup that ran out, enables with the right code a
 });
 
 it("gives a challenge cookie instead of a session when the account has TOTP", async () => {
-	const { email, secret } = await enroll();
+	const { id, secret } = await enroll();
+	// the same steps after a sign-in with the username as with the email address
+	must(await admin.put(`/users/${id}`, { npmpro_username: "with-totp" }));
 	nextPeriod();
 	const client = api.client();
-	const login = await client.post("/tokens", { identity: email, secret: PASSWORD });
+	const login = await client.post("/tokens", { identity: "with-totp", secret: PASSWORD });
 	assert.equal(login.status, 200);
 	assert.deepEqual(
 		Object.keys(login.body).sort((a, b) => a.localeCompare(b)),

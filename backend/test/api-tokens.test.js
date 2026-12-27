@@ -86,7 +86,7 @@ it("answers a wrong password and an unknown address with the same 403 and the sa
 	assert.equal(wrong.status, 403);
 	assert.equal(unknown.status, 403);
 	assert.deepEqual(wrong.body, unknown.body);
-	assert.equal(wrong.body.error.message, "Invalid email or password");
+	assert.equal(wrong.body.error.message, "Invalid email address, username or password");
 	assert.equal(setCookie(wrong, SESSION), undefined);
 	assert.equal(setCookie(unknown, SESSION), undefined);
 });
@@ -115,7 +115,7 @@ it("refuses a disabled user like a wrong password and ends the sessions it had",
 	assert.equal((await api.db("user").where({ id }).first()).is_disabled, 1);
 	const refused = await api.client().post("/tokens", { identity: email, secret: PASSWORD });
 	assert.equal(refused.status, 403);
-	assert.equal(refused.body.error.message, "Invalid email or password");
+	assert.equal(refused.body.error.message, "Invalid email address, username or password");
 	assert.equal(setCookie(refused, SESSION), undefined);
 	assert.equal((await session.get("/users/me")).status, 401);
 });
@@ -138,6 +138,61 @@ it("runs a password check for an unknown, a disabled and a passwordless account,
 	} finally {
 		spy.mock.restore();
 	}
+});
+
+it("signs in with the username in any letter case, and still with the email address", async () => {
+	const { id, email } = await account();
+	assert.equal((await admin.put(`/users/${id}`, { npmpro_username: "token.user" })).status, 200);
+	for (const identity of ["token.user", " Token.USER ", email]) {
+		const session = api.client();
+		const login = await session.post("/tokens", { identity, secret: PASSWORD });
+		assert.equal(login.status, 200, identity);
+		assert.equal((await session.get("/users/me")).body.id, id);
+	}
+	// a removed username signs nobody in
+	assert.equal((await admin.put(`/users/${id}`, { npmpro_username: null })).status, 200);
+	const gone = await api.client().post("/tokens", { identity: "token.user", secret: PASSWORD });
+	assert.equal(gone.status, 403);
+});
+
+it("answers every refused username like an unknown address, with one password check each", async () => {
+	const { loginTiming } = await import("../lib/argon2.js");
+	const named = async (npmpro_username) => {
+		const user = await account();
+		assert.equal((await admin.put(`/users/${user.id}`, { npmpro_username })).status, 200);
+		return user;
+	};
+	await named("wrong-password");
+	const disabled = await named("disabled-user");
+	assert.equal((await admin.put(`/users/${disabled.id}`, { is_disabled: true })).status, 200);
+	const passwordless = await named("passwordless");
+	await api.db("auth").where({ user_id: passwordless.id }).delete();
+	const attempt = (identity) => api.client().post("/tokens", { identity, secret: "not-the-password-1" });
+	const expected = (await attempt("nobody@example.com")).body;
+	const spy = mock.method(loginTiming, "verifyDummy");
+	try {
+		assert.deepEqual((await attempt("wrong-password")).body, expected);
+		assert.equal(spy.mock.callCount(), 0);
+		// unknown, disabled, without a password, and names that can be no username
+		const names = ["nobody-here", "disabled-user", "passwordless", "x", "no such user", "wrong-password́"];
+		for (const [index, name] of names.entries()) {
+			const refused = await attempt(name);
+			assert.equal(refused.status, 403, name);
+			assert.deepEqual(refused.body, expected, name);
+			assert.equal(spy.mock.callCount(), index + 1, name);
+		}
+	} finally {
+		spy.mock.restore();
+	}
+});
+
+it("never takes a username for an email address or the other way round", async () => {
+	const { email } = await account();
+	const [local] = email.split("@");
+	assert.equal((await api.client().post("/tokens", { identity: local, secret: PASSWORD })).status, 403);
+	const { id } = await account();
+	assert.equal((await admin.put(`/users/${id}`, { npmpro_username: "example.com" })).status, 200);
+	assert.equal((await api.client().post("/tokens", { identity: "@example.com", secret: PASSWORD })).status, 403);
 });
 
 it("limits the sixth failed login of an address and keeps it out even with the right password", async () => {

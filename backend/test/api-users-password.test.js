@@ -60,7 +60,7 @@ it("refuses the own password change without the current password (400) or with a
 		secret: NEW_PASSWORD,
 	});
 	assert.equal(wrong.status, 403);
-	assert.equal(wrong.body.error.message, "Invalid email or password");
+	assert.equal(wrong.body.error.message, "Invalid email address, username or password");
 	assert.equal(await secretOf(id), hashBefore);
 	assert.equal(await loginStatus(email, PASSWORD), 200);
 	assert.equal(await loginStatus(email, NEW_PASSWORD), 403);

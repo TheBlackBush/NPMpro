@@ -7,6 +7,7 @@ import { identityOf, linkAction } from "../lib/oidc-identity.js";
 import { OidcLoginError } from "../lib/oidc-login.js";
 import { emailDomainAllowed } from "../lib/oidc-rules.js";
 import { continueSession, newSession } from "../lib/session.js";
+import { normalizeUsername } from "../lib/username.js";
 import { oidc as logger } from "../logger.js";
 import auditLogModel from "../models/audit-log.js";
 import authModel from "../models/auth.js";
@@ -17,7 +18,7 @@ import { createOidcIdentity } from "./oidc-identity.js";
 import oidcProvision from "./oidc-provision.js";
 import totp from "./totp.js";
 
-const ERROR_MESSAGE_INVALID_AUTH = "Invalid email or password";
+const ERROR_MESSAGE_INVALID_AUTH = "Invalid email address, username or password";
 const ERROR_MESSAGE_INVALID_AUTH_I18N = "error.invalid-auth";
 const ERROR_MESSAGE_INVALID_CODE = "Invalid verification code";
 const ERROR_MESSAGE_INVALID_CODE_I18N = "error.invalid-code";
@@ -40,6 +41,23 @@ const CHALLENGE_SECONDS = 180;
 const prunePendingLinks = () => {
 	const now = Math.floor(Date.now() / 1000);
 	for (const [jti, pending] of pendingLinks) if (pending.exp <= now) pendingLinks.delete(jti);
+};
+
+/**
+ * The enabled user of a sign-in name: with an @ it is an email address, anything else a username. A name that cannot be
+ * a username is not looked up: MySQL compares without accents, so it would find the user "jose" for "josé".
+ *
+ * @param   {string}  identity
+ * @returns {Promise<Object|undefined>}
+ */
+const userOfIdentity = (identity) => {
+	const username = normalizeUsername(identity);
+	if (!username && !identity.includes("@")) return Promise.resolve();
+	return userModel
+		.query()
+		.where(username ? { npmpro_username: username } : { email: identity.toLowerCase() })
+		.andWhere("is_disabled", 0)
+		.first();
 };
 
 /**
@@ -119,19 +137,15 @@ export default {
 	 * token (a wrong code is refused)
 	 *
 	 * @param   {Object} data
-	 * @param   {String} data.identity
+	 * @param   {String} data.identity  the email address or the username
 	 * @param   {String} data.secret
 	 * @param   {String} [data.code]  the TOTP or backup code
 	 * @returns {Promise<{token: string, expires: string, requiresTotp?: boolean}>}  requiresTotp only with a challenge
 	 */
-	getTokenFromEmail: async (data) => {
+	getTokenFromPassword: async (data) => {
 		const Token = TokenModel();
 
-		const user = await userModel
-			.query()
-			.where("email", data.identity.toLowerCase())
-			.andWhere("is_disabled", 0)
-			.first();
+		const user = await userOfIdentity(data.identity);
 
 		if (!user) {
 			await loginTiming.verifyDummy(data.secret);
