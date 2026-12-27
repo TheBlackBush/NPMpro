@@ -569,7 +569,12 @@ it("a new user takes over the provider's username when it is valid and free, and
 	assert.equal((await signIn("ada@names.example.org", "Ada.L")).npmpro_username, "ada.l");
 	// a user that exists keeps what they have
 	assert.equal((await signIn("ada@names.example.org", "other")).npmpro_username, "ada.l");
+	const log = mock.method(console, "log", () => {});
 	assert.equal((await signIn("taken@names.example.org", "ADA.L")).npmpro_username, null);
+	const logged = log.mock.calls.map((call) => call.arguments.join(" ")).join("\n");
+	log.mock.restore();
+	assert.ok(logged.includes("has no username, another user has the one the provider sent"), logged);
+	assert.equal(logged.toLowerCase().includes("ada.l"), false, logged);
 	assert.equal((await signIn("upn@names.example.org", "upn@names.example.org")).npmpro_username, null);
 	assert.equal((await signIn("none@names.example.org", undefined)).npmpro_username, null);
 	const users = await api.db("user").where("email", "like", "%@names.example.org");
