@@ -233,6 +233,24 @@ it("finds an address with an international domain as typed and as Chromium's ema
 	assert.equal(await signIn("me@xn--bcher-kva.example"), punycode.id);
 });
 
+it("signs in with the stored address only, not with text that a URL parser reads as its domain", async () => {
+	const user = await account();
+	const numeric = await account();
+	await api.db("user").where({ id: user.id }).update({ email: "kim@strict.example" });
+	await api.db("user").where({ id: numeric.id }).update({ email: "ip@127.0.0.1" });
+	const signIn = async (identity) => (await api.client().post("/tokens", { identity, secret: PASSWORD })).status;
+	assert.equal(await signIn("Kim@Strict.example"), 200);
+	for (const identity of [
+		"kim@strict.example/x",
+		"kim@strict.example?q",
+		"kim@strict.example#h",
+		"kim@strict.example\\z",
+		"kim@stri%63t.example",
+		"ip@0x7f.1",
+	])
+		assert.equal(await signIn(identity), 403, identity);
+});
+
 it("limits the sixth failed login of an address and keeps it out even with the right password", async () => {
 	const { email } = await account();
 	const client = api.client();

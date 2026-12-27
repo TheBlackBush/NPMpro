@@ -51,21 +51,30 @@ const prunePendingLinks = () => {
  */
 const invalidAuthError = () => new errs.PermissionError(ERROR_MESSAGE_INVALID_AUTH, ERROR_MESSAGE_INVALID_AUTH_I18N);
 
+// letters, marks, digits, dots and dashes, at least one of them outside ASCII
+const INTERNATIONAL_DOMAIN = /^(?=.*\P{ASCII})[\p{L}\p{M}\p{N}.-]+$/u;
+
 /**
  * The address with its domain in the ASCII form: Chromium's email fields save "me@bücher.de" as "me@xn--bcher-kva.de",
- * and the sign-in field sends it as typed
+ * and the sign-in field sends it as typed. Only an international name is converted: domainToASCII reads its input as the
+ * host of a URL, so "example.com/x" would become "example.com".
  *
  * @param   {string}  email
  * @returns {string}
  */
 const asciiDomain = (email) => {
 	const at = email.lastIndexOf("@") + 1;
-	return email.slice(0, at) + (domainToASCII(email.slice(at)) || email.slice(at));
+	const domain = email.slice(at);
+	if (!INTERNATIONAL_DOMAIN.test(domain)) return email;
+	return email.slice(0, at) + (domainToASCII(domain) || domain);
 };
 
 /**
  * The enabled user of a sign-in name: with an @ it is an email address, anything else a username. A name that cannot be
  * a username is not looked up: MySQL compares without accents, so it would find the user "jose" for "josé".
+ * An address is looked up as typed and with its domain in ASCII, since the browser decides which form was saved. Both
+ * can belong to different users: the typed one wins. The last choice is a row that only MySQL or MariaDB finds equal
+ * (they ignore accents), as before the second form was added.
  *
  * @param   {string}  identity
  * @returns {Promise<Object|undefined>}
