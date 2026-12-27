@@ -38,6 +38,7 @@ export const createSchema = async (knex) => {
 		t.string("avatar").notNull().defaultTo("");
 		t.integer("npmpro_token_valid_after").notNull().defaultTo(0);
 		t.integer("is_disabled").notNull().defaultTo(0);
+		t.string("npmpro_username", 32).nullable().unique();
 	});
 	await knex.schema.createTable("auth", (t) => {
 		t.increments("id");
