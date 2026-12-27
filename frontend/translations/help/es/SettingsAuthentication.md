@@ -27,7 +27,7 @@ El botón de la página de acceso: **Nombre visible** (el texto después de «In
 
 ### Usuarios nuevos
 
-- **Crear usuarios en su primer inicio de sesión** (por defecto: desactivado): una persona sin cuenta recibe una con los permisos de abajo.
+- **Crear usuarios en su primer inicio de sesión** (por defecto: desactivado): una persona sin cuenta recibe una con los permisos de abajo. El nombre de usuario del proveedor (`preferred_username`) se adopta si es válido y está libre.
 - **Dominios de correo permitidos**: separados por comas; vacío permite cualquier dominio. Con la lista vacía y sin exigir correo verificado, cualquiera que acepte tu proveedor obtiene una cuenta.
 - **Permisos predeterminados para usuarios nuevos**: se definen por sección. Los usuarios nuevos nunca son administradores.
 

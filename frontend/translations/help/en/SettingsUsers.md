@@ -2,7 +2,7 @@
 
 The people who can sign in to this NPMpro. Only administrators see this list. People can also sign in with an OIDC provider, set up under Settings, Authentication.
 
-The list shows each user's name, email, roles and status. Search by name or email, and sort by a column.
+The list shows each user's name, email, roles and status. Search by name, username or email, and sort by a column.
 
 ### Add or edit a user
 
@@ -12,6 +12,8 @@ The list shows each user's name, email, roles and status. Search by name or emai
 - **Disabled**: the user can no longer sign in, and their open sessions end.
 
 You cannot change your own roles, disable or delete yourself, and your own row offers only Edit.
+
+**Username** is optional. With one, the user signs in with the username or the email address; the email address always works. Everyone can set, change or remove their own username in the Account window.
 
 ### Row menu
 

@@ -2,7 +2,7 @@
 
 De mensen die zich bij deze NPMpro kunnen aanmelden. Alleen beheerders zien deze lijst. Mensen kunnen zich ook aanmelden met een OIDC-provider, in te stellen onder Instellingen, Authenticatie.
 
-De lijst toont naam, e-mailadres, rollen en status van elke gebruiker. Zoek op naam of e-mailadres en sorteer op een kolom.
+De lijst toont naam, e-mailadres, rollen en status van elke gebruiker. Zoek op naam, gebruikersnaam of e-mailadres en sorteer op een kolom.
 
 ### Een gebruiker toevoegen of bewerken
 
@@ -12,6 +12,8 @@ De lijst toont naam, e-mailadres, rollen en status van elke gebruiker. Zoek op n
 - **Uitgeschakeld**: de gebruiker kan zich niet meer aanmelden en zijn openstaande sessies eindigen.
 
 U kunt uw eigen rollen niet wijzigen en uzelf niet uitschakelen of verwijderen, en uw eigen rij biedt alleen Bewerken.
+
+De **Gebruikersnaam** is optioneel. Daarmee meldt de gebruiker zich aan met de gebruikersnaam of het e-mailadres; het e-mailadres werkt altijd. Iedereen kan de eigen gebruikersnaam instellen, wijzigen of verwijderen in het accountvenster.
 
 ### Rijmenu
 

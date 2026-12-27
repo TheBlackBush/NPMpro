@@ -27,7 +27,7 @@ The button on the sign-in page: **Display name** (the text after "Sign in with")
 
 ### New users
 
-- **Create users on their first sign-in** (default: off): a person with no account gets one with the permissions below.
+- **Create users on their first sign-in** (default: off): a person with no account gets one with the permissions below. The provider's username (`preferred_username`) is taken over when it is valid and free.
 - **Allowed email domains**: comma separated; empty allows any domain. With an empty list and a verified email not required, anyone your provider accepts gets an account.
 - **Default permissions for new users**: set per section. New users are never administrators.
 

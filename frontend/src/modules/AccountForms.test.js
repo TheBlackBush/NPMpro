@@ -16,6 +16,7 @@ import {
 	setPasswordValidate,
 	setupValidate,
 	signInNameValidate,
+	userMatches,
 	userValidate,
 } from "./AccountForms.js";
 import { createValidations } from "./ValidationRules.js";
@@ -134,6 +135,36 @@ it("setup: a name, an email address and a password of eight characters or more",
 	assert.deepEqual(validate({ name: "Ann", email: "a@b", password: "x".repeat(256) }), {
 		password: "Maximum length is 255 characters",
 	});
+});
+
+it("user and setup: the optional username follows the shared rule, empty is allowed", () => {
+	const message =
+		"2 to 32 letters (a to z), digits, dots, dashes or underscores, starting and ending with a letter or digit";
+	const user = { name: "Ann", email: "a@b" };
+	for (const [validate, values] of [
+		[userValidate(rules), user],
+		[setupValidate(rules), { ...user, password: "12345678" }],
+	]) {
+		for (const [name, stored] of cases.names.filter(([text]) => typeof text === "string")) {
+			const accepted = name.trim() === "" || stored !== null;
+			const expected = accepted ? {} : { npmproUsername: message };
+			assert.deepEqual(validate({ ...values, npmproUsername: name }), expected, JSON.stringify(name));
+		}
+		assert.deepEqual(validate({ ...values, npmproUsername: null }), {});
+	}
+});
+
+it("filters users by name, email address or username", () => {
+	const users = [
+		{ id: 1, name: "Ann", email: "a@example.com", npmproUsername: "boss" },
+		{ id: 2, name: "Bob", email: "bob@example.com", npmproUsername: null },
+	];
+	const ids = (query) => users.filter((user) => userMatches(user, query)).map((user) => user.id);
+	assert.deepEqual(ids(""), [1, 2]);
+	assert.deepEqual(ids(" BOSS "), [1]);
+	assert.deepEqual(ids("bob@"), [2]);
+	assert.deepEqual(ids("ann"), [1]);
+	assert.deepEqual(ids("null"), []);
 });
 
 it("pastedCodeValue puts a partial paste at the caret and a complete code over the whole value", () => {

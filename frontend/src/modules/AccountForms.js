@@ -158,19 +158,40 @@ export const signInNameValidate = (rules) => {
 	};
 };
 
-/**
- * The user window: full name 1 to 255 characters (trimmed) and an email address
- */
-export const userValidate = (rules) =>
-	fieldsValidate({ name: rules.validateString(1, 255), email: rules.validateEmail() });
+// the optional username: empty means none
+const optionalUsername = (rules) =>
+	rules.validateText({ pattern: USERNAME_PATTERN, messageId: "error.invalid-username" });
 
 /**
- * Setup, the first user: full name 1 to 255 characters (trimmed), an email address and a password of 8 to 255
- * characters (untrimmed)
+ * The user window: full name 1 to 255 characters (trimmed), an email address and an optional username
+ */
+export const userValidate = (rules) =>
+	fieldsValidate({
+		name: rules.validateString(1, 255),
+		email: rules.validateEmail(),
+		npmproUsername: optionalUsername(rules),
+	});
+
+/**
+ * Whether a user of the Users list matches the search: a part of the name, the email address or the username
+ *
+ * @param   {{ name: string, email: string, npmproUsername: string|null }} user
+ * @param   {string} query
+ * @returns {boolean}
+ */
+export const userMatches = (user, query) => {
+	const needle = query.trim().toLowerCase();
+	return [user.name, user.email, user.npmproUsername ?? ""].some((text) => text.toLowerCase().includes(needle));
+};
+
+/**
+ * Setup, the first user: full name 1 to 255 characters (trimmed), an email address, an optional username and a
+ * password of 8 to 255 characters (untrimmed)
  */
 export const setupValidate = (rules) =>
 	fieldsValidate({
 		name: rules.validateString(1, 255),
 		email: rules.validateEmail(),
+		npmproUsername: optionalUsername(rules),
 		password: rules.validateString(8, 255, false),
 	});

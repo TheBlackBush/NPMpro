@@ -5,7 +5,7 @@ import { ApiErrorContent, ErrorAlert, FormSubmit, HookForm, useAppForm } from "s
 import { PasswordInput } from "src/components/Form";
 import { FieldMessage } from "src/components/Form/FieldMessage";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "src/components/ui/card";
-import { Field, FieldLabel } from "src/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "src/components/ui/field";
 import { Input } from "src/components/ui/input";
 import { useAuthState } from "src/context";
 import { useHealth } from "src/hooks";
@@ -16,24 +16,30 @@ import { AuthLayout } from "src/shell/AuthLayout";
 
 const validate = setupValidate(validations);
 
-/** A labelled text input with its error under it, for the setup form */
-function TextField({ id, type = "text", autoComplete, labelId, register, error }) {
+/** A labelled text input with its error and hint under it, for the setup form */
+function TextField({ id, type = "text", labelId, hintId, required = true, register, error, ...inputProps }) {
+	const describedBy = [error ? `${id}-error` : null, hintId ? `${id}-hint` : null].filter(Boolean).join(" ");
 	return (
 		<Field data-invalid={error ? true : undefined}>
 			<FieldLabel htmlFor={id}>
 				<T id={labelId} />
 			</FieldLabel>
 			<Input
+				{...inputProps}
 				{...register(id)}
 				id={id}
 				type={type}
-				autoComplete={autoComplete}
-				required
+				required={required}
 				aria-invalid={error ? "true" : undefined}
-				aria-describedby={error ? `${id}-error` : undefined}
+				aria-describedby={describedBy || undefined}
 				placeholder={intl.formatMessage({ id: labelId })}
 			/>
 			{error ? <FieldMessage id={`${id}-error`}>{error.message}</FieldMessage> : null}
+			{hintId ? (
+				<FieldDescription id={`${id}-hint`}>
+					<T id={hintId} />
+				</FieldDescription>
+			) : null}
 		</Field>
 	);
 }
@@ -43,7 +49,10 @@ export default function Setup() {
 	const { login } = useAuthState();
 	const health = useHealth();
 	const [errorMsg, setErrorMsg] = useState(null);
-	const methods = useAppForm({ defaultValues: { name: "", email: "", password: "" }, validate });
+	const methods = useAppForm({
+		defaultValues: { name: "", email: "", npmproUsername: "", password: "" },
+		validate,
+	});
 	const {
 		register,
 		formState: { errors, isSubmitting },
@@ -107,6 +116,18 @@ export default function Setup() {
 							labelId="email-address"
 							register={register}
 							error={errors.email}
+						/>
+						<TextField
+							id="npmproUsername"
+							autoComplete="off"
+							autoCapitalize="none"
+							autoCorrect="off"
+							spellCheck={false}
+							labelId="username"
+							hintId="user.username.hint"
+							required={false}
+							register={register}
+							error={errors.npmproUsername}
 						/>
 						<PasswordInput
 							{...register("password")}

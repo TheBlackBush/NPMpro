@@ -27,7 +27,7 @@ Le bouton de la page de connexion : **Nom affiché** (le texte après « Se conn
 
 ### Nouveaux utilisateurs
 
-- **Créer les utilisateurs à leur première connexion** (par défaut : désactivé) : une personne sans compte en reçoit un avec les autorisations ci-dessous.
+- **Créer les utilisateurs à leur première connexion** (par défaut : désactivé) : une personne sans compte en reçoit un avec les autorisations ci-dessous. Le nom d'utilisateur du fournisseur (`preferred_username`) est repris s'il est valide et libre.
 - **Domaines e-mail autorisés** : séparés par des virgules ; vide autorise tous les domaines. Avec une liste vide et sans adresse e-mail vérifiée exigée, toute personne acceptée par votre fournisseur obtient un compte.
 - **Autorisations par défaut des nouveaux utilisateurs** : définies par section. Les nouveaux utilisateurs ne sont jamais administrateurs.
 

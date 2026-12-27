@@ -27,7 +27,7 @@ Il pulsante nella pagina di accesso: **Nome visualizzato** (il testo dopo "Acced
 
 ### Nuovi utenti
 
-- **Crea gli utenti al loro primo accesso** (predefinito: disattivato): chi non ha un account ne riceve uno con i permessi indicati sotto.
+- **Crea gli utenti al loro primo accesso** (predefinito: disattivato): chi non ha un account ne riceve uno con i permessi indicati sotto. Il nome utente del provider (`preferred_username`) viene ripreso se è valido e libero.
 - **Domini e-mail consentiti**: separati da virgola; vuoto consente qualsiasi dominio. Con un elenco vuoto e senza e-mail verificata obbligatoria, chiunque il tuo provider accetti ottiene un account.
 - **Permessi predefiniti per i nuovi utenti**: impostati per sezione. I nuovi utenti non sono mai amministratori.
 

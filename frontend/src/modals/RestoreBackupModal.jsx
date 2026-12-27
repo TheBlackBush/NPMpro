@@ -239,6 +239,7 @@ function Result({ result, types, plan, onOpen }) {
 			) : null}
 			<ItemList titleId="settings.backup.restore.references.done" items={referenceItems(result.references)} />
 			<ItemList titleId="settings.backup.restore.skipped-users" items={userItems(result.skippedUsers)} />
+			<ItemList titleId="settings.backup.restore.dropped-usernames" items={userItems(result.droppedUsernames)} />
 			{merged ? (
 				<MergeNotes
 					plan={plan}
