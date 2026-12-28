@@ -2,8 +2,8 @@
 // container: the four host lists and their windows, the View window of a limited user, a proxy host with a location
 // and an access list, a save nginx refuses and its re-save, the unsaved-changes question, a settings save, the phone
 // list, the MFA and help windows, the Users sign-in column, a username set, used and removed, a refused save that opens
-// a collapsed card, the response buffering select of a host and a location, a page chunk that cannot load and the
-// language switch. Flows create their data and remove it (names flow-...).
+// a collapsed card, the response buffering select and the bot detection switch of a host and a location, a page chunk
+// that cannot load and the language switch. Flows create their data and remove it (names flow-...).
 // A flow that fails runs once more (its data removed first, FLOWS_RERUN=1 for that try): a pass prints a GitHub warning
 // annotation, a second failure fails the run. Every failure prints where it happened and the pages open at that moment,
 // and saves a screenshot of each in FLOWS_SHOTS (default flow-failures; the smoke test uploads it when the job fails).
@@ -16,6 +16,7 @@ import process from "node:process";
 import { chromium, webkit } from "playwright";
 import { allowedHostFlows } from "./allowedhosts.js";
 import { appFlows } from "./app.js";
+import { botDetectionFlows } from "./botdetection.js";
 import { bufferingFlows } from "./buffering.js";
 import { chunkFlows } from "./chunk.js";
 import { ddnsFlows } from "./ddns.js";
@@ -67,6 +68,7 @@ const flows = [
 	...monitoringFlows,
 	...rateLimitFlows,
 	...bufferingFlows,
+	...botDetectionFlows,
 	...shadowedFlows,
 	...usernameFlows,
 	...settingsJumpFlows,

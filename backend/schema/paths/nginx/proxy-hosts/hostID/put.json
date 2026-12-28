@@ -216,6 +216,9 @@
 						"npmpro_crowdsec_appsec": {
 							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_crowdsec_appsec"
 						},
+						"npmpro_crowdsec_bot_detection_off": {
+							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_crowdsec_bot_detection_off"
+						},
 						"npmpro_proxy_request_buffering": {
 							"$ref": "../../../../components/proxy-host-object.json#/properties/npmpro_proxy_request_buffering"
 						},
@@ -375,6 +378,7 @@
 								"ssl_forced": true,
 								"npmpro_noindex": false,
 								"npmpro_crowdsec_appsec": false,
+								"npmpro_crowdsec_bot_detection_off": false,
 								"npmpro_proxy_request_buffering": false,
 								"npmpro_proxy_response_buffering": "on_auto",
 								"npmpro_upstream_compression": false,

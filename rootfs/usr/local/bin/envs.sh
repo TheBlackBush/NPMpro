@@ -1175,7 +1175,7 @@ if [ "$GOA" = "true" ] && [ "$LOGROTATE" = "false" ]; then
 fi
 
 
-TV="39"
+TV="40"
 # NPMPRO_USER_RUNTIME_ENV: which runtime vars the env sets decides whether a template reads the env or the stored
 # setting, so it is part of the hash; the startup vars (TZ, PUID, ...) are left out: setting or unsetting them does
 # not regenerate the hosts

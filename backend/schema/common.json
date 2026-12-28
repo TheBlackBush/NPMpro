@@ -307,6 +307,12 @@
 			"default": false,
 			"example": false
 		},
+		"npmpro_crowdsec_bot_detection_off": {
+			"description": "Turn off only CrowdSec's bot detection check, the other AppSec checks stay on. Needs the npmpro-bot-exempt rule in CrowdSec; without it the check stays on",
+			"type": "boolean",
+			"default": false,
+			"example": false
+		},
 		"npmpro_proxy_request_buffering": {
 			"description": "Disable Request Buffering",
 			"type": "boolean",

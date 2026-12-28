@@ -16,6 +16,7 @@ Use **Clonar** no menu do host para copiar um host para uma nova janela de adiç
 - **Opções** (todas desativadas por predefinição):
   - **Enviar cabeçalho noindex e bloquear alguns user agents de bots**: pede aos motores de pesquisa que não indexem o site e bloqueia alguns crawlers.
   - **Desativar CrowdSec AppSec**: desativa o CrowdSec AppSec só para este host. Só tem efeito se o AppSec estiver configurado.
+  - **Desativar a deteção de bots**: desativa só a deteção de bots do CrowdSec, para hosts a que se ligam aplicações. As outras verificações do AppSec continuam ativas. Precisa de uma pequena regra no CrowdSec; se faltar, os administradores veem um aviso com os passos. Cada location personalizado tem o seu próprio interruptor.
   - **Desativar Buffering de Pedidos**: para upstreams http e https. Mantenha o buffering ativo, a não ser que envie ficheiros grandes por uma ligação rápida e estável. Desativar o buffering de pedidos também desativa o AppSec.
   - **Ativar compressão pelo upstream**: deixa o serviço comprimir as suas próprias respostas. Mantenha desativado, a não ser que o serviço precise. Não para `path` e `empty`.
   - **Ativar fancyindex**: mostra uma lista de ficheiros quando uma pasta não tem ficheiro de índice. Só para `path`.

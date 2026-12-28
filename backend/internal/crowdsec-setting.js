@@ -437,17 +437,19 @@ const internalCrowdsecSetting = {
 
 	/**
 	 * Whether visitors get CrowdSec's bot detection check, asked from AppSec with the saved settings. While the bouncer
-	 * is not loaded nobody gets it, whatever AppSec says.
+	 * is not loaded nobody gets it, whatever AppSec says. While the check is on, also whether CrowdSec has the rule that
+	 * leaves it out for a host or location with bot detection off.
 	 *
 	 * @param   {Access}  access
-	 * @returns {Promise<{ state: "active"|"inactive"|"crowdsec_off"|"appsec_off"|"unknown" }>}
+	 * @returns {Promise<{ state: "active"|"inactive"|"crowdsec_off"|"appsec_off"|"unknown",
+	 *                     exemption: "ready"|"missing"|"unknown" }>}
 	 */
 	botDetection: async (access) => {
 		access.canAdmin();
 		const { values } = await getCrowdsecConfig();
-		if (!values.enabled || !(await bouncerLoaded())) return { state: "crowdsec_off" };
-		if (values.appsec_url === "") return { state: "appsec_off" };
-		return { state: await botDetectionState(values, { timeoutMs: TEST_TIMEOUT_MS }) };
+		if (!values.enabled || !(await bouncerLoaded())) return { state: "crowdsec_off", exemption: "unknown" };
+		if (values.appsec_url === "") return { state: "appsec_off", exemption: "unknown" };
+		return await botDetectionState(values, { timeoutMs: TEST_TIMEOUT_MS });
 	},
 
 	/**

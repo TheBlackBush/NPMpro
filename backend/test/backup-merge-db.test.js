@@ -204,6 +204,28 @@ it("a replaced stream keeps only the servers of the backup, and one from an olde
 	}
 });
 
+it("a replaced host from a backup made before the bot detection switch gets bot detection on", async () => {
+	const knex = await open();
+	const column = "npmpro_crowdsec_bot_detection_off";
+	try {
+		await knex("proxy_host").insert({ id: 7, domain_names: '["app.example.com"]', [column]: 1 });
+		const replaced = async (value) => {
+			const data = {
+				proxy_hosts: proxyHosts(
+					[host(1, "app.example.com", value)],
+					[{ id: 3, proxy_host_id: 1, path: "/app", ...value }],
+				),
+			};
+			await merge(knex, { data, types: ["proxy_hosts"], choices: { "proxy_hosts:1": "replace" } });
+			return [(await knex("proxy_host").first())[column], (await knex("npmpro_location").first())[column]];
+		};
+		assert.deepEqual(await replaced({}), [0, 0]);
+		assert.deepEqual(await replaced({ [column]: 1 }), [1, 1]);
+	} finally {
+		await knex.destroy();
+	}
+});
+
 it("a replaced stream from a backup made before connection limits loses its limit", async () => {
 	const knex = await open();
 	try {

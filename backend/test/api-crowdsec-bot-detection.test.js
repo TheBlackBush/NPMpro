@@ -14,6 +14,8 @@ let admin;
 let server;
 let base;
 let answer = { status: 200, body: ALLOW };
+// what the stand-in answers to a request with the header of a host with bot detection off; null: as without it
+let exemptAnswer = null;
 const seen = [];
 const BROWSER = /^Mozilla\//u;
 // the questions about the check, without the connection tests a save makes
@@ -29,8 +31,9 @@ before(async () => {
 			return;
 		}
 		seen.push(req.headers);
-		res.writeHead(answer.status, { "content-type": "application/json" });
-		res.end(answer.body);
+		const given = req.headers["x-npmpro-bot-detection"] === "off" ? (exemptAnswer ?? answer) : answer;
+		res.writeHead(given.status, { "content-type": "application/json" });
+		res.end(given.body);
 	});
 	await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 	base = `http://127.0.0.1:${server.address().port}`;
@@ -50,8 +53,9 @@ const save = async (values) => {
 };
 // an answer is kept for a while per AppSec address, so each new answer gets an address of its own
 let addresses = 0;
-const answerWith = async (next) => {
+const answerWith = async (next, exempt = null) => {
 	answer = next;
+	exemptAnswer = exempt;
 	addresses += 1;
 	await save({ appsec_url: `${base}/appsec-${addresses}` });
 };
@@ -63,9 +67,9 @@ it("is for administrators only", async () => {
 });
 
 it("says that CrowdSec or AppSec is not set up, without a request", async () => {
-	assert.equal(await stateOf(), "crowdsec_off");
+	assert.deepEqual((await admin.get(URL_PATH)).body, { state: "crowdsec_off", exemption: "unknown" });
 	await save({ enabled: true, api_url: base, api_key: KEY, appsec_url: "" });
-	assert.equal(await stateOf(), "appsec_off");
+	assert.deepEqual((await admin.get(URL_PATH)).body, { state: "appsec_off", exemption: "unknown" });
 	assert.equal(seen.length, 0);
 });
 
@@ -76,7 +80,7 @@ it("reads the state from AppSec's answer, whatever its HTTP status", async () =>
 	await answerWith({ status: 200, body: CHALLENGE });
 	assert.equal(await stateOf(), "active");
 	await answerWith({ status: 200, body: ALLOW });
-	assert.deepEqual((await admin.get(URL_PATH)).body, { state: "inactive" });
+	assert.deepEqual((await admin.get(URL_PATH)).body, { state: "inactive", exemption: "unknown" });
 	const last = questions().at(-1);
 	assert.equal(last["x-crowdsec-appsec-api-key"], KEY);
 	assert.equal(last["x-crowdsec-appsec-uri"], "/");
@@ -87,7 +91,45 @@ it("asks AppSec once for many requests: CrowdSec bans an address that leaves man
 	const asked = questions().length;
 	assert.deepEqual(await Promise.all([stateOf(), stateOf(), stateOf()]), ["active", "active", "active"]);
 	assert.equal(await stateOf(), "active");
-	assert.equal(questions().length - asked, 1);
+	// one question per address: the check itself and the exemption
+	const ips = questions()
+		.slice(asked)
+		.map((headers) => headers["x-crowdsec-appsec-ip"]);
+	assert.deepEqual(ips, ["192.0.2.1", "198.51.100.1"]);
+});
+
+it("says whether CrowdSec has the rule for hosts with bot detection off, asked only while the check is on", async () => {
+	const body = async () => (await admin.get(URL_PATH)).body;
+	const results = [];
+	for (const exempt of [
+		{ status: 200, body: ALLOW },
+		{ status: 200, body: CHALLENGE },
+		{ status: 403, body: '{"action":"ban","http_status":403}' },
+		{ status: 401, body: ALLOW },
+		{ status: 500, body: "" },
+	]) {
+		await answerWith({ status: 403, body: CHALLENGE }, exempt);
+		results.push(await body());
+	}
+	assert.deepEqual(
+		results,
+		["ready", "missing", "unknown", "unknown", "unknown"].map((exemption) => ({ state: "active", exemption })),
+	);
+	// an unknown exemption is kept with its state, so the first question is not asked again early
+	const asked = questions().length;
+	assert.deepEqual(await body(), { state: "active", exemption: "unknown" });
+	assert.equal(questions().length, asked);
+	// only the second question has the header
+	assert.deepEqual(
+		questions()
+			.slice(-2)
+			.map((headers) => headers["x-npmpro-bot-detection"]),
+		[undefined, "off"],
+	);
+	await answerWith({ status: 200, body: ALLOW }, { status: 200, body: ALLOW });
+	const askedActive = questions().length;
+	assert.deepEqual(await body(), { state: "inactive", exemption: "unknown" });
+	assert.equal(questions().length - askedActive, 1);
 });
 
 it("is unknown when AppSec refuses the key, blocks the request, or gives no usable answer", async () => {
