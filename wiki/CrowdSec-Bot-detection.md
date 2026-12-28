@@ -54,7 +54,7 @@ Use this for hosts that apps connect to, for example Home Assistant, Jellyfin or
 
 The rule needs CrowdSec 1.8.0 or newer, like bot detection itself, and an NPMpro release newer than 2026.12.1. Do not add it for an older release: that one passes a visitor's own header on, so a bot could skip the check. Before you go back to an older release, remove the rule (see the end of this section).
 
-**1. Give CrowdSec the rule.** Keep this order: CrowdSec does not start when the acquisition file names a configuration that is not there, and a typo in the name stops it at every restart.
+**1. Give CrowdSec the rule.** Keep this order: CrowdSec does not start when the acquisition file names a configuration that is not there, and a typo in the name stops it at every restart. While CrowdSec is down, NPMpro also blocks the requests to your hosts, unless **When AppSec cannot be reached** is set to let them through ([If CrowdSec is down](CrowdSec-Troubleshooting#if-crowdsec-is-down)).
 
 1. Create `/opt/crowdsec/conf/appsec-configs/npmpro-bot-exempt.yaml` with this content:
    ```yaml
