@@ -59,6 +59,8 @@ async function viewerIsNotWarned({ browser, base, viewerPassword }) {
 		await rowAction(page, HOST, "View");
 		await windowTitled(page, "View Proxy Host");
 		await expectSwitch(page.locator(BOT_SWITCH), { checked: true, disabled: true }, "the viewer's window");
+		// a question of the window would have left before this request of its page
+		await page.evaluate(() => fetch("/api/").then((answer) => answer.text()));
 		if ((await page.locator(WARNING).count()) !== 0 || fake.asked !== 0)
 			throw new Error("a user without the administrator role was warned about the CrowdSec rule");
 	} finally {
@@ -112,12 +114,15 @@ async function botDetection(env) {
 
 		// the other way round, with the rule in place: no warning
 		fake.exemption = "ready";
+		const answered = page.waitForResponse(STATE_URL);
 		await rowAction(page, HOST, "Edit");
 		await windowTitled(page, "Edit Proxy Host");
 		await expectSwitch(hostSwitch, { checked: true, disabled: false }, "the reopened window");
+		await answered;
 		await warning.waitFor({ state: "hidden" });
 		await hostSwitch.uncheck();
 		await openLocation(dialog);
+		await expectSwitch(locationSwitch, { checked: false, disabled: false }, "the reopened /web location");
 		await locationSwitch.check();
 		await saveWindow(page, "Proxy Host");
 		stored = await hostOf(api);
@@ -129,7 +134,9 @@ async function botDetection(env) {
 		await page.reload();
 		await rowAction(page, HOST, "Edit");
 		await windowTitled(page, "Edit Proxy Host");
+		await expectSwitch(hostSwitch, { checked: false, disabled: false }, "the host beside its /web location");
 		await openLocation(dialog);
+		await expectSwitch(locationSwitch, { checked: true, disabled: false }, "the /web location");
 		await warning.waitFor();
 		await page.keyboard.press("Escape");
 		await windowClosed(page);
