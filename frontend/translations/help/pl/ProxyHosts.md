@@ -16,7 +16,7 @@ Użyj **Klonuj** w menu hosta, aby skopiować host do nowego okna dodawania. Kop
 - **Opcje** (wszystkie domyślnie wyłączone):
   - **Wysyłaj nagłówek noindex i blokuj niektóre boty (user agent)**: prosi wyszukiwarki o nieindeksowanie witryny i blokuje niektóre roboty.
   - **Wyłącz CrowdSec AppSec**: wyłącza CrowdSec AppSec tylko dla tego hosta. Działa tylko wtedy, gdy AppSec jest skonfigurowany.
-  - **Wyłącz wykrywanie botów**: wyłącza tylko wykrywanie botów CrowdSec, dla hostów, z którymi łączą się aplikacje. Pozostałe kontrole AppSec działają dalej. Wymaga małej reguły w CrowdSec; gdy jej brakuje, administratorzy widzą ostrzeżenie z krokami. Każda własna lokalizacja ma osobny przełącznik.
+  - **Wyłącz wykrywanie botów**: wyłącza tylko wykrywanie botów CrowdSec, dla hostów, z którymi łączą się aplikacje. Pozostałe kontrole AppSec działają dalej. Wymaga małej reguły w CrowdSec; dopóki jej brakuje, przełącznik jest dla administratorów wyszarzony, z linkiem do kroków. Każda własna lokalizacja ma osobny przełącznik.
   - **Wyłącz buforowanie żądań**: dla upstreamów http i https. Pozostaw buforowanie włączone, chyba że wysyłasz duże pliki szybkim, stabilnym łączem. Wyłączenie buforowania żądań wyłącza też AppSec.
   - **Włącz kompresję przez upstream**: pozwala usłudze samej kompresować swoje odpowiedzi. Pozostaw wyłączone, chyba że usługa tego potrzebuje. Nie dla `path` i `empty`.
   - **Włącz fancyindex**: pokazuje listę plików, gdy folder nie ma pliku indeksu. Tylko dla `path`.

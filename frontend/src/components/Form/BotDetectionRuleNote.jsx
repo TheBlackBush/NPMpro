@@ -8,9 +8,10 @@ const RULE_LINK = "https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Bot-dete
  * greyed out, or, for a host that has it on already, a warning that the check stays on
  *
  * @param {Object}  props
+ * @param {string}  props.id  names the note for the switch it describes
  * @param {boolean} props.on  the switch is on
  */
-function BotDetectionRuleNote({ on }) {
+function BotDetectionRuleNote({ id, on }) {
 	const link = (
 		<a href={RULE_LINK} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
 			<T id="host.flags.bot-detection-rule-missing.link" />
@@ -18,13 +19,13 @@ function BotDetectionRuleNote({ on }) {
 	);
 	if (on) {
 		return (
-			<NoticeAlert data-bot-detection-warning>
+			<NoticeAlert id={id} data-bot-detection-warning>
 				<T id="host.flags.bot-detection-rule-missing" /> {link}
 			</NoticeAlert>
 		);
 	}
 	return (
-		<p className="text-muted-foreground text-sm" data-bot-detection-rule-first>
+		<p id={id} className="text-muted-foreground text-sm" data-bot-detection-rule-first>
 			<T id="host.flags.bot-detection-rule-first" /> {link}
 		</p>
 	);

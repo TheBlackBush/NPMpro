@@ -153,6 +153,14 @@ async function botDetection(env) {
 		await openLocation(dialog);
 		await expectSwitch(locationSwitch, { checked: true, disabled: false }, "the /web location");
 		await warning.waitFor();
+
+		// it can be turned off, and a wrong click undone
+		await locationSwitch.uncheck();
+		await warning.waitFor({ state: "hidden" });
+		await ruleFirst.waitFor();
+		await expectSwitch(locationSwitch, { checked: false, disabled: false }, "the /web location turned off");
+		await locationSwitch.check();
+		await warning.waitFor();
 		await page.keyboard.press("Escape");
 		await windowClosed(page);
 		console.log(

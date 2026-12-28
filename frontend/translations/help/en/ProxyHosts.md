@@ -16,7 +16,7 @@ Use **Clone** in the host's menu to copy a host into a new Add window. The copy 
 - **Options** (all off by default):
   - **Send noindex header and block some bot user agents**: asks search engines not to index the site and blocks some crawlers.
   - **Disable Crowdsec Appsec**: turns CrowdSec AppSec off for this host only. It has an effect only if AppSec is set up.
-  - **Disable bot detection**: turns off only CrowdSec's bot detection, for hosts that apps connect to. The other AppSec checks stay on. It needs a small rule in CrowdSec; if the rule is missing, a warning with the steps shows to administrators. Each custom location has its own switch.
+  - **Disable bot detection**: turns off only CrowdSec's bot detection, for hosts that apps connect to. The other AppSec checks stay on. It needs a small rule in CrowdSec; while the rule is missing, the switch is greyed out for administrators, with a link to the steps. Each custom location has its own switch.
   - **Disable Request Buffering**: for http and https upstreams. Keep buffering on unless you upload big files over a fast, stable link. Turning request buffering off also turns off AppSec.
   - **Enable compression by upstream**: lets the service compress its own answers. Keep it off unless the service needs it. Not for `path` and `empty`.
   - **Enable fancyindex**: shows a file listing when a folder has no index file. Only for `path`.

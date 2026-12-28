@@ -16,7 +16,7 @@ Usa **Clonar** en el menú del host para copiar un host en una nueva ventana de 
 - **Opciones** (todas desactivadas por defecto):
   - **Enviar la cabecera noindex y bloquear algunos user agents de bots**: pide a los buscadores que no indexen el sitio y bloquea algunos rastreadores.
   - **Desactivar CrowdSec AppSec**: desactiva CrowdSec AppSec solo para este host. Solo tiene efecto si AppSec está configurado.
-  - **Desactivar la detección de bots**: desactiva solo la detección de bots de CrowdSec, para hosts a los que se conectan aplicaciones. Las demás comprobaciones de AppSec siguen activas. Necesita una pequeña regla en CrowdSec; si falta, los administradores ven un aviso con los pasos. Cada ubicación personalizada tiene su propio interruptor.
+  - **Desactivar la detección de bots**: desactiva solo la detección de bots de CrowdSec, para hosts a los que se conectan aplicaciones. Las demás comprobaciones de AppSec siguen activas. Necesita una pequeña regla en CrowdSec; mientras falte, el interruptor aparece atenuado para los administradores, con un enlace a los pasos. Cada ubicación personalizada tiene su propio interruptor.
   - **Desactivar el búfer de solicitudes**: para upstreams http y https. Deja el búfer activado salvo que subas archivos grandes por un enlace rápido y estable. Desactivar el búfer de solicitudes también desactiva AppSec.
   - **Activar la compresión en el upstream**: deja que el servicio comprima sus propias respuestas. Déjalo desactivado salvo que el servicio lo necesite. No para `path` ni `empty`.
   - **Activar fancyindex**: muestra un listado de archivos cuando una carpeta no tiene archivo de índice. Solo para `path`.

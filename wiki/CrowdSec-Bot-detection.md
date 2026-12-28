@@ -40,7 +40,7 @@ To see the check, open one of your hosts in a private window. NPMpro also shows 
 | AppSec not set up | No AppSec URL is set in **Settings, CrowdSec**. |
 | Unknown | AppSec does not answer, refuses the API key or blocks the question. **Test connection** in **Settings, CrowdSec** shows the first two. |
 
-NPMpro asks when you open the page, or a proxy host with [bot detection turned off](#turn-it-off-for-one-host), with one or two harmless requests to AppSec, and keeps the answer for 30 seconds. After a change in CrowdSec, wait that long and reload the page.
+NPMpro asks when you open the page, or as an administrator a proxy host without **Disable Crowdsec Appsec** (for the [bot detection switch](#turn-it-off-for-one-host)), with one or two harmless requests to AppSec, and keeps the answer for 30 seconds. After a change in CrowdSec, wait that long and reload the page.
 
 ## Turn it off
 

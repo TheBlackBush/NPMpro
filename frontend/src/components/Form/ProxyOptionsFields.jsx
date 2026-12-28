@@ -206,14 +206,19 @@ export function ProxyOptionsFields({ base = "", idSuffix = "" }) {
 		],
 	});
 	const asksRule = asksBotDetectionRule({ npmproCrowdsecAppsec }, isAdmin);
-	const { data: botDetection } = useCrowdsecBotDetection({ enabled: asksRule });
-	const ruleMissing = asksRule && botDetection?.exemption === "missing";
+	const { data: botDetection, isError } = useCrowdsecBotDetection({ enabled: asksRule });
+	// after a failed question the last answer is no longer known to be true
+	const ruleMissing = asksRule && !isError && botDetection?.exemption === "missing";
+	// a switch that was on in this window stays usable, so a wrong click can be undone
+	const [wasOn, setWasOn] = useState(false);
+	if (npmproCrowdsecBotDetectionOff && !wasOn) setWasOn(true);
+	const ruleNoteId = `${id("npmproCrowdsecBotDetectionOff")}-rule`;
 	const rows = proxyOptionRows({
 		forwardScheme,
 		npmproProxyRequestBuffering,
 		npmproCrowdsecAppsec,
 		npmproCrowdsecBotDetectionOff,
-		ruleMissing,
+		ruleMissing: ruleMissing && !wasOn,
 	});
 	const buffering = responseBufferingField({ forwardScheme, npmproProxyResponseBuffering });
 
@@ -236,9 +241,12 @@ export function ProxyOptionsFields({ base = "", idSuffix = "" }) {
 							}
 							{...register(field(row.name), { onChange: (e) => applyOption(row.name, e.target.checked) })}
 							disabled={row.disabled}
+							aria-describedby={
+								row.name === "npmproCrowdsecBotDetectionOff" && ruleMissing ? ruleNoteId : undefined
+							}
 						/>
 						{row.name === "npmproCrowdsecBotDetectionOff" && ruleMissing ? (
-							<BotDetectionRuleNote on={Boolean(npmproCrowdsecBotDetectionOff)} />
+							<BotDetectionRuleNote id={ruleNoteId} on={Boolean(npmproCrowdsecBotDetectionOff)} />
 						) : null}
 					</Fragment>
 				))}
