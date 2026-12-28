@@ -49,6 +49,7 @@ const newHost = {
 	hstsSubdomains: false,
 	npmproNoindex: false,
 	npmproCrowdsecAppsec: false,
+	npmproCrowdsecBotDetectionOff: false,
 	npmproProxyResponseBuffering: "on_auto",
 	npmproProxyRequestBuffering: false,
 	npmproUpstreamCompression: false,
@@ -86,6 +87,22 @@ const savedHost = {
 	locations: [savedLocation],
 };
 
+it("keeps the bot detection switch of the host and of each location, also in a clone", () => {
+	const host = {
+		...savedHost,
+		npmproCrowdsecBotDetectionOff: true,
+		locations: [savedLocation, { ...savedLocation, id: 12, npmproCrowdsecBotDetectionOff: true }],
+	};
+	for (const isClone of [false, true]) {
+		const values = proxyHostDefaults(host, { isClone, isAdmin: false });
+		assert.equal(values.npmproCrowdsecBotDetectionOff, true);
+		assert.deepEqual(
+			values.locations.map((location) => location.npmproCrowdsecBotDetectionOff),
+			[false, true],
+		);
+	}
+});
+
 it("starts a new proxy host with complete values in the window's order", () => {
 	const values = proxyHostDefaults(newHost);
 	assert.equal(newLocation().npmproProxyResponseBuffering, "on_auto");
@@ -102,6 +119,7 @@ it("starts a new proxy host with complete values in the window's order", () => {
 		...LB_FIELDS,
 		"npmproNoindex",
 		"npmproCrowdsecAppsec",
+		"npmproCrowdsecBotDetectionOff",
 		"npmproProxyRequestBuffering",
 		"npmproProxyResponseBuffering",
 		"npmproUpstreamCompression",

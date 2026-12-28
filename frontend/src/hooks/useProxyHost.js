@@ -48,6 +48,7 @@ const {
 		npmproRateLimitPrivate: false,
 		npmproNoindex: false,
 		npmproCrowdsecAppsec: false,
+		npmproCrowdsecBotDetectionOff: false,
 		npmproProxyResponseBuffering: "on_auto",
 		npmproProxyRequestBuffering: false,
 		npmproUpstreamCompression: false,

@@ -26,6 +26,7 @@ const schemeDependentOptions = [
 ];
 
 const RESPONSE_BUFFERING = "npmproProxyResponseBuffering";
+const BOT_DETECTION = "npmproCrowdsecBotDetectionOff";
 
 // the response buffering modes in the select's order (the API's); the first is the default, nginx's own behaviour
 const RESPONSE_BUFFERING_MODES = Object.freeze([
@@ -160,6 +161,7 @@ const effectiveAuthRequest = (hostValue, rowValue) =>
 const OPTION_SWITCHES = [
 	["npmproNoindex", "host.flags.send-noindex"],
 	["npmproCrowdsecAppsec", "host.flags.disable-crowdsec-appsec"],
+	[BOT_DETECTION, "host.flags.disable-bot-detection"],
 	["npmproProxyRequestBuffering", "host.flags.disable-request-buffering"],
 	["npmproUpstreamCompression", "host.flags.upstream-compression"],
 	["npmproFancyindex", "host.flags.fancyindex"],
@@ -167,9 +169,10 @@ const OPTION_SWITCHES = [
 
 /**
  * The option switches of a proxy host or of a custom location (ProxyOptionsFields): each with its label, its hints
- * (what it is linked to, why the scheme rules it out) and whether the scheme rules it out
+ * (what it is linked to, why it is ruled out) and whether something rules it out: the scheme, or for bot detection
+ * AppSec turned off, which leaves nothing to turn off (the stored value stays)
  *
- * @param   {Object}  values  forwardScheme and npmproProxyRequestBuffering of the host or the row
+ * @param   {Object}  values  forwardScheme, npmproProxyRequestBuffering and npmproCrowdsecAppsec of the host or row
  * @returns {{ name: string, labelId: string, hintIds: string[], disabled: boolean }[]}
  */
 const proxyOptionRows = (values) =>
@@ -180,9 +183,24 @@ const proxyOptionRows = (values) =>
 			hintIds.push("host.flags.hint.appsec-request-buffering");
 		}
 		if (name === "npmproProxyRequestBuffering") hintIds.push("host.flags.hint.request-buffering-appsec");
+		const appsecOff = name === BOT_DETECTION && Boolean(values.npmproCrowdsecAppsec);
+		if (name === BOT_DETECTION) {
+			hintIds.push(appsecOff ? "host.flags.hint.bot-detection-appsec-off" : "host.flags.hint.bot-detection");
+		}
 		if (schemeHintId) hintIds.push(schemeHintId);
-		return { name, labelId, hintIds, disabled: schemeHintId !== null };
+		return { name, labelId, hintIds, disabled: appsecOff || schemeHintId !== null };
 	});
+
+/**
+ * Whether the window asks CrowdSec if it has the rule the bot detection switch needs: only an administrator may ask,
+ * and only a switch that is on and not ruled out is worth a question
+ *
+ * @param   {Object}  values  npmproCrowdsecAppsec and npmproCrowdsecBotDetectionOff of the host or row
+ * @param   {boolean|undefined} isAdmin
+ * @returns {boolean}
+ */
+const asksBotDetectionRule = (values, isAdmin) =>
+	isAdmin === true && Boolean(values[BOT_DETECTION]) && !values.npmproCrowdsecAppsec;
 
 /**
  * The response buffering select of a proxy host or of a custom location (ProxyOptionsFields): the hint of the chosen
@@ -222,6 +240,7 @@ const optionId = (field, suffix = "") => (suffix ? `${field}-${suffix}` : field)
 
 export {
 	AUTH_REQUEST_OPTIONS,
+	asksBotDetectionRule,
 	authRequestOptions,
 	effectiveAuthRequest,
 	FORWARD_SCHEME_OPTIONS,
