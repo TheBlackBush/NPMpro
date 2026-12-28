@@ -458,6 +458,8 @@ it("monitoring: starting values in the section's order, numbers as text", () => 
 		"showIps",
 		"uniqueVisitors",
 		"visitorsCap",
+		"hideLocal",
+		"hideTailscale",
 		"liveLogHistory",
 	]);
 	assert.equal(values.retentionDays, "30");
@@ -468,6 +470,15 @@ it("monitoring: starting values in the section's order, numbers as text", () => 
 		"100000",
 	);
 	assert.equal(monitoringValues(DATA, { ...LOGS, goaccessKeepDays: null }).goaccessKeepDays, "");
+});
+
+it("monitoring: the switches that hide local traffic are sent, the second one also while the first is off", () => {
+	const data = { ...DATA, hideLocal: true, hideTailscale: true };
+	const saved = monitoringValues(data, LOGS);
+	assert.deepEqual([saved.hideLocal, saved.hideTailscale], [true, true]);
+	const request = monitoringRequest({ ...saved, hideLocal: false }, data, LOGS);
+	assert.deepEqual([request.monitoring.hideLocal, request.monitoring.hideTailscale], [false, true]);
+	assert.deepEqual([request.trafficOff, request.ipsOff, request.visitorsOff], [false, false, false]);
 });
 
 it("monitoring: the live log history is validated from 0 to 1000 and sent when changed", () => {
@@ -556,6 +567,8 @@ it("monitoring: sends only what changed, and says what a save switches off", () 
 		showIps: true,
 		uniqueVisitors: true,
 		visitorsCap: 5000,
+		hideLocal: false,
+		hideTailscale: false,
 		liveLogHistory: 200,
 		locked: [],
 	});
@@ -569,6 +582,8 @@ it("monitoring: sends only what changed, and says what a save switches off", () 
 		retentionDays: 30,
 		showIps: false,
 		uniqueVisitors: false,
+		hideLocal: false,
+		hideTailscale: false,
 		liveLogHistory: 200,
 		locked: [],
 	});
