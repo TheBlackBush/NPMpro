@@ -180,6 +180,33 @@ it("keeps the forward options only where the scheme uses them", async () => {
 	);
 });
 
+const BOT_OFF = "npmpro_crowdsec_bot_detection_off";
+
+it("stores the bot detection switch of a host and of a location, each with its own value", async () => {
+	const target = { forward_host: "10.0.4.1", forward_port: 8080 };
+	const made = await make({
+		[BOT_OFF]: true,
+		locations: [
+			{ path: "/plain", ...target },
+			{ path: "/app", ...target, [BOT_OFF]: true },
+		],
+	});
+	const values = async () => {
+		const row = (await ctx.admin.get(`${URL}/${made.id}`)).body;
+		return [row[BOT_OFF], ...row.locations.map((location) => location[BOT_OFF])];
+	};
+	assert.deepEqual(await values(), [true, false, true]);
+	// another field changes nothing here, and the AppSec switch does not touch the stored value
+	assert.equal((await ctx.admin.put(`${URL}/${made.id}`, { npmpro_crowdsec_appsec: true })).status, 200);
+	assert.deepEqual(await values(), [true, false, true]);
+	assert.equal((await ctx.admin.put(`${URL}/${made.id}`, { [BOT_OFF]: false })).status, 200);
+	assert.deepEqual(await values(), [false, false, true]);
+	const plain = await make();
+	assert.equal(plain[BOT_OFF], false);
+	const refused = await ctx.admin.post(URL, body({ [BOT_OFF]: "yes" }));
+	assert.equal(refused.status, 400);
+});
+
 const BUFFERING_LINES = {
 	on_auto: [],
 	on_forced: ["proxy_ignore_headers X-Accel-Buffering;"],
@@ -2083,9 +2110,9 @@ it("keeps the limit lines after an update that sends only the description, and d
 		}),
 		"fresh",
 	);
-	// only a whole number token is an id: digits next to a dot or another digit (10.9.5.1, a port) stay
+	// only a whole number token is an id: digits next to a dot or another digit (10.9.5.1, a port) or a size (128k) stay
 	const normalize = (config, id, domain) =>
-		config.replace(new RegExp(`(?<![\\d.])${id}(?![\\d.])`, "gu"), "ID").replaceAll(domain, "DOMAIN");
+		config.replace(new RegExp(`(?<![\\d.])${id}(?![\\d.k])`, "gu"), "ID").replaceAll(domain, "DOMAIN");
 	assert.equal(
 		normalize(await configOf(host), host.id, "rl-keep-update.example.com"),
 		normalize(await configOf(fresh), fresh.id, "rl-fresh.example.com"),
@@ -2191,7 +2218,7 @@ it("a stream with the limit switched off again writes the file of a never limite
 	const fresh = await makeStream(fields);
 	const plainOf = (config, host) =>
 		config
-			.replaceAll(new RegExp(`(?<![\\d.])${host.id}(?![\\d.])`, "gu"), "ID")
+			.replaceAll(new RegExp(`(?<![\\d.])${host.id}(?![\\d.k])`, "gu"), "ID")
 			.replace(PORT_COMMENT, "# PORT TCP")
 			.replace(PORT_SUFFIX, ":PORT");
 	const written = await streamConf(stream);

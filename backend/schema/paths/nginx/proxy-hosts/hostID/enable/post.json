@@ -47,6 +47,7 @@
 								"ssl_forced": true,
 								"npmpro_noindex": false,
 								"npmpro_crowdsec_appsec": false,
+								"npmpro_crowdsec_bot_detection_off": false,
 								"npmpro_proxy_request_buffering": false,
 								"npmpro_proxy_response_buffering": "on_auto",
 								"npmpro_upstream_compression": false,

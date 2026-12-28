@@ -52,6 +52,7 @@
 		"npmpro_page_upstream",
 		"npmpro_page_maintenance",
 		"npmpro_crowdsec_appsec",
+		"npmpro_crowdsec_bot_detection_off",
 		"npmpro_proxy_request_buffering",
 		"npmpro_proxy_response_buffering",
 		"npmpro_upstream_compression",
@@ -201,6 +202,9 @@
 		},
 		"npmpro_crowdsec_appsec": {
 			"$ref": "../common.json#/properties/npmpro_crowdsec_appsec"
+		},
+		"npmpro_crowdsec_bot_detection_off": {
+			"$ref": "../common.json#/properties/npmpro_crowdsec_bot_detection_off"
 		},
 		"npmpro_proxy_request_buffering": {
 			"$ref": "../common.json#/properties/npmpro_proxy_request_buffering"
@@ -473,6 +477,9 @@
 					},
 					"npmpro_crowdsec_appsec": {
 						"$ref": "#/properties/npmpro_crowdsec_appsec"
+					},
+					"npmpro_crowdsec_bot_detection_off": {
+						"$ref": "#/properties/npmpro_crowdsec_bot_detection_off"
 					},
 					"npmpro_proxy_request_buffering": {
 						"$ref": "#/properties/npmpro_proxy_request_buffering"

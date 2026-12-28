@@ -93,6 +93,7 @@ jobs:
             test/access-list-password-servers.test.js \
             test/backup-merge-pg.test.js \
             test/backup-schedule-migration.test.js \
+            test/bot-detection-servers.test.js \
             test/crowdsec-admin-ui-servers.test.js \
             test/database-copy.test.js \
             test/database-move.test.js \

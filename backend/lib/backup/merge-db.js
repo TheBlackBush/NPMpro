@@ -39,6 +39,7 @@ const STREAM_SERVER_TABLE = "npmpro_stream_server";
 // the host types with balancing columns and server rows
 const HAS_BALANCING = new Set(["proxy_hosts", "streams"]);
 const HAS_RATE_LIMIT = new Set(["proxy_hosts", "redirection_hosts", "dead_hosts"]);
+const BOT_DETECTION_DEFAULTS = { npmpro_crowdsec_bot_detection_off: 0 };
 const ROW_ACTIONS = {
 	users: new Set(["add", "replace", "existing", "skip"]),
 	link: new Set(["add", "existing", "skip"]),
@@ -424,11 +425,13 @@ const mergeTypes = async ({
 				const target = await trx(table).where({ id: hostId }).first("owner_user_id");
 				if (target) row.owner_user_id = target.owner_user_id;
 				// a backup made before load balancing has no balancing columns: the defaults go under it, as its servers
-				// are deleted below; likewise one made before rate limits has none, so a replaced host loses its limit
+				// are deleted below; likewise one made before rate limits has none, so a replaced host loses its limit, and
+				// one made before the bot detection switch turns bot detection on again
 				await updateRow(table, hostId, {
 					...(HAS_BALANCING.has(item.type) ? LB_DEFAULTS : {}),
 					...(HAS_RATE_LIMIT.has(item.type) ? RATE_LIMIT_DEFAULTS : {}),
 					...(item.type === "streams" ? STREAM_RATE_LIMIT_DEFAULTS : {}),
+					...(item.type === "proxy_hosts" ? BOT_DETECTION_DEFAULTS : {}),
 					...row,
 				});
 				if (item.type === "proxy_hosts") {
