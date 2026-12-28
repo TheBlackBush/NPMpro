@@ -12,7 +12,7 @@ release notes.
 ### Added
 
 - **Sign in with a username:** a user can have a username next to the email address and sign in with either. It is optional and the email address always works. Everyone sets their own in the Account window, administrators set it for others, and the setup page and `INITIAL_ADMIN_USERNAME` set it for the first administrator. A user that OIDC creates takes over the provider's username when it is valid and free. See [Authentication](https://github.com/TheBlackBush/NPMpro/wiki/Authentication#usernames).
-- **CrowdSec bot detection:** a switch on proxy hosts and custom locations turns off only bot detection, so apps that cannot solve the browser check get through while the other AppSec checks stay on. It needs a small rule in CrowdSec, and administrators see a warning beside the switch when the rule is missing. See [Turn it off for one host](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Bot-detection#turn-it-off-for-one-host).
+- **CrowdSec bot detection:** a switch on proxy hosts and custom locations turns off only bot detection, so apps that cannot solve the browser check get through while the other AppSec checks stay on. It needs a small rule in CrowdSec, and for administrators the switch is greyed out with a link to the steps while the rule is missing. See [Turn it off for one host](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Bot-detection#turn-it-off-for-one-host).
 
 ### Fixed
 

@@ -1209,6 +1209,7 @@
 	"host.auth-request.global": "Zelfde als host",
 	"host.description": "Beschrijving",
 	"host.description.placeholder": "Waarvoor deze host dient (optioneel)",
+	"host.flags.bot-detection-rule-first": "Voeg eerst de CrowdSec-regel toe.",
 	"host.flags.bot-detection-rule-missing": "CrowdSec heeft de regel die deze schakelaar nodig heeft niet, dus botdetectie blijft hier aan.",
 	"host.flags.bot-detection-rule-missing.link": "Zo voeg je de regel toe",
 	"host.flags.disable-bot-detection": "Botdetectie uitschakelen",

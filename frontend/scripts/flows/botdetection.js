@@ -1,6 +1,7 @@
 // The bot detection switch of a proxy host and of a custom location: each keeps its own value, it is off limits while
-// CrowdSec AppSec is disabled there (its value stays), and an administrator who turns it on is warned while CrowdSec
-// does not have the rule it needs. The answer about the rule is faked in the browser, so the flow needs no CrowdSec.
+// CrowdSec AppSec is disabled there (its value stays). While CrowdSec does not have the rule it needs, an administrator
+// cannot turn it on, and is warned where it is on already. The answer about the rule is faked in the browser, so the
+// flow needs no CrowdSec.
 // It creates its data as flow-bot... and removes it, also when a step fails.
 import {
 	addDomain,
@@ -22,6 +23,7 @@ const APPSEC_SWITCH = "#npmproCrowdsecAppsec";
 // only the inputs: the label and hint of the host switch have ids with the same start
 const LOCATION_SWITCH = "input[id^=npmproCrowdsecBotDetectionOff-]";
 const WARNING = "[data-bot-detection-warning]";
+const RULE_FIRST = "[data-bot-detection-rule-first]";
 const WIKI = "/wiki/CrowdSec-Bot-detection#turn-it-off-for-one-host";
 
 const hostOf = async (api) => (await api("GET", "/nginx/proxy-hosts")).find((row) => row.domain_names.includes(HOST));
@@ -73,6 +75,7 @@ async function botDetection(env) {
 	const dialog = page.getByRole("dialog");
 	const hostSwitch = dialog.locator(BOT_SWITCH);
 	const warning = dialog.locator(WARNING).filter({ visible: true });
+	const ruleFirst = dialog.locator(RULE_FIRST).filter({ visible: true });
 	await cleanUp(api);
 	const fake = await fakeRule(page, "missing");
 	try {
@@ -82,12 +85,22 @@ async function botDetection(env) {
 		await addDomain(dialog, HOST);
 		await dialog.locator("input[name=forwardHost]").fill("10.0.0.5");
 		await dialog.locator("input[name=forwardPort]").fill("80");
-		await expectSwitch(hostSwitch, { checked: false, disabled: false }, "a new host");
-		if (fake.asked !== 0) throw new Error("CrowdSec was asked although the switch is off");
+		// without the rule the switch cannot be turned on
+		await ruleFirst.waitFor();
+		await expectSwitch(hostSwitch, { checked: false, disabled: true }, "a new host without the rule");
+		const href = await ruleFirst.getByRole("link").getAttribute("href");
+		if (!href.endsWith(WIKI)) throw new Error(`the note links to ${href}`);
+
+		// not known whether the rule is there: the switch works (AppSec off and on again asks again)
+		fake.exemption = "unknown";
+		await dialog.locator(APPSEC_SWITCH).check();
+		await ruleFirst.waitFor({ state: "hidden" });
+		await dialog.locator(APPSEC_SWITCH).uncheck();
+		// waits until the switch can be used
 		await hostSwitch.check();
-		await warning.waitFor();
-		const href = await warning.getByRole("link").getAttribute("href");
-		if (!href.endsWith(WIKI)) throw new Error(`the warning links to ${href}`);
+
+		// on already when the rule goes missing: a warning
+		fake.exemption = "missing";
 
 		// AppSec off for the host: nothing left to turn off, the value stays
 		await dialog.locator(APPSEC_SWITCH).check();
@@ -103,7 +116,8 @@ async function botDetection(env) {
 		await dialog.locator('input[name="locations.0.forwardHost"]').fill("10.0.0.6");
 		await dialog.locator('input[name="locations.0.forwardPort"]').fill("8080");
 		const locationSwitch = dialog.locator(LOCATION_SWITCH).first();
-		await expectSwitch(locationSwitch, { checked: false, disabled: false }, "a new location of that host");
+		await ruleFirst.waitFor();
+		await expectSwitch(locationSwitch, { checked: false, disabled: true }, "a new location of that host");
 		await saveWindow(page, "Proxy Host");
 		const field = "npmpro_crowdsec_bot_detection_off";
 		let stored = await hostOf(api);
@@ -129,18 +143,21 @@ async function botDetection(env) {
 		assertFields(stored, { [field]: false }, "the proxy host after the second save");
 		assertFields(stored.locations[0], { [field]: true }, "the /web location after the second save");
 
-		// and a location is warned on its own
+		// without the rule again: the host's switch is greyed out, the location that has it on is warned
 		fake.exemption = "missing";
 		await page.reload();
 		await rowAction(page, HOST, "Edit");
 		await windowTitled(page, "Edit Proxy Host");
-		await expectSwitch(hostSwitch, { checked: false, disabled: false }, "the host beside its /web location");
+		await ruleFirst.waitFor();
+		await expectSwitch(hostSwitch, { checked: false, disabled: true }, "the host beside its /web location");
 		await openLocation(dialog);
 		await expectSwitch(locationSwitch, { checked: true, disabled: false }, "the /web location");
 		await warning.waitFor();
 		await page.keyboard.press("Escape");
 		await windowClosed(page);
-		console.log("bot detection: host and location values, AppSec link, the warning for administrators only");
+		console.log(
+			"bot detection: host and location values, AppSec link, greyed out without the rule, for administrators only",
+		);
 	} finally {
 		await page.unroute(STATE_URL);
 		await cleanUp(api);

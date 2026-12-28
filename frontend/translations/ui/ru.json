@@ -1209,6 +1209,7 @@
 	"host.auth-request.global": "Как у хоста",
 	"host.description": "Описание",
 	"host.description.placeholder": "Для чего нужен этот хост (необязательно)",
+	"host.flags.bot-detection-rule-first": "Сначала добавьте правило CrowdSec.",
 	"host.flags.bot-detection-rule-missing": "В CrowdSec нет правила, которое нужно этому переключателю, поэтому обнаружение ботов здесь остаётся включённым.",
 	"host.flags.bot-detection-rule-missing.link": "Как добавить правило",
 	"host.flags.disable-bot-detection": "Отключить обнаружение ботов",

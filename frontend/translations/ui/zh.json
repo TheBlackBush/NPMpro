@@ -1209,6 +1209,7 @@
 	"host.auth-request.global": "与主机相同",
 	"host.description": "描述",
 	"host.description.placeholder": "此主机的用途（可选）",
+	"host.flags.bot-detection-rule-first": "请先添加 CrowdSec 规则。",
 	"host.flags.bot-detection-rule-missing": "CrowdSec 中没有此开关所需的规则，因此此处的机器人检测保持开启。",
 	"host.flags.bot-detection-rule-missing.link": "如何添加规则",
 	"host.flags.disable-bot-detection": "禁用机器人检测",

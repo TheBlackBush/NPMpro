@@ -1209,6 +1209,7 @@
 	"host.auth-request.global": "ホストと同じ",
 	"host.description": "説明",
 	"host.description.placeholder": "このホストの用途(任意)",
+	"host.flags.bot-detection-rule-first": "先に CrowdSec のルールを追加してください。",
 	"host.flags.bot-detection-rule-missing": "このスイッチに必要なルールが CrowdSec にないため、ここではボット検出がオンのままです。",
 	"host.flags.bot-detection-rule-missing.link": "ルールの追加方法",
 	"host.flags.disable-bot-detection": "ボット検出を無効化",

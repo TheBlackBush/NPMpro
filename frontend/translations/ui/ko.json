@@ -1209,6 +1209,7 @@
 	"host.auth-request.global": "호스트와 동일",
 	"host.description": "설명",
 	"host.description.placeholder": "이 호스트의 용도 (선택 사항)",
+	"host.flags.bot-detection-rule-first": "먼저 CrowdSec 규칙을 추가하세요.",
 	"host.flags.bot-detection-rule-missing": "이 스위치에 필요한 규칙이 CrowdSec에 없어 여기서는 봇 감지가 계속 켜져 있습니다.",
 	"host.flags.bot-detection-rule-missing.link": "규칙 추가 방법",
 	"host.flags.disable-bot-detection": "봇 감지 비활성화",

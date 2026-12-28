@@ -149,13 +149,26 @@ it("keeps the bot detection value when AppSec or the scheme changes", () => {
 	});
 });
 
-it("asks about the CrowdSec rule only for an administrator with the switch on and AppSec on", () => {
-	const on = { npmproCrowdsecBotDetectionOff: true, npmproCrowdsecAppsec: false };
-	assert.equal(asksBotDetectionRule(on, true), true);
-	assert.equal(asksBotDetectionRule(on, false), false);
-	assert.equal(asksBotDetectionRule(on, undefined), false);
-	assert.equal(asksBotDetectionRule({ ...on, npmproCrowdsecAppsec: true }, true), false);
-	assert.equal(asksBotDetectionRule({ ...on, npmproCrowdsecBotDetectionOff: false }, true), false);
+it("asks about the CrowdSec rule only for an administrator and only with AppSec on", () => {
+	const appsecOn = { npmproCrowdsecAppsec: false };
+	assert.equal(asksBotDetectionRule(appsecOn, true), true);
+	assert.equal(asksBotDetectionRule(appsecOn, false), false);
+	assert.equal(asksBotDetectionRule(appsecOn, undefined), false);
+	assert.equal(asksBotDetectionRule({ npmproCrowdsecAppsec: true }, true), false);
+});
+
+it("greys out only a bot detection switch that is off while CrowdSec does not have the rule", () => {
+	const disabledRows = (values) =>
+		proxyOptionRows({ forwardScheme: "http", ...values })
+			.filter((row) => row.disabled)
+			.map((row) => row.name);
+	const known = disabledRows({ ruleMissing: false });
+	assert.equal(known.includes("npmproCrowdsecBotDetectionOff"), false);
+	assert.deepEqual(
+		disabledRows({ ruleMissing: true }).filter((name) => !known.includes(name)),
+		["npmproCrowdsecBotDetectionOff"],
+	);
+	assert.deepEqual(disabledRows({ ruleMissing: true, npmproCrowdsecBotDetectionOff: true }), known);
 });
 
 it("lists the schemes, X-Frame-Options and auth requests the host and the location selects had", () => {
