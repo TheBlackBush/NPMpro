@@ -441,3 +441,43 @@ it("ignores delete_stats: false", async () => {
 	assert.deepEqual(t.events, ["save"]);
 	assert.deepEqual(t.store.get(), { traffic_enabled: true, retention_days: 60 });
 });
+
+it("tells the caches after a save that changes what is hidden, and only then", async () => {
+	const store = fakeStore({});
+	const events = [];
+	const update = createMonitoringUpdater({
+		readStored: store.readStored,
+		saveStored: async (next) => {
+			await store.saveStored(next);
+			events.push("save");
+		},
+		deleteIps: ok,
+		env: {},
+		hooks: {
+			onTrafficEnabledChange: ok,
+			onShowIpsOff: ok,
+			onHiddenTrafficChange: () => {
+				events.push("hidden");
+				return Promise.resolve();
+			},
+		},
+	});
+	// without effect while hide_local is off, but stored
+	await update({ hide_tailscale: true });
+	assert.deepEqual(events, ["save"]);
+	await update({ hide_local: true });
+	assert.deepEqual(events, ["save", "save", "hidden"]);
+	await update({ hide_local: true, retention_days: 60 });
+	assert.deepEqual(events, ["save", "save", "hidden", "save"]);
+	await update({ hide_local: false });
+	assert.deepEqual(events.slice(4), ["save", "hidden"]);
+	assert.deepEqual(store.get(), { hide_tailscale: true, hide_local: false, retention_days: 60 });
+});
+
+it("keeps the stored values of hide_local and hide_tailscale while the env locks them", async () => {
+	const hooks = { onTrafficEnabledChange: ok, onShowIpsOff: ok };
+	const store = fakeStore({ hide_local: true });
+	const env = { TRAFFIC_HIDE_LOCAL: "true", TRAFFIC_HIDE_TAILSCALE: "false" };
+	await createMonitoringUpdater({ ...store, deleteIps: ok, env, hooks })({ hide_local: false, hide_tailscale: true });
+	assert.deepEqual(store.get(), { hide_local: true });
+});

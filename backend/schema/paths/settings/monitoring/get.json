@@ -26,6 +26,8 @@
 								"unique_visitors": false,
 								"visitors_cap": 100000,
 								"live_log_history": 200,
+								"hide_local": false,
+								"hide_tailscale": false,
 								"locked": [],
 								"locked_by": {},
 								"shadowed": []

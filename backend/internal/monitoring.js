@@ -1,5 +1,6 @@
 import { crowdsecKeyState } from "../lib/crowdsec/key-state.js";
 import errs from "../lib/error.js";
+import { hiddenClasses } from "../lib/monitoring-rules.js";
 import validator from "../lib/validator/index.js";
 import { global as logger } from "../logger.js";
 
@@ -30,8 +31,10 @@ const topBanReasons = (byScenario) =>
 		.sort((a, b) => b.count - a.count || Number(a.scenario > b.scenario) - Number(a.scenario < b.scenario))
 		.slice(0, TOP_BAN_REASONS)
 		.map(({ scenario, count }) => ({ scenario, count }));
+const MINUTE = 60000;
+const HOUR = 3600000;
 const DAY = 86400000;
-const RANGE_MS = { "1h": 3600000, "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY };
+const RANGE_MS = { "1h": HOUR, "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY };
 
 const trafficQuerySchema = {
 	type: "object",
@@ -68,6 +71,12 @@ const parseTrafficQuery = (query) =>
  * the day the range starts on.
  */
 const visitorStartDay = (range, time) => Math.floor((range === "1h" ? time : time - RANGE_MS[range]) / DAY);
+
+/** The start of the first bucket of a range in ms: minutes for 1h and 24h, hours for 7d and 30d (as in the store). */
+const rangeStart = (range, time) => {
+	const size = range === "1h" || range === "24h" ? MINUTE : HOUR;
+	return Math.floor(time / size) * size - RANGE_MS[range] + size;
+};
 
 /**
  * The in-memory recent requests for the API: names from the host resolver, ISO times, no IP while IPs are off.
@@ -134,6 +143,7 @@ const groupHosts = (rows, resolver) => {
  * @param   {Object}    deps.geoip      createGeoip() instance: available(), provider()
  * @param   {Object}    deps.store      { queryTraffic, summary, countVisitors } (lib/traffic/store.js)
  * @param   {Function}  deps.getConfig  () => Promise<{ values: { traffic_enabled, show_ips, unique_visitors } }>
+ * @param   {Function}  [deps.getSplitAt]  () => Promise<number|null>  since when local requests are counted apart (ms)
  * @param   {Function}  [deps.now]
  * @param   {Object}    [deps.log]
  * @param   {Object}    [deps.keyState]  the CrowdSec refused-key state
@@ -145,11 +155,12 @@ const createMonitoring = ({
 	geoip,
 	store,
 	getConfig,
+	getSplitAt = async () => null,
 	now = Date.now,
 	log = logger,
 	keyState = crowdsecKeyState,
 }) => {
-	// results per (range, filter, show_ips, unique_visitors), 30 s for 1h and 24h and 5 minutes for 7d and 30d: the
+	// results per (range, filter, show_ips, unique_visitors, hidden classes), 30 s for 1h and 24h and 5 minutes for 7d and 30d: the
 	// page refreshes every minute per open tab, the counts change once a minute (flush)
 	const trafficCache = new Map();
 
@@ -170,8 +181,22 @@ const createMonitoring = ({
 		return hit.result;
 	};
 
-	const computeTraffic = async ({ range, keys, showIps, uniqueVisitors, resolver }, time) => {
-		const data = await store.queryTraffic({ range, host: keys, showIps, now: time });
+	/**
+	 * What an answer leaves out. `split_since` is set while it reaches back to counts from before the split, which still
+	 * include the local traffic; counts past the retention are gone (deleted hourly) and do not matter.
+	 */
+	const hiddenInfo = async ({ hide, requests, from, retentionDays, time }) => {
+		const at = hide.length > 0 ? await getSplitAt() : null;
+		const oldest = Math.max(from, time - retentionDays * DAY - HOUR);
+		return {
+			classes: hide,
+			requests,
+			split_since: at !== null && at > oldest ? new Date(at).toISOString() : null,
+		};
+	};
+
+	const computeTraffic = async ({ range, keys, showIps, uniqueVisitors, hide, resolver }, time) => {
+		const data = await store.queryTraffic({ range, host: keys, showIps, hide, now: time });
 		const { hosts, ...rest } = data;
 		const entries = groupHosts(hosts, resolver).slice(0, TOP_HOSTS);
 		if (!uniqueVisitors) {
@@ -181,10 +206,10 @@ const createMonitoring = ({
 		let selected = null;
 		if (Array.isArray(keys)) selected = keys;
 		else if (keys) selected = [keys];
-		const total = await store.countVisitors({ startDay, hosts: selected });
+		const total = await store.countVisitors({ startDay, hosts: selected, hide });
 		const topHosts = [];
 		for (const { keys: entryKeys, ...entry } of entries) {
-			const counted = await store.countVisitors({ startDay, hosts: entryKeys });
+			const counted = await store.countVisitors({ startDay, hosts: entryKeys, hide });
 			topHosts.push({ ...entry, visitors: counted.visitors, visitors_capped: counted.capped });
 		}
 		return {
@@ -198,12 +223,13 @@ const createMonitoring = ({
 	// summary reads 24 h of minute rows
 	const summaryCache = new Map();
 
-	const computeSummary = async (uniqueVisitors, time) => {
-		const today = await store.summary({ now: time });
+	const computeSummary = async (uniqueVisitors, hide, time) => {
+		const today = await store.summary({ now: time, hide });
 		let visitors = null;
 		if (uniqueVisitors) {
 			try {
-				visitors = (await store.countVisitors({ startDay: Math.floor(time / DAY), hosts: null })).visitors;
+				visitors = (await store.countVisitors({ startDay: Math.floor(time / DAY), hosts: null, hide }))
+					.visitors;
 			} catch (err) {
 				// the other dashboard numbers stay available; retried when the cached summary expires
 				log.error(`Monitoring: could not count the visitors of today: ${err.message}`);
@@ -234,6 +260,7 @@ const createMonitoring = ({
 			const { values } = await getConfig();
 			const showIps = Boolean(values.show_ips);
 			const uniqueVisitors = Boolean(values.unique_visitors);
+			const hide = hiddenClasses(values);
 			const resolver = await traffic.hostResolver();
 			let keys = host;
 			const byHost = hostId !== null && hostType !== null;
@@ -242,16 +269,26 @@ const createMonitoring = ({
 				if (keys === null) throw new errs.ItemNotFoundError(hostId);
 			}
 			// host is ignored when host_id and host_type select the host
-			const key = JSON.stringify([range, byHost ? null : host, hostType, hostId, keys, showIps, uniqueVisitors]);
+			const key = JSON.stringify([
+				range,
+				byHost ? null : host,
+				hostType,
+				hostId,
+				keys,
+				showIps,
+				uniqueVisitors,
+				hide,
+			]);
 			const {
 				top_ips: topIps,
 				countries,
+				hidden_requests: hiddenRequests,
 				...data
 			} = structuredClone(
 				await cached(
 					trafficCache,
 					key,
-					(time) => computeTraffic({ range, keys, showIps, uniqueVisitors, resolver }, time),
+					(at) => computeTraffic({ range, keys, showIps, uniqueVisitors, hide, resolver }, at),
 					CACHE_MS[range],
 				),
 			);
@@ -260,6 +297,16 @@ const createMonitoring = ({
 			let recentKeys = null;
 			if (byHost) recentKeys = keys;
 			else if (host) recentKeys = [host];
+			const time = now();
+			const from = rangeStart(range, time);
+			const hidden = await hiddenInfo({
+				hide,
+				requests: hiddenRequests,
+				// visitors are counted from the start of a UTC day, which can be earlier than the range
+				from: uniqueVisitors ? Math.min(from, visitorStartDay(range, time) * DAY) : from,
+				retentionDays: values.retention_days,
+				time,
+			});
 			return {
 				...data,
 				// an array, not an object keyed by code: the UI converts object keys and "--" is not a valid key there
@@ -267,7 +314,12 @@ const createMonitoring = ({
 					.map(([country, requests]) => ({ country, requests }))
 					.sort((a, b) => b.requests - a.requests),
 				...(showIps ? { top_ips: topIps } : {}),
-				recent: recentRequests(traffic.recent({ keys: recentKeys, limit: RECENT_LIMIT }), resolver, showIps),
+				recent: recentRequests(
+					traffic.recent({ keys: recentKeys, hide, limit: RECENT_LIMIT }),
+					resolver,
+					showIps,
+				),
+				hidden,
 				status: {
 					...status,
 					enabled: Boolean(values.traffic_enabled),
@@ -314,12 +366,14 @@ const createMonitoring = ({
 				top_country_today: null,
 				top_countries_today: null,
 				visitors_today: null,
+				hidden: null,
 			};
 			if (values.traffic_enabled) {
 				const uniqueVisitors = Boolean(values.unique_visitors);
+				const hide = hiddenClasses(values);
 				const today = structuredClone(
-					await cached(summaryCache, JSON.stringify([uniqueVisitors]), (time) =>
-						computeSummary(uniqueVisitors, time),
+					await cached(summaryCache, JSON.stringify([uniqueVisitors, hide]), (at) =>
+						computeSummary(uniqueVisitors, hide, at),
 					),
 				);
 				out.requests_today = today.requests_today;
@@ -331,6 +385,15 @@ const createMonitoring = ({
 				out.top_country_today = geo ? today.top_country_today : null;
 				out.top_countries_today = geo ? today.top_countries_today : null;
 				out.visitors_today = today.visitors_today;
+				const time = now();
+				out.hidden = await hiddenInfo({
+					hide,
+					requests: today.hidden_requests_today,
+					// the 24 hour graph, which starts before the UTC day does
+					from: (Math.floor(time / HOUR) - 23) * HOUR,
+					retentionDays: values.retention_days,
+					time,
+				});
 			}
 			return out;
 		},

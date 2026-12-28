@@ -7,6 +7,8 @@ const MONITORING_DEFAULTS = {
 	unique_visitors: false,
 	visitors_cap: 100000,
 	live_log_history: 200,
+	hide_local: false,
+	hide_tailscale: false,
 };
 const GEOIP_EDITIONS = ["GeoLite2-Country", "GeoLite2-ASN", "GeoLite2-City"];
 const GEOIP_DEFAULTS = {
@@ -21,6 +23,8 @@ const MONITORING_ENV_KEYS = {
 	unique_visitors: "TRAFFIC_UNIQUE_VISITORS",
 	visitors_cap: "TRAFFIC_VISITORS_CAP",
 	live_log_history: "LIVE_LOG_HISTORY",
+	hide_local: "TRAFFIC_HIDE_LOCAL",
+	hide_tailscale: "TRAFFIC_HIDE_TAILSCALE",
 };
 const GEOIP_ENV_KEYS = {
 	account_id: "GEOIP_ACCOUNT_ID",
@@ -78,6 +82,14 @@ const mergeMonitoringConfig = (stored, env) => {
 		values.live_log_history = Number.parseInt(env.LIVE_LOG_HISTORY, 10);
 		locked.push("live_log_history");
 	}
+	if (isSet(env.TRAFFIC_HIDE_LOCAL)) {
+		values.hide_local = env.TRAFFIC_HIDE_LOCAL === "true";
+		locked.push("hide_local");
+	}
+	if (isSet(env.TRAFFIC_HIDE_TAILSCALE)) {
+		values.hide_tailscale = env.TRAFFIC_HIDE_TAILSCALE === "true";
+		locked.push("hide_tailscale");
+	}
 	values.live_log_history =
 		Number.isInteger(values.live_log_history) && values.live_log_history >= 0
 			? Math.min(LIVE_LOG_HISTORY_MAX, values.live_log_history)
@@ -87,6 +99,17 @@ const mergeMonitoringConfig = (stored, env) => {
 		? Math.min(VISITORS_CAP_MAX, Math.max(VISITORS_CAP_MIN, values.visitors_cap))
 		: MONITORING_DEFAULTS.visitors_cap;
 	return { values, locked };
+};
+
+/**
+ * The classes of lib/network-class.js the monitoring pages leave out: hide_tailscale has no effect without hide_local
+ *
+ * @param   {Object}  values  effective monitoring settings
+ * @returns {string[]}
+ */
+const hiddenClasses = (values) => {
+	if (values.hide_local !== true) return [];
+	return values.hide_tailscale === true ? ["local", "tailscale"] : ["local"];
 };
 
 /**
@@ -178,6 +201,7 @@ const sanitizeGeoipMeta = (meta) => {
 
 export {
 	GEOIP_ENV_KEYS,
+	hiddenClasses,
 	MONITORING_ENV_KEYS,
 	mergeGeoipConfig,
 	mergeMonitoringConfig,

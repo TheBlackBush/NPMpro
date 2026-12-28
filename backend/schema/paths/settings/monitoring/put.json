@@ -56,6 +56,14 @@
 							"description": "Lines the Live log shows when it opens (0: only new lines)",
 							"example": 200
 						},
+						"hide_local": {
+							"type": "boolean",
+							"description": "Leave traffic from the local network (private, loopback and link-local addresses) out of the traffic statistics, the dashboard and the live log. Display only: it is still logged and counted. Default: off"
+						},
+						"hide_tailscale": {
+							"type": "boolean",
+							"description": "Also leave out Tailscale's addresses (100.64.0.0/10, which some internet providers and other VPNs use too, and fd7a:115c:a1e0::/48). Without effect while hide_local is off. Default: off"
+						},
 						"delete_stats": {
 							"type": "boolean",
 							"description": "Whether to delete all stored statistics (counts, top lists, IPs, visitor hashes) with this save. Only allowed together with traffic_enabled going from true to false"
@@ -83,6 +91,8 @@
 								"unique_visitors": false,
 								"visitors_cap": 100000,
 								"live_log_history": 200,
+								"hide_local": false,
+								"hide_tailscale": false,
 								"locked": [],
 								"locked_by": {},
 								"shadowed": []

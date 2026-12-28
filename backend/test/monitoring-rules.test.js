@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { mergeGeoipConfig, mergeMonitoringConfig, parseDbipEditions } from "../lib/monitoring-rules.js";
+import { hiddenClasses, mergeGeoipConfig, mergeMonitoringConfig, parseDbipEditions } from "../lib/monitoring-rules.js";
 
 it("monitoring defaults and env locks", () => {
 	assert.deepEqual(mergeMonitoringConfig({}, {}).values, {
@@ -10,6 +10,8 @@ it("monitoring defaults and env locks", () => {
 		unique_visitors: false,
 		visitors_cap: 100000,
 		live_log_history: 200,
+		hide_local: false,
+		hide_tailscale: false,
 	});
 	// Write log files (LOGROTATE, also set by GOA) neither turns on nor locks traffic statistics
 	for (const env of [{ LOGROTATE: "true" }, { LOGROTATE: "true", GOA: "true" }]) {
@@ -133,4 +135,22 @@ it("live_log_history: default 200, env sets and locks it, clamped to 0..1000, ju
 	// a stored value out of range stays usable
 	assert.equal(mergeMonitoringConfig({ live_log_history: 4000 }, {}).values.live_log_history, 1000);
 	assert.equal(mergeMonitoringConfig({ live_log_history: -3 }, {}).values.live_log_history, 200);
+});
+
+it("hide_local and hide_tailscale: off by default, the env wins and locks", () => {
+	// a row from before the two options (an older version or its backup)
+	const older = mergeMonitoringConfig({ traffic_enabled: true, show_ips: true }, {});
+	assert.deepEqual([older.values.hide_local, older.values.hide_tailscale], [false, false]);
+	const env = { TRAFFIC_HIDE_LOCAL: "false", TRAFFIC_HIDE_TAILSCALE: "true" };
+	const locked = mergeMonitoringConfig({ hide_local: true, hide_tailscale: false }, env);
+	assert.deepEqual([locked.values.hide_local, locked.values.hide_tailscale], [false, true]);
+	assert.deepEqual(locked.locked, ["hide_local", "hide_tailscale"]);
+});
+
+it("the hidden classes: Tailscale only together with the local network", () => {
+	assert.deepEqual(hiddenClasses({ hide_local: false, hide_tailscale: false }), []);
+	assert.deepEqual(hiddenClasses({ hide_local: false, hide_tailscale: true }), []);
+	assert.deepEqual(hiddenClasses({ hide_local: true, hide_tailscale: false }), ["local"]);
+	assert.deepEqual(hiddenClasses({ hide_local: true, hide_tailscale: true }), ["local", "tailscale"]);
+	assert.deepEqual(hiddenClasses({}), []);
 });

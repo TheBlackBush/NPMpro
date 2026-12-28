@@ -229,6 +229,8 @@ const ENV_VALUES = freezeAll([
 		TRAFFIC_UNIQUE_VISITORS: "unique_visitors",
 		TRAFFIC_VISITORS_CAP: "visitors_cap",
 		LIVE_LOG_HISTORY: "live_log_history",
+		TRAFFIC_HIDE_LOCAL: "hide_local",
+		TRAFFIC_HIDE_TAILSCALE: "hide_tailscale",
 	}),
 	...lockedIn("geoip", {
 		GEOIP_PROVIDER: "provider",

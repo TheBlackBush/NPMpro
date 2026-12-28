@@ -29,6 +29,7 @@ const hooks = {
 	onShowIpsOn: noop,
 	onUniqueVisitorsOff: noop,
 	onUniqueVisitorsOn: noop,
+	onHiddenTrafficChange: noop,
 	onGeoipCredentialsChange: noop,
 	runGeoipUpdate: async () => ({ ok: false, error: "GeoIP updater not available" }),
 };
@@ -43,7 +44,7 @@ const hooks = {
  * onShowIpsOff() runs before the save, after the saved IPs were deleted (a throw saves nothing). onShowIpsOn() runs
  * after show_ips was saved as on. onGeoipCredentialsChange() runs after saving. onUniqueVisitorsOff() runs before the
  * save when unique_visitors goes off (a throw saves nothing). onUniqueVisitorsOn() runs after unique_visitors was saved
- * as on. runGeoipUpdate() returns { ok, updated, error }.
+ * as on. onHiddenTrafficChange() runs after a save that changes what the monitoring pages leave out. runGeoipUpdate() returns { ok, updated, error }.
  *
  * @param {Object} next
  */

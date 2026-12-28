@@ -107,6 +107,7 @@ const traffic = createTrafficService({
 	getConfig: getMonitoringConfig,
 	loadState: stateMeta.loadState,
 	saveState: stateMeta.saveState,
+	clearSplit: stateMeta.clearSplit,
 	loadHosts,
 	loadVisitorKey: () =>
 		loadVisitorKey({ readMeta: stateMeta.readMeta, writeMeta: stateMeta.writeMeta, box: defaultSecretBox }),
@@ -170,6 +171,7 @@ const internalMonitoring = createMonitoring({
 		countVisitors: (args) => monitoringReads().countVisitors(args),
 	},
 	getConfig: getMonitoringConfig,
+	getSplitAt: stateMeta.splitAt,
 });
 
 /** Starts the monitoring timers in the background; a failure is logged and never stops the backend. */

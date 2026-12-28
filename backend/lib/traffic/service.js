@@ -51,6 +51,16 @@ const createStateMeta = ({ read, write }) => ({
 		await write({ ...meta, inode, offset });
 	},
 	readMeta: read,
+	/** Since when local and Tailscale requests are counted apart (ms); null when no older counts were there. */
+	splitAt: async () => {
+		const at = (await read())?.split_at;
+		return Number.isFinite(at) ? at : null;
+	},
+	/** The stored counts were deleted: none is older than the split any more. */
+	clearSplit: async () => {
+		const { split_at: at, ...meta } = (await read()) ?? {};
+		if (at !== undefined) await write(meta);
+	},
 	/** For loadVisitorKey(): only `visitor_key` is taken from the given meta. */
 	writeMeta: async ({ visitor_key }) => {
 		const meta = (await read()) ?? {};
@@ -62,7 +72,7 @@ const createStateMeta = ({ read, write }) => ({
  * The traffic statistics pipeline: access log reader, parser, GeoIP, counter and store on timers. Reads every 5 s while
  * enabled, flushes every 60 s (and saves the reader position after a successful flush), rolls up and prunes hourly.
  * Failures never throw out of the timers: they are logged and exposed by status(). The deps are the stores and loaders
- * (see test/monitoring-service.test.js); `loadVisitorKey`, `createReader`, `statLog`, `now` and `timers` are optional.
+ * (see test/monitoring-service.test.js); `loadVisitorKey`, `clearSplit`, `createReader`, `statLog`, `now` and `timers` are optional.
  */
 const createTrafficService = ({
 	store,
@@ -72,6 +82,7 @@ const createTrafficService = ({
 	saveState,
 	loadHosts,
 	loadVisitorKey = null,
+	clearSplit = async () => {},
 	createReader = (state) => createLogReader({ path: ACCESS_LOG, state, maxChunk: READ_MAX_CHUNK }),
 	statLog = () => stat(ACCESS_LOG),
 	now = Date.now,
@@ -386,6 +397,8 @@ const createTrafficService = ({
 				aggregator.reset();
 				recent.clear();
 				reader.resetSkipped();
+				// the counts are gone: a failure here only keeps a note about older data on the pages
+				await clearSplit().catch(logError("could not clear the time of the local traffic split"));
 			}),
 
 		/** Counts visitors again from the next line: the user switched them on and the setting is saved. */
@@ -404,7 +417,7 @@ const createTrafficService = ({
 		},
 
 		/** The newest requests (in memory, NPMpro's own are not recorded), newest first; `keys` are stored host keys. */
-		recent: ({ keys = null, limit = 100 } = {}) => recent.list({ keys, limit }),
+		recent: ({ keys = null, hide = [], limit = 100 } = {}) => recent.list({ keys, hide, limit }),
 
 		status: () => {
 			const read = reader.status();
@@ -444,6 +457,7 @@ const createTrafficHooks = ({ applyAccessLog, traffic, clearCaches = () => {} })
 		clearCaches();
 	},
 	onUniqueVisitorsOn: () => traffic.uniqueVisitorsOn(),
+	onHiddenTrafficChange: () => clearCaches(),
 });
 
 export { createStateMeta, createTrafficHooks, createTrafficService };

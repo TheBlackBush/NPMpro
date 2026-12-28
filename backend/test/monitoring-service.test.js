@@ -126,6 +126,7 @@ const setup = ({
 	visitorKey = { key: Buffer.alloc(32, 7), created: false },
 	store: givenStore = null,
 	logStat = null,
+	clearSplit: givenClearSplit = null,
 } = {}) => {
 	// the access log as statLog() sees it: { ino, size }, or null for a missing file
 	let logFile = logStat;
@@ -167,6 +168,7 @@ const setup = ({
 			keyLoads++;
 			return visitorKey instanceof Error ? Promise.reject(visitorKey) : Promise.resolve(visitorKey);
 		},
+		clearSplit: givenClearSplit ?? (() => Promise.resolve()),
 		createReader: reader.create,
 		statLog: () => {
 			if (logFile instanceof Error) return Promise.reject(logFile);
@@ -1187,6 +1189,17 @@ describe("traffic state meta", () => {
 		assert.ok(again.key.equals(first.key));
 	});
 
+	it("the time of the split survives a saved position and goes with the statistics", async () => {
+		const row = fakeRow({ inode: 1, offset: 5, visitor_key: "k", split_at: 1000 });
+		const meta = createStateMeta(row);
+		await meta.saveState({ inode: 1, offset: 9 });
+		assert.equal(await meta.splitAt(), 1000);
+		await meta.clearSplit();
+		assert.equal(await meta.splitAt(), null);
+		assert.deepEqual(row.get(), { inode: 1, offset: 9, visitor_key: "k" });
+		assert.equal(await createStateMeta(fakeRow(undefined)).splitAt(), null);
+	});
+
 	it("the key write only takes visitor_key and reads the current meta first", async () => {
 		const row = fakeRow({ inode: 1, offset: 5 });
 		const meta = createStateMeta(row);
@@ -1560,6 +1573,7 @@ describe("monitoring API", () => {
 
 	const trafficData = {
 		totals: { requests: 3, bytes: 300, error_rate: 0 },
+		hidden_requests: 0,
 		series: [{ bucket: 1, by_class: { "2xx": 3, "3xx": 0, "4xx": 0, "5xx": 0 } }],
 		hosts: [{ host: "example.com", requests: 3, bytes: 300 }],
 		top_countries: [{ country: "DE", requests: 3 }],
@@ -1637,6 +1651,7 @@ describe("monitoring API", () => {
 					if (failSummary) return Promise.reject(new Error("database is locked"));
 					return Promise.resolve({
 						requests_today: 3,
+						hidden_requests_today: 0,
 						series_24h: [{ bucket: 1, requests: 3 }],
 						error_rate_today: 0,
 						client_errors_today: 2,
@@ -1744,14 +1759,14 @@ describe("monitoring API", () => {
 		const out = await api.getTraffic(admin, { range: "7d", host: "" });
 		assert.ok(validTraffic(out), JSON.stringify(validTraffic.errors));
 		assert.equal(out.status.unique_visitors, true);
-		assert.deepEqual(visitorQueries[0], { startDay: today - 7, hosts: null });
+		assert.deepEqual(visitorQueries[0], { startDay: today - 7, hosts: null, hide: [] });
 		assert.deepEqual(out.totals.visitors, 10);
 		assert.equal(out.totals.visitors_capped, false);
 		const byName = Object.fromEntries(out.top_hosts.map((h) => [h.name, h]));
 		assert.equal(byName["example.com"].visitors, 20, "both keys of the host are counted together");
 		assert.deepEqual(
 			visitorQueries.find((q) => q.hosts?.includes("www.example.com")),
-			{ startDay: today - 7, hosts: ["example.com", "www.example.com"] },
+			{ startDay: today - 7, hosts: ["example.com", "www.example.com"], hide: [] },
 		);
 		assert.equal(byName._other.visitors, 10);
 		assert.equal(byName["capped.test"].visitors_capped, true);
@@ -1819,7 +1834,7 @@ describe("monitoring API", () => {
 		const { api, visitorQueries } = make({ values: { unique_visitors: true }, now: () => now });
 		const out = await api.getSummary(admin);
 		assert.equal(out.visitors_today, 10);
-		assert.deepEqual(visitorQueries, [{ startDay: Math.floor(now / 86400000), hosts: null }]);
+		assert.deepEqual(visitorQueries, [{ startDay: Math.floor(now / 86400000), hosts: null, hide: [] }]);
 		assert.ok(validSummary(out), JSON.stringify(validSummary.errors));
 		const off = await make({ values: { unique_visitors: true, traffic_enabled: false } }).api.getSummary(admin);
 		assert.equal(off.visitors_today, null);
@@ -1972,7 +1987,7 @@ describe("monitoring API", () => {
 			});
 			const out = await api.getTraffic(admin, { range: "24h", host: "" });
 			assert.ok(validTraffic(out), JSON.stringify(validTraffic.errors));
-			assert.deepEqual(recentQueries, [{ keys: null, limit: 100 }]);
+			assert.deepEqual(recentQueries, [{ keys: null, hide: [], limit: 100 }]);
 			assert.deepEqual(out.recent, [
 				{
 					time: "2026-10-24T08:15:30.000Z",
@@ -2020,8 +2035,8 @@ describe("monitoring API", () => {
 		await api.getTraffic(admin, { range: "7d", host: "", host_id: 1, host_type: "proxy" });
 		await api.getTraffic(admin, { range: "1h", host: "_other" });
 		assert.deepEqual(recentQueries, [
-			{ keys: ["example.com", "www.example.com"], limit: 100 },
-			{ keys: ["_other"], limit: 100 },
+			{ keys: ["example.com", "www.example.com"], hide: [], limit: 100 },
+			{ keys: ["_other"], hide: [], limit: 100 },
 		]);
 	});
 
@@ -2078,6 +2093,7 @@ describe("monitoring API", () => {
 			top_country_today: "DE",
 			top_countries_today: [{ country: "DE", requests: 3 }],
 			visitors_today: null,
+			hidden: { classes: [], requests: 0, split_since: null },
 		});
 		assert.ok(validSummary(full), JSON.stringify(validSummary.errors));
 
@@ -2101,6 +2117,7 @@ describe("monitoring API", () => {
 			top_country_today: null,
 			top_countries_today: null,
 			visitors_today: null,
+			hidden: null,
 		});
 		assert.ok(validSummary(off), JSON.stringify(validSummary.errors));
 
@@ -2204,6 +2221,22 @@ describe("traffic service: delete statistics", () => {
 		await t.service.flush();
 		assert.equal(t.store.flushed.length, flushedBefore);
 		assert.equal(t.service.status().dropped_requests, 0);
+	});
+
+	it("a failed clear of the time of the split is logged and the delete still goes on", async () => {
+		let cleared = 0;
+		const t = setup({
+			clearSplit: () => {
+				cleared += 1;
+				return Promise.reject(new Error("database is locked"));
+			},
+		});
+		await t.service.start();
+		await t.service.setEnabled(false);
+		await t.service.deleteStats();
+		assert.equal(cleared, 1);
+		assert.equal(t.store.calls.at(-1), "deleteAll");
+		assert.ok(t.errors.some((e) => e.includes("could not clear the time of the local traffic split")));
 	});
 
 	it("switching on starts at the end of the access log: lines written while off are not counted", async () => {
