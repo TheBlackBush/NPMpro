@@ -25,7 +25,7 @@
 		"maxmind": "5.1.1",
 		"multer": "2.5.0",
 		"mysql2": "3.27.0",
-		"nodemailer": "10.6.11",
+		"nodemailer": "11.2.0",
 		"objection": "4.4.6",
 		"openid-client": "6.9.1",
 		"otplib": "13.6.0",
