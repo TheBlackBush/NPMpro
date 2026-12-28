@@ -10,7 +10,7 @@ Both endpoints answer administrators only: a signed-in administrator, or an [API
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/monitoring/logs/sources` | Lists the five sources (`access`, `error`, `stream`, `tls`, `backend`), whether each is written now, the Lines shown on open setting (`history`) and which clients' lines the nginx sources leave out (`hidden.classes`: none, `local`, or `local` and `tailscale`, see [Hide local traffic](Monitoring#hide-local-traffic)). An unavailable source carries a `reason`, see [Sources](Monitoring-Live-log#sources). |
+| `GET /api/monitoring/logs/sources` | Lists the five sources (`access`, `error`, `stream`, `tls`, `backend`), whether each is written now, the Lines shown on open setting (`history`) and which clients' lines the nginx sources leave out (`hidden.classes`: a list, empty, with `local`, or with `local` and `tailscale`, see [Hide local traffic](Monitoring#hide-local-traffic)). An unavailable source carries a `reason`, see [Sources](Monitoring-Live-log#sources). |
 | `GET /api/monitoring/logs/stream` | Streams one source as [Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events). |
 
 ## Parameters of the stream

@@ -92,7 +92,7 @@ These variables are not supported anymore. If one is set, the container prints t
 
 ## Data and operations
 
-- **Local traffic is counted apart:** the first start adds columns to the tables of the traffic statistics and notes the time. Numbers from before stay as they are, so they still include local requests when you [hide local traffic](Monitoring#hide-local-traffic).
+- **Local traffic is counted apart from this update on:** older totals still include local requests when you [hide local traffic](Monitoring#hide-local-traffic). Nothing to do.
 - **Tailscale / CGNAT instead of Local network:** new requests from `100.64.0.0/10` and `fd7a:115c:a1e0::/48` are listed under this name, and the API returns the country value `~T` for them instead of `~L`. Check scripts that read the countries of `/api/monitoring/traffic`.
 - **Container log size:** the example compose.yaml and the Unraid template now keep the container logs to three files of 10 MB each (Docker keeps them without limit by default). An existing install keeps its unlimited logs: copy the `logging` block of [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/main/compose.yaml) into your own, or on Unraid add `--log-opt max-size=10m --log-opt max-file=3` to Extra Parameters (an installed template keeps its old value).
 - **PostgreSQL:** a database move needs PostgreSQL 15 or newer and refuses 13 and 14. An instance already running on 13 or 14 through `DB_POSTGRES_*` still starts; move it, see [Database](Database#moving-postgresql-to-a-new-major-version).
