@@ -16,7 +16,7 @@ Verwenden Sie **Klonen** im Menü des Hosts, um einen Host in ein neues Fenster 
 - **Optionen** (alle standardmäßig aus):
   - **noindex-Header senden und einige Bot-User-Agents blockieren**: bittet Suchmaschinen, die Seite nicht zu indexieren, und blockiert einige Crawler.
   - **Crowdsec Appsec deaktivieren**: schaltet CrowdSec AppSec nur für diesen Host ab. Wirkt nur, wenn AppSec eingerichtet ist.
-  - **Bot-Erkennung deaktivieren**: schaltet nur die Bot-Erkennung von CrowdSec ab, für Hosts, mit denen sich Apps verbinden. Die anderen AppSec-Prüfungen bleiben an. Dafür braucht CrowdSec eine kleine Regel; fehlt sie, sehen Administratoren eine Warnung mit den Schritten. Jeder eigene Pfad hat seinen eigenen Schalter.
+  - **Bot-Erkennung deaktivieren**: schaltet nur die Bot-Erkennung von CrowdSec ab, für Hosts, mit denen sich Apps verbinden. Die anderen AppSec-Prüfungen bleiben an. Dafür braucht CrowdSec eine kleine Regel; fehlt sie, sehen Administratoren eine Warnung mit den Schritten. Jeder benutzerdefinierte Pfad hat seinen eigenen Schalter.
   - **Request Buffering deaktivieren**: für http- und https-Upstreams. Lassen Sie das Buffering an, außer Sie laden große Dateien über eine schnelle, stabile Verbindung hoch. Wenn Sie das Request Buffering ausschalten, wird auch AppSec ausgeschaltet.
   - **Komprimierung durch Upstream aktivieren**: lässt den Dienst seine Antworten selbst komprimieren. Lassen Sie es aus, außer der Dienst braucht es. Nicht für `path` und `empty`.
   - **fancyindex aktivieren**: zeigt eine Dateiliste, wenn ein Ordner keine Indexdatei hat. Nur für `path`.

@@ -1216,7 +1216,7 @@
 	"host.flags.disable-request-buffering": "Disattiva il buffering delle richieste",
 	"host.flags.fancyindex": "Attiva fancyindex",
 	"host.flags.hint.appsec-request-buffering": "Disattivando questa opzione si riattiva anche il buffering delle richieste.",
-	"host.flags.hint.bot-detection": "Lascia passare le app che non possono risolvere la verifica del browser. Gli altri controlli AppSec restano attivi.",
+	"host.flags.hint.bot-detection": "Lascia passare le app che non possono risolvere il controllo del browser. Gli altri controlli AppSec restano attivi.",
 	"host.flags.hint.bot-detection-appsec-off": "Qui non c'è nulla da disattivare: CrowdSec AppSec è disattivato.",
 	"host.flags.hint.http-only": "Disponibile solo per upstream http e https.",
 	"host.flags.hint.not-path": "Non disponibile per gli schemi path e vuoto.",

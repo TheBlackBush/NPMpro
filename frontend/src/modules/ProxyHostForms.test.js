@@ -103,6 +103,23 @@ it("keeps the bot detection switch of the host and of each location, also in a c
 	}
 });
 
+it("sends the bot detection switch of the host and of each location with its own value", () => {
+	const host = {
+		...savedHost,
+		npmproCrowdsecBotDetectionOff: true,
+		locations: [
+			{ ...savedLocation, npmproCrowdsecBotDetectionOff: true },
+			{ ...savedLocation, id: 12, npmproCrowdsecBotDetectionOff: false },
+		],
+	};
+	const payload = proxyHostPayload(proxyHostDefaults(host, { isAdmin: false }));
+	assert.equal(payload.npmproCrowdsecBotDetectionOff, true);
+	assert.deepEqual(
+		payload.locations.map((location) => location.npmproCrowdsecBotDetectionOff),
+		[true, false],
+	);
+});
+
 it("starts a new proxy host with complete values in the window's order", () => {
 	const values = proxyHostDefaults(newHost);
 	assert.equal(newLocation().npmproProxyResponseBuffering, "on_auto");

@@ -1216,7 +1216,7 @@
 	"host.flags.disable-request-buffering": "リクエストバッファリングを無効化",
 	"host.flags.fancyindex": "fancyindex を有効化",
 	"host.flags.hint.appsec-request-buffering": "これをオフにすると、リクエストバッファリングも再びオンになります。",
-	"host.flags.hint.bot-detection": "ブラウザチェックを解けないアプリを通します。他の AppSec チェックはオンのままです。",
+	"host.flags.hint.bot-detection": "ブラウザ確認を通過できないアプリを通します。他の AppSec チェックはオンのままです。",
 	"host.flags.hint.bot-detection-appsec-off": "ここでオフにするものはありません。CrowdSec AppSec が無効になっています。",
 	"host.flags.hint.http-only": "http および https アップストリームでのみ使用できます。",
 	"host.flags.hint.not-path": "path スキームおよび空のスキームでは使用できません。",

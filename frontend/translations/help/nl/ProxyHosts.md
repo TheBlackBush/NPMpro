@@ -16,7 +16,7 @@ Gebruik **Dupliceren** in het menu van de host om een host naar een nieuw venste
 - **Opties** (allemaal standaard uit):
   - **Noindex-header versturen en sommige bot user agents blokkeren**: vraagt zoekmachines de site niet te indexeren en blokkeert enkele crawlers.
   - **Crowdsec Appsec uitschakelen**: schakelt CrowdSec AppSec alleen voor deze host uit. Werkt alleen als AppSec is ingesteld.
-  - **Botdetectie uitschakelen**: schakelt alleen de botdetectie van CrowdSec uit, voor hosts waarmee apps verbinden. De andere AppSec-controles blijven aan. Hiervoor is een kleine regel in CrowdSec nodig; ontbreekt die, dan zien beheerders een waarschuwing met de stappen. Elke eigen locatie heeft een eigen schakelaar.
+  - **Botdetectie uitschakelen**: schakelt alleen de botdetectie van CrowdSec uit, voor hosts waarmee apps verbinden. De andere AppSec-controles blijven aan. Hiervoor is een kleine regel in CrowdSec nodig; ontbreekt die, dan zien beheerders een waarschuwing met de stappen. Elke aangepaste locatie heeft een eigen schakelaar.
   - **Request Buffering uitschakelen**: voor http- en https-upstreams. Laat buffering aan, tenzij u grote bestanden uploadt over een snelle, stabiele verbinding. Als u request buffering uitschakelt, gaat ook AppSec uit.
   - **Upstream-compressie inschakelen**: laat de dienst zijn eigen antwoorden comprimeren. Laat het uit tenzij de dienst het nodig heeft. Niet voor `path` en `empty`.
   - **Fancyindex inschakelen**: toont een bestandslijst als een map geen indexbestand heeft. Alleen voor `path`.
