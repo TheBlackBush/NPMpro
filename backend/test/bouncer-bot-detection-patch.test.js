@@ -12,6 +12,7 @@ const DOCKERFILE = readFileSync(path.join(ROOT, "Dockerfile"), "utf8");
 const NGINX_CONF = readFileSync(path.join(ROOT, "rootfs/usr/local/nginx/conf/nginx.conf"), "utf8");
 const PATCH_FILE = /^\+\+\+ b\/(?<file>\S+)$/gmu;
 const LUA_COMMENT = /^\+\s*--/u;
+const EXEMPT_CALL = /- ExemptFromChallenge\("npmpro"\)/u;
 const DEFAULT_OFF = /map \$host \$crowdsec_disable_bot_detection \{\s*default 0;\s*\}/u;
 
 const lines = PATCH.split("\n");
@@ -54,7 +55,7 @@ it("the CrowdSec rule in the wiki reads that header", () => {
 	const wiki = readFileSync(path.join(ROOT, "wiki/CrowdSec-Bot-detection.md"), "utf8");
 	assert.ok(wiki.includes("req.Header.Get('X-Npmpro-Bot-Detection') == 'off'"));
 	assert.ok(wiki.includes("name: TheBlackBush/npmpro-bot-exempt"));
-	assert.ok(wiki.includes('ExemptFromChallenge("npmpro")'));
+	assert.match(wiki, EXEMPT_CALL);
 });
 
 it("leaves bot detection on by default in nginx.conf", () => {
