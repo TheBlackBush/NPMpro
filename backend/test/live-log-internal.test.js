@@ -180,6 +180,13 @@ describe("getSources", () => {
 			{ id: "tls", available: false, reason: "files-off" },
 			{ id: "backend", available: true },
 		]);
+		assert.deepEqual(out.hidden, { classes: [] });
+	});
+
+	it("names the classes the streams leave out", async () => {
+		const { live, state } = make();
+		state.monitoring = { ...MON, hide_local: true, hide_tailscale: true };
+		assert.deepEqual((await live.getSources(fakeAccess())).hidden, { classes: ["local", "tailscale"] });
 	});
 });
 
@@ -336,6 +343,47 @@ describe("openStream", () => {
 		assert.equal(lines[0].fields.status, 200);
 		assert.equal(lines[0].fields.target, "/x?[hidden]");
 		assert.ok(!lines[0].raw.includes("secret"));
+	});
+
+	it("leaves lines of hidden clients out of the live lines and the history", async () => {
+		const local = ACCESS_LINE.replace("1.2.3.4", "192.168.1.5");
+		const { live, specs, state } = make({
+			readLines: (_path, options) => Promise.resolve([local, ACCESS_LINE].filter((raw) => options.accept(raw))),
+		});
+		const passes = (spec, raw) => spec.filter(spec.transform(raw));
+		await open(live, { query: { source: "access" } });
+		assert.equal(passes(specs[0], local), true);
+		assert.equal((await specs[0].history({ inode: 1, offset: 1 })).length, 2);
+		state.monitoring = { ...MON, hide_local: true };
+		await open(live, { query: { source: "access" } });
+		assert.equal(passes(specs[1], local), false);
+		assert.equal(passes(specs[1], ACCESS_LINE), true);
+		const lines = await specs[1].history({ inode: 1, offset: 1 });
+		assert.deepEqual(
+			lines.map((line) => line.fields.ip),
+			["1.2.3.4"],
+		);
+	});
+
+	it("an open stream follows a changed setting with its next re-check", async () => {
+		const local = ACCESS_LINE.replace("1.2.3.4", "192.168.1.5");
+		const { live, specs, state } = make({ createAccess: () => ({ load: async () => {}, isAdmin: true }) });
+		await open(live, { query: { source: "access" } });
+		const passes = () => specs[0].filter(specs[0].transform(local));
+		state.monitoring = { ...MON, hide_local: true };
+		assert.equal(passes(), true);
+		await specs[0].recheck();
+		assert.equal(passes(), false);
+		state.monitoring = { ...MON };
+		await specs[0].recheck();
+		assert.equal(passes(), true);
+	});
+
+	it("the backend log is never filtered by client", async () => {
+		const { live, specs, state } = make();
+		state.monitoring = { ...MON, hide_local: true };
+		await open(live, { query: { source: "backend" } });
+		assert.equal(specs[0].filter(specs[0].transform("x, client: 192.168.1.5, y")), true);
 	});
 
 	it("looks up the host names for the error source", async () => {

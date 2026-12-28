@@ -1,4 +1,10 @@
+import { networkClass } from "../network-class.js";
+
 const ADMIN_UI = "npmpro";
+// error and TLS lines name the client as `, client: <address>`
+const CLIENT = /, client: (?<ip>[^\s,]+)/gu;
+// nginx cuts an error line at 2048 bytes: from about here on, its own client field may be missing
+const ERROR_LINE_CUT = 1990;
 
 /**
  * @param   {number}  status
@@ -63,4 +69,25 @@ const createLineFilter = ({ source, host, hostNames, status, q }) => {
 	return (entry) => byHost(entry) && byStatus(entry) && (needle === "" || entry.raw.toLowerCase().includes(needle));
 };
 
-export { createLineFilter, statusClass };
+/**
+ * The classes (lib/network-class.js) of the clients a line names; empty when it names none.
+ *
+ * An error line can hold text of the client (a path with ", client: 10.0.0.1" in it), so every address counts: a line is
+ * hidden only when all of them are. A line that nginx may have cut before its own client field names none.
+ *
+ * @param   {string}  source
+ * @param   {string}  raw       the line before redaction
+ * @param   {Object}  [fields]  the columns of an access or stream line
+ * @returns {Array<"local"|"tailscale"|null>}
+ */
+const lineClasses = (source, raw, fields) => {
+	if (source === "access" || source === "stream") return fields?.ip ? [networkClass(fields.ip)] : [];
+	if (Buffer.byteLength(raw) >= ERROR_LINE_CUT) return [];
+	return [...raw.matchAll(CLIENT)].map((match) => networkClass(match.groups.ip));
+};
+
+/** Whether a line is left out: it names clients and all of them belong to a hidden class. */
+const isHiddenLine = (classes, hide) =>
+	hide.length > 0 && classes.length > 0 && classes.every((name) => hide.includes(name));
+
+export { createLineFilter, isHiddenLine, lineClasses, statusClass };

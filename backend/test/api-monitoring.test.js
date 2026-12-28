@@ -308,6 +308,7 @@ it("hides local traffic in the answers without touching nginx or the stored coun
 	const summary = (await admin.get("/monitoring/summary")).body;
 	assert.equal(summary.requests_today, 9);
 	assert.equal(summary.hidden.requests, 6);
+	assert.deepEqual((await admin.get("/monitoring/logs/sources")).body.hidden, { classes: ["local", "tailscale"] });
 	assert.equal(reloads(api), calls);
 	const audit = await api.db("audit_log").where({ object_type: "setting" }).orderBy("id", "desc").first();
 	assert.equal(JSON.parse(audit.meta).hide_local, true);

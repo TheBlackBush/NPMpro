@@ -43,7 +43,10 @@
 										"available": true
 									}
 								],
-								"history": 200
+								"history": 200,
+								"hidden": {
+									"classes": []
+								}
 							}
 						}
 					},

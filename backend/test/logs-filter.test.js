@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createLineFilter, statusClass } from "../lib/logs/filter.js";
+import { createLineFilter, isHiddenLine, lineClasses, statusClass } from "../lib/logs/filter.js";
 
 const access = (hostId, status = 200, raw = "line") => ({ raw, fields: { hostId, status } });
 
@@ -140,3 +140,51 @@ const QUERY = /\?.*? /u;
 function redacted(request) {
 	return `[01/Dec/2026:12:04:30 +0000] a.example.com 1.2.3.4 0.001 "${request.replace(QUERY, "?[hidden] ")}" 200 1`;
 }
+
+describe("hidden clients", () => {
+	const LOCAL = ["local"];
+	const BOTH = ["local", "tailscale"];
+	const hidden = (source, raw, fields, hide = BOTH) => isHiddenLine(lineClasses(source, raw, fields), hide);
+	const error = (client, request = "GET / HTTP/1.1") =>
+		`2026/12/29 10:00:00 [error] 1#1: *1 connect() failed, client: ${client}, server: a.example.com, request: "${request}", host: "a.example.com"`;
+
+	it("access and stream lines go by their client field", () => {
+		for (const source of ["access", "stream"]) {
+			assert.equal(hidden(source, "x", { ip: "192.168.1.5" }), true);
+			assert.equal(hidden(source, "x", { ip: "100.64.1.5" }), true);
+			assert.equal(hidden(source, "x", { ip: "100.64.1.5" }, LOCAL), false);
+			assert.equal(hidden(source, "x", { ip: "192.168.1.5" }, []), false);
+			assert.equal(hidden(source, "x", { ip: "8.8.8.8" }), false);
+			assert.equal(hidden(source, "x", { ip: null }), false);
+			assert.equal(hidden(source, "not parsed", undefined), false);
+			assert.equal(hidden(source, "x", { ip: "unix:" }), false);
+		}
+	});
+
+	it("error and TLS lines go by the client they name, a line without one stays", () => {
+		for (const source of ["error", "tls"]) {
+			assert.equal(hidden(source, error("192.168.1.5")), true);
+			assert.equal(hidden(source, error("fd00::5")), true);
+			assert.equal(hidden(source, error("8.8.8.8")), false);
+			assert.equal(hidden(source, error("unix:")), false);
+			assert.equal(hidden(source, "2026/12/29 10:00:00 [notice] 1#1: signal process started"), false);
+		}
+	});
+
+	it("an address a visitor writes into the request does not hide the line", () => {
+		assert.equal(hidden("error", error("8.8.8.8", "GET /, client: 10.0.0.1, HTTP/1.1")), false);
+		assert.equal(
+			hidden(
+				"error",
+				`2026/12/29 10:00:00 [error] 1#1: *1 open() "/x, client: 10.0.0.1, y" failed, client: 8.8.8.8, server: a`,
+			),
+			false,
+		);
+		// nginx cut the line before its own client field: only the forged one is left
+		const long = `2026/12/29 10:00:00 [error] 1#1: *1 open() "/, client: 10.0.0.1, ${"a".repeat(2048)}`.slice(
+			0,
+			2047,
+		);
+		assert.equal(hidden("error", long), false);
+	});
+});
