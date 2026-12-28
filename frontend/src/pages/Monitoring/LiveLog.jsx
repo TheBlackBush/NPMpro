@@ -8,6 +8,7 @@ import { useDeadHosts, useProxyHosts, useRedirectionHosts, useStreams } from "sr
 import { useLiveLogSources } from "src/hooks/useLiveLogSources";
 import { useLogStream } from "src/hooks/useLogStream";
 import { intl, T } from "src/locale";
+import { hiddenLinesId } from "src/modules/HiddenTraffic";
 import {
 	ANNOUNCE_MS,
 	emptyMessageId,
@@ -159,6 +160,7 @@ export default function LiveLog() {
 			redact={redact}
 			onRedact={setRedact}
 			disabled={off}
+			hiddenId={off ? null : hiddenLinesId(sourceData?.hidden, source)}
 			connection={stream.connection}
 			closedReason={stream.closedReason}
 			onReconnect={stream.reconnect}

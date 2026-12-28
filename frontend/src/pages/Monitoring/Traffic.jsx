@@ -30,6 +30,7 @@ import {
 	isCountryCode,
 	rangeOptions,
 } from "src/modules/Monitoring";
+import { HiddenTrafficNote } from "./HiddenTrafficNote";
 import { exactHint, StatusLine, VisitorsCard } from "./TrafficCards";
 import { HostBadge, RecentTable } from "./TrafficRecent";
 import { extraText, Toolbar } from "./TrafficToolbar";
@@ -311,6 +312,7 @@ const Traffic = () => {
 			{data?.status.enabled === false ? null : (
 				<Toolbar range={range} filter={filter} onRange={onRange} onFilter={onFilter} />
 			)}
+			{data?.status.enabled ? <HiddenTrafficNote hidden={data.hidden} requests={data.totals.requests} /> : null}
 			{content}
 		</div>
 	);
