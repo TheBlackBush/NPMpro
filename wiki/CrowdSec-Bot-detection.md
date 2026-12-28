@@ -52,6 +52,8 @@ NPMpro asks when you open the page, with one or two harmless requests to AppSec,
 
 Use this for hosts that apps connect to, for example Home Assistant, Jellyfin or Nextcloud. It needs a small rule in CrowdSec, once, and then a switch on each host.
 
+The rule needs CrowdSec 1.8.0 or newer, like bot detection itself, and an NPMpro release newer than 2026.12.1. Do not add it for an older release: that one passes a visitor's own header on, so a bot could skip the check. Before you go back to an older release, remove the rule (see the end of this section).
+
 **1. Give CrowdSec the rule.** Keep this order: CrowdSec does not start when the acquisition file names a configuration that is not there, and a typo in the name stops it at every restart.
 
 1. Create `/opt/crowdsec/conf/appsec-configs/npmpro-bot-exempt.yaml` with this content:
@@ -73,8 +75,6 @@ Use this for hosts that apps connect to, for example Home Assistant, Jellyfin or
    ```
 4. Test the configuration: `docker exec crowdsec crowdsec -t`. It must end without an error such as `no appsec-config found`. Do not restart CrowdSec before it does.
 5. Restart CrowdSec: `docker restart crowdsec`.
-
-The rule needs CrowdSec 1.8.0 or newer, like bot detection itself, and an NPMpro release newer than 2026.12.1. Do not add it for an older release: that one passes a visitor's own header on, so a bot could skip the check. Before you go back to an older release, remove the rule (see the end of this section).
 
 **2. Turn on the switch.** Open the proxy host and turn on **Disable bot detection** under **Options**. Each custom location has its own switch and does not take over the host's: turn it on there too if the app uses that path. Like **Disable Crowdsec Appsec**, it does not reach the sign-in paths of forward authentication or locations you write yourself under Advanced. While **Disable Crowdsec Appsec** is on, the switch is greyed out, because AppSec checks nothing there.
 
