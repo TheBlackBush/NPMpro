@@ -1,6 +1,6 @@
 // Monitoring, Traffic and the dashboard with clients from the local network: requests made from the runner
 // (a private address) are counted under the country "~L", which Traffic shows as "Local network" with a house icon and
-// the dashboard's Top countries today card leaves out. The flow turns traffic statistics on, sends requests to a 404
+// the dashboard's Top countries today card leaves out; and the switch that hides them. The first flow turns traffic statistics on, sends requests to a 404
 // host over plain HTTP, waits for the counted row through the API and puts the settings back. It needs a country
 // database on the instance (the smoke test copies a test one); without it the flow prints why and skips.
 //
@@ -28,13 +28,13 @@ const HTTP_PORT = process.env.CHECK_HTTP_PORT ?? 80;
 const httpUrl = (base) => HTTP_URL || `http://${new URL(base).hostname}:${HTTP_PORT}`;
 
 // one request with the name of a host (no kept-alive connection, so a reload of nginx cannot reset it)
-function send(base) {
+function send(base, host) {
 	const url = new URL(httpUrl(base));
 	const options = {
 		host: url.hostname,
 		port: url.port || 80,
 		path: `/flow-local-${Date.now().toString(36)}`,
-		headers: { host: HOST, connection: "close" },
+		headers: { host, connection: "close" },
 		agent: false,
 		timeout: 10_000,
 	};
@@ -43,19 +43,19 @@ function send(base) {
 			answer.resume();
 			answer.on("end", () => resolve(answer.statusCode));
 		});
-		req.on("timeout", () => req.destroy(new Error(`${HOST}: no answer`)));
+		req.on("timeout", () => req.destroy(new Error(`${host}: no answer`)));
 		req.on("error", reject);
 		req.end();
 	});
 }
 
 // the first requests after a save can meet the reload of nginx: sent again a few times
-async function sendRetry(base) {
+async function sendRetry(base, host = HOST) {
 	let last;
 	for (let attempt = 0; attempt < SEND_TRIES; attempt += 1) {
 		try {
 			// biome-ignore lint/performance/noAwaitInLoops: one try after the other
-			return await send(base);
+			return await send(base, host);
 		} catch (error) {
 			last = error;
 			await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -167,4 +167,107 @@ async function localNetworkTraffic({ admin, base }) {
 	}
 }
 
-export const monitoringFlows = [{ name: "local network traffic", run: localNetworkTraffic }];
+const HIDE_HOST = "flow-hide.example.com";
+const SWITCH_LOCAL = "#monitoring-hide-local";
+const SWITCH_TAILSCALE = "#monitoring-hide-tailscale";
+
+const trafficOf = (api, host = "") => api("GET", `/monitoring/traffic?range=24h${host ? `&host=${host}` : ""}`);
+
+// requests are sent until the statistics have them (the log is read and flushed on a timer)
+async function waitForCount(api, base, host) {
+	const deadline = Date.now() + WAIT_MS;
+	while (Date.now() < deadline) {
+		// biome-ignore lint/performance/noAwaitInLoops: one round after the other
+		await sendRetry(base, host);
+		const { totals } = await trafficOf(api, host);
+		if (totals.requests > 0) return totals.requests;
+		await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+	}
+	throw new Error(`no request of ${host} is counted after ${WAIT_MS / 1000} s`);
+}
+
+// Settings, Local traffic: the second switch waits for the first one; the save is read back through the API
+async function switchHideLocal(page, api, on) {
+	await page.goto("/settings/monitoring");
+	const local = page.locator(SWITCH_LOCAL);
+	await local.waitFor();
+	const second = page.locator(SWITCH_TAILSCALE);
+	if ((await second.isDisabled()) !== on)
+		throw new Error(`the Tailscale switch is ${on ? "usable" : "greyed out"} before the first one changes`);
+	await local.setChecked(on);
+	if ((await second.isDisabled()) === on) throw new Error("the Tailscale switch does not follow the first one");
+	await Promise.all([
+		page.waitForResponse(
+			(answer) => answer.url().includes("/settings/monitoring") && answer.request().method() === "PUT",
+		),
+		page.locator("form").getByRole("button", { name: "Save", exact: true }).click(),
+	]);
+	const stored = await api("GET", "/settings/monitoring");
+	if (stored.hide_local !== on) throw new Error(`hide_local is ${stored.hide_local}, expected ${on}`);
+}
+
+// the note on Traffic, the dashboard's requests card and the Live log, there or not
+async function hiddenNotes(page, shown) {
+	await page.goto(`/monitoring/traffic?host=${HIDE_HOST}`);
+	await page.getByText("Requests over time").first().waitFor();
+	const note = page.locator("[data-hidden-traffic]");
+	if (shown) {
+		await note.getByText("Local network traffic is hidden").waitFor();
+		// only this machine asks for the host, so nothing is left and the note says what to check
+		await note.getByRole("link", { name: "What to check" }).waitFor();
+	} else if ((await note.count()) > 0) throw new Error("Traffic says something is hidden while the option is off");
+	await page.goto("/");
+	const card = page.locator("[data-slot=card]").filter({ hasText: "Requests today" }).first();
+	await card.waitFor();
+	const inCard = ((await card.textContent()) ?? "").includes("Local hidden");
+	if (inCard !== shown) throw new Error(`the requests card ${inCard ? "says" : "does not say"} that local is hidden`);
+	await page.goto("/monitoring/live");
+	await page.locator("#live-source").waitFor();
+	const lines = page.locator("[data-hidden-lines]");
+	if (shown) await lines.waitFor();
+	else if ((await lines.count()) > 0) throw new Error("the Live log says lines are hidden while the option is off");
+}
+
+async function hideLocalTraffic({ admin, base }) {
+	const { page, api } = admin;
+	const before = await readLogSwitches(api);
+	const settings = await api("GET", "/settings/monitoring");
+	if ((before.locked.trafficEnabled && !before.trafficEnabled) || settings.locked.includes("hide_local")) {
+		console.log("  (traffic statistics or hide_local are locked here: the hide local traffic flow is skipped)");
+		return;
+	}
+	try {
+		await setLogSwitches(api, { trafficEnabled: true });
+		await api("PUT", "/settings/monitoring", { hide_local: false });
+		await api("POST", "/nginx/dead-hosts", { domain_names: [HIDE_HOST] });
+		const counted = await waitForCount(api, base, HIDE_HOST);
+		await hiddenNotes(page, false);
+
+		await switchHideLocal(page, api, true);
+		const hidden = await trafficOf(api, HIDE_HOST);
+		if (hidden.totals.requests !== 0 || hidden.hidden.requests < counted)
+			throw new Error(`${hidden.totals.requests} requests left, ${hidden.hidden.requests} hidden of ${counted}`);
+		await hiddenNotes(page, true);
+
+		await switchHideLocal(page, api, false);
+		const again = await trafficOf(api, HIDE_HOST);
+		if (again.totals.requests < counted) throw new Error("the hidden requests are not back");
+		await hiddenNotes(page, false);
+		console.log("hide local traffic: numbers and notes follow the switch, and the requests are back after it");
+	} finally {
+		await cleanUp(api);
+		try {
+			await api("PUT", "/settings/monitoring", { hide_local: settings.hide_local });
+			await setLogSwitches(api, {
+				trafficEnabled: before.locked.trafficEnabled ? undefined : before.trafficEnabled,
+			});
+		} catch (error) {
+			console.error(`restoring the monitoring settings failed: ${String(error.message).split("\n")[0]}`);
+		}
+	}
+}
+
+export const monitoringFlows = [
+	{ name: "local network traffic", run: localNetworkTraffic },
+	{ name: "hide local traffic", run: hideLocalTraffic },
+];
