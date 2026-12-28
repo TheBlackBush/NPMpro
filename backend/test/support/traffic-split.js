@@ -3,13 +3,16 @@ import { it } from "node:test";
 import { createStore } from "../../lib/traffic/store.js";
 import { up } from "../../migrations/20261229120000_traffic_local_split.js";
 
-// The local and Tailscale part of the traffic counts on each database engine: the migration, and what is stored.
-// ctx.knex: a database with the monitoring tables before the split and an empty `setting` table (settingTable).
+// The local and Tailscale part of the traffic counts on each database engine: the migration, and what the reads leave
+// out. ctx.knex: a database with the monitoring tables before the split and an empty `setting` table (settingTable).
 
 const NOW = Date.UTC(2027, 0, 10, 12, 30, 0);
 const MIN = Math.floor(NOW / 60000);
 const HOUR = Math.floor(NOW / 3600000);
 const DAY = Math.floor(NOW / 86400000);
+const RANGES = ["1h", "24h", "7d", "30d"];
+const LOCAL = ["local"];
+const BOTH = ["local", "tailscale"];
 const STATE = "traffic-state";
 
 const settingTable = (knex) =>
@@ -138,6 +141,90 @@ const trafficSplitTests = (ctx) => {
 				["33", 2],
 			],
 		);
+	});
+
+	it("leaves the hidden classes out of totals, error rate, chart and hosts, before and after the roll-up", async () => {
+		const store = createStore(ctx.knex);
+		await store.deleteAll();
+		await store.flush(FLUSH);
+		await store.flush({ minutes: [m(MIN - 5, "a.example.com", "2xx", [1, 1])] });
+		const read = (range, hide, host = "") => store.queryTraffic({ range, host, hide, now: NOW });
+		const check = async () => {
+			for (const [hide, day, month, hidden] of [
+				[[], 21, 29, [0, 0]],
+				[LOCAL, 6, 12, [15, 17]],
+				[BOTH, 3, 8, [18, 21]],
+			]) {
+				const short = await read("24h", hide);
+				const long = await read("30d", hide);
+				assert.deepEqual([short.totals.requests, long.totals.requests], [day, month]);
+				assert.deepEqual([short.hidden_requests, long.hidden_requests], hidden);
+				assert.equal(long.totals.bytes, month * 10);
+				const chart = long.series.flatMap((point) => Object.values(point.by_class)).reduce((a, b) => a + b, 0);
+				assert.equal(chart, month);
+				assert.equal(
+					long.hosts.reduce((sum, row) => sum + row.requests, 0),
+					month,
+				);
+				// every 5xx answer went to a local client
+				assert.equal(short.totals.error_rate, hide.length === 0 ? 4 / 21 : 0);
+				// a host only the local network used is not in the list
+				assert.equal(
+					long.hosts.some((row) => row.host === "home.example.com"),
+					hide.length === 0,
+				);
+			}
+			for (const range of RANGES) {
+				const all = await read(range, BOTH);
+				assert.deepEqual(all, await read(range, BOTH, ["a.example.com", "home.example.com"]), range);
+			}
+		};
+		await check();
+		await store.rollUpAndPrune({ now: NOW, retentionDays: 30 });
+		await check();
+		const today = await store.summary({ now: NOW, hide: BOTH });
+		assert.deepEqual([today.requests_today, today.hidden_requests_today, today.server_errors_today], [3, 18, 0]);
+		assert.equal((await store.summary({ now: NOW })).requests_today, 21);
+	});
+
+	it("leaves hidden countries and addresses out before the list is cut", async () => {
+		const store = createStore(ctx.knex);
+		await store.deleteAll();
+		await store.flush(FLUSH);
+		const read = (hide) => store.queryTraffic({ range: "24h", showIps: true, hide, now: NOW });
+		const all = await read([]);
+		assert.deepEqual(all.countries, { DE: 3, "~L": 14, "~T": 3 });
+		assert.equal(all.top_ips.length, 10);
+		assert.equal(
+			all.top_ips.some((row) => row.ip === "8.8.8.8"),
+			false,
+		);
+		const local = await read(LOCAL);
+		assert.deepEqual(local.countries, { DE: 3, "~T": 3 });
+		assert.deepEqual(local.top_ips, [
+			{ ip: "100.64.1.5", requests: 50 },
+			{ ip: "other", requests: 32 },
+			{ ip: "8.8.8.8", requests: 3 },
+		]);
+		const both = await read(BOTH);
+		assert.deepEqual(both.countries, { DE: 3 });
+		assert.deepEqual(both.top_ips, [
+			{ ip: "8.8.8.8", requests: 3 },
+			{ ip: "other", requests: 2 },
+		]);
+	});
+
+	it("counts visitors without the hidden classes; a full day stays marked", async () => {
+		const store = createStore(ctx.knex);
+		await store.deleteAll();
+		await store.flush(FLUSH);
+		const count = (hide, hosts = null) => store.countVisitors({ startDay: DAY, hosts, hide });
+		assert.deepEqual(await count([]), { visitors: 3, capped: false });
+		assert.deepEqual(await count(LOCAL), { visitors: 2, capped: false });
+		assert.deepEqual(await count(BOTH), { visitors: 1, capped: false });
+		assert.deepEqual(await count(BOTH, ["home.example.com"]), { visitors: 0, capped: false });
+		await store.flush({ visitors: [{ day: DAY, host: "a.example.com", hash: "" }] });
+		assert.deepEqual(await count(BOTH), { visitors: 1, capped: true });
 	});
 };
 
