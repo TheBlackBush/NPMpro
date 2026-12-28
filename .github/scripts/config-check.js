@@ -196,6 +196,29 @@ const hosts = [
 	]),
 	[
 		"proxy-hosts",
+		"proxy with bot detection turned off for the host and for one location",
+		{
+			...plainProxy("bot-detection-off"),
+			npmpro_crowdsec_bot_detection_off: true,
+			locations: [
+				{
+					path: "/app",
+					forward_scheme: "http",
+					forward_host: "127.0.0.1",
+					forward_port: 8081,
+					npmpro_crowdsec_bot_detection_off: true,
+				},
+				{ path: "/plain", forward_scheme: "http", forward_host: "127.0.0.1", forward_port: 8081 },
+			],
+		},
+		{
+			npmpro_crowdsec_bot_detection_off: true,
+			"locations.0.npmpro_crowdsec_bot_detection_off": true,
+			"locations.1.npmpro_crowdsec_bot_detection_off": false,
+		},
+	],
+	[
+		"proxy-hosts",
 		"path host with fancyindex",
 		{
 			domain_names: ["files.check.example.com"],
@@ -943,6 +966,40 @@ try {
 			failures.push(`with the bouncer on, X-Forwarded-Host at the upstream is ${upstream["x-forwarded-host"]}`);
 		}
 		console.log("checked: the AppSec sees the client's headers, the upstream does not");
+
+		// bot detection off (patches/lua-cs-bouncer-bot-detection.patch): the AppSec request says so only for the host or
+		// location with the switch on, whatever the client sends itself
+		const BOT_HEADER = "x-npmpro-bot-detection";
+		const BOT_HOSTS = ["bot-host.check.example.com", "bot-location.check.example.com"];
+		for (const [index, domain] of BOT_HOSTS.entries()) {
+			const made = await must("POST", "/nginx/proxy-hosts", {
+				...echoTarget,
+				domain_names: [domain],
+				npmpro_crowdsec_bot_detection_off: index === 0,
+				locations: [{ ...echoTarget, path: "/other", npmpro_crowdsec_bot_detection_off: index === 1 }],
+			});
+			echoHosts.push(made.id);
+			const state = await stateOf("proxy-hosts", made.id);
+			if (state.npmpro_nginx_online !== true) failures.push(`bot detection host ${domain}: ${state.npmpro_nginx_err}`);
+			await echoed(domain, {});
+		}
+		for (const [host, path, want] of [
+			[BOT_HOSTS[0], "/", "off"],
+			[BOT_HOSTS[0], "/other", undefined],
+			[BOT_HOSTS[1], "/", undefined],
+			[BOT_HOSTS[1], "/other", "off"],
+		]) {
+			for (const fromClient of [undefined, "off", "on"]) {
+				appsecRequests.length = 0;
+				const done = await plainGet(host, path, fromClient ? { [BOT_HEADER]: fromClient } : {});
+				const request = appsecRequests.find((headers) => headers["x-crowdsec-appsec-host"] === host);
+				if (done.status !== 200 || !request || request[BOT_HEADER] !== want) {
+					const got = request ? request[BOT_HEADER] : "no AppSec request";
+					failures.push(`${BOT_HEADER} ${fromClient} to ${host}${path}: ${done.status}, the AppSec got ${got}, not ${want}`);
+				}
+			}
+		}
+		console.log("checked: the AppSec is told to leave out bot detection only where the switch is on");
 
 		// a refused API key fails open, loudly (patches/lua-cs-bouncer-appsec-key-refused.patch, the admin UI's local
 		// peer skip in nginx.conf): failure action deny and the admin UI checked, AppSec answering 200 at first

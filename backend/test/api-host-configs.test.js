@@ -207,6 +207,32 @@ it("stores the bot detection switch of a host and of a location, each with its o
 	assert.equal(refused.status, 400);
 });
 
+const BOT_OFF_LINE = "set $crowdsec_disable_bot_detection 1;";
+const countOf = (text, part) => text.split(part).length - 1;
+
+it("writes the bot detection switch only into location / or the custom location that has it", async () => {
+	const target = { forward_host: "10.0.4.1", forward_port: 8080 };
+	const onHost = await configOf(await make({ [BOT_OFF]: true, locations: [{ path: "/plain", ...target }] }));
+	assert.equal(countOf(onHost, BOT_OFF_LINE), 1);
+	assert.ok(block(onHost, "location / {").includes(BOT_OFF_LINE));
+	const onLocation = await configOf(await make({ locations: [{ path: "/app", ...target, [BOT_OFF]: true }] }));
+	assert.equal(countOf(onLocation, BOT_OFF_LINE), 1);
+	assert.ok(block(onLocation, 'location "/app" {').includes(BOT_OFF_LINE));
+	// AppSec stays on for both
+	assert.equal(countOf(onHost + onLocation, "set $crowdsec_disable_appsec"), 0);
+});
+
+it("writes the bot detection switch into the PHP location too, which does not run the set around it", async () => {
+	const php = { forward_scheme: "path", forward_host: "/var/www/php", forward_port: 83 };
+	const PHP_LOCATION = "location ~* [^/]\\.php(?:$|/) {";
+	const onHost = await configOf(await make({ ...php, [BOT_OFF]: true }));
+	assert.equal(countOf(onHost, BOT_OFF_LINE), 2);
+	assert.ok(block(onHost, PHP_LOCATION).includes(BOT_OFF_LINE));
+	const onLocation = await configOf(await make({ locations: [{ path: "/php", ...php, [BOT_OFF]: true }] }));
+	assert.equal(countOf(onLocation, BOT_OFF_LINE), 2);
+	assert.ok(block(onLocation, PHP_LOCATION).includes(BOT_OFF_LINE));
+});
+
 const BUFFERING_LINES = {
 	on_auto: [],
 	on_forced: ["proxy_ignore_headers X-Accel-Buffering;"],
@@ -1134,7 +1160,7 @@ it("oauth2-proxy: the auth check sets $args from $npmpro_oauth2proxy_query, the 
 
 const NO_GRPC_AUTHORIZATION = /grpc_set_header Authorization \$authentik_auth;/u;
 const NO_GRPC_IDENTITY = /grpc_set_header (?:X-|Remote-|Authorization)/u;
-const TV_LINE = /^TV="39"$/mu;
+const TV_LINE = /^TV="40"$/mu;
 const GRPC_HEADERS = {
 	tinyauth: [
 		"grpc_set_header Remote-User $tinyauth_remote_user;",
@@ -1250,7 +1276,7 @@ it("forward auth anubis on a gRPC host and location writes no grpc_set_header id
 	assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_IDENTITY);
 });
 
-it("the template version is 39", async () => {
+it("the template version is 40", async () => {
 	const envs = await readFile(path.join(import.meta.dirname, "../../rootfs/usr/local/bin/envs.sh"), "utf8");
 	assert.match(envs, TV_LINE);
 });
@@ -1472,6 +1498,7 @@ it("writes the defaults of a host created with only the required fields", async 
 	assert.match(main, /more_set_headers "X-Frame-Options: SAMEORIGIN";/u);
 	assert.match(main, /proxy_set_header Accept-Encoding "";/u);
 	assert.doesNotMatch(config, /set \$crowdsec_disable_appsec/u);
+	assert.equal(config.includes("crowdsec_disable_bot_detection"), false);
 	assert.doesNotMatch(config, /noindex/u);
 	assert.doesNotMatch(config, /proxy_buffering off/u);
 	assert.doesNotMatch(config, /proxy_request_buffering off/u);
