@@ -45,6 +45,11 @@ it("applies the patch in the image build as the last bouncer patch, before the f
 	assert.ok(DOCKERFILE.indexOf("mv /src/lua-cs-bouncer/lib/*") > apply, "before the files move");
 });
 
+it("NPMpro's own question about the CrowdSec rule sends the same header", () => {
+	const source = readFileSync(path.join(ROOT, "backend/lib/crowdsec/connection-test.js"), "utf8");
+	assert.ok(source.includes('{ "X-Npmpro-Bot-Detection": "off" }'));
+});
+
 it("leaves bot detection on by default in nginx.conf", () => {
 	assert.match(NGINX_CONF, DEFAULT_OFF);
 });
