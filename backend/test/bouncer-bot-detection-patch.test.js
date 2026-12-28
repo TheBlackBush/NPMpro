@@ -50,6 +50,12 @@ it("NPMpro's own question about the CrowdSec rule sends the same header", () => 
 	assert.ok(source.includes('{ "X-Npmpro-Bot-Detection": "off" }'));
 });
 
+it("the CrowdSec rule in the wiki reads that header", () => {
+	const wiki = readFileSync(path.join(ROOT, "wiki/CrowdSec-Bot-detection.md"), "utf8");
+	assert.ok(wiki.includes("req.Header.Get('X-Npmpro-Bot-Detection') == 'off'"));
+	assert.ok(wiki.includes("name: TheBlackBush/npmpro-bot-exempt"));
+});
+
 it("leaves bot detection on by default in nginx.conf", () => {
 	assert.match(NGINX_CONF, DEFAULT_OFF);
 });

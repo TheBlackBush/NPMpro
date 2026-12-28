@@ -2,7 +2,7 @@
 
 For administrators who want to keep automated browsers away from their hosts, and to choose the page visitors see during the check. Part of [CrowdSec](CrowdSec).
 
-Bot detection checks every new browser with a short page before it reaches your site. It is off until you set it up in CrowdSec: the default collection `TheBlackBush/npmpro` does not include it. Clients that cannot solve the check, such as mobile apps or API clients, are blocked, so use it only for hosts that are opened in a browser. AppSec must work first ([steps 4 and 7 of the install guide](CrowdSec-Install#4-create-the-acquisition-file)). Full documentation: https://doc.crowdsec.net/docs/next/appsec/bot_detection/enable.
+Bot detection checks every new browser with a short page before it reaches your site. It is off until you set it up in CrowdSec: the default collection `TheBlackBush/npmpro` does not include it. Clients that cannot solve the check, such as mobile apps or API clients, are blocked: [turn it off](#turn-it-off-for-one-host) for the hosts they use. AppSec must work first ([steps 4 and 7 of the install guide](CrowdSec-Install#4-create-the-acquisition-file)). Full documentation: https://doc.crowdsec.net/docs/next/appsec/bot_detection/enable.
 
 ## Which collection
 
@@ -44,9 +44,44 @@ NPMpro asks when you open the page, with one harmless request to AppSec, and kee
 
 ## Turn it off
 
-- **For one host:** turn on **Disable Crowdsec Appsec** on the host (each custom location has its own switch). This turns off all of AppSec there, not only bot detection. Use it for hosts that apps connect to.
+- **For one host or location:** see [below](#turn-it-off-for-one-host). The other AppSec checks stay on.
 - **For the admin UI:** choose **Bans only** in **Settings, CrowdSec, Admin UI and CrowdSec**.
 - **Everywhere:** comment the line of step 2 out again and restart CrowdSec. Installing the collection alone does not turn the check on: the line decides.
+
+### Turn it off for one host
+
+Use this for hosts that apps connect to, for example Home Assistant, Jellyfin or Nextcloud. It needs a small rule in CrowdSec, once, and then a switch on each host.
+
+**1. Give CrowdSec the rule.** Keep this order: CrowdSec's AppSec does not start when the acquisition file names a rule that is not there.
+
+1. Create `/opt/crowdsec/conf/appsec-configs/npmpro-bot-exempt.yaml` with this content:
+   ```yaml
+   name: TheBlackBush/npmpro-bot-exempt
+   inband:
+     pre_eval:
+       - filter: req.Header.Get('X-Npmpro-Bot-Detection') == 'off'
+         apply:
+           - ExemptFromChallenge("npmpro")
+   ```
+2. Check that CrowdSec sees it: `docker exec crowdsec cscli appsec-configs list` shows `TheBlackBush/npmpro-bot-exempt`.
+3. Add it to the AppSec part of the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file):
+   ```yaml
+   appsec_configs:
+     - crowdsecurity/appsec-default
+     - crowdsecurity/appsec-bot-*
+     - TheBlackBush/npmpro-bot-exempt
+   ```
+4. Restart CrowdSec: `docker restart crowdsec`.
+
+The rule needs CrowdSec 1.8.0 or newer, like bot detection itself, and an NPMpro release newer than 2026.12.1. Do not add it for an older release: that one passes a visitor's own header on, so a bot could skip the check. Before you go back to an older release, remove the rule (see the end of this section).
+
+**2. Turn on the switch.** Open the proxy host and turn on **Disable bot detection** under **Options**. Each custom location has its own switch and does not take over the host's: turn it on there too if the app uses that path. Like **Disable Crowdsec Appsec**, it does not reach the sign-in paths of forward authentication or locations you write yourself under Advanced. While **Disable Crowdsec Appsec** is on, the switch is greyed out, because AppSec checks nothing there.
+
+If CrowdSec does not have the rule, administrators see a warning beside the switch. The host can still be saved, but the check stays on, so nothing gets less safe. After you add the rule, wait 30 seconds and open the host again.
+
+NPMpro tells CrowdSec with a header in its own request to AppSec. It sets or removes this header on every request, so a visitor cannot send it to skip the check. Other proxies do not do this: if another proxy asks the same CrowdSec AppSec, a visitor of that proxy could send the header, so do not add the rule there.
+
+To remove the rule again, take the line out of the acquisition file first, restart CrowdSec, and then delete the file.
 
 ## The page visitors see
 
