@@ -233,6 +233,24 @@ it("writes the bot detection switch into the PHP location too, which does not ru
 	assert.ok(block(onLocation, PHP_LOCATION).includes(BOT_OFF_LINE));
 });
 
+const APPSEC_OFF_LINE = "set $crowdsec_disable_appsec 1;";
+
+it("writes Disable Crowdsec Appsec into the PHP location too, alone and beside the bot detection switch", async () => {
+	const php = { forward_scheme: "path", forward_host: "/var/www/php", forward_port: 83 };
+	const PHP_LOCATION = "location ~* [^/]\\.php(?:$|/) {";
+	for (const botOff of [false, true]) {
+		const switches = { npmpro_crowdsec_appsec: true, [BOT_OFF]: botOff };
+		const onHost = await configOf(await make({ ...php, ...switches }));
+		const onLocation = await configOf(await make({ locations: [{ path: "/php", ...php, ...switches }] }));
+		for (const config of [onHost, onLocation]) {
+			assert.equal(countOf(config, APPSEC_OFF_LINE), 2);
+			assert.ok(block(config, PHP_LOCATION).includes(APPSEC_OFF_LINE));
+			assert.equal(countOf(config, BOT_OFF_LINE), botOff ? 2 : 0);
+			assert.equal(block(config, PHP_LOCATION).includes(BOT_OFF_LINE), botOff);
+		}
+	}
+});
+
 const BUFFERING_LINES = {
 	on_auto: [],
 	on_forced: ["proxy_ignore_headers X-Accel-Buffering;"],
