@@ -1216,7 +1216,7 @@
 	"host.flags.disable-request-buffering": "Desativar Buffering de Pedidos",
 	"host.flags.fancyindex": "Ativar fancyindex",
 	"host.flags.hint.appsec-request-buffering": "Desativar isto também volta a ativar o buffering de pedidos.",
-	"host.flags.hint.bot-detection": "Deixa passar as aplicações que não conseguem resolver a verificação do navegador. As outras verificações do AppSec continuam ativas.",
+	"host.flags.hint.bot-detection": "Ignora aqui a verificação de bots do CrowdSec, para que as aplicações móveis e de computador se possam ligar. O CrowdSec continua a bloquear ataques.",
 	"host.flags.hint.bot-detection-appsec-off": "Não há nada para desativar aqui: o CrowdSec AppSec está desativado.",
 	"host.flags.hint.http-only": "Só disponível para upstreams http e https.",
 	"host.flags.hint.not-path": "Não disponível para os esquemas path e vazio.",

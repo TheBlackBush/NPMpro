@@ -1216,7 +1216,7 @@
 	"host.flags.disable-request-buffering": "Вимкнути буферизацію запитів",
 	"host.flags.fancyindex": "Увімкнути fancyindex",
 	"host.flags.hint.appsec-request-buffering": "Вимкнення також знову вмикає буферизацію запитів.",
-	"host.flags.hint.bot-detection": "Пропускає застосунки, які не можуть пройти перевірку браузера. Інші перевірки AppSec залишаються ввімкненими.",
+	"host.flags.hint.bot-detection": "Пропускає тут перевірку CrowdSec на ботів, щоб мобільні та настільні застосунки могли підключатися. CrowdSec і далі блокує атаки.",
 	"host.flags.hint.bot-detection-appsec-off": "Тут немає чого вимикати: CrowdSec AppSec вимкнено.",
 	"host.flags.hint.http-only": "Доступно лише для upstream http і https.",
 	"host.flags.hint.not-path": "Недоступно для схеми path і порожньої схеми.",

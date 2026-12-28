@@ -1216,7 +1216,7 @@
 	"host.flags.disable-request-buffering": "Désactiver la mise en tampon des requêtes",
 	"host.flags.fancyindex": "Activer fancyindex",
 	"host.flags.hint.appsec-request-buffering": "Désactiver cette option réactive aussi la mise en tampon des requêtes.",
-	"host.flags.hint.bot-detection": "Laisse passer les applications qui ne peuvent pas résoudre la vérification du navigateur. Les autres contrôles AppSec restent actifs.",
+	"host.flags.hint.bot-detection": "Ignore ici la vérification anti-bot de CrowdSec, pour que les applications mobiles et de bureau puissent se connecter. CrowdSec bloque toujours les attaques.",
 	"host.flags.hint.bot-detection-appsec-off": "Rien à désactiver ici : CrowdSec AppSec est désactivé.",
 	"host.flags.hint.http-only": "Disponible uniquement pour les upstreams http et https.",
 	"host.flags.hint.not-path": "Non disponible pour les schémas path et vide.",

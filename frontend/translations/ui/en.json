@@ -1216,7 +1216,7 @@
 	"host.flags.disable-request-buffering": "Disable Request Buffering",
 	"host.flags.fancyindex": "Enable fancyindex",
 	"host.flags.hint.appsec-request-buffering": "Turning this off also turns request buffering back on.",
-	"host.flags.hint.bot-detection": "Lets apps in that cannot solve the browser check. Other AppSec checks stay on.",
+	"host.flags.hint.bot-detection": "Skips CrowdSec's bot check here, so mobile and desktop apps can connect. CrowdSec still blocks attacks.",
 	"host.flags.hint.bot-detection-appsec-off": "Nothing to turn off here: CrowdSec AppSec is disabled.",
 	"host.flags.hint.http-only": "Only available for http and https upstreams.",
 	"host.flags.hint.not-path": "Not available for the path and empty schemes.",
