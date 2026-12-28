@@ -40,7 +40,7 @@ To see the check, open one of your hosts in a private window. NPMpro also shows 
 | AppSec not set up | No AppSec URL is set in **Settings, CrowdSec**. |
 | Unknown | AppSec does not answer, refuses the API key or blocks the question. **Test connection** in **Settings, CrowdSec** shows the first two. |
 
-NPMpro asks when you open the page, with one harmless request to AppSec, and keeps the answer for 30 seconds. After a change in CrowdSec, wait that long and reload the page.
+NPMpro asks when you open the page, with one or two harmless requests to AppSec, and keeps the answer for 30 seconds. After a change in CrowdSec, wait that long and reload the page.
 
 ## Turn it off
 
@@ -52,7 +52,7 @@ NPMpro asks when you open the page, with one harmless request to AppSec, and kee
 
 Use this for hosts that apps connect to, for example Home Assistant, Jellyfin or Nextcloud. It needs a small rule in CrowdSec, once, and then a switch on each host.
 
-**1. Give CrowdSec the rule.** Keep this order: CrowdSec's AppSec does not start when the acquisition file names a rule that is not there.
+**1. Give CrowdSec the rule.** Keep this order: CrowdSec does not start when the acquisition file names a configuration that is not there, and a typo in the name stops it at every restart.
 
 1. Create `/opt/crowdsec/conf/appsec-configs/npmpro-bot-exempt.yaml` with this content:
    ```yaml
@@ -64,22 +64,23 @@ Use this for hosts that apps connect to, for example Home Assistant, Jellyfin or
            - ExemptFromChallenge("npmpro")
    ```
 2. Check that CrowdSec sees it: `docker exec crowdsec cscli appsec-configs list` shows `TheBlackBush/npmpro-bot-exempt`.
-3. Add it to the AppSec part of the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file):
+3. Add it to the AppSec part of the [acquisition file](CrowdSec-Install#4-create-the-acquisition-file). Add only the last line to your list; the block shows the whole list as an example:
    ```yaml
    appsec_configs:
      - crowdsecurity/appsec-default
      - crowdsecurity/appsec-bot-*
      - TheBlackBush/npmpro-bot-exempt
    ```
-4. Restart CrowdSec: `docker restart crowdsec`.
+4. Test the configuration: `docker exec crowdsec crowdsec -t`. It must end without an error such as `no appsec-config found`. Do not restart CrowdSec before it does.
+5. Restart CrowdSec: `docker restart crowdsec`.
 
 The rule needs CrowdSec 1.8.0 or newer, like bot detection itself, and an NPMpro release newer than 2026.12.1. Do not add it for an older release: that one passes a visitor's own header on, so a bot could skip the check. Before you go back to an older release, remove the rule (see the end of this section).
 
 **2. Turn on the switch.** Open the proxy host and turn on **Disable bot detection** under **Options**. Each custom location has its own switch and does not take over the host's: turn it on there too if the app uses that path. Like **Disable Crowdsec Appsec**, it does not reach the sign-in paths of forward authentication or locations you write yourself under Advanced. While **Disable Crowdsec Appsec** is on, the switch is greyed out, because AppSec checks nothing there.
 
-If CrowdSec does not have the rule, administrators see a warning beside the switch. The host can still be saved, but the check stays on, so nothing gets less safe. After you add the rule, wait 30 seconds and open the host again.
+If you turn the switch on and CrowdSec does not have the rule, administrators see a warning below it. The host can still be saved, but the check stays on, so nothing gets less safe. After you add the rule, wait 30 seconds and open the host again.
 
-NPMpro tells CrowdSec with a header in its own request to AppSec. It sets or removes this header on every request, so a visitor cannot send it to skip the check. Other proxies do not do this: if another proxy asks the same CrowdSec AppSec, a visitor of that proxy could send the header, so do not add the rule there.
+NPMpro tells CrowdSec with a header in its own request to AppSec. It sets or removes this header on every request, so a visitor cannot send it to skip the check. Other proxies do not do this: if another proxy asks the same CrowdSec AppSec, a visitor of that proxy could send the header. Do not add the rule to that CrowdSec.
 
 To remove the rule again, take the line out of the acquisition file first, restart CrowdSec, and then delete the file.
 
