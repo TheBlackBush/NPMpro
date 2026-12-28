@@ -33,6 +33,13 @@ Controlam o separador Tráfego da página Monitorização. Todas se aplicam logo
 
 Países e redes precisam das bases de dados GeoIP (Definições, GeoIP).
 
+### Tráfego local
+
+O que o separador Tráfego, o painel e o separador Registo em direto deixam de fora. Tudo continua a ser registado e contado. Aplica-se logo ao guardar. Variáveis: `TRAFFIC_HIDE_LOCAL`, `TRAFFIC_HIDE_TAILSCALE`.
+
+- **Ocultar o tráfego da rede local**: Deixa de fora os pedidos de endereços privados, como 192.168.1.20, no separador Tráfego, no painel e no registo em direto. Desative para os voltar a ver, incluindo os contados entretanto. Predefinição: desativado.
+- **Ocultar também o tráfego do Tailscale**: Deixa de fora também os endereços do Tailscale (100.64.0.0/10 e a sua gama IPv6). Alguns fornecedores de internet e outras VPN também usam 100.64.0.0/10, pelo que pode ocultar visitantes reais. Só funciona em conjunto com «Ocultar o tráfego da rede local». Predefinição: desativado.
+
 ### Registo em direto
 
 O separador Registo em direto mostra ao abrir este número das últimas linhas do registo, de 0 a 1000. Predefinição: 200. 0 mostra apenas as linhas novas. Uma vista já aberta mantém as suas linhas. Variável: `LIVE_LOG_HISTORY`.

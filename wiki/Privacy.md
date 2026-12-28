@@ -54,7 +54,7 @@ Please report other connections you see.
 
 ## Visitor hashes
 
-Count unique visitors (Settings, Logs & monitoring, see [Monitoring](Monitoring#traffic)) stores the hash of a visitor IP once per host and UTC day, never the IP. The hash is the first 16 bytes of an HMAC-SHA256 of the IP. The key is random, created once and stored encrypted in the database, and it never leaves the server. The same visitor has the same hash on every host and day, so the 7 and 30 day ranges count a visitor once. An IPv4-mapped IPv6 address counts as IPv4. Other IPv6 addresses count per /64 network, so one device that changes its address counts once and several users on the same /64 count as one. The hashes are kept for the traffic retention days, and turning the setting off deletes them.
+Count unique visitors (Settings, Logs & monitoring, see [Monitoring](Monitoring#traffic)) stores the hash of a visitor IP once per host and UTC day, never the IP. The hash is the first 16 bytes of an HMAC-SHA256 of the IP. The key is random, created once and stored encrypted in the database, and it never leaves the server. A mark next to the hash says whether the address was on the local network, a Tailscale address or neither, for [Hide local traffic](Monitoring#hide-local-traffic). The same visitor has the same hash on every host and day, so the 7 and 30 day ranges count a visitor once. An IPv4-mapped IPv6 address counts as IPv4. Other IPv6 addresses count per /64 network, so one device that changes its address counts once and several users on the same /64 count as one. The hashes are kept for the traffic retention days, and turning the setting off deletes them.
 
 ## GeoIP and map credits
 

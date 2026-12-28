@@ -33,6 +33,13 @@ Deze sturen het tabblad Verkeer van de pagina Monitoring aan. Alle gelden direct
 
 Landen en netwerken hebben de GeoIP-databases nodig (Instellingen, GeoIP).
 
+### Lokaal verkeer
+
+Wat het tabblad Verkeer, het dashboard en het tabblad Livelog weglaten. Alles wordt nog steeds gelogd en geteld. Geldt direct bij het opslaan. Variabelen: `TRAFFIC_HIDE_LOCAL`, `TRAFFIC_HIDE_TAILSCALE`.
+
+- **Verkeer van het lokale netwerk verbergen**: Laat verzoeken van privéadressen, zoals 192.168.1.20, weg uit het tabblad Verkeer, het dashboard en de livelog. Zet dit uit om ze weer te zien, ook de verzoeken die intussen zijn geteld. Standaard: uit.
+- **Ook Tailscale-verkeer verbergen**: Laat ook de adressen van Tailscale weg (100.64.0.0/10 en het IPv6-bereik). Sommige internetproviders en andere VPN's gebruiken 100.64.0.0/10 ook, dus dit kan echte bezoekers verbergen. Werkt alleen samen met 'Verkeer van het lokale netwerk verbergen'. Standaard: uit.
+
 ### Live log
 
 Het tabblad Live log toont bij het openen zoveel van de laatste logregels, van 0 tot 1000. Standaard: 200. 0 toont alleen nieuwe regels. Een al geopende weergave houdt zijn regels. Variabele: `LIVE_LOG_HISTORY`.

@@ -10,7 +10,7 @@ Both endpoints answer administrators only: a signed-in administrator, or an [API
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/monitoring/logs/sources` | Lists the five sources (`access`, `error`, `stream`, `tls`, `backend`), whether each is written now, and the Lines shown on open setting (`history`). An unavailable source carries a `reason`, see [Sources](Monitoring-Live-log#sources). |
+| `GET /api/monitoring/logs/sources` | Lists the five sources (`access`, `error`, `stream`, `tls`, `backend`), whether each is written now, the Lines shown on open setting (`history`) and which clients' lines the nginx sources leave out (`hidden.classes`: none, `local`, or `local` and `tailscale`, see [Hide local traffic](Monitoring#hide-local-traffic)). An unavailable source carries a `reason`, see [Sources](Monitoring-Live-log#sources). |
 | `GET /api/monitoring/logs/stream` | Streams one source as [Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events). |
 
 ## Parameters of the stream
@@ -24,7 +24,7 @@ Both endpoints answer administrators only: a signed-in administrator, or an [API
 | `redact` | `1` (default) hides query strings and referrers, `0` shows them. |
 | `history` | How many earlier lines to send first, from 0 up to the Lines shown on open setting (default: the setting). |
 
-`status` and `redact` are refused with 400 for `backend`. An unknown or repeated parameter, or one that does not fit the source, is answered with 400 before the stream starts. A browser resumes with the `Last-Event-ID` header (see below).
+`status` and `redact` are refused with 400 for `backend`. Hiding local clients is a setting, not a parameter: it applies to the history and to new lines, and reaches an open stream within a minute. An unknown or repeated parameter, or one that does not fit the source, is answered with 400 before the stream starts. A browser resumes with the `Last-Event-ID` header (see below).
 
 ## Event format
 

@@ -5,6 +5,7 @@ Administrators use the Monitoring page to see how much traffic the hosts get, wh
 | I want to... | Page |
 | --- | --- |
 | Count requests, bytes and visitors per host | [Traffic](#traffic) |
+| Leave the own network out of the numbers | [Hide local traffic](#hide-local-traffic) |
 | See countries and networks on the map | [GeoIP](#geoip) |
 | See the active CrowdSec bans | [CrowdSec tab](#crowdsec-tab) |
 | Read a web log report | [GoAccess](#goaccess) |
@@ -32,12 +33,34 @@ Only this setting or `TRAFFIC_STATS=true` turns the statistics on. Write log fil
 - **Retention:** counts are stored per minute for the last 24 hours and per hour for the retention period (30 days by default, 7 to 365).
 - **Other hosts:** requests for names that are not one of your hosts (the default site, requests by IP, random names, trailing wildcard or regex names) are grouped as "Other hosts".
 - **Not counted:** requests to the admin UI port (`NPM_PORT`, also behind a remapped Docker port), which includes the container health check.
-- **Local network:** private, loopback, link-local and CGNAT client addresses count as Local network. If many outside visitors show up there, a local proxy (the Docker userland proxy, a tunnel) hides their addresses: see [The logs show the wrong client IPs](Troubleshooting#the-logs-show-the-wrong-client-ips).
+- **Local network:** private, loopback and link-local client addresses count as Local network. Tailscale addresses (`100.64.0.0/10`, which some internet providers use for carrier-grade NAT, and `fd7a:115c:a1e0::/48`) count as Tailscale / CGNAT. Both can be [hidden](#hide-local-traffic). If many outside visitors show up there, a local proxy (the Docker userland proxy, a tunnel) hides their addresses: see [The logs show the wrong client IPs](Troubleshooting#the-logs-show-the-wrong-client-ips).
 - **Top hosts:** a row groups one host with all its domain names and links to the page filtered to that host. Every top list shows at most 10 rows.
 - **Show visitor IPs** (off by default) additionally stores the top visitor IPs. Turning it off deletes all stored IPs.
 - **Count unique visitors** (off by default) shows how many different visitors each host has per day and for the selected range, without storing any IP. A visitor counts once per host and UTC day (IPv6 addresses per /64 network). A range starts at the beginning of its first UTC day, so 24 hours can cover two days, and the 1 hour range shows the current UTC day. A host that reaches the visitor limit on a day (100000 by default, 1000 to 1000000) shows "100000+". Turning it off deletes all stored hashes. How the hash is made and what it protects: [Privacy](Privacy#visitor-hashes).
 
 The menu entry is there for every administrator, because the Live log tab always has the backend log. `/monitoring` opens the Traffic tab while traffic statistics are on or the CrowdSec bouncer is configured, else the Live log tab. The dashboard row follows the same rule.
+
+## Hide local traffic
+
+Requests from your own network can make up most of the numbers. Two switches under Settings, Logs & monitoring, Local traffic leave them out, both off by default:
+
+- **Hide local network traffic** (`TRAFFIC_HIDE_LOCAL`): private, loopback and link-local addresses.
+- **Also hide Tailscale traffic** (`TRAFFIC_HIDE_TAILSCALE`): `100.64.0.0/10` and `fd7a:115c:a1e0::/48`. It works only together with the first switch. Some internet providers and other VPNs use `100.64.0.0/10` too, so real visitors can be hidden. A Tailscale device that reaches NPMpro through a subnet router has the address of that router and counts as local.
+
+This changes only what the pages show. Everything is still logged and counted, blocking and rate limits stay as they are, and after you switch it off the hidden requests are back, also the ones counted in the meantime. A save applies at once, without an nginx reload.
+
+| Place | What is left out |
+| --- | --- |
+| Traffic tab | Hidden requests in the totals, chart, error rate, hosts, unique visitors, countries, map, top IPs and recent requests |
+| Dashboard | Hidden requests in today's requests, chart, error rate and visitors |
+| [Live log](Monitoring-Live-log) | Lines of hidden clients in the access, stream, error and TLS logs; lines without a client address stay |
+| CrowdSec tab, bans on the dashboard | Nothing: a blocked device of your own network stays visible |
+| Backend log, log files, GoAccess | Nothing |
+
+The API and the MCP tools answer with the same numbers as the pages. The Traffic tab says how many requests are hidden.
+
+- **Older numbers:** NPMpro counts local requests apart since the version that brought the switches. Numbers from before that update still include them, and the Traffic tab names the time until when. The note goes away by itself once the range no longer reaches back that far. Unique visitors are counted per UTC day, so the whole day of the update counts as older.
+- **Everything is hidden:** if no request is left although you expect visitors from the internet, NPMpro probably sees the address of a proxy, a tunnel or the Docker gateway instead of theirs: see [The logs show the wrong client IPs](Troubleshooting#the-logs-show-the-wrong-client-ips).
 
 ## GeoIP
 

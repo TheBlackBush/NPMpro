@@ -33,6 +33,13 @@ Ils pilotent l'onglet Trafic de la page Surveillance. Tous s'appliquent immédia
 
 Les pays et les réseaux demandent les bases GeoIP (Paramètres, GeoIP).
 
+### Trafic local
+
+Ce que l'onglet Trafic, le tableau de bord et l'onglet Journal en direct laissent de côté. Tout reste journalisé et compté. S'applique immédiatement à l'enregistrement. Variables : `TRAFFIC_HIDE_LOCAL`, `TRAFFIC_HIDE_TAILSCALE`.
+
+- **Masquer le trafic du réseau local** : Retire les requêtes des adresses privées, par exemple 192.168.1.20, de l'onglet Trafic, du tableau de bord et du journal en direct. Désactivez l'option pour les revoir, y compris celles comptées entre-temps. Par défaut : désactivé.
+- **Masquer aussi le trafic Tailscale** : Retire aussi les adresses de Tailscale (100.64.0.0/10 et sa plage IPv6). Certains fournisseurs d'accès et d'autres VPN utilisent également 100.64.0.0/10, de vrais visiteurs peuvent donc être masqués. Ne fonctionne qu'avec « Masquer le trafic du réseau local ». Par défaut : désactivé.
+
 ### Journal en direct
 
 L'onglet Journal en direct affiche à son ouverture ce nombre de dernières lignes du journal, de 0 à 1000. Par défaut : 200. 0 n'affiche que les nouvelles lignes. Une vue déjà ouverte garde ses lignes. Variable : `LIVE_LOG_HISTORY`.
