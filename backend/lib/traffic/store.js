@@ -1,6 +1,6 @@
 import db from "../../db.js";
-import { LOCAL_NETWORK } from "../blocked-address.js";
-import { ALL_HOSTS, cutoffs, errorRate, fillSeries, minutesToHours } from "./rollup.js";
+import { NETWORK_CLASSES } from "../network-class.js";
+import { ALL_HOSTS, cutoffs, errorRate, fillSeries, minutesToHours, SPLIT_COLUMNS } from "./rollup.js";
 
 const MINUTE = 60000;
 const HOUR = 3600000;
@@ -21,9 +21,12 @@ const TOP_COUNTRIES_TODAY = 7;
 
 const num = (v) => Number(v);
 
+const classCountry = (name) => NETWORK_CLASSES[name].country;
+const CLASS_COUNTRIES = Object.keys(NETWORK_CLASSES).map(classCountry);
+
 const TABLES = {
-	minutes: ["traffic_minute", ["bucket", "host", "status_class"], ["requests", "bytes"]],
-	hours: ["traffic_hour", ["bucket", "host", "status_class"], ["requests", "bytes"]],
+	minutes: ["traffic_minute", ["bucket", "host", "status_class"], ["requests", "bytes", ...SPLIT_COLUMNS]],
+	hours: ["traffic_hour", ["bucket", "host", "status_class"], ["requests", "bytes", ...SPLIT_COLUMNS]],
 	countries: ["traffic_country_hour", ["bucket", "host", "country"], ["requests"]],
 	asns: ["traffic_asn_hour", ["bucket", "host", "asn"], ["requests"]],
 	ips: ["traffic_ip_hour", ["bucket", "host", "ip"], ["requests"]],
@@ -64,12 +67,13 @@ const addRows = async (trx, kind, rows = []) => {
 		const hit = merged.get(keyOf(row));
 		if (hit) {
 			for (const c of adds) {
-				hit[c] += row[c];
+				hit[c] += row[c] ?? 0;
 			}
 			// the all-hosts ASN row keeps the greatest name, as a read of every host does (max(asn_name))
 			if (kind === "asns" && row.asn_name > hit.asn_name) hit.asn_name = row.asn_name;
 		} else {
-			merged.set(keyOf(row), { ...row });
+			// every row of an insert names the same columns: a split column the counter left out is 0
+			merged.set(keyOf(row), { ...Object.fromEntries(adds.map((c) => [c, 0])), ...row });
 		}
 	}
 	if (merged.size === 0) {
@@ -95,7 +99,7 @@ const addRows = async (trx, kind, rows = []) => {
 		}
 		const patch = {};
 		for (const c of adds) {
-			patch[c] = trx.raw("?? + ?", [c, row[c]]);
+			if (row[c] !== 0) patch[c] = trx.raw("?? + ?", [c, row[c]]);
 		}
 		if (kind === "asns" && row.host === ALL_HOSTS) {
 			patch.asn_name = trx.raw("case when ?? < ? then ? else ?? end", [
@@ -105,7 +109,7 @@ const addRows = async (trx, kind, rows = []) => {
 				"asn_name",
 			]);
 		}
-		await trx(table).where({ id }).update(patch);
+		if (Object.keys(patch).length > 0) await trx(table).where({ id }).update(patch);
 	}
 	for (const part of chunks(fresh, CHUNK_INSERT)) {
 		await trx(table).insert(part);
@@ -143,7 +147,8 @@ const createStore = (knex) => {
 			await addRows(trx, "ips", withTotals(ips));
 			// duplicates (re-sent after a restart) are ignored by the unique index
 			for (const part of chunks(visitors, CHUNK_INSERT)) {
-				await trx("traffic_visitor").insert(part).onConflict(["day", "host", "hash"]).ignore();
+				const rows = part.map((row) => ({ net_class: 0, ...row }));
+				await trx("traffic_visitor").insert(rows).onConflict(["day", "host", "hash"]).ignore();
 			}
 		});
 
@@ -393,14 +398,14 @@ const createStore = (knex) => {
 		const rows = (await hourSeries(startHour, "")).filter((r) => r.bucket >= startHour);
 		const today = rows.filter((r) => r.bucket >= todayHour);
 		const countries = await hourTop("traffic_country_hour", todayHour, "", ["country"]);
-		// most requests first and equal counts by code, so two reads give the same order; unknown (--) and the
-		// local network (~L) left out
+		// most requests first and equal counts by code, so two reads give the same order; unknown (--), the local
+		// network (~L) and Tailscale (~T) left out, hidden or not
 		const known = sumBy(
 			countries,
 			(r) => r.country,
 			(r) => ({ country: r.country, requests: 0 }),
 		)
-			.filter((r) => r.country !== "--" && r.country !== LOCAL_NETWORK)
+			.filter((r) => r.country !== "--" && !CLASS_COUNTRIES.includes(r.country))
 			.sort((a, b) => b.requests - a.requests || (a.country < b.country ? -1 : 1));
 		return {
 			requests_today: today.reduce((n, r) => n + r.requests, 0),

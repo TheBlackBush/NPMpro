@@ -6,6 +6,7 @@ import { up as upMonitoring } from "../migrations/20261024120000_monitoring.js";
 import { up as upVisitors } from "../migrations/20261024200000_monitoring_visitors.js";
 import { up as upIndexes } from "../migrations/20261026110000_traffic_indexes.js";
 import { down, up as upTotals } from "../migrations/20261110120000_traffic_totals.js";
+import { up as upSplit } from "../migrations/20261229120000_traffic_local_split.js";
 import { trafficTotalTests } from "./support/traffic-totals.js";
 
 const ctx = {};
@@ -20,6 +21,7 @@ describe("traffic totals on SQLite", () => {
 		await upMonitoring(ctx.knex);
 		await upVisitors(ctx.knex);
 		await upIndexes(ctx.knex);
+		await upSplit(ctx.knex);
 	});
 	after(() => ctx.knex?.destroy());
 

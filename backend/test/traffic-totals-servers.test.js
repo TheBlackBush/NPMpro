@@ -3,6 +3,7 @@ import knexFactory from "knex";
 import { up as upMonitoring } from "../migrations/20261024120000_monitoring.js";
 import { up as upVisitors } from "../migrations/20261024200000_monitoring_visitors.js";
 import { up as upIndexes } from "../migrations/20261026110000_traffic_indexes.js";
+import { up as upSplit } from "../migrations/20261229120000_traffic_local_split.js";
 import { ENGINES, resetEngine } from "./support/servers.js";
 import { trafficTotalTests } from "./support/traffic-totals.js";
 
@@ -21,6 +22,7 @@ for (const [name, label] of [
 			await upMonitoring(ctx.knex);
 			await upVisitors(ctx.knex);
 			await upIndexes(ctx.knex);
+			await upSplit(ctx.knex);
 		});
 		after(() => ctx.knex?.destroy());
 

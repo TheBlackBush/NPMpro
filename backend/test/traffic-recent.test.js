@@ -112,4 +112,29 @@ describe("recent requests", () => {
 		recent.add(entry("a.test", 2));
 		assert.equal(recent.list().length, 1);
 	});
+
+	it("leaves hidden classes out, and a busy local network cannot push the other entries out", () => {
+		const recent = createRecent({ overall: 5, perHost: 3 });
+		for (let i = 0; i < 5; i++) recent.add(entry("a.test", i));
+		for (let i = 10; i < 40; i++) recent.add(entry("a.test", i, { netClass: "local" }));
+		recent.add(entry("a.test", 50, { netClass: "tailscale" }));
+		const times = (options) => recent.list(options).map((item) => item.time);
+		assert.deepEqual(times({ hide: ["local"] }), [50, 4, 3, 2, 1]);
+		assert.deepEqual(times({ hide: ["local", "tailscale"] }), [4, 3, 2, 1, 0]);
+		assert.deepEqual(times({ keys: ["a.test"], hide: ["local", "tailscale"] }), [4, 3, 2]);
+		// nothing hidden: the newest entries of all classes, as one room would hold them
+		assert.deepEqual(times(), [50, 39, 38, 37, 36]);
+		assert.deepEqual(times({ keys: ["a.test"] }), [50, 39, 38]);
+	});
+
+	it("never returns the class, and forgetting the IPs reaches every class", () => {
+		const recent = createRecent();
+		for (const netClass of [null, "local", "tailscale"]) {
+			recent.add(entry("a.test", 1, { netClass, ip: "192.0.2.1" }));
+		}
+		assert.equal(recent.list().length, 3);
+		assert.ok(recent.list().every((item) => !("netClass" in item) && item.ip === "192.0.2.1"));
+		recent.forgetIps();
+		assert.ok([...recent.list(), ...recent.list({ keys: ["a.test"] })].every((item) => !("ip" in item)));
+	});
 });

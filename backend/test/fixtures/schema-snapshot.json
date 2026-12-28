@@ -447,7 +447,7 @@
 		"type": "table",
 		"name": "traffic_hour",
 		"table": "traffic_hour",
-		"sql": "CREATE TABLE `traffic_hour` (`id` integer not null primary key autoincrement, `bucket` integer not null, `host` varchar(255) not null, `status_class` varchar(8) not null, `requests` bigint not null default '0', `bytes` bigint not null default '0')"
+		"sql": "CREATE TABLE `traffic_hour` (`id` integer not null primary key autoincrement, `bucket` integer not null, `host` varchar(255) not null, `status_class` varchar(8) not null, `requests` bigint not null default '0', `bytes` bigint not null default '0', `local_requests` bigint not null default '0', `local_bytes` bigint not null default '0', `tailscale_requests` bigint not null default '0', `tailscale_bytes` bigint not null default '0')"
 	},
 	{
 		"type": "table",
@@ -459,13 +459,13 @@
 		"type": "table",
 		"name": "traffic_minute",
 		"table": "traffic_minute",
-		"sql": "CREATE TABLE `traffic_minute` (`id` integer not null primary key autoincrement, `bucket` integer not null, `host` varchar(255) not null, `status_class` varchar(8) not null, `requests` bigint not null default '0', `bytes` bigint not null default '0')"
+		"sql": "CREATE TABLE `traffic_minute` (`id` integer not null primary key autoincrement, `bucket` integer not null, `host` varchar(255) not null, `status_class` varchar(8) not null, `requests` bigint not null default '0', `bytes` bigint not null default '0', `local_requests` bigint not null default '0', `local_bytes` bigint not null default '0', `tailscale_requests` bigint not null default '0', `tailscale_bytes` bigint not null default '0')"
 	},
 	{
 		"type": "table",
 		"name": "traffic_visitor",
 		"table": "traffic_visitor",
-		"sql": "CREATE TABLE `traffic_visitor` (`id` integer not null primary key autoincrement, `day` integer not null, `host` varchar(255) not null, `hash` varchar(32) not null)"
+		"sql": "CREATE TABLE `traffic_visitor` (`id` integer not null primary key autoincrement, `day` integer not null, `host` varchar(255) not null, `hash` varchar(32) not null, `net_class` tinyint not null default '0')"
 	},
 	{
 		"type": "table",

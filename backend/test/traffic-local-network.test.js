@@ -7,6 +7,7 @@ import { createTrafficReader } from "../lib/traffic/reader.js";
 import { createStore } from "../lib/traffic/store.js";
 import { up } from "../migrations/20261024120000_monitoring.js";
 import { up as upVisitors } from "../migrations/20261024200000_monitoring_visitors.js";
+import { up as upSplit } from "../migrations/20261229120000_traffic_local_split.js";
 
 it("the local network marker is ~L", () => {
 	assert.equal(LOCAL_NETWORK, "~L");
@@ -87,6 +88,43 @@ it("a LAN client is counted as ~L without a lookup when a country database exist
 	assert.equal(recent[1].country, "DE");
 });
 
+it("a Tailscale client is counted as ~T without a lookup, with its class", async () => {
+	const { reader, added, recent, looked } = setup({ country: true, asn: true }, [
+		line("100.64.1.5"),
+		line("fd7a:115c:a1e0::5"),
+		line("192.168.1.5"),
+		line("8.8.8.8"),
+	]);
+	await reader.read();
+	assert.deepEqual(
+		added.map((item) => item.geo.country),
+		["~T", "~T", "~L", "DE"],
+	);
+	assert.deepEqual(
+		added.map((item) => item.entry.netClass),
+		["tailscale", "tailscale", "local", null],
+	);
+	assert.deepEqual(
+		recent.map((item) => [item.country, item.netClass]),
+		[
+			["~T", "tailscale"],
+			["~T", "tailscale"],
+			["~L", "local"],
+			["DE", null],
+		],
+	);
+	assert.deepEqual(looked, ["8.8.8.8"]);
+});
+
+it("the class does not need a country database", async () => {
+	const { reader, added } = setup({ country: false, asn: false }, [line("192.168.1.5"), line("100.64.1.5")]);
+	await reader.read();
+	assert.deepEqual(
+		added.map((item) => item.entry.netClass),
+		["local", "tailscale"],
+	);
+});
+
 it("without a country database a LAN client is not counted as ~L", async () => {
 	const { reader, added, recent } = setup({ country: false, asn: true }, [line("192.168.1.5")]);
 	await reader.read();
@@ -94,7 +132,7 @@ it("without a country database a LAN client is not counted as ~L", async () => {
 	assert.notEqual(recent[0].country, "~L");
 });
 
-it("the summary leaves ~L out of the top countries like --", async () => {
+it("the summary leaves ~L and ~T out of the top countries like --", async () => {
 	const knex = knexFactory({
 		client: "better-sqlite3",
 		connection: { filename: ":memory:" },
@@ -102,6 +140,7 @@ it("the summary leaves ~L out of the top countries like --", async () => {
 	});
 	await up(knex);
 	await upVisitors(knex);
+	await upSplit(knex);
 	const store = createStore(knex);
 	const now = Date.UTC(2026, 9, 24, 12, 30, 0);
 	const bucket = Math.floor(now / 3600000);
@@ -109,6 +148,7 @@ it("the summary leaves ~L out of the top countries like --", async () => {
 		minutes: [{ bucket: Math.floor(now / 60000), host: "a", status_class: "2xx", requests: 10, bytes: 1 }],
 		countries: [
 			{ bucket, host: "a", country: "~L", requests: 6 },
+			{ bucket, host: "a", country: "~T", requests: 5 },
 			{ bucket, host: "a", country: "--", requests: 2 },
 			{ bucket, host: "a", country: "FR", requests: 2 },
 		],

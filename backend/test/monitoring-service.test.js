@@ -15,6 +15,7 @@ import { createStore } from "../lib/traffic/store.js";
 import { loadVisitorKey } from "../lib/traffic/visitor-hash.js";
 import { up as upMonitoring } from "../migrations/20261024120000_monitoring.js";
 import { up as upVisitors } from "../migrations/20261024200000_monitoring_visitors.js";
+import { up as upSplit } from "../migrations/20261229120000_traffic_local_split.js";
 
 const MINUTE = 60000;
 const KEY = "bouncer-key";
@@ -728,6 +729,7 @@ describe("traffic service: unique visitors", () => {
 		});
 		await upMonitoring(knex);
 		await upVisitors(knex);
+		await upSplit(knex);
 		const store = createStore(knex);
 		const ip = (n) => `198.51.${Math.floor(n / 256)}.${n % 256}`;
 		const lines = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => line("example.com", ip(from + i)));
@@ -758,6 +760,7 @@ describe("traffic service: unique visitors", () => {
 		});
 		await upMonitoring(knex);
 		await upVisitors(knex);
+		await upSplit(knex);
 		const store = createStore(knex);
 		const visitorRows = () => knex("traffic_visitor").orderBy("id").select("host", "hash");
 		try {

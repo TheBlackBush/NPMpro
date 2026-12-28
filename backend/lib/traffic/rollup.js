@@ -1,13 +1,16 @@
 const MINUTE = 60000;
 const HOUR = 3600000;
 const CLASSES = ["2xx", "3xx", "4xx", "5xx"];
+// the part of requests and bytes that came from the local network and from Tailscale, inside the totals
+const SPLIT_COLUMNS = ["local_requests", "local_bytes", "tailscale_requests", "tailscale_bytes"];
+const SUMS = ["requests", "bytes", ...SPLIT_COLUMNS];
 // the host key of the all-hosts total rows, written next to the per-host rows by the same flush and roll-up
 export const ALL_HOSTS = "*";
 
 /**
  * Adds per-minute rows (bucket = unix minute) into per-hour rows (bucket = unix hour).
  *
- * @param   {Array<Object>}  rows  {bucket, host, status_class, requests, bytes}
+ * @param   {Array<Object>}  rows  {bucket, host, status_class, requests, bytes} and the SPLIT_COLUMNS (absent: 0)
  * @returns {Array<Object>}
  */
 export const minutesToHours = (rows) => {
@@ -15,19 +18,13 @@ export const minutesToHours = (rows) => {
 	for (const row of rows) {
 		const bucket = Math.floor(row.bucket / 60);
 		const key = `${bucket}|${row.host}|${row.status_class}`;
-		const hit = out.get(key);
-		if (hit) {
-			hit.requests += Number(row.requests);
-			hit.bytes += Number(row.bytes);
-		} else {
-			out.set(key, {
-				bucket,
-				host: row.host,
-				status_class: row.status_class,
-				requests: Number(row.requests),
-				bytes: Number(row.bytes),
-			});
+		let hit = out.get(key);
+		if (!hit) {
+			hit = { bucket, host: row.host, status_class: row.status_class };
+			for (const column of SUMS) hit[column] = 0;
+			out.set(key, hit);
 		}
+		for (const column of SUMS) hit[column] += Number(row[column] ?? 0);
 	}
 	return [...out.values()];
 };
@@ -82,3 +79,5 @@ export const errorRate = (rows) => {
 	}
 	return total === 0 ? 0 : errors / total;
 };
+
+export { SPLIT_COLUMNS };
