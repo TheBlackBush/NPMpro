@@ -1,8 +1,10 @@
-// Monitoring, Traffic and the dashboard with clients from the local network: requests made from the runner
-// (a private address) are counted under the country "~L", which Traffic shows as "Local network" with a house icon and
-// the dashboard's Top countries today card leaves out; and the switch that hides them. The first flow turns traffic statistics on, sends requests to a 404
-// host over plain HTTP, waits for the counted row through the API and puts the settings back. It needs a country
-// database on the instance (the smoke test copies a test one); without it the flow prints why and skips.
+// Monitoring with clients from the local network: requests made from the runner (a private address) to a 404 host over
+// plain HTTP. Both flows turn traffic statistics on and put the settings back.
+// "local network traffic": they are counted under the country "~L", which Traffic shows as "Local network" with a house
+// icon and the dashboard's Top countries today card leaves out. It needs a country database on the instance (the smoke
+// test copies a test one); without it the flow prints why and skips.
+// "hide local traffic": the switch in Settings takes them out of the numbers, with a note on Traffic, the dashboard and
+// the Live log, and brings them back. It needs no country database.
 //
 // The requests go to FLOWS_HTTP_URL (default: http on port CHECK_HTTP_PORT or 80 of the host of the base URL); the Host
 // header picks the host.
@@ -224,6 +226,8 @@ async function hiddenNotes(page, shown) {
 	await page.goto("/monitoring/live");
 	await page.locator("#live-source").waitFor();
 	const lines = page.locator("[data-hidden-lines]");
+	// the note comes with the answer of the log sources, and the stream opens only after it: "Live" says it is rendered
+	await page.getByText("Live", { exact: true }).filter({ visible: true }).first().waitFor();
 	if (shown) await lines.waitFor();
 	else if ((await lines.count()) > 0) throw new Error("the Live log says lines are hidden while the option is off");
 }
@@ -232,13 +236,14 @@ async function hideLocalTraffic({ admin, base }) {
 	const { page, api } = admin;
 	const before = await readLogSwitches(api);
 	const settings = await api("GET", "/settings/monitoring");
-	if ((before.locked.trafficEnabled && !before.trafficEnabled) || settings.locked.includes("hide_local")) {
-		console.log("  (traffic statistics or hide_local are locked here: the hide local traffic flow is skipped)");
+	const hideLocked = settings.locked.includes("hide_local") || settings.locked.includes("hide_tailscale");
+	if ((before.locked.trafficEnabled && !before.trafficEnabled) || hideLocked) {
+		console.log("  (traffic statistics or a hide option are locked here: the hide local traffic flow is skipped)");
 		return;
 	}
 	try {
 		await setLogSwitches(api, { trafficEnabled: true });
-		await api("PUT", "/settings/monitoring", { hide_local: false });
+		await api("PUT", "/settings/monitoring", { hide_local: false, hide_tailscale: false });
 		await api("POST", "/nginx/dead-hosts", { domain_names: [HIDE_HOST] });
 		const counted = await waitForCount(api, base, HIDE_HOST);
 		await hiddenNotes(page, false);
@@ -256,14 +261,13 @@ async function hideLocalTraffic({ admin, base }) {
 		console.log("hide local traffic: numbers and notes follow the switch, and the requests are back after it");
 	} finally {
 		await cleanUp(api);
-		try {
-			await api("PUT", "/settings/monitoring", { hide_local: settings.hide_local });
-			await setLogSwitches(api, {
-				trafficEnabled: before.locked.trafficEnabled ? undefined : before.trafficEnabled,
-			});
-		} catch (error) {
+		const failed = (error) =>
 			console.error(`restoring the monitoring settings failed: ${String(error.message).split("\n")[0]}`);
-		}
+		const { hide_local, hide_tailscale } = settings;
+		await api("PUT", "/settings/monitoring", { hide_local, hide_tailscale }).catch(failed);
+		await setLogSwitches(api, {
+			trafficEnabled: before.locked.trafficEnabled ? undefined : before.trafficEnabled,
+		}).catch(failed);
 	}
 }
 
