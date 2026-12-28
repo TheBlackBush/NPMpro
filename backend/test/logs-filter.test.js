@@ -188,3 +188,30 @@ describe("hidden clients", () => {
 		assert.equal(hidden("error", long), false);
 	});
 });
+
+describe("hidden clients: UDP stream errors and the byte length of a line", () => {
+	const LOCAL = ["local"];
+	const BOTH = ["local", "tailscale"];
+	const hidden = (source, raw, fields, hide = BOTH) => isHiddenLine(lineClasses(source, raw, fields), hide);
+	const udp = (client) =>
+		`2026/12/29 10:00:00 [error] 1#1: *1 recv() failed (111: Connection refused) while proxying connection, udp client: ${client}, server: 0.0.0.0:53, upstream: "10.0.0.2:53"`;
+
+	it("a UDP stream error line goes by its udp client", () => {
+		assert.equal(hidden("error", udp("192.168.1.5")), true);
+		assert.equal(hidden("error", udp("100.64.1.5")), true);
+		assert.equal(hidden("error", udp("100.64.1.5"), undefined, LOCAL), false);
+		assert.equal(hidden("error", udp("8.8.8.8")), false);
+	});
+
+	it("a public udp client keeps the line when a forged client field names a hidden address", () => {
+		const forged = `2026/12/29 10:00:00 [error] 1#1: *1 x, udp client: 8.8.8.8, server: 0.0.0.0:53, path: "/, client: 10.0.0.1"`;
+		assert.equal(hidden("error", forged), false);
+	});
+
+	it("a given byte length replaces the length of the text", () => {
+		const text = `2026/12/29 10:00:00 [error] 1#1: *1 open() "/, client: 10.0.0.1, x" failed, client: 192.168.1.5, server: a`;
+		assert.deepEqual(lineClasses("error", text, undefined), ["local", "local"]);
+		assert.deepEqual(lineClasses("error", text, undefined, 2047), []);
+		assert.deepEqual(lineClasses("error", text, undefined, 1000), ["local", "local"]);
+	});
+});

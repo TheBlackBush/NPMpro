@@ -1,8 +1,8 @@
 import { networkClass } from "../network-class.js";
 
 const ADMIN_UI = "npmpro";
-// error and TLS lines name the client as `, client: <address>`
-const CLIENT = /, client: (?<ip>[^\s,]+)/gu;
+// error and TLS lines name the client as `, client: <address>`; a UDP stream error as `, udp client: <address>`
+const CLIENT = /, (?:udp )?client: (?<ip>[^\s,]+)/gu;
 // nginx cuts an error line at 2048 bytes: from about here on, its own client field may be missing
 const ERROR_LINE_CUT = 1990;
 
@@ -73,16 +73,18 @@ const createLineFilter = ({ source, host, hostNames, status, q }) => {
  * The classes (lib/network-class.js) of the clients a line names; empty when it names none.
  *
  * An error line can hold text of the client (a path with ", client: 10.0.0.1" in it), so every address counts: a line is
- * hidden only when all of them are. A line that nginx may have cut before its own client field names none.
+ * hidden only when all of them are. A line break inside the text (a path can hold one) splits the line in the file, so
+ * each part is judged alone. A line that nginx may have cut before its own client field names none.
  *
  * @param   {string}  source
- * @param   {string}  raw       the line before redaction
+ * @param   {string}  raw       the line before redaction, as the ring or the file holds it
  * @param   {Object}  [fields]  the columns of an access or stream line
+ * @param   {number}  [bytes]   the byte length of the line as nginx wrote it; the length of `raw` when not given
  * @returns {Array<"local"|"tailscale"|null>}
  */
-const lineClasses = (source, raw, fields) => {
+const lineClasses = (source, raw, fields, bytes) => {
 	if (source === "access" || source === "stream") return fields?.ip ? [networkClass(fields.ip)] : [];
-	if (Buffer.byteLength(raw) >= ERROR_LINE_CUT) return [];
+	if ((bytes ?? Buffer.byteLength(raw)) >= ERROR_LINE_CUT) return [];
 	return [...raw.matchAll(CLIENT)].map((match) => networkClass(match.groups.ip));
 };
 

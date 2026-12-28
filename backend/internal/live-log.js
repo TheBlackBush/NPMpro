@@ -199,13 +199,16 @@ const createLiveLog = ({
 
 			const isBackend = source === "backend";
 			// a backend line was scrubbed when it was kept, so it is shown as it is
-			const transform = (raw) => {
+			// classes only while something is hidden; the hub and the history call transform and filter one after the
+			// other in one step, so the value is the current one
+			const transform = (raw, bytes) => {
 				if (isBackend) {
 					return { raw };
 				}
 				const line = redactLine(source, raw, { redact: params.redact });
 				const fields = fieldsOf(source, line);
-				return { raw: line, fields, classes: lineClasses(source, raw, fields) };
+				const classes = hidden.length > 0 ? lineClasses(source, raw, fields, bytes) : [];
+				return { raw: line, fields, classes };
 			};
 			// the hub and the history filter the transformed line: a hidden value never matches
 			const matches = createLineFilter({ ...params, hostNames });
