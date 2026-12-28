@@ -968,7 +968,7 @@ try {
 		console.log("checked: the AppSec sees the client's headers, the upstream does not");
 
 		// bot detection off (patches/lua-cs-bouncer-bot-detection.patch): the AppSec request says so only for the host or
-		// location with the switch on, whatever the client sends itself
+		// location with the switch on, whatever the client sends itself, also repeated or in other letter case
 		const BOT_HEADER = "x-npmpro-bot-detection";
 		const BOT_HOSTS = ["bot-host.check.example.com", "bot-location.check.example.com"];
 		for (const [index, domain] of BOT_HOSTS.entries()) {
@@ -989,13 +989,20 @@ try {
 			[BOT_HOSTS[1], "/", undefined],
 			[BOT_HOSTS[1], "/other", "off"],
 		]) {
-			for (const fromClient of [undefined, "off", "on"]) {
+			for (const [fromClient, clientHeaders] of [
+				["nothing", {}],
+				["off", { [BOT_HEADER]: "off" }],
+				["on", { [BOT_HEADER]: "on" }],
+				["off twice as X-NPMPRO-Bot-Detection", { "X-NPMPRO-Bot-Detection": ["off", "off"] }],
+			]) {
 				appsecRequests.length = 0;
-				const done = await plainGet(host, path, fromClient ? { [BOT_HEADER]: fromClient } : {});
+				const done = await plainGet(host, path, clientHeaders);
 				const request = appsecRequests.find((headers) => headers["x-crowdsec-appsec-host"] === host);
 				if (done.status !== 200 || !request || request[BOT_HEADER] !== want) {
 					const got = request ? request[BOT_HEADER] : "no AppSec request";
-					failures.push(`${BOT_HEADER} ${fromClient} to ${host}${path}: ${done.status}, the AppSec got ${got}, not ${want}`);
+					failures.push(
+						`${BOT_HEADER}, client sends ${fromClient}, to ${host}${path}: ${done.status}, the AppSec got ${got}, not ${want}`,
+					);
 				}
 			}
 		}
