@@ -27,7 +27,7 @@ The first start converts the data. NPMpro first saves a copy of the database in 
 - **Everyone signs in again** once, because the sessions saved there have no counterpart in NPMpro.
 - **Proxy buffering:** the six response buffering modes are kept as they are.
 - **Dates** are stored in the container's time zone (`TZ`). On MySQL without time zone tables, dates from the other daylight saving season can come back one hour off: load them before the first start (`mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root mysql`). SQLite and PostgreSQL are not affected.
-- **Kept:** the administrator role, the default site, custom locations, the CrowdSec AppSec and request buffering switches and the DNS challenge of certificates.
+- **Kept:** the administrator role, the default site, custom locations, the CrowdSec AppSec and request buffering switches, the DNS challenge of certificates and the saved GoAccess statistics.
 - **Tinyauth:** hosts and locations stay protected. NPMpro always passes Tinyauth's `Authorization` header to your service, also where the develop image did not (its `tinyauth` choice since 2026-12-28).
 - **`$` locations:** a custom location of the `$` type becomes a prefix location whose path begins with `$` (`$` with `/api` becomes `$/api`). nginx matches it the same way. The log names each one. A location whose path would pass 255 characters is kept as it is: change its path before you save that host.
 - **Dummy certificate:** NPMpro has none. A host that used it is turned off, because it would answer without TLS and without asking for a client certificate. The log names each one, also a host that was off already: choose a certificate before you enable it.
