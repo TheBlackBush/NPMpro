@@ -37,7 +37,26 @@ describe("createBackendRing", () => {
 		const backend = createBackendRing({ size: 10, timers: fakeTimers() });
 		backend.push({ time: at, scope: "OIDC", type: "error", args: ["client_secret=abc"] });
 		const [entry] = backend.ring().last(1);
-		assert.equal(entry.raw, "2026-12-02T10:00:00.000Z [OIDC] error client_secret=[hidden]");
+		assert.ok(entry.raw.endsWith(" [OIDC] error client_secret=[hidden]"), entry.raw);
+	});
+
+	it("writes the time in the container's time zone with its offset, like the nginx logs", () => {
+		const before = process.env.TZ;
+		const timeIn = (zone, time) => {
+			process.env.TZ = zone;
+			const backend = createBackendRing({ size: 10, timers: fakeTimers() });
+			return backend.push({ time, scope: "Global", type: "info", args: ["x"] }).raw.split(" ")[0];
+		};
+		const summer = new Date("2026-07-02T10:00:00.000Z");
+		try {
+			assert.equal(timeIn("UTC", at), "2026-12-02T10:00:00.000Z");
+			assert.equal(timeIn("Asia/Jerusalem", at), "2026-12-02T12:00:00.000+02:00");
+			assert.equal(timeIn("Asia/Jerusalem", summer), "2026-07-02T13:00:00.000+03:00");
+			assert.equal(timeIn("America/St_Johns", at), "2026-12-02T06:30:00.000-03:30");
+		} finally {
+			if (before === undefined) delete process.env.TZ;
+			else process.env.TZ = before;
+		}
 	});
 
 	it("formats arguments like console.log and keeps an error stack", () => {
