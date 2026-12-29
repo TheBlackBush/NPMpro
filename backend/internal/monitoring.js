@@ -160,8 +160,8 @@ const createMonitoring = ({
 	log = logger,
 	keyState = crowdsecKeyState,
 }) => {
-	// results per (range, filter, show_ips, unique_visitors, hidden classes), 30 s for 1h and 24h and 5 minutes for 7d and 30d: the
-	// page refreshes every minute per open tab, the counts change once a minute (flush)
+	// results per (range, filter, show_ips, unique_visitors, hidden classes), 30 s for 1h and 24h and 5 minutes for
+	// 7d and 30d: the page refreshes every minute per open tab, the counts change once a minute (flush)
 	const trafficCache = new Map();
 
 	const cached = (cache, key, compute, ttl = TRAFFIC_CACHE_MS) => {
@@ -183,11 +183,14 @@ const createMonitoring = ({
 
 	/**
 	 * What an answer leaves out. `split_since` is set while it reaches back to counts from before the split, which still
-	 * include the local traffic; counts past the retention are gone (deleted hourly) and do not matter.
+	 * include the local traffic; counts past the retention are gone (deleted hourly, visitors by whole UTC days) and do
+	 * not matter.
 	 */
-	const hiddenInfo = async ({ hide, requests, from, retentionDays, time }) => {
+	const hiddenInfo = async ({ hide, requests, from, retentionDays, visitors = false, time }) => {
 		const at = hide.length > 0 ? await getSplitAt() : null;
-		const oldest = Math.max(from, time - retentionDays * DAY - HOUR);
+		const countsFrom = time - retentionDays * DAY - HOUR;
+		const visitorsFrom = (Math.floor(time / DAY) - retentionDays) * DAY;
+		const oldest = Math.max(from, visitors ? Math.min(countsFrom, visitorsFrom) : countsFrom);
 		return {
 			classes: hide,
 			requests,
@@ -305,6 +308,7 @@ const createMonitoring = ({
 				// visitors are counted from the start of a UTC day, which can be earlier than the range
 				from: uniqueVisitors ? Math.min(from, visitorStartDay(range, time) * DAY) : from,
 				retentionDays: values.retention_days,
+				visitors: uniqueVisitors,
 				time,
 			});
 			return {

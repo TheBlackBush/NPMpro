@@ -129,6 +129,17 @@ it("counts past the retention are gone, so their time is not named any more", as
 	assert.notEqual((await kept.api.getTraffic(admin, { range: "30d" })).hidden.split_since, null);
 });
 
+it("visitor counts are deleted by whole UTC days, so the time is named until that day is gone", async () => {
+	const since = async (splitAt, unique_visitors = true) => {
+		const { api } = make({ values: { ...LOCAL, retention_days: 7, unique_visitors }, splitAt });
+		return (await api.getTraffic(admin, { range: "30d" })).hidden.split_since;
+	};
+	const morning = Date.UTC(2027, 0, 3, 8);
+	assert.equal(await since(morning), new Date(morning).toISOString());
+	assert.equal(await since(Date.UTC(2027, 0, 3, 0)), null);
+	assert.equal(await since(morning, false), null);
+});
+
 it("the dashboard names it while its 24 hour graph starts before the split", async () => {
 	const since = async (splitAt) => (await make({ values: LOCAL, splitAt }).api.getSummary(admin)).hidden.split_since;
 	assert.notEqual(await since(NOW - 20 * HOUR), null);

@@ -72,7 +72,8 @@ const createStateMeta = ({ read, write }) => ({
  * The traffic statistics pipeline: access log reader, parser, GeoIP, counter and store on timers. Reads every 5 s while
  * enabled, flushes every 60 s (and saves the reader position after a successful flush), rolls up and prunes hourly.
  * Failures never throw out of the timers: they are logged and exposed by status(). The deps are the stores and loaders
- * (see test/monitoring-service.test.js); `loadVisitorKey`, `clearSplit`, `createReader`, `statLog`, `now` and `timers` are optional.
+ * (see test/monitoring-service.test.js); `loadVisitorKey`, `clearSplit`, `createReader`, `statLog`, `now` and `timers`
+ * are optional.
  */
 const createTrafficService = ({
 	store,
