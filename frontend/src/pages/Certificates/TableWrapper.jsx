@@ -22,6 +22,7 @@ import {
 import { CERTIFICATE_LIST_EXPAND } from "src/modules/CertificateTabs";
 import { certificateInvalidations } from "src/modules/HostTypes";
 import { activeFilterCount, filterCertificates } from "src/modules/ListFilters";
+import { SEARCH_TEXT } from "src/modules/ObjectSearch";
 import { CERTIFICATES } from "src/modules/Permissions";
 import { showApiError, showObjectSuccess } from "src/notifications";
 import { AddCertificateMenu } from "./AddCertificateMenu";
@@ -45,7 +46,7 @@ export default function TableWrapper() {
 	};
 
 	const displayed = filterCertificates(data ?? [], filters, {
-		searchText: (item) => `${item.domainNames.join(" ")} ${item.niceName}`,
+		searchText: SEARCH_TEXT.certificate,
 		days: warningDays,
 	});
 	const isFiltered = activeFilterCount(filters, ["expiry"]) > 0 && Boolean(data?.length);

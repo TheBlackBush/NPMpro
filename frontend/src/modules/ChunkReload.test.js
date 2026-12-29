@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { CHUNK_RELOAD_KEY, handlePreloadError, isChunkLoadError, shouldReload } from "./ChunkReload.js";
+import { CHUNK_RELOAD_KEY, handlePreloadError, importOptional, isChunkLoadError, shouldReload } from "./ChunkReload.js";
 
 it("reloads when there was no reload before, or the last one is 10 s old or older", () => {
 	assert.equal(shouldReload(100_000, null), true);
@@ -61,4 +61,22 @@ it("does not take a bug of a page for a load failure", () => {
 	assert.equal(isChunkLoadError(new Error("boom")), false);
 	assert.equal(isChunkLoadError(null), false);
 	assert.equal(isChunkLoadError(undefined), false);
+});
+
+it("the failure of an optional part never reloads the page, and its caller gets the error", async () => {
+	let reloads = 0;
+	const failure = () => handlePreloadError(fakeStorage(), () => reloads++, 50_000);
+	await assert.rejects(
+		importOptional(async () => {
+			await null;
+			assert.equal(failure(), false);
+			throw new Error("gone");
+		}),
+		{ message: "gone" },
+	);
+	assert.equal(reloads, 0);
+	assert.equal(await importOptional(async () => "part"), "part");
+	// a page's own chunk reloads again afterwards
+	assert.equal(failure(), true);
+	assert.equal(reloads, 1);
 });

@@ -11,16 +11,17 @@ const SECTIONS = Object.freeze([
 	"ddns",
 	"users",
 	"auditLog",
+	"monitoring",
 	"settings",
 ]);
 
 /**
- * The brand-gradient accent of each list section (tokens --accent-<name> in globals.css, registered as
+ * The accent of each section, a tone of the logo (tokens --accent-<name> in globals.css, registered as
  * section-<name> colours). It marks the page: title icon, count badge, empty-state icon and the active link of the
  * menu. Buttons stay primary. Class names are written out in full so Tailwind finds them.
  *
  * text: icon and dot colour; bg: tinted fill (text on it stays text-foreground); border: tinted edge;
- * underline: active link underline of the top bar; marker: active link marker of the sidebar (the brand gradient,
+ * underline: link underline of the top bar (open page, pointer, keyboard focus); marker: active link marker of the sidebar (the brand gradient,
  * vertical, for the items without a section colour)
  */
 const PRIMARY_ACCENT = Object.freeze({
@@ -81,6 +82,14 @@ const USERS = Object.freeze({
 	marker: "data-[active=true]:before:bg-section-users",
 });
 
+const MONITORING = Object.freeze({
+	text: "text-section-monitoring",
+	bg: "bg-section-monitoring/15",
+	border: "border-section-monitoring/40",
+	underline: "after:bg-section-monitoring",
+	marker: "data-[active=true]:before:bg-section-monitoring",
+});
+
 // settings has none: it keeps the primary look
 const SECTION_ACCENTS = Object.freeze({
 	proxyHosts: PROXY,
@@ -94,6 +103,7 @@ const SECTION_ACCENTS = Object.freeze({
 	accessLists: ACCESS,
 	users: USERS,
 	auditLog: USERS,
+	monitoring: MONITORING,
 });
 
 // the main nav links (Navigation.js ids) that belong to a section
@@ -104,6 +114,7 @@ const NAV_SECTIONS = Object.freeze({
 	streams: "streams",
 	certificates: "certificates",
 	"access-lists": "accessLists",
+	monitoring: "monitoring",
 });
 
 /**
@@ -117,7 +128,7 @@ function sectionAccent(section) {
 }
 
 /**
- * The accent classes of a main nav link (Navigation.js id); dashboard, monitoring and settings keep the primary look
+ * The accent classes of a main nav link (Navigation.js id); dashboard and settings keep the primary look
  *
  * @param   {string} [navId]
  * @returns {{ text: string, bg: string, border: string, underline: string, marker: string }}

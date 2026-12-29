@@ -28,6 +28,9 @@
 						"email": {
 							"$ref": "../../components/user-object.json#/properties/email"
 						},
+						"npmpro_username": {
+							"$ref": "../../components/user-object.json#/properties/npmpro_username"
+						},
 						"roles": {
 							"$ref": "../../components/user-object.json#/properties/roles"
 						},
@@ -74,6 +77,7 @@
 						"value": {
 							"name": "Jane Doe",
 							"email": "jane@example.com",
+							"npmpro_username": "jane.doe",
 							"roles": [],
 							"auth": {
 								"type": "password",
@@ -99,6 +103,7 @@
 								"is_disabled": false,
 								"email": "jane@example.com",
 								"name": "Jane Doe",
+								"npmpro_username": "jane.doe",
 								"avatar": "//www.gravatar.com/avatar/0f3a8c5d9e1b4a7c2d6e8f0a1b3c5d7e?default=mm",
 								"roles": []
 							}
@@ -114,5 +119,5 @@
 			"description": "Not allowed: API tokens are refused here, use a signed-in session. The answer is an error with the message `API tokens cannot manage users`."
 		}
 	},
-	"description": "Creates a user with the permissions all hidden (visibility is all for an administrator, own items for others), and a password when `auth` is given, or an invitation mail when `invite` is true. Set the permissions afterwards with the permissions route. The email is stored in lower case and must not be in use (400).\n\nNeeds: a signed-in session of an administrator (API tokens are refused)"
+	"description": "Creates a user with the permissions all hidden (visibility is all for an administrator, own items for others), and a password when `auth` is given, or an invitation mail when `invite` is true. Set the permissions afterwards with the permissions route. The email is stored in lower case and must not be in use (400). The username is optional: null, an empty text or no field means none, and one that another user has is refused (400, `error.username-in-use`).\n\nNeeds: a signed-in session of an administrator (API tokens are refused)"
 }

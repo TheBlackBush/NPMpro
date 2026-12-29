@@ -1,12 +1,14 @@
 import { rm, writeFile } from "node:fs/promises";
 import { metaOfProxyHostIds, proxyHostIdsOf } from "../lib/allowed-proxy-hosts.js";
 import { maintenance } from "../lib/database/maintenance.js";
+import { isUniqueViolation } from "../lib/database/unique-violation.js";
 import errs from "../lib/error.js";
 import { avatarExt, AVATAR_EXTS as avatarExts, fetchGravatar } from "../lib/gravatar.js";
 import { MAIL_LANGUAGES, normalizePublicUrl } from "../lib/mail/settings-rules.js";
 import { validateDefaultPermissions } from "../lib/oidc-rules.js";
 import { rooted } from "../lib/paths.js";
 import { withPasswordFlag } from "../lib/user-json.js";
+import { normalizeUsername } from "../lib/username.js";
 import { global as logger } from "../logger.js";
 import auditLogModel from "../models/audit-log.js";
 import authModel from "../models/auth.js";
@@ -50,6 +52,41 @@ const writePassword = async (trx, userId, type, secret) => {
 
 const notOffered = () => new errs.ValidationError("Invitations are not offered", "error.invite-not-offered");
 const notAllowed = () => new errs.ValidationError("This user cannot be invited", "error.invite-not-allowed");
+
+const usernameInUse = () => new errs.ValidationError("This username is already in use", "error.username-in-use");
+
+/**
+ * The username of a request as it is stored; empty means none
+ *
+ * @param   {string|null}  input
+ * @returns {string|null}
+ */
+const usernameFrom = (input) => {
+	if (input === null || input === "") return null;
+	const username = normalizeUsername(input);
+	if (!username) throw new errs.ValidationError("This username is not valid", "error.invalid-username");
+	return username;
+};
+
+/**
+ * Runs the write of a user row. Two saves of one username at the same time both pass the check before the write: the
+ * unique index refuses the second, which gets the same answer. The driver's error is dropped, its text holds the values.
+ *
+ * @param   {Function}     write
+ * @param   {string|null}  [username]  the username the write saves
+ * @param   {Number}       [userId]    the user it is for, when they exist
+ * @returns {Promise<Object>}  what the write returns
+ */
+const writeWithUsername = async (write, username, userId) => {
+	try {
+		return await write();
+	} catch (err) {
+		if (username && isUniqueViolation(err) && !(await internalUser.isUsernameAvailable(username, userId))) {
+			throw usernameInUse();
+		}
+		throw err;
+	}
+};
 
 /**
  * Makes the invitation token and sends the mail at once (never queued). A failed send does not fail the caller: the
@@ -109,6 +146,7 @@ const internalUser = {
 		data.roles ||= [];
 
 		data.email = data.email.toLowerCase();
+		if (data.npmpro_username !== undefined) data.npmpro_username = usernameFrom(data.npmpro_username);
 
 		access.canAdmin();
 
@@ -120,8 +158,11 @@ const internalUser = {
 		if (!(await internalUser.isEmailAvailable(data.email))) {
 			throw new errs.ValidationError(`Email address already in use - ${data.email}`);
 		}
+		if (data.npmpro_username && !(await internalUser.isUsernameAvailable(data.npmpro_username))) {
+			throw usernameInUse();
+		}
 
-		let user = await userModel.transaction(async (trx) => {
+		const insertUser = async (trx) => {
 			const insertedUser = await userModel.query(trx).insertAndFetch(data);
 			if (auth) {
 				await authModel.query(trx).insert({
@@ -144,7 +185,8 @@ const internalUser = {
 			});
 
 			return insertedUser;
-		});
+		};
+		let user = await writeWithUsername(() => userModel.transaction(insertUser), data.npmpro_username);
 
 		await userModel
 			.query()
@@ -249,6 +291,7 @@ const internalUser = {
 	 * @param  {Integer} data.id
 	 * @param  {String}  [data.email]
 	 * @param  {String}  [data.name]
+	 * @param  {String}  [data.npmpro_username]  null or empty removes it
 	 * @return {Promise<Object>}  the saved user
 	 */
 	update: async (access, data) => {
@@ -266,6 +309,16 @@ const internalUser = {
 			}
 		}
 
+		if (data.npmpro_username !== undefined) {
+			data.npmpro_username = usernameFrom(data.npmpro_username);
+			if (
+				data.npmpro_username &&
+				!(await internalUser.isUsernameAvailable(data.npmpro_username, existingUser.id))
+			) {
+				throw usernameInUse();
+			}
+		}
+
 		if (existingUser.avatar?.startsWith("/images/avatar/")) {
 			data.avatar = existingUser.avatar;
 		} else {
@@ -280,10 +333,11 @@ const internalUser = {
 
 		// a reset link went to the old address, and enabling the user again must not bring an old link back
 		const endsLinks = data.is_disabled || (data.email !== undefined && data.email !== existingUser.email);
-		await userModel.transaction(async (trx) => {
+		const saveUser = async (trx) => {
 			await userModel.query(trx).findById(existingUser.id).patch(data);
 			if (endsLinks) await internalPasswordToken.removeForUser(trx, existingUser.id);
-		});
+		};
+		await writeWithUsername(() => userModel.transaction(saveUser), data.npmpro_username, existingUser.id);
 		const user = await internalUser.get(access, { id: data.id });
 
 		await internalAuditLog.add(access, {
@@ -345,6 +399,19 @@ const internalUser = {
 	},
 
 	/**
+	 * Whether no other user has the username, disabled users included.
+	 *
+	 * @param   {string}   username   as it is stored (normalizeUsername)
+	 * @param   {Integer}  [user_id]  ignored in the search when given
+	 * @returns {Promise<boolean>}
+	 */
+	isUsernameAvailable: async (username, user_id) => {
+		const query = userModel.query().where("npmpro_username", username).first();
+		if (user_id !== undefined) query.where("id", "!=", user_id);
+		return !(await query);
+	},
+
+	/**
 	 * @param {Access}  access
 	 * @param {Object}  data
 	 * @param {Integer} data.id
@@ -389,7 +456,9 @@ const internalUser = {
 
 		if (typeof search_query === "string") {
 			query.where(function () {
-				this.whereILike("name", `%${search_query}%`).orWhereILike("email", `%${search_query}%`);
+				for (const column of ["name", "email", "npmpro_username"]) {
+					this.orWhereILike(column, `%${search_query}%`);
+				}
 			});
 		}
 
@@ -439,10 +508,7 @@ const internalUser = {
 			// they're setting their own password. Make sure their current password is correct
 			if (!data.current) throw new errs.ValidationError("Current password was not supplied");
 
-			await internalToken.getTokenFromEmail({
-				identity: user.email,
-				secret: data.current,
-			});
+			await internalToken.verifyPasswordOf(user.id, data.current);
 		}
 
 		await userModel.transaction((trx) => writePassword(trx, user.id, data.type, data.secret));

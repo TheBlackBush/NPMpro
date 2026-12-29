@@ -425,6 +425,8 @@ const MONITORING_FIELDS = [
 	"showIps",
 	"uniqueVisitors",
 	"visitorsCap",
+	"hideLocal",
+	"hideTailscale",
 	"liveLogHistory",
 ];
 
@@ -453,6 +455,8 @@ export const monitoringValues = (data, logs) => ({
 	showIps: Boolean(data.showIps),
 	uniqueVisitors: Boolean(data.uniqueVisitors),
 	visitorsCap: String(data.visitorsCap ?? 100_000),
+	hideLocal: Boolean(data.hideLocal),
+	hideTailscale: Boolean(data.hideTailscale),
 	liveLogHistory: String(data.liveLogHistory ?? 200),
 });
 

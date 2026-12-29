@@ -33,6 +33,13 @@ These control the Traffic tab of the Monitoring page. All apply at once on save.
 
 Countries and networks need the GeoIP databases (Settings, GeoIP).
 
+### Local traffic
+
+What the Traffic tab, the dashboard and the Live log tab leave out. Everything is still logged and counted. Applies at once on save. Variables: `TRAFFIC_HIDE_LOCAL`, `TRAFFIC_HIDE_TAILSCALE`.
+
+- **Hide local network traffic**: Leaves requests from private addresses, such as 192.168.1.20, out of the Traffic tab, the dashboard and the Live log. Turn it off to see them again, also the ones counted in the meantime. Default: off.
+- **Also hide Tailscale traffic**: Leaves out Tailscale's addresses too (100.64.0.0/10 and its IPv6 range). Some internet providers and other VPNs also use 100.64.0.0/10, so this can hide real visitors. Only works together with Hide local network traffic. Default: off.
+
 ### Live log
 
 The Live log tab shows this many of the latest log lines when it opens, from 0 to 1000. Default: 200. 0 shows only new lines. A view that is already open keeps its lines. Variable: `LIVE_LOG_HISTORY`.

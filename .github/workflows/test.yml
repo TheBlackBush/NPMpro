@@ -93,6 +93,7 @@ jobs:
             test/access-list-password-servers.test.js \
             test/backup-merge-pg.test.js \
             test/backup-schedule-migration.test.js \
+            test/bot-detection-servers.test.js \
             test/crowdsec-admin-ui-servers.test.js \
             test/database-copy.test.js \
             test/database-move.test.js \
@@ -116,8 +117,10 @@ jobs:
             test/servers-postgres.test.js \
             test/stream-load-balancing-servers.test.js \
             test/stream-rate-limit-servers.test.js \
+            test/traffic-split-servers.test.js \
             test/traffic-totals-servers.test.js \
             test/user-language-servers.test.js \
+            test/user-username-servers.test.js \
             test/webhook-store-mysql.test.js \
             test/webhook-store-postgres.test.js | tee "$RUNNER_TEMP/servers.tap"
           if grep '# SKIP' "$RUNNER_TEMP/servers.tap" | grep -v 'rename migration on mariadb'; then
@@ -186,7 +189,7 @@ jobs:
           check_together: 'yes'
       - name: Dockerfiles
         run: |
-          curl -sSfL https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-x86_64 -o "$RUNNER_TEMP/hadolint"
+          curl -sSfL https://github.com/hadolint/hadolint/releases/download/v2.17.0/hadolint-linux-x86_64 -o "$RUNNER_TEMP/hadolint"
           chmod +x "$RUNNER_TEMP/hadolint"
           git ls-files '*Dockerfile' | xargs -n1 "$RUNNER_TEMP/hadolint" --ignore DL3018 --ignore DL3003 --ignore DL3013
       - name: Workflows

@@ -130,7 +130,8 @@ function TopList({
 			) : (
 				<CardContent className="text-muted-foreground">{empty}</CardContent>
 			)}
-			{footer ? <CardContent>{footer}</CardContent> : null}
+			{/* mt-auto: at the bottom edge when a taller card beside it stretches this one */}
+			{footer ? <CardContent className="mt-auto">{footer}</CardContent> : null}
 		</Card>
 	);
 }

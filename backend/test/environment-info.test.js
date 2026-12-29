@@ -643,11 +643,11 @@ it("shows the first-start email as a value and marks the first-start variables",
 	const marked = all.filter((entry) => Object.hasOwn(entry, "first_start_only"));
 	assert.deepEqual(
 		marked.map((entry) => entry.name),
-		["INITIAL_ADMIN_EMAIL", "INITIAL_ADMIN_PASSWORD", "INITIAL_DEFAULT_PAGE"],
+		["INITIAL_ADMIN_EMAIL", "INITIAL_ADMIN_USERNAME", "INITIAL_ADMIN_PASSWORD", "INITIAL_DEFAULT_PAGE"],
 	);
 	assert.deepEqual(
 		marked.map((entry) => entry.first_start_only),
-		[true, true, true],
+		[true, true, true, true],
 	);
 });
 

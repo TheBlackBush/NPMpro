@@ -2,7 +2,7 @@
 
 Osoby, które mogą logować się do tego NPMpro. Tę listę widzą tylko administratorzy. Można też logować się przez dostawcę OIDC, skonfigurowanego w Ustawienia, Uwierzytelnianie.
 
-Lista pokazuje imię i nazwisko, adres email, role i stan każdego użytkownika. Szukaj po nazwie lub adresie email i sortuj według kolumny.
+Lista pokazuje imię i nazwisko, adres email, role i stan każdego użytkownika. Szukaj po imieniu i nazwisku, nazwie użytkownika lub adresie email i sortuj według kolumny.
 
 ### Dodawanie i edycja użytkownika
 
@@ -12,6 +12,8 @@ Lista pokazuje imię i nazwisko, adres email, role i stan każdego użytkownika.
 - **Wyłączone**: użytkownik nie może się już logować, a jego otwarte sesje się kończą.
 
 Nie możesz zmienić własnych ról, wyłączyć ani usunąć siebie, a Twój własny wiersz oferuje tylko Edytuj.
+
+**Nazwa użytkownika** jest opcjonalna. Z nią użytkownik loguje się nazwą użytkownika lub adresem email; adres email działa zawsze. Każdy może ustawić, zmienić lub usunąć własną nazwę użytkownika w oknie konta.
 
 ### Menu wiersza
 

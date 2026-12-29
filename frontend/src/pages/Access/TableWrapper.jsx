@@ -14,7 +14,8 @@ import {
 import { useAccessListGeoip, useAccessLists, useListFilters, usePaging } from "src/hooks";
 import { T } from "src/locale";
 import { showAccessListModal, showDeleteConfirmModal } from "src/modals";
-import { activeFilterCount } from "src/modules/ListFilters";
+import { activeFilterCount, matchesSearch } from "src/modules/ListFilters";
+import { ACCESS_LIST_EXPAND, SEARCH_TEXT } from "src/modules/ObjectSearch";
 import { ACCESS_LISTS, ADMIN, MANAGE, VIEW } from "src/modules/Permissions";
 import { showObjectSuccess } from "src/notifications";
 import { StatusAlert } from "src/pages/Settings/StatusAlert";
@@ -44,15 +45,9 @@ export default function TableWrapper() {
 	// only the ids, headers and sortability are read here; the cells render in Table
 	const columns = useColumns();
 	const { filters, setFilter, clear } = useListFilters();
-	const { isFetching, isPending, isError, error, data } = useAccessLists([
-		"owner",
-		"items",
-		"clients",
-		"npmpro_countries",
-	]);
+	const { isFetching, isPending, isError, error, data } = useAccessLists(ACCESS_LIST_EXPAND);
 	const { data: geoip } = useAccessListGeoip();
-	const needle = filters.q.trim().toLowerCase();
-	const displayed = (data ?? []).filter((item) => needle === "" || item.name.toLowerCase().includes(needle));
+	const displayed = (data ?? []).filter((item) => matchesSearch(item, filters.q, SEARCH_TEXT.accessList));
 	// a search or a new sort starts on the first page
 	const paging = usePaging({
 		list: "access-lists",

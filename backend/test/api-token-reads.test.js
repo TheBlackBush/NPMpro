@@ -6,6 +6,7 @@ import { startApi } from "./support/api.js";
 // What an API token reads from the settings answers: personal values and account ids are null and named in
 // token_hidden; a session reads them in full and gets no token_hidden key
 
+const FIRST_ADMIN = ["INITIAL_ADMIN_EMAIL", "INITIAL_ADMIN_USERNAME"];
 const ACME = "https://acme-v02.api.letsencrypt.org/directory";
 
 let api;
@@ -128,17 +129,17 @@ it(
 	}),
 );
 
-it("GET /settings/environment is the same for a token except the first-start email, which is shown as set or not set", async () => {
+it("GET /settings/environment is the same for a token except the first-start email and username, which are shown as set or not set", async () => {
 	const [asSession, asToken] = [await admin.get("/settings/environment"), await token.get("/settings/environment")];
 	assert.equal(asToken.status, 200, asToken.text);
 	const without = (groups) =>
 		groups.map((group) => ({
 			...group,
-			items: group.items.filter((entry) => entry.name !== "INITIAL_ADMIN_EMAIL"),
+			items: group.items.filter((entry) => !FIRST_ADMIN.includes(entry.name)),
 		}));
 	assert.deepEqual(without(asToken.body.groups), without(asSession.body.groups));
 	assert.equal("token_hidden" in asSession.body, false);
-	assert.deepEqual(asToken.body.token_hidden, ["INITIAL_ADMIN_EMAIL"]);
+	assert.deepEqual(asToken.body.token_hidden, FIRST_ADMIN);
 });
 
 it("the PUT answers a session gets are unchanged", async () => {

@@ -27,7 +27,8 @@ The first start converts the data. NPMpro first saves a copy of the database in 
 - **Everyone signs in again** once, because the sessions saved there have no counterpart in NPMpro.
 - **Proxy buffering:** the six response buffering modes are kept as they are.
 - **Dates** are stored in the container's time zone (`TZ`). On MySQL without time zone tables, dates from the other daylight saving season can come back one hour off: load them before the first start (`mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root mysql`). SQLite and PostgreSQL are not affected.
-- **Kept:** the administrator role, the default site, custom locations, the CrowdSec AppSec and request buffering switches and the DNS challenge of certificates.
+- **Kept:** the administrator role, the default site, custom locations, the CrowdSec AppSec and request buffering switches, the DNS challenge of certificates and the saved GoAccess statistics.
+- **Tinyauth:** hosts and locations stay protected. NPMpro always passes Tinyauth's `Authorization` header to your service, also where the develop image did not (its `tinyauth` choice since 2026-12-28).
 - **`$` locations:** a custom location of the `$` type becomes a prefix location whose path begins with `$` (`$` with `/api` becomes `$/api`). nginx matches it the same way. The log names each one. A location whose path would pass 255 characters is kept as it is: change its path before you save that host.
 - **Dummy certificate:** NPMpro has none. A host that used it is turned off, because it would answer without TLS and without asking for a client certificate. The log names each one, also a host that was off already: choose a certificate before you enable it.
 - **Load balancing:** a shared upstream becomes part of every proxy host, custom location and stream that used it, because NPMpro keeps the servers in the host (see [Load balancing](Load-balancing)). An upstream no host used is not kept. The log names each one, with "check:" when something is not the same:
@@ -39,7 +40,7 @@ The first start converts the data. NPMpro first saves a copy of the database in 
 - **Country rules** of access lists are kept with their answer (403 or no answer). NPMpro downloads its own country database about a minute after the first start. Until that download has worked, the country rules let everyone pass. Private and local addresses always pass here, so block them with an IP rule. A host with several access lists has to pass the country rules of each one (see [Geoblocking](Security-Geoblocking)). To use your own GeoLite2 files, put them in `/data/goaccess/geoip` and set `GEOIP_PROVIDER=maxmind`.
 - **Groups, names and notes:** groups stay, and a stream keeps its name as its description. Notes of a host become its description, one line of at most 255 characters. The notes of a stream that has a name, and the group and notes of an access list, are not kept.
 - **Audit log:** the entries stay, without the IP address and browser.
-- **A newer develop image:** NPMpro knows the develop image up to 2026-12-24. If the database lists migrations NPMpro does not know, the container does not start and the log names them. No data is changed. Start the image that wrote them, or restore a backup.
+- **A newer develop image:** NPMpro knows the develop image up to 2026-12-29. If the database lists migrations NPMpro does not know, the container does not start and the log names them. The same goes for an Auth Request choice NPMpro does not know, since that host would be open. No data is changed. Use a newer NPMpro, or go back as described in [Going back to NPMplus](#going-back-to-npmplus).
 
 </details>
 

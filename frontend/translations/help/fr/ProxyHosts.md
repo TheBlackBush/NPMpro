@@ -16,6 +16,7 @@ Utilisez **Dupliquer** dans le menu de l'hôte pour copier un hôte dans une nou
 - **Options** (toutes désactivées par défaut) :
   - **Envoyer l'en-tête noindex et bloquer certains user agents de robots** : demande aux moteurs de recherche de ne pas indexer le site et bloque certains robots d'indexation.
   - **Désactiver CrowdSec AppSec** : désactive CrowdSec AppSec pour cet hôte seulement. N'a d'effet que si AppSec est configuré.
+  - **Désactiver la détection de bots** : désactive seulement la détection de bots de CrowdSec, pour les hôtes auxquels des applications se connectent. Les autres contrôles AppSec restent actifs. Il faut une petite règle dans CrowdSec ; tant qu'elle manque, l'option est grisée pour les administrateurs, avec un lien vers les étapes. Chaque emplacement personnalisé a sa propre option.
   - **Désactiver la mise en tampon des requêtes** : pour les amonts http et https. Gardez la mise en tampon activée, sauf si vous envoyez de gros fichiers sur une liaison rapide et stable. Désactiver la mise en tampon des requêtes désactive aussi AppSec.
   - **Activer la compression par l'upstream** : laisse le service compresser lui-même ses réponses. Gardez-le désactivé sauf si le service en a besoin. Pas pour `path` ni `empty`.
   - **Activer fancyindex** : affiche une liste de fichiers quand un dossier n'a pas de fichier d'index. Seulement pour `path`.

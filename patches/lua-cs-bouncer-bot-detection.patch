@@ -1,0 +1,18 @@
+diff --git a/lib/crowdsec.lua b/lib/crowdsec.lua
+index d6ed172..bf5d274 100644
+--- a/lib/crowdsec.lua
++++ b/lib/crowdsec.lua
+@@ -715,6 +715,13 @@ function csmod.AppSecCheck(ip)
+   -- context runs, so the context reads this one (req.Header) and the AppSec alert carries the access log request_id; a
+   -- client-sent value is replaced, and nginx removes the header from every request it passes on (proxy-headers.conf)
+   headers["x-npmpro-request-id"] = ngx.var.request_id
++  -- NPMpro: asks CrowdSec to leave out its bot detection for this request (the npmpro-bot-exempt rule), set by the
++  -- switch of the proxy host or location. Always assigned, so a client can never ask for it itself
++  if ngx.var.crowdsec_disable_bot_detection == "1" then
++    headers["x-npmpro-bot-detection"] = "off"
++  else
++    headers["x-npmpro-bot-detection"] = nil
++  end
+ 
+   -- set CrowdSec APPSEC Host
+   headers["host"] = runtime.conf["APPSEC_HOST"]

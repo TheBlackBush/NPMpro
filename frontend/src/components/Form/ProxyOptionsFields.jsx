@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
+import { useCrowdsecBotDetection, useIsAdmin } from "src/hooks";
 import { intl, T } from "src/locale";
 import { applyChanges } from "src/modules/HookForm";
 import { hostRecheckOnScheme } from "src/modules/ProxyHostForms";
 import {
+	asksBotDetectionRule,
 	authRequestOptions,
 	FORWARD_SCHEME_OPTIONS,
 	getOptionsResetByScheme,
@@ -23,6 +25,7 @@ import {
 	serverBadges,
 	serversBlocked,
 } from "src/modules/UpstreamServers";
+import { BotDetectionRuleNote } from "./BotDetectionRuleNote";
 import { SelectField, TextField } from "./FormField";
 import { FormSection } from "./FormSection";
 import { useListRecheck, useRecheckDependent } from "./HookForm";
@@ -184,36 +187,68 @@ export function ProxyOptionsFields({ base = "", idSuffix = "" }) {
 	const field = (name) => optionField(base, name);
 	const id = (name) => optionId(name, idSuffix);
 	const applyOption = useApplyOption(base);
-	const [forwardScheme, npmproProxyRequestBuffering, npmproProxyResponseBuffering, npmproAuthRequest] = useWatch({
+	const isAdmin = useIsAdmin();
+	const [
+		forwardScheme,
+		npmproProxyRequestBuffering,
+		npmproProxyResponseBuffering,
+		npmproAuthRequest,
+		npmproCrowdsecAppsec,
+		npmproCrowdsecBotDetectionOff,
+	] = useWatch({
 		name: [
 			field("forwardScheme"),
 			field("npmproProxyRequestBuffering"),
 			field("npmproProxyResponseBuffering"),
 			field("npmproAuthRequest"),
+			field("npmproCrowdsecAppsec"),
+			field("npmproCrowdsecBotDetectionOff"),
 		],
+	});
+	const asksRule = asksBotDetectionRule({ npmproCrowdsecAppsec }, isAdmin);
+	const { data: botDetection, isError } = useCrowdsecBotDetection({ enabled: asksRule });
+	// after a failed question the last answer is no longer known to be true
+	const ruleMissing = asksRule && !isError && botDetection?.exemption === "missing";
+	// a switch that was on in this window stays usable, so a wrong click can be undone
+	const [wasOn, setWasOn] = useState(false);
+	if (npmproCrowdsecBotDetectionOff && !wasOn) setWasOn(true);
+	const ruleNoteId = `${id("npmproCrowdsecBotDetectionOff")}-rule`;
+	const rows = proxyOptionRows({
+		forwardScheme,
+		npmproProxyRequestBuffering,
+		npmproCrowdsecAppsec,
+		npmproCrowdsecBotDetectionOff,
+		ruleMissing: ruleMissing && !wasOn,
 	});
 	const buffering = responseBufferingField({ forwardScheme, npmproProxyResponseBuffering });
 
 	return (
 		<FormSection heading legend={<T id="options" />}>
 			<SwitchList>
-				{proxyOptionRows({ forwardScheme, npmproProxyRequestBuffering }).map((row) => (
-					<SwitchField
-						key={row.name}
-						id={id(row.name)}
-						label={<T id={row.labelId} />}
-						hint={
-							row.hintIds.length > 0
-								? row.hintIds.map((hintId) => (
-										<span key={hintId} className="block">
-											<T id={hintId} />
-										</span>
-									))
-								: null
-						}
-						{...register(field(row.name), { onChange: (e) => applyOption(row.name, e.target.checked) })}
-						disabled={row.disabled}
-					/>
+				{rows.map((row) => (
+					<Fragment key={row.name}>
+						<SwitchField
+							id={id(row.name)}
+							label={<T id={row.labelId} />}
+							hint={
+								row.hintIds.length > 0
+									? row.hintIds.map((hintId) => (
+											<span key={hintId} className="block">
+												<T id={hintId} />
+											</span>
+										))
+									: null
+							}
+							{...register(field(row.name), { onChange: (e) => applyOption(row.name, e.target.checked) })}
+							disabled={row.disabled}
+							aria-describedby={
+								row.name === "npmproCrowdsecBotDetectionOff" && ruleMissing ? ruleNoteId : undefined
+							}
+						/>
+						{row.name === "npmproCrowdsecBotDetectionOff" && ruleMissing ? (
+							<BotDetectionRuleNote id={ruleNoteId} on={Boolean(npmproCrowdsecBotDetectionOff)} />
+						) : null}
+					</Fragment>
 				))}
 			</SwitchList>
 			<SelectField

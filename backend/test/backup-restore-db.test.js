@@ -12,6 +12,7 @@ import { up as createDnsDomainTable } from "../migrations/20261123120000_dns_dom
 import { up as createDdnsTables } from "../migrations/20261124120000_ddns_records.js";
 import { up as addDdnsHostColumns } from "../migrations/20261125120000_ddns_host_records.js";
 import { up as createPasswordTokens } from "../migrations/20261127130000_password_tokens.js";
+import { up as addBotDetectionOff } from "../migrations/20261228120000_crowdsec_bot_detection_off.js";
 import { createSchema } from "./support/backup-schema.js";
 
 process.env.TZ = "UTC";
@@ -39,6 +40,7 @@ const sqlite = async () => {
 		t.integer("is_disabled").notNull().defaultTo(0);
 		t.string("avatar").notNull().defaultTo("");
 		t.integer("npmpro_token_valid_after").notNull().defaultTo(0);
+		t.string("npmpro_username", 32).nullable().unique();
 	});
 	await knex.schema.createTable("auth", (t) => {
 		t.increments("id");
@@ -251,6 +253,21 @@ it("restores the extra servers of hosts and locations, and a backup from before 
 	await knex.destroy();
 });
 
+it("restores the bot detection switch, and a backup from before it leaves bot detection on", async () => {
+	const knex = await sqlite();
+	await addBotDetectionOff(knex);
+	const column = "npmpro_crowdsec_bot_detection_off";
+	const restored = async (value) => {
+		const location = { id: 6, proxy_host_id: 5, path: "/app", ...value };
+		const data = hostsData([host(5, value)], { npmpro_location: [location] });
+		await replaceTypes({ knex, data, types: ["proxy_hosts"], adminUserId: 1, box, now: NOW });
+		return [(await knex("proxy_host").first())[column], (await knex("npmpro_location").first())[column]];
+	};
+	assert.deepEqual(await restored({ [column]: 1 }), [1, 1]);
+	assert.deepEqual(await restored({}), [0, 0]);
+	await knex.destroy();
+});
+
 it("restores the extra servers of streams, and a backup from before them leaves none", async () => {
 	const knex = await sqlite();
 	await knex("stream").insert({ id: 1, incoming_port: "5000" });
@@ -378,6 +395,9 @@ it("replaces users but keeps the restoring admin, skips the admin's email and mo
 	);
 	for (const row of users.filter((user) => user.id !== 1)) assert.equal(row.npmpro_token_valid_after, NOW);
 	assert.deepEqual(result.skippedUsers, [{ id: 4, email: "ADMIN@example.com", name: "Backup Admin" }]);
+	// a backup from before usernames: nobody has one, and nobody lost one
+	assert.deepEqual(result.droppedUsernames, []);
+	assert.ok(users.every((row) => row.npmpro_username === null));
 
 	const auth = await knex("auth").orderBy("id");
 	assert.deepEqual(
@@ -408,6 +428,45 @@ it("replaces users but keeps the restoring admin, skips the admin's email and mo
 	// the instance's certificate was owned by the admin, who stays
 	assert.equal((await knex("certificate").first()).owner_user_id, 1);
 	assert.deepEqual(result.counts, { users: 2, proxy_hosts: 2 });
+	await knex.destroy();
+});
+
+it("restores usernames, and drops one the restoring admin has, a second one of the backup and an invalid one", async () => {
+	const knex = await sqlite();
+	await knex("user").where({ id: 1 }).update({ npmpro_username: "boss" });
+	await knex("user").where({ id: 2 }).update({ npmpro_username: "six" });
+	const user = (id, npmpro_username) => ({
+		id,
+		email: `user${id}@example.com`,
+		name: `User ${id}`,
+		roles: [],
+		npmpro_username,
+	});
+	const rows = [
+		user(1, "Moved.One"),
+		user(3, "boss"),
+		user(4, "six"),
+		user(5, "SIX"),
+		user(6, "no@name"),
+		user(7, null),
+		{ ...user(8), email: "admin@example.com", npmpro_username: "other" },
+	];
+	const data = { users: { user: rows, auth: [], user_permission: [] } };
+	const result = await replaceTypes({ knex, data, types: ["users"], adminUserId: 1, box, now: NOW });
+	const names = Object.fromEntries((await knex("user")).map((row) => [row.email, row.npmpro_username]));
+	assert.deepEqual(names, {
+		"admin@example.com": "boss",
+		"user1@example.com": "moved.one",
+		"user3@example.com": null,
+		"user4@example.com": "six",
+		"user5@example.com": null,
+		"user6@example.com": null,
+		"user7@example.com": null,
+	});
+	assert.deepEqual(
+		result.droppedUsernames,
+		[3, 5, 6].map((id) => ({ id, email: `user${id}@example.com`, name: `User ${id}` })),
+	);
 	await knex.destroy();
 });
 

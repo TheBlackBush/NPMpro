@@ -1,9 +1,9 @@
 import { deleteStream, toggleStream } from "src/api/backend";
-import { getDirectory, useStreams } from "src/hooks";
+import { useStreams } from "src/hooks";
 import { showStreamModal } from "src/modals";
-import { labelSearchText } from "src/modules/HostSearch";
+import { streamTarget } from "src/modules/Forward";
 import { HOST_TYPES } from "src/modules/HostTypes";
-import { serversSearchText } from "src/modules/UpstreamServers";
+import { SEARCH_TEXT } from "src/modules/ObjectSearch";
 import Table, { useColumns } from "./Table";
 
 export const streamList = {
@@ -16,11 +16,7 @@ export const streamList = {
 	toggle: toggleStream,
 	remove: deleteStream,
 	showModal: showStreamModal,
-	searchText: (item) =>
-		`${item.incomingPort} ${item.forwardingHost}:${item.forwardingPort} ${serversSearchText(item)} ${labelSearchText(item)} ${getDirectory(item) ?? ""}`,
-	deleteSubject: (stream) =>
-		stream
-			? `${stream.incomingPort} → ${stream.forwardingHost}${stream.forwardingPort ? `:${stream.forwardingPort}` : ""}`
-			: null,
+	searchText: SEARCH_TEXT.stream,
+	deleteSubject: (stream) => (stream ? `${stream.incomingPort} → ${streamTarget(stream)}` : null),
 	deleteDetails: (stream) => stream?.npmproDescription,
 };

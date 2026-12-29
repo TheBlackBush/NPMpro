@@ -204,6 +204,28 @@ it("a replaced stream keeps only the servers of the backup, and one from an olde
 	}
 });
 
+it("a replaced host from a backup made before the bot detection switch gets bot detection on", async () => {
+	const knex = await open();
+	const column = "npmpro_crowdsec_bot_detection_off";
+	try {
+		await knex("proxy_host").insert({ id: 7, domain_names: '["app.example.com"]', [column]: 1 });
+		const replaced = async (value) => {
+			const data = {
+				proxy_hosts: proxyHosts(
+					[host(1, "app.example.com", value)],
+					[{ id: 3, proxy_host_id: 1, path: "/app", ...value }],
+				),
+			};
+			await merge(knex, { data, types: ["proxy_hosts"], choices: { "proxy_hosts:1": "replace" } });
+			return [(await knex("proxy_host").first())[column], (await knex("npmpro_location").first())[column]];
+		};
+		assert.deepEqual(await replaced({}), [0, 0]);
+		assert.deepEqual(await replaced({ [column]: 1 }), [1, 1]);
+	} finally {
+		await knex.destroy();
+	}
+});
+
 it("a replaced stream from a backup made before connection limits loses its limit", async () => {
 	const knex = await open();
 	try {
@@ -882,6 +904,49 @@ it("replaces a user in place with the backup's auth rows, a fresh token time and
 		);
 		assert.equal((await knex("user").count({ count: "*" }).first()).count, 2);
 		assert.deepEqual(result.counts, { users: 1 });
+	} finally {
+		await knex.destroy();
+	}
+});
+
+it("merges usernames: a swap works, one of another user is dropped, an older backup leaves them alone", async () => {
+	const knex = await open();
+	const user = (id, name, extra = {}) => ({ id, email: `${name}@example.com`, name, roles: [], ...extra });
+	const names = async () =>
+		Object.fromEntries((await knex("user")).map((row) => [row.name.toLowerCase(), row.npmpro_username]));
+	const types = ["users"];
+	const mergeUsers = (rows, choices) =>
+		merge(knex, { data: { users: { user: rows, auth: [], user_permission: [] } }, types, choices });
+	try {
+		await knex("user").where({ id: 1 }).update({ npmpro_username: "boss" });
+		await knex("user").insert(
+			[
+				[2, "ann"],
+				[3, "bob"],
+				[4, "cat"],
+			].map(([id, name]) => ({ ...user(id, name), roles: "[]", npmpro_username: name })),
+		);
+		const swap = await mergeUsers(
+			[
+				user(12, "ann", { npmpro_username: "bob" }),
+				user(13, "bob", { npmpro_username: "ann" }),
+				user(14, "cat", { npmpro_username: "kitty" }),
+				user(15, "dan", { npmpro_username: "Boss" }),
+				user(16, "eve", { npmpro_username: "cat" }),
+				user(17, "fay", { npmpro_username: "fay" }),
+			],
+			{ "users:12": "replace", "users:13": "replace", "users:14": "existing" },
+		);
+		const expected = { admin: "boss", ann: "bob", bob: "ann", cat: "cat", dan: null, eve: null, fay: "fay" };
+		assert.deepEqual(await names(), expected);
+		assert.deepEqual(swap.result.dropped_usernames, [
+			{ id: 15, email: "dan@example.com", name: "dan" },
+			{ id: 16, email: "eve@example.com", name: "eve" },
+		]);
+		// a backup without the column keeps the username of a replaced user
+		const older = await mergeUsers([user(12, "ann")], { "users:12": "replace" });
+		assert.deepEqual(await names(), expected);
+		assert.deepEqual(older.result.dropped_usernames, []);
 	} finally {
 		await knex.destroy();
 	}

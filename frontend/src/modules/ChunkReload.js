@@ -21,14 +21,34 @@ function isChunkLoadError(error) {
 
 const CHUNK_RELOAD_KEY = "npmpro-chunk-reload";
 
+// how many optional parts are loading now
+let optionalLoads = 0;
+
+/**
+ * Loads a part the page works without (the results of the header search). Its failure does not reload the page, which
+ * could hold unsaved changes: the caller gets the error and says so.
+ *
+ * @param   {() => Promise<Object>} load  () => import("...")
+ * @returns {Promise<Object>}
+ */
+async function importOptional(load) {
+	optionalLoads += 1;
+	try {
+		return await load();
+	} finally {
+		optionalLoads -= 1;
+	}
+}
+
 /**
  * The handler of Vite's `vite:preloadError` event (a dynamic import failed, in practice after an update): the first
  * failure reloads the page for the new files, a second one within the window is left to the error boundary. It takes
  * no event so it cannot prevent it: Vite then rethrows the real load error and a boundary shows Reload until (or
  * unless) the page reloads; a prevented event resolves the import with undefined, which React's lazy turns into an
- * unknown TypeError.
+ * unknown TypeError. A failure while an optional part loads (importOptional) never reloads.
  */
 function handlePreloadError(storage = sessionStorage, reload = () => location.reload(), now = Date.now()) {
+	if (optionalLoads > 0) return false;
 	const last = Number(storage.getItem(CHUNK_RELOAD_KEY)) || null;
 	if (!shouldReload(now, last)) return false;
 	storage.setItem(CHUNK_RELOAD_KEY, String(now));
@@ -36,4 +56,4 @@ function handlePreloadError(storage = sessionStorage, reload = () => location.re
 	return true;
 }
 
-export { CHUNK_RELOAD_KEY, handlePreloadError, isChunkLoadError, shouldReload };
+export { CHUNK_RELOAD_KEY, handlePreloadError, importOptional, isChunkLoadError, shouldReload };

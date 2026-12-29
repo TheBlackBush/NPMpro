@@ -2,7 +2,7 @@
 
 As pessoas que podem iniciar sessão neste NPMpro. Apenas os administradores veem esta lista. Também é possível iniciar sessão com um fornecedor OIDC, configurado em Definições, Autenticação.
 
-A lista mostra o nome, o email, as funções e o estado de cada utilizador. Pesquise por nome ou email e ordene por uma coluna.
+A lista mostra o nome, o email, as funções e o estado de cada utilizador. Pesquise por nome, nome de utilizador ou email e ordene por uma coluna.
 
 ### Adicionar ou editar um utilizador
 
@@ -12,6 +12,8 @@ A lista mostra o nome, o email, as funções e o estado de cada utilizador. Pesq
 - **Desativado**: o utilizador deixa de poder iniciar sessão e as suas sessões abertas terminam.
 
 Não pode alterar as suas próprias funções, desativar-se nem eliminar-se, e a sua própria linha oferece apenas Editar.
+
+O **Nome de Utilizador** é opcional. Com ele, o utilizador inicia sessão com o nome de utilizador ou com o endereço de email, que funciona sempre. Cada pessoa pode definir, alterar ou remover o seu próprio nome de utilizador na janela da conta.
 
 ### Menu da linha
 

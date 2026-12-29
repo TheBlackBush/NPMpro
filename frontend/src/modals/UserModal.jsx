@@ -34,7 +34,7 @@ const showUserModal = (id) => {
 
 const validate = userValidate(validations);
 
-const emptyUser = { name: "", email: "", isAdmin: false, isDisabled: false, invite: false };
+const emptyUser = { name: "", email: "", npmproUsername: "", isAdmin: false, isDisabled: false, invite: false };
 
 const hasText = (messageId) => Boolean(intl.messages[messageId]);
 const formatText = (messageId, values) => intl.formatMessage({ id: messageId }, values);
@@ -56,6 +56,7 @@ const UserModal = EasyModal.create(({ id, visible, remove }) => {
 			? {
 					name: data.name ?? "",
 					email: data.email ?? "",
+					npmproUsername: data.npmproUsername ?? "",
 					isAdmin: Boolean(isAdmin(data.roles)),
 					isDisabled: Boolean(data.isDisabled),
 					invite: false,
@@ -127,6 +128,15 @@ const UserModal = EasyModal.create(({ id, visible, remove }) => {
 							label={<T id="email-address" />}
 							autoComplete="off"
 							required
+						/>
+						<TextField
+							name="npmproUsername"
+							label={<T id="username" />}
+							hint={<T id="user.username.hint" />}
+							autoComplete="off"
+							autoCapitalize="none"
+							autoCorrect="off"
+							spellCheck={false}
 						/>
 						{inviteShown ? (
 							<FormSection legend={<T id="user.invite" />} hideLegend>

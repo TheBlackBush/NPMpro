@@ -85,6 +85,7 @@ const ENVIRONMENT_ITEMS = [
 	item("database", "DB_POSTGRES_USER"),
 	item("database", "DB_POSTGRES_PASSWORD"),
 	item("database", "INITIAL_ADMIN_EMAIL"),
+	item("database", "INITIAL_ADMIN_USERNAME"),
 	item("database", "INITIAL_ADMIN_PASSWORD"),
 	item("database", "INITIAL_DEFAULT_PAGE"),
 	item("database", "COOKIE_SECRET"),

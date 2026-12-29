@@ -115,6 +115,7 @@ services:
 #      - "DB_POSTGRES_NAME=npmpro"
 #      - "INITIAL_ADMIN_EMAIL=<initial@email.tld>" # email of the first admin, only with INITIAL_ADMIN_PASSWORD and only on the first start; without both the setup page in the web UI creates the first user
 #      - "INITIAL_ADMIN_EMAIL_FILE=/run/secrets/initial_admin_email" # INITIAL_ADMIN_EMAIL from a file instead (a Docker secret, see secrets: below)
+#      - "INITIAL_ADMIN_USERNAME=<initial-username>" # optional username of the first admin (2 to 32 letters, digits, dots, dashes or underscores), only with INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD and only on the first start
 #      - "INITIAL_ADMIN_PASSWORD=<initial-password>" # password of the first admin (8 to 255 characters), only with INITIAL_ADMIN_EMAIL and only on the first start
 #      - "INITIAL_ADMIN_PASSWORD_FILE=/run/secrets/initial_admin_password" # INITIAL_ADMIN_PASSWORD from a file instead (a Docker secret, see secrets: below)
 #      - "INITIAL_DEFAULT_PAGE=444" # default site on the first start: 404, 444, redirect, congratulations or html, default congratulations
@@ -182,6 +183,8 @@ services:
 #      - "TRAFFIC_SHOW_IPS=true" # also store the top visitor IPs, turning it off deletes them, default false
 #      - "TRAFFIC_UNIQUE_VISITORS=true" # count unique visitors per host and day with a keyed hash of the IP (not the IP), turning it off deletes the hashes, default false
 #      - "TRAFFIC_VISITORS_CAP=100000" # visitors counted per host and day, 1000 to 1000000, default 100000
+#      - "TRAFFIC_HIDE_LOCAL=true" # leave requests from the local network out of the Traffic page, the dashboard and the Live log, display only: they are still logged and counted, default false
+#      - "TRAFFIC_HIDE_TAILSCALE=true" # also leave out Tailscale addresses (100.64.0.0/10, which some internet providers and other VPNs use too, and fd7a:115c:a1e0::/48), only together with TRAFFIC_HIDE_LOCAL=true, default false
 #      - "LIVE_LOG_HISTORY=200" # lines the Live log shows when it opens, 0 to 1000, default 200
 
       # GeoIP (NPMpro downloads the GeoLite2 databases itself, no geoipupdate container needed)

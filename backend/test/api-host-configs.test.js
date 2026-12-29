@@ -180,6 +180,77 @@ it("keeps the forward options only where the scheme uses them", async () => {
 	);
 });
 
+const BOT_OFF = "npmpro_crowdsec_bot_detection_off";
+
+it("stores the bot detection switch of a host and of a location, each with its own value", async () => {
+	const target = { forward_host: "10.0.4.1", forward_port: 8080 };
+	const made = await make({
+		[BOT_OFF]: true,
+		locations: [
+			{ path: "/plain", ...target },
+			{ path: "/app", ...target, [BOT_OFF]: true },
+		],
+	});
+	const values = async () => {
+		const row = (await ctx.admin.get(`${URL}/${made.id}`)).body;
+		return [row[BOT_OFF], ...row.locations.map((location) => location[BOT_OFF])];
+	};
+	assert.deepEqual(await values(), [true, false, true]);
+	// another field changes nothing here, and the AppSec switch does not touch the stored value
+	assert.equal((await ctx.admin.put(`${URL}/${made.id}`, { npmpro_crowdsec_appsec: true })).status, 200);
+	assert.deepEqual(await values(), [true, false, true]);
+	assert.equal((await ctx.admin.put(`${URL}/${made.id}`, { [BOT_OFF]: false })).status, 200);
+	assert.deepEqual(await values(), [false, false, true]);
+	const plain = await make();
+	assert.equal(plain[BOT_OFF], false);
+	const refused = await ctx.admin.post(URL, body({ [BOT_OFF]: "yes" }));
+	assert.equal(refused.status, 400);
+});
+
+const BOT_OFF_LINE = "set $crowdsec_disable_bot_detection 1;";
+const countOf = (text, part) => text.split(part).length - 1;
+
+it("writes the bot detection switch only into location / or the custom location that has it", async () => {
+	const target = { forward_host: "10.0.4.1", forward_port: 8080 };
+	const onHost = await configOf(await make({ [BOT_OFF]: true, locations: [{ path: "/plain", ...target }] }));
+	assert.equal(countOf(onHost, BOT_OFF_LINE), 1);
+	assert.ok(block(onHost, "location / {").includes(BOT_OFF_LINE));
+	const onLocation = await configOf(await make({ locations: [{ path: "/app", ...target, [BOT_OFF]: true }] }));
+	assert.equal(countOf(onLocation, BOT_OFF_LINE), 1);
+	assert.ok(block(onLocation, 'location "/app" {').includes(BOT_OFF_LINE));
+	// AppSec stays on for both
+	assert.equal(countOf(onHost + onLocation, "set $crowdsec_disable_appsec"), 0);
+});
+
+it("writes the bot detection switch into the PHP location too, which does not run the set around it", async () => {
+	const php = { forward_scheme: "path", forward_host: "/var/www/php", forward_port: 83 };
+	const PHP_LOCATION = "location ~* [^/]\\.php(?:$|/) {";
+	const onHost = await configOf(await make({ ...php, [BOT_OFF]: true }));
+	assert.equal(countOf(onHost, BOT_OFF_LINE), 2);
+	assert.ok(block(onHost, PHP_LOCATION).includes(BOT_OFF_LINE));
+	const onLocation = await configOf(await make({ locations: [{ path: "/php", ...php, [BOT_OFF]: true }] }));
+	assert.equal(countOf(onLocation, BOT_OFF_LINE), 2);
+	assert.ok(block(onLocation, PHP_LOCATION).includes(BOT_OFF_LINE));
+});
+
+const APPSEC_OFF_LINE = "set $crowdsec_disable_appsec 1;";
+
+it("writes Disable Crowdsec Appsec into the PHP location too, alone and beside the bot detection switch", async () => {
+	const php = { forward_scheme: "path", forward_host: "/var/www/php", forward_port: 83 };
+	const PHP_LOCATION = "location ~* [^/]\\.php(?:$|/) {";
+	for (const botOff of [false, true]) {
+		const switches = { npmpro_crowdsec_appsec: true, [BOT_OFF]: botOff };
+		const onHost = await configOf(await make({ ...php, ...switches }));
+		const onLocation = await configOf(await make({ locations: [{ path: "/php", ...php, ...switches }] }));
+		for (const config of [onHost, onLocation]) {
+			assert.equal(countOf(config, APPSEC_OFF_LINE), 2);
+			assert.ok(block(config, PHP_LOCATION).includes(APPSEC_OFF_LINE));
+			assert.equal(countOf(config, BOT_OFF_LINE), botOff ? 2 : 0);
+			assert.equal(block(config, PHP_LOCATION).includes(BOT_OFF_LINE), botOff);
+		}
+	}
+});
+
 const BUFFERING_LINES = {
 	on_auto: [],
 	on_forced: ["proxy_ignore_headers X-Accel-Buffering;"],
@@ -1107,7 +1178,7 @@ it("oauth2-proxy: the auth check sets $args from $npmpro_oauth2proxy_query, the 
 
 const NO_GRPC_AUTHORIZATION = /grpc_set_header Authorization \$authentik_auth;/u;
 const NO_GRPC_IDENTITY = /grpc_set_header (?:X-|Remote-|Authorization)/u;
-const TV_LINE = /^TV="39"$/mu;
+const TV_LINE = /^TV="40"$/mu;
 const GRPC_HEADERS = {
 	tinyauth: [
 		"grpc_set_header Remote-User $tinyauth_remote_user;",
@@ -1223,7 +1294,7 @@ it("forward auth anubis on a gRPC host and location writes no grpc_set_header id
 	assert.doesNotMatch(block(config, 'location "/rpc" {'), NO_GRPC_IDENTITY);
 });
 
-it("the template version is 39", async () => {
+it("the template version is 40", async () => {
 	const envs = await readFile(path.join(import.meta.dirname, "../../rootfs/usr/local/bin/envs.sh"), "utf8");
 	assert.match(envs, TV_LINE);
 });
@@ -1445,6 +1516,7 @@ it("writes the defaults of a host created with only the required fields", async 
 	assert.match(main, /more_set_headers "X-Frame-Options: SAMEORIGIN";/u);
 	assert.match(main, /proxy_set_header Accept-Encoding "";/u);
 	assert.doesNotMatch(config, /set \$crowdsec_disable_appsec/u);
+	assert.equal(config.includes("crowdsec_disable_bot_detection"), false);
 	assert.doesNotMatch(config, /noindex/u);
 	assert.doesNotMatch(config, /proxy_buffering off/u);
 	assert.doesNotMatch(config, /proxy_request_buffering off/u);
@@ -2083,9 +2155,9 @@ it("keeps the limit lines after an update that sends only the description, and d
 		}),
 		"fresh",
 	);
-	// only a whole number token is an id: digits next to a dot or another digit (10.9.5.1, a port) stay
+	// only a whole number token is an id: digits next to a dot or another digit (10.9.5.1, a port) or a size (128k) stay
 	const normalize = (config, id, domain) =>
-		config.replace(new RegExp(`(?<![\\d.])${id}(?![\\d.])`, "gu"), "ID").replaceAll(domain, "DOMAIN");
+		config.replace(new RegExp(`(?<![\\d.])${id}(?![\\d.k])`, "gu"), "ID").replaceAll(domain, "DOMAIN");
 	assert.equal(
 		normalize(await configOf(host), host.id, "rl-keep-update.example.com"),
 		normalize(await configOf(fresh), fresh.id, "rl-fresh.example.com"),
@@ -2191,7 +2263,7 @@ it("a stream with the limit switched off again writes the file of a never limite
 	const fresh = await makeStream(fields);
 	const plainOf = (config, host) =>
 		config
-			.replaceAll(new RegExp(`(?<![\\d.])${host.id}(?![\\d.])`, "gu"), "ID")
+			.replaceAll(new RegExp(`(?<![\\d.])${host.id}(?![\\d.k])`, "gu"), "ID")
 			.replace(PORT_COMMENT, "# PORT TCP")
 			.replace(PORT_SUFFIX, ":PORT");
 	const written = await streamConf(stream);

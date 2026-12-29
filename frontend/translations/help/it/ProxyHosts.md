@@ -16,6 +16,7 @@ Usa **Duplica** nel menu dell'host per copiare un host in una nuova finestra di 
 - **Opzioni** (tutte disattivate per impostazione predefinita):
   - **Invia l'header noindex e blocca alcuni user agent di bot**: chiede ai motori di ricerca di non indicizzare il sito e blocca alcuni crawler.
   - **Disattiva CrowdSec AppSec**: disattiva CrowdSec AppSec solo per questo host. Ha effetto solo se AppSec è configurato.
+  - **Disattiva il rilevamento bot**: disattiva solo il rilevamento bot di CrowdSec, per gli host a cui si collegano le app. Gli altri controlli AppSec restano attivi. Serve una piccola regola in CrowdSec; finché manca, per gli amministratori l'opzione è disattivata e in grigio, con un link ai passaggi. Ogni percorso personalizzato ha la propria opzione.
   - **Disattiva il buffering delle richieste**: per gli upstream http e https. Lascia il buffering attivo, a meno che tu non carichi file grandi su un collegamento veloce e stabile. Disattivare il buffering delle richieste disattiva anche AppSec.
   - **Attiva la compressione da parte dell'upstream**: lascia che il servizio comprima da sé le proprie risposte. Lascia disattivato se il servizio non lo richiede. Non per `path` ed `empty`.
   - **Attiva fancyindex**: mostra l'elenco dei file quando una cartella non ha un file indice. Solo per `path`.

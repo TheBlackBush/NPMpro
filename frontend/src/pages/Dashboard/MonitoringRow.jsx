@@ -8,6 +8,7 @@ import { useMonitoringSummary } from "src/hooks/useMonitoring";
 import { cn } from "src/lib/utils";
 import { currentLocale, intl, T } from "src/locale";
 import { banSegments, errorSegments, seriesStart, topCountryRows } from "src/modules/DashboardCards";
+import { hiddenShortId } from "src/modules/HiddenTraffic";
 import { errorRateTone, formatCount, sparklinePoints } from "src/modules/Monitoring";
 import { cardStates, hasVisibleCard, SETTINGS_PATH } from "src/modules/MonitoringCards";
 import { ADMIN, hasPermission, MANAGE, VIEW } from "src/modules/Permissions";
@@ -140,6 +141,29 @@ function CardPlaceholder({ state, offId, to, canChange }) {
 }
 
 /**
+ * The hint of the requests card: the visitors, or the graph's span while they are not counted. With local traffic
+ * hidden it says so first, since a narrow card cuts the end of the line.
+ */
+function RequestsHint({ visitors, hidden }) {
+	const hiddenId = hiddenShortId(hidden);
+	return (
+		<>
+			{hiddenId ? (
+				<>
+					<T id={hiddenId} />
+					<span className="mx-1">·</span>
+				</>
+			) : null}
+			{typeof visitors === "number" ? (
+				<T id="monitoring.visitors" data={{ count: visitors }} />
+			) : (
+				<T id="dashboard.monitoring.last-24h" />
+			)}
+		</>
+	);
+}
+
+/**
  * Row of four monitoring cards above the dashboard tiles. A card whose feature is off or has no number yet shows a
  * placeholder in its place (modules/MonitoringCards.js decides). Only rendered for administrators (the summary
  * endpoint is admin only).
@@ -187,13 +211,7 @@ function MonitoringRow() {
 				value={formatCount(requestsToday)}
 				// the hint line is always there (the visitors, or the graph's span while they are off), so the graph
 				// lines up with the pictures of the other cards
-				hint={
-					typeof visitorsToday === "number" ? (
-						<T id="monitoring.visitors" data={{ count: visitorsToday }} />
-					) : (
-						<T id="dashboard.monitoring.last-24h" />
-					)
-				}
+				hint={<RequestsHint visitors={visitorsToday} hidden={data.hidden} />}
 			>
 				<CardPicture>{series24h?.length > 1 ? <RequestsGraph series={series24h} /> : null}</CardPicture>
 			</StatCard>

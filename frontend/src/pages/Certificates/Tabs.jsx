@@ -12,10 +12,13 @@ import {
 	DNS_CREDENTIAL_LIST_EXPAND,
 	DNS_DOMAIN_LIST_EXPAND,
 } from "src/modules/CertificateTabs";
+import { sectionAccent } from "src/modules/SectionAccents";
+import { UNDERLINE } from "src/modules/Underline";
 
 const TAB =
 	"relative inline-flex h-9 shrink-0 items-center whitespace-nowrap gap-2 px-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:-outline-offset-2";
-const TAB_ACTIVE = "text-foreground after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-primary";
+const TAB_ACTIVE = "text-foreground";
+const TAB_UNDERLINE = cn(UNDERLINE, "after:inset-x-3 after:bottom-0", sectionAccent("certificates").underline);
 
 /**
  * The tabs of the Certificates & DNS page as links: the open one is marked with aria-current and an underline. Each
@@ -56,7 +59,7 @@ export function CertificateTabs() {
 					key={tab.key}
 					to={tab.to}
 					aria-current={active === tab.key ? "page" : undefined}
-					className={cn(TAB, active === tab.key && TAB_ACTIVE)}
+					className={cn(TAB, TAB_UNDERLINE, active === tab.key && TAB_ACTIVE)}
 				>
 					<T id={tab.labelId} />
 					{counts[tab.key] === undefined ? null : (

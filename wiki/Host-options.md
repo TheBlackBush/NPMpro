@@ -32,6 +32,7 @@ NPMpro answers `/.well-known/acme-challenge/` itself on every proxy, redirection
 - **Custom nginx config** (the Advanced tab, the config of the `location /` block, the config of custom locations and of streams): only administrators can set or change it, because it runs with the rights of nginx. Other users see a stored value read-only and can still save the host as long as they keep it.
 - **Send noindex header and block some user agents:** adds a header to all responses that says the site should not be indexed, and closes the connection of crawlers that are recognised by their user agent.
 - **Disable Crowdsec Appsec:** turns AppSec off for one host or one location. It only has an effect when AppSec is configured.
+- **Disable bot detection:** turns off only CrowdSec's bot detection for one host or one location, for apps that cannot solve the browser check. The other AppSec checks stay on. CrowdSec needs a small rule for it: [Turn it off for one host](CrowdSec-Bot-detection#turn-it-off-for-one-host).
 - **Response buffering:** how nginx passes the answer of the upstream to the client. It applies to the http and https schemes only, and each custom location has its own mode.
 
   | Mode | What nginx does | Use it for |

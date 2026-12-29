@@ -137,6 +137,7 @@ it("pins the audit meta keys an API token reads as null", () => {
 			"identity",
 			"name",
 			"nickname",
+			"npmpro_username",
 			"reply_to",
 			"username",
 		],
@@ -148,7 +149,7 @@ it("nulls the personal keys of an audit row at any depth and its user, for a tok
 		id: 4,
 		user_id: 1,
 		meta: { name: "N", roles: ["admin"], nested: { list: [{ email: "a@b.c" }, { other: 1 }], identity: "x" } },
-		user: { id: 1, email: "a@b.c", name: "N", nickname: "n", avatar: "//x" },
+		user: { id: 1, email: "a@b.c", name: "N", nickname: "n", npmpro_username: "u", avatar: "//x" },
 	};
 	assert.equal(forReaderAudit(session, row), row);
 	const filtered = forReaderAudit(token, row);
@@ -157,7 +158,14 @@ it("nulls the personal keys of an audit row at any depth and its user, for a tok
 		roles: ["admin"],
 		nested: { list: [{ email: null }, { other: 1 }], identity: null },
 	});
-	assert.deepEqual(filtered.user, { id: 1, email: null, name: null, nickname: null, avatar: "//x" });
+	assert.deepEqual(filtered.user, {
+		id: 1,
+		email: null,
+		name: null,
+		nickname: null,
+		npmpro_username: null,
+		avatar: "//x",
+	});
 	assert.deepEqual(filtered.token_hidden, [
 		"meta.name",
 		"meta.nested.identity",
@@ -165,6 +173,7 @@ it("nulls the personal keys of an audit row at any depth and its user, for a tok
 		"user.email",
 		"user.name",
 		"user.nickname",
+		"user.npmpro_username",
 	]);
 	assert.equal(row.meta.name, "N");
 	assert.deepEqual(forReaderAudit(token, { id: 5, meta: { domain_names: ["a.example.com"] } }).token_hidden, []);

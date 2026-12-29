@@ -80,6 +80,7 @@ appsec_configs:
   - crowdsecurity/appsec-default
 #  - crowdsecurity/crs # only if you installed crowdsecurity/appsec-crs
 #  - crowdsecurity/appsec-bot-* # only if you set up bot detection
+#  - TheBlackBush/npmpro-bot-exempt # only after you added this rule
 name: appsec
 source: appsec
 labels:
@@ -90,7 +91,7 @@ labels:
 - `tls.log` exists only after the [TLS handshake log](CrowdSec-TLS-handshake-log) has been turned on once. CrowdSec does not wait for a listed file that is missing at its start: it logs `No matching files for pattern` and never reads the file when it appears later. Restart CrowdSec once after turning the setting on for the first time. Without the TLS handshake log, leave the line out or ignore the message.
 - The second part (after `---`) starts the AppSec listener on port 7422 inside the CrowdSec container. `0.0.0.0` is correct here: step 1 publishes the port on `127.0.0.1` of the host only.
 - Without AppSec, leave out everything from `---` on, and leave the AppSec URL empty in [step 7](#7-set-up-the-bouncer-in-npmpro).
-- The `appsec-bot-*` line belongs to [Bot detection](CrowdSec-Bot-detection).
+- The `appsec-bot-*` line belongs to [Bot detection](CrowdSec-Bot-detection), the `npmpro-bot-exempt` line to [turning it off for one host](CrowdSec-Bot-detection#turn-it-off-for-one-host). CrowdSec does not start while a line names a configuration that is not installed, so test the file with `docker exec crowdsec crowdsec -t` before you restart (see [turning it off for one host](CrowdSec-Bot-detection#turn-it-off-for-one-host)).
 
 ## 5. Restart CrowdSec
 

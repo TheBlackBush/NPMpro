@@ -27,7 +27,7 @@ Przycisk na stronie logowania: **Wyświetlana nazwa** (tekst po "Zaloguj się pr
 
 ### Nowi użytkownicy
 
-- **Twórz użytkowników przy pierwszym logowaniu** (domyślnie: wyłączone): osoba bez konta dostaje konto z uprawnieniami poniżej.
+- **Twórz użytkowników przy pierwszym logowaniu** (domyślnie: wyłączone): osoba bez konta dostaje konto z uprawnieniami poniżej. Nazwa użytkownika od dostawcy (`preferred_username`) jest przejmowana, jeśli jest poprawna i wolna.
 - **Dozwolone domeny e-mail**: oddzielone przecinkami; puste dopuszcza dowolną domenę. Przy pustej liście i bez wymaganego zweryfikowanego e-maila konto dostaje każdy, kogo zaakceptuje Twój dostawca.
 - **Domyślne uprawnienia nowych użytkowników**: ustawiane dla każdej sekcji. Nowi użytkownicy nigdy nie są administratorami.
 

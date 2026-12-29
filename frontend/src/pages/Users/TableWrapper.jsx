@@ -13,6 +13,7 @@ import {
 	showUserModal,
 	showUserSignInAction,
 } from "src/modals";
+import { userMatches } from "src/modules/AccountForms";
 import { rowUser } from "src/modules/AccountWindow";
 import { invitationFailureText } from "src/modules/InvitationMessages";
 import { invitationOutcome, listedUsers } from "src/modules/Invitations";
@@ -65,11 +66,7 @@ export default function TableWrapper() {
 		}
 	};
 
-	const needle = filters.q.trim().toLowerCase();
-	const displayed = listedUsers(data, invitationsOffered).filter(
-		(item) =>
-			needle === "" || item.name.toLowerCase().includes(needle) || item.email.toLowerCase().includes(needle),
-	);
+	const displayed = listedUsers(data, invitationsOffered).filter((item) => userMatches(item, filters.q));
 	const isFiltered = activeFilterCount(filters, []) > 0 && Boolean(data?.length);
 
 	const loaded = !(isPending || isError);

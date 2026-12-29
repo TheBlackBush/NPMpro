@@ -41,7 +41,8 @@ const closeAtOnce = (res, reason, reconnect) => {
  *
  * `spec` of `open`:
  * - `res`, `userId`, `source` (the pool's source name)
- * - `transform(raw)`: `{ raw, fields? }` (redaction and parsing), called once per ring entry
+ * - `transform(raw, bytes)`: `{ raw, fields? }` (redaction and parsing), called once per ring entry; `bytes` is the
+ *   line's byte length as the log holds it, when the ring kept it
  * - `filter(line)`: does a transformed line `{ raw, fields? }` belong to this stream
  * - `history`: `null`, or a function called with the reader's `{ inode, offset }` (or null) once the pool
  *   subscription resolved; it returns the already transformed and filtered lines `{ raw, fields? }`, oldest first
@@ -170,7 +171,7 @@ export const createLogHub = ({
 	const writeLines = (stream, entries) => {
 		const matched = [];
 		for (const entry of entries) {
-			const line = stream.transform(entry.raw);
+			const line = stream.transform(entry.raw, entry.bytes);
 			if (stream.filter(line)) {
 				matched.push({ line, id: entry.id });
 			}

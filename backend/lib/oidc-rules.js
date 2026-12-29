@@ -1,3 +1,5 @@
+import { normalizeUsername } from "./username.js";
+
 const OIDC_DEFAULTS = {
 	enabled: false,
 	issuer_url: "",
@@ -113,6 +115,14 @@ const stringClaim = (value) => (typeof value === "string" ? value.trim() : "");
 const userNameFromClaims = (claims) =>
 	stringClaim(claims.name) || stringClaim(claims.preferred_username) || String(claims.email).trim().split("@")[0];
 
+/**
+ * The username a new user takes over from the provider: preferred_username when it follows the username rule
+ *
+ * @param   {Object}  claims
+ * @returns {string|null}
+ */
+const usernameFromClaims = (claims) => normalizeUsername(claims.preferred_username);
+
 export {
 	callbackUrl,
 	ENV_KEYS,
@@ -120,5 +130,6 @@ export {
 	mergeOidcConfig,
 	OIDC_DEFAULTS,
 	userNameFromClaims,
+	usernameFromClaims,
 	validateDefaultPermissions,
 };

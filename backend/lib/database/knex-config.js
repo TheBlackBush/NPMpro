@@ -71,6 +71,10 @@ const resetZoneNote = () => {
 	offsetNoted = false;
 };
 
+// knex puts the failed statement in front of the driver's message. This keeps its placeholders there, so no stored value
+// (a username, an email address) reaches a log through the message.
+const MESSAGES = { compileSqlOnError: false };
+
 /**
  * The knex config of a connection
  *
@@ -87,6 +91,7 @@ const knexConfigOf = (connection, { timeoutMs, log, note } = {}) => {
 	if (connection.engine === "sqlite") {
 		return {
 			client: "better-sqlite3",
+			...MESSAGES,
 			connection: { filename: connection.file },
 			useNullAsDefault: true,
 			pool: { afterCreate: sqlitePragmas },
@@ -108,6 +113,7 @@ const knexConfigOf = (connection, { timeoutMs, log, note } = {}) => {
 		const { ssl } = connection;
 		return {
 			client: "mysql2",
+			...MESSAGES,
 			connection: {
 				...base,
 				...(ssl?.enabled
@@ -125,6 +131,7 @@ const knexConfigOf = (connection, { timeoutMs, log, note } = {}) => {
 	}
 	return {
 		client: "pg",
+		...MESSAGES,
 		connection: {
 			...base,
 			...(connection.ssl?.enabled ? { ssl: true } : {}),

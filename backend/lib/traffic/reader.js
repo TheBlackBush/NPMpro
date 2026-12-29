@@ -1,5 +1,5 @@
 import { setImmediate as yieldToLoop } from "node:timers/promises";
-import { isLocalNetworkAddress, LOCAL_NETWORK } from "../blocked-address.js";
+import { NETWORK_CLASSES, networkClass } from "../network-class.js";
 import { rooted } from "../paths.js";
 import { isOwnRecord, parseLogLine } from "./parse.js";
 
@@ -56,13 +56,14 @@ const createTrafficReader = ({
 		}
 		if (isOwnRecord(parsed, adminPort, bindAddresses)) return;
 		const { ip, method, path, time, status, bytes } = parsed;
-		const entry = { time, status, bytes, host: hostList.map(parsed.host) };
+		const netClass = networkClass(ip);
+		const entry = { time, status, bytes, host: hostList.map(parsed.host), netClass };
 		if (settings.showIps) entry.ip = ip;
 		const available = geo.available();
-		// a client on the local network has no country: it is counted as "Local network" (needs a country database, like
-		// the other country rows), without an ASN
+		// a client on the local network or in Tailscale's ranges has no country: it is counted under a value of its own
+		// (needs a country database, like the other country rows), without an ASN
 		let found = null;
-		if (available.country && isLocalNetworkAddress(ip)) found = { country: LOCAL_NETWORK };
+		if (available.country && netClass) found = { country: NETWORK_CLASSES[netClass].country };
 		else if (available.country || available.asn) found = geo.lookup(ip);
 		recent.add({
 			time: entry.time,
@@ -72,6 +73,7 @@ const createTrafficReader = ({
 			status: entry.status,
 			bytes: entry.bytes,
 			country: found?.country ?? null,
+			netClass,
 			...(settings.showIps ? { ip } : {}),
 		});
 		// parseLogLine() only returns lines with a valid client IP

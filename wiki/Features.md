@@ -51,6 +51,6 @@ What NPMpro offers, grouped by topic. Each line links to the page that explains 
 - backups of hosts, certificates, users and settings to one file, on a schedule or by hand, and restore or merge: [Backup and restore](Backup-and-restore)
 - moving between SQLite, MySQL, MariaDB and PostgreSQL, and a database copy before upgrades: [Database](Database)
 - the audit log, and users with permissions per section: [Usage: Settings and users](Usage-Settings-and-users)
-- a light, dark or system theme, a top bar or sidebar layout and a Ctrl+K command palette: [Usage](Usage#appearance-and-navigation)
+- a light, dark or system theme, a top bar or sidebar layout, and a Ctrl+K search over pages, hosts, streams, certificates and access lists: [Usage](Usage#appearance-and-navigation)
 - an Alpine based image: [Installation](Installation)
 - the commented variables of the [compose.yaml](https://github.com/TheBlackBush/NPMpro/blob/main/compose.yaml)

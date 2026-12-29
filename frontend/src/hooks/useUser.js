@@ -11,6 +11,7 @@ const fetchUser = (id) => {
 			isDisabled: false,
 			email: "",
 			name: "",
+			npmproUsername: null,
 			roles: [],
 			avatar: "",
 		});

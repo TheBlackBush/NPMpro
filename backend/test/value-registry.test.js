@@ -114,6 +114,13 @@ describe("value registry", () => {
 			firstStartOnly: true,
 			page: "database",
 		});
+		assert.deepEqual(envEntry("INITIAL_ADMIN_USERNAME"), {
+			name: "INITIAL_ADMIN_USERNAME",
+			class: "personal",
+			seed: "user.npmpro_username",
+			firstStartOnly: true,
+			page: "database",
+		});
 		assert.deepEqual(envEntry("DB_MYSQL_USER"), {
 			name: "DB_MYSQL_USER",
 			class: "plain",

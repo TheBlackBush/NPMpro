@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import {
 	AUTH_REQUEST_OPTIONS,
+	asksBotDetectionRule,
 	authRequestOptions,
 	effectiveAuthRequest,
 	FORWARD_SCHEME_OPTIONS,
@@ -86,7 +87,7 @@ it("names the servers a scheme change to path clears", () => {
 });
 
 // the rows the Details tab shows, written out by hand to compare with proxyOptionRows
-function developRows({ forwardScheme: scheme, npmproProxyRequestBuffering: requestBuffering }) {
+function developRows({ forwardScheme: scheme, npmproProxyRequestBuffering: requestBuffering, ...values }) {
 	const httpOnly = scheme !== "http" && scheme !== "https";
 	const schemeHint = (option) => getOptionHintId(option, scheme);
 	return [
@@ -96,6 +97,16 @@ function developRows({ forwardScheme: scheme, npmproProxyRequestBuffering: reque
 			"host.flags.disable-crowdsec-appsec",
 			requestBuffering ? ["host.flags.hint.appsec-request-buffering"] : [],
 			false,
+		],
+		[
+			"npmproCrowdsecBotDetectionOff",
+			"host.flags.disable-bot-detection",
+			[
+				values.npmproCrowdsecAppsec
+					? "host.flags.hint.bot-detection-appsec-off"
+					: "host.flags.hint.bot-detection",
+			],
+			values.npmproCrowdsecAppsec,
 		],
 		[
 			"npmproProxyRequestBuffering",
@@ -116,10 +127,48 @@ function developRows({ forwardScheme: scheme, npmproProxyRequestBuffering: reque
 it("gives the option switches the labels, hints and disabled state the host window had, for every scheme", () => {
 	for (const option of FORWARD_SCHEME_OPTIONS) {
 		for (const npmproProxyRequestBuffering of [false, true]) {
-			const values = { forwardScheme: option.value, npmproProxyRequestBuffering };
-			assert.deepEqual(proxyOptionRows(values), developRows(values), JSON.stringify(values));
+			for (const npmproCrowdsecAppsec of [false, true]) {
+				const values = { forwardScheme: option.value, npmproProxyRequestBuffering, npmproCrowdsecAppsec };
+				assert.deepEqual(proxyOptionRows(values), developRows(values), JSON.stringify(values));
+			}
 		}
 	}
+});
+
+it("keeps the bot detection value when AppSec or the scheme changes", () => {
+	for (const [name, value] of [
+		["npmproCrowdsecAppsec", true],
+		["npmproCrowdsecAppsec", false],
+		["npmproProxyRequestBuffering", true],
+		["forwardScheme", "grpc"],
+	]) {
+		assert.equal("npmproCrowdsecBotDetectionOff" in proxyOptionChanges(name, value), false, name);
+	}
+	assert.deepEqual(proxyOptionChanges("npmproCrowdsecBotDetectionOff", true), {
+		npmproCrowdsecBotDetectionOff: true,
+	});
+});
+
+it("asks about the CrowdSec rule only for an administrator and only with AppSec on", () => {
+	const appsecOn = { npmproCrowdsecAppsec: false };
+	assert.equal(asksBotDetectionRule(appsecOn, true), true);
+	assert.equal(asksBotDetectionRule(appsecOn, false), false);
+	assert.equal(asksBotDetectionRule(appsecOn, undefined), false);
+	assert.equal(asksBotDetectionRule({ npmproCrowdsecAppsec: true }, true), false);
+});
+
+it("greys out only a bot detection switch that is off while CrowdSec does not have the rule", () => {
+	const disabledRows = (values) =>
+		proxyOptionRows({ forwardScheme: "http", ...values })
+			.filter((row) => row.disabled)
+			.map((row) => row.name);
+	const known = disabledRows({ ruleMissing: false });
+	assert.equal(known.includes("npmproCrowdsecBotDetectionOff"), false);
+	assert.deepEqual(
+		disabledRows({ ruleMissing: true }).filter((name) => !known.includes(name)),
+		["npmproCrowdsecBotDetectionOff"],
+	);
+	assert.deepEqual(disabledRows({ ruleMissing: true, npmproCrowdsecBotDetectionOff: true }), known);
 });
 
 it("lists the schemes, X-Frame-Options and auth requests the host and the location selects had", () => {

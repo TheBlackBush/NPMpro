@@ -5,6 +5,20 @@ import { scrub } from "./scrub.js";
 
 const BACKEND_RING_SIZE = 2000;
 const FLUSH_MS = 500;
+const MINUTE_MS = 60_000;
+
+const two = (n) => String(n).padStart(2, "0");
+
+/** The time in the container's zone (TZ) with its offset, like the nginx logs: 2026-12-02T12:00:00.000+02:00, or Z. */
+const localStamp = (date) => {
+	const offset = -date.getTimezoneOffset();
+	if (offset === 0) {
+		return date.toISOString();
+	}
+	const wallClock = new Date(date.getTime() + offset * MINUTE_MS).toISOString().slice(0, -1);
+	const minutes = Math.abs(offset);
+	return `${wallClock}${offset < 0 ? "-" : "+"}${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+};
 
 /**
  * The last lines the backend logger wrote, kept in memory. A line is formatted like `console.log` does (an error
@@ -46,7 +60,7 @@ export const createBackendRing = ({ size = BACKEND_RING_SIZE, flushMs = FLUSH_MS
 		push({ time, scope, type, args }) {
 			const { body, cut } = cutParts(stripAnsi(format(...args)));
 			const message = cleanLine(`${scrub(body)}${cut ? MARK : ""}`);
-			const entry = ring.push(`${new Date(time).toISOString()} [${scope}] ${type} ${message}`);
+			const entry = ring.push(`${localStamp(new Date(time))} [${scope}] ${type} ${message}`);
 			if (listeners.size > 0) {
 				pending.push(entry);
 				if (timer === null) {

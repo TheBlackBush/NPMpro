@@ -60,7 +60,12 @@
 										"requests": 77
 									}
 								],
-								"visitors_today": 214
+								"visitors_today": 214,
+								"hidden": {
+									"classes": [],
+									"requests": 0,
+									"split_since": null
+								}
 							}
 						}
 					},

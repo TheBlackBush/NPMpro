@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { isPaletteShortcut, paletteGroups } from "./CommandPalette.js";
+import { isPaletteShortcut, matchingGroups, paletteGroups, windowIsOpen } from "./CommandPalette.js";
 
 const sections = [
 	{ id: "landing-pages", labelKey: "settings.landing-pages" },
@@ -66,4 +66,67 @@ it("an event without key and code (browser autofill) is not the shortcut and doe
 it("Ctrl+Shift+K and Ctrl+Alt+K are not the shortcut", () => {
 	assert.equal(isPaletteShortcut({ key: "K", code: "KeyK", ctrlKey: true, shiftKey: true }), false);
 	assert.equal(isPaletteShortcut({ key: "k", code: "KeyK", ctrlKey: true, altKey: true }), false);
+});
+
+const LABELS = { "landing-pages": "Landing pages", nginx: "Nginx", users: "Benutzer", "audit-log": "Audit Log" };
+const shown = (query) =>
+	matchingGroups(paletteGroups(admin, sections), query, (item) => LABELS[item.id] ?? item.id).map((group) => [
+		group.id,
+		group.items.map((item) => item.id),
+	]);
+
+it("nothing typed keeps every page and section, also with only spaces", () => {
+	const groups = paletteGroups(admin, sections);
+	assert.equal(
+		matchingGroups(groups, "", () => ""),
+		groups,
+	);
+	assert.equal(
+		matchingGroups(groups, "  ", () => ""),
+		groups,
+	);
+});
+
+it("a page matches when every word is in its label or its English id, a group without a match goes", () => {
+	assert.deepEqual(shown("HOSTS"), [["pages", ["proxy-hosts", "redirection-hosts", "dead-hosts"]]]);
+	assert.deepEqual(shown(" log audit "), [["settings", ["audit-log"]]]);
+	assert.deepEqual(shown("benutz"), [["settings", ["users"]]]);
+	assert.deepEqual(shown("users"), [["settings", ["users"]]]);
+});
+
+it("the letters of a host name spread over a label are no match, so Enter opens the host", () => {
+	// "nas" is in "Landing pages" only letter by letter
+	assert.deepEqual(shown("nas"), []);
+});
+
+it("the search stays closed over an open window, not over a menu or a window that closes", () => {
+	const docWith = (slot, state) => ({
+		querySelector: (selector) =>
+			selector.split(", ").includes(`[data-slot="${slot}"][data-state="${state}"]`) ? {} : null,
+	});
+	for (const slot of ["dialog-content", "sheet-content", "alert-dialog-content"]) {
+		assert.equal(windowIsOpen(docWith(slot, "open")), true);
+		assert.equal(windowIsOpen(docWith(slot, "closed")), false);
+	}
+	assert.equal(windowIsOpen(docWith("popover-content", "open")), false);
+});
+
+it("the phone navigation sheet counts as an open window, the desktop sidebar and a closed sheet do not", () => {
+	// an element matches a selector when every [name="value"] of the compound selector is one of its attributes
+	const matches = (attrs, compound) =>
+		[...compound.matchAll(/\[(?<name>[\w-]+)="(?<value>[^"]*)"\]/gu)].every(
+			({ groups: { name, value } }) => attrs[name] === value,
+		);
+	const docWith = (...elements) => ({
+		querySelector: (selector) =>
+			selector.split(", ").some((compound) => elements.some((attrs) => matches(attrs, compound))) ? {} : null,
+	});
+	const phoneSheet = { "data-slot": "sidebar", "data-mobile": "true", "data-state": "open" };
+	assert.equal(windowIsOpen(docWith(phoneSheet)), true);
+	assert.equal(windowIsOpen(docWith({ ...phoneSheet, "data-state": "closed" })), false);
+	assert.equal(
+		windowIsOpen(docWith({ "data-slot": "sidebar", "data-state": "expanded", "data-side": "left" })),
+		false,
+	);
+	assert.equal(windowIsOpen(docWith({ "data-slot": "sidebar", "data-state": "collapsed" })), false);
 });

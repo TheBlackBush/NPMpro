@@ -1,10 +1,11 @@
 import { readdir } from "node:fs/promises";
 import errs from "../error.js";
+import { AUTH_REQUEST_PROVIDERS } from "../forward-auth.js";
 import { engineOf } from "./engine.js";
 import { carryOver } from "./legacy-develop-carry.js";
 import { MIGRATIONS } from "./schema.js";
 
-// Older develop image databases list up to 24 migrations NPMpro has no file for. They change the schema and data in
+// Older develop image databases list up to 25 migrations NPMpro has no file for. They change the schema and data in
 // ways NPMpro's code does not read (admin flag, renamed columns, UTC dates, ...). Before knex runs,
 // such a database is turned back into the shape NPMpro's own chain has just before 20261023120000_dns_credentials, and
 // its migrations table into the one of a release-image database; knex then runs NPMpro's own migrations on it.
@@ -36,6 +37,7 @@ const DEVELOP_ONLY = [
 	"20261222192723_stream_name.js",
 	"20261222194500_notes.js",
 	"20261224025953_default_avatar_svg.js",
+	"20261225001500_acme_provider.js",
 ];
 // every develop migration name; the first is not develop-only (nginx-proxy-manager 2.17.0 wrote it too and NPMpro
 // has the file), so it never marks a develop database
@@ -266,6 +268,48 @@ const hostAndLocationDefaults = async (knex) => {
 	});
 };
 
+const AUTH_REQUEST = "npmplus_auth_request";
+const TINYAUTH_BASIC = "tinyauth-send-basic-auth";
+// "" is an unset value, "global" (Same as host) exists on locations
+const KNOWN_AUTH_REQUESTS = new Set(["", "none", "global", "authentik-send-basic-auth", ...AUTH_REQUEST_PROVIDERS]);
+const AUTH_REQUEST_TABLES = ["proxy_host", "npmplus_location"];
+
+/**
+ * The hosts and locations whose forward authentication value NPMpro does not know: the templates would write no
+ * auth_request for them, so they would be open. The other image adds values without a migration.
+ *
+ * @param   {Object}   knex
+ * @param   {boolean}  develop  the conversion runs next, which replaces TINYAUTH_BASIC
+ * @returns {Promise<string[]>}  "proxy host 3: value"
+ */
+const unknownAuthRequests = async (knex, develop) => {
+	const out = [];
+	for (const table of AUTH_REQUEST_TABLES) {
+		if (!((await knex.schema.hasTable(table)) && (await hasColumn(knex, table, AUTH_REQUEST)))) continue;
+		for (const row of await knex(table).orderBy("id")) {
+			const value = row[AUTH_REQUEST] ?? "";
+			if (KNOWN_AUTH_REQUESTS.has(value) || (develop && value === TINYAUTH_BASIC)) continue;
+			const host = row.proxy_host_id;
+			out.push(`${host ? `location ${row.id} of proxy host ${host}` : `proxy host ${row.id}`}: ${value}`);
+		}
+	}
+	return out;
+};
+
+// that image split Tinyauth in two values; NPMpro's tinyauth sends the Authorization header like the longer one
+const tinyauthBasic = async (knex) => {
+	for (const table of AUTH_REQUEST_TABLES) {
+		await knex(table)
+			.where(AUTH_REQUEST, TINYAUTH_BASIC)
+			.update({ [AUTH_REQUEST]: "tinyauth" });
+	}
+};
+
+// the develop image calls the provider of a certbot certificate "acme"; its files stay in the same folders
+const certificateProvider = async (knex) => {
+	await knex("certificate").where("provider", "acme").update({ provider: "letsencrypt" });
+};
+
 const DROP_DNS_CHALLENGE = "20261119002126_drop_dns_challenge.js";
 const certificates = async (knex) => {
 	if (!(await hasColumn(knex, "certificate", "npmplus_dns_challenge"))) {
@@ -349,6 +393,8 @@ const CONVERSION_STEPS = [
 	{ name: "location types", run: locationTypes },
 	{ name: "placeholders", run: placeholders },
 	{ name: "host and location defaults", run: hostAndLocationDefaults },
+	{ name: "tinyauth values", run: tinyauthBasic },
+	{ name: "certificate provider", run: certificateProvider },
 	{ name: "certificates", run: certificates },
 	{ name: "leftover tables", run: leftoverTables },
 ];
@@ -393,7 +439,7 @@ const convertDevelopDatabase = async (knex, { log, now = Date.now } = {}) => {
 };
 
 /**
- * Runs before knex: refuses unknown migrations, converts an older develop image database (after one backup), else nothing
+ * Runs before knex: refuses unknown migrations and forward authentication values, converts an older develop image database (after one backup), else nothing
  *
  * @param   {Object}    knex
  * @param   {Object}    options
@@ -405,6 +451,8 @@ const convertDevelopDatabase = async (knex, { log, now = Date.now } = {}) => {
 const prepareMigrations = async (knex, { directory, log, backup }) => {
 	const { develop, unknown } = await inspectMigrations(knex, { directory });
 	if (unknown.length > 0) throw new errs.UnknownMigrationsError(unknown);
+	const open = await unknownAuthRequests(knex, develop);
+	if (open.length > 0) throw new errs.UnknownAuthRequestError(open);
 	if (!develop) return { converted: false };
 	await backup();
 	await convertDevelopDatabase(knex, { log });

@@ -3,12 +3,13 @@ import { NavLink, useLocation } from "react-router";
 import { cn } from "src/lib/utils";
 import { intl } from "src/locale";
 import { navAccent } from "src/modules/SectionAccents";
+import { UNDERLINE } from "src/modules/Underline";
 import { useNavItems } from "./useNavItems";
 
 const ROW =
 	"relative inline-flex h-9 whitespace-nowrap items-center gap-2 rounded-md px-2 xl:px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground";
-const ROW_ACTIVE =
-	"text-foreground after:absolute after:inset-x-2 xl:after:inset-x-3 after:-bottom-1.5 after:h-0.5 after:rounded-full";
+const ROW_UNDERLINE = "after:inset-x-2 xl:after:inset-x-3 after:-bottom-1.5 after:rounded-full";
+const ROW_ACTIVE = "text-foreground";
 const COLUMN = "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-muted";
 const COLUMN_ACTIVE = "text-foreground";
 
@@ -40,7 +41,7 @@ export function NavLinks({ orientation = "row", onNavigate }) {
 						column ? COLUMN : ROW,
 						active && (column ? COLUMN_ACTIVE : ROW_ACTIVE),
 						// the underline of the top bar in the page's accent (the brand gradient without one)
-						active && !column && accent.underline,
+						!column && cn(UNDERLINE, ROW_UNDERLINE, accent.underline),
 						// the phone menu row: tinted in the page's accent, the icon in the accent colour
 						active && column && cn(accent.bg, "hover:bg-muted"),
 					);

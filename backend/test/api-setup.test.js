@@ -18,7 +18,12 @@ const localClients = [
 const WARN_LEVEL = /warn/u;
 const ENV_HINT = /INITIAL_ADMIN_\*/u;
 
-const first = { name: "First", email: "First.Admin@Example.com", auth: { type: "password", secret: PASSWORD } };
+const first = {
+	name: "First",
+	email: "First.Admin@Example.com",
+	npmpro_username: "First.Admin",
+	auth: { type: "password", secret: PASSWORD },
+};
 
 let api;
 
@@ -67,6 +72,7 @@ it("answers 400 for a payload that does not match the schema and creates nothing
 		{ name: "First", email: first.email, auth: { type: "password", secret: "short" } },
 		{ name: "First", email: first.email, auth: { type: "token", secret: PASSWORD } },
 		{ name: "First", email: first.email, auth: first.auth, roles: [] },
+		{ ...first, npmpro_username: "first@admin" },
 		{ name: "First", email: first.email, auth: first.auth, is_disabled: true },
 	];
 	for (const body of bodies) {
@@ -134,6 +140,7 @@ it("makes the first user an administrator, with all visibility and a hashed pass
 	assert.equal((await api.db("user").count({ n: "*" }).first()).n, 1);
 	assert.deepEqual(created.body.roles, ["admin"]);
 	assert.equal(created.body.email, "first.admin@example.com");
+	assert.equal(created.body.npmpro_username, "first.admin");
 	assert.equal(created.body.is_disabled, false);
 	const row = await api.db("user").where({ id: created.body.id }).first();
 	assert.equal(row.email, "first.admin@example.com");

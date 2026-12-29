@@ -2,7 +2,7 @@
 
 Les personnes qui peuvent se connecter à ce NPMpro. Seuls les administrateurs voient cette liste. Les personnes peuvent aussi se connecter avec un fournisseur OIDC, à configurer sous Paramètres, Authentification.
 
-La liste affiche le nom, l'e-mail, les rôles et l'état de chaque utilisateur. Recherchez par nom ou par e-mail, et triez selon une colonne.
+La liste affiche le nom, l'e-mail, les rôles et l'état de chaque utilisateur. Recherchez par nom, nom d'utilisateur ou e-mail, et triez selon une colonne.
 
 ### Ajouter ou modifier un utilisateur
 
@@ -12,6 +12,8 @@ La liste affiche le nom, l'e-mail, les rôles et l'état de chaque utilisateur. 
 - **Désactivé** : l'utilisateur ne peut plus se connecter, et ses sessions ouvertes prennent fin.
 
 Vous ne pouvez ni modifier vos propres rôles, ni vous désactiver ou vous supprimer, et votre propre ligne ne propose que Modifier.
+
+Le **Nom d'utilisateur** est facultatif. Avec lui, l'utilisateur se connecte avec son nom d'utilisateur ou son adresse e-mail ; l'adresse e-mail fonctionne toujours. Chacun peut définir, modifier ou supprimer son propre nom d'utilisateur dans la fenêtre du compte.
 
 ### Menu de la ligne
 

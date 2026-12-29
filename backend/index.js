@@ -96,7 +96,8 @@ async function appStart() {
 	} catch (err) {
 		// the first failure in full, then a short line every 30 s while it repeats (lib/retry-log.js)
 		// a refused database answered, so the retry log must not say it is still waiting for the database
-		const answered = reached || err instanceof errs.UnknownMigrationsError;
+		const refused = err instanceof errs.UnknownMigrationsError || err instanceof errs.UnknownAuthRequestError;
+		const answered = reached || refused;
 		startupRetryLog.failed(err.message, () => logger.error(`Startup Error: ${withErrorHint(err.message)}`, err), {
 			reached: answered,
 		});

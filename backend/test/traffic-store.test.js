@@ -4,6 +4,7 @@ import knexFactory from "knex";
 import { createStore } from "../lib/traffic/store.js";
 import { up } from "../migrations/20261024120000_monitoring.js";
 import { up as upVisitors } from "../migrations/20261024200000_monitoring_visitors.js";
+import { up as upSplit } from "../migrations/20261229120000_traffic_local_split.js";
 
 const NOW = Date.UTC(2026, 9, 24, 12, 30, 0);
 const MIN = Math.floor(NOW / 60000);
@@ -16,6 +17,7 @@ const setup = async () => {
 	});
 	await up(knex);
 	await upVisitors(knex);
+	await upSplit(knex);
 	return { knex, store: createStore(knex) };
 };
 

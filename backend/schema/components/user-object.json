@@ -50,6 +50,15 @@
 			"maxLength": 255,
 			"example": "Jane Doe"
 		},
+		"npmpro_username": {
+			"type": [
+				"string",
+				"null"
+			],
+			"description": "The username, an extra name for the sign-in beside the email address: 2 to 32 of a to z, 0 to 9, dot, dash and underscore, first and last a letter or digit. Upper case is accepted and stored in lower case. Null for a user without one; null or an empty text in a request removes it",
+			"pattern": "^(?:|[A-Za-z0-9][A-Za-z0-9._-]{0,30}[A-Za-z0-9])$",
+			"example": "jane.doe"
+		},
 		"avatar": {
 			"type": "string",
 			"description": "Gravatar URL based on email, without scheme",

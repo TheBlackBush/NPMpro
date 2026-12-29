@@ -46,7 +46,7 @@ const checkLapi = async (values, { fetch, timeoutMs }) => {
 };
 
 // one harmless request to AppSec with the bouncer's headers: a GET of "/" by the given visitor
-const askAppsec = (values, { ip, userAgent, timeoutMs }) =>
+const askAppsec = (values, { ip, userAgent, headers = {}, timeoutMs }) =>
 	undiciFetch(values.appsec_url, {
 		method: "GET",
 		headers: {
@@ -57,6 +57,7 @@ const askAppsec = (values, { ip, userAgent, timeoutMs }) =>
 			"x-crowdsec-appsec-uri": "/",
 			"x-crowdsec-appsec-user-agent": userAgent,
 			"User-Agent": USER_AGENT,
+			...headers,
 		},
 		dispatcher: agentFor(values.ssl_verify !== false),
 		// the key header must not follow a redirect to a host nobody entered: a 3xx is reported as a status
@@ -96,57 +97,87 @@ const testConnection = async (values, { fetch = globalThis.fetch, timeoutMs = 50
 	return { ok: checks.every((item) => item.result === "ok"), checks };
 };
 
-// The visitor of the bot detection question: a documentation address and a browser, because AppSec rules often leave
-// out local addresses and known tools
+// The visitors of the bot detection questions: documentation addresses and a browser, because AppSec rules often leave
+// out local addresses and known tools. The question about the exemption has an address of its own, so neither address
+// leaves more than one check unsolved per KEEP_MS
 const VISITOR_IP = "192.0.2.1";
+const EXEMPT_VISITOR_IP = "198.51.100.1";
 const VISITOR_AGENT =
 	"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
-const BOT_DETECTION_STATES = { challenge: "active", allow: "inactive" };
+// what the bouncer sends for a host or location with bot detection off (patches/lua-cs-bouncer-bot-detection.patch);
+// the CrowdSec rule npmpro-bot-exempt reads it
+const EXEMPT_HEADERS = { "X-Npmpro-Bot-Detection": "off" };
 
 /**
- * Whether AppSec sends its bot detection check to a new browser. The action in the body tells, the HTTP status is the
- * administrator's choice in CrowdSec (only a 401 is about the key).
+ * What AppSec does with a new browser. The action in the body tells, the HTTP status is the administrator's choice in
+ * CrowdSec (only a 401 is about the key).
  *
- * @param   {Object} values  settings in the API shape, secrets in plain text, with an AppSec URL
- * @param   {Object} [options]
- * @param   {number} [options.timeoutMs]
- * @returns {Promise<"active"|"inactive"|"unknown">}  unknown: no answer, a refused key, or the request was blocked
+ * @param   {Object} values   settings in the API shape, secrets in plain text, with an AppSec URL
+ * @param   {Object} visitor  { ip, headers } of askAppsec
+ * @param   {number} timeoutMs
+ * @returns {Promise<string|null>}  challenge, allow, ban, ...; null: no answer or a refused key
  */
-const askBotDetection = async (values, { timeoutMs = 5000 } = {}) => {
-	if (values.api_key === "") return "unknown";
+const askVisitor = async (values, visitor, timeoutMs) => {
 	try {
-		const res = await askAppsec(values, { ip: VISITOR_IP, userAgent: VISITOR_AGENT, timeoutMs });
+		const res = await askAppsec(values, { ...visitor, userAgent: VISITOR_AGENT, timeoutMs });
 		if (res.status === 401) {
 			await res.body?.cancel();
-			return "unknown";
+			return null;
 		}
 		const { action } = await res.json();
-		return Object.hasOwn(BOT_DETECTION_STATES, action) ? BOT_DETECTION_STATES[action] : "unknown";
+		return action;
 	} catch {
-		return "unknown";
+		return null;
 	}
+};
+
+const STATE_OF = new Map([
+	["challenge", "active"],
+	["allow", "inactive"],
+]);
+const EXEMPTION_OF = new Map([
+	["challenge", "missing"],
+	["allow", "ready"],
+]);
+
+/**
+ * Whether AppSec sends its bot detection check to a new browser and, only when it does, whether it leaves the check out
+ * for a request that carries the header of a host or location with bot detection off.
+ *
+ * @param   {Object} values
+ * @param   {Object} [options]
+ * @param   {number} [options.timeoutMs]  per question
+ * @returns {Promise<{ state: "active"|"inactive"|"unknown", exemption: "ready"|"missing"|"unknown" }>}
+ *          unknown: no answer, a refused key, or the request was blocked
+ */
+const askBotDetection = async (values, { timeoutMs = 5000 } = {}) => {
+	if (values.api_key === "") return { state: "unknown", exemption: "unknown" };
+	const state = STATE_OF.get(await askVisitor(values, { ip: VISITOR_IP }, timeoutMs)) ?? "unknown";
+	if (state !== "active") return { state, exemption: "unknown" };
+	const exempt = { ip: EXEMPT_VISITOR_IP, headers: EXEMPT_HEADERS };
+	return { state, exemption: EXEMPTION_OF.get(await askVisitor(values, exempt, timeoutMs)) ?? "unknown" };
 };
 
 // Every question is a visitor who never solves the check, and CrowdSec bans an address after about ten of them (one is
 // forgotten every 20 seconds). So an answer is kept for a while, and requests that overlap share one question.
 const KEEP_MS = 30_000;
-let kept = { about: "", until: 0, state: null };
+let kept = { about: "", until: 0, answer: null };
 
 /**
- * askBotDetection at most every 30 seconds for the same AppSec address and key; "unknown" is not kept.
+ * askBotDetection at most every 30 seconds for the same AppSec address and key; an unknown state is not kept.
  *
  * @param   {Object} values
  * @param   {Object} [options]
- * @returns {Promise<"active"|"inactive"|"unknown">}
+ * @returns {Promise<{ state: "active"|"inactive"|"unknown", exemption: "ready"|"missing"|"unknown" }>}
  */
 const botDetectionState = async (values, options) => {
 	const about = JSON.stringify([values.appsec_url, values.api_key, values.ssl_verify]);
-	if (kept.about === about && Date.now() < kept.until) return await kept.state;
-	const mine = { about, until: Date.now() + KEEP_MS, state: askBotDetection(values, options) };
+	if (kept.about === about && Date.now() < kept.until) return await kept.answer;
+	const mine = { about, until: Date.now() + KEEP_MS, answer: askBotDetection(values, options) };
 	kept = mine;
-	const state = await mine.state;
-	if (state === "unknown") mine.until = 0;
-	return state;
+	const answer = await mine.answer;
+	if (answer.state === "unknown") mine.until = 0;
+	return answer;
 };
 
 export { botDetectionState, testConnection };

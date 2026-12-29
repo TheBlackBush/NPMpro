@@ -86,7 +86,7 @@ it("answers a wrong password and an unknown address with the same 403 and the sa
 	assert.equal(wrong.status, 403);
 	assert.equal(unknown.status, 403);
 	assert.deepEqual(wrong.body, unknown.body);
-	assert.equal(wrong.body.error.message, "Invalid email or password");
+	assert.equal(wrong.body.error.message, "Invalid email address, username or password");
 	assert.equal(setCookie(wrong, SESSION), undefined);
 	assert.equal(setCookie(unknown, SESSION), undefined);
 });
@@ -115,7 +115,7 @@ it("refuses a disabled user like a wrong password and ends the sessions it had",
 	assert.equal((await api.db("user").where({ id }).first()).is_disabled, 1);
 	const refused = await api.client().post("/tokens", { identity: email, secret: PASSWORD });
 	assert.equal(refused.status, 403);
-	assert.equal(refused.body.error.message, "Invalid email or password");
+	assert.equal(refused.body.error.message, "Invalid email address, username or password");
 	assert.equal(setCookie(refused, SESSION), undefined);
 	assert.equal((await session.get("/users/me")).status, 401);
 });
@@ -138,6 +138,117 @@ it("runs a password check for an unknown, a disabled and a passwordless account,
 	} finally {
 		spy.mock.restore();
 	}
+});
+
+it("signs in with the username in any letter case, and still with the email address", async () => {
+	const { id, email } = await account();
+	assert.equal((await admin.put(`/users/${id}`, { npmpro_username: "token.user" })).status, 200);
+	for (const identity of ["token.user", " Token.USER ", email]) {
+		const session = api.client();
+		const login = await session.post("/tokens", { identity, secret: PASSWORD });
+		assert.equal(login.status, 200, identity);
+		assert.equal((await session.get("/users/me")).body.id, id);
+	}
+	// a removed username signs nobody in
+	assert.equal((await admin.put(`/users/${id}`, { npmpro_username: null })).status, 200);
+	const gone = await api.client().post("/tokens", { identity: "token.user", secret: PASSWORD });
+	assert.equal(gone.status, 403);
+});
+
+it("answers every refused username like an unknown address, with one password check each", async () => {
+	const { loginTiming } = await import("../lib/argon2.js");
+	const named = async (npmpro_username) => {
+		const user = await account();
+		assert.equal((await admin.put(`/users/${user.id}`, { npmpro_username })).status, 200);
+		return user;
+	};
+	await named("wrong-password");
+	const disabled = await named("disabled-user");
+	assert.equal((await admin.put(`/users/${disabled.id}`, { is_disabled: true })).status, 200);
+	const passwordless = await named("passwordless");
+	await api.db("auth").where({ user_id: passwordless.id }).delete();
+	const attempt = (identity) => api.client().post("/tokens", { identity, secret: "not-the-password-1" });
+	const expected = (await attempt("nobody@example.com")).body;
+	const spy = mock.method(loginTiming, "verifyDummy");
+	try {
+		assert.deepEqual((await attempt("wrong-password")).body, expected);
+		assert.equal(spy.mock.callCount(), 0);
+		// unknown, disabled, without a password, and names that can be no username
+		const names = ["nobody-here", "disabled-user", "passwordless", "x", "no such user", "wrong-password́"];
+		for (const [index, name] of names.entries()) {
+			const refused = await attempt(name);
+			assert.equal(refused.status, 403, name);
+			assert.deepEqual(refused.body, expected, name);
+			assert.equal(spy.mock.callCount(), index + 1, name);
+		}
+	} finally {
+		spy.mock.restore();
+	}
+});
+
+it("looks a username up only with its own letters: a Kelvin sign or an accent finds no one", async () => {
+	const kate = await account();
+	assert.equal((await admin.put(`/users/${kate.id}`, { npmpro_username: "kate" })).status, 200);
+	const jose = await account();
+	assert.equal((await admin.put(`/users/${jose.id}`, { npmpro_username: "jose" })).status, 200);
+	const signIn = (identity) => api.client().post("/tokens", { identity, secret: PASSWORD });
+	assert.equal((await signIn("kate")).status, 200);
+	// the Kelvin sign lower-cases to k: only the format rule keeps it from finding kate
+	assert.equal((await signIn("\u212Aate")).status, 403);
+	// MySQL would find "jose" for "josé" without the rule
+	assert.equal((await signIn("jos\u00e9")).status, 403);
+	assert.equal((await signIn("jose")).status, 200);
+});
+
+it("keeps an email address and a username apart: a name without @ never reaches an address", async () => {
+	const address = await account();
+	const [local] = address.email.split("@");
+	// another account has the local part of the address as its username
+	const named = await account();
+	assert.equal((await admin.put(`/users/${named.id}`, { npmpro_username: local.toLowerCase() })).status, 200);
+	const signedInAs = async (identity) => {
+		const session = api.client();
+		assert.equal((await session.post("/tokens", { identity, secret: PASSWORD })).status, 200, identity);
+		return (await session.get("/users/me")).body.id;
+	};
+	assert.equal(await signedInAs(local.toLowerCase()), named.id);
+	assert.equal(await signedInAs(address.email), address.id);
+});
+
+it("finds an address with an international domain as typed and as Chromium's email fields save it", async () => {
+	const punycode = await account();
+	const typed = await account();
+	await api.db("user").where({ id: punycode.id }).update({ email: "me@xn--bcher-kva.example" });
+	const signIn = async (identity) => {
+		const session = api.client();
+		const { status } = await session.post("/tokens", { identity, secret: PASSWORD });
+		return status === 200 ? (await session.get("/users/me")).body.id : status;
+	};
+	assert.equal(await signIn("me@xn--bcher-kva.example"), punycode.id);
+	assert.equal(await signIn("Me@B\u00fccher.example"), punycode.id);
+	assert.equal(await signIn("me@bucher.example"), 403);
+	// the address as it was typed comes first (Safari and Firefox save it so)
+	await api.db("user").where({ id: typed.id }).update({ email: "me@b\u00fccher.example" });
+	assert.equal(await signIn("me@b\u00fccher.example"), typed.id);
+	assert.equal(await signIn("me@xn--bcher-kva.example"), punycode.id);
+});
+
+it("signs in with the stored address only, not with text that a URL parser reads as its domain", async () => {
+	const user = await account();
+	const numeric = await account();
+	await api.db("user").where({ id: user.id }).update({ email: "kim@strict.example" });
+	await api.db("user").where({ id: numeric.id }).update({ email: "ip@127.0.0.1" });
+	const signIn = async (identity) => (await api.client().post("/tokens", { identity, secret: PASSWORD })).status;
+	assert.equal(await signIn("Kim@Strict.example"), 200);
+	for (const identity of [
+		"kim@strict.example/x",
+		"kim@strict.example?q",
+		"kim@strict.example#h",
+		"kim@strict.example\\z",
+		"kim@stri%63t.example",
+		"ip@0x7f.1",
+	])
+		assert.equal(await signIn(identity), 403, identity);
 });
 
 it("limits the sixth failed login of an address and keeps it out even with the right password", async () => {

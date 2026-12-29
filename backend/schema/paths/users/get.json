@@ -24,6 +24,7 @@
 									"is_disabled": false,
 									"email": "admin@example.com",
 									"name": "Admin User",
+									"npmpro_username": null,
 									"avatar": "//www.gravatar.com/avatar/5c1f7a9e3b2d4c6f8a0e1b3d5f7a9c2e?default=mm",
 									"roles": [
 										"admin"
@@ -37,6 +38,7 @@
 									"is_disabled": false,
 									"email": "jane@example.com",
 									"name": "Jane Doe",
+									"npmpro_username": "jane.doe",
 									"avatar": "//www.gravatar.com/avatar/0f3a8c5d9e1b4a7c2d6e8f0a1b3c5d7e?default=mm",
 									"roles": [],
 									"npmpro_has_password": true

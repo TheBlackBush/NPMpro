@@ -83,6 +83,13 @@ const ENV_VALUES = freezeAll([
 		page: "database",
 	},
 	{
+		name: "INITIAL_ADMIN_USERNAME",
+		class: "personal",
+		seed: "user.npmpro_username",
+		firstStartOnly: true,
+		page: "database",
+	},
+	{
 		name: "INITIAL_ADMIN_PASSWORD",
 		class: "secret",
 		fileForm: true,
@@ -222,6 +229,8 @@ const ENV_VALUES = freezeAll([
 		TRAFFIC_UNIQUE_VISITORS: "unique_visitors",
 		TRAFFIC_VISITORS_CAP: "visitors_cap",
 		LIVE_LOG_HISTORY: "live_log_history",
+		TRAFFIC_HIDE_LOCAL: "hide_local",
+		TRAFFIC_HIDE_TAILSCALE: "hide_tailscale",
 	}),
 	...lockedIn("geoip", {
 		GEOIP_PROVIDER: "provider",
@@ -381,6 +390,7 @@ const STORED_VALUES = freezeAll([
 	columnOf("user", "email", { class: "personal", backupType: "users" }),
 	columnOf("user", "name", { class: "personal", backupType: "users" }),
 	columnOf("user", "nickname", { class: "personal", backupType: "users" }),
+	columnOf("user", "npmpro_username", { class: "personal", backupType: "users" }),
 	// the plain crowdsec.conf copy the lua bouncer reads
 	{
 		store: "file:crowdsec.conf",

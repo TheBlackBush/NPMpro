@@ -5,9 +5,12 @@ import { EmptyState } from "src/components/Monitoring";
 import { Button } from "src/components/ui/button";
 import { Card, CardContent } from "src/components/ui/card";
 import { useUser } from "src/hooks";
+import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
 import { monitoringLanding } from "src/modules/Navigation";
 import { ADMIN, VIEW } from "src/modules/Permissions";
+import { sectionAccent } from "src/modules/SectionAccents";
+import { UNDERLINE } from "src/modules/Underline";
 import Crowdsec from "./Crowdsec";
 import LiveLog from "./LiveLog";
 import Traffic from "./Traffic";
@@ -56,8 +59,12 @@ function MonitoringOff({ goaccess }) {
 
 // the tabs (links, as the Certificates tabs) and the GoAccess link share one look; the open tab is the NavLink with
 // aria-current="page", marked by the underline
-const TAB =
-	"relative inline-flex h-9 items-center gap-2 px-3 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-[current=page]:text-foreground aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-3 aria-[current=page]:after:bottom-0 aria-[current=page]:after:h-0.5 aria-[current=page]:after:bg-primary [&_svg]:size-4 [&_svg]:shrink-0";
+const TAB = cn(
+	"relative inline-flex h-9 items-center gap-2 px-3 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-[current=page]:text-foreground [&_svg]:size-4 [&_svg]:shrink-0",
+	UNDERLINE,
+	"after:inset-x-3 after:bottom-0",
+	sectionAccent("monitoring").underline,
+);
 
 const Monitoring = () => {
 	const { tab } = useParams();
@@ -75,8 +82,8 @@ const Monitoring = () => {
 		<HasPermission section={ADMIN} permission={VIEW} pageLoading loadingNoLogo>
 			<section className="flex flex-col gap-4">
 				<div className="flex min-w-0 items-center gap-2">
-					{/* the menu's Monitoring icon; Monitoring has no section accent, so the primary look */}
-					<ChartColumnIcon className="size-6 shrink-0 text-primary" aria-hidden="true" />
+					{/* the menu's Monitoring icon in the page's accent */}
+					<ChartColumnIcon className="size-6 shrink-0 text-section-monitoring" aria-hidden="true" />
 					<h1 className="text-2xl font-semibold tracking-tight">
 						<T id="monitoring" />
 					</h1>

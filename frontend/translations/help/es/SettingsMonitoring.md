@@ -33,6 +33,13 @@ Estas controlan la pestaña Tráfico de la página Monitorización. Todas se apl
 
 Los países y las redes necesitan las bases de datos GeoIP (Configuración, GeoIP).
 
+### Tráfico local
+
+Lo que la pestaña Tráfico, el panel de control y la pestaña Registro en vivo dejan fuera. Todo se sigue registrando y contando. Se aplica de inmediato al guardar. Variables: `TRAFFIC_HIDE_LOCAL`, `TRAFFIC_HIDE_TAILSCALE`.
+
+- **Ocultar el tráfico de la red local**: Deja fuera las solicitudes de direcciones privadas, como 192.168.1.20, en la pestaña Tráfico, el panel de control y el registro en vivo. Desactívalo para volver a verlas, también las contadas mientras tanto. Valor por defecto: desactivado.
+- **Ocultar también el tráfico de Tailscale**: Deja fuera también las direcciones de Tailscale (100.64.0.0/10 y su rango IPv6). Algunos proveedores de internet y otras VPN también usan 100.64.0.0/10, por lo que puede ocultar visitantes reales. Solo funciona junto con «Ocultar el tráfico de la red local». Valor por defecto: desactivado.
+
 ### Registro en vivo
 
 La pestaña Registro en vivo muestra al abrirse esta cantidad de las últimas líneas de registro, de 0 a 1000. Valor por defecto: 200. 0 muestra solo las líneas nuevas. Una vista ya abierta conserva sus líneas. Variable: `LIVE_LOG_HISTORY`.

@@ -27,7 +27,7 @@ De knop op de inlogpagina: **Weergavenaam** (de tekst na „Inloggen met”), **
 
 ### Nieuwe gebruikers
 
-- **Gebruikers aanmaken bij hun eerste aanmelding** (standaard: uit): iemand zonder account krijgt er een met de onderstaande rechten.
+- **Gebruikers aanmaken bij hun eerste aanmelding** (standaard: uit): iemand zonder account krijgt er een met de onderstaande rechten. De gebruikersnaam van de provider (`preferred_username`) wordt overgenomen als die geldig en vrij is.
 - **Toegestane e-maildomeinen**: gescheiden door komma's; leeg staat elk domein toe. Bij een lege lijst en zonder vereist geverifieerd e-mailadres krijgt iedereen die uw provider accepteert een account.
 - **Standaardrechten voor nieuwe gebruikers**: per sectie in te stellen. Nieuwe gebruikers zijn nooit beheerders.
 

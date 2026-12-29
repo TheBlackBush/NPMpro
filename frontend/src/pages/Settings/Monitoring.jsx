@@ -47,6 +47,8 @@ const EDITABLE = [
 	"unique_visitors",
 	"visitors_cap",
 	"live_log_history",
+	"hide_local",
+	"hide_tailscale",
 ];
 const LOG_FORMATS = ["classic", "json"];
 const ANONYMIZE_LEVELS = ["off", "1", "2", "3"];
@@ -335,6 +337,7 @@ function StatisticsNumber({ name, id, labelId, hint, range, unit, isLocked, envO
 function Fields({ data, isLocked, envOf }) {
 	const { register, clearErrors } = useFormContext();
 	const uniqueVisitors = useWatch({ name: "uniqueVisitors" });
+	const hideLocal = useWatch({ name: "hideLocal" });
 	const lock = (key) => (isLocked(key) ? <LockedBadge env={envOf(key)} /> : null);
 	return (
 		<>
@@ -397,6 +400,32 @@ function Fields({ data, isLocked, envOf }) {
 						envOf={envOf}
 					/>
 				) : null}
+			</Part>
+			<Part
+				titleId="settings.monitoring.local"
+				infoId="settings.monitoring.local.description"
+				keys={["hideLocal", "hideTailscale"]}
+				settings={data}
+			>
+				<SwitchField
+					line
+					{...register("hideLocal")}
+					id="monitoring-hide-local"
+					label={<T id="settings.monitoring.hide-local" />}
+					badges={lock("hideLocal")}
+					hint={<T id="settings.monitoring.hide-local.hint" />}
+					disabled={isLocked("hideLocal")}
+				/>
+				<SwitchField
+					line
+					{...register("hideTailscale")}
+					id="monitoring-hide-tailscale"
+					label={<T id="settings.monitoring.hide-tailscale" />}
+					badges={lock("hideTailscale")}
+					hint={<T id="settings.monitoring.hide-tailscale.hint" />}
+					// without effect while the first switch is off: greyed out, the saved value stays
+					disabled={isLocked("hideTailscale") || !hideLocal}
+				/>
 			</Part>
 			<Part
 				titleId="settings.monitoring.live-log"

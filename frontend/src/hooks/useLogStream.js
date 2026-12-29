@@ -8,6 +8,7 @@ import {
 	reconnectAction,
 	reduce,
 	shouldCloseHidden,
+	snapshotFor,
 	streamUrl,
 } from "src/modules/LiveLog";
 
@@ -39,12 +40,13 @@ const createLogStore = (refresh, initialUrl) => {
 	let hiddenSince = null;
 	let hiddenTimer = null;
 	let closedForHidden = false;
-	let snapshot = { state: working, connection: initialUrl === null ? "closed" : "connecting" };
+	let snapshot = { url, state: working, connection: initialUrl === null ? "closed" : "connecting" };
 
 	const connection = () => (es ? connectionState(es.readyState, lastClosed, wasOpen, refreshing) : "closed");
 
 	const build = () => {
 		snapshot = {
+			url,
 			state: working,
 			connection: connection(),
 			closedReason: lastClosed?.reason,
@@ -238,7 +240,7 @@ const useLogStream = (params) => {
 
 	const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
 	return {
-		...snapshot,
+		...snapshotFor(snapshot, url),
 		pause: store.pause,
 		resume: store.resume,
 		clear: store.clear,

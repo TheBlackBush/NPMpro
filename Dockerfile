@@ -5,14 +5,14 @@ SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 ARG LUAJIT_INC=/usr/include/luajit-2.1
 ARG LUAJIT_LIB=/usr/lib
 
-ARG AWSLC_VER=aab3ef02096e74352532e22ed1664588d65aad90 # v5.18.0
+ARG AWSLC_VER=99ba05918ab9a80159d7404f8aefc2c21fb668ed # v5.19.0
 
 ARG NGINX_VER=e9b917e3736f8088f5e950cd118a9767760cb3b4 # release-1.31.11
 ARG DTR_VER=1.31.11
 ARG ORP_VER=1.31.11
 ARG ZNP_VER=1.30.0
 
-ARG NB_VER=42fd8006b13f8a64f1a4ab8b84435c888cb35318 # master
+ARG NB_VER=3dd0596324054b7a601aa0cbeced70742886527a # master
 ARG NUB_VER=a09e2fe091c2729a0aee62a16d67d94f19c1ff86 # 1.1.0
 ARG ZNM_VER=33324b7e365b65a0b157973c07d48a12b69749de # 0.2.0
 ARG NHUZFM_VER=1dffe587aeb1346819a942367a961c4044df7f2c # 1.1.0
@@ -237,6 +237,7 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     --mount=type=bind,source=patches/lua-cs-bouncer-live-failure-cache.patch,target=/tmp/lua-cs-bouncer-live-failure-cache.patch \
     --mount=type=bind,source=patches/lua-cs-bouncer-appsec-client-headers.patch,target=/tmp/lua-cs-bouncer-appsec-client-headers.patch \
     --mount=type=bind,source=patches/lua-cs-bouncer-appsec-key-refused.patch,target=/tmp/lua-cs-bouncer-appsec-key-refused.patch \
+    --mount=type=bind,source=patches/lua-cs-bouncer-bot-detection.patch,target=/tmp/lua-cs-bouncer-bot-detection.patch \
     echo "Alpine packages of ${ALPINE_REFRESH:-any week}" && \
     apk upgrade --no-cache -a && \
     apk add --no-cache tzdata tini dinit llvm-libunwind libc++ \
@@ -283,6 +284,9 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     # (/run/npmpro/crowdsec-key-refused); any other 401 keeps the failure action; one error line a minute
     # (patches/lua-cs-bouncer-appsec-key-refused.patch)
     git apply /tmp/lua-cs-bouncer-appsec-key-refused.patch && \
+    # a proxy host or location with bot detection turned off tells CrowdSec so in a header of the AppSec request, and a
+    # client-sent one is removed (patches/lua-cs-bouncer-bot-detection.patch)
+    git apply /tmp/lua-cs-bouncer-bot-detection.patch && \
     cd /app && \
     mv /src/lua-cs-bouncer/lib/* /usr/local/share/lua/5.1 && \
     mv /src/lua-cs-bouncer/templates/captcha.html /etc/captcha.html.original && \

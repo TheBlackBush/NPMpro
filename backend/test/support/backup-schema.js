@@ -12,6 +12,7 @@ import { up as addLoadBalancing } from "../../migrations/20261130120000_load_bal
 import { up as addStreamLoadBalancing } from "../../migrations/20261201120000_stream_load_balancing.js";
 import { up as addRateLimit } from "../../migrations/20261203120000_rate_limit.js";
 import { up as addStreamRateLimit } from "../../migrations/20261204120000_stream_rate_limit.js";
+import { up as addBotDetectionOff } from "../../migrations/20261228120000_crowdsec_bot_detection_off.js";
 
 export const createSchema = async (knex) => {
 	const hostTable = (name, extra = () => {}) =>
@@ -38,6 +39,7 @@ export const createSchema = async (knex) => {
 		t.string("avatar").notNull().defaultTo("");
 		t.integer("npmpro_token_valid_after").notNull().defaultTo(0);
 		t.integer("is_disabled").notNull().defaultTo(0);
+		t.string("npmpro_username", 32).nullable().unique();
 	});
 	await knex.schema.createTable("auth", (t) => {
 		t.increments("id");
@@ -144,6 +146,7 @@ export const createSchema = async (knex) => {
 	await addStreamLoadBalancing(knex);
 	await addRateLimit(knex);
 	await addStreamRateLimit(knex);
+	await addBotDetectionOff(knex);
 	await knex.schema.createTable("setting", (t) => {
 		t.string("id").primary();
 		t.string("name").notNull().defaultTo("");

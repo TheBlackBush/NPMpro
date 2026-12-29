@@ -111,7 +111,10 @@ export const createTailerPool = ({
 		entry.position = result.state;
 		setState(entry, statRotated || result.reset === true ? "rotated" : "live");
 		if (result.lines.length > 0) {
-			emit(entry, { type: "lines", entries: result.lines.map((raw) => entry.ring.push(cleanLine(raw))) });
+			emit(entry, {
+				type: "lines",
+				entries: result.lines.map((raw) => entry.ring.push(cleanLine(raw), Buffer.byteLength(raw))),
+			});
 		}
 	};
 

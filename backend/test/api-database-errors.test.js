@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
-import { after, before, it } from "node:test";
+import { after, before, it, mock } from "node:test";
 import { startApi } from "./support/api.js";
+
+const FAILED_UPDATE = /update `user` set .* - boom/u;
+const VALUES = /secretname|changed\.value|logged\.value/u;
 
 let api;
 let admin;
@@ -10,6 +13,30 @@ before(async () => {
 	admin = await api.admin();
 });
 after(() => api.stop());
+
+// knex writes the failed statement into the error message; the values must not come with it into the log
+it("logs a failed write without the values it was saving", async () => {
+	const created = await admin.post("/users", { name: "Logged", email: "logged.value@example.com" });
+	assert.equal(created.status, 201, created.text);
+	await api.db.raw("CREATE TRIGGER refuse BEFORE UPDATE ON user BEGIN SELECT raise(abort, 'boom'); END");
+	const lines = [];
+	const log = mock.method(console, "log", (...args) => lines.push(args.join(" ")));
+	let response;
+	try {
+		response = await admin.put(`/users/${created.body.id}`, {
+			email: "changed.value@example.com",
+			npmpro_username: "secretname",
+		});
+	} finally {
+		log.mock.restore();
+		await api.db.raw("DROP TRIGGER refuse");
+	}
+	assert.equal(response.status, 500, response.text);
+	assert.equal(response.body.error.message, "Internal Error");
+	const logged = lines.join("\n");
+	assert.match(logged, FAILED_UPDATE);
+	assert.doesNotMatch(logged, VALUES);
+});
 
 // SQLite's own page limit gives the real "database or disk is full" error (SQLITE_FULL) once the free pages are used
 const insertBlob = async () => {

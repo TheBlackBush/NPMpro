@@ -17,13 +17,15 @@ import { aioHost } from "./lib/aio-host.js";
 import { missingUpstreams } from "./lib/forward-auth.js";
 import { rooted } from "./lib/paths.js";
 import { effectiveEnv } from "./lib/runtime-config.js";
+import { normalizeUsername } from "./lib/username.js";
 import { setup as logger } from "./logger.js";
 import certificateModel from "./models/certificate.js";
 import settingModel from "./models/setting.js";
 import userModel from "./models/user.js";
 
 /**
- * Creates the first administrator from INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD when no user exists
+ * Creates the first administrator from INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD when no user exists, with the
+ * username of INITIAL_ADMIN_USERNAME when it is a valid one
  *
  * @returns {Promise}
  */
@@ -44,8 +46,17 @@ const setupDefaultUser = async () => {
 		const access = new Access(null);
 		await access.load(true);
 
+		const initialAdminUsername = process.env.INITIAL_ADMIN_USERNAME?.trim();
+		const username = normalizeUsername(initialAdminUsername);
+		if (initialAdminUsername && !username) {
+			logger.warn(
+				"INITIAL_ADMIN_USERNAME is not a valid username (2 to 32 letters, digits, dots, dashes or underscores, first and last a letter or digit): the first administrator is created without a username",
+			);
+		}
+
 		const user = await internalUser.create(access, {
 			email: initialAdminEmail,
+			npmpro_username: username,
 			name: "Administrator",
 			roles: ["admin"],
 			auth: {

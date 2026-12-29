@@ -47,6 +47,12 @@ const TAG_ITEM = /^\/npmpro_tags\/\d+$/u;
 const RESPONSE_BUFFERING_ITEM = /^(?:\/locations\/\d+)?\/npmpro_proxy_response_buffering$/u;
 const valueMessages = [
 	{
+		path: /^\/npmpro_username$/u,
+		anyValue: true,
+		message: () =>
+			'A username has 2 to 32 letters (a to z), digits, ".", "-" or "_", and starts and ends with a letter or digit.',
+	},
+	{
 		path: TAG_ITEM,
 		message: (value) =>
 			`The tag "${value}" is not valid: a tag has 1 to 32 letters, digits, spaces, "-", "_" or "." and no space at either end.`,

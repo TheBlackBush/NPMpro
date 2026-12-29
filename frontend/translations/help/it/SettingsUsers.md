@@ -2,7 +2,7 @@
 
 Le persone che possono accedere a questo NPMpro. Solo gli amministratori vedono questo elenco. Si può accedere anche con un provider OIDC, da configurare in Impostazioni, Autenticazione.
 
-L'elenco mostra nome, email, ruoli e stato di ogni utente. Cerca per nome o email e ordina per colonna.
+L'elenco mostra nome, email, ruoli e stato di ogni utente. Cerca per nome, nome utente o email e ordina per colonna.
 
 ### Aggiungere o modificare un utente
 
@@ -12,6 +12,8 @@ L'elenco mostra nome, email, ruoli e stato di ogni utente. Cerca per nome o emai
 - **Disabilitato**: l'utente non può più accedere e le sue sessioni aperte terminano.
 
 Non puoi cambiare i tuoi ruoli, disabilitarti o eliminarti, e la tua riga offre solo Modifica.
+
+Il **Nome Utente** è facoltativo. Se c'è, l'utente accede con il nome utente o con l'indirizzo email, che funziona sempre. Ognuno può impostare, cambiare o rimuovere il proprio nome utente nella finestra dell'account.
 
 ### Menu della riga
 

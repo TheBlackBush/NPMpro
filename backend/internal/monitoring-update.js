@@ -1,5 +1,5 @@
 import errs from "../lib/error.js";
-import { mergeMonitoringConfig } from "../lib/monitoring-rules.js";
+import { hiddenClasses, mergeMonitoringConfig } from "../lib/monitoring-rules.js";
 import { createSerializer } from "../lib/serializer.js";
 import { global as logger } from "../logger.js";
 
@@ -10,6 +10,8 @@ const EDITABLE = [
 	"unique_visitors",
 	"visitors_cap",
 	"live_log_history",
+	"hide_local",
+	"hide_tailscale",
 ];
 
 /** Copies the editable keys of a validated body that are not locked */
@@ -29,7 +31,9 @@ const pickEditable = (body, locked, keys) =>
  *                                      traffic_enabled goes from true to false), onShowIpsOff(),
  *                                      onShowIpsOn() (optional, after the save; a failure is only logged),
  *                                      onUniqueVisitorsOff() (before the save, deletes the stored visitor hashes),
- *                                      onUniqueVisitorsOn() (optional, after the save; a failure is only logged)
+ *                                      onUniqueVisitorsOn() (optional, after the save; a failure is only logged),
+ *                                      onHiddenTrafficChange() (optional, after a save that changes what the
+ *                                      monitoring pages leave out)
  * @param   {Object}   [deps.env]
  * @returns {(body: Object) => Promise<Object>}  resolves to the saved meta
  */
@@ -134,6 +138,7 @@ const createMonitoringUpdater = ({ readStored, saveStored, deleteIps, hooks, env
 				logger.error(`Could not switch unique visitors on in the traffic reader: ${err.message}`);
 			}
 		}
+		if (hiddenClasses(before).join() !== hiddenClasses(after).join()) await hooks.onHiddenTrafficChange?.();
 		return next;
 	};
 

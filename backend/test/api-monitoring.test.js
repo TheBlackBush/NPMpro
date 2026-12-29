@@ -101,6 +101,8 @@ it("shows the defaults of the traffic statistics settings", async () => {
 		unique_visitors: false,
 		visitors_cap: 100000,
 		live_log_history: 200,
+		hide_local: false,
+		hide_tailscale: false,
 		locked: [],
 		locked_by: {},
 		shadowed: [],
@@ -122,6 +124,7 @@ it("refuses invalid traffic statistics settings with 400 and stores nothing", as
 		{ traffic_enabled: "yes" },
 		{ show_ips: 1.5 },
 		{ unique_visitors: [] },
+		{ hide_local: "on" },
 		{ delete_stats: "yes" },
 	];
 	for (const body of bodies) await refused(body);
@@ -285,6 +288,37 @@ it("shows the dashboard numbers of today, and nulls while a source is off", asyn
 	assert.equal(typeof done.body.server_errors_today, "number");
 });
 
+it("hides local traffic in the answers without touching nginx or the stored counts", async () => {
+	const minutes = await api.db("traffic_minute").orderBy("id");
+	const part = { local_requests: 6, local_bytes: 600 };
+	await api.db("traffic_minute").where({ requests: 8 }).update(part);
+	const calls = reloads(api);
+
+	// the first switch alone hides nothing while it is off
+	assert.equal((await saved({ hide_tailscale: true })).hide_tailscale, true);
+	const shown = (await admin.get("/monitoring/traffic?range=1h")).body;
+	assert.equal(shown.totals.requests, 15);
+	assert.deepEqual(shown.hidden, { classes: [], requests: 0, split_since: null });
+
+	assert.equal((await saved({ hide_local: true })).hide_local, true);
+	const done = (await admin.get("/monitoring/traffic?range=1h")).body;
+	assert.deepEqual(done.totals, { requests: 9, bytes: 450, error_rate: 7 / 9 });
+	assert.deepEqual(done.hidden, { classes: ["local", "tailscale"], requests: 6, split_since: null });
+	assert.equal(done.top_hosts.find((entry) => entry.host_id === hostId).requests, 4);
+	const summary = (await admin.get("/monitoring/summary")).body;
+	assert.equal(summary.requests_today, 9);
+	assert.equal(summary.hidden.requests, 6);
+	assert.deepEqual((await admin.get("/monitoring/logs/sources")).body.hidden, { classes: ["local", "tailscale"] });
+	assert.equal(reloads(api), calls);
+	const audit = await api.db("audit_log").where({ object_type: "setting" }).orderBy("id", "desc").first();
+	assert.equal(JSON.parse(audit.meta).hide_local, true);
+
+	await saved({ hide_local: false, hide_tailscale: false });
+	assert.equal((await admin.get("/monitoring/traffic?range=1h")).body.totals.requests, 15);
+	assert.equal((await api.db("traffic_minute")).length, minutes.length);
+	await api.db("traffic_minute").where({ requests: 8 }).update({ local_requests: 0, local_bytes: 0 });
+});
+
 it("turns visitor IPs and unique visitors on, and off again deletes what they stored", async () => {
 	const view = await saved({ show_ips: true, unique_visitors: true });
 	assert.equal(view.show_ips, true);
@@ -316,8 +350,17 @@ it("deletes the stored statistics only together with switching traffic statistic
 	await refused({ traffic_enabled: true, delete_stats: true }, /delete_stats can only be sent together/u);
 	assert.equal(await count("traffic_minute"), 6);
 	const calls = reloads(api);
+	const state = (await storedMeta("traffic-state")) ?? {};
+	const meta = JSON.stringify({ ...state, split_at: Date.now() });
+	if (Object.keys(state).length > 0) await api.db("setting").where({ id: "traffic-state" }).update({ meta });
+	else {
+		const row = { id: "traffic-state", name: "Traffic state", description: "x", value: "traffic-state", meta };
+		await api.db("setting").insert(row);
+	}
 
 	const view = await saved({ traffic_enabled: false, delete_stats: true });
+	// nothing is older than the split any more
+	assert.equal("split_at" in (await storedMeta("traffic-state")), false);
 	assert.equal(view.traffic_enabled, false);
 	for (const table of [
 		"traffic_minute",

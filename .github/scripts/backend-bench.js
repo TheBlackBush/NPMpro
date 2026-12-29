@@ -134,7 +134,8 @@ try {
 			for (const ip of ["10.0.0.1", "10.0.0.2", "10.0.0.3"]) ips.push({ bucket, host, ip, requests: 3 });
 		}
 		for (let bucket = minute - 24 * 60; bucket <= minute; bucket++) {
-			for (const status_class of ["2xx", "4xx"]) minutes.push({ bucket, host, status_class, requests: 1, bytes: 100 });
+			for (const status_class of ["2xx", "4xx"])
+				minutes.push({ bucket, host, status_class, requests: 1, bytes: 100 });
 		}
 		await api.db.batchInsert("traffic_hour", hours, 500);
 		await api.db.batchInsert("traffic_country_hour", countries, 500);
@@ -148,6 +149,49 @@ try {
 		await totals.up(api.db);
 		report("traffic_backfill_ms", performance.now() - start, { hosts: trafficHosts });
 	}
+	// one visitor in three is on the local network, one in ten on Tailscale; so are the requests
+	const visitors = Array.from({ length: trafficHosts * 500 }, (_, n) => ({
+		day: Math.floor(now / 86400000) - (n % 30),
+		host: `t${n % trafficHosts}.example.com`,
+		hash: Math.floor(n / 3).toString(16).padStart(32, "0"),
+	}));
+	await api.db.batchInsert("traffic_visitor", visitors, 500);
+	const split = await import("../../backend/migrations/20261229120000_traffic_local_split.js").catch(() => null);
+	if (split) {
+		const columns = ["local_requests", "local_bytes", "tailscale_requests", "tailscale_bytes"];
+		for (const table of ["traffic_minute", "traffic_hour"]) {
+			for (const column of columns) await api.db.raw("alter table ?? drop column ??", [table, column]);
+		}
+		await api.db.raw("alter table traffic_visitor drop column net_class");
+		const start = performance.now();
+		await split.up(api.db);
+		report("traffic_split_migration_ms", performance.now() - start, { hosts: trafficHosts });
+		for (const table of ["traffic_minute", "traffic_hour"]) {
+			await api.db(table).update({
+				local_requests: api.db.raw("requests / 3"),
+				local_bytes: api.db.raw("bytes / 3"),
+				tailscale_requests: api.db.raw("requests / 10"),
+				tailscale_bytes: api.db.raw("bytes / 10"),
+			});
+		}
+		await api.db("traffic_visitor").whereRaw("id % 3 = 0").update({ net_class: 1 });
+		await api.db("traffic_visitor").whereRaw("id % 10 = 1").update({ net_class: 2 });
+	}
+	report(
+		"traffic_flush_ms",
+		await timed((round) =>
+			store.flush({
+				minutes: Array.from({ length: trafficHosts }, (_, n) => ({
+					bucket: minute + 1 + round,
+					host: `t${n}.example.com`,
+					status_class: "2xx",
+					requests: 1,
+					bytes: 100,
+				})),
+			}),
+		),
+		{ hosts: trafficHosts },
+	);
 	for (const range of ["24h", "30d"]) {
 		report(
 			`traffic_${range}_all_ms`,
@@ -160,6 +204,19 @@ try {
 		await timed(() => store.queryTraffic({ range: "30d", host: "t7.example.com", showIps: true, now })),
 		{ hosts: trafficHosts },
 	);
+	const startDay = Math.floor(now / 86400000) - 30;
+	report("traffic_visitors_ms", await timed(() => store.countVisitors({ startDay })), { hosts: trafficHosts });
+	if (split) {
+		const hide = ["local", "tailscale"];
+		for (const [name, read] of [
+			["24h_all", () => store.queryTraffic({ range: "24h", host: "", showIps: true, hide, now })],
+			["30d_all", () => store.queryTraffic({ range: "30d", host: "", showIps: true, hide, now })],
+			["30d_host", () => store.queryTraffic({ range: "30d", host: "t7.example.com", showIps: true, hide, now })],
+			["visitors", () => store.countVisitors({ startDay, hide })],
+		]) {
+			report(`traffic_hide_${name}_ms`, await timed(read), { hosts: trafficHosts });
+		}
+	}
 
 	const rows = Array.from({ length: auditRows }, (_, n) => ({
 		created_on: "2026-11-07 10:00:00",

@@ -33,7 +33,8 @@ export const createRing = (size = RING_SIZE, maxBytes = RING_MAX_BYTES) => {
 	return {
 		epoch,
 		size,
-		push(raw) {
+		/** `lineBytes`: the byte length of the line as the log holds it, before cleaning; kept with the line, not sent. */
+		push(raw, lineBytes) {
 			const drop = () => {
 				bytes -= entryAt(oldestSeq).raw.length;
 				oldestSeq += 1;
@@ -42,7 +43,12 @@ export const createRing = (size = RING_SIZE, maxBytes = RING_MAX_BYTES) => {
 				drop();
 			}
 			lastSeq += 1;
-			const entry = { id: `${epoch}-${lastSeq}`, seq: lastSeq, raw };
+			const entry = {
+				id: `${epoch}-${lastSeq}`,
+				seq: lastSeq,
+				raw,
+				...(lineBytes === undefined ? {} : { bytes: lineBytes }),
+			};
 			slots[(lastSeq - 1) % size] = entry;
 			bytes += raw.length;
 			while (oldestSeq < lastSeq && bytes > maxBytes) {
