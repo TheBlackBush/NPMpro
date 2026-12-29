@@ -1211,6 +1211,7 @@
 	"host.auth-request.global": "Igual que el host",
 	"host.description": "Descripción",
 	"host.description.placeholder": "Para qué sirve este host (opcional)",
+	"host.flags.bot-detection-rule-first": "Añade primero la regla de CrowdSec.",
 	"host.flags.bot-detection-rule-missing": "CrowdSec no tiene la regla que necesita este interruptor, así que la detección de bots sigue activa aquí.",
 	"host.flags.bot-detection-rule-missing.link": "Cómo añadir la regla",
 	"host.flags.disable-bot-detection": "Desactivar la detección de bots",

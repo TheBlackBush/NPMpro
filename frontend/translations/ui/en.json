@@ -1211,6 +1211,7 @@
 	"host.auth-request.global": "Same as host",
 	"host.description": "Description",
 	"host.description.placeholder": "What this host is for (optional)",
+	"host.flags.bot-detection-rule-first": "Add the CrowdSec rule first.",
 	"host.flags.bot-detection-rule-missing": "CrowdSec does not have the rule this switch needs, so bot detection stays on here.",
 	"host.flags.bot-detection-rule-missing.link": "How to add the rule",
 	"host.flags.disable-bot-detection": "Disable bot detection",
