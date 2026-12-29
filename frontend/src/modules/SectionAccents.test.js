@@ -23,18 +23,28 @@ it("gives every section but settings an accent and everything else the primary l
 });
 
 it("gives each section its own colour", () => {
-	const names = ["proxyHosts", "redirectionHosts", "deadHosts", "streams", "certificates", "accessLists", "users"];
+	const names = [
+		"proxyHosts",
+		"redirectionHosts",
+		"deadHosts",
+		"streams",
+		"certificates",
+		"accessLists",
+		"monitoring",
+		"users",
+	];
 	assert.equal(new Set(names.map((name) => sectionAccent(name).text)).size, names.length);
 });
 
-it("maps the nav ids to the accents and leaves dashboard, monitoring and settings on the brand gradient", () => {
+it("maps the nav ids to the accents and leaves dashboard and settings on the brand gradient", () => {
 	assert.equal(navAccent("proxy-hosts"), sectionAccent("proxyHosts"));
 	assert.equal(navAccent("redirection-hosts"), sectionAccent("redirectionHosts"));
 	assert.equal(navAccent("dead-hosts"), sectionAccent("deadHosts"));
 	assert.equal(navAccent("streams"), sectionAccent("streams"));
 	assert.equal(navAccent("certificates"), sectionAccent("certificates"));
 	assert.equal(navAccent("access-lists"), sectionAccent("accessLists"));
-	for (const id of ["dashboard", "monitoring", "settings", "nope", undefined]) {
+	assert.equal(navAccent("monitoring"), sectionAccent("monitoring"));
+	for (const id of ["dashboard", "settings", "nope", undefined]) {
 		assert.equal(navAccent(id), PRIMARY_ACCENT, String(id));
 	}
 	assert.match(PRIMARY_ACCENT.underline, /brand-gradient/u);
@@ -47,11 +57,11 @@ it("maps the nav ids to the accents and leaves dashboard, monitoring and setting
 // the accent classes only work when globals.css defines the token behind them
 it("has a token pair in globals.css for every accent class, 3:1 against page and card in both themes", () => {
 	const tokens = new Set(
-		Object.values(SECTION_ACCENTS).map((accent) => /text-section-([a-z]+)$/u.exec(accent.text)[1]),
+		Object.values(SECTION_ACCENTS).map((accent) => /text-section-(?<name>[a-z]+)$/u.exec(accent.text).groups.name),
 	);
-	assert.equal(tokens.size, 7);
-	const light = /:root\s*\{([^}]*)\}/u.exec(CSS)[1];
-	const dark = /\.dark\s*\{([^}]*)\}/u.exec(CSS)[1];
+	assert.equal(tokens.size, 8);
+	const light = /:root\s*\{(?<block>[^}]*)\}/u.exec(CSS).groups.block;
+	const dark = /\.dark\s*\{(?<block>[^}]*)\}/u.exec(CSS).groups.block;
 	const surfaces = {
 		light: [{ l: 1, c: 0, h: 0 }],
 		dark: [
