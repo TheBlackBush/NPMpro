@@ -1,8 +1,9 @@
 import { deleteRedirectionHost, toggleRedirectionHost } from "src/api/backend";
-import { getDirectory, useRedirectionHosts } from "src/hooks";
+import { useRedirectionHosts } from "src/hooks";
 import { showRedirectionHostModal } from "src/modals";
-import { labelSearchText } from "src/modules/HostSearch";
+import { redirectionSummary } from "src/modules/Forward";
 import { HOST_TYPES } from "src/modules/HostTypes";
+import { SEARCH_TEXT } from "src/modules/ObjectSearch";
 import Table, { useColumns } from "./Table";
 
 export const redirectionHostList = {
@@ -15,12 +16,7 @@ export const redirectionHostList = {
 	toggle: toggleRedirectionHost,
 	remove: deleteRedirectionHost,
 	showModal: showRedirectionHostModal,
-	searchText: (item) =>
-		`${item.domainNames.join(" ")} ${item.forwardDomainName} ${getDirectory(item) ?? ""} ${labelSearchText(item)}`,
+	searchText: SEARCH_TEXT.redirection,
 	deleteSubject: (host) => host?.domainNames.join(", "),
-	deleteDetails: (host) =>
-		host &&
-		(host.forwardScheme === "$scheme"
-			? host.forwardDomainName
-			: `${host.forwardScheme}://${host.forwardDomainName}`),
+	deleteDetails: (host) => host && redirectionSummary(host),
 };
