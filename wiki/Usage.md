@@ -54,7 +54,14 @@ The theme (**Light**, **Dark** or **System**, which follows the operating system
 - pages and, as an administrator, Settings sections
 - proxy, redirection and 404 hosts, streams, certificates and access lists, by the same text as the search box of their list: a proxy host for example by name, forward address, group, tag or description
 
-`Enter` opens a host, a stream or an access list in its window, over the page you are on. A certificate opens the certificate list, filtered to its name. The search shows up to five results of each kind; **Show all** opens the list with the same search. You only find what your permissions let you see. While a window is open, `Ctrl+K` does nothing: close the window first.
+Pick a row with the arrow keys and `Enter`, or click it:
+
+- a page or a Settings section opens
+- a host, a stream or an access list opens in its window, over the page you are on
+- a certificate opens the certificate list, filtered to its name
+- **Show all**, below the first five results of a kind, opens the list with the same search
+
+You only find what your permissions let you see. While a window is open, `Ctrl+K` does nothing: close the window first.
 
 ## On a phone
 
