@@ -30,6 +30,7 @@ function HiddenTrafficNote({ hidden, requests }) {
 						<a href={WRONG_ADDRESS_LINK} target="_blank" rel="noopener noreferrer" className={LINK}>
 							<T id="monitoring.hidden.all.link" />
 						</a>{" "}
+						·{" "}
 					</>
 				) : null}
 				<Link to="/settings/monitoring" className={LINK}>
