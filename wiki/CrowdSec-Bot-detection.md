@@ -52,7 +52,7 @@ NPMpro asks when you open the page, or as an administrator a proxy host without 
 
 Use this for hosts that apps connect to, for example Home Assistant, Jellyfin or Nextcloud. It needs a small rule in CrowdSec, once, and then a switch on each host.
 
-The rule needs CrowdSec 1.8.0 or newer, like bot detection itself, and NPMpro 2027.1.0 or newer. Do not add it for an older release: that one passes a visitor's own header on, so a bot could skip the check. Before you go back to an older release, remove the rule (see the end of this section).
+The rule needs CrowdSec 1.8.0 or newer, like bot detection itself, and NPMpro 2026.12.2 or newer. Do not add it for an older release: that one passes a visitor's own header on, so a bot could skip the check. Before you go back to an older release, remove the rule (see the end of this section).
 
 **1. Give CrowdSec the rule.** Keep this order: CrowdSec does not start when the acquisition file names a configuration that is not there, and a typo in the name stops it at every restart. While CrowdSec is down, NPMpro also blocks the requests to your hosts, unless **When AppSec cannot be reached** is set to let them through ([If CrowdSec is down](CrowdSec-Troubleshooting#if-crowdsec-is-down)).
 
