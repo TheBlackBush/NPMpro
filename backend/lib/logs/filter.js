@@ -3,6 +3,8 @@ import { networkClass } from "../network-class.js";
 const ADMIN_UI = "npmpro";
 // error and TLS lines name the client as `, client: <address>`; a UDP stream error as `, udp client: <address>`
 const CLIENT = /, (?:udp )?client: (?<ip>[^\s,]+)/gu;
+// the one message that names it without a colon, right after the connection number (so no text of a client matches)
+const CLOSED_CLIENT = /^\S+ \S+ \[\w+\] \d+#\d+: \*\d+ client (?<ip>\S+) closed keepalive connection/u;
 // nginx cuts an error line at 2048 bytes: from about here on, its own client field may be missing
 const ERROR_LINE_CUT = 1990;
 
@@ -85,7 +87,8 @@ const createLineFilter = ({ source, host, hostNames, status, q }) => {
 const lineClasses = (source, raw, fields, bytes) => {
 	if (source === "access" || source === "stream") return fields?.ip ? [networkClass(fields.ip)] : [];
 	if ((bytes ?? Buffer.byteLength(raw)) >= ERROR_LINE_CUT) return [];
-	return [...raw.matchAll(CLIENT)].map((match) => networkClass(match.groups.ip));
+	const closed = CLOSED_CLIENT.exec(raw);
+	return [...raw.matchAll(CLIENT), ...(closed ? [closed] : [])].map((match) => networkClass(match.groups.ip));
 };
 
 /** Whether a line is left out: it names clients and all of them belong to a hidden class. */

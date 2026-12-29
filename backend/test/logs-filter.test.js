@@ -189,6 +189,28 @@ describe("hidden clients", () => {
 	});
 });
 
+describe("hidden clients: a closed keepalive connection", () => {
+	const closed = (text) => `2026/12/28 23:56:16 [info] 7432#7432: *1638 ${text}`;
+
+	it("goes by the client nginx names without a colon", () => {
+		for (const source of ["error", "tls"]) {
+			assert.deepEqual(lineClasses(source, closed("client 10.100.40.45 closed keepalive connection")), ["local"]);
+			assert.deepEqual(lineClasses(source, closed("client fd7a:115c:a1e0::5 closed keepalive connection")), [
+				"tailscale",
+			]);
+			assert.deepEqual(lineClasses(source, closed("client 81.2.69.142 closed keepalive connection")), [null]);
+		}
+	});
+
+	it("does not take the same words from inside a line", () => {
+		const forged = closed(
+			'open() "/client 10.0.0.1 closed keepalive connection" failed (2: No such file or directory)',
+		);
+		assert.deepEqual(lineClasses("error", forged), []);
+		assert.deepEqual(lineClasses("error", `${forged}, client: 81.2.69.142, server: a.test`), [null]);
+	});
+});
+
 describe("hidden clients: UDP stream errors and the byte length of a line", () => {
 	const LOCAL = ["local"];
 	const BOTH = ["local", "tailscale"];
