@@ -297,7 +297,12 @@ mkdir -p /data/npmpro/nginx
 } > /data/npmpro/nginx/default-cert.conf
 
 if [ "$GOA" = "true" ]; then
-    mkdir -vp /data/goaccess/data /data/goaccess/geoip
+    # older develop images save the statistics in /data/goaccess itself: copied once, so going back still works
+    if [ ! -e /data/goaccess/data ]; then
+        mkdir -vp /data/goaccess/data
+        find /data/goaccess -maxdepth 1 -type f -name "*.db" -exec cp -vp {} /data/goaccess/data/ \;
+    fi
+    mkdir -vp /data/goaccess/geoip
 fi
 
 if [ -f /data/logrotate.state ] && [ ! -e /data/nginx/logs/logrotate.state ]; then cp -va /data/logrotate.state /data/nginx/logs/logrotate.state; fi
