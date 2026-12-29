@@ -3,11 +3,12 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useNavigate } from "react-router";
 import { TapTooltip } from "src/components/TapTooltip";
 import { Button } from "src/components/ui/button";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "src/components/ui/command";
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "src/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "src/components/ui/dialog";
 import { Kbd } from "src/components/ui/kbd";
 import { confirmLeave, useUser } from "src/hooks";
 import { intl } from "src/locale";
+import { importOptional } from "src/modules/ChunkReload";
 import { isPaletteShortcut, matchingGroups, paletteGroups, windowIsOpen } from "src/modules/CommandPalette";
 import { SECTIONS } from "src/pages/Settings/sections";
 
@@ -55,11 +56,40 @@ export function CommandPaletteButton() {
 
 const labelOf = (item) => intl.formatMessage({ id: item.labelKey });
 
+// The results part is a chunk of its own, loaded with the first opening. Not React's lazy: while it loads, and when it
+// cannot be loaded, the pages and Settings sections stay usable.
+function useResultsPart() {
+	const [part, setPart] = useState({ Results: null, failed: false });
+	useEffect(() => {
+		let current = true;
+		importOptional(() => import("./PaletteResults")).then(
+			(module) => current && setPart({ Results: module.default, failed: false }),
+			() => current && setPart({ Results: null, failed: true }),
+		);
+		return () => {
+			current = false;
+		};
+	}, []);
+	return part;
+}
+
 // What the open palette shows. It mounts with each opening, so every search starts empty.
-function PaletteBody({ onOpenPage }) {
+function PaletteBody({ onOpenPage, onOpenWindow, onGoTo }) {
 	const { data: user } = useUser("me");
 	const [query, setQuery] = useState("");
 	const groups = matchingGroups(paletteGroups(user, SECTIONS), query, labelOf);
+	const { Results, failed } = useResultsPart();
+	const pages = groups.map((group) => (
+		<CommandGroup key={group.id} heading={intl.formatMessage({ id: `palette.${group.id}` })}>
+			{group.items.map((item) => (
+				// the id keeps equal labels in different groups apart
+				<CommandItem key={item.id} value={`${group.id}:${item.id}`} onSelect={() => onOpenPage(item)}>
+					{labelOf(item)}
+					{item.external && <ExternalLink className="ml-auto" aria-hidden="true" />}
+				</CommandItem>
+			))}
+		</CommandGroup>
+	));
 
 	return (
 		// shouldFilter off: cmdk would score the rows itself and sort the groups by score
@@ -69,29 +99,35 @@ function PaletteBody({ onOpenPage }) {
 				onValueChange={setQuery}
 				placeholder={intl.formatMessage({ id: "palette.placeholder" })}
 			/>
-			<CommandList label={intl.formatMessage({ id: "palette.title" })}>
-				<CommandEmpty>{intl.formatMessage({ id: "palette.empty" })}</CommandEmpty>
-				{groups.map((group) => (
-					<CommandGroup key={group.id} heading={intl.formatMessage({ id: `palette.${group.id}` })}>
-						{group.items.map((item) => (
-							// the id keeps equal labels in different groups apart
-							<CommandItem
-								key={item.id}
-								value={`${group.id}:${item.id}`}
-								onSelect={() => onOpenPage(item)}
-							>
-								{labelOf(item)}
-								{item.external && <ExternalLink className="ml-auto" aria-hidden="true" />}
-							</CommandItem>
-						))}
-					</CommandGroup>
-				))}
-			</CommandList>
+			{Results ? (
+				<Results
+					query={query}
+					pageCount={groups.reduce((sum, group) => sum + group.items.length, 0)}
+					onOpenWindow={onOpenWindow}
+					onGoTo={onGoTo}
+				>
+					{pages}
+				</Results>
+			) : (
+				<CommandList label={intl.formatMessage({ id: "palette.title" })}>
+					{pages}
+					{query.trim() === "" ? null : (
+						<div className="px-3 py-2 text-muted-foreground text-sm">
+							{failed
+								? intl.formatMessage({ id: "palette.load-failed" })
+								: intl.formatMessage({ id: "loading" })}
+						</div>
+					)}
+				</CommandList>
+			)}
 		</Command>
 	);
 }
 
-/** The Ctrl+K / Cmd+K palette: pages and (admins) Settings sections. Mount once inside the provider. */
+/**
+ * The Ctrl+K / Cmd+K palette: pages, (admins) Settings sections and, once something is typed, the hosts, streams,
+ * certificates and access lists. Mount once inside the provider.
+ */
 export function CommandPalette() {
 	const { open, setOpen, openerRef } = useContext(PaletteContext);
 	const navigate = useNavigate();
@@ -140,10 +176,11 @@ export function CommandPalette() {
 
 	return (
 		// Composed here instead of CommandDialog, which renders its title and description outside the dialog content
-		// (they would sit in the page while the palette is closed); the classes are CommandDialog's
+		// (they would sit in the page while the palette is closed); the classes are CommandDialog's,
+		// wider for a host with its address, and at the top of a phone, above its keyboard
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogContent
-				className="top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0"
+				className="top-4 translate-y-0 overflow-hidden rounded-xl! p-0 sm:top-1/4 sm:max-w-lg"
 				showCloseButton={false}
 				onCloseAutoFocus={(event) => {
 					// Radix has no trigger to return to here
@@ -162,7 +199,11 @@ export function CommandPalette() {
 				<DialogDescription className="sr-only">
 					{intl.formatMessage({ id: "palette.description" })}
 				</DialogDescription>
-				<PaletteBody onOpenPage={openPage} />
+				<PaletteBody
+					onOpenPage={openPage}
+					onOpenWindow={closeThen}
+					onGoTo={(to) => closeThen(() => void goTo(to))}
+				/>
 			</DialogContent>
 		</Dialog>
 	);
