@@ -59,6 +59,7 @@ for (const [name, label] of [
 			const fresh = await structureOf(ctx.knex);
 			await build({ leftoverKnexTables: true });
 			await insertNewerRows(ctx.knex);
+			await ctx.knex("proxy_host").where("id", 2).update({ npmplus_auth_request: "tinyauth-send-basic-auth" });
 			// Postgres keeps its dates (the develop image never shifted them), so they must come back as they were read
 			const unconverted = await ctx.knex("proxy_host").where("id", FIXTURE.hosts.buttons).first();
 			await prepareMigrations(ctx.knex, { log: quiet, backup: async () => {} });
@@ -73,6 +74,9 @@ for (const [name, label] of [
 			assert.deepEqual(typeof admin.roles === "string" ? JSON.parse(admin.roles) : admin.roles, ["admin"]);
 			const location = await ctx.knex("npmpro_location").where("id", FIXTURE.locations.tilde).first();
 			assert.equal(location.location_type, "~ ");
+			const providers = await ctx.knex("certificate").orderBy("id").pluck("provider");
+			assert.deepEqual(providers, ["letsencrypt", "", "letsencrypt"]);
+			assert.equal((await ctx.knex("proxy_host").where("id", 2).first()).npmpro_auth_request, "tinyauth");
 			// the upstream group, country rules and notes of the newest develop migrations
 			const host = await ctx.knex("proxy_host").where("id", 1).first();
 			assert.deepEqual(
