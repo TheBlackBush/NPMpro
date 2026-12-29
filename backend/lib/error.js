@@ -31,7 +31,7 @@ const errs = {
 
 		constructor(names) {
 			super(
-				`The database lists migrations this NPMpro version does not have: ${names.join(", ")}. They were written by a newer NPMpro or by another image. No data was changed. Start the image that wrote them, or restore a backup of the database.`,
+				`The database lists migrations this NPMpro version does not have: ${names.join(", ")}. They were written by a newer NPMpro or by another image. No data was changed. To go back to the image that wrote them, first put its data folder back if NPMpro moved it (see the upgrade page of the wiki), or restore a backup of the database.`,
 			);
 			this.names = names;
 		}
@@ -43,7 +43,7 @@ const errs = {
 
 		constructor(places) {
 			super(
-				`The database uses forward authentication values this NPMpro version does not know: ${places.join("; ")}. Without them these hosts would be open to everyone. No data was changed. Start the image that wrote them and choose another Auth Request there, or use a newer NPMpro.`,
+				`The database uses forward authentication values this NPMpro version does not know: ${places.join("; ")}. Without them these hosts would be open to everyone. No data was changed. Use a newer NPMpro, or go back to the image that wrote them (first put its data folder back if NPMpro moved it, see the upgrade page of the wiki) and choose another Auth Request there.`,
 			);
 		}
 	},

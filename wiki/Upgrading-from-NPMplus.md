@@ -40,7 +40,7 @@ The first start converts the data. NPMpro first saves a copy of the database in 
 - **Country rules** of access lists are kept with their answer (403 or no answer). NPMpro downloads its own country database about a minute after the first start. Until that download has worked, the country rules let everyone pass. Private and local addresses always pass here, so block them with an IP rule. A host with several access lists has to pass the country rules of each one (see [Geoblocking](Security-Geoblocking)). To use your own GeoLite2 files, put them in `/data/goaccess/geoip` and set `GEOIP_PROVIDER=maxmind`.
 - **Groups, names and notes:** groups stay, and a stream keeps its name as its description. Notes of a host become its description, one line of at most 255 characters. The notes of a stream that has a name, and the group and notes of an access list, are not kept.
 - **Audit log:** the entries stay, without the IP address and browser.
-- **A newer develop image:** NPMpro knows the develop image up to 2026-12-29. If the database lists migrations NPMpro does not know, the container does not start and the log names them. The same goes for an Auth Request choice NPMpro does not know, since that host would be open. No data is changed. Start the image that wrote them, or restore a backup.
+- **A newer develop image:** NPMpro knows the develop image up to 2026-12-29. If the database lists migrations NPMpro does not know, the container does not start and the log names them. The same goes for an Auth Request choice NPMpro does not know, since that host would be open. No data is changed. Use a newer NPMpro, or go back as described in [Going back to NPMplus](#going-back-to-npmplus).
 
 </details>
 
