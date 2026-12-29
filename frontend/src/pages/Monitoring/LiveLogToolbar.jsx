@@ -63,6 +63,7 @@ function Connection({ connection, closedReason, onReconnect }) {
 /**
  * The controls of the Live log: the filters (any change reopens the stream), then the connection state, Pause,
  * Clear view and the line count. `disabled` is a source that is off: only the Source select stays usable.
+ * `hideLocalId` labels the checkbox that hides local lines (null: the settings hide none, so there is no checkbox).
  */
 function LiveLogToolbar({
 	source,
@@ -78,6 +79,9 @@ function LiveLogToolbar({
 	redact,
 	onRedact,
 	disabled,
+	hideLocal,
+	onHideLocal,
+	hideLocalId,
 	connection,
 	closedReason,
 	onReconnect,
@@ -167,6 +171,18 @@ function LiveLogToolbar({
 						/>
 						<Label htmlFor="live-redact">
 							<T id="monitoring.live.redact" />
+						</Label>
+					</div>
+				) : null}
+				{hideLocalId ? (
+					<div className="flex items-center gap-2 md:pb-1.5">
+						<Checkbox
+							id="live-hide-local"
+							checked={hideLocal}
+							onCheckedChange={(next) => onHideLocal(next === true)}
+						/>
+						<Label htmlFor="live-hide-local">
+							<T id={hideLocalId} />
 						</Label>
 					</div>
 				) : null}

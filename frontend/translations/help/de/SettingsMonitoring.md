@@ -33,6 +33,13 @@ Diese steuern den Tab Datenverkehr der Seite Monitoring. Alle gelten sofort beim
 
 Länder und Netzwerke brauchen die GeoIP-Datenbanken (Einstellungen, GeoIP).
 
+### Lokaler Datenverkehr
+
+Was der Tab Datenverkehr, die Übersicht und der Tab Live-Log weglassen. Alles wird weiterhin protokolliert und gezählt. Gilt sofort beim Speichern. Variablen: `TRAFFIC_HIDE_LOCAL`, `TRAFFIC_HIDE_TAILSCALE`.
+
+- **Datenverkehr aus dem lokalen Netzwerk ausblenden**: Lässt Anfragen von privaten Adressen, zum Beispiel 192.168.1.20, im Tab Datenverkehr, in der Übersicht und im Live-Log weg. Nach dem Ausschalten sind sie wieder zu sehen, auch die in der Zwischenzeit gezählten. Standard: aus.
+- **Auch Tailscale-Datenverkehr ausblenden**: Lässt auch die Adressen von Tailscale weg (100.64.0.0/10 und den IPv6-Bereich). Manche Internetanbieter und andere VPNs verwenden 100.64.0.0/10 ebenfalls, dadurch können echte Besucher ausgeblendet werden. Wirkt nur zusammen mit „Datenverkehr aus dem lokalen Netzwerk ausblenden“. Standard: aus.
+
 ### Live-Log
 
 Der Tab Live-Log zeigt beim Öffnen so viele der neuesten Logzeilen, von 0 bis 1000. Standard: 200. 0 zeigt nur neue Zeilen. Eine bereits geöffnete Ansicht behält ihre Zeilen. Variable: `LIVE_LOG_HISTORY`.

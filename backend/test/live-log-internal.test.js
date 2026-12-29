@@ -14,6 +14,7 @@ const { createLiveLog, credentialOf, resetLiveLog, sharedHub } = await import(".
 const { createLogHub } = await import("../lib/logs/hub.js");
 const { createRing } = await import("../lib/logs/ring.js");
 const { cleanLine } = await import("../lib/logs/clean.js");
+const { createTailerPool } = await import("../lib/logs/tailer.js");
 
 const settle = async () => {
 	for (let i = 0; i < 10; i++) {
@@ -180,6 +181,13 @@ describe("getSources", () => {
 			{ id: "tls", available: false, reason: "files-off" },
 			{ id: "backend", available: true },
 		]);
+		assert.deepEqual(out.hidden, { classes: [] });
+	});
+
+	it("names the classes the streams leave out", async () => {
+		const { live, state } = make();
+		state.monitoring = { ...MON, hide_local: true, hide_tailscale: true };
+		assert.deepEqual((await live.getSources(fakeAccess())).hidden, { classes: ["local", "tailscale"] });
 	});
 });
 
@@ -336,6 +344,85 @@ describe("openStream", () => {
 		assert.equal(lines[0].fields.status, 200);
 		assert.equal(lines[0].fields.target, "/x?[hidden]");
 		assert.ok(!lines[0].raw.includes("secret"));
+	});
+
+	it("leaves lines of hidden clients out of the live lines and the history", async () => {
+		const local = ACCESS_LINE.replace("1.2.3.4", "192.168.1.5");
+		const { live, specs, state } = make({
+			readLines: (_path, options) => Promise.resolve([local, ACCESS_LINE].filter((raw) => options.accept(raw))),
+		});
+		const passes = (spec, raw) => spec.filter(spec.transform(raw));
+		await open(live, { query: { source: "access" } });
+		assert.equal(passes(specs[0], local), true);
+		assert.equal((await specs[0].history({ inode: 1, offset: 1 })).length, 2);
+		state.monitoring = { ...MON, hide_local: true };
+		await open(live, { query: { source: "access" } });
+		assert.equal(passes(specs[1], local), false);
+		assert.equal(passes(specs[1], ACCESS_LINE), true);
+		const lines = await specs[1].history({ inode: 1, offset: 1 });
+		assert.deepEqual(
+			lines.map((line) => line.fields.ip),
+			["1.2.3.4"],
+		);
+	});
+
+	it("an open stream follows a changed setting with its next re-check", async () => {
+		const local = ACCESS_LINE.replace("1.2.3.4", "192.168.1.5");
+		const { live, specs, state } = make({ createAccess: () => ({ load: async () => {}, isAdmin: true }) });
+		await open(live, { query: { source: "access" } });
+		const passes = () => specs[0].filter(specs[0].transform(local));
+		state.monitoring = { ...MON, hide_local: true };
+		assert.equal(passes(), true);
+		await specs[0].recheck();
+		assert.equal(passes(), false);
+		state.monitoring = { ...MON };
+		await specs[0].recheck();
+		assert.equal(passes(), true);
+	});
+
+	it("hide_local=0 shows the hidden lines in one view, also after a re-check; the setting stays", async () => {
+		const local = ACCESS_LINE.replace("1.2.3.4", "192.168.1.5");
+		const tailscale = ACCESS_LINE.replace("1.2.3.4", "100.64.1.9");
+		const { live, specs, state } = make({
+			createAccess: () => ({ load: async () => {}, isAdmin: true }),
+			readLines: (_path, options) => Promise.resolve([local, tailscale].filter((raw) => options.accept(raw))),
+		});
+		state.monitoring = { ...MON, hide_local: true, hide_tailscale: true };
+		await open(live, { query: { source: "access", hide_local: "0" } });
+		await open(live, { query: { source: "access", hide_local: "1" } });
+		const seen = (spec) => [local, tailscale].map((raw) => spec.filter(spec.transform(raw)));
+		assert.deepEqual(seen(specs[0]), [true, true]);
+		assert.equal((await specs[0].history({ inode: 1, offset: 1 })).length, 2);
+		assert.deepEqual(seen(specs[1]), [false, false]);
+		await specs[0].recheck();
+		assert.deepEqual(seen(specs[0]), [true, true]);
+		assert.deepEqual((await live.getSources(fakeAccess())).hidden, { classes: ["local", "tailscale"] });
+	});
+
+	it("the backend log is never filtered by client", async () => {
+		const { live, specs, state } = make();
+		state.monitoring = { ...MON, hide_local: true };
+		await open(live, { query: { source: "backend" } });
+		assert.equal(specs[0].filter(specs[0].transform("x, client: 192.168.1.5, y")), true);
+	});
+
+	it("a classic access line of a hidden client is left out, one of a public client stays", async () => {
+		const { live, specs, state } = make();
+		state.monitoring = { ...MON, hide_local: true };
+		await open(live, { query: { source: "access" } });
+		const classic = (ip) =>
+			`[01/Dec/2026:10:00:00 +0000] a.example.com ${ip} 0.001 "GET /x HTTP/1.1" 200 5 "-" "ua" "-" "text/html" TLSv1.3 X X25519 - 443 "a.example.com" proxy-1 abc 9 "200" "0.010"`;
+		assert.equal(specs[0].filter(specs[0].transform(classic("192.168.1.5"))), false);
+		assert.equal(specs[0].filter(specs[0].transform(classic("8.8.8.8"))), true);
+	});
+
+	it("a stream line of a hidden client is left out, one of a public client stays", async () => {
+		const { live, specs, state } = make();
+		state.monitoring = { ...MON, hide_local: true, hide_tailscale: true };
+		await open(live, { query: { source: "stream" } });
+		const stream = (ip) => `[01/Dec/2026:10:00:00 +0000] 3306 ${ip} TCP TLSv1.3 200 100 200 1.500 stream-3`;
+		assert.equal(specs[0].filter(specs[0].transform(stream("100.64.1.9"))), false);
+		assert.equal(specs[0].filter(specs[0].transform(stream("203.0.113.9"))), true);
 	});
 
 	it("looks up the host names for the error source", async () => {
@@ -528,6 +615,89 @@ describe("with the real hub", () => {
 		await ctx.timers.recheck();
 		assert.deepEqual(events(res).at(-1), { event: "state", data: { state: "live" } });
 		assert.equal(res.ended, false);
+	});
+});
+
+describe("a cut error line through the tailer, the hub and the live log", () => {
+	const NOTICE = "2026/12/29 10:00:00 [notice] 1#1: signal process started";
+	// nginx cut this line at 2047 bytes, before its own client field; the 100 control characters go in the ring
+	const CUT = (() => {
+		const head = '2026/12/29 10:00:00 [error] 1#1: *1 open() "/';
+		const forged = ", client: 10.0.0.1, ";
+		const text = head + forged + "\u0001".repeat(100);
+		return text + "a".repeat(2047 - Buffer.byteLength(text));
+	})();
+
+	/** A real tailer with a reader that hands out one batch of lines per poll; the hub is the real one. */
+	const tailerWired = (batches) => {
+		const queue = [...batches];
+		const pool = createTailerPool({
+			files: { error: "/unused/error.log" },
+			pollMs: 2,
+			lingerMs: 1,
+			stat: async () => ({ ino: 1, size: 0 }),
+			createReader: () => ({
+				read: async () => ({
+					missing: false,
+					reset: false,
+					lines: queue.shift() ?? [],
+					state: { inode: 1, offset: 0 },
+				}),
+			}),
+			log: { warn: () => {} },
+		});
+		const hub = createLogHub({ pool, timers: timersByHand() });
+		const ctx = make({ getHub: () => hub, createAccess: () => ({ load: async () => {}, isAdmin: true }) });
+		return { ...ctx, pool };
+	};
+	const streamTo = (live, res, lastEventId) =>
+		live.openStream(fakeAccess(), {
+			req: {
+				get: (name) => (name === "last-event-id" ? lastEventId : undefined),
+				signedCookies: { "__Host-Http-token": "jwt" },
+			},
+			res,
+			query: { source: "error" },
+		});
+	const waitUntil = async (done) => {
+		for (let i = 0; i < 400 && !done(); i++) {
+			await new Promise((resolve) => setTimeout(resolve, 5));
+		}
+	};
+	const lineEvents = (res) => events(res).filter((e) => e.event === "line");
+
+	it("the cut line is 2047 bytes with control characters and a forged client", () => {
+		assert.equal(Buffer.byteLength(CUT), 2047);
+		assert.ok(cleanLine(CUT).includes(", client: 10.0.0.1"));
+		assert.ok(Buffer.byteLength(cleanLine(CUT)) < 1990);
+	});
+
+	it("stays visible live and resumed from an earlier line", async () => {
+		const ctx = tailerWired([[NOTICE], [CUT]]);
+		ctx.state.monitoring = { ...MON, hide_local: true };
+		const res = fakeRes();
+		await streamTo(ctx.live, res);
+		await waitUntil(() => lineEvents(res).length >= 2);
+		assert.equal(lineEvents(res).length, 2);
+		assert.ok(lineEvents(res)[1].data.raw.includes('open() "/'));
+		const [notice] = ctx.pool.ring("error").last(2);
+		const resumed = fakeRes();
+		await streamTo(ctx.live, resumed, notice.id);
+		await waitUntil(() => lineEvents(resumed).length > 0);
+		assert.equal(lineEvents(resumed).length, 1);
+		assert.ok(lineEvents(resumed)[0].data.raw.includes('open() "/'));
+		res.emit("close");
+		resumed.emit("close");
+	});
+
+	it("stays visible in the history", async () => {
+		const { live, specs, state } = make({
+			readLines: (_path, options) => Promise.resolve([CUT].filter((raw) => options.accept(raw))),
+		});
+		state.monitoring = { ...MON, hide_local: true };
+		await streamTo(live, fakeRes());
+		const lines = await specs[0].history({ inode: 1, offset: 1 });
+		assert.equal(lines.length, 1);
 	});
 });
 

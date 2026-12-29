@@ -236,3 +236,52 @@ it("a stored marker from a lower cap does not block a raised cap after a restart
 		"admitted until stored + new reaches the cap, and no second marker",
 	);
 });
+
+it("counts the local and the Tailscale part on top of the totals", () => {
+	const c = createCounter({});
+	c.add({ ...e("a", "192.168.1.5", 200, 7), netClass: "local" }, null, { showIps: false });
+	c.add({ ...e("a", "192.168.1.6", 200, 3), netClass: "local" }, null, { showIps: false });
+	c.add({ ...e("a", "100.64.1.5", 200, 5), netClass: "tailscale" }, null, { showIps: false });
+	c.add({ ...e("a", "1.1.1.1", 200, 100), netClass: null }, null, { showIps: false });
+	const { minutes } = c.drain();
+	assert.deepEqual(minutes, [
+		{
+			bucket: Math.floor(t / 60000),
+			host: "a",
+			status_class: "2xx",
+			requests: 4,
+			bytes: 115,
+			local_requests: 2,
+			local_bytes: 10,
+			tailscale_requests: 1,
+			tailscale_bytes: 5,
+		},
+	]);
+});
+
+it("over the address limit a local client counts in a rest of its own class", () => {
+	const c = createCounter({ maxPerKey: 1 });
+	const add = (ip, netClass) => c.add({ ...e("a", ip), netClass }, null, { showIps: true });
+	add("1.1.1.1", null);
+	add("1.1.1.2", null);
+	add("192.168.1.5", "local");
+	add("100.64.1.5", "tailscale");
+	assert.deepEqual(
+		c.drain().ips.map((row) => row.ip),
+		["1.1.1.1", "other", "~L", "~T"],
+	);
+});
+
+it("a visitor carries its class, the marker of a full day carries none", () => {
+	const c = createCounter({ maxVisitors: 2 });
+	const add = (hash, netClass) => c.add({ ...e("a", "x"), netClass }, null, { showIps: false, visitorHash: hash });
+	add("a".repeat(32), "local");
+	add("b".repeat(32), null);
+	add("c".repeat(32), "tailscale");
+	const today = Math.floor(t / 86400000);
+	assert.deepEqual(c.drain().visitors, [
+		{ day: today, host: "a", hash: "a".repeat(32), net_class: 1 },
+		{ day: today, host: "a", hash: "b".repeat(32) },
+		{ day: today, host: "a", hash: "" },
+	]);
+});

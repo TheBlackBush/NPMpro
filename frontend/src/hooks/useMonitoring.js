@@ -85,6 +85,7 @@ const useSaveLogsAndMonitoring = () => {
 				["monitoring-settings"],
 				["monitoring-traffic"],
 				["monitoring-summary"],
+				["monitoring", "logs", "sources"],
 				// user.monitoring: whether the menu shows Monitoring
 				["user", "me"],
 			];

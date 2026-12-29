@@ -4,7 +4,7 @@ import errs from "../lib/error.js";
 import { COOKIE } from "../lib/express/jwt-decode.js";
 import { backendRing } from "../lib/logs/backend-ring.js";
 import { createBackendSource, withBackendSource } from "../lib/logs/backend-source.js";
-import { createLineFilter } from "../lib/logs/filter.js";
+import { createLineFilter, isHiddenLine, lineClasses } from "../lib/logs/filter.js";
 import { readHistory } from "../lib/logs/history.js";
 import { closeAtOnce, createLogHub } from "../lib/logs/hub.js";
 import { fieldsOf } from "../lib/logs/parse-live.js";
@@ -14,6 +14,7 @@ import { RING_SIZE } from "../lib/logs/ring.js";
 import { BACKEND_STATE, LOG_FILES, sourceStates } from "../lib/logs/sources.js";
 import { createTailerPool } from "../lib/logs/tailer.js";
 import { getMonitoringConfig } from "../lib/monitoring-config.js";
+import { hiddenClasses } from "../lib/monitoring-rules.js";
 import { getRuntimeConfig } from "../lib/runtime-config.js";
 import { global as logger } from "../logger.js";
 import deadHostModel from "../models/dead_host.js";
@@ -142,7 +143,11 @@ const createLiveLog = ({
 			tlsHandshakeLog: logs.values.tls_handshake_log === true,
 			trafficEnabled: monitoring.values.traffic_enabled === true,
 		});
-		return { states, historyMax: monitoring.values.live_log_history };
+		return {
+			states,
+			historyMax: monitoring.values.live_log_history,
+			hide: hiddenClasses(monitoring.values),
+		};
 	};
 
 	/** Is the credential still an admin session or token: ok, or the reason it ended. */
@@ -165,12 +170,13 @@ const createLiveLog = ({
 	return {
 		/**
 		 * @param   {object}  access
-		 * @returns {Promise<{sources: Array<{id: string, available: boolean, reason?: string}>, history: number}>}
+		 * @returns {Promise<{sources: Array<{id: string, available: boolean, reason?: string}>, history: number,
+		 *   hidden: {classes: string[]}}>}
 		 */
 		async getSources(access) {
 			access.canAdmin();
-			const { states, historyMax } = await readState();
-			return { sources: [...states, BACKEND_STATE], history: historyMax };
+			const { states, historyMax, hide } = await readState();
+			return { sources: [...states, BACKEND_STATE], history: historyMax, hidden: { classes: hide } };
 		},
 
 		/**
@@ -182,8 +188,11 @@ const createLiveLog = ({
 		 */
 		async openStream(access, { req, res, query }) {
 			access.canAdmin();
-			const { states, historyMax } = await readState();
+			const { states, historyMax, hide } = await readState();
 			const params = parseLiveLogQuery(query, { historyMax });
+			// a changed setting reaches an open stream with its next re-check; hide_local=0 shows every line whatever
+			// the settings say
+			let hidden = params.hideLocal ? hide : [];
 			const { source } = params;
 			const hostNames = ["error", "tls"].includes(source) && params.host ? await hostNamesOf(params.host) : [];
 			const unavailable = states.find((state) => state.id === source)?.reason;
@@ -191,15 +200,20 @@ const createLiveLog = ({
 
 			const isBackend = source === "backend";
 			// a backend line was scrubbed when it was kept, so it is shown as it is
-			const transform = (raw) => {
+			// classes only while something is hidden; the hub and the history call transform and filter one after the
+			// other in one step, so the value is the current one
+			const transform = (raw, bytes) => {
 				if (isBackend) {
 					return { raw };
 				}
 				const line = redactLine(source, raw, { redact: params.redact });
-				return { raw: line, fields: fieldsOf(source, line) };
+				const fields = fieldsOf(source, line);
+				const classes = hidden.length > 0 ? lineClasses(source, raw, fields, bytes) : [];
+				return { raw: line, fields, classes };
 			};
 			// the hub and the history filter the transformed line: a hidden value never matches
-			const filter = createLineFilter({ ...params, hostNames });
+			const matches = createLineFilter({ ...params, hostNames });
+			const filter = (line) => !isHiddenLine(line.classes ?? [], hidden) && matches(line);
 			const expiry = access.token.getExpiry?.();
 
 			// the kept backend lines up to `end.seq` (what the hub took when it subscribed): the last ones that pass the
@@ -249,7 +263,9 @@ const createLiveLog = ({
 					if (!verdict.ok) {
 						return verdict;
 					}
-					const now = (await readState()).states.find((state) => state.id === source)?.reason;
+					const state = await readState();
+					hidden = params.hideLocal ? state.hide : [];
+					const now = state.states.find((entry) => entry.id === source)?.reason;
 					return now === undefined ? { ok: true } : { ok: true, off: now };
 				},
 			});

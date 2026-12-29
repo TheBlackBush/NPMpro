@@ -19,6 +19,7 @@ import {
 } from "src/components/Monitoring";
 import { Card, CardContent, CardHeader, CardTitle } from "src/components/ui/card";
 import { useMonitoringTraffic } from "src/hooks";
+import { cn } from "src/lib/utils";
 import { currentLocale, intl, T } from "src/locale";
 import {
 	errorRateTone,
@@ -30,6 +31,7 @@ import {
 	isCountryCode,
 	rangeOptions,
 } from "src/modules/Monitoring";
+import { HiddenTrafficNote } from "./HiddenTrafficNote";
 import { exactHint, StatusLine, VisitorsCard } from "./TrafficCards";
 import { HostBadge, RecentTable } from "./TrafficRecent";
 import { extraText, Toolbar } from "./TrafficToolbar";
@@ -311,6 +313,12 @@ const Traffic = () => {
 			{data?.status.enabled === false ? null : (
 				<Toolbar range={range} filter={filter} onRange={onRange} onFilter={onFilter} />
 			)}
+			{data?.status.enabled ? (
+				// dimmed like the numbers while it still belongs to the range or host before
+				<div className={cn("empty:hidden", isPlaceholderData && "opacity-50")} aria-busy={isPlaceholderData}>
+					<HiddenTrafficNote hidden={data.hidden} requests={data.totals.requests} />
+				</div>
+			) : null}
 			{content}
 		</div>
 	);

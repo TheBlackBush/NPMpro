@@ -33,6 +33,13 @@ Sterują kartą Ruch na stronie Monitorowanie. Wszystkie działają od razu po z
 
 Kraje i sieci wymagają baz GeoIP (Ustawienia, GeoIP).
 
+### Ruch lokalny
+
+Co pomijają karta Ruch, Panel i karta Dziennik na żywo. Wszystko jest nadal zapisywane w logach i zliczane. Działa od razu po zapisie. Zmienne: `TRAFFIC_HIDE_LOCAL`, `TRAFFIC_HIDE_TAILSCALE`.
+
+- **Ukryj ruch z sieci lokalnej**: Pomija żądania z adresów prywatnych, na przykład 192.168.1.20, na karcie Ruch, w Panelu i w dzienniku na żywo. Wyłącz, aby znów je zobaczyć, także te zliczone w międzyczasie. Domyślnie: wyłączone.
+- **Ukryj także ruch Tailscale**: Pomija również adresy Tailscale (100.64.0.0/10 i jego zakres IPv6). Niektórzy dostawcy internetu i inne sieci VPN też używają 100.64.0.0/10, więc może to ukryć prawdziwych odwiedzających. Działa tylko razem z opcją „Ukryj ruch z sieci lokalnej”. Domyślnie: wyłączone.
+
 ### Log na żywo
 
 Karta Log na żywo po otwarciu pokazuje tyle ostatnich wierszy logu, od 0 do 1000. Domyślnie: 200. 0 pokazuje tylko nowe wiersze. Już otwarty widok zachowuje swoje wiersze. Zmienna: `LIVE_LOG_HISTORY`.

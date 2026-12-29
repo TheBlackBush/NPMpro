@@ -849,6 +849,16 @@ if [ -n "$TRAFFIC_UNIQUE_VISITORS" ] && ! echo "$TRAFFIC_UNIQUE_VISITORS" | grep
     sleep inf
 fi
 
+if [ -n "$TRAFFIC_HIDE_LOCAL" ] && ! echo "$TRAFFIC_HIDE_LOCAL" | grep -q "^true$\|^false$"; then
+    echo "TRAFFIC_HIDE_LOCAL needs to be true or false."
+    sleep inf
+fi
+
+if [ -n "$TRAFFIC_HIDE_TAILSCALE" ] && ! echo "$TRAFFIC_HIDE_TAILSCALE" | grep -q "^true$\|^false$"; then
+    echo "TRAFFIC_HIDE_TAILSCALE needs to be true or false."
+    sleep inf
+fi
+
 if [ -n "$TRAFFIC_VISITORS_CAP" ] && { ! echo "$TRAFFIC_VISITORS_CAP" | grep -Eq "^[0-9]{4,7}$" || [ "$TRAFFIC_VISITORS_CAP" -lt 1000 ] || [ "$TRAFFIC_VISITORS_CAP" -gt 1000000 ]; }; then
     echo "TRAFFIC_VISITORS_CAP needs to be a number between 1000 and 1000000."
     sleep inf

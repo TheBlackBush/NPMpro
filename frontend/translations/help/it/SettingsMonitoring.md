@@ -33,6 +33,13 @@ Controllano la scheda Traffico della pagina Monitoraggio. Tutte si applicano sub
 
 Paesi e reti richiedono i database GeoIP (Impostazioni, GeoIP).
 
+### Traffico locale
+
+Ciò che la scheda Traffico, il pannello di controllo e la scheda Log in tempo reale tralasciano. Tutto viene comunque registrato e contato. Si applica subito al salvataggio. Variabili: `TRAFFIC_HIDE_LOCAL`, `TRAFFIC_HIDE_TAILSCALE`.
+
+- **Nascondi il traffico della rete locale**: Esclude le richieste da indirizzi privati, come 192.168.1.20, dalla scheda Traffico, dal pannello di controllo e dal log in tempo reale. Disattiva l'opzione per rivederle, comprese quelle contate nel frattempo. Predefinito: disattivato.
+- **Nascondi anche il traffico di Tailscale**: Esclude anche gli indirizzi di Tailscale (100.64.0.0/10 e il suo intervallo IPv6). Alcuni provider internet e altre VPN usano anch'essi 100.64.0.0/10, quindi può nascondere visitatori reali. Funziona solo insieme a «Nascondi il traffico della rete locale». Predefinito: disattivato.
+
 ### Log in tempo reale
 
 La scheda Log in tempo reale mostra all'apertura questo numero di ultime righe di log, da 0 a 1000. Predefinito: 200. 0 mostra solo le nuove righe. Una vista già aperta mantiene le sue righe. Variabile: `LIVE_LOG_HISTORY`.

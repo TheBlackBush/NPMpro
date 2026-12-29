@@ -16,7 +16,8 @@
 		"top_ban_reasons",
 		"top_country_today",
 		"top_countries_today",
-		"visitors_today"
+		"visitors_today",
+		"hidden"
 	],
 	"properties": {
 		"traffic_enabled": {
@@ -147,7 +148,7 @@
 				"null"
 			],
 			"maxItems": 7,
-			"description": "Up to seven countries with the most requests today, most first (equal counts by code); unknown and the local network left out. Null when traffic statistics are off or no GeoIP database is installed. top_country_today is the first of them",
+			"description": "Up to seven countries with the most requests today, most first (equal counts by code); unknown, the local network and Tailscale left out. Null when traffic statistics are off or no GeoIP database is installed. top_country_today is the first of them",
 			"items": {
 				"type": "object",
 				"additionalProperties": false,
@@ -175,6 +176,45 @@
 			],
 			"minimum": 0,
 			"description": "Unique visitors today over all hosts, null when unique visitors or traffic statistics are off"
+		},
+		"hidden": {
+			"type": [
+				"object",
+				"null"
+			],
+			"description": "What the traffic numbers leave out (settings hide_local and hide_tailscale); the ban numbers are never reduced. Null when traffic statistics are off",
+			"additionalProperties": false,
+			"required": [
+				"classes",
+				"requests",
+				"split_since"
+			],
+			"properties": {
+				"classes": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"enum": [
+							"local",
+							"tailscale"
+						]
+					},
+					"description": "The classes left out: `local` (private, loopback and link-local addresses) and `tailscale` (100.64.0.0/10 and fd7a:115c:a1e0::/48). Empty: nothing is hidden"
+				},
+				"requests": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Requests of today (UTC day so far) that were left out"
+				},
+				"split_since": {
+					"type": [
+						"string",
+						"null"
+					],
+					"format": "date-time",
+					"description": "Set when the answer reaches back to counts from before NPMpro counted local traffic apart: until this time the numbers still include it. Null otherwise"
+				}
+			}
 		}
 	}
 }

@@ -436,6 +436,12 @@ it("keeps the live log history in the monitoring settings payload, also 0, and d
 	assert.deepEqual(monitoringSettingsPayload({ ...values, locked: ["live_log_history"] }), { trafficEnabled: true });
 });
 
+it("sends the switches that hide local traffic, also off, and drops them when locked", () => {
+	const values = { hideLocal: false, hideTailscale: true, locked: [] };
+	assert.deepEqual(monitoringSettingsPayload(values), { hideLocal: false, hideTailscale: true });
+	assert.deepEqual(monitoringSettingsPayload({ ...values, locked: ["hide_local"] }), { hideTailscale: true });
+});
+
 it("never sends the visitor limit while unique visitors are off", () => {
 	const values = { trafficEnabled: true, uniqueVisitors: false, visitorsCap: "", locked: [] };
 	assert.deepEqual(monitoringSettingsPayload(values), { trafficEnabled: true, uniqueVisitors: false });

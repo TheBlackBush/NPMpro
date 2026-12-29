@@ -177,7 +177,12 @@
 										"bytes": 146,
 										"country": null
 									}
-								]
+								],
+								"hidden": {
+									"classes": [],
+									"requests": 0,
+									"split_since": null
+								}
 							}
 						}
 					},

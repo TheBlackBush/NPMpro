@@ -377,6 +377,8 @@ const MONITORING_KEYS = [
 	"uniqueVisitors",
 	"visitorsCap",
 	"liveLogHistory",
+	"hideLocal",
+	"hideTailscale",
 ];
 const GEOIP_KEYS = ["accountId", "licenseKey", "editions", "provider", "dbipEditions"];
 

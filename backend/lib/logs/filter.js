@@ -1,4 +1,12 @@
+import { networkClass } from "../network-class.js";
+
 const ADMIN_UI = "npmpro";
+// error and TLS lines name the client as `, client: <address>`; a UDP stream error as `, udp client: <address>`
+const CLIENT = /, (?:udp )?client: (?<ip>[^\s,]+)/gu;
+// the one message that names it without a colon, right after the connection number (so no text of a client matches)
+const CLOSED_CLIENT = /^\S+ \S+ \[\w+\] \d+#\d+: \*\d+ client (?<ip>\S+) closed keepalive connection/u;
+// nginx cuts an error line at 2048 bytes: from about here on, its own client field may be missing
+const ERROR_LINE_CUT = 1990;
 
 /**
  * @param   {number}  status
@@ -63,4 +71,28 @@ const createLineFilter = ({ source, host, hostNames, status, q }) => {
 	return (entry) => byHost(entry) && byStatus(entry) && (needle === "" || entry.raw.toLowerCase().includes(needle));
 };
 
-export { createLineFilter, statusClass };
+/**
+ * The classes (lib/network-class.js) of the clients a line names; empty when it names none.
+ *
+ * An error line can hold text of the client (a path with ", client: 10.0.0.1" in it), so every address counts: a line is
+ * hidden only when all of them are. A line break inside the text (a path can hold one) splits the line in the file, so
+ * each part is judged alone. A line that nginx may have cut before its own client field names none.
+ *
+ * @param   {string}  source
+ * @param   {string}  raw       the line before redaction, as the ring or the file holds it
+ * @param   {Object}  [fields]  the columns of an access or stream line
+ * @param   {number}  [bytes]   the byte length of the line as nginx wrote it; the length of `raw` when not given
+ * @returns {Array<"local"|"tailscale"|null>}
+ */
+const lineClasses = (source, raw, fields, bytes) => {
+	if (source === "access" || source === "stream") return fields?.ip ? [networkClass(fields.ip)] : [];
+	if ((bytes ?? Buffer.byteLength(raw)) >= ERROR_LINE_CUT) return [];
+	const closed = CLOSED_CLIENT.exec(raw);
+	return [...raw.matchAll(CLIENT), ...(closed ? [closed] : [])].map((match) => networkClass(match.groups.ip));
+};
+
+/** Whether a line is left out: it names clients and all of them belong to a hidden class. */
+const isHiddenLine = (classes, hide) =>
+	hide.length > 0 && classes.length > 0 && classes.every((name) => hide.includes(name));
+
+export { createLineFilter, isHiddenLine, lineClasses, statusClass };

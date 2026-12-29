@@ -1,3 +1,4 @@
+import { NETWORK_CLASSES } from "../network-class.js";
 import { statusClass } from "./parse.js";
 
 const MINUTE = 60000;
@@ -58,7 +59,7 @@ export const createCounter = ({ maxPerKey = 1000, maxVisitors = 100000 }) => {
 	};
 
 	/** Queues a hash once per (day, host); at the cap only one marker (empty hash) is queued. */
-	const addVisitor = (day, host, hash) => {
+	const addVisitor = (day, host, hash, netClass) => {
 		const entry = visitorEntry(day, host);
 		const packed = packHash(hash);
 		if (entry.seen.has(packed)) return;
@@ -70,7 +71,7 @@ export const createCounter = ({ maxPerKey = 1000, maxVisitors = 100000 }) => {
 			return;
 		}
 		entry.seen.add(packed);
-		visitors.push({ day, host, hash });
+		visitors.push({ day, host, hash, ...(netClass ? { net_class: NETWORK_CLASSES[netClass].id } : {}) });
 	};
 
 	// Adds a value for (hour, host) unless that pair already holds maxPerKey distinct values.
@@ -97,7 +98,8 @@ export const createCounter = ({ maxPerKey = 1000, maxVisitors = 100000 }) => {
 		add(entry, geo, { showIps, visitorHash }) {
 			const minute = Math.floor(entry.time / MINUTE);
 			const hour = Math.floor(entry.time / HOUR);
-			const { host } = entry;
+			// "local", "tailscale" or nothing (lib/network-class.js)
+			const { host, netClass } = entry;
 			const sc = statusClass(entry.status);
 			const row = bump(minutes, `${minute}|${host}|${sc}`, () => ({
 				bucket: minute,
@@ -106,6 +108,11 @@ export const createCounter = ({ maxPerKey = 1000, maxVisitors = 100000 }) => {
 				bytes: 0,
 			}));
 			row.bytes += entry.bytes;
+			// the local and Tailscale part of the row, counted on top of its totals (absent: 0)
+			if (netClass) {
+				row[`${netClass}_requests`] = (row[`${netClass}_requests`] ?? 0) + 1;
+				row[`${netClass}_bytes`] = (row[`${netClass}_bytes`] ?? 0) + entry.bytes;
+			}
 
 			if (geo) {
 				const country = geo.country || "--";
@@ -119,12 +126,14 @@ export const createCounter = ({ maxPerKey = 1000, maxVisitors = 100000 }) => {
 			}
 
 			if (showIps) {
-				const ip = admit(seenIps, hour, host, entry.ip) ? entry.ip : "other";
+				// over the limit: "other", and an "other" of its own per class, so it can be left out too
+				const other = netClass ? NETWORK_CLASSES[netClass].country : "other";
+				const ip = admit(seenIps, hour, host, entry.ip) ? entry.ip : other;
 				bump(ips, `${hour}|${host}|${ip}`, () => ({ bucket: hour, host, ip }));
 			}
 
 			if (visitorHash) {
-				addVisitor(Math.floor(entry.time / DAY), host, visitorHash);
+				addVisitor(Math.floor(entry.time / DAY), host, visitorHash, netClass);
 			}
 		},
 

@@ -10,6 +10,7 @@
 		"top_asns",
 		"countries",
 		"recent",
+		"hidden",
 		"status"
 	],
 	"properties": {
@@ -156,7 +157,7 @@
 				"properties": {
 					"country": {
 						"type": "string",
-						"description": "ISO 3166-1 alpha-2 code, `--` when unknown, `~L` for clients on the local network"
+						"description": "ISO 3166-1 alpha-2 code, `--` when unknown, `~L` for clients on the local network, `~T` for Tailscale and other 100.64.0.0/10 clients"
 					},
 					"requests": {
 						"type": "integer",
@@ -223,7 +224,7 @@
 		},
 		"countries": {
 			"type": "array",
-			"description": "Requests per country code (-- when unknown, ~L for the local network), all countries of the range, sorted by requests descending, for the map",
+			"description": "Requests per country code (-- when unknown, ~L for the local network, ~T for Tailscale and other 100.64.0.0/10 clients), all countries of the range, sorted by requests descending, for the map",
 			"items": {
 				"type": "object",
 				"additionalProperties": false,
@@ -234,7 +235,7 @@
 				"properties": {
 					"country": {
 						"type": "string",
-						"description": "ISO 3166-1 alpha-2 country code, `--` when unknown, `~L` for clients on the local network"
+						"description": "ISO 3166-1 alpha-2 country code, `--` when unknown, `~L` for clients on the local network, `~T` for Tailscale and other 100.64.0.0/10 clients"
 					},
 					"requests": {
 						"type": "integer",
@@ -315,12 +316,48 @@
 							"string",
 							"null"
 						],
-						"description": "ISO 3166-1 alpha-2 code, `~L` for a client on the local network, null when unknown or without a GeoIP database"
+						"description": "ISO 3166-1 alpha-2 code, `~L` for a client on the local network, `~T` for a Tailscale or other 100.64.0.0/10 client, null when unknown or without a GeoIP database"
 					},
 					"ip": {
 						"type": "string",
 						"description": "Client IP, only present when visitor IPs are shown"
 					}
+				}
+			}
+		},
+		"hidden": {
+			"type": "object",
+			"description": "What this answer leaves out (settings hide_local and hide_tailscale). Totals, series, hosts, visitors, countries, addresses and recent requests are without it",
+			"additionalProperties": false,
+			"required": [
+				"classes",
+				"requests",
+				"split_since"
+			],
+			"properties": {
+				"classes": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"enum": [
+							"local",
+							"tailscale"
+						]
+					},
+					"description": "The classes left out: `local` (private, loopback and link-local addresses) and `tailscale` (100.64.0.0/10 and fd7a:115c:a1e0::/48). Empty: nothing is hidden"
+				},
+				"requests": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Requests of the range and filter that were left out"
+				},
+				"split_since": {
+					"type": [
+						"string",
+						"null"
+					],
+					"format": "date-time",
+					"description": "Set when the answer reaches back to counts from before NPMpro counted local traffic apart: until this time the numbers still include it. Null otherwise"
 				}
 			}
 		},

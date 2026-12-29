@@ -15,7 +15,12 @@ const isRefused = (query) => {
 
 describe("parseLiveLogQuery", () => {
 	it("defaults", () => {
-		assert.deepEqual(parse({ source: "access" }), { source: "access", redact: true, history: 200 });
+		assert.deepEqual(parse({ source: "access" }), {
+			source: "access",
+			redact: true,
+			hideLocal: true,
+			history: 200,
+		});
 	});
 
 	it("source is required and one of the list", () => {
@@ -32,6 +37,7 @@ describe("parseLiveLogQuery", () => {
 			source: "backend",
 			q: "boom",
 			redact: true,
+			hideLocal: true,
 			history: 5,
 		});
 		for (const extra of [
@@ -40,6 +46,8 @@ describe("parseLiveLogQuery", () => {
 			{ status: "2xx" },
 			{ redact: "0" },
 			{ redact: "1" },
+			{ hide_local: "0" },
+			{ hide_local: "1" },
 		]) {
 			assert.ok(isRefused({ source: "backend", ...extra }), JSON.stringify(extra));
 		}
@@ -99,6 +107,13 @@ describe("parseLiveLogQuery", () => {
 		assert.equal("q" in parse({ source: "access", q: "" }), false);
 		assert.equal(parse({ source: "access", q: "a".repeat(200) }).q.length, 200);
 		assert.ok(isRefused({ source: "access", q: "a".repeat(201) }));
+	});
+
+	it("hide_local is 1 or 0", () => {
+		assert.equal(parse({ source: "access", hide_local: "0" }).hideLocal, false);
+		assert.equal(parse({ source: "access", hide_local: "1" }).hideLocal, true);
+		assert.ok(isRefused({ source: "access", hide_local: "false" }));
+		assert.ok(isRefused({ source: "access", hide_local: "" }));
 	});
 
 	it("redact is 1 or 0", () => {
