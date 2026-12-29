@@ -10,6 +10,7 @@ import { confirmLeave, useUser } from "src/hooks";
 import { intl } from "src/locale";
 import { importOptional } from "src/modules/ChunkReload";
 import { isPaletteShortcut, matchingGroups, paletteGroups, windowIsOpen } from "src/modules/CommandPalette";
+import { focusOptions } from "src/modules/FocusReturn";
 import { SECTIONS } from "src/pages/Settings/sections";
 
 const PaletteContext = createContext({ open: false, setOpen: () => {}, openerRef: { current: null } });
@@ -200,7 +201,7 @@ export function CommandPalette() {
 					openerRef.current = null;
 					if (opener?.isConnected && opener !== document.body) {
 						event.preventDefault();
-						opener.focus();
+						opener.focus(focusOptions(opener));
 					}
 					const action = afterCloseRef.current;
 					afterCloseRef.current = null;

@@ -1,7 +1,7 @@
 // The header search (Ctrl+K): it finds a proxy host by name and by forward address, opens its window with the keyboard
-// and gives the focus back (also after a quick reopen), shows no row above one still loading, stays closed over the
-// phone navigation, leads to the filtered lists, asks before it leaves unsaved changes, shows a limited user only what
-// their pages show, and keeps the pages when its results chunk cannot load.
+// and gives the focus back (also after a quick reopen) without scrolling the page, shows no row above one still
+// loading, stays closed over the phone navigation, leads to the filtered lists, asks before it leaves unsaved changes,
+// shows a limited user only what their pages show, and keeps the pages when its results chunk cannot load.
 import {
 	ADMIN_EMAIL,
 	cleanUp,
@@ -222,6 +222,44 @@ async function listIsFiltered(page, text) {
 	if (value !== text) throw new Error(`the list is filtered by "${value}", expected "${text}"`);
 }
 
+// with no control focused the focus falls back to the list heading, and the page stays where the user scrolled it;
+// the second round starts with the heading still focused from the first
+async function keepScrollPosition({ browser, base, password }) {
+	// a low window, so the list scrolls
+	const low = await signIn(browser, base, ADMIN_EMAIL, password, { width: 1440, height: 420 });
+	try {
+		const { page } = low;
+		await page.goto("/nginx/proxy?q=flow-search");
+		await rowOf(page, nameOf(COUNT)).first().waitFor();
+		for (const scroll of [250, 200]) {
+			// biome-ignore lint/performance/noAwaitInLoops: one round after the other
+			await page.evaluate((top) => window.scrollTo(0, top), scroll);
+			const before = await page.evaluate(() => window.scrollY);
+			if (before === 0) throw new Error("the list page does not scroll");
+			await search(page, nameOf(1));
+			await pickFirst(page, nameOf(1));
+			await openedWindow(page, "Edit Proxy Host", nameOf(1));
+			await page.keyboard.press("Escape");
+			await windowClosed(page);
+			await page.waitForFunction(() => document.activeElement?.hasAttribute("data-list-heading") === true);
+			const after = await page.evaluate(() => window.scrollY);
+			if (after !== before) throw new Error(`the page scrolled from ${before} to ${after}`);
+		}
+		// opened and closed without a pick: the search itself gives the heading the focus back
+		await page.evaluate(() => window.scrollTo(0, 150));
+		const before = await page.evaluate(() => window.scrollY);
+		await search(page, "");
+		await page.keyboard.press("Escape");
+		await palette(page).waitFor({ state: "detached" });
+		await page.waitForFunction(() => document.activeElement?.hasAttribute("data-list-heading") === true);
+		const after = await page.evaluate(() => window.scrollY);
+		if (after !== before) throw new Error(`closing the search scrolled the page from ${before} to ${after}`);
+		if (low.errors.length > 0) throw new Error(`page error in the low window: ${low.errors[0]}`);
+	} finally {
+		await low.context.close();
+	}
+}
+
 async function leadToLists(page) {
 	await search(page, "flow-search");
 	await item(page, `Show all ${COUNT}`).waitFor();
@@ -308,6 +346,7 @@ async function headerSearch(env) {
 		await reopenQuickly(page);
 		await waitForTheListsAbove(page);
 		await closedOverPhoneNavigation(env);
+		await keepScrollPosition(env);
 		await leadToLists(page);
 		await keepUnsavedChanges(page);
 		await limitedUser(env);

@@ -50,8 +50,9 @@ export function quietFocus(input) {
  * the element shows no focus ring (Chrome treats the scripted focus as keyboard focus) until the next key press
  *
  * @param {HTMLElement | null | undefined} element
+ * @param {FocusOptions} [options]  passed to element.focus()
  */
-export function focusBack(element) {
+export function focusBack(element, options) {
 	if (!element) return;
 	if (quietFocus(last)) {
 		element.setAttribute(QUIET_FOCUS_ATTRIBUTE, "");
@@ -63,5 +64,5 @@ export function focusBack(element) {
 		element.addEventListener("blur", clear);
 		document.addEventListener("keydown", clear, true);
 	}
-	element.focus();
+	element.focus(options);
 }
