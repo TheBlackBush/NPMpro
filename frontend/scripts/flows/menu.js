@@ -3,16 +3,17 @@
 const underline = (page, path, wanted) =>
 	page.waitForFunction(
 		([href, scale]) => {
-			const link = [...document.querySelectorAll(`nav a[href="${href}"]`)].find(
-				(element) => element.offsetParent,
-			);
-			return link && Number.parseFloat(getComputedStyle(link, "::after").scale.replace("none", "1")) === scale;
+			const link = [...document.querySelectorAll(`nav a[href="${href}"]`)].find((element) => element.offsetParent);
+			const line = link && getComputedStyle(link, "::after");
+			// "none" as content: there is no underline at all
+			return line && line.content !== "none" && Number.parseFloat(line.scale.replace("none", "1")) === scale;
 		},
 		[path, wanted],
 	);
 
 async function menuUnderline({ admin: { page } }) {
 	await page.goto("/nginx/proxy");
+	await page.locator("h1").first().hover();
 	await underline(page, "/nginx/proxy", 1);
 	await underline(page, "/nginx/stream", 0);
 	const link = page.locator('nav a[href="/nginx/stream"]').filter({ visible: true });

@@ -21,7 +21,7 @@ const SECTIONS = Object.freeze([
  * menu. Buttons stay primary. Class names are written out in full so Tailwind finds them.
  *
  * text: icon and dot colour; bg: tinted fill (text on it stays text-foreground); border: tinted edge;
- * underline: active link underline of the top bar; marker: active link marker of the sidebar (the brand gradient,
+ * underline: link underline of the top bar (open page, pointer, keyboard focus); marker: active link marker of the sidebar (the brand gradient,
  * vertical, for the items without a section colour)
  */
 const PRIMARY_ACCENT = Object.freeze({
