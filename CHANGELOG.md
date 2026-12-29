@@ -9,6 +9,8 @@ release notes.
 
 ## [Unreleased]
 
+## [2027.1.0] - 2027-01-01
+
 ### Added
 
 - **Sign in with a username:** a user can have a username next to the email address and sign in with either. It is optional and the email address always works. Everyone sets their own in the Account window, administrators set it for others, and the setup page and `INITIAL_ADMIN_USERNAME` set it for the first administrator. A user that OIDC creates takes over the provider's username when it is valid and free. See [Authentication](https://github.com/TheBlackBush/NPMpro/wiki/Authentication#usernames).
@@ -20,6 +22,7 @@ release notes.
 
 - **Interface:** the accent colours of the pages follow the logo from yellow to blue in the order of the menu, Monitoring has its own, and the underline of the top menu and of the tabs grows under the pointer.
 - **Monitoring:** clients in Tailscale's address ranges (`100.64.0.0/10`, also used by some internet providers, and `fd7a:115c:a1e0::/48`) are listed as Tailscale / CGNAT instead of Local network, with the country value `~T` instead of `~L` in the API. Counts stored before the update keep the old name.
+- **Updates:** aws-lc 5.19.0, the brotli module, nodemailer 11, react-intl 13 and the newest patch and minor releases of the backend and web UI libraries.
 
 ### Fixed
 
