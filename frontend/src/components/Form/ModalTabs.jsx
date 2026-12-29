@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "src/components/ui/tabs
 import { cn } from "src/lib/utils";
 import { intl, T } from "src/locale";
 import { tabErrorCounts } from "src/modules/ModalTabs";
+import { UNDERLINE } from "src/modules/Underline";
 import { useFormTabs, useReadOnly } from "./HookForm";
 
 const NO_ENTRIES = {};
@@ -177,7 +178,11 @@ function ModalTabs({ tabs, markers = NO_ENTRIES, disabled = NO_ENTRIES, children
 							data-tab={tab.id}
 							disabled={Boolean(disabled[tab.id])}
 							aria-describedby={counts[tab.id] > 0 ? errorIds.of(tab.id) : undefined}
-							className="h-9 flex-none rounded-none px-3 after:bottom-0! after:h-0.5 after:bg-primary"
+							className={cn(
+								"h-9 flex-none rounded-none px-3",
+								UNDERLINE,
+								"after:bottom-0! after:bg-primary",
+							)}
 						>
 							<T id={tab.labelId} />
 							{markers[tab.id]}
