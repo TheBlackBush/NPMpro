@@ -23,6 +23,7 @@ import {
 	serverNoteId,
 	settleSource,
 	shouldCloseHidden,
+	snapshotFor,
 	sourceUses,
 	splitHighlight,
 	streamUrl,
@@ -622,6 +623,24 @@ describe("fixedHostOptions", () => {
 });
 
 describe("final review: keys across a reset", () => {
+	it("never shows the rows of another stream: a stream line has no host the access columns could show", () => {
+		const state = run(initialState(), [line(1, { fields: { ip: "192.168.1.5" } }), { type: "pause" }]);
+		const snapshot = {
+			url: "/a",
+			state,
+			connection: "live",
+			closedReason: undefined,
+			serverState: { state: "off" },
+		};
+		assert.equal(snapshotFor(snapshot, "/a"), snapshot);
+		const next = snapshotFor(snapshot, "/b");
+		assert.deepEqual(next, {
+			url: "/b",
+			state: { ...initialState(), paused: true, nextKey: 2 },
+			connection: "connecting",
+		});
+		assert.equal(snapshotFor(snapshot, null).connection, "closed");
+	});
 	it("reset keeps the keys rising", () => {
 		const first = run(initialState(), [line(1)]);
 		const next = run(first, [{ type: "reset" }, line(2)]);

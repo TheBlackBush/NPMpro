@@ -23,6 +23,7 @@ release notes.
 
 - **Disable Crowdsec Appsec:** the switch now also covers direct requests for `.php` files on hosts and custom locations that serve a folder with PHP. AppSec still checked them before.
 - **Live log:** the times of the backend log are in the container's time zone (`TZ`) with their offset, like the nginx logs. They were always in UTC.
+- **Live log:** changing from the Stream log to another log no longer empties the page.
 
 ## [2026.12.1] - 2026-12-27
 

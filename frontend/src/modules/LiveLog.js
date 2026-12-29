@@ -133,6 +133,19 @@ const reduce = (state, action) => {
 	}
 };
 
+/**
+ * What the page may draw for `url`. After a change of the source or a filter the store still holds the stream before it
+ * for one render; its rows have the fields of their own source, so the columns of another source cannot show them.
+ */
+const snapshotFor = (snapshot, url) =>
+	snapshot.url === url
+		? snapshot
+		: {
+				url,
+				state: reduce(snapshot.state, { type: "reset" }),
+				connection: url === null ? "closed" : "connecting",
+			};
+
 const droppedCount = (prev, next) => {
 	if (next.rows.length === 0) {
 		return prev.rows.length;
@@ -310,6 +323,7 @@ export {
 	serverNoteId,
 	settleSource,
 	shouldCloseHidden,
+	snapshotFor,
 	sourceUses,
 	splitHighlight,
 	streamUrl,
