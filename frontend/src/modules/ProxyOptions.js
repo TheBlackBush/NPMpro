@@ -170,9 +170,12 @@ const OPTION_SWITCHES = [
 /**
  * The option switches of a proxy host or of a custom location (ProxyOptionsFields): each with its label, its hints
  * (what it is linked to, why it is ruled out) and whether something rules it out: the scheme, or for bot detection
- * AppSec turned off, which leaves nothing to turn off (the stored value stays)
+ * AppSec turned off, which leaves nothing to turn off (the stored value stays), or a CrowdSec without the rule the
+ * switch needs. A switch that is on already can still be turned off then.
  *
- * @param   {Object}  values  forwardScheme, npmproProxyRequestBuffering and npmproCrowdsecAppsec of the host or row
+ * @param   {Object}  values  forwardScheme, npmproProxyRequestBuffering, npmproCrowdsecAppsec and
+ *                            npmproCrowdsecBotDetectionOff of the host or row, and ruleMissing: CrowdSec is known not
+ *                            to have the rule
  * @returns {{ name: string, labelId: string, hintIds: string[], disabled: boolean }[]}
  */
 const proxyOptionRows = (values) =>
@@ -188,19 +191,19 @@ const proxyOptionRows = (values) =>
 			hintIds.push(appsecOff ? "host.flags.hint.bot-detection-appsec-off" : "host.flags.hint.bot-detection");
 		}
 		if (schemeHintId) hintIds.push(schemeHintId);
-		return { name, labelId, hintIds, disabled: appsecOff || schemeHintId !== null };
+		const needsRule = name === BOT_DETECTION && Boolean(values.ruleMissing) && !values[BOT_DETECTION];
+		return { name, labelId, hintIds, disabled: appsecOff || needsRule || schemeHintId !== null };
 	});
 
 /**
  * Whether the window asks CrowdSec if it has the rule the bot detection switch needs: only an administrator may ask,
- * and only a switch that is on and not ruled out is worth a question
+ * and with AppSec off for the host or row the switch has nothing to turn off
  *
- * @param   {Object}  values  npmproCrowdsecAppsec and npmproCrowdsecBotDetectionOff of the host or row
+ * @param   {Object}  values  npmproCrowdsecAppsec of the host or row
  * @param   {boolean|undefined} isAdmin
  * @returns {boolean}
  */
-const asksBotDetectionRule = (values, isAdmin) =>
-	isAdmin === true && Boolean(values[BOT_DETECTION]) && !values.npmproCrowdsecAppsec;
+const asksBotDetectionRule = (values, isAdmin) => isAdmin === true && !values.npmproCrowdsecAppsec;
 
 /**
  * The response buffering select of a proxy host or of a custom location (ProxyOptionsFields): the hint of the chosen

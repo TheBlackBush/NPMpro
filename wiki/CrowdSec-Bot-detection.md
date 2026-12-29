@@ -40,7 +40,7 @@ To see the check, open one of your hosts in a private window. NPMpro also shows 
 | AppSec not set up | No AppSec URL is set in **Settings, CrowdSec**. |
 | Unknown | AppSec does not answer, refuses the API key or blocks the question. **Test connection** in **Settings, CrowdSec** shows the first two. |
 
-NPMpro asks when you open the page, or a proxy host with [bot detection turned off](#turn-it-off-for-one-host), with one or two harmless requests to AppSec, and keeps the answer for 30 seconds. After a change in CrowdSec, wait that long and reload the page.
+NPMpro asks when you open the page, or as an administrator a proxy host without **Disable Crowdsec Appsec** (for the [bot detection switch](#turn-it-off-for-one-host)), with one or two harmless requests to AppSec, and keeps the answer for 30 seconds. After a change in CrowdSec, wait that long and reload the page.
 
 ## Turn it off
 
@@ -78,7 +78,9 @@ The rule needs CrowdSec 1.8.0 or newer, like bot detection itself, and an NPMpro
 
 **2. Turn on the switch.** Open the proxy host and turn on **Disable bot detection** under **Options**. Each custom location has its own switch and does not take over the host's: turn it on there too if the app uses that path. Like **Disable Crowdsec Appsec**, it does not reach the sign-in paths of forward authentication or locations you write yourself under Advanced. While **Disable Crowdsec Appsec** is on, the switch is greyed out, because AppSec checks nothing there.
 
-If you turn the switch on and CrowdSec does not have the rule, administrators see a warning below it. The host can still be saved, but the check stays on, and CrowdSec bans the address of an app that keeps failing it. If you limited bot detection to some hosts in CrowdSec yourself, NPMpro cannot see whether the rule is there and shows no warning. After you add the rule, wait 30 seconds and open the host again.
+While CrowdSec does not have the rule, the switch is greyed out for administrators, with a link to these steps below it. After you add the rule, wait 30 seconds and open the host again. A switch that is already on when the rule goes missing can still be turned off, and a warning shows below it: the check is on again, and CrowdSec bans the address of an app that keeps failing it.
+
+The switch stays usable while NPMpro cannot tell whether the rule is there: CrowdSec does not answer, its bot detection is off, or you limited bot detection to some hosts in CrowdSec yourself. Users who are not administrators can always use it, and NPMpro does not tell them that the rule is missing.
 
 NPMpro tells CrowdSec with a header in its own request to AppSec. It sets or removes this header on every request, so a visitor cannot send it to skip the check. Other proxies do not do this: if another proxy asks the same CrowdSec AppSec, a visitor of that proxy could send the header. Do not add the rule to that CrowdSec.
 
