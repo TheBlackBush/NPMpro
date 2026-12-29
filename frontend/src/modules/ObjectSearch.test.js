@@ -4,7 +4,7 @@ import { CERTIFICATE_LIST_EXPAND } from "./CertificateTabs.js";
 import { HOST_TYPES } from "./HostTypes.js";
 import { filterCertificates, filterHosts, parseFilters } from "./ListFilters.js";
 import { visibleNavItems } from "./Navigation.js";
-import { findObjects, listLink, SEARCH_TEXT, SEARCH_TYPES, searchTypesOf } from "./ObjectSearch.js";
+import { findObjects, listLink, SEARCH_TEXT, SEARCH_TYPES, searchTypesOf, shownListCount } from "./ObjectSearch.js";
 
 const typeOf = (id) => SEARCH_TYPES.find((type) => type.id === id);
 const namesOf = (id, rows, query, limit) => findObjects(typeOf(id), rows, query, limit).items.map((item) => item.name);
@@ -207,4 +207,29 @@ it("a certificate without a name is shown by its first domain name, and nothing 
 	const bare = { id: 8, niceName: "", domainNames: [] };
 	assert.equal(findObjects(typeOf("certificate"), [bare, unnamed], "zzz").total, 0);
 	assert.deepEqual(namesOf("certificate", [bare, unnamed], "a.test"), ["a.test"]);
+});
+
+const answered = { data: [], isError: false, failureCount: 0 };
+const waiting = { data: undefined, isError: false, failureCount: 0 };
+const retrying = { data: undefined, isError: false, failureCount: 1 };
+const failed = { data: undefined, isError: true, failureCount: 4 };
+
+it("all answered lists show", () => {
+	assert.equal(shownListCount([answered, answered, answered]), 3);
+});
+
+it("nothing shows while the first list waits for its first answer", () => {
+	assert.equal(shownListCount([waiting, answered, answered]), 0);
+});
+
+it("the lists stop before a middle one that waits for its first answer", () => {
+	assert.equal(shownListCount([answered, waiting, answered]), 1);
+});
+
+it("a list that failed once and retries does not hold back the ones below", () => {
+	assert.equal(shownListCount([answered, retrying, answered]), 3);
+});
+
+it("a failed list does not hold back the ones below", () => {
+	assert.equal(shownListCount([failed, answered, answered]), 3);
 });

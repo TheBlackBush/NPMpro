@@ -80,6 +80,8 @@ function PaletteBody({ onOpenPage, onOpenWindow, onGoTo }) {
 	const [query, setQuery] = useState("");
 	const groups = matchingGroups(paletteGroups(user, SECTIONS), query, labelOf);
 	const { Results, failed } = useResultsPart();
+	const typed = query.trim() !== "";
+	const loadFailed = intl.formatMessage({ id: "palette.load-failed" });
 	const pages = groups.map((group) => (
 		<CommandGroup key={group.id} heading={intl.formatMessage({ id: `palette.${group.id}` })}>
 			{group.items.map((item) => (
@@ -110,16 +112,20 @@ function PaletteBody({ onOpenPage, onOpenWindow, onGoTo }) {
 					{pages}
 				</Results>
 			) : (
-				<CommandList label={intl.formatMessage({ id: "palette.title" })}>
-					{pages}
-					{query.trim() === "" ? null : (
-						<div className="px-3 py-2 text-muted-foreground text-sm">
-							{failed
-								? intl.formatMessage({ id: "palette.load-failed" })
-								: intl.formatMessage({ id: "loading" })}
-						</div>
-					)}
-				</CommandList>
+				<>
+					{/* in the page before the chunk fails, so a screen reader hears the line */}
+					<p role="status" className="sr-only">
+						{typed && failed ? loadFailed : ""}
+					</p>
+					<CommandList label={intl.formatMessage({ id: "palette.title" })}>
+						{pages}
+						{typed ? (
+							<div className="px-3 py-2 text-muted-foreground text-sm">
+								{failed ? loadFailed : intl.formatMessage({ id: "loading" })}
+							</div>
+						) : null}
+					</CommandList>
+				</>
 			)}
 		</Command>
 	);

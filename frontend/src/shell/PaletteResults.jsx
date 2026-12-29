@@ -20,7 +20,7 @@ import {
 	showRedirectionHostModal,
 	showStreamModal,
 } from "src/modals";
-import { findObjects, listLink, searchTypesOf } from "src/modules/ObjectSearch";
+import { findObjects, listLink, searchTypesOf, shownListCount } from "src/modules/ObjectSearch";
 import { sectionAccent } from "src/modules/SectionAccents";
 import { sectionIcon } from "./useNavItems";
 
@@ -140,6 +140,8 @@ export default function PaletteResults({ query, pageCount, onOpenWindow, onGoTo,
 			<CommandList label={intl.formatMessage({ id: "palette.title" })}>
 				{children}
 				{groups
+					// read in render: the query results are tracked, a change of failureCount renders only when it was read
+					.slice(0, shownListCount(lists))
 					.filter((group) => group.total > 0 || (typed && group.failed))
 					.map(({ type, label, total, items, failed: noData }) => (
 						<CommandGroup key={type.id} heading={label}>

@@ -127,3 +127,16 @@ export function findObjects(type, rows, query, limit = RESULTS_PER_TYPE) {
 
 /** The list page of a type, filtered to a text */
 export const listLink = (type, text) => `${type.to}?${new URLSearchParams({ q: text.trim() })}`;
+
+/**
+ * How many of the lists, in menu order, the palette shows: it stops before the first one still waiting for its first
+ * answer, so no row is put above another one later (cmdk keeps the row it selected first, which Enter opens). A list
+ * that failed at least once and retries does not hold back the ones below.
+ *
+ * @param   {Array<{ data: unknown, isError: boolean, failureCount: number }>} lists  query results
+ * @returns {number}
+ */
+export function shownListCount(lists) {
+	const first = lists.findIndex(({ data, isError, failureCount }) => !(data || isError) && failureCount === 0);
+	return first === -1 ? lists.length : first;
+}
