@@ -134,7 +134,8 @@ export default function PaletteResults({ query, pageCount, onOpenWindow, onGoTo,
 
 	return (
 		<>
-			<p role="status" className="sr-only">
+			{/* data-results: the browser flow waits for this part, not for the line shown while the chunk loads */}
+			<p role="status" className="sr-only" data-results="">
 				{announced}
 			</p>
 			<CommandList label={intl.formatMessage({ id: "palette.title" })}>

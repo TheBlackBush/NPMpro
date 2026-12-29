@@ -44,6 +44,25 @@ async function pickFirst(page, text) {
 	await palette(page).waitFor({ state: "detached" });
 }
 
+// long enough for a palette or a list request that should not be there to show up
+const twoFrames = (page) =>
+	page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+// the open window holds the object that was picked, not only one of its type
+const windowHolds = (page, name) =>
+	page.getByRole("dialog").locator("[data-slot=combobox-chips]").getByText(name, { exact: true }).waitFor();
+
+async function openedWindow(page, title, name) {
+	await windowTitled(page, title);
+	await windowHolds(page, name);
+}
+
+// a promise made before the step that triggers it: should that step throw, its own rejection must not end the runner
+function awaitedLater(promise) {
+	promise.catch(() => undefined);
+	return promise;
+}
+
 const focusIsOnSearch = (page) =>
 	page.waitForFunction(() => document.activeElement?.hasAttribute("aria-keyshortcuts") === true);
 
@@ -70,24 +89,34 @@ async function findAndOpen(page) {
 	await page.keyboard.press("Enter");
 	await palette(page).waitFor();
 	await item(page, "Proxy Hosts").waitFor();
-	// the results part is there: a list it read without a text would have been asked for by now
-	await palette(page).locator("[role=status]").waitFor({ state: "attached" });
+	// the results part is mounted: a list it read without a text has been asked for two frames later
+	await palette(page).locator("[data-results]").waitFor({ state: "attached" });
+	await twoFrames(page);
 	if (requests.length > 0) throw new Error(`lists were read before typing: ${requests.join(" ")}`);
 	page.off("request", note);
 
 	await page.locator("[data-slot=command-input]").fill(nameOf(2));
 	await pickFirst(page, nameOf(2));
-	await windowTitled(page, "Edit Proxy Host");
+	await openedWindow(page, "Edit Proxy Host", nameOf(2));
 	// the search stays closed over an open window
 	await page.keyboard.press("Control+k");
+	await twoFrames(page);
+	if ((await palette(page).count()) > 0) throw new Error("the search opened over a window");
 	await page.keyboard.press("Escape");
 	await windowClosed(page);
-	if ((await palette(page).count()) > 0) throw new Error("the search opened over a window");
 	await focusIsOnSearch(page);
 
 	await search(page, "10.66.0.3");
 	await pickFirst(page, nameOf(3));
-	await windowTitled(page, "Edit Proxy Host");
+	await openedWindow(page, "Edit Proxy Host", nameOf(3));
+	await page.keyboard.press("Escape");
+	await windowClosed(page);
+	await focusIsOnSearch(page);
+
+	// another type opens its own window
+	await search(page, DEAD);
+	await pickFirst(page, DEAD);
+	await openedWindow(page, "Edit 404 Host", DEAD);
 	await page.keyboard.press("Escape");
 	await windowClosed(page);
 	await focusIsOnSearch(page);
@@ -139,9 +168,9 @@ async function waitForTheListsAbove(page) {
 		// a fresh load: no list is in the cache
 		await page.goto("/");
 		const others = ["dead-hosts", "certificates", "access-lists"].map((list) =>
-			page.waitForResponse((response) => response.url().includes(`/api/nginx/${list}?`)),
+			awaitedLater(page.waitForResponse((response) => response.url().includes(`/api/nginx/${list}?`))),
 		);
-		const asked = page.waitForRequest(PROXY_LIST);
+		const asked = awaitedLater(page.waitForRequest(PROXY_LIST));
 		await search(page, "flow-search");
 		await asked;
 		await Promise.all(others.map(async (answer) => (await answer).finished()));
@@ -172,8 +201,7 @@ async function closedOverPhoneNavigation({ browser, base, password }) {
 		await page.getByRole("button", { name: "Toggle navigation", exact: true }).click();
 		await page.locator(PHONE_SHEET).waitFor();
 		await page.keyboard.press("Control+k");
-		// two frames: a palette would have been drawn by then
-		await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+		await twoFrames(page);
 		if ((await palette(page).count()) > 0) throw new Error("the search opened over the phone navigation");
 		// the same key opens it once the sheet is gone
 		await page.keyboard.press("Escape");
@@ -186,6 +214,14 @@ async function closedOverPhoneNavigation({ browser, base, password }) {
 	}
 }
 
+// the list took the text of the link: its Search box holds it
+async function listIsFiltered(page, text) {
+	const box = page.getByRole("textbox", { name: "Search", exact: true }).filter({ visible: true }).first();
+	await box.waitFor();
+	const value = await box.inputValue();
+	if (value !== text) throw new Error(`the list is filtered by "${value}", expected "${text}"`);
+}
+
 async function leadToLists(page) {
 	await search(page, "flow-search");
 	await item(page, `Show all ${COUNT}`).waitFor();
@@ -193,6 +229,7 @@ async function leadToLists(page) {
 	if (hosts !== 5) throw new Error(`the search shows ${hosts} proxy hosts, expected 5`);
 	await item(page, `Show all ${COUNT}`).click();
 	await page.waitForURL("**/nginx/proxy?q=flow-search");
+	await listIsFiltered(page, "flow-search");
 	for (let number = 1; number <= COUNT; number++) {
 		// biome-ignore lint/performance/noAwaitInLoops: one row after another
 		await rowOf(page, nameOf(number)).first().waitFor();
@@ -201,6 +238,7 @@ async function leadToLists(page) {
 	await pickFirst(page, CERTIFICATE);
 	await page.waitForURL((url) => url.pathname === "/certificates" && url.searchParams.get("q") === CERTIFICATE);
 	await rowOf(page, CERTIFICATE).first().waitFor();
+	await listIsFiltered(page, CERTIFICATE);
 }
 
 async function keepUnsavedChanges(page) {
@@ -210,7 +248,7 @@ async function keepUnsavedChanges(page) {
 	// a window opens over the page: no question
 	await search(page, nameOf(1));
 	await pickFirst(page, nameOf(1));
-	await windowTitled(page, "Edit Proxy Host");
+	await openedWindow(page, "Edit Proxy Host", nameOf(1));
 	await page.keyboard.press("Escape");
 	await windowClosed(page);
 	// a list is another page: the question comes, and keeping stays
@@ -254,7 +292,7 @@ async function limitedUser({ browser, base, admin: { api }, viewerPassword }) {
 			throw new Error("the search asks for a list the viewer may not see");
 		await page.locator("[data-slot=command-input]").fill(nameOf(4));
 		await pickFirst(page, nameOf(4));
-		await windowTitled(page, "View Proxy Host");
+		await openedWindow(page, "View Proxy Host", nameOf(4));
 		if (user.errors.length > 0) throw new Error(`page error for the viewer: ${user.errors[0]}`);
 	} finally {
 		await user?.context.close();
