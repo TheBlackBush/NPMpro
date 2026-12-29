@@ -49,7 +49,12 @@ Both choices are saved per browser.
 
 The theme (**Light**, **Dark** or **System**, which follows the operating system) and the language are two menus next to each other in the header (in the Sidebar layout, at the bottom of the sidebar), on the sign-in page too.
 
-**Search** in the header opens the command palette, as does `Ctrl+K` (`Cmd+K` on a Mac). Type to find a page, or, as an administrator, a Settings section, and press Enter.
+**Search** in the header opens the command palette, as does `Ctrl+K` (`Cmd+K` on a Mac). Type to find:
+
+- pages and, as an administrator, Settings sections
+- proxy, redirection and 404 hosts, streams, certificates and access lists, by the same text as the search box of their list: a proxy host for example by name, forward address, group, tag or description
+
+`Enter` opens a host, a stream or an access list in its window, over the page you are on. A certificate opens the certificate list, filtered to its name. The search shows up to five results of each kind; **Show all** opens the list with the same search. You only find what your permissions let you see. While a window is open, `Ctrl+K` does nothing: close the window first.
 
 ## On a phone
 
