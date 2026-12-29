@@ -57,11 +57,11 @@ it("maps the nav ids to the accents and leaves dashboard and settings on the bra
 // the accent classes only work when globals.css defines the token behind them
 it("has a token pair in globals.css for every accent class, 3:1 against page and card in both themes", () => {
 	const tokens = new Set(
-		Object.values(SECTION_ACCENTS).map((accent) => /text-section-([a-z]+)$/u.exec(accent.text)[1]),
+		Object.values(SECTION_ACCENTS).map((accent) => /text-section-(?<name>[a-z]+)$/u.exec(accent.text).groups.name),
 	);
 	assert.equal(tokens.size, 8);
-	const light = /:root\s*\{([^}]*)\}/u.exec(CSS)[1];
-	const dark = /\.dark\s*\{([^}]*)\}/u.exec(CSS)[1];
+	const light = /:root\s*\{(?<block>[^}]*)\}/u.exec(CSS).groups.block;
+	const dark = /\.dark\s*\{(?<block>[^}]*)\}/u.exec(CSS).groups.block;
 	const surfaces = {
 		light: [{ l: 1, c: 0, h: 0 }],
 		dark: [
