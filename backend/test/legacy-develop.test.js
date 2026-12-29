@@ -350,6 +350,66 @@ it("gives ACME certificates the provider name NPMpro reads, also when an earlier
 	}
 });
 
+const AUTH_REQUEST = "npmplus_auth_request";
+const setAuthRequest = async (knex, host, location) => {
+	await knex("proxy_host").where("id", 1).update(AUTH_REQUEST, host);
+	await knex("npmplus_location").where("id", 1).update(AUTH_REQUEST, location);
+};
+
+it("keeps a host behind Tinyauth when the image stored the value that also sends the Authorization header", async () => {
+	const db = await developSqlite();
+	try {
+		await setAuthRequest(db.knex, "tinyauth-send-basic-auth", "tinyauth-send-basic-auth");
+		await prepareMigrations(db.knex, { log: quiet, backup: async () => {} });
+		await migrateRest(db.knex);
+		const host = await db.knex("proxy_host").where("id", 1).first();
+		const location = await db.knex("npmpro_location").where("id", 1).first();
+		assert.deepEqual([host.npmpro_auth_request, location.npmpro_auth_request], ["tinyauth", "tinyauth"]);
+		assert.equal((await db.knex("proxy_host").where("id", 2).first()).npmpro_auth_request, "none");
+	} finally {
+		await db.cleanup();
+	}
+});
+
+it("refuses an unknown forward authentication value, which would leave the host open, before changing anything", async () => {
+	for (const [host, location, named] of [
+		["newprovider", "global", "proxy host 1: newprovider"],
+		["none", "newprovider", "location 1 of proxy host 1: newprovider"],
+	]) {
+		const db = await developSqlite();
+		try {
+			await setAuthRequest(db.knex, host, location);
+			const before = await dump(db.knex);
+			let backups = 0;
+			await assert.rejects(
+				prepareMigrations(db.knex, { log: quiet, backup: async () => backups++ }),
+				(err) =>
+					err instanceof errs.UnknownAuthRequestError &&
+					err.public === true &&
+					err.message.includes(named) &&
+					err.message.includes("No data was changed"),
+			);
+			assert.equal(backups, 0);
+			assert.deepEqual(await dump(db.knex), before);
+		} finally {
+			await db.cleanup();
+		}
+	}
+});
+
+it("refuses the longer Tinyauth value in a database it does not convert", async () => {
+	const db = await developSqlite();
+	try {
+		await setAuthRequest(db.knex, "tinyauth-send-basic-auth", "global");
+		await db.knex("migrations").whereIn("name", DEVELOP_ONLY).del();
+		await assert.rejects(prepareMigrations(db.knex, { log: quiet, backup: async () => {} }), {
+			name: "UnknownAuthRequestError",
+		});
+	} finally {
+		await db.cleanup();
+	}
+});
+
 it("gives certificates their DNS challenge flag back where a provider is set", async () => {
 	const db = await converted();
 	try {

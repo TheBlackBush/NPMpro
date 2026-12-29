@@ -1,6 +1,6 @@
 // A database as the upstream develop image leaves it, built without that image: NPMpro's own chain up to the last
-// migration before 20261023120000_dns_credentials (shape T), synthetic rows, then the image's 24 extra migrations
-// (transcribed below from its repository at cde3fa34 and 18765c47, test-only), then the bookkeeping that image's start does (it
+// migration before 20261023120000_dns_credentials (shape T), synthetic rows, then the image's 25 extra migrations
+// (transcribed below from its repository at cde3fa34, 18765c47 and 8cdbb546, test-only), then the bookkeeping that image's start does (it
 // deletes five old migration rows). Synthetic data only.
 import { rmSync } from "node:fs";
 import { copyFile } from "node:fs/promises";

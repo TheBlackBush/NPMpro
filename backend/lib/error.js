@@ -37,6 +37,17 @@ const errs = {
 		}
 	},
 
+	UnknownAuthRequestError: class extends Error {
+		name = this.constructor.name;
+		public = true;
+
+		constructor(places) {
+			super(
+				`The database uses forward authentication values this NPMpro version does not know: ${places.join("; ")}. Without them these hosts would be open to everyone. No data was changed. Start the image that wrote them and choose another Auth Request there, or use a newer NPMpro.`,
+			);
+		}
+	},
+
 	ItemNotFoundError: class extends Error {
 		name = this.constructor.name;
 		public = true;
