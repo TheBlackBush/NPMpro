@@ -73,7 +73,8 @@ function useResultsPart() {
 	return part;
 }
 
-// What the open palette shows. It mounts with each opening, so every search starts empty.
+// What the open palette shows. It mounts with each opening, so every search starts empty. A reopening during the
+// closing animation does not mount it again: the text typed stays.
 function PaletteBody({ onOpenPage, onOpenWindow, onGoTo }) {
 	const { data: user } = useUser("me");
 	const [query, setQuery] = useState("");
@@ -134,6 +135,8 @@ export function CommandPalette() {
 	// what the picked row does, run once the palette is gone and the focus is back on the opener: a window or a question
 	// that opens then takes that element as the one to give the focus back to
 	const afterCloseRef = useRef(null);
+	// the palette's own content: while it closes, its input can still have the focus
+	const contentRef = useRef(null);
 
 	useEffect(() => {
 		const onKeyDown = (event) => {
@@ -141,7 +144,9 @@ export function CommandPalette() {
 			event.preventDefault();
 			if (!open) {
 				if (windowIsOpen(document)) return;
-				openerRef.current = document.activeElement;
+				// a quick reopen while the palette is still closing: the focus is in its input, so the earlier opener stays
+				const active = document.activeElement;
+				if (!contentRef.current?.contains(active)) openerRef.current = active;
 			}
 			setOpen((o) => !o);
 		};
@@ -180,6 +185,7 @@ export function CommandPalette() {
 		// wider for a host with its address, and at the top of a phone, above its keyboard
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogContent
+				ref={contentRef}
 				className="top-4 translate-y-0 overflow-hidden rounded-xl! p-0 sm:top-1/4 sm:max-w-lg"
 				showCloseButton={false}
 				onCloseAutoFocus={(event) => {

@@ -63,7 +63,7 @@ export const SEARCH_TYPES = Object.freeze([
 		expand: CERTIFICATE_LIST_EXPAND,
 		to: "/certificates",
 		searchText: SEARCH_TEXT.certificate,
-		names: (item) => [item.niceName],
+		names: (item) => [item.niceName || item.domainNames?.[0] || `#${item.id}`],
 		detail: nothing,
 		isDisabled: () => false,
 	},

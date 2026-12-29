@@ -200,3 +200,11 @@ it("links to the list page with the same search", () => {
 		"*.x.com #1",
 	);
 });
+
+it("a certificate without a name is shown by its first domain name, and nothing breaks without either", () => {
+	const unnamed = { id: 7, niceName: "", domainNames: ["a.test"] };
+	assert.deepEqual(namesOf("certificate", [unnamed], "a.test"), ["a.test"]);
+	const bare = { id: 8, niceName: "", domainNames: [] };
+	assert.equal(findObjects(typeOf("certificate"), [bare, unnamed], "zzz").total, 0);
+	assert.deepEqual(namesOf("certificate", [bare, unnamed], "a.test"), ["a.test"]);
+});

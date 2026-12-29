@@ -44,7 +44,7 @@ export const isPaletteShortcut = (event) =>
 	!event.shiftKey;
 
 /**
- * The pages and Settings sections for the text typed: every word must be in the label or in the id (the English name),
+ * The pages and Settings sections for the text typed: every word must be in the label or in the English id,
  * in the order of paletteGroups. Nothing typed keeps them all.
  *
  * @param   {Array<{ id: string, items: Object[] }>} groups
@@ -63,9 +63,13 @@ export function matchingGroups(groups, query, labelOf) {
 		.filter((group) => group.items.length > 0);
 }
 
-const OPEN_WINDOW = ["dialog-content", "sheet-content", "alert-dialog-content"]
-	.map((slot) => `[data-slot="${slot}"][data-state="open"]`)
-	.join(", ");
+const OPEN_WINDOW = [
+	...["dialog-content", "sheet-content", "alert-dialog-content"].map(
+		(slot) => `[data-slot="${slot}"][data-state="open"]`,
+	),
+	// the phone navigation: the sidebar's sheet (components/ui/sidebar.jsx); the desktop sidebar has no data-mobile
+	'[data-slot="sidebar"][data-mobile="true"][data-state="open"]',
+].join(", ");
 
 /**
  * Whether a window, a help sheet or a question is open. The search stays closed then: a result would replace the

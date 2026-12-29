@@ -110,3 +110,23 @@ it("the search stays closed over an open window, not over a menu or a window tha
 	}
 	assert.equal(windowIsOpen(docWith("popover-content", "open")), false);
 });
+
+it("the phone navigation sheet counts as an open window, the desktop sidebar and a closed sheet do not", () => {
+	// an element matches a selector when every [name="value"] of the compound selector is one of its attributes
+	const matches = (attrs, compound) =>
+		[...compound.matchAll(/\[(?<name>[\w-]+)="(?<value>[^"]*)"\]/gu)].every(
+			({ groups: { name, value } }) => attrs[name] === value,
+		);
+	const docWith = (...elements) => ({
+		querySelector: (selector) =>
+			selector.split(", ").some((compound) => elements.some((attrs) => matches(attrs, compound))) ? {} : null,
+	});
+	const phoneSheet = { "data-slot": "sidebar", "data-mobile": "true", "data-state": "open" };
+	assert.equal(windowIsOpen(docWith(phoneSheet)), true);
+	assert.equal(windowIsOpen(docWith({ ...phoneSheet, "data-state": "closed" })), false);
+	assert.equal(
+		windowIsOpen(docWith({ "data-slot": "sidebar", "data-state": "expanded", "data-side": "left" })),
+		false,
+	);
+	assert.equal(windowIsOpen(docWith({ "data-slot": "sidebar", "data-state": "collapsed" })), false);
+});
