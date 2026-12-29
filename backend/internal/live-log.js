@@ -189,9 +189,10 @@ const createLiveLog = ({
 		async openStream(access, { req, res, query }) {
 			access.canAdmin();
 			const { states, historyMax, hide } = await readState();
-			// a changed setting reaches an open stream with its next re-check
-			let hidden = hide;
 			const params = parseLiveLogQuery(query, { historyMax });
+			// a changed setting reaches an open stream with its next re-check; hide_local=0 shows every line whatever
+			// the settings say
+			let hidden = params.hideLocal ? hide : [];
 			const { source } = params;
 			const hostNames = ["error", "tls"].includes(source) && params.host ? await hostNamesOf(params.host) : [];
 			const unavailable = states.find((state) => state.id === source)?.reason;
@@ -263,7 +264,7 @@ const createLiveLog = ({
 						return verdict;
 					}
 					const state = await readState();
-					hidden = state.hide;
+					hidden = params.hideLocal ? state.hide : [];
 					const now = state.states.find((entry) => entry.id === source)?.reason;
 					return now === undefined ? { ok: true } : { ok: true, off: now };
 				},

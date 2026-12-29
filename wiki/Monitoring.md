@@ -53,7 +53,7 @@ This changes only what the pages show. Everything is still logged and counted, a
 | --- | --- |
 | Traffic tab | Hidden requests in the totals, chart, error rate, hosts, unique visitors, countries, map, top IPs and recent requests |
 | Dashboard | Hidden requests in today's requests, chart, error rate and visitors |
-| [Live log](Monitoring-Live-log) | Lines of hidden clients in the access, stream, error and TLS logs; lines without a client address stay |
+| [Live log](Monitoring-Live-log) | Lines of hidden clients in the access, stream, error and TLS logs; lines without a client address stay. A checkbox in the toolbar shows them again in that view |
 | CrowdSec tab, bans on the dashboard | Nothing: a blocked device of your own network stays visible |
 | Backend log, log files, GoAccess | Nothing |
 

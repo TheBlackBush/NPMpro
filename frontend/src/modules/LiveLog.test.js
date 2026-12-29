@@ -116,6 +116,14 @@ describe("streamUrl", () => {
 			"npmpro",
 		);
 	});
+	it("asks for the hidden local lines only when they should show, never for the backend log", () => {
+		const value = (params) => new URL(streamUrl(params), "http://x").searchParams.get("hide_local");
+		for (const source of ["access", "stream", "error", "tls"]) {
+			assert.equal(value({ source, hideLocal: false }), "0");
+			assert.equal(value({ source, hideLocal: true }), null);
+		}
+		assert.equal(value({ source: "backend", hideLocal: false }), null);
+	});
 	it("leaves out what does not apply", () => {
 		for (const source of ["crowdsec", "backend", "audit"]) {
 			const p = new URL(streamUrl({ source, host: "proxy-1", status: ["2xx"] }), "http://x").searchParams;
@@ -467,6 +475,10 @@ describe("offReasonId", () => {
 });
 
 describe("emptyMessageId", () => {
+	it("counts hidden local lines as a filter", () => {
+		assert.equal(emptyMessageId({ source: "error", hidesLocal: true }), "monitoring.live.empty.filtered");
+		assert.equal(emptyMessageId({ source: "error", hidesLocal: false }), "monitoring.live.empty");
+	});
 	it("says no lines yet without a filter", () => {
 		assert.equal(emptyMessageId({ source: "access", q: " ", host: "", status: [] }), "monitoring.live.empty");
 	});

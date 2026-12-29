@@ -380,6 +380,25 @@ describe("openStream", () => {
 		assert.equal(passes(), true);
 	});
 
+	it("hide_local=0 shows the hidden lines in one view, also after a re-check; the setting stays", async () => {
+		const local = ACCESS_LINE.replace("1.2.3.4", "192.168.1.5");
+		const tailscale = ACCESS_LINE.replace("1.2.3.4", "100.64.1.9");
+		const { live, specs, state } = make({
+			createAccess: () => ({ load: async () => {}, isAdmin: true }),
+			readLines: (_path, options) => Promise.resolve([local, tailscale].filter((raw) => options.accept(raw))),
+		});
+		state.monitoring = { ...MON, hide_local: true, hide_tailscale: true };
+		await open(live, { query: { source: "access", hide_local: "0" } });
+		await open(live, { query: { source: "access", hide_local: "1" } });
+		const seen = (spec) => [local, tailscale].map((raw) => spec.filter(spec.transform(raw)));
+		assert.deepEqual(seen(specs[0]), [true, true]);
+		assert.equal((await specs[0].history({ inode: 1, offset: 1 })).length, 2);
+		assert.deepEqual(seen(specs[1]), [false, false]);
+		await specs[0].recheck();
+		assert.deepEqual(seen(specs[0]), [true, true]);
+		assert.deepEqual((await live.getSources(fakeAccess())).hidden, { classes: ["local", "tailscale"] });
+	});
+
 	it("the backend log is never filtered by client", async () => {
 		const { live, specs, state } = make();
 		state.monitoring = { ...MON, hide_local: true };

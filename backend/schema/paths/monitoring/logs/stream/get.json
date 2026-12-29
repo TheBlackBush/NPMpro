@@ -71,6 +71,19 @@
 		},
 		{
 			"in": "query",
+			"name": "hide_local",
+			"description": "`1` (default) leaves out the lines the settings `hide_local` and `hide_tailscale` hide; `0` shows them in this stream. Without effect while the settings hide nothing. Not with source `backend`",
+			"schema": {
+				"type": "string",
+				"enum": [
+					"0",
+					"1"
+				],
+				"default": "1"
+			}
+		},
+		{
+			"in": "query",
 			"name": "history",
 			"description": "The number of earlier lines to send first, 0 to the Live log history setting (default: the setting)",
 			"schema": {

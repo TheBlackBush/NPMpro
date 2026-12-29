@@ -1,4 +1,4 @@
-import { CircleXIcon, EyeOffIcon, LoaderCircleIcon, PauseIcon, PlayIcon, RadioIcon, RefreshCwIcon } from "lucide-react";
+import { CircleXIcon, LoaderCircleIcon, PauseIcon, PlayIcon, RadioIcon, RefreshCwIcon } from "lucide-react";
 import { StatusBadge } from "src/components";
 import { AppSelect } from "src/components/AppSelect";
 import { Button } from "src/components/ui/button";
@@ -63,7 +63,7 @@ function Connection({ connection, closedReason, onReconnect }) {
 /**
  * The controls of the Live log: the filters (any change reopens the stream), then the connection state, Pause,
  * Clear view and the line count. `disabled` is a source that is off: only the Source select stays usable.
- * `hiddenId` says which clients' lines are left out (null: none).
+ * `hideLocalId` labels the checkbox that hides local lines (null: the settings hide none, so there is no checkbox).
  */
 function LiveLogToolbar({
 	source,
@@ -79,7 +79,9 @@ function LiveLogToolbar({
 	redact,
 	onRedact,
 	disabled,
-	hiddenId,
+	hideLocal,
+	onHideLocal,
+	hideLocalId,
 	connection,
 	closedReason,
 	onReconnect,
@@ -172,14 +174,17 @@ function LiveLogToolbar({
 						</Label>
 					</div>
 				) : null}
-				{hiddenId ? (
-					<span
-						className="flex items-center gap-1.5 text-sm text-muted-foreground md:pb-1.5"
-						data-hidden-lines
-					>
-						<EyeOffIcon className="size-4 shrink-0" aria-hidden="true" />
-						<T id={hiddenId} />
-					</span>
+				{hideLocalId ? (
+					<div className="flex items-center gap-2 md:pb-1.5">
+						<Checkbox
+							id="live-hide-local"
+							checked={hideLocal}
+							onCheckedChange={(next) => onHideLocal(next === true)}
+						/>
+						<Label htmlFor="live-hide-local">
+							<T id={hideLocalId} />
+						</Label>
+					</div>
 				) : null}
 			</div>
 			<div className="flex flex-wrap items-center gap-2">

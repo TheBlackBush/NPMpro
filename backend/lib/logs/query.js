@@ -4,7 +4,7 @@ import { SOURCES } from "./sources.js";
 
 const TYPES = ["proxy", "redirection", "dead", "stream"];
 const CLASS = "(?:2xx|3xx|4xx|5xx|other)";
-const KEYS = ["source", "host", "status", "q", "redact", "history"];
+const KEYS = ["source", "host", "status", "q", "redact", "hide_local", "history"];
 // status and q only make sense for lines with columns / text; status needs a parsed status code
 const STATUS_SOURCES = ["access", "stream"];
 
@@ -21,6 +21,7 @@ const querySchema = {
 		status: { type: "string", pattern: `^${CLASS}(?:,${CLASS})*$` },
 		q: { type: "string", maxLength: 200 },
 		redact: { type: "string", enum: ["0", "1"] },
+		hide_local: { type: "string", enum: ["0", "1"] },
 		history: { type: "string", pattern: "^(?:0|[1-9]\\d{0,5})$" },
 	},
 };
@@ -32,7 +33,8 @@ const querySchema = {
  * @param   {Object}  query  req.query
  * @param   {Object}  options
  * @param   {number}  options.historyMax  the live_log_history setting
- * @returns {{source: string, host?: string, status?: string[], q?: string, redact: boolean, history: number}}
+ * @returns {{source: string, host?: string, status?: string[], q?: string, redact: boolean,
+ *   hideLocal: boolean, history: number}}  hideLocal false: also the lines the settings leave out
  */
 const parseLiveLogQuery = (query, { historyMax }) => {
 	const payload = {};
@@ -50,7 +52,7 @@ const parseLiveLogQuery = (query, { historyMax }) => {
 	}
 	const data = validator(querySchema, payload);
 	if (data.source === "backend") {
-		for (const key of ["host", "status", "redact"]) {
+		for (const key of ["host", "status", "redact", "hide_local"]) {
 			if (data[key] !== undefined) {
 				throw new errs.ValidationError(`The ${key} parameter does not apply to the backend source`);
 			}
@@ -72,6 +74,7 @@ const parseLiveLogQuery = (query, { historyMax }) => {
 		...(data.status === undefined ? {} : { status: [...new Set(data.status.split(","))] }),
 		...(data.q === undefined ? {} : { q: data.q }),
 		redact: data.redact !== "0",
+		hideLocal: data.hide_local !== "0",
 		history,
 	};
 };

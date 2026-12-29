@@ -208,7 +208,7 @@ async function switchHideLocal(page, api, on) {
 	if (stored.hide_local !== on) throw new Error(`hide_local is ${stored.hide_local}, expected ${on}`);
 }
 
-// the note on Traffic, the dashboard's requests card and the Live log, there or not
+// the note on Traffic and the dashboard's requests card and the checkbox of the Live log, there or not
 async function hiddenNotes(page, shown) {
 	await page.goto(`/monitoring/traffic?host=${HIDE_HOST}`);
 	await page.getByText("Requests over time").first().waitFor();
@@ -225,11 +225,26 @@ async function hiddenNotes(page, shown) {
 	if (inCard !== shown) throw new Error(`the requests card ${inCard ? "says" : "does not say"} that local is hidden`);
 	await page.goto("/monitoring/live");
 	await page.locator("#live-source").waitFor();
-	const lines = page.locator("[data-hidden-lines]");
-	// the note comes with the answer of the log sources, and the stream opens only after it: "Live" says it is rendered
+	const filter = page.locator("#live-hide-local");
+	// the checkbox comes with the answer of the log sources, and the stream opens only after it: "Live" says it is rendered
 	await page.getByText("Live", { exact: true }).filter({ visible: true }).first().waitFor();
-	if (shown) await lines.waitFor();
-	else if ((await lines.count()) > 0) throw new Error("the Live log says lines are hidden while the option is off");
+	if (shown) await liveLogFilter(page, filter);
+	else if ((await filter.count()) > 0) throw new Error("the Live log offers to hide lines while the option is off");
+}
+
+// the requests of this machine are in the access log: hidden at first, there without the tick, hidden again with it
+async function liveLogFilter(page, filter) {
+	await filter.waitFor();
+	if (!(await filter.isChecked())) throw new Error("the Live log's checkbox is not ticked while the option is on");
+	await page.locator("#live-search").fill(HIDE_HOST);
+	const rows = page.locator("[data-row-key]").filter({ hasText: HIDE_HOST });
+	const none = page.getByText("No lines match the filters");
+	await none.first().waitFor();
+	await filter.click();
+	await rows.first().waitFor();
+	await filter.click();
+	await none.first().waitFor();
+	if ((await rows.count()) > 0) throw new Error("local lines are still there after the checkbox is ticked again");
 }
 
 async function hideLocalTraffic({ admin, base }) {

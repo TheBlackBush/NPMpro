@@ -89,7 +89,7 @@
 	"put /settings/acme/accounts/{accountID}": "8890da21ac5e5d92606baa382e83953be6869462b3780300d59f2b81a81eaf78",
 	"delete /settings/acme/accounts/{accountID}": "816b9a0f752fcbf0dc000eb7cd96406f933f214a5aa9db869fbb1e0a8ca87b07",
 	"get /settings/acme/profiles": "8564d4d18a80e9a6f9594cc582e2119c6b509e2b41b5102bee1c35bd89522ffb",
-	"get /monitoring/logs/stream": "997933e544f30fe905e5b2d53f5159067616583544a7899a86dd35b10b2a0866",
+	"get /monitoring/logs/stream": "3d2a54e4db00f3fa19716fc07c9a55524baeae82050f25b43c254991f3000401",
 	"get /monitoring/traffic": "c4574eb11941dbfec74694f568eb37ead3568b40a95b0a9f0bdd4e93984f4992",
 	"put /settings/monitoring": "2509357b62e34e6629a773367b5df1ebcf07fbb6b6b9b1552dff7aa557fd78dc",
 	"put /settings/geoip": "8b6e96a3cad40c01d10843c64262ed4eecb7c4f051c24796163daf78803e989c",

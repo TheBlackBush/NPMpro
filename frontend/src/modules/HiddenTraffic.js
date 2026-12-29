@@ -30,10 +30,13 @@ const hiddenShortId = (hidden) => {
 	return withTailscale(hidden) ? "dashboard.monitoring.hidden.local-tailscale" : "dashboard.monitoring.hidden.local";
 };
 
-/** The note beside the filters of the Live log; the backend log has no clients, so nothing is left out there. */
-const hiddenLinesId = (hidden, source) => {
+/**
+ * The label of the Live log's checkbox that hides these lines. Null, so no checkbox: the settings hide nothing, or the
+ * backend log, which has no clients.
+ */
+const hideLinesId = (hidden, source) => {
 	if (!hides(hidden) || source === "backend") return null;
-	return withTailscale(hidden) ? "monitoring.live.hidden.local-tailscale" : "monitoring.live.hidden.local";
+	return withTailscale(hidden) ? "monitoring.live.hide-local-tailscale" : "monitoring.live.hide-local";
 };
 
-export { hiddenLinesId, hiddenNote, hiddenShortId };
+export { hiddenNote, hiddenShortId, hideLinesId };

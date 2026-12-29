@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { hiddenLinesId, hiddenNote, hiddenShortId } from "./HiddenTraffic.js";
+import { hiddenNote, hiddenShortId, hideLinesId } from "./HiddenTraffic.js";
 
 const OFF = { classes: [], requests: 0, splitSince: null };
 const LOCAL = { classes: ["local"], requests: 12, splitSince: null };
@@ -10,7 +10,7 @@ it("says nothing while nothing is hidden or the answer has no such part", () => 
 	for (const hidden of [OFF, null, undefined, {}]) {
 		assert.equal(hiddenNote(hidden, 5), null);
 		assert.equal(hiddenShortId(hidden), null);
-		assert.equal(hiddenLinesId(hidden, "access"), null);
+		assert.equal(hideLinesId(hidden, "access"), null);
 	}
 });
 
@@ -39,10 +39,10 @@ it("has a short form for the dashboard", () => {
 	assert.equal(hiddenShortId(BOTH), "dashboard.monitoring.hidden.local-tailscale");
 });
 
-it("marks every nginx log of the Live log, never the backend log", () => {
+it("offers the filter for every nginx log of the Live log, never the backend log", () => {
 	for (const source of ["access", "stream", "error", "tls"]) {
-		assert.equal(hiddenLinesId(LOCAL, source), "monitoring.live.hidden.local");
-		assert.equal(hiddenLinesId(BOTH, source), "monitoring.live.hidden.local-tailscale");
+		assert.equal(hideLinesId(LOCAL, source), "monitoring.live.hide-local");
+		assert.equal(hideLinesId(BOTH, source), "monitoring.live.hide-local-tailscale");
 	}
-	assert.equal(hiddenLinesId(BOTH, "backend"), null);
+	assert.equal(hideLinesId(BOTH, "backend"), null);
 });

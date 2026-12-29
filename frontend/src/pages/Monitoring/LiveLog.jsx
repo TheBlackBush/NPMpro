@@ -8,7 +8,7 @@ import { useDeadHosts, useProxyHosts, useRedirectionHosts, useStreams } from "sr
 import { useLiveLogSources } from "src/hooks/useLiveLogSources";
 import { useLogStream } from "src/hooks/useLogStream";
 import { intl, T } from "src/locale";
-import { hiddenLinesId } from "src/modules/HiddenTraffic";
+import { hideLinesId } from "src/modules/HiddenTraffic";
 import {
 	ANNOUNCE_MS,
 	emptyMessageId,
@@ -115,6 +115,8 @@ export default function LiveLog() {
 	const [status, setStatus] = useState([]);
 	const [text, setText] = useState("");
 	const [redact, setRedact] = useState(true);
+	// only while the settings hide local lines: this view can show them, the settings stay
+	const [hideLocal, setHideLocal] = useState(true);
 	const q = useDebounced(text, SEARCH_DEBOUNCE_MS);
 
 	const { data: sourceData, isError: sourcesFailed } = useLiveLogSources();
@@ -131,11 +133,12 @@ export default function LiveLog() {
 	}
 	const entry = sourceData?.sources.find((item) => item.id === source);
 	const off = entry?.available === false;
+	const hideLocalId = off ? null : hideLinesId(sourceData?.hidden, source);
 
 	const params =
 		off || !loaded
 			? null
-			: { source, host, status: STATUS_CLASSES.filter((name) => status.includes(name)), q, redact };
+			: { source, host, status: STATUS_CLASSES.filter((name) => status.includes(name)), q, redact, hideLocal };
 	const stream = useLogStream(params);
 	const note = useAnnouncements(stream, !off, params && streamUrl(params));
 	const { state } = stream;
@@ -160,7 +163,9 @@ export default function LiveLog() {
 			redact={redact}
 			onRedact={setRedact}
 			disabled={off}
-			hiddenId={off ? null : hiddenLinesId(sourceData?.hidden, source)}
+			hideLocal={hideLocal}
+			onHideLocal={setHideLocal}
+			hideLocalId={hideLocalId}
 			connection={stream.connection}
 			closedReason={stream.closedReason}
 			onReconnect={stream.reconnect}
@@ -202,7 +207,13 @@ export default function LiveLog() {
 							state={state}
 							source={source}
 							q={q}
-							emptyId={emptyMessageId({ source, q, host, status })}
+							emptyId={emptyMessageId({
+								source,
+								q,
+								host,
+								status,
+								hidesLocal: hideLocalId !== null && hideLocal,
+							})}
 							onSeen={stream.seen}
 						/>
 					</div>

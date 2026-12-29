@@ -11,7 +11,7 @@ const ANNOUNCE_MS = 10000;
 const HOST_SOURCES = ["access", "stream", "error", "tls"];
 const STATUS_SOURCES = ["access", "stream"];
 
-const streamUrl = ({ source, host, status, q, redact }) => {
+const streamUrl = ({ source, host, status, q, redact, hideLocal }) => {
 	const params = new URLSearchParams({ source });
 	if (host && HOST_SOURCES.includes(source)) {
 		params.set("host", host);
@@ -25,6 +25,9 @@ const streamUrl = ({ source, host, status, q, redact }) => {
 	}
 	if (redact === false && HOST_SOURCES.includes(source)) {
 		params.set("redact", "0");
+	}
+	if (hideLocal === false && HOST_SOURCES.includes(source)) {
+		params.set("hide_local", "0");
 	}
 	return `/api/monitoring/logs/stream?${params}`;
 };
@@ -238,9 +241,9 @@ const serverNoteId = (serverState) => {
 };
 
 // only the filters the source has count: a status left over from the access log is not shown on the error log
-const emptyMessageId = ({ source, q, host, status }) => {
+const emptyMessageId = ({ source, q, host, status, hidesLocal }) => {
 	const uses = sourceUses(source);
-	const filtered = q?.trim() || (uses.host && host) || (uses.status && status?.length > 0);
+	const filtered = q?.trim() || hidesLocal || (uses.host && host) || (uses.status && status?.length > 0);
 	return filtered ? "monitoring.live.empty.filtered" : "monitoring.live.empty";
 };
 

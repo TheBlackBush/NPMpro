@@ -33,7 +33,7 @@ it("lists exactly the parameters the parser knows, source required", async () =>
 	const params = await parameters();
 	assert.deepEqual(
 		Object.keys(params).sort((a, b) => a.localeCompare(b)),
-		["history", "host", "q", "redact", "source", "status"],
+		["hide_local", "history", "host", "q", "redact", "source", "status"],
 	);
 	assert.deepEqual(
 		Object.keys(params).filter((name) => params[name].required),
@@ -61,6 +61,7 @@ it("accepts and refuses the same values as the schema", async () => {
 		],
 		status: ["2xx", "2xx,5xx", "other", "6xx", "2xx,", ",2xx", "2XX", ""],
 		redact: ["0", "1", "2", "", "true"],
+		hide_local: ["0", "1", "2", "", "true"],
 		history: ["0", "1", "999999", "1000000", "01", "-1", "1.5", "", "a"],
 		q: ["a", "a".repeat(200), "a".repeat(201)],
 	};

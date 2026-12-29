@@ -13,7 +13,7 @@ release notes.
 
 - **Sign in with a username:** a user can have a username next to the email address and sign in with either. It is optional and the email address always works. Everyone sets their own in the Account window, administrators set it for others, and the setup page and `INITIAL_ADMIN_USERNAME` set it for the first administrator. A user that OIDC creates takes over the provider's username when it is valid and free. See [Authentication](https://github.com/TheBlackBush/NPMpro/wiki/Authentication#usernames).
 - **CrowdSec bot detection:** a switch on proxy hosts and custom locations turns off only bot detection, so apps that cannot solve the browser check get through while the other AppSec checks stay on. It needs a small rule in CrowdSec, and administrators see a warning beside the switch when the rule is missing. See [Turn it off for one host](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Bot-detection#turn-it-off-for-one-host).
-- **Monitoring:** Settings, Logs & monitoring can leave requests from the local network out of the Traffic tab, the dashboard and the Live log, and in a second step Tailscale traffic too, so visitors from outside stand out. Both are off by default and change only what is shown: everything is still logged and counted. See [Hide local traffic](https://github.com/TheBlackBush/NPMpro/wiki/Monitoring#hide-local-traffic).
+- **Monitoring:** Settings, Logs & monitoring can leave requests from the local network out of the Traffic tab, the dashboard and the Live log, and in a second step Tailscale traffic too, so visitors from outside stand out. Both are off by default and change only what is shown: everything is still logged and counted, and a checkbox in the Live log shows the local lines when you need them. See [Hide local traffic](https://github.com/TheBlackBush/NPMpro/wiki/Monitoring#hide-local-traffic).
 
 ### Changed
 
@@ -22,6 +22,7 @@ release notes.
 ### Fixed
 
 - **Disable Crowdsec Appsec:** the switch now also covers direct requests for `.php` files on hosts and custom locations that serve a folder with PHP. AppSec still checked them before.
+- **Live log:** the times of the backend log are in the container's time zone (`TZ`) with their offset, like the nginx logs. They were always in UTC.
 
 ## [2026.12.1] - 2026-12-27
 

@@ -22,9 +22,10 @@ Both endpoints answer administrators only: a signed-in administrator, or an [API
 | `status` | A comma list of `2xx`, `3xx`, `4xx`, `5xx` and `other`. Only for `access` and `stream`. A line without a parsed status never matches it. |
 | `q` | Plain text (at most 200 characters), matched case-insensitive against the line as shown, after redaction. |
 | `redact` | `1` (default) hides query strings and referrers, `0` shows them. |
+| `hide_local` | `1` (default) leaves out the lines that [Hide local traffic](Monitoring#hide-local-traffic) hides, `0` shows them in this stream. Without effect while the setting is off. |
 | `history` | How many earlier lines to send first, from 0 up to the Lines shown on open setting (default: the setting). |
 
-`status` and `redact` are refused with 400 for `backend`. Hiding local clients is a setting, not a parameter: it applies to the history and to new lines, and reaches an open stream within a minute. An unknown or repeated parameter, or one that does not fit the source, is answered with 400 before the stream starts. A browser resumes with the `Last-Event-ID` header (see below).
+`status`, `redact` and `hide_local` are refused with 400 for `backend`. A changed Hide local traffic setting reaches an open stream within a minute, unless the stream was opened with `hide_local=0`. An unknown or repeated parameter, or one that does not fit the source, is answered with 400 before the stream starts. A browser resumes with the `Last-Event-ID` header (see below).
 
 ## Event format
 
