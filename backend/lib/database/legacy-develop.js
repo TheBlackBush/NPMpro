@@ -4,7 +4,7 @@ import { engineOf } from "./engine.js";
 import { carryOver } from "./legacy-develop-carry.js";
 import { MIGRATIONS } from "./schema.js";
 
-// Older develop image databases list up to 24 migrations NPMpro has no file for. They change the schema and data in
+// Older develop image databases list up to 25 migrations NPMpro has no file for. They change the schema and data in
 // ways NPMpro's code does not read (admin flag, renamed columns, UTC dates, ...). Before knex runs,
 // such a database is turned back into the shape NPMpro's own chain has just before 20261023120000_dns_credentials, and
 // its migrations table into the one of a release-image database; knex then runs NPMpro's own migrations on it.
@@ -36,6 +36,7 @@ const DEVELOP_ONLY = [
 	"20261222192723_stream_name.js",
 	"20261222194500_notes.js",
 	"20261224025953_default_avatar_svg.js",
+	"20261225001500_acme_provider.js",
 ];
 // every develop migration name; the first is not develop-only (nginx-proxy-manager 2.17.0 wrote it too and NPMpro
 // has the file), so it never marks a develop database
@@ -266,6 +267,11 @@ const hostAndLocationDefaults = async (knex) => {
 	});
 };
 
+// the develop image calls the provider of a certbot certificate "acme"; its files stay in the same folders
+const certificateProvider = async (knex) => {
+	await knex("certificate").where("provider", "acme").update({ provider: "letsencrypt" });
+};
+
 const DROP_DNS_CHALLENGE = "20261119002126_drop_dns_challenge.js";
 const certificates = async (knex) => {
 	if (!(await hasColumn(knex, "certificate", "npmplus_dns_challenge"))) {
@@ -349,6 +355,7 @@ const CONVERSION_STEPS = [
 	{ name: "location types", run: locationTypes },
 	{ name: "placeholders", run: placeholders },
 	{ name: "host and location defaults", run: hostAndLocationDefaults },
+	{ name: "certificate provider", run: certificateProvider },
 	{ name: "certificates", run: certificates },
 	{ name: "leftover tables", run: leftoverTables },
 ];

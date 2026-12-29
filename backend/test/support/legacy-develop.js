@@ -356,6 +356,10 @@ const defaultAvatarSvg = async (knex) => {
 	await knex("user").where("avatar", "/images/default-avatar.jpg").update({ avatar: "/images/default-avatar.svg" });
 };
 
+const acmeProvider = async (knex) => {
+	await knex("certificate").where("provider", "letsencrypt").update({ provider: "acme" });
+};
+
 const DEVELOP_STEPS = [
 	["20261025170922_utc_dates.js", utcDates],
 	["20261106000930_location_auth_request_global.js", locationAuthRequestGlobal],
@@ -381,6 +385,7 @@ const DEVELOP_STEPS = [
 	["20261222192723_stream_name.js", streamName],
 	["20261222194500_notes.js", notes],
 	["20261224025953_default_avatar_svg.js", defaultAvatarSvg],
+	["20261225001500_acme_provider.js", acmeProvider],
 ];
 const DEVELOP_MIGRATION_NAMES = DEVELOP_STEPS.map(([name]) => name);
 
