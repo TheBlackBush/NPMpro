@@ -19,6 +19,7 @@
 	--color-section-certificates: var(--accent-certificates);
 	--color-section-access: var(--accent-access);
 	--color-section-users: var(--accent-users);
+	--color-section-monitoring: var(--accent-monitoring);
 	--color-sidebar-ring: var(--sidebar-ring);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -115,14 +116,15 @@
 	--chart-3: oklch(0.439 0 0);
 	--chart-4: oklch(0.371 0 0);
 	--chart-5: oklch(0.269 0 0);
-	/* section accents (brand gradient tones), each >= 3:1 against the page and the card */
-	--accent-proxy: #7a3bff;
-	--accent-redirection: #009fcb;
-	--accent-dead: #ff2d55;
-	--accent-streams: #e67400;
-	--accent-certificates: #d91aff;
-	--accent-access: #ff5c2b;
-	--accent-users: #3d86ff;
+	/* section accents: the menu runs through the logo from yellow to blue, each >= 3:1 against the page and the card */
+	--accent-proxy: #a97c00;
+	--accent-redirection: #e06c00;
+	--accent-dead: #ff1636;
+	--accent-streams: #ff087f;
+	--accent-certificates: #ed00cd;
+	--accent-access: #8d1aff;
+	--accent-monitoring: #254aff;
+	--accent-users: #0095ba;
 	/* tag tones: the logo mark's yellow to blue and the cyan end of the brand gradient, picked from a tag's name */
 	--tag-0: #ffdb43;
 	--tag-1: #ffac1c;
@@ -200,13 +202,14 @@
 	--chart-4: oklch(0.371 0 0);
 	--chart-5: oklch(0.269 0 0);
 	/* section accents, dark theme */
-	--accent-proxy: #7a3bff;
-	--accent-redirection: #00d1ff;
-	--accent-dead: #ff2d55;
-	--accent-streams: #ff8a00;
-	--accent-certificates: #d91aff;
-	--accent-access: #ff5c2b;
-	--accent-users: #3d86ff;
+	--accent-proxy: #ffdb43;
+	--accent-redirection: #ff8520;
+	--accent-dead: #ff1636;
+	--accent-streams: #ff087f;
+	--accent-certificates: #ed00cd;
+	--accent-access: #8d1aff;
+	--accent-monitoring: #4567ff;
+	--accent-users: #00b3db;
 	/* tag tones that need a lighter shade on the dark card */
 	--tag-7: #7a4dff;
 	--tag-8: #3d7bff;

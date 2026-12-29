@@ -18,6 +18,7 @@ release notes.
 
 ### Changed
 
+- **Interface:** the accent colours of the pages follow the logo from yellow to blue in the order of the menu, Monitoring has its own, and the underline of the top menu grows under the pointer.
 - **Monitoring:** clients in Tailscale's address ranges (`100.64.0.0/10`, also used by some internet providers, and `fd7a:115c:a1e0::/48`) are listed as Tailscale / CGNAT instead of Local network, with the country value `~T` instead of `~L` in the API. Counts stored before the update keep the old name.
 
 ### Fixed

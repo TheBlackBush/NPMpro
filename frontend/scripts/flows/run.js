@@ -26,6 +26,7 @@ import { hostFlows } from "./hosts.js";
 import { httpsRedirectFlows } from "./httpsredirect.js";
 import { ADMIN_EMAIL, removeFlowData, signIn, VIEWER_EMAIL } from "./lib.js";
 import { liveLogFlows } from "./livelog.js";
+import { menuFlows } from "./menu.js";
 import { monitoringFlows } from "./monitoring.js";
 import { notificationsFlows } from "./notifications.js";
 import { rateLimitFlows } from "./ratelimit.js";
@@ -75,6 +76,7 @@ const flows = [
 	...settingsJumpFlows,
 	...httpsRedirectFlows,
 	...searchFlows,
+	...menuFlows,
 	...chunkFlows,
 ].filter((flow) => only.length === 0 || only.includes(flow.name));
 // FLOWS_CDP (a remote Chromium's DevTools WebSocket URL, for machines that cannot launch one) is for local runs only;

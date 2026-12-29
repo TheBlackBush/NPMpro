@@ -2,7 +2,9 @@ import { ExternalLinkIcon } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "src/components/ui/button";
 import { cn } from "src/lib/utils";
-import { PRIMARY_ACCENT } from "src/modules/SectionAccents";
+import { sectionAccent } from "src/modules/SectionAccents";
+
+const accent = sectionAccent("monitoring");
 
 /**
  * Empty state for a monitoring source that is off or not set up, with an optional link to the settings section that
@@ -20,9 +22,7 @@ import { PRIMARY_ACCENT } from "src/modules/SectionAccents";
 function EmptyState({ icon: Icon, title, subtitle, to, href, action, children }) {
 	return (
 		<div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-			<div
-				className={cn("mb-1 flex rounded-full border bg-card p-3", PRIMARY_ACCENT.border, PRIMARY_ACCENT.text)}
-			>
+			<div className={cn("mb-1 flex rounded-full border bg-card p-3", accent.border, accent.text)}>
 				<Icon className="size-6" aria-hidden="true" />
 			</div>
 			<p className="m-0 text-base font-medium">{title}</p>
