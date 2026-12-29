@@ -53,6 +53,8 @@
 				{ "press": "Control+k" },
 				{ "waitFor": "[data-slot=command]" },
 				{ "waitFor": "[data-slot=command-item]" },
+				{ "fill": ["[data-slot=command-input]", "hosts"] },
+				{ "waitFor": "[data-slot=command-item] >> text=Proxy Hosts" },
 				{ "press": "Escape" }
 			]
 		},

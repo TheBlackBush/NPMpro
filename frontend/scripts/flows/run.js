@@ -3,7 +3,7 @@
 // and an access list, a save nginx refuses and its re-save, the unsaved-changes question, a settings save, the phone
 // list, the MFA and help windows, the Users sign-in column, a username set, used and removed, a refused save that opens
 // a collapsed card, the response buffering select and the bot detection switch of a host and a location, a page chunk
-// that cannot load and the language switch. Flows create their data and remove it (names flow-...).
+// that cannot load, the header search and the language switch. Flows create their data and remove it (names flow-...).
 // A flow that fails runs once more (its data removed first, FLOWS_RERUN=1 for that try): a pass prints a GitHub warning
 // annotation, a second failure fails the run. Every failure prints where it happened and the pages open at that moment,
 // and saves a screenshot of each in FLOWS_SHOTS (default flow-failures; the smoke test uploads it when the job fails).
@@ -30,6 +30,7 @@ import { monitoringFlows } from "./monitoring.js";
 import { notificationsFlows } from "./notifications.js";
 import { rateLimitFlows } from "./ratelimit.js";
 import { firstScriptFrame, NoRetryError, rerunWarning, shotName, shouldRetry, trackContexts } from "./runner.js";
+import { searchFlows } from "./search.js";
 import { serverFlows } from "./servers.js";
 import { settingsJumpFlows } from "./settingsjump.js";
 import { shadowedFlows } from "./shadowed.js";
@@ -73,6 +74,7 @@ const flows = [
 	...usernameFlows,
 	...settingsJumpFlows,
 	...httpsRedirectFlows,
+	...searchFlows,
 	...chunkFlows,
 ].filter((flow) => only.length === 0 || only.includes(flow.name));
 // FLOWS_CDP (a remote Chromium's DevTools WebSocket URL, for machines that cannot launch one) is for local runs only;
