@@ -59,8 +59,8 @@ This changes only what the pages show. Everything is still logged and counted, a
 
 The API and the MCP tools answer with the same numbers as the pages. The Traffic tab says how many requests are hidden.
 
-- **Older numbers:** NPMpro counts local requests apart only from the update that added these switches. Older totals, the chart, the error rate, hosts and unique visitors still include them; countries, the map and top IPs do not. The Traffic tab shows the date of the change until the range no longer reaches back that far. Unique visitors are counted per UTC day, so they include local visitors for the whole day of the update.
-- **Settings backups:** a backup from before these switches does not know them, so restoring its settings turns both off.
+- **Older numbers:** NPMpro counts local requests apart only from the update that added these switches. Older totals, the chart, the error rate, hosts and unique visitors still include them; countries, the map and top IPs do not. The Traffic tab shows the date of the change until the range no longer reaches back that far. Unique visitors are counted per UTC day, so local visitors who came before the update stay in the count for that day. Older Tailscale requests are listed as Local network.
+- **Settings backups:** a backup from before these switches does not know them, so both are off after a **Replace** restore of its settings, or a merge with **Take the backup's** for the monitoring settings.
 - **Everything is hidden:** if no request is left although you expect visitors from the internet, NPMpro probably sees the address of a proxy, a tunnel or the Docker gateway instead of theirs: see [The logs show the wrong client IPs](Troubleshooting#the-logs-show-the-wrong-client-ips).
 
 ## GeoIP
