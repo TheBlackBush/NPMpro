@@ -113,10 +113,18 @@ function restoreRowFocus(key, attr = ROW_ACTIONS_ATTR) {
 	});
 }
 
+/**
+ * How to give the focus back to this element. The list heading is only where the focus goes when no control has it, so
+ * the page does not scroll up to it.
+ */
+const focusOptions = (element) => (element?.matches?.(LIST_HEADING_SELECTOR) ? { preventScroll: true } : undefined);
+
 /** After a window closed: if focus fell to the body, put it on returnTarget(captured) */
 function restoreWindowFocus(captured) {
 	afterPaint(() => {
-		if (focusLost(document)) focusBack(returnTarget(document, captured));
+		if (!focusLost(document)) return;
+		const target = returnTarget(document, captured);
+		focusBack(target, focusOptions(target));
 	});
 }
 
@@ -124,6 +132,7 @@ export {
 	FOCUS_TARGET_ATTR,
 	findRowActions,
 	focusLost,
+	focusOptions,
 	pickOpener,
 	ROW_EDIT_ATTR,
 	restoreRowFocus,

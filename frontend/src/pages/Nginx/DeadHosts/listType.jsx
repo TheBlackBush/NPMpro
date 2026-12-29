@@ -1,8 +1,8 @@
 import { deleteDeadHost, toggleDeadHost } from "src/api/backend";
-import { getDirectory, useDeadHosts } from "src/hooks";
+import { useDeadHosts } from "src/hooks";
 import { showDeadHostModal } from "src/modals";
-import { labelSearchText } from "src/modules/HostSearch";
 import { HOST_TYPES } from "src/modules/HostTypes";
+import { SEARCH_TEXT } from "src/modules/ObjectSearch";
 import Table, { useColumns } from "./Table";
 
 export const deadHostList = {
@@ -15,6 +15,6 @@ export const deadHostList = {
 	toggle: toggleDeadHost,
 	remove: deleteDeadHost,
 	showModal: showDeadHostModal,
-	searchText: (item) => `${item.domainNames.join(" ")} ${getDirectory(item) ?? ""} ${labelSearchText(item)}`,
+	searchText: SEARCH_TEXT.dead,
 	deleteSubject: (host) => host?.domainNames.join(", "),
 };

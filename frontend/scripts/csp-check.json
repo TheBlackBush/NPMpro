@@ -50,9 +50,12 @@
 			"name": "command palette",
 			"route": "/",
 			"steps": [
+				{ "seedProxyHost": true },
 				{ "press": "Control+k" },
 				{ "waitFor": "[data-slot=command]" },
 				{ "waitFor": "[data-slot=command-item]" },
+				{ "fill": ["[data-slot=command-input]", "flow-csp"] },
+				{ "waitFor": "[data-slot=command-item] >> text=flow-csp.example" },
 				{ "press": "Escape" }
 			]
 		},

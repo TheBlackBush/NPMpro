@@ -30,7 +30,8 @@ export function hostStatus(row) {
 	return "online";
 }
 
-const matchesSearch = (row, q, searchText) => {
+/** Whether the text of a list's search box is in a row: case and spaces at the ends do not matter */
+export const matchesSearch = (row, q, searchText) => {
 	const needle = q.trim().toLowerCase();
 	return needle === "" || searchText(row).toLowerCase().includes(needle);
 };

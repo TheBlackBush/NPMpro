@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { findRowActions, focusLost, pickOpener, returnTarget, rowActionsSelector } from "./FocusReturn.js";
+import {
+	findRowActions,
+	focusLost,
+	focusOptions,
+	pickOpener,
+	restoreWindowFocus,
+	returnTarget,
+	rowActionsSelector,
+} from "./FocusReturn.js";
 
 const element = ({ connected = true, visible = true, key, attr = "data-row-actions" } = {}) => ({
 	isConnected: connected,
@@ -114,4 +122,62 @@ it("falls back to the control a gone opener names, before the list heading", () 
 	assert.equal(returnTarget(fakeDoc({ buttons: [hiddenTarget, target], heading }), captured), target);
 	assert.equal(returnTarget(fakeDoc({ heading }), captured), heading);
 	assert.equal(findRowActions(fakeDoc({ buttons: [target] }), "ddns-add", "data-focus-target"), target);
+});
+
+// runs restoreWindowFocus on a page where nothing has the focus, and waits for the paint and the timer it waits for
+const restored = async ({ captured, heading }) => {
+	const body = {};
+	const before = { document: globalThis.document, requestAnimationFrame: globalThis.requestAnimationFrame };
+	globalThis.document = {
+		body,
+		activeElement: body,
+		querySelectorAll: () => [],
+		querySelector: () => heading,
+		addEventListener() {},
+		removeEventListener() {},
+	};
+	globalThis.requestAnimationFrame = (fn) => fn();
+	try {
+		restoreWindowFocus(captured ?? body);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+	} finally {
+		Object.assign(globalThis, before);
+	}
+};
+
+const focusable = ({ listHeading = false } = {}) => {
+	const calls = [];
+	return {
+		calls,
+		isConnected: true,
+		getAttribute: () => null,
+		matches: (selector) => listHeading && selector === "[data-list-heading]",
+		setAttribute() {},
+		addEventListener() {},
+		focus: (options) => calls.push(options),
+	};
+};
+
+it("keeps the scroll position when the focus only falls back to the list heading", async () => {
+	const heading = focusable({ listHeading: true });
+	await restored({ heading });
+	assert.deepEqual(heading.calls, [{ preventScroll: true }]);
+});
+
+it("keeps it too when that heading still had the focus from an earlier fallback", async () => {
+	const heading = focusable({ listHeading: true });
+	await restored({ captured: heading, heading });
+	assert.deepEqual(heading.calls, [{ preventScroll: true }]);
+});
+
+it("scrolls to a real opener as before", async () => {
+	const captured = focusable();
+	await restored({ captured, heading: focusable({ listHeading: true }) });
+	assert.deepEqual(captured.calls, [undefined]);
+});
+
+it("asks for no scrolling for the list heading only", () => {
+	assert.deepEqual(focusOptions(focusable({ listHeading: true })), { preventScroll: true });
+	assert.equal(focusOptions(focusable()), undefined);
+	assert.equal(focusOptions(null), undefined);
 });
