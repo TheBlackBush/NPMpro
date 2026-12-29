@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "src/compo
 import { Kbd } from "src/components/ui/kbd";
 import { confirmLeave, useUser } from "src/hooks";
 import { intl } from "src/locale";
-import { isPaletteShortcut, paletteGroups } from "src/modules/CommandPalette";
+import { isPaletteShortcut, matchingGroups, paletteGroups, windowIsOpen } from "src/modules/CommandPalette";
 import { SECTIONS } from "src/pages/Settings/sections";
 
 const PaletteContext = createContext({ open: false, setOpen: () => {}, openerRef: { current: null } });
@@ -53,33 +53,89 @@ export function CommandPaletteButton() {
 	);
 }
 
+const labelOf = (item) => intl.formatMessage({ id: item.labelKey });
+
+// What the open palette shows. It mounts with each opening, so every search starts empty.
+function PaletteBody({ onOpenPage }) {
+	const { data: user } = useUser("me");
+	const [query, setQuery] = useState("");
+	const groups = matchingGroups(paletteGroups(user, SECTIONS), query, labelOf);
+
+	return (
+		// shouldFilter off: cmdk would score the rows itself and sort the groups by score
+		<Command shouldFilter={false} label={intl.formatMessage({ id: "palette.button" })}>
+			<CommandInput
+				value={query}
+				onValueChange={setQuery}
+				placeholder={intl.formatMessage({ id: "palette.placeholder" })}
+			/>
+			<CommandList label={intl.formatMessage({ id: "palette.title" })}>
+				<CommandEmpty>{intl.formatMessage({ id: "palette.empty" })}</CommandEmpty>
+				{groups.map((group) => (
+					<CommandGroup key={group.id} heading={intl.formatMessage({ id: `palette.${group.id}` })}>
+						{group.items.map((item) => (
+							// the id keeps equal labels in different groups apart
+							<CommandItem
+								key={item.id}
+								value={`${group.id}:${item.id}`}
+								onSelect={() => onOpenPage(item)}
+							>
+								{labelOf(item)}
+								{item.external && <ExternalLink className="ml-auto" aria-hidden="true" />}
+							</CommandItem>
+						))}
+					</CommandGroup>
+				))}
+			</CommandList>
+		</Command>
+	);
+}
+
 /** The Ctrl+K / Cmd+K palette: pages and (admins) Settings sections. Mount once inside the provider. */
 export function CommandPalette() {
 	const { open, setOpen, openerRef } = useContext(PaletteContext);
 	const navigate = useNavigate();
-	const { data: user } = useUser("me");
+	// what the picked row does, run once the palette is gone and the focus is back on the opener: a window or a question
+	// that opens then takes that element as the one to give the focus back to
+	const afterCloseRef = useRef(null);
 
 	useEffect(() => {
 		const onKeyDown = (event) => {
 			if (event.repeat || !isPaletteShortcut(event)) return;
 			event.preventDefault();
-			if (!open) openerRef.current = document.activeElement;
+			if (!open) {
+				if (windowIsOpen(document)) return;
+				openerRef.current = document.activeElement;
+			}
 			setOpen((o) => !o);
 		};
 		document.addEventListener("keydown", onKeyDown);
 		return () => document.removeEventListener("keydown", onKeyDown);
 	}, [open, setOpen, openerRef]);
 
-	const groups = paletteGroups(user, SECTIONS);
+	// opened again before it was gone: the earlier pick is dropped
+	useEffect(() => {
+		if (open) afterCloseRef.current = null;
+	}, [open]);
 
-	const select = async ({ to, external }) => {
+	const closeThen = (action) => {
+		afterCloseRef.current = action;
 		setOpen(false);
-		if (external) {
-			window.open(to, "_blank", "noopener");
+	};
+
+	// like the links: a page with unsaved changes asks first
+	const goTo = async (to) => {
+		if (await confirmLeave()) void navigate(to);
+	};
+
+	const openPage = ({ to, external }) => {
+		if (!external) {
+			closeThen(() => void goTo(to));
 			return;
 		}
-		// like the links: a page with unsaved changes asks first
-		if (await confirmLeave()) void navigate(to);
+		// at once: a browser opens a new tab only right after the key or the click
+		setOpen(false);
+		window.open(to, "_blank", "noopener");
 	};
 
 	return (
@@ -97,38 +153,16 @@ export function CommandPalette() {
 						event.preventDefault();
 						opener.focus();
 					}
+					const action = afterCloseRef.current;
+					afterCloseRef.current = null;
+					action?.();
 				}}
 			>
 				<DialogTitle className="sr-only">{intl.formatMessage({ id: "palette.title" })}</DialogTitle>
 				<DialogDescription className="sr-only">
 					{intl.formatMessage({ id: "palette.description" })}
 				</DialogDescription>
-				<Command>
-					<CommandInput placeholder={intl.formatMessage({ id: "palette.placeholder" })} />
-					<CommandList>
-						<CommandEmpty>{intl.formatMessage({ id: "palette.empty" })}</CommandEmpty>
-						{groups.map((group) => (
-							<CommandGroup key={group.id} heading={intl.formatMessage({ id: `palette.${group.id}` })}>
-								{group.items.map((item) => {
-									const label = intl.formatMessage({ id: item.labelKey });
-									return (
-										// the id keeps equal labels in different groups apart; the label is what the
-										// search matches
-										<CommandItem
-											key={item.id}
-											value={`${group.id}:${item.id}`}
-											keywords={[label]}
-											onSelect={() => void select(item)}
-										>
-											{label}
-											{item.external && <ExternalLink className="ml-auto" aria-hidden="true" />}
-										</CommandItem>
-									);
-								})}
-							</CommandGroup>
-						))}
-					</CommandList>
-				</Command>
+				<PaletteBody onOpenPage={openPage} />
 			</DialogContent>
 		</Dialog>
 	);
