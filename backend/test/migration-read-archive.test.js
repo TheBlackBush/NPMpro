@@ -183,6 +183,17 @@ it("tells the projects apart and says what else it found", () => {
 	assert.throws(() => layout("data/keys.json"), code("no-sqlite"));
 	assert.throws(() => layout("photos/a.jpg"), code("nothing-found"));
 	assert.throws(() => layout("a/database.sqlite", "b/database.sqlite"), code("several-found"));
+	// the installation uses a database server, the SQLite file is a copy from before
+	assert.throws(() => layout("data/keys.json", "backup/database.sqlite"), code("no-sqlite"));
+	assert.throws(() => layout("data/keys.json", "data/backup/database.sqlite"), code("no-sqlite"));
+	assert.throws(() => layout("data/keys.json", "b/database.sqlite", "c/database.sqlite"), code("no-sqlite"));
+	// the sign lies in a website of the data folder
+	assert.equal(layout("data/database.sqlite", "data/html/shop/keys.json").dataRoot, "data");
+	// the contents of the data folder at the top of the archive
+	assert.equal(
+		layout("database.sqlite", "keys.json", "etc/letsencrypt/renewal/npm-1.conf").certbotRoot,
+		"etc/letsencrypt",
+	);
 });
 
 const INSTANCE = /INSTANCE/u;

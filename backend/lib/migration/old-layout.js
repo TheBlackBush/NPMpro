@@ -67,7 +67,7 @@ const certbotRootOf = (paths, dataRoot) => {
 		folder = folderOf(folder);
 		places.push(below(folder, "letsencrypt"), below(folder, "etc/letsencrypt"));
 	}
-	places.push(below(dataRoot, "letsencrypt"));
+	places.push(below(dataRoot, "letsencrypt"), below(dataRoot, "etc/letsencrypt"));
 	const holds = (place) =>
 		!(dataRoot === place || dataRoot.startsWith(`${place}/`)) && paths.some((rel) => rel.startsWith(`${place}/`));
 	return places.find(holds) ?? null;
@@ -102,10 +102,13 @@ const findLayout = (paths) => {
 		throw new MigrationError("npmpro-data", "This is the data of an NPMpro, restore a backup of it instead");
 	}
 	const found = installations.length > 0 ? installations : all;
+	// an installation without a database next to it: any other database is a copy from before it used a server
+	const isCovered = (folder) =>
+		all.some(({ dataRoot }) => dataRoot === "" || `${folder}/`.startsWith(`${dataRoot}/`));
+	if (installations.length === 0 && ![...signed].every(isCovered)) {
+		throw new MigrationError("no-sqlite", "The installation has no SQLite database: it uses a database server");
+	}
 	if (found.length === 0) {
-		if (signed.size > 0) {
-			throw new MigrationError("no-sqlite", "The installation has no SQLite database: it uses a database server");
-		}
 		throw new MigrationError("nothing-found", "No installation was found in these files");
 	}
 	if (found.length > 1) {
