@@ -82,11 +82,14 @@ const parseRenewalConf = (text) => {
  * @param   {string}       options.dataDir   the data folder (/data)
  * @param   {Set<string>}  options.accounts  the ACME account ids the instance has (after the merge)
  * @param   {string}       [options.label]   names the certificate in an error
+ * @param   {string}       [options.authenticator]  the authenticator to write in place of the conf's own (the provider
+ *                                                  has another plugin here)
  * @returns {string}       rejects with BackupError("invalid-item") when the conf has no known authenticator
  */
-const rebuildRenewalConf = (text, { id, dataDir, accounts, label = `#${id}` }) => {
+const rebuildRenewalConf = (text, { id, dataDir, accounts, label = `#${id}`, authenticator: wanted }) => {
 	const { top, params, webrootMap } = parseRenewalConf(text);
-	const authenticator = params.get("authenticator");
+	const written = params.get("authenticator");
+	const authenticator = wanted ?? written;
 	if (!authenticator) throw refused(label, "it names no authenticator");
 	if (!authenticators().has(authenticator)) throw refused(label, `the authenticator ${authenticator} is unknown`);
 	const certbotDir = path.posix.join(dataDir, "tls/certbot");
@@ -127,7 +130,7 @@ const rebuildRenewalConf = (text, { id, dataDir, accounts, label = `#${id}` }) =
 		if (domains.length > 0) lines.push("[[webroot_map]]", ...domains.map((domain) => `${domain} = ${webroot}`));
 	} else {
 		lines.push(`${prefix}_credentials = ${CREDENTIALS_DIR}/credentials-${id}`);
-		const seconds = params.get(`${prefix}_propagation_seconds`);
+		const seconds = params.get(`${(written ?? authenticator).replaceAll("-", "_")}_propagation_seconds`);
 		if (PROPAGATION.test(seconds ?? "")) lines.push(`${prefix}_propagation_seconds = ${seconds}`);
 	}
 	return `${lines.join("\n")}\n`;
