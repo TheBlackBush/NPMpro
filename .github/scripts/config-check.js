@@ -1008,6 +1008,29 @@ try {
 		}
 		console.log("checked: the AppSec is told to leave out bot detection only where the switch is on");
 
+		// a ".." segment in the path (patches/lua-cs-bouncer-dot-segments.patch): 400 and no AppSec request where the
+		// bot detection switch is not set, passed to the AppSec where it is
+		for (const [host, path, want] of [
+			[BOT_HOSTS[1], "/a/%2e%2e/b", 400],
+			[BOT_HOSTS[1], "/a%2f..%2fb", 400],
+			[BOT_HOSTS[1], "/a\\..\\b", 400],
+			[BOT_HOSTS[1], "/a/..;/b", 400],
+			[BOT_HOSTS[1], "/a/..%3b/b", 400],
+			[BOT_HOSTS[1], "/a/b/..", 400],
+			[BOT_HOSTS[1], "/a/..#b", 400],
+			[BOT_HOSTS[1], `http://${BOT_HOSTS[1]}/a/%2e%2e/b`, 400],
+			[BOT_HOSTS[1], "/a..b/%252e%252e?p=/../c", 200],
+			[BOT_HOSTS[0], "/a/%2e%2e/b", 200],
+		]) {
+			appsecRequests.length = 0;
+			const done = await plainGet(host, path);
+			const asked = appsecRequests.some((headers) => headers["x-crowdsec-appsec-host"] === host);
+			if (done.status !== want || asked !== (want === 200)) {
+				failures.push(`http://${host} ${path}: ${done.status}, AppSec asked ${asked}, not ${want}`);
+			}
+		}
+		console.log("checked: a .. path segment is refused only where the bot detection switch is not set");
+
 		// a refused API key fails open, loudly (patches/lua-cs-bouncer-appsec-key-refused.patch, the admin UI's local
 		// peer skip in nginx.conf): failure action deny and the admin UI checked, AppSec answering 200 at first
 		await must("PUT", "/settings/crowdsec", {
