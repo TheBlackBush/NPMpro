@@ -10,7 +10,7 @@ import { Input } from "src/components/ui/input";
 import { useAuthState } from "src/context";
 import { useHealth } from "src/hooks";
 import { intl, T } from "src/locale";
-import { setupValidate } from "src/modules/AccountForms";
+import { setupRequest, setupValidate } from "src/modules/AccountForms";
 import { openMigration, PROJECTS } from "src/modules/Migration";
 import { validations } from "src/modules/Validations";
 import { showError } from "src/notifications";
@@ -60,16 +60,10 @@ export default function Setup() {
 		formState: { errors, isSubmitting },
 	} = methods;
 
-	const onSubmit = async ({ takeOver, ...values }) => {
+	const onSubmit = async (values) => {
 		setErrorMsg(null);
 
-		const { password, ...payload } = {
-			...values,
-			auth: {
-				type: "password",
-				secret: values.password,
-			},
-		};
+		const { takeOver, password, user: payload } = setupRequest(values);
 
 		try {
 			const user = await createSetupUser(payload);

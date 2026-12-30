@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test as it } from "node:test";
 import { networkError } from "./ApiError.js";
+import { handlePreloadError } from "./ChunkReload.js";
 import {
 	answerLost,
 	asksForDatabase,
@@ -10,6 +11,7 @@ import {
 	KINDS,
 	keyed,
 	lostMoveAnswer,
+	openMigration,
 	PROJECTS,
 	reasonText,
 	resultKinds,
@@ -176,4 +178,17 @@ it("words the errors of a restore as those of a takeover", () => {
 	const own = new Error("migration.error.too-large");
 	assert.equal(takeoverError(own), own);
 	assert.equal(takeoverError(null), null);
+});
+
+it("a window that cannot be loaded does not reload the page, the caller says so", async () => {
+	// node cannot resolve the window: the load fails here as a missing chunk does
+	const opening = openMigration();
+	const reloads = [];
+	const storage = { getItem: () => null, setItem: () => undefined };
+	assert.equal(
+		handlePreloadError(storage, () => reloads.push(1)),
+		false,
+	);
+	await assert.rejects(opening);
+	assert.deepEqual(reloads, []);
 });

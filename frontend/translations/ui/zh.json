@@ -1453,7 +1453,7 @@
 	"migration.note.other-databases": "找到但被排除的其他数据库（{count}）",
 	"migration.note.provider-changed": "已按此处使用的插件调整的 DNS 凭据（{count}）",
 	"migration.note.provider-check": "需要检查的 DNS 凭据：此处的插件可能需要其他值（{count}）",
-	"migration.note.provider-missing": "NPMpro 中没有其提供商的 DNS 凭据（{count}）",
+	"migration.note.provider-missing": "提供商不受 NPMpro 支持的 DNS 凭据（{count}）",
 	"migration.note.provider-other": "需要重新输入的 DNS 凭据：此处的插件需要其他值（{count}）",
 	"migration.note.switched-off": "原来处于启用状态、现在已停用的主机，因为它们使用了 NPMpro 所没有的虚拟证书：请先选择证书，再启用它们（{count}）",
 	"migration.note.websockets": "原来关闭了 WebSocket 支持：在 NPMpro 中它始终开启（{count}）",

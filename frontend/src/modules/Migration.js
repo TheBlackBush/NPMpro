@@ -1,6 +1,7 @@
 // The takeover of an installation of nginx-proxy-manager or NPMplus: what the wizard shows, without React. The only
 // frontend file that names the two projects; the translations get the names as arguments: {npm}, {plus} and {project}.
 
+import { importOptional } from "./ChunkReload.js";
 import { isMoveActive } from "./DatabaseMove.js";
 
 export const PROJECTS = {
@@ -20,7 +21,8 @@ export const PROJECTS = {
 
 /** Opens the window. A chunk of its own: few instances ever need it, so it stays out of the startup files */
 export const openMigration = async () => {
-	const { showMigrationModal } = await import("src/modals/MigrationModal");
+	// optional: the page works without it, so a failed load says so in place of reloading the page
+	const { showMigrationModal } = await importOptional(() => import("src/modals/MigrationModal"));
 	showMigrationModal();
 };
 

@@ -195,3 +195,15 @@ export const setupValidate = (rules) =>
 		npmproUsername: optionalUsername(rules),
 		password: rules.validateString(8, 255, false),
 	});
+
+/**
+ * What the setup form sends, and what stays in the page: the takeover switch is no field of the new user
+ *
+ * @param   {Object} values  of the setup form
+ * @returns {{ takeOver: boolean, password: string, user: Object }}  user is the body of the setup request
+ */
+export const setupRequest = ({ takeOver, password, ...values }) => ({
+	takeOver,
+	password,
+	user: { ...values, auth: { type: "password", secret: password } },
+});
