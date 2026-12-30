@@ -228,6 +228,42 @@ it("reads a mounted folder", async () => {
 	});
 });
 
+const until = async (check) => {
+	for (let tries = 0; tries < 2000; tries += 1) {
+		if (await check()) return;
+		await sleep(5);
+	}
+	throw new Error("it did not happen");
+};
+
+// a closed window or page: nobody has the token, so the stage with its keys must not wait for the 30 minutes
+it("drops the opened files of a client that left before the answer", async () => {
+	await withInstall({}, async (old) => {
+		await mountFolder(old);
+		for (const [url, body, headers] of [
+			["/migration/upload", await old.archive(), OCTET],
+			["/migration/folder", undefined, {}],
+		]) {
+			assert.deepEqual(await stages(), []);
+			const gone = new AbortController();
+			const request = fetch(`${api.base}/api${url}`, {
+				method: "POST",
+				headers: { cookie: admin.cookieHeader(), ...headers },
+				body,
+				signal: gone.signal,
+			}).then(
+				() => "answered",
+				() => "gone",
+			);
+			// the files are being read
+			await until(async () => (await stages()).some((name) => name.startsWith(".restore-")));
+			gone.abort();
+			assert.equal(await request, "gone");
+			await until(async () => (await stages()).length === 0);
+		}
+	});
+});
+
 // root reads every file, so the refusal can only be seen as another user
 it("names a file of the folder that it cannot read", { skip: process.getuid() === 0 }, async () => {
 	await withInstall({}, async (old) => {

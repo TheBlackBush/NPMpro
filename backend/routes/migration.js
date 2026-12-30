@@ -12,6 +12,12 @@ const router = express.Router({ caseSensitive: true, strict: true, mergeParams: 
 
 const DIGITS = /^\d{1,15}$/u;
 
+// a client that left while the files were read has no token to give up: it goes at once, with its stage
+const sendOpened = (res, opened) => {
+	if (res.destroyed) internalMigration.cancel(res.locals.access, opened.token);
+	else res.status(200).send(opened);
+};
+
 /**
  * GET /api/migration
  */
@@ -27,14 +33,14 @@ router.get("/", jwtdecode(), sessionOnlyFor("GET /migration"), async (_req, res)
 router.post("/upload", jwtdecode(), sessionOnlyFor("POST /migration/upload"), async (req, res) => {
 	const length = req.headers["content-length"];
 	const size = DIGITS.test(length ?? "") ? Number(length) : null;
-	res.status(200).send(await internalMigration.upload(res.locals.access, req, { size }));
+	sendOpened(res, await internalMigration.upload(res.locals.access, req, { size }));
 });
 
 /**
  * POST /api/migration/folder
  */
 router.post("/folder", jwtdecode(), sessionOnlyFor("POST /migration/folder"), async (_req, res) => {
-	res.status(200).send(await internalMigration.openFolder(res.locals.access));
+	sendOpened(res, await internalMigration.openFolder(res.locals.access));
 });
 
 /**
