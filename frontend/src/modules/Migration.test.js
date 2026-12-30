@@ -12,6 +12,7 @@ import {
 	keyed,
 	lostMoveAnswer,
 	needsServerGuide,
+	offersUsernames,
 	openMigration,
 	PROJECTS,
 	reasonText,
@@ -151,6 +152,18 @@ it("a move request without an answer: follows the running move, else says done o
 		{ engine: "sqlite", move: { ...move, state: "failed" } },
 	]) {
 		assert.deepEqual(lostMoveAnswer(database, "postgres"), { result: "unknown" });
+	}
+});
+
+it("usernames are offered once no move can change the database any more", () => {
+	assert.equal(offersUsernames(null, false), true);
+	assert.equal(offersUsernames({ result: "restarted" }, false), true);
+	// a move runs, or is about to
+	assert.equal(offersUsernames(null, true), false);
+	assert.equal(offersUsernames({ result: "failed" }, true), false);
+	// it can be tried again, or may still run: a name saved now could stay in the database that is left
+	for (const result of ["failed", "timeout", "unknown"]) {
+		assert.equal(offersUsernames({ result }, false), false, result);
 	}
 });
 

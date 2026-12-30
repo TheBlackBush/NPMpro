@@ -3,9 +3,10 @@ import { ApiErrorContent, Button, ErrorAlert } from "src/components";
 import { intl, T } from "src/locale";
 import { failedStepOf, moveAsApiError, needsEmptyTarget, stepName } from "src/modules/DatabaseMove";
 import { lockedListItems } from "src/modules/LockedLists";
-import { resultKinds, splitNotes } from "src/modules/Migration";
+import { offersUsernames, resultKinds, splitNotes } from "src/modules/Migration";
 import { StatusAlert } from "src/pages/Settings/StatusAlert";
 import { Notes } from "./Notes";
+import { Usernames } from "./Usernames";
 
 const engineLabel = (engine) => intl.formatMessage({ id: `settings.database.engine.${engine}` });
 const stepLabel = (move) => stepName(failedStepOf(move), (id) => intl.formatMessage({ id }));
@@ -164,6 +165,7 @@ function ResultStep({ result, preview, choices, move, busy, onRetryMove, onOpenD
 					<T id="settings.backup.restore.runtime-failed" data={{ groups: result.runtimeFailed.join(", ") }} />
 				</StatusAlert>
 			) : null}
+			{offersUsernames(move, busy) ? <Usernames /> : null}
 			<Notes titleId="migration.preview.attention" notes={splitNotes(preview.notes).attention} />
 		</>
 	);

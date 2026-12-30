@@ -127,6 +127,15 @@ export const lostMoveAnswer = (database, engine) => {
 };
 
 /**
+ * Whether the result may offer to save usernames: with no move, or after a finished one. While a move runs, or can be
+ * tried again, or may still run, a name saved now would land in the database that is being left
+ *
+ * @param   {?Object} move  { result }, null when no move has ended
+ * @param   {boolean} busy  a move is being started or runs
+ */
+export const offersUsernames = (move, busy) => !busy && (move === null || move.result === "restarted");
+
+/**
  * What came over, in the order of the menu. Custom nginx files have no rows, so the answer does not count them: their
  * number is the preview's
  *

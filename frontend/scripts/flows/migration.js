@@ -68,9 +68,18 @@ async function wizard({ admin }) {
 		"**/api/migration/folder": answer(refusal("migration.error.no-sqlite", 400), 400),
 		"**/api/database": answer({ source: "default", engine: "sqlite", tables: [], move: null }),
 		"**/api/database/test": answer({ error: { code: 400, message: "flow refused" } }, 400),
+		// two users without a username: the result offers the ones of their addresses
+		"**/api/users": answer(
+			["one", "two"].map((name, index) => ({
+				id: index + 2,
+				name: `Flow ${name}`,
+				email: `flow-${name}@example.com`,
+				npmpro_username: null,
+			})),
+		),
 	};
 	for (const [url, response] of Object.entries(routes)) {
-		// biome-ignore lint/performance/noAwaitInLoops: four short calls
+		// biome-ignore lint/performance/noAwaitInLoops: a few short calls
 		await page.route(url, (route) => route.fulfill(response));
 	}
 	await page.route("**/api/migration/flow-token", (route) => {
@@ -137,6 +146,13 @@ async function wizard({ admin }) {
 			{ users: true, custom_nginx: false, confirm: true },
 		];
 		if (JSON.stringify(sent) !== JSON.stringify(wanted)) throw new Error(`the wizard sent ${JSON.stringify(sent)}`);
+		// no username is chosen for the user
+		const boxes = dialog.getByRole("checkbox");
+		await dialog.getByRole("checkbox", { name: "flow-two" }).waitFor();
+		if ((await boxes.count()) !== 2 || (await dialog.getByRole("checkbox", { checked: true }).count()) !== 0)
+			throw new Error("the usernames are not offered unchecked");
+		if (!(await dialog.getByRole("button", { name: "Save usernames" }).isDisabled()))
+			throw new Error("usernames can be saved although none is chosen");
 		await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
 		await dialog.waitFor({ state: "hidden" });
 	} finally {
