@@ -37,7 +37,7 @@ A retry only writes the saved config of the host again and tests it with nginx. 
 
 ## Access lists
 
-Access lists combine basic auth users and allow/deny rules for IP addresses or ranges. Each IP rule can have a comment ("Comment (optional)") to remember why it is there. A host or location can use several access lists. They are evaluated top-down in the order shown in the UI, and **Satisfy Any** comes from the first one. The Authorization header reaches the upstream only when every list that has users has **Pass Auth to Upstream** on.
+Access lists combine basic auth users and allow/deny rules for IP addresses or ranges. Each IP rule can have a comment ("Comment (optional)") to remember why it is there. A host or location can use several access lists. They are evaluated top-down in the order shown in the UI, and **Satisfy Any** comes from the first one. The Authorization header reaches the upstream only when every list that has users has **Pass Auth to Upstream** on. To protect only a part of an app, put the list on the host and open single locations, see [Paths and locations](Host-options#paths-and-locations).
 
 The Countries tab allows or blocks visitors by country: a list with country rules shows a badge in the table, and the rules need a GeoIP country database to take effect, see [Security: Geoblocking](Security-Geoblocking#geoblocking).
 
