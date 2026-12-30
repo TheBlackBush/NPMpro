@@ -261,6 +261,7 @@ it("shows the failure when the health check has no maintenance and the move fail
 
 it("reloads when the restarted backend has no move or another one", async () => {
 	for (const database of [{ move: null }, { move: { id: "b", state: "failed" } }]) {
+		// biome-ignore lint/performance/noAwaitInLoops: one case after the other
 		const { result } = await resolveMoveEnd({
 			moveId: "a",
 			expectRestart: true,
@@ -297,10 +298,9 @@ it("waits through maintenance and failed health checks while a restart is expect
 	const { result } = await resolveMoveEnd({
 		moveId: "a",
 		expectRestart: true,
-		fetchHealth: async () => {
+		fetchHealth: () => {
 			const answer = answers[asked++];
-			if (answer instanceof Error) throw answer;
-			return answer;
+			return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
 		},
 		fetchDatabase: async () => ({ move: null }),
 		...fakeClock(),

@@ -366,10 +366,7 @@ it("names the custom nginx files of the installation that stay out, from an arch
 		"data/nginx/custom/sub/a.conf",
 	];
 	// a copy, a website
-	const unrelated = [
-		"data/backup/custom_nginx/my copy.conf",
-		"data/html/shop/nginx/custom/my shop.conf",
-	];
+	const unrelated = ["data/backup/custom_nginx/my copy.conf", "data/html/shop/nginx/custom/my shop.conf"];
 	const names = [
 		`custom_nginx/${"a/".repeat(14)}f.conf`,
 		"custom_nginx/my dir/keys.json",
