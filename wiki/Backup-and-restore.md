@@ -78,3 +78,5 @@ Automatic backups and scheduled backups with the **Instance key** protection are
 - The mail password is in a backup only with secrets. Without them a merge keeps the password this instance has, and a restore leaves it empty: enter it in Settings, Notifications.
 - A webhook restored without its URL and secrets (a backup without secrets, or values this instance could not open when the backup was made) comes back off with the reason **Restored without its URL**. Enter the URL, save, and a new secret is shown once. No `webhook.disabled` event or mail is sent for it. A webhook restored with its URL and secret starts a fresh failing period. **Replace** removes the delivery log of the replaced webhooks; a merge skips a webhook whose name already exists.
 - Restoring or merging the users, OIDC, runtime settings, CrowdSec, Monitoring (GeoIP), Notifications and Webhooks parts needs a signed-in session: an API token is refused.
+
+To bring in an installation of nginx-proxy-manager, use [the wizard](Migrating-from-Nginx-Proxy-Manager#with-the-wizard) at the end of the same page.

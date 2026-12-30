@@ -16,6 +16,8 @@ NPMpro keeps its hosts, certificates, users, settings, the audit log and the tra
 
 After a move it also says when and from which engine NPMpro was moved.
 
+A [takeover of an older installation](Migrating-from-Nginx-Proxy-Manager#with-the-wizard) can start this move for you.
+
 ## Requirements for a move
 
 | Engine | Minimum |
