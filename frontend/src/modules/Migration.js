@@ -45,6 +45,24 @@ export const stepsFor = (database) => STEPS.filter((step) => step !== "database"
 const namesOf = (preview, key) => (key === "settingsDefaultSite" ? [] : (preview.items[key] ?? []));
 
 /**
+ * A React key for each entry of a list whose texts can repeat (two certificates with one name)
+ *
+ * @returns {Array<{ key: string, item: * }>}
+ */
+export const keyed = (items, textOf = String) => {
+	const seen = new Map();
+	return items.map((item) => {
+		const text = textOf(item);
+		const nth = seen.get(text) ?? 0;
+		seen.set(text, nth + 1);
+		return { key: `${nth}:${text}`, item };
+	});
+};
+
+/** How many entries a list does not show: the preview holds at most 200 names of a kind or note. No list: none */
+export const unlisted = (shown, count) => (shown.length > 0 ? Math.max(0, count - shown.length) : 0);
+
+/**
  * @param   {Object}   preview
  * @param   {Object}   choices  { users, customNginx }
  * @returns {Array<{ key: string, labelId: string, count: number, names: string[] }>}  what comes over, empty kinds out

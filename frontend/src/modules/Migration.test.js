@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { test as it } from "node:test";
 import {
 	asksForDatabase,
 	canRetryWithoutCustom,
 	isExpired,
 	KINDS,
+	keyed,
 	PROJECTS,
 	reasonText,
 	splitNotes,
 	stepsFor,
 	takenKinds,
+	unlisted,
 } from "./Migration.js";
 
 const failure = (id) => ({ payload: { error: { message_i18n: id } } });
@@ -85,4 +88,35 @@ it("the commands stop the container, read it read-only and keep the file private
 		assert.ok(command.startsWith("docker stop "));
 		assert.ok(command.includes(":ro ") && command.includes("umask 077") && command.endsWith(`> ${file})`));
 	}
+});
+
+it("names that repeat get keys of their own", () => {
+	const keys = keyed(["a", "b", "a"]).map(({ key }) => key);
+	assert.equal(new Set(keys).size, 3);
+	assert.deepEqual(
+		keyed([{ email: "x" }], (user) => user.email),
+		[{ key: "0:x", item: { email: "x" } }],
+	);
+});
+
+it("a cut list says how many are not shown, a kind without a list nothing", () => {
+	assert.equal(unlisted(["a", "b"], 5), 3);
+	assert.equal(unlisted(["a"], 1), 0);
+	assert.equal(unlisted([], 1), 0);
+});
+
+it("every error and note of the backend has a text, and every such text a code", () => {
+	const backend = new URL("../../../backend/", import.meta.url);
+	const folder = new URL("lib/migration/", backend);
+	const sources = [new URL("internal/migration.js", backend), ...readdirSync(folder).map((f) => new URL(f, folder))]
+		.map((file) => readFileSync(file, "utf8"))
+		.join("\n");
+	const texts = Object.keys(JSON.parse(readFileSync(new URL("../../translations/ui/en.json", import.meta.url))));
+	const textsOf = (prefix) => texts.filter((id) => id.startsWith(prefix)).map((id) => id.slice(prefix.length));
+	const codesOf = (pattern) => [...new Set([...sources.matchAll(pattern)].map((match) => match.groups.code))];
+	const inOrder = (list) => list.sort((one, other) => one.localeCompare(other));
+	const errors = codesOf(/new MigrationError\(\s*"(?<code>[a-z-]+)"/gu);
+	const notes = codesOf(/\bcode: "(?<code>[a-z-]+)"/gu);
+	assert.deepEqual(inOrder(textsOf("migration.error.")), inOrder(errors));
+	assert.deepEqual(inOrder(textsOf("migration.note.")), inOrder(notes));
 });
