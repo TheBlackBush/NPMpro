@@ -4,6 +4,7 @@ import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { MigrationError } from "./errors.js";
+import { partsOf } from "./old-layout.js";
 
 // Writing the files that are taken over into the private stage folder, with the limits both sources share.
 
@@ -13,15 +14,34 @@ const LIMITS = {
 	unpacked: 8 * 1024 ** 3,
 	// and what it may really unpack to, with headers, padding and whatever no entry declares
 	plain: 9 * 1024 ** 3,
-	// one path, one long name or pax header, and all paths of the files together: they are held in memory
+	// one path in bytes and in parts, and all paths together: they are held in memory
 	path: 4096,
-	meta: 64 * 1024,
+	parts: 16,
 	paths: 32 * 1024 ** 2,
 	database: 1024 ** 3,
 	file: 16 * 1024 ** 2,
 	taken: 2 * 1024 ** 3,
 	// stays free on the volume of the data folder
 	reserve: 256 * 1024 ** 2,
+};
+
+/**
+ * What both sources ask for every entry they list, before anything is made of its path
+ *
+ * @returns {Function}  (path) => why the listing is refused, or null
+ */
+const createListing = (limits) => {
+	let entries = 0;
+	let bytes = 0;
+	return (raw) => {
+		const length = Buffer.byteLength(raw);
+		entries += 1;
+		bytes += length;
+		if (entries > limits.entries) return "too many entries";
+		if (length > limits.path) return "a path is too long";
+		if (partsOf(raw).length > limits.parts) return "a path has too many folders";
+		return bytes > limits.paths ? "its file names are too large" : null;
+	};
 };
 
 const tooLarge = (rel) =>
@@ -85,4 +105,4 @@ const openRegular = async (file) => {
 	return null;
 };
 
-export { createTaker, ensureSpace, freeBytes, LIMITS, openRegular };
+export { createListing, createTaker, ensureSpace, freeBytes, LIMITS, openRegular };

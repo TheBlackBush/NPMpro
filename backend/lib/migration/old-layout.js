@@ -14,7 +14,6 @@ const SIDE_FILES = ["", "-wal", "-journal"];
 const DATA_MARKER =
 	/(?:^|\/)(?:custom_ssl|nginx\/(?:proxy_host|default_host|default_www)|tls\/certbot)\/|(?:^|\/)keys\.json$/u;
 const NUMBERED = "npm-\\d+";
-const CUSTOM_CERTIFICATES = "data/tls/custom/";
 // the folders, as they are mounted below the import folder, that can hold a file that is taken
 const WANTED_FOLDERS = new RegExp(
 	`^(?:data(?:/(?:npmplus|npmpro|html|custom_nginx(?:/.*)?|custom_ssl(?:/${NUMBERED})?|nginx(?:/(?:custom|default_www))?|tls(?:/(?:mtls|custom(?:/${NUMBERED})?|certbot(?:/(?:renewal|accounts(?:/.*)?|archive(?:/${NUMBERED})?))?))?))?|letsencrypt(?:/(?:renewal|accounts(?:/.*)?|archive(?:/${NUMBERED})?))?)$`,
@@ -25,13 +24,15 @@ const below = (root, rel) => (root === "" ? rel : `${root}/${rel}`);
 const depthOf = (rel) => rel.split("/").length;
 const folderOf = (rel) => (rel.includes("/") ? path.posix.dirname(rel) : "");
 
+const partsOf = (raw) => raw.split("/").filter((part) => part !== "" && part !== ".");
+
 /**
  * @param   {string}  raw  the path of an archive entry
  * @returns {?string}  the plain relative path, null for one that leaves the archive
  */
 const plainPath = (raw) => {
-	if (typeof raw !== "string" || raw.includes("\0")) return null;
-	const parts = raw.split("/").filter((part) => part !== "" && part !== ".");
+	if (raw.includes("\0")) return null;
+	const parts = partsOf(raw);
 	return parts.includes("..") ? null : parts.join("/");
 };
 
@@ -116,7 +117,8 @@ const CERTBOT_FILES = [
 	/^accounts\/.+$/u,
 ];
 
-// { target, older, name }: name is the path below the data folder
+// { target, slot, older, name }: name is the path below the data folder; what has one slot never comes from two places:
+// a custom certificate is one folder, and an older file cannot stand where a newer folder is
 const matchOf = (layout, rel) => {
 	for (const suffix of SIDE_FILES)
 		if (rel === `${layout.database}${suffix}`) return { target: `db/${DATABASE}${suffix}` };
@@ -131,7 +133,9 @@ const matchOf = (layout, rel) => {
 	const name = dataRoot === "" ? rel : rel.slice(dataRoot.length + 1);
 	for (const [pattern, folder, older] of DATA_FILES) {
 		const match = pattern.exec(name);
-		if (match) return { target: `data/${folder}${match.groups.name}`, older, name };
+		if (!match) continue;
+		const [first] = match.groups.name.split("/");
+		return { target: `data/${folder}${match.groups.name}`, slot: `${folder}${first}`, older, name };
 	}
 	return null;
 };
@@ -142,13 +146,6 @@ const matchOf = (layout, rel) => {
  * @returns {?string}  "db/database.sqlite..." or "data/<path in NPMpro's data folder>", null for a file that stays out
  */
 const targetOf = (layout, rel) => matchOf(layout, rel)?.target ?? null;
-
-// a custom certificate is one folder: its files never come from two places
-const groupOf = (target) => (target.startsWith(CUSTOM_CERTIFICATES) ? path.posix.dirname(target) : target);
-const withParents = (target) => {
-	const parts = target.split("/");
-	return parts.map((_, index) => parts.slice(0, index + 1).join("/"));
-};
 
 /**
  * The files to take: where an old and a new name lead to one place, the newer one wins
@@ -165,13 +162,12 @@ const selectFiles = (layout, paths) => {
 		const match = matchOf(layout, rel);
 		if (!match) continue;
 		found.push({ rel, ...match });
-		// the folders above it too: an older file cannot stand where a newer folder is
-		if (!match.older) for (const taken of withParents(match.target)) newer.add(taken);
+		if (!match.older) newer.add(match.slot);
 	}
 	const targets = new Map();
 	const older = [];
 	for (const file of found) {
-		if (file.older && newer.has(groupOf(file.target))) older.push(file.name);
+		if (file.older && newer.has(file.slot)) older.push(file.name);
 		else targets.set(file.rel, file.target);
 	}
 	return { targets, older: older.sort((a, b) => (a < b ? -1 : 1)) };
@@ -180,4 +176,4 @@ const selectFiles = (layout, paths) => {
 /** Whether a folder of the mounted import folder can hold a file that is taken */
 const mayHold = (folder) => WANTED_FOLDERS.test(folder);
 
-export { DATABASE, findLayout, mayHold, plainPath, selectFiles, targetOf };
+export { DATABASE, findLayout, mayHold, partsOf, plainPath, selectFiles, targetOf };

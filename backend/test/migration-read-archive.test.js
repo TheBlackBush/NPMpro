@@ -208,6 +208,74 @@ it("refuses a repeated path before anything is written, and a plain tar without 
 	await assert.rejects(run(gzipSync(cut)), code("invalid-archive"));
 });
 
+it("refuses a path with too many folders, taken or not, before anything is made of it", async () => {
+	const deep = (parts) => `data/custom_nginx/${"a/".repeat(parts - 3)}f`;
+	const { files } = await run(tarOf(DB, entry(deep(16), "x")));
+	assert.ok(files.includes(deep(16)));
+	// a few kilobytes of upload that would be a thousand times as much once every folder has a string of its own
+	const many = Array.from({ length: 600 }, (_, n) => [
+		longName(`data/custom_nginx/${n}/${"a/".repeat(2000)}f`),
+		entry("x", "1"),
+	]).flat();
+	await assert.rejects(run(gzipSync(tarOf(DB, ...many))), code("invalid-archive"));
+	for (const type of ["0", "2", "5", "7"]) {
+		await assert.rejects(run(tarOf(DB, entry(`logs/${"a/".repeat(15)}f`, "", { type }))), code("invalid-archive"));
+	}
+	const { importDir, stageDir } = await mounted({ [deep(16)]: "x" });
+	await readFolder({ importDir, stageDir });
+	const tooDeep = await mounted({ [deep(17)]: "x" });
+	await assert.rejects(readFolder(tooDeep), code("too-large"));
+});
+
+it("a mounted folder holds the limits of the paths too", async () => {
+	const files = { "data/custom_nginx/http.conf": "x" };
+	const folder = await mounted(files);
+	await assert.rejects(readFolder({ ...folder, limits: { ...LIMITS, paths: 40 } }), code("too-large"));
+	await assert.rejects(readFolder({ ...folder, limits: { ...LIMITS, path: 26 } }), code("too-large"));
+	await readFolder(folder);
+});
+
+// one pax record: its length counts itself
+const pax = (key, value) => {
+	const rest = ` ${key}=${value}\n`;
+	let length = rest.length + 1;
+	while (`${length}${rest}`.length !== length) length = `${length}${rest}`.length;
+	return entry("PaxHeader/x", `${length}${rest}`, { type: "x" });
+};
+
+it("a large extended attribute does not refuse the archive, an endless one does", async () => {
+	const withAttribute = (size) =>
+		tarOf(DB, pax("SCHILY.xattr.user.x", "a".repeat(size)), entry("data/logs/a.log", "x"));
+	await run(withAttribute(70_000));
+	await assert.rejects(run(withAttribute(1024 ** 2)), code("invalid-archive"));
+});
+
+it("names at most fifty things, and none at any length", async () => {
+	const special = Array.from({ length: 60 }, (_, n) =>
+		entry(`data/custom_ssl/npm-${n + 1}/a.pem`, "", { type: "7" }),
+	);
+	await assert.rejects(run(tarOf(DB, ...special)), (error) => {
+		const lines = error.details.split("\n");
+		return error.code === "unsupported-entry" && lines.length === 51 && lines.at(-1) === "+10";
+	});
+	const long = `${"a".repeat(3000)}/database.sqlite`;
+	assert.throws(
+		() => findLayout([long, `b/${long}`]),
+		(error) => error.code === "several-found" && error.details.length < 2100,
+	);
+});
+
+it("tells names the archive repeats as a folder from a stage that cannot be written", async () => {
+	const both = tarOf(DB, entry("data/custom_nginx/a", "x"), entry("data/custom_nginx/a/b", "x"));
+	await assert.rejects(run(both), code("invalid-archive"));
+	const file = path.join(dir, "no-stage.tar");
+	await writeFile(file, tarOf(DB));
+	await assert.rejects(
+		readArchive({ file, stageDir: "/proc/no-stage", free: async () => 1024 ** 4 }),
+		(error) => error.syscall === "mkdir" && error.code !== "invalid-archive",
+	);
+});
+
 it("counts every unpacked byte, also the ones no entry declares", async () => {
 	const limits = { ...LIMITS, plain: 1024 ** 2 };
 	const padding = randomBytes(2 * 1024 ** 2);
@@ -231,7 +299,11 @@ it("says which wanted file is packed as a sparse or contiguous entry", async () 
 	execFileSync("truncate", ["-s", "1M", path.join(source, "data/database.sqlite")]);
 	for (const format of ["gnu", "posix"]) {
 		const packed = execFileSync("tar", ["-S", `--format=${format}`, "-C", source, "-cz", "data"]);
-		await assert.rejects(run(packed), code("unsupported-entry"), format);
+		await assert.rejects(
+			run(packed),
+			(error) => error.code === "unsupported-entry" && error.details === "data/database.sqlite",
+			format,
+		);
 	}
 });
 
@@ -280,6 +352,14 @@ it("the newer of an old and a new name wins, certificates by their folder", asyn
 	]) {
 		assert.equal(await readFile(path.join(stageDir, rel), "utf8"), "new", rel);
 	}
+});
+
+it("an old file does not stand where a newer folder of its name is", async () => {
+	const { result, files } = await run(
+		tarOf(DB, entry("data/nginx/custom/a.conf", "old"), entry("data/custom_nginx/a.conf/b.conf", "new")),
+	);
+	assert.deepEqual(result.older, ["nginx/custom/a.conf"]);
+	assert.deepEqual(files, ["data/custom_nginx/a.conf/b.conf", "db/database.sqlite"]);
 });
 
 it("a folder called letsencrypt above the data does not hide the custom certificates", () => {

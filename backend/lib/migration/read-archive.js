@@ -5,7 +5,7 @@ import { entries } from "tar";
 import { GZIP_MAGIC, plainTar } from "../backup/archive.js";
 import { MigrationError } from "./errors.js";
 import { findLayout, plainPath, selectFiles, targetOf } from "./old-layout.js";
-import { createTaker, ensureSpace, LIMITS } from "./take-files.js";
+import { createListing, createTaker, ensureSpace, LIMITS } from "./take-files.js";
 
 const TRAILING_SLASH = /\/$/u;
 // the entry types that hold a file in a way that is not read
@@ -67,30 +67,25 @@ const openTar = async (file, limits) => {
 /**
  * Reads every entry of a tar or tar.gz once; onFile gets the plain path and the body of each regular file, onSpecial the
  * path of a file that is stored in a way that is not read; links and devices are only counted. A path that leaves the
- * archive or is too long, too many entries or too many unpacked bytes refuse it.
+ * archive, too many or too long paths, or too many unpacked bytes refuse it.
  */
 const walk = async (file, { onFile, onSpecial = () => {} }, limits) => {
 	const tar = await openTar(file, limits);
-	let count = 0;
+	const refusalOf = createListing(limits);
 	let bytes = 0;
-	let names = 0;
 	let links = 0;
 	try {
-		for await (const entry of entries(tar.tarInput, { strict: true, maxMetaEntrySize: limits.meta })) {
-			count += 1;
+		// tar itself refuses a long name or pax header above 1 MiB
+		for await (const entry of entries(tar.tarInput, { strict: true })) {
+			const refusal = refusalOf(entry.path);
+			if (refusal !== null) throw invalidArchive(refusal);
 			bytes += entry.size ?? 0;
-			if (count > limits.entries) throw invalidArchive("too many entries");
 			if (bytes > limits.unpacked) throw invalidArchive("its content is too large");
-			const length = Buffer.byteLength(entry.path);
-			if (length > limits.path) throw invalidArchive("a path is too long");
 			const rel = plainPath(entry.path.replace(TRAILING_SLASH, ""));
 			if (rel === null) throw invalidArchive("a path leaves the archive");
-			if (entry.type === "File" || SPECIAL.has(entry.type)) {
-				names += length;
-				if (names > limits.paths) throw invalidArchive("its file names are too large");
-				if (entry.type === "File") await onFile(rel, entry);
-				else onSpecial(rel.replace(SPARSE_FOLDER, ""));
-			} else if (entry.type !== "Directory") links += 1;
+			if (entry.type === "File") await onFile(rel, entry);
+			else if (SPECIAL.has(entry.type)) onSpecial(rel.replace(SPARSE_FOLDER, ""));
+			else if (entry.type !== "Directory") links += 1;
 		}
 		await tar.finish();
 		return { links };
@@ -122,9 +117,11 @@ const readArchive = async ({ file, stageDir, limits = LIMITS, free }) => {
 	const layout = findLayout([...sizes.keys(), ...special]);
 	const unreadable = [...special].filter((rel) => targetOf(layout, rel) !== null);
 	if (unreadable.length > 0) {
-		throw new MigrationError("unsupported-entry", "A file is stored as a sparse or contiguous entry", {
-			details: unreadable,
-		});
+		throw new MigrationError(
+			"unsupported-entry",
+			"A file is stored as a sparse or contiguous entry: pack the folder again without that (GNU tar without -S)",
+			{ details: unreadable },
+		);
 	}
 	for (const rel of repeated) if (targetOf(layout, rel) !== null) throw twice(rel);
 	const { targets, older } = selectFiles(layout, [...sizes.keys()]);
