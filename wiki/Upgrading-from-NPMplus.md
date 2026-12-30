@@ -9,6 +9,8 @@ docker stop npmplus
 (umask 077; docker run --rm --volumes-from npmplus:ro alpine tar -C / -cz --exclude=data/nginx/logs --exclude='data/nginx/*.log*' --exclude=data/goaccess data > npmplus-export.tar.gz)
 ```
 
+Replace `npmplus` in both places when your container has another name.
+
 An installation with an external database can only be upgraded in place.
 
 ## Before you start

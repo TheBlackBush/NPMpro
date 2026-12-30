@@ -2,35 +2,47 @@
 
 **Migrating back to the original nginx-proxy-manager is not possible.** Make a backup before migrating, so you can revert if needed.
 
-There are two ways. The wizard brings everything into a new NPMpro and only reads the old installation, so the old one stays as it was. Use [the old folders](#with-the-old-folders) when the old installation has a MySQL, MariaDB or PostgreSQL database.
+There are two ways. The wizard brings the hosts, certificates, access lists, DNS credentials and users into a new NPMpro and only reads the old installation. You can go back by stopping NPMpro and starting the old container. Use [the old folders](#with-the-old-folders) when the old installation has a MySQL, MariaDB or PostgreSQL database.
 
 ## With the wizard
 
+Do not use the wizard when the old installation uses MySQL, MariaDB or PostgreSQL. If its data folder still holds an old `database.sqlite`, the wizard takes over that old file without a warning.
+
 1. Read [Compatibility](Compatibility) first.
-2. Install NPMpro with a new, empty data folder (see [Installation](Installation)). While the old container still runs, give NPMpro other ports.
-3. Open the web UI, create the administrator and turn on **Take over an existing nginx-proxy-manager or NPMplus**. Later the same window is in Settings, Backup and restore, as long as NPMpro has no hosts, certificates, access lists, DNS credentials or other users.
-4. Run the command the wizard shows on the machine with the old container. It stops the container and packs its files:
+2. Install NPMpro with a new, empty data folder (see [Installation](Installation)). While the old container runs, set `HTTP_PORT=8080`, `HTTPS_PORT=8443` and `NPM_PORT=82` in `compose.yaml`, or other free ports.
+3. Open the web UI. On the setup page turn on **Take over an existing nginx-proxy-manager or NPMplus**, then create the administrator. Later, use **Take over…** in Settings, Backup and restore.
+4. Choose your project under **Old installation** and run the command the wizard shows on the machine with the old container. It stops the container, so your sites are offline until step 9, and packs its files:
 
    ```sh
    docker stop npm
    (umask 077; docker run --rm --volumes-from npm:ro alpine tar -C / -cz --exclude=data/logs data etc/letsencrypt > npm-export.tar.gz)
    ```
 
-5. Upload the file (up to 500 MB). Instead of an upload you can mount the old folders read-only at `/import/data` and `/import/letsencrypt`; the wizard then offers the folder. The certbot folder is read from `/import/letsencrypt` when it is mounted, from `etc/letsencrypt` inside an archive (where the command puts it), or from a `letsencrypt` folder beside the data folder.
+   If your container has another name (see `docker ps -a`), replace `npm` in both places. Copy the file to the computer with your browser.
+5. Upload the file (up to 500 MB). You can also [mount the old folders](#mount-the-old-folders-instead-of-an-upload) instead.
 6. Check the preview: what comes over, what changes and what needs your attention. Two switches leave out the old users or the custom nginx files.
 7. Choose the database: SQLite is recommended. For MySQL, MariaDB or PostgreSQL enter an empty database and test the connection. The data is taken over first and moved to the server afterwards, with one restart (see [Database](Database)).
-8. Take over. NPMpro makes a backup, tests the configuration with nginx and puts everything back when the test fails.
-9. Check your hosts, give NPMpro the ports of the old container, and delete the export file: it holds private keys and passwords.
+8. Select **Take over now**. NPMpro makes a backup first and tests the configuration with nginx. If nginx refuses the custom nginx files, everything is put back and you can choose **Take over without them**. A single host that nginx rejects stays offline, and the result names it.
+9. Remove the port variables of step 2, run `docker compose up -d` and check your hosts. Keep the old container stopped. Delete the export file: it holds private keys and passwords.
 
-Not taken over: logs, statistics, the audit log, sessions, environment values, pictures of users and all settings but the default site. The old users sign in with their old passwords. An old account with the email address of the new administrator becomes part of the new account, whose password stays. Certificates keep working; the preview names those that will not renew by themselves.
+The takeover is offered only while NPMpro has no hosts, streams, certificates, access lists, DNS credentials or other users. After that the card in Settings is gone.
 
-The card for the takeover shows only while NPMpro is new: as soon as it has a host, a stream, a certificate, an access list, a DNS credential or another user, the card is gone.
+Not taken over: logs, statistics, the audit log, sessions, environment values, pictures of users and all settings but the default site.
 
-The preview leaves out custom nginx files nested more than 15 folders deep.
+With **Users** on, the old users sign in with their old passwords. An old account with the email address of the new administrator becomes part of the new account: the new password stays and the old two-factor sign-in is dropped.
 
-If the takeover is interrupted (power loss, container killed), restore the automatic backup made before it.
+The preview names certificates whose files are missing and those that will not renew by themselves.
 
-A `database.sqlite` left in the data folder of an installation that uses MySQL, MariaDB or PostgreSQL cannot be told from a live one, so such an installation cannot use the wizard.
+If the takeover is interrupted (power loss, container killed), open Settings, Backup and restore. Restore the newest **Automatic** backup under Stored backups, with **Replace** and all parts. Then start the takeover again.
+
+### Mount the old folders instead of an upload
+
+1. Stop the old container.
+2. Add `/path/to/old/data:/import/data:ro` to the volumes in `compose.yaml`. For nginx-proxy-manager also add `/path/to/old/letsencrypt:/import/letsencrypt:ro`.
+3. Run `docker compose up -d`, open the wizard and choose **Use the mounted folder**.
+4. Remove the lines when the takeover is done.
+
+If the wizard says that files cannot be read, they belong to another user: upload an archive instead.
 
 ## With the old folders
 
