@@ -21,7 +21,8 @@ const TYPES_TAKEN = [
 	"custom_nginx",
 ];
 const DEFAULT_AVATAR = "/images/default-avatar.jpg";
-const PEM = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/gu;
+// no dash inside: a match never runs past the next line of dashes
+const PEM = /-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/gu;
 const NEWEST_CERT = /^fullchain(?<number>\d+)\.pem$/u;
 
 const readOrNull = async (file) => {
@@ -61,10 +62,8 @@ const splitChain = async (folder) => {
 
 const newestFullchain = async (folder) => {
 	const names = await readdir(folder).catch(() => []);
-	const numbers = names.map((name) => Number(NEWEST_CERT.exec(name)?.groups.number ?? 0));
-	return Math.max(0, ...numbers) > 0
-		? await readOrNull(path.join(folder, `fullchain${Math.max(...numbers)}.pem`))
-		: null;
+	const newest = names.reduce((max, name) => Math.max(max, Number(NEWEST_CERT.exec(name)?.groups.number ?? 0)), 0);
+	return newest > 0 ? await readOrNull(path.join(folder, `fullchain${newest}.pem`)) : null;
 };
 
 // the date of the certificate itself: the stored one can be old when the last renewals ran outside the application

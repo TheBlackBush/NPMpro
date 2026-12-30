@@ -13,9 +13,7 @@ const WORK_DIR = "/tmp/certbot-work";
 const LOGS_DIR = "/tmp/certbot-log";
 const ACCOUNTS = "tls/certbot/accounts";
 const ACCOUNT_ID = /^[0-9a-f]{32}$/u;
-const SECTION = /^\[\s*(?<name>[^[\]]+?)\s*\]$/u;
-const SUBSECTION = /^\[\[\s*(?<name>[^[\]]+?)\s*\]\]$/u;
-const LINE = /^(?<name>[^=]+?)\s*=\s*(?<value>.*)$/u;
+const BRACKET = /[[\]]/u;
 const VERSION = /^\d+(?:\.\d+)*$/u;
 const DOMAIN = /^(?:\*\.)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*$|^\[?[0-9A-Fa-f:.]+\]?$/u;
 const BOOLEAN = /^(?:true|false)$/iu;
@@ -44,6 +42,13 @@ const authenticators = () =>
 const refused = (label, reason) =>
 	new BackupError("invalid-item", `The renewal settings of the certificate ${label} cannot be imported: ${reason}`);
 
+// the name between the brackets, null for a line that is no such heading; the line can have any length
+const headingOf = (line, open, close) => {
+	if (!(line.startsWith(open) && line.endsWith(close)) || line.length <= open.length + close.length) return null;
+	const name = line.slice(open.length, -close.length);
+	return BRACKET.test(name) ? null : name.trim();
+};
+
 /**
  * The renewal conf as { top: Map, params: Map, webrootMap: Map }; comments, unknown sections and lines that are no
  * key = value are left out
@@ -58,19 +63,21 @@ const parseRenewalConf = (text) => {
 	for (const raw of String(text).split("\n")) {
 		const line = raw.trim();
 		if (line === "" || line.startsWith("#")) continue;
-		const sub = SUBSECTION.exec(line);
-		if (sub) {
-			section = inParams && sub.groups.name === "webroot_map" ? out.webrootMap : null;
+		const sub = headingOf(line, "[[", "]]");
+		if (sub !== null) {
+			section = inParams && sub === "webroot_map" ? out.webrootMap : null;
 			continue;
 		}
-		const head = SECTION.exec(line);
-		if (head) {
-			inParams = head.groups.name === "renewalparams";
+		const head = headingOf(line, "[", "]");
+		if (head !== null) {
+			inParams = head === "renewalparams";
 			section = inParams ? out.params : null;
 			continue;
 		}
-		const pair = LINE.exec(line);
-		if (section && pair && !section.has(pair.groups.name)) section.set(pair.groups.name, pair.groups.value.trim());
+		const at = line.indexOf("=");
+		if (!section || at < 1) continue;
+		const name = line.slice(0, at).trimEnd();
+		if (!section.has(name)) section.set(name, line.slice(at + 1).trim());
 	}
 	return out;
 };
