@@ -86,6 +86,34 @@ NPMpro tells CrowdSec with a header in its own request to AppSec. It sets or rem
 
 To remove the rule again, take the line out of the acquisition file first, restart CrowdSec, and then delete the file.
 
+### Apps such as Emby
+
+For apps with a path of their own: the rest of the host keeps the check. Without this, CrowdSec soon bans the app's address.
+
+1. [Add the rule](#turn-it-off-for-one-host) to CrowdSec, and leave the host's **Disable bot detection** off.
+2. In the proxy host, open **Custom Locations** and choose **Add Location**: path `/emby`, forward settings as the host's.
+3. Turn on **Disable bot detection** for this location and save.
+
+No slash after `/emby`, although the window warns: `/emby/` would leave out Emby's live connection, `/embywebsocket`.
+
+Check: in a private window, `/emby/System/Info/Public` shows Emby's answer and `/web/index.html` shows the check.
+
+| Path | Bot detection | Other AppSec checks |
+|---|---|---|
+| `/`, `/web/index.html` | on | on |
+| `/emby/...`, `/embywebsocket` | off | on |
+| `/EMBY/...` (other capitals) | on | on |
+
+What stays open:
+
+- Emby also serves its web client at `/emby/web/index.html`, so a bot can use it without the check. Use strong passwords.
+- Log-based bans still apply, for example after repeated wrong passwords.
+- In the open web client, after CrowdSec restarts, reload the page if new screens stay empty.
+
+To lift a ban: `docker exec crowdsec cscli decisions delete --ip 203.0.113.7`.
+
+Another app's paths show with `grep app.example.com /opt/npmpro/nginx/logs/access.log`. If it has no path of its own, [turn the check off for the host](#turn-it-off-for-one-host).
+
 ## The page visitors see
 
 While CrowdSec checks a browser, the visitor sees a short page. You choose it in **Settings, Landing pages**, card **Access and security**, line **CrowdSec bot detection**. There is nothing to set up in CrowdSec for it:
