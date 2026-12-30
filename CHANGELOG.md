@@ -13,6 +13,10 @@ release notes.
 
 - **Take over an older installation:** a new NPMpro brings over the hosts, certificates, access lists, DNS credentials and users of nginx-proxy-manager or its fork, from an uploaded archive or a read-only folder. A preview shows what comes over, what changes and what needs your attention; a backup and an nginx test protect the instance, and the old installation is only read. The data can go into MySQL, MariaDB or PostgreSQL in the same run. Turn it on at the setup or open it in Settings, Backup and restore. See [Migrating](https://github.com/TheBlackBush/NPMpro/wiki/Migrating-from-Nginx-Proxy-Manager#with-the-wizard).
 
+### Fixed
+
+- **CrowdSec:** a request path with a `..` segment is refused with 400 where AppSec checks the request, unless **Disable bot detection** is on for the host or location. Browsers resolve `..` in an address before they send it, so normal visitors do not notice. See [Troubleshooting](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Troubleshooting#a-path-with--answers-with-400).
+
 ## [2026.12.2] - 2026-12-29
 
 ### Added

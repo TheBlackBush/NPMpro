@@ -39,10 +39,10 @@ it("only adds to lib/crowdsec.lua: the header is off for the switch and removed 
 	);
 });
 
-it("applies the patch in the image build as the last bouncer patch, before the files move", () => {
+it("applies the patch in the image build after the key refused patch, before the files move", () => {
 	assert.ok(DOCKERFILE.includes(`source=patches/${PATCH_NAME},target=/tmp/${PATCH_NAME}`), "bind mount");
 	const apply = DOCKERFILE.indexOf(`git apply /tmp/${PATCH_NAME}`);
-	assert.equal(DOCKERFILE.lastIndexOf("git apply /tmp/lua-cs-bouncer-"), apply, "the last one");
+	assert.ok(apply > DOCKERFILE.indexOf("git apply /tmp/lua-cs-bouncer-appsec-key-refused.patch"), "after");
 	assert.ok(DOCKERFILE.indexOf("mv /src/lua-cs-bouncer/lib/*") > apply, "before the files move");
 });
 

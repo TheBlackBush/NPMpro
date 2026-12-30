@@ -238,6 +238,7 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     --mount=type=bind,source=patches/lua-cs-bouncer-appsec-client-headers.patch,target=/tmp/lua-cs-bouncer-appsec-client-headers.patch \
     --mount=type=bind,source=patches/lua-cs-bouncer-appsec-key-refused.patch,target=/tmp/lua-cs-bouncer-appsec-key-refused.patch \
     --mount=type=bind,source=patches/lua-cs-bouncer-bot-detection.patch,target=/tmp/lua-cs-bouncer-bot-detection.patch \
+    --mount=type=bind,source=patches/lua-cs-bouncer-dot-segments.patch,target=/tmp/lua-cs-bouncer-dot-segments.patch \
     echo "Alpine packages of ${ALPINE_REFRESH:-any week}" && \
     apk upgrade --no-cache -a && \
     apk add --no-cache tzdata tini dinit llvm-libunwind libc++ \
@@ -287,6 +288,9 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     # a proxy host or location with bot detection turned off tells CrowdSec so in a header of the AppSec request, and a
     # client-sent one is removed (patches/lua-cs-bouncer-bot-detection.patch)
     git apply /tmp/lua-cs-bouncer-bot-detection.patch && \
+    # where the AppSec checks a request and the bot detection switch is not set, a path with a ".." segment gets a 400
+    # (patches/lua-cs-bouncer-dot-segments.patch)
+    git apply /tmp/lua-cs-bouncer-dot-segments.patch && \
     cd /app && \
     mv /src/lua-cs-bouncer/lib/* /usr/local/share/lua/5.1 && \
     mv /src/lua-cs-bouncer/templates/captcha.html /etc/captcha.html.original && \
