@@ -125,7 +125,7 @@ Some writes need a signed-in session, whatever the token's switches. A token tha
 | Notifications settings (public URL, default mail language) | The public URL is the address in password reset links. |
 | Webhooks: create, edit, rotate the secret | The request chooses where signed deliveries go, and the signing secret is in the answer only. |
 | A backup or an export with **Include secrets** | The file holds private keys, password hashes and credentials, and comes back in the same request. |
-| Taking over an older installation (`/api/migration`) | It replaces the users and every item of the instance. |
+| Taking over an older installation (`/api/migration`) | It fills an empty instance with the items, and by choice the users, of another installation. |
 | The passphrase of a backup schedule (create, or edit with a passphrase) | A passphrase the token chooses would open the secrets of every scheduled backup. |
 | Testing a database move target and starting a move | A test connects to a server the request chooses and sends a password there; a move sends every table, password and token hashes to the target. |
 | Restoring or merging the Users, OIDC, Notifications, Runtime, CrowdSec, Monitoring (GeoIP) and Webhooks parts of a backup | They change who signs in or where a stored secret goes. |

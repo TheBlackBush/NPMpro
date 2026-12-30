@@ -4,6 +4,8 @@ import { MIGRATIONS } from "./schema.js";
 // NPMpro's migrations for a database that is not the one in use (an older installation that is taken over, a test).
 // Two of them reach outside the database: recache_gravatars fetches pictures from the network, hard_delete removes
 // picture files below the data folder. Knex cannot pass them options, so this source gives them a stand-in and a root.
+// The DNS credentials migration runs as it is and seals with the instance key (made below the data folder when there is
+// none), so that the converted rows can be read by this instance.
 
 // biome-ignore lint/security/noSecrets: a migration file name
 const GRAVATARS = "20260913183435_recache_gravatars.js";
