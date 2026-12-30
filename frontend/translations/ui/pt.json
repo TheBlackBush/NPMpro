@@ -3240,6 +3240,7 @@
 	"user.unlink-oidc.content": "O próximo início de sessão OIDC com este endereço de email volta a vincular a conta, à conta do fornecedor que inicia sessão. Continuar?",
 	"user.username.hint": "Opcional: pode iniciar sessão com ele em vez do endereço de e-mail. 2 a 32 letras (de a a z), algarismos, pontos, hífenes ou sublinhados, com uma letra ou um algarismo no início e no fim.",
 	"username": "Nome de Utilizador",
+	"username.use-suggestion": "Usar {name}",
 	"users": "Utilizadores",
 	"users.lead": "Quem pode iniciar sessão no NPMpro e o que cada conta pode fazer.",
 	"users.oidc-hint": "Os utilizadores também podem iniciar sessão com OIDC.",

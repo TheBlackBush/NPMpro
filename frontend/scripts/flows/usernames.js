@@ -92,6 +92,9 @@ async function usernameSignIn({ admin, base, browser }) {
 		await listShows(page, null);
 		await rowAction(page, "Flow Username", "Edit");
 		const edit = profile(page);
+		// the part of the email address before the @, offered while the field is empty
+		await page.getByTestId("username-suggestion").click();
+		if ((await edit.field.inputValue()) !== USERNAME_EMAIL.split("@")[0]) throw new Error("no username suggested");
 		await edit.field.fill("flow user");
 		await edit.save.click();
 		await edit.error.filter({ hasText: INVALID }).waitFor();

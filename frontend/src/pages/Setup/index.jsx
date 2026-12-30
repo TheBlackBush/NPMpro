@@ -4,6 +4,7 @@ import { createSetupUser } from "src/api/backend";
 import { ApiErrorContent, ErrorAlert, FormSubmit, HookForm, SwitchField, useAppForm } from "src/components";
 import { PasswordInput } from "src/components/Form";
 import { FieldMessage } from "src/components/Form/FieldMessage";
+import { Suggestion } from "src/components/Form/UsernameSuggestion";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "src/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "src/components/ui/field";
 import { Input } from "src/components/ui/input";
@@ -127,6 +128,7 @@ export default function Setup() {
 							register={register}
 							error={errors.npmproUsername}
 						/>
+						<Suggestion />
 						<PasswordInput
 							{...register("password")}
 							id="password"

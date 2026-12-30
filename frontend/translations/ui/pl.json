@@ -3240,6 +3240,7 @@
 	"user.unlink-oidc.content": "Następne logowanie OIDC z tym adresem e-mail ponownie powiąże konto z kontem dostawcy, które się zaloguje. Kontynuować?",
 	"user.username.hint": "Opcjonalnie: możesz logować się nią zamiast adresem e-mail. Od 2 do 32 liter (a do z), cyfr, kropek, myślników lub podkreśleń, z literą lub cyfrą na początku i na końcu.",
 	"username": "Nazwa użytkownika",
+	"username.use-suggestion": "Użyj {name}",
 	"users": "Użytkownicy",
 	"users.lead": "Kto może się logować do NPMpro i co wolno każdemu kontu.",
 	"users.oidc-hint": "Użytkownicy mogą też logować się przez OIDC.",

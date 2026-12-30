@@ -3240,6 +3240,7 @@
 	"user.unlink-oidc.content": "Il prossimo accesso OIDC con questo indirizzo email collega di nuovo l'account, all'account del provider che accede. Continuare?",
 	"user.username.hint": "Facoltativo: puoi usarlo per accedere al posto dell'indirizzo email. Da 2 a 32 lettere (dalla a alla z), cifre, punti, trattini o trattini bassi, con una lettera o una cifra all'inizio e alla fine.",
 	"username": "Nome Utente",
+	"username.use-suggestion": "Usa {name}",
 	"users": "Utenti",
 	"users.lead": "Chi può accedere a NPMpro e cosa può fare ogni account.",
 	"users.oidc-hint": "Gli utenti possono accedere anche con OIDC.",

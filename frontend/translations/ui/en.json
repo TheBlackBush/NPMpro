@@ -3240,6 +3240,7 @@
 	"user.unlink-oidc.content": "The next OIDC sign-in with this email address links the account again, to the provider account that signs in. Continue?",
 	"user.username.hint": "Optional: you can sign in with it instead of the email address. 2 to 32 letters (a to z), digits, dots, dashes or underscores, starting and ending with a letter or digit.",
 	"username": "Username",
+	"username.use-suggestion": "Use {name}",
 	"users": "Users",
 	"users.lead": "Who can sign in to NPMpro and what each account may do.",
 	"users.oidc-hint": "Users can also sign in with OIDC.",

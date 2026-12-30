@@ -3240,6 +3240,7 @@
 	"user.unlink-oidc.content": "De volgende OIDC-aanmelding met dit e-mailadres koppelt het account opnieuw, aan het provideraccount dat zich aanmeldt. Doorgaan?",
 	"user.username.hint": "Optioneel: je kunt hiermee inloggen in plaats van met het e-mailadres. 2 tot 32 letters (a tot z), cijfers, punten, streepjes of onderstrepingstekens, met een letter of cijfer aan het begin en het einde.",
 	"username": "Gebruikersnaam",
+	"username.use-suggestion": "{name} gebruiken",
 	"users": "Gebruikers",
 	"users.lead": "Wie zich bij NPMpro kan aanmelden en wat elk account mag doen.",
 	"users.oidc-hint": "Gebruikers kunnen ook inloggen met OIDC.",
