@@ -14,6 +14,12 @@ const SIDE_FILES = ["", "-wal", "-journal"];
 const DATA_MARKER =
 	/(?:^|\/)(?:custom_ssl|nginx\/(?:proxy_host|default_host|default_www)|tls\/certbot)\/|(?:^|\/)keys\.json$/u;
 const NUMBERED = "npm-\\d+";
+const CUSTOM_CERTIFICATES = "data/tls/custom/";
+// the folders, as they are mounted below the import folder, that can hold a file that is taken
+const WANTED_FOLDERS = new RegExp(
+	`^(?:data(?:/(?:npmplus|npmpro|html|custom_nginx(?:/.*)?|custom_ssl(?:/${NUMBERED})?|nginx(?:/(?:custom|default_www))?|tls(?:/(?:mtls|custom(?:/${NUMBERED})?|certbot(?:/(?:renewal|accounts(?:/.*)?|archive(?:/${NUMBERED})?))?))?))?|letsencrypt(?:/(?:renewal|accounts(?:/.*)?|archive(?:/${NUMBERED})?))?)$`,
+	"u",
+);
 
 const below = (root, rel) => (root === "" ? rel : `${root}/${rel}`);
 const depthOf = (rel) => rel.split("/").length;
@@ -42,15 +48,21 @@ const rootsOf = (paths) => {
 	return roots;
 };
 
-// the folder of certbot: inside the data folder, or a folder named letsencrypt anywhere (the shortest path)
+// the folder of certbot: inside the data folder, or a folder named letsencrypt anywhere (the shortest path), but not one
+// that holds the data folder itself
 const certbotRootOf = (paths, dataRoot) => {
 	const inside = below(dataRoot, "tls/certbot");
 	if (paths.some((rel) => rel.startsWith(`${inside}/`))) return inside;
 	const found = new Set();
 	for (const rel of paths) {
 		const parts = rel.split("/");
-		const at = parts.indexOf("letsencrypt");
-		if (at !== -1 && at < parts.length - 1) found.add(parts.slice(0, at + 1).join("/"));
+		for (let at = parts.indexOf("letsencrypt"); at !== -1; at = parts.indexOf("letsencrypt", at + 1)) {
+			if (at === parts.length - 1) break;
+			const folder = parts.slice(0, at + 1).join("/");
+			if (dataRoot === folder || dataRoot.startsWith(`${folder}/`)) continue;
+			found.add(folder);
+			break;
+		}
 	}
 	return [...found].sort((a, b) => depthOf(a) - depthOf(b) || (a < b ? -1 : 1))[0] ?? null;
 };
@@ -87,16 +99,16 @@ const findLayout = (paths) => {
 	return { project, dataRoot, certbotRoot: certbotRootOf(paths, dataRoot), database };
 };
 
-// [old path below the data folder, NPMpro's path]; both projects are asked with every line, an upgraded folder can hold
-// the older names
+// [old path below the data folder, NPMpro's path, whether it is the older name]; both projects are asked with every
+// line, an upgraded folder can hold the older names
 const DATA_FILES = [
-	[new RegExp(`^custom_ssl/(?<name>${NUMBERED}/[a-z_]+\\.pem)$`, "u"), "tls/custom/"],
-	[new RegExp(`^tls/custom/(?<name>${NUMBERED}/[a-z_]+\\.pem)$`, "u"), "tls/custom/"],
-	[new RegExp(`^tls/mtls/(?<name>${NUMBERED}\\.pem)$`, "u"), "tls/mtls/"],
-	[/^nginx\/custom\/(?<name>[A-Za-z0-9._-]+\.conf)$/u, "custom_nginx/"],
-	[/^custom_nginx\/(?<name>(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+)$/u, "custom_nginx/"],
-	[/^nginx\/default_www\/(?<name>index\.html)$/u, "public/html/"],
-	[/^html\/(?<name>index\.html)$/u, "public/html/"],
+	[new RegExp(`^custom_ssl/(?<name>${NUMBERED}/[a-z_]+\\.pem)$`, "u"), "tls/custom/", true],
+	[new RegExp(`^tls/custom/(?<name>${NUMBERED}/[a-z_]+\\.pem)$`, "u"), "tls/custom/", false],
+	[new RegExp(`^tls/mtls/(?<name>${NUMBERED}\\.pem)$`, "u"), "tls/mtls/", false],
+	[/^nginx\/custom\/(?<name>[A-Za-z0-9._-]+\.conf)$/u, "custom_nginx/", true],
+	[/^custom_nginx\/(?<name>(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+)$/u, "custom_nginx/", false],
+	[/^nginx\/default_www\/(?<name>index\.html)$/u, "public/html/", true],
+	[/^html\/(?<name>index\.html)$/u, "public/html/", false],
 ];
 const CERTBOT_FILES = [
 	new RegExp(`^archive/${NUMBERED}/[a-z]+\\d+\\.pem$`, "u"),
@@ -104,27 +116,68 @@ const CERTBOT_FILES = [
 	/^accounts\/.+$/u,
 ];
 
-/**
- * @param   {Object}  layout  from findLayout
- * @param   {string}  rel     a plain relative file path
- * @returns {?string}  "db/database.sqlite..." or "data/<path in NPMpro's data folder>", null for a file that stays out
- */
-const targetOf = (layout, rel) => {
-	for (const suffix of SIDE_FILES) if (rel === `${layout.database}${suffix}`) return `db/${DATABASE}${suffix}`;
+// { target, older, name }: name is the path below the data folder
+const matchOf = (layout, rel) => {
+	for (const suffix of SIDE_FILES)
+		if (rel === `${layout.database}${suffix}`) return { target: `db/${DATABASE}${suffix}` };
 	const { certbotRoot, dataRoot } = layout;
 	if (certbotRoot !== null && rel.startsWith(`${certbotRoot}/`)) {
 		const name = rel.slice(certbotRoot.length + 1);
 		const target = `tls/certbot/${name}`;
 		const taken = CERTBOT_FILES.some((pattern) => pattern.test(name)) && TYPES.certificates.files.allow(target);
-		return taken ? `data/${target}` : null;
+		return taken ? { target: `data/${target}` } : null;
 	}
 	if (dataRoot !== "" && !rel.startsWith(`${dataRoot}/`)) return null;
 	const name = dataRoot === "" ? rel : rel.slice(dataRoot.length + 1);
-	for (const [pattern, folder] of DATA_FILES) {
+	for (const [pattern, folder, older] of DATA_FILES) {
 		const match = pattern.exec(name);
-		if (match) return `data/${folder}${match.groups.name}`;
+		if (match) return { target: `data/${folder}${match.groups.name}`, older, name };
 	}
 	return null;
 };
 
-export { DATABASE, findLayout, plainPath, targetOf };
+/**
+ * @param   {Object}  layout  from findLayout
+ * @param   {string}  rel     a plain relative file path
+ * @returns {?string}  "db/database.sqlite..." or "data/<path in NPMpro's data folder>", null for a file that stays out
+ */
+const targetOf = (layout, rel) => matchOf(layout, rel)?.target ?? null;
+
+// a custom certificate is one folder: its files never come from two places
+const groupOf = (target) => (target.startsWith(CUSTOM_CERTIFICATES) ? path.posix.dirname(target) : target);
+const withParents = (target) => {
+	const parts = target.split("/");
+	return parts.map((_, index) => parts.slice(0, index + 1).join("/"));
+};
+
+/**
+ * The files to take: where an old and a new name lead to one place, the newer one wins
+ *
+ * @param   {Object}    layout  from findLayout
+ * @param   {string[]}  paths   plain relative file paths
+ * @returns {{ targets: Map<string, string>, older: string[] }}  path => target, and the paths that are left out for a
+ *          newer one, below the data folder
+ */
+const selectFiles = (layout, paths) => {
+	const found = [];
+	const newer = new Set();
+	for (const rel of paths) {
+		const match = matchOf(layout, rel);
+		if (!match) continue;
+		found.push({ rel, ...match });
+		// the folders above it too: an older file cannot stand where a newer folder is
+		if (!match.older) for (const taken of withParents(match.target)) newer.add(taken);
+	}
+	const targets = new Map();
+	const older = [];
+	for (const file of found) {
+		if (file.older && newer.has(groupOf(file.target))) older.push(file.name);
+		else targets.set(file.rel, file.target);
+	}
+	return { targets, older: older.sort((a, b) => (a < b ? -1 : 1)) };
+};
+
+/** Whether a folder of the mounted import folder can hold a file that is taken */
+const mayHold = (folder) => WANTED_FOLDERS.test(folder);
+
+export { DATABASE, findLayout, mayHold, plainPath, selectFiles, targetOf };

@@ -11,6 +11,12 @@ const LIMITS = {
 	entries: 200_000,
 	// what an archive may claim to unpack to, the skipped files included
 	unpacked: 8 * 1024 ** 3,
+	// and what it may really unpack to, with headers, padding and whatever no entry declares
+	plain: 9 * 1024 ** 3,
+	// one path, one long name or pax header, and all paths of the files together: they are held in memory
+	path: 4096,
+	meta: 64 * 1024,
+	paths: 32 * 1024 ** 2,
 	database: 1024 ** 3,
 	file: 16 * 1024 ** 2,
 	taken: 2 * 1024 ** 3,
@@ -21,6 +27,9 @@ const LIMITS = {
 const tooLarge = (rel) =>
 	new MigrationError("too-large", "A file is larger than this takes over", { status: 413, details: [rel] });
 
+const noSpace = (options) =>
+	new MigrationError("no-space", "There is not enough free space in the data folder", { status: 507, ...options });
+
 const freeBytes = async (dir) => {
 	const info = await statfs(dir);
 	return info.bavail * info.bsize;
@@ -29,12 +38,12 @@ const freeBytes = async (dir) => {
 /** Refuses work that would leave less than the reserve on the volume of dir */
 const ensureSpace = async (dir, bytes, { limits = LIMITS, free = freeBytes } = {}) => {
 	if ((await free(dir)) < bytes + limits.reserve) {
-		throw new MigrationError("no-space", "There is not enough free space in the data folder", { status: 507 });
+		throw noSpace();
 	}
 };
 
 /**
- * A writer into stageDir: write(target, size, readable) takes one file, never over another and never more bytes than
+ * A writer into stageDir: write(target, readable) takes one file, never over another and never more bytes than
  * the limits, whatever size the source named
  */
 const createTaker = ({ stageDir, limits = LIMITS }) => {
@@ -57,8 +66,12 @@ const createTaker = ({ stageDir, limits = LIMITS }) => {
 				},
 			});
 			const file = path.join(stageDir, target);
-			await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
-			await pipeline(readable, count, createWriteStream(file, { flags: "wx", mode: 0o600 }));
+			try {
+				await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+				await pipeline(readable, count, createWriteStream(file, { flags: "wx", mode: 0o600 }));
+			} catch (error) {
+				throw error.code === "ENOSPC" ? noSpace({ cause: error }) : error;
+			}
 		},
 	};
 };

@@ -218,6 +218,7 @@
 							"code": {
 								"type": "string",
 								"enum": [
+									"older-files",
 									"cache-assets",
 									"block-exploits",
 									"websockets",

@@ -1,14 +1,28 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import {
+	chmod,
+	mkdir,
+	mkdtemp,
+	readdir,
+	readFile,
+	readlink,
+	rename,
+	rm,
+	stat,
+	symlink,
+	writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { after, before, it } from "node:test";
 import { gzipSync } from "node:zlib";
-import { findLayout, targetOf } from "../lib/migration/old-layout.js";
+import { findLayout, selectFiles, targetOf } from "../lib/migration/old-layout.js";
 import { readArchive } from "../lib/migration/read-archive.js";
 import { readFolder } from "../lib/migration/read-folder.js";
-import { LIMITS } from "../lib/migration/take-files.js";
+import { createTaker, LIMITS } from "../lib/migration/take-files.js";
 
 // Hostile and odd archives. The tar blocks are written by hand: no tar program writes most of them.
 
@@ -74,7 +88,7 @@ it("takes the known files only, from a plain and a gzip tar, whatever folder it 
 		);
 		for (const bytes of [tar, gzipSync(tar)]) {
 			const { result, files } = await run(bytes);
-			assert.deepEqual(result, { project: "npm", skippedLinks: 1 });
+			assert.deepEqual(result, { project: "npm", skippedLinks: 1, older: [] });
 			assert.deepEqual(files, [
 				"data/custom_nginx/http.conf",
 				"data/tls/certbot/archive/npm-1/cert1.pem",
@@ -101,9 +115,9 @@ it("never writes a link, a device or a path outside the archive", async () => {
 	}
 });
 
-it("refuses a second file for one place, damaged data and another format", async () => {
+it("refuses the same path twice, damaged data and another format", async () => {
 	await assert.rejects(
-		run(tarOf(DB, entry("data/nginx/custom/http.conf", "a"), entry("data/custom_nginx/http.conf", "b"))),
+		run(tarOf(DB, entry("data/custom_nginx/http.conf", "a"), entry("./data/custom_nginx/http.conf", "b"))),
 		code("invalid-archive"),
 	);
 	const packed = gzipSync(tarOf(DB, entry("data/nginx/custom/http.conf", randomBytes(4096))));
@@ -138,7 +152,7 @@ it("a mounted folder: links are not followed, logs are not listed", async () => 
 	await writeFile(path.join(importDir, "letsencrypt/renewal/npm-1.conf"), "conf");
 	await symlink(outside, path.join(importDir, "data/custom_ssl/npm-1/privkey.pem"));
 	await symlink("/etc", path.join(importDir, "data/custom_nginx"));
-	assert.deepEqual(await readFolder({ importDir, stageDir }), { project: "npm", skippedLinks: 0 });
+	assert.deepEqual(await readFolder({ importDir, stageDir }), { project: "npm", skippedLinks: 2, older: [] });
 	const files = (await readdir(stageDir, { recursive: true })).filter((name) => path.extname(name) !== "").sort();
 	assert.deepEqual(files, ["data/tls/certbot/renewal/npm-1.conf", "db/database.sqlite"]);
 });
@@ -163,4 +177,211 @@ it("tells the projects apart and says what else it found", () => {
 	assert.throws(() => layout("data/keys.json"), code("no-sqlite"));
 	assert.throws(() => layout("photos/a.jpg"), code("nothing-found"));
 	assert.throws(() => layout("a/database.sqlite", "b/database.sqlite"), code("several-found"));
+});
+
+const INSTANCE = /INSTANCE/u;
+const eof = (bytes) => bytes.subarray(0, bytes.length - 1024);
+const longName = (name) => entry("././@LongLink", `${name}\0`, { type: "L" });
+
+it("refuses long names and too many bytes of names", async () => {
+	const long = (length) => tarOf(DB, longName(`data/logs/${"a".repeat(length)}`), entry("short", "x"));
+	await run(long(4000));
+	await assert.rejects(run(long(4100)), code("invalid-archive"));
+	await assert.rejects(run(long(70_000)), code("invalid-archive"));
+	await assert.rejects(
+		run(tarOf(DB, entry("data/logs/a", "x")), { limits: { ...LIMITS, paths: 30 } }),
+		code("invalid-archive"),
+	);
+});
+
+it("refuses a repeated path before anything is written, and a plain tar without its end", async () => {
+	const big = entry("data/database.sqlite", "x".repeat(4000));
+	const name = randomBytes(6).toString("hex");
+	const file = path.join(dir, `${name}.tar`);
+	const stageDir = path.join(dir, name);
+	await writeFile(file, tarOf(big, entry("data/database.sqlite", "db")));
+	await mkdir(stageDir);
+	await assert.rejects(readArchive({ file, stageDir }), code("invalid-archive"));
+	assert.deepEqual(await readdir(stageDir), []);
+	const cut = eof(tarOf(DB, entry("data/nginx/custom/http.conf", "a")));
+	await assert.rejects(run(cut), code("invalid-archive"));
+	await assert.rejects(run(gzipSync(cut)), code("invalid-archive"));
+});
+
+it("counts every unpacked byte, also the ones no entry declares", async () => {
+	const limits = { ...LIMITS, plain: 1024 ** 2 };
+	const padding = randomBytes(2 * 1024 ** 2);
+	await assert.rejects(run(gzipSync(Buffer.concat([tarOf(DB), padding])), { limits }), code("invalid-archive"));
+});
+
+it("says which wanted file is packed as a sparse or contiguous entry", async () => {
+	const contiguous = entry("data/database.sqlite", "db", { type: "7" });
+	await assert.rejects(
+		run(tarOf(contiguous)),
+		(error) => error.code === "unsupported-entry" && error.details === "data/database.sqlite",
+	);
+	await assert.rejects(
+		run(tarOf(DB, entry("data/custom_ssl/npm-1/privkey.pem", "k", { type: "7" }))),
+		code("unsupported-entry"),
+	);
+	// an unwanted one is only skipped
+	await run(tarOf(DB, entry("data/logs/a.log", "k", { type: "7" })));
+	const source = path.join(dir, "sparse");
+	await mkdir(path.join(source, "data"), { recursive: true });
+	execFileSync("truncate", ["-s", "1M", path.join(source, "data/database.sqlite")]);
+	for (const format of ["gnu", "posix"]) {
+		const packed = execFileSync("tar", ["-S", `--format=${format}`, "-C", source, "-cz", "data"]);
+		await assert.rejects(run(packed), code("unsupported-entry"), format);
+	}
+});
+
+it("a full disk is named as one", async () => {
+	const taker = createTaker({ stageDir: path.join(dir, "full") });
+	const full = new Readable({
+		read() {
+			this.destroy(Object.assign(new Error("no space left"), { code: "ENOSPC", syscall: "write" }));
+		},
+	});
+	await assert.rejects(taker.write("data/x", full), code("no-space"));
+});
+
+it("the newer of an old and a new name wins, certificates by their folder", async () => {
+	const tar = tarOf(
+		DB,
+		entry("data/nginx/custom/http.conf", "old"),
+		entry("data/custom_nginx/http.conf", "new"),
+		entry("data/nginx/custom/stream.conf", "only old"),
+		entry("data/nginx/default_www/index.html", "old"),
+		entry("data/html/index.html", "new"),
+		entry("data/custom_ssl/npm-1/privkey.pem", "old"),
+		entry("data/custom_ssl/npm-1/chain.pem", "old"),
+		entry("data/tls/custom/npm-1/privkey.pem", "new"),
+		entry("data/custom_ssl/npm-2/privkey.pem", "only old"),
+	);
+	const { result, stageDir, files } = await run(tar);
+	assert.deepEqual(result.older, [
+		"custom_ssl/npm-1/chain.pem",
+		"custom_ssl/npm-1/privkey.pem",
+		"nginx/custom/http.conf",
+		"nginx/default_www/index.html",
+	]);
+	assert.deepEqual(files, [
+		"data/custom_nginx/http.conf",
+		"data/custom_nginx/stream.conf",
+		"data/public/html/index.html",
+		"data/tls/custom/npm-1/privkey.pem",
+		"data/tls/custom/npm-2/privkey.pem",
+		"db/database.sqlite",
+	]);
+	for (const rel of [
+		"data/custom_nginx/http.conf",
+		"data/public/html/index.html",
+		"data/tls/custom/npm-1/privkey.pem",
+	]) {
+		assert.equal(await readFile(path.join(stageDir, rel), "utf8"), "new", rel);
+	}
+});
+
+it("a folder called letsencrypt above the data does not hide the custom certificates", () => {
+	const paths = [
+		"letsencrypt/data/database.sqlite",
+		"letsencrypt/data/custom_ssl/npm-1/privkey.pem",
+		"letsencrypt/letsencrypt/renewal/npm-2.conf",
+	];
+	const layout = findLayout(paths);
+	assert.equal(layout.certbotRoot, "letsencrypt/letsencrypt");
+	assert.deepEqual([...selectFiles(layout, paths).targets.values()].sort(), [
+		"data/tls/certbot/renewal/npm-2.conf",
+		"data/tls/custom/npm-1/privkey.pem",
+		"db/database.sqlite",
+	]);
+	assert.equal(targetOf(layout, paths[1]), "data/tls/custom/npm-1/privkey.pem");
+});
+
+it("keeps the modes of the stage private", async () => {
+	const { stageDir } = await run(tarOf(DB, entry("data/custom_nginx/a/b.conf", "x")));
+	assert.equal((await stat(path.join(stageDir, "data/custom_nginx/a"))).mode % 0o1000, 0o700);
+	assert.equal((await stat(path.join(stageDir, "data/custom_nginx/a/b.conf"))).mode % 0o1000, 0o600);
+});
+
+const mounted = async (files) => {
+	const importDir = await mkdtemp(path.join(dir, "mounted-"));
+	const stageDir = await mkdtemp(path.join(dir, "mounted-stage-"));
+	for (const [rel, text] of Object.entries({ "data/database.sqlite": "db", ...files })) {
+		await mkdir(path.dirname(path.join(importDir, rel)), { recursive: true });
+		await writeFile(path.join(importDir, rel), text);
+	}
+	return { importDir, stageDir };
+};
+const openBelow = async (folder) => {
+	const fds = await readdir("/proc/self/fd");
+	const targets = await Promise.all(fds.map((fd) => readlink(`/proc/self/fd/${fd}`).catch(() => "")));
+	return targets.filter((target) => target.startsWith(`${folder}/`));
+};
+const staged = async (stageDir) =>
+	(await readdir(stageDir, { recursive: true, withFileTypes: true })).filter((item) => item.isFile());
+
+it("a refused folder leaves no file open", async () => {
+	const { importDir, stageDir } = await mounted({});
+	// a file where the stage wants a folder: the write is refused before it owns the handle
+	await writeFile(path.join(stageDir, "db"), "in the way");
+	await assert.rejects(readFolder({ importDir, stageDir }));
+	assert.deepEqual(await openBelow(importDir), []);
+});
+
+it("a mounted folder: a root that is a link is not entered", async () => {
+	const { importDir, stageDir } = await mounted({});
+	const outside = await mkdtemp(path.join(dir, "outside-"));
+	await mkdir(path.join(outside, "renewal"));
+	await writeFile(path.join(outside, "renewal/npm-1.conf"), "outside");
+	await symlink(outside, path.join(importDir, "letsencrypt"));
+	assert.equal((await readFolder({ importDir, stageDir })).skippedLinks, 1);
+	assert.equal((await staged(stageDir)).length, 1);
+});
+
+it("a mounted folder that changes while it is read is refused", async () => {
+	for (const change of ["link", "gone"]) {
+		const { importDir, stageDir } = await mounted({ "data/custom_nginx/x/secret.conf": "listed" });
+		const outside = await mkdtemp(path.join(dir, "outside-"));
+		await writeFile(path.join(outside, "secret.conf"), "INSTANCE KEY");
+		const free = async () => {
+			await rename(path.join(importDir, "data/custom_nginx/x"), path.join(importDir, "moved"));
+			if (change === "link") await symlink(outside, path.join(importDir, "data/custom_nginx/x"));
+			return 1024 ** 4;
+		};
+		await assert.rejects(readFolder({ importDir, stageDir, free }), code("folder-changed"), change);
+		for (const item of await staged(stageDir)) {
+			assert.doesNotMatch(await readFile(path.join(item.parentPath, item.name), "utf8"), INSTANCE);
+		}
+		assert.deepEqual(await openBelow(importDir), []);
+	}
+});
+
+it("a mounted folder: letsencrypt as a file, folders count as entries", async () => {
+	const { importDir, stageDir } = await mounted({ letsencrypt: "a file" });
+	await readFolder({ importDir, stageDir });
+	const many = await mounted({});
+	for (let n = 0; n < 5; n++) await mkdir(path.join(many.importDir, `data/empty-${n}`));
+	await assert.rejects(readFolder({ ...many, limits: { ...LIMITS, entries: 3 } }), code("too-large"));
+});
+
+// root reads every file, so the refusals can only be seen as another user
+it("a mounted folder: names what cannot be read, only where something is taken", {
+	skip: process.getuid() === 0,
+}, async () => {
+	const { importDir, stageDir } = await mounted({ "data/mysql/ibdata": "x", "data/custom_nginx/http.conf": "x" });
+	await chmod(path.join(importDir, "data/mysql"), 0o000);
+	try {
+		await readFolder({ importDir, stageDir });
+		// listed, but nothing in it can be looked at
+		await chmod(path.join(importDir, "data/custom_nginx"), 0o600);
+		const again = await mkdtemp(path.join(dir, "mounted-stage-"));
+		await assert.rejects(
+			readFolder({ importDir, stageDir: again }),
+			(error) => error.code === "unreadable" && error.details === "data/custom_nginx/http.conf",
+		);
+	} finally {
+		await chmod(path.join(importDir, "data/mysql"), 0o700);
+		await chmod(path.join(importDir, "data/custom_nginx"), 0o700);
+	}
 });

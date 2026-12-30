@@ -1,19 +1,25 @@
-import { lstat, opendir } from "node:fs/promises";
+import { lstat, opendir, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import { MigrationError } from "./errors.js";
-import { findLayout, targetOf } from "./old-layout.js";
+import { findLayout, mayHold, selectFiles } from "./old-layout.js";
 import { createTaker, ensureSpace, LIMITS, openRegular } from "./take-files.js";
 
 // The folders of the old installation mounted into the container: <import>/data and, for nginx-proxy-manager,
-// <import>/letsencrypt. They are only read.
+// <import>/letsencrypt. They are only read, and no link in them is followed.
 
 const DENIED = new Set(["EACCES", "EPERM"]);
+// what reading a listed file says when it is no longer what the listing saw
+const CHANGED = new Set(["ENOENT", "ENOTDIR", "ELOOP"]);
 // large folders without anything to take
 const SKIPPED = new Set(["data/logs", "data/goaccess", "data/crowdsec", "data/nginx/cache"]);
 
 const unreadable = (files) =>
 	new MigrationError("unreadable", "Files of the old installation cannot be read, upload an archive instead", {
 		details: files.slice(0, 50),
+	});
+const changed = (rel) =>
+	new MigrationError("folder-changed", "The folder changed while it was read: stop the old container and try again", {
+		details: [rel],
 	});
 
 /** Whether <import>/data is there */
@@ -23,62 +29,116 @@ const folderOffered = async (importDir) =>
 const listFolder = async (importDir, limits) => {
 	const files = [];
 	const denied = [];
+	let count = 0;
+	let links = 0;
+	const refuse = (error, rel) => {
+		if (error.code === "ENOENT") return;
+		if (!DENIED.has(error.code)) throw error;
+		// a folder that nothing is taken from may be closed
+		if (mayHold(rel)) denied.push(`${rel}/`);
+	};
 	const visit = async (rel) => {
 		let folder;
 		try {
 			folder = await opendir(path.join(importDir, rel));
 		} catch (error) {
-			if (error.code === "ENOENT") return;
-			if (!DENIED.has(error.code)) throw error;
-			denied.push(`${rel}/`);
+			refuse(error, rel);
 			return;
 		}
 		for await (const entry of folder) {
 			const below = `${rel}/${entry.name}`;
+			count += 1;
+			if (count > limits.entries) {
+				throw new MigrationError("too-large", "The folder holds too many files", { status: 413 });
+			}
 			// a link is not followed: a folder is only entered when the listing calls it one
 			if (entry.isDirectory()) {
 				if (!SKIPPED.has(below)) await visit(below);
-			} else if (entry.isFile()) {
-				files.push(below);
-				if (files.length > limits.entries) {
-					throw new MigrationError("too-large", "The folder holds too many files", { status: 413 });
-				}
-			}
+			} else if (entry.isFile()) files.push(below);
+			else links += 1;
 		}
 	};
-	await visit("data");
-	await visit("letsencrypt");
-	return { files, denied };
+	for (const root of ["data", "letsencrypt"]) {
+		let info;
+		try {
+			info = await lstat(path.join(importDir, root));
+		} catch (error) {
+			refuse(error, root);
+			continue;
+		}
+		if (info.isSymbolicLink()) links += 1;
+		else if (info.isDirectory()) await visit(root);
+	}
+	return { files, denied, links };
+};
+
+/**
+ * Opens a listed file, and only that one: a folder above it that became a link since the listing would lead elsewhere.
+ * Null when it may not be read.
+ */
+const openListed = async (importDir, realImportDir, rel) => {
+	let handle;
+	try {
+		handle = await openRegular(path.join(importDir, rel));
+	} catch (error) {
+		if (DENIED.has(error.code)) return null;
+		throw CHANGED.has(error.code) ? changed(rel) : error;
+	}
+	if (handle === null) throw changed(rel);
+	if ((await readlink(`/proc/self/fd/${handle.fd}`)) !== path.join(realImportDir, rel)) {
+		await handle.close();
+		throw changed(rel);
+	}
+	return handle;
 };
 
 /**
  * Takes the files of an older installation out of the mounted folders into stageDir, like readArchive
  *
- * @returns {Promise<{ project: string, skippedLinks: number }>}
+ * @returns {Promise<{ project: string, skippedLinks: number, older: string[] }>}
  */
 const readFolder = async ({ importDir, stageDir, limits = LIMITS, free }) => {
-	const { files, denied } = await listFolder(importDir, limits);
+	const { files, denied, links } = await listFolder(importDir, limits);
 	if (denied.length > 0) throw unreadable(denied);
 	const layout = findLayout(files);
-	const wanted = files.map((rel) => ({ rel, target: targetOf(layout, rel) })).filter(({ target }) => target !== null);
-	const taker = createTaker({ stageDir, limits });
+	const { targets, older } = selectFiles(layout, files);
+	const realImportDir = await realpath(importDir);
 	let needed = 0;
-	for (const { rel } of wanted) needed += (await lstat(path.join(importDir, rel))).size;
-	await ensureSpace(stageDir, needed * 3, { limits, free });
-	for (const { rel, target } of wanted) {
-		let handle = null;
+	for (const rel of targets.keys()) {
 		try {
-			handle = await openRegular(path.join(importDir, rel));
+			needed += (await lstat(path.join(importDir, rel))).size;
 		} catch (error) {
+			if (CHANGED.has(error.code)) throw changed(rel);
 			if (!DENIED.has(error.code)) throw error;
 			denied.push(rel);
 		}
-		// after a refused file the others are only checked, so that one answer names them all
-		if (handle && denied.length === 0) await taker.write(target, handle.createReadStream());
-		else await handle?.close();
 	}
 	if (denied.length > 0) throw unreadable(denied);
-	return { project: layout.project, skippedLinks: 0 };
+	await ensureSpace(stageDir, needed * 3, { limits, free });
+	const taker = createTaker({ stageDir, limits });
+	for (const [rel, target] of targets) {
+		const handle = await openListed(importDir, realImportDir, rel);
+		if (handle === null) {
+			denied.push(rel);
+			continue;
+		}
+		try {
+			// after a refused file the others are only checked, so that one answer names them all
+			if (denied.length === 0) {
+				const source = handle.createReadStream();
+				try {
+					await taker.write(target, source);
+				} finally {
+					source.destroy();
+				}
+			}
+		} finally {
+			// also when the write was refused before the stream took the handle: Node ends on one the collector closes
+			await handle.close();
+		}
+	}
+	if (denied.length > 0) throw unreadable(denied);
+	return { project: layout.project, skippedLinks: links, older };
 };
 
 export { folderOffered, readFolder };

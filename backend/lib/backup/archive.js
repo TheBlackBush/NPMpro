@@ -51,9 +51,10 @@ const invalidArchive = (reason) => new BackupError("invalid-archive", `Invalid b
 
 /**
  * The plain tar of a gzip source, as an iterator that tar may stop without stopping the reading: zlib checks the gzip
- * trailer and the end of the source only once the rest is read with drain().
+ * trailer and the end of the source only once the rest is read with drain(). maxBytes limits all plain bytes, also the
+ * ones no entry declares; a backup has no such limit.
  */
-const plainTar = (source) => {
+const plainTar = (source, { maxBytes = Number.POSITIVE_INFINITY } = {}) => {
 	const gunzip = createGunzip();
 	const chunks = gunzip.iterator({ destroyOnReturn: false });
 	let ended = false;
@@ -75,6 +76,9 @@ const plainTar = (source) => {
 			return res;
 		}
 		plainBytes += res.value.length;
+		if (plainBytes > maxBytes) {
+			throw invalidArchive("its content is too large");
+		}
 		// bytesWritten counts the gzip bytes zlib has used so far, so the ratio holds from the first chunk on
 		if (plainBytes > MAX_RATIO * Math.max(gunzip.bytesWritten, 1)) {
 			throw invalidArchive(`the decompression ratio is above ${MAX_RATIO}`);
