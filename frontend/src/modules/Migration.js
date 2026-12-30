@@ -8,12 +8,15 @@ export const PROJECTS = {
 	npm: {
 		name: "nginx-proxy-manager",
 		file: "npm-export.tar.gz",
+		// the way for an installation with a database server
+		guide: "https://github.com/TheBlackBush/NPMpro/wiki/Migrating-from-Nginx-Proxy-Manager#with-the-old-folders",
 		command:
 			"docker stop npm\n(umask 077; docker run --rm --volumes-from npm:ro alpine tar -C / -cz --exclude=data/logs data etc/letsencrypt > npm-export.tar.gz)",
 	},
 	plus: {
 		name: "NPMplus",
 		file: "npmplus-export.tar.gz",
+		guide: "https://github.com/TheBlackBush/NPMpro/wiki/Upgrading-from-NPMplus",
 		command:
 			"docker stop npmplus\n(umask 077; docker run --rm --volumes-from npmplus:ro alpine tar -C / -cz --exclude=data/nginx/logs --exclude='data/nginx/*.log*' --exclude=data/goaccess data > npmplus-export.tar.gz)",
 	},
@@ -92,6 +95,9 @@ export const canRetryWithoutCustom = (error, { customNginx }, preview) =>
 	customNginx &&
 	preview.counts.customNginx > 0 &&
 	error?.payload?.error?.message_i18n === "backup.error.nginx-failed";
+
+/** Whether the installation has no SQLite database: it can only be upgraded in place, as the wiki describes */
+export const needsServerGuide = (error) => error?.payload?.error?.message_i18n === "migration.error.no-sqlite";
 
 /** Whether the preview is gone (30 minutes, a restart): the files have to be chosen again */
 export const isExpired = (error) =>

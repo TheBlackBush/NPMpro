@@ -157,13 +157,11 @@ const isUseful = (rel) => USEFUL.some((pattern) => pattern.test(rel));
 
 // the folders of the user's own nginx configuration, under the old and the new name
 const CUSTOM_FOLDER = /(?:^|\/)(?:custom_nginx|nginx\/custom)\//u;
-const NEW_CUSTOM_FOLDER = /(?:^|\/)custom_nginx\//u;
 // not printable as it is: control and format characters, line separators
 const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 
 // name is a path below the data folder, or one that ends anywhere in it; a folder ends with a slash
-const isCustomName = (rel) =>
-	CUSTOM_FOLDER.test(rel) && (NEW_CUSTOM_FOLDER.test(rel) || rel.endsWith(".conf") || rel.endsWith("/"));
+const isCustomName = (rel) => CUSTOM_FOLDER.test(rel);
 
 // { target, slot, older, name }: name is the path below the data folder; what has one slot never comes from two places:
 // a custom certificate is one folder, and an older file cannot stand where a newer folder is
@@ -234,7 +232,7 @@ const skippedCustom = (layout, listed, left) => {
 	const names = [...left, ...listed.filter((rel) => isCustomName(rel) && targetOf(layout, rel) === null)]
 		.filter((rel) => rel.startsWith(root))
 		.map((rel) => rel.slice(root.length))
-		.filter((name) => name.startsWith("custom_nginx/") || (name.startsWith("nginx/custom/") && isCustomName(name)));
+		.filter((name) => name.startsWith("custom_nginx/") || name.startsWith("nginx/custom/"));
 	return [...new Set(names)].sort((a, b) => (a < b ? -1 : 1)).map((name) => name.replace(UNPRINTABLE, "\uFFFD"));
 };
 

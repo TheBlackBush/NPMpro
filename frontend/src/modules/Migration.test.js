@@ -11,6 +11,7 @@ import {
 	KINDS,
 	keyed,
 	lostMoveAnswer,
+	needsServerGuide,
 	openMigration,
 	PROJECTS,
 	reasonText,
@@ -22,6 +23,7 @@ import {
 	unlisted,
 } from "./Migration.js";
 
+const WIKI = /^https:\/\/github\.com\/TheBlackBush\/NPMpro\/wiki\/\w/u;
 const failure = (id) => ({ payload: { error: { message_i18n: id } } });
 const counts = Object.fromEntries(KINDS.map(([key]) => [key, 1]));
 const preview = { counts: { ...counts, streams: 0 }, items: { proxyHosts: ["a.example.com"] } };
@@ -191,4 +193,11 @@ it("a window that cannot be loaded does not reload the page, the caller says so"
 	);
 	await assert.rejects(opening);
 	assert.deepEqual(reloads, []);
+});
+
+it("only an installation without SQLite is sent to the guide of its project", () => {
+	assert.equal(needsServerGuide(failure("migration.error.no-sqlite")), true);
+	assert.equal(needsServerGuide(failure("migration.error.nothing-found")), false);
+	assert.equal(needsServerGuide(null), false);
+	for (const { guide } of Object.values(PROJECTS)) assert.match(guide, WIKI);
 });

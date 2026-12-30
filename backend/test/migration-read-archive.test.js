@@ -90,7 +90,13 @@ it("takes the known files only, from a plain and a gzip tar, whatever folder it 
 		);
 		for (const bytes of [tar, gzipSync(tar)]) {
 			const { result, files } = await run(bytes);
-			assert.deepEqual(result, { project: "npm", skippedLinks: 1, older: [], others: [], skippedCustom: [] });
+			assert.deepEqual(result, {
+				project: "npm",
+				skippedLinks: 1,
+				older: [],
+				others: [],
+				skippedCustom: ["nginx/custom/server_proxy.sh"],
+			});
 			assert.deepEqual(files, [
 				"data/custom_nginx/http.conf",
 				"data/tls/certbot/archive/npm-1/cert1.pem",
@@ -355,12 +361,12 @@ it("names the custom nginx files of the installation that stay out, from an arch
 		"data/custom_nginx/my site.conf",
 		"data/custom_nginx/n\u0007w.conf",
 		"data/custom_nginx/x.conf~",
+		"data/nginx/custom/blocklist.txt",
 		"data/nginx/custom/my proxy.conf",
 		"data/nginx/custom/sub/a.conf",
 	];
-	// not a configuration, a copy, a website
+	// a copy, a website
 	const unrelated = [
-		"data/nginx/custom/my script.sh",
 		"data/backup/custom_nginx/my copy.conf",
 		"data/html/shop/nginx/custom/my shop.conf",
 	];
@@ -370,6 +376,7 @@ it("names the custom nginx files of the installation that stay out, from an arch
 		"custom_nginx/my site.conf",
 		"custom_nginx/n\uFFFDw.conf",
 		"custom_nginx/x.conf~",
+		"nginx/custom/blocklist.txt",
 		"nginx/custom/my proxy.conf",
 		"nginx/custom/sub/a.conf",
 	];

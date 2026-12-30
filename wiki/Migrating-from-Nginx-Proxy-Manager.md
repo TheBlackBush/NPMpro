@@ -10,7 +10,7 @@ Do not use the wizard when the old installation uses MySQL, MariaDB or PostgreSQ
 
 1. Read [Compatibility](Compatibility) first.
 2. Install NPMpro with a new, empty data folder (see [Installation](Installation)). While the old container runs, set `HTTP_PORT=8080`, `HTTPS_PORT=8443` and `NPM_PORT=82` in `compose.yaml`, or other free ports.
-3. Open the web UI. On the setup page turn on **Take over an existing nginx-proxy-manager or NPMplus**, then create the administrator. Later, use **Take over…** in Settings, Backup and restore.
+3. Open the web UI, at `https://<server-ip>:82` with the ports of step 2. On the setup page turn on **Take over an existing nginx-proxy-manager or NPMplus**, then create the administrator. Later, use **Take over…** in Settings, Backup and restore.
 4. Choose your project under **Old installation** and run the command the wizard shows on the machine with the old container. It stops the container, so your sites are offline until step 9, and packs its files:
 
    ```sh
@@ -23,7 +23,7 @@ Do not use the wizard when the old installation uses MySQL, MariaDB or PostgreSQ
 6. Check the preview: what comes over, what changes and what needs your attention. Two switches leave out the old users or the custom nginx files.
 7. Choose the database: SQLite is recommended. For MySQL, MariaDB or PostgreSQL enter an empty database and test the connection. The data is taken over first and moved to the server afterwards, with one restart (see [Database](Database)).
 8. Select **Take over now**. NPMpro makes a backup first and tests the configuration with nginx. If nginx refuses the custom nginx files, everything is put back and you can choose **Take over without them**. A single host that nginx rejects stays offline, and the result names it.
-9. Remove the port variables of step 2, run `docker compose up -d` and check your hosts. Keep the old container stopped. Delete the export file: it holds private keys and passwords.
+9. Remove the port variables of step 2, run `docker compose up -d` and check your hosts. The web UI is on port 81 again. Keep the old container stopped, also after a reboot: `docker update --restart=no npm`. Delete the export file: it holds private keys and passwords.
 
 The takeover is offered only while NPMpro has no hosts, streams, certificates, access lists, DNS credentials or other users. After that the card in Settings is gone.
 

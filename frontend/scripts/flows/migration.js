@@ -65,6 +65,7 @@ async function wizard({ admin }) {
 	const routes = {
 		"**/api/migration": answer({ available: true, reasons: [], folder: true, max_upload: 1000 }),
 		"**/api/migration/upload": answer({ token: "flow-token", preview: PREVIEW }),
+		"**/api/migration/folder": answer(refusal("migration.error.no-sqlite", 400), 400),
 		"**/api/database": answer({ source: "default", engine: "sqlite", tables: [], move: null }),
 		"**/api/database/test": answer({ error: { code: 400, message: "flow refused" } }, 400),
 	};
@@ -89,6 +90,8 @@ async function wizard({ admin }) {
 		const file = { name: "npm-export.tar.gz", mimeType: "application/gzip", buffer: Buffer.alloc(1001) };
 		await dialog.locator("input[type=file]").setInputFiles(file);
 		await dialog.getByRole("alert").filter({ hasText: "too large" }).waitFor();
+		await dialog.getByRole("button", { name: "Use the mounted folder" }).click();
+		await dialog.getByRole("link", { name: "Open this guide in the wiki" }).waitFor();
 		await dialog.locator("input[type=file]").setInputFiles({ ...file, buffer: Buffer.alloc(10) });
 		await dialog.getByRole("heading", { name: "Needs your attention" }).waitFor();
 		// the default site is a count only: its stored value is not a name

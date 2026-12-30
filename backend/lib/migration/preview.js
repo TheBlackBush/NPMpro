@@ -106,7 +106,7 @@ const buildPreview = async ({ stageDir, project, dropped, notes, refusals, skipp
 	return {
 		project,
 		counts: { ...counts, users: user.length, custom_nginx: customFiles.length },
-		items: { ...items, custom_nginx: customFiles },
+		items: { ...items, custom_nginx: shown(customFiles) },
 		users,
 		notes: [...dropped, ...notes, ...(await itemNotes(stageDir, now))].map(({ code, names }) => ({
 			code,

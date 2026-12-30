@@ -1,11 +1,11 @@
 import { FolderInput, Upload } from "lucide-react";
 import { useId, useRef } from "react";
-import { Button, ErrorAlert, FormField } from "src/components";
+import { ApiErrorContent, Button, ErrorAlert, FormField } from "src/components";
 import { AppSelect } from "src/components/AppSelect";
 import { CodeBox } from "src/components/CodeBox";
 import { Progress } from "src/components/ui/progress";
 import { intl, T } from "src/locale";
-import { PROJECTS } from "src/modules/Migration";
+import { needsServerGuide, PROJECTS } from "src/modules/Migration";
 
 // a part of the command inside a sentence: it never breaks over two lines
 const inline = (text) => <code className="font-mono whitespace-nowrap">{text}</code>;
@@ -25,7 +25,7 @@ const inline = (text) => <code className="font-mono whitespace-nowrap">{text}</c
 function SourceStep({ project, onProject, folder, progress, busy, error, onOpen }) {
 	const baseId = useId();
 	const input = useRef(null);
-	const { command, file } = PROJECTS[project];
+	const { command, file, guide } = PROJECTS[project];
 	const onFile = (event) => {
 		const [chosen] = event.target.files;
 		// the same file can be chosen again after an error
@@ -53,7 +53,16 @@ function SourceStep({ project, onProject, folder, progress, busy, error, onOpen 
 	}
 	return (
 		<>
-			<ErrorAlert error={error} className="mb-3" />
+			{needsServerGuide(error) ? (
+				<ErrorAlert className="mb-3">
+					<ApiErrorContent error={error} />
+					<a href={guide} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+						<T id="migration.link.wiki" />
+					</a>
+				</ErrorAlert>
+			) : (
+				<ErrorAlert error={error} className="mb-3" />
+			)}
 			<p className="mb-3">
 				<T id="migration.source.intro" />
 			</p>

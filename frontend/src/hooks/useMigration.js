@@ -17,8 +17,9 @@ const useApplyMigration = () => {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: ({ token, ...choices }) => applyMigration(token, choices),
-		// not returned: the result, and the move after it, do not wait for every query to be fetched again
-		onSuccess: () => {
+		// also after a takeover that was rolled back: a query can have read its data before that. Not returned: the
+		// result, and the move after it, do not wait for every query to be fetched again
+		onSettled: () => {
 			void queryClient.invalidateQueries();
 		},
 	});
