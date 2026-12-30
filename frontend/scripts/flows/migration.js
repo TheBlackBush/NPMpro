@@ -1,5 +1,5 @@
-// The takeover of an older installation (Settings, Backups). This instance is in use, so its own card must say why it
-// cannot take over one; the wizard itself runs with canned answers of the API: the upload, the preview with its
+// The takeover of an older installation (Settings, Backup and restore). This instance is in use, so its Settings must not
+// offer one; the wizard itself runs with canned answers of the API: the upload, the preview with its
 // switches, the database step with a test, opened files that have expired, a takeover that nginx refuses, the second
 // try without the custom files, and the result. No request of the wizard reaches the backend.
 const CARD = "Take over nginx-proxy-manager";
@@ -34,14 +34,14 @@ const RESULT = {
 };
 
 async function usedInstance({ admin }) {
-	const { page, api } = admin;
-	const { available, reasons } = await api("GET", "/migration");
-	if (available || !reasons.includes("users")) throw new Error(`the used instance answers ${reasons}`);
+	const { page } = admin;
+	const answered = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/migration");
 	await page.goto("/settings/backup");
-	const card = page.getByRole("group", { name: CARD });
-	await card.getByTestId("migration-not-available").filter({ hasText: "Users" }).waitFor();
-	if ((await card.getByRole("button", { name: "Take over…" }).count()) > 0)
-		throw new Error("a used instance offers the takeover");
+	const { available, reasons } = await (await answered).json();
+	if (available || !reasons.includes("users")) throw new Error(`the used instance answers ${reasons}`);
+	await page.getByRole("heading", { name: "Stored backups" }).waitFor();
+	const offers = page.getByText(CARD).or(page.getByRole("button", { name: "Take over…" }));
+	if ((await offers.count()) > 0) throw new Error("a used instance offers the takeover");
 }
 
 async function wizard({ admin }) {
