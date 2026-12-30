@@ -926,8 +926,9 @@ try {
 	}
 	console.log("checked: oauth2-proxy query");
 
-	// A ".." segment in the path (the condition in proxy_host.conf): a host with a custom location answers 400 ahead
-	// of its other rules, a host without one passes it on. Asked over http and https
+	// A ".." segment in the path, or a segment that starts with ";" or ".;" and is not the last one (the condition in
+	// proxy_host.conf): a host with a custom location answers 400 ahead of its other rules, a host without one passes
+	// it on. Asked over http and https
 	const [HOST_A, HOST_B, HOST_NONE] = ["a", "b", "none"].map((name) => `paths-${name}.check.example.com`);
 	for (const body of [
 		{
@@ -976,6 +977,18 @@ try {
 		"/a%5c..%5cb",
 		"/a/..#b",
 		"/a#/../b",
+		"/;/b",
+		"/;x/b",
+		"/a/;/",
+		"/a/;x/b",
+		"/a/;x%2fb",
+		"/a/;v=1/b",
+		"/.;/b",
+		"/%2e;x/b",
+		"/a/.;x/b",
+		"/a//;x/b",
+		"/a%2f;x/b",
+		"/a%5c;x%5cb",
 		`/${"a/".repeat(4000)}../b`,
 	];
 	const passed = [
@@ -991,6 +1004,19 @@ try {
 		"/a/./b",
 		"/a//b",
 		"/a;x=1/b",
+		"/a;v=1/b",
+		"/a/page;v=1",
+		"/;",
+		"/;v=1",
+		"/a/;",
+		"/a/;v=1",
+		"/a/;x?p=/b",
+		"/a/.;",
+		"/a/.;x",
+		`/${"a/".repeat(3500)};x`,
+		"/a/%3bx/b",
+		"/%3bx/b",
+		"/a?x=/;b",
 		"/a%5cb",
 		"/a/..%23b",
 	];
@@ -998,7 +1024,7 @@ try {
 		[HOST_A, `http://${HOST_A}/a/../b`, 400],
 		...[HOST_A, HOST_B].flatMap((host) => refused.map((path) => [host, path, 400])),
 		...[HOST_A, HOST_B].flatMap((host) => passed.map((path) => [host, path, 200])),
-		...["/a/../b", "/a/%2e%2e/b", "/a/..;/b", "/a/..%5cb"].map((path) => [HOST_NONE, path, 200]),
+		...["/a/../b", "/a/%2e%2e/b", "/a/..;/b", "/a/..%5cb", "/;x/b", "/a/;x/b"].map((path) => [HOST_NONE, path, 200]),
 	];
 	for (const [scheme, get] of [
 		["http", plainGet],
@@ -1014,7 +1040,7 @@ try {
 			}
 		}
 	}
-	console.log('checked: a ".." segment is refused on hosts with custom locations');
+	console.log('checked: ".." segments and ";" segments in the middle are refused on hosts with custom locations');
 
 	// a trusted proxy keeps its X-Forwarded-Proto (http or https only); the saved list is put back afterwards
 	await must("PUT", "/settings/runtime/network", { trusted_ips: ["127.0.0.1"] });

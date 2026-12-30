@@ -89,4 +89,61 @@ const PASSED = [
 	"/x/%2",
 ];
 
-export { PASSED, REFUSED };
+// Request targets for a segment that starts with a raw ";". Only the condition in proxy_host.conf looks for it, the
+// bouncer patch does not. It is refused when another separator follows it, so not as the last segment, and a single dot
+// before the ";" does not change that. The separators are the ones above, and "%3b" is a character like any other.
+// "/a/.;/b" also stands in PASSED, for the bouncer: its rule lets it through.
+const SEPARATORS = ["/", "\\", "#", "%2f", "%2F", "%5c", "%5C"];
+
+const SEMICOLON_REFUSED = [
+	"/;/a",
+	"/;x/a",
+	"/a/;/",
+	"/a/;x/b",
+	"/a/;x%2fb",
+	"/a/;v=1/b",
+	"/a//;x/b",
+	"//;x/a",
+	"/a/;x/?p=1",
+	"http://host.example.com/;x/a",
+	"/.;/a",
+	"/%2e;x/a",
+	"/%2E;/a",
+	"/a/.;/b",
+	...SEPARATORS.map((separator) => `/a${separator};x/b`),
+	...SEPARATORS.map((separator) => `/a${separator}.;x/b`),
+	...SEPARATORS.map((separator) => `/a/;x${separator}b`),
+];
+
+const SEMICOLON_PASSED = [
+	"/;",
+	"/a/;",
+	"/;x",
+	"/a/;x",
+	"/;v=1",
+	"/a/;v=1",
+	"/a/;x?p=/b",
+	"/a/;x?/",
+	"//;x",
+	"/a/.;",
+	"/a/.;x",
+	"/a/%2e;x",
+	"/a/.%3b/b",
+	"/%2e%3bx/a",
+	"/a/x.;/b",
+	"/a/.x;/b",
+	...SEPARATORS.map((separator) => `/a${separator};x`),
+	"/page;v=1",
+	"/a;v=1/b",
+	"/a;/b",
+	"/a/b;",
+	"/a/%3bx/b",
+	"/%3B/a",
+	"/a%2f%3bx/b",
+	"/a/x;y;z/b",
+	"/a//b",
+	"/a?x=/;b/c",
+	"/a?;/",
+];
+
+export { PASSED, REFUSED, SEMICOLON_PASSED, SEMICOLON_REFUSED };
