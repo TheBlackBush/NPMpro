@@ -15,7 +15,8 @@ release notes.
 
 ### Fixed
 
-- **CrowdSec:** a request path with a `..` segment is refused with 400 where AppSec checks the request, unless **Disable bot detection** is on for the host or location. Browsers resolve `..` in an address before they send it, so normal visitors do not notice. See [Troubleshooting](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Troubleshooting#a-path-with--answers-with-400).
+- **CrowdSec:** a request path with a `..` segment is refused with 400 where AppSec checks the request, unless **Disable bot detection** is on for the host. Browsers resolve `..` in an address before they send it, so normal visitors do not notice. See [Troubleshooting](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Troubleshooting#a-path-with--answers-with-400).
+- **Custom locations:** a proxy host with a custom location that is turned on answers 400 to a path with a `..` segment. Browsers and most apps resolve `..` before they send a request, so normal visitors do not notice. If a script or an API client gets this answer, let it send the resolved path. Host configs are rewritten at the first start. See [Paths that are refused](https://github.com/TheBlackBush/NPMpro/wiki/Host-options#paths-that-are-refused).
 
 ## [2026.12.2] - 2026-12-29
 

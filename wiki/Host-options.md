@@ -18,6 +18,10 @@ When a custom location has a forward target with a path, nginx replaces the path
 | `/cdf/` | `127.0.0.1/` | `/cdf/abc` | `/abc` |
 | `/cdf` | `127.0.0.1` | `/cdf/abc` | `/cdf/abc` |
 
+### Paths that are refused
+
+On a proxy host with at least one custom location that is turned on, NPMpro answers 400 to a path with a `..` segment, for example `/files/../list`. This holds for the whole host. Percent-encoded forms, a backslash instead of the slash and a `;` after the dots count too. Browsers and most apps resolve `..` before they send a request, so normal visitors do not notice. Names such as `a..b` and a `..` after the `?` are not affected. If a script or an API client gets this answer, let it send the resolved path.
+
 ### ACME challenges and custom locations
 
 NPMpro answers `/.well-known/acme-challenge/` itself on every proxy, redirection and 404 host, to request and renew Let's Encrypt certificates over the HTTP challenge.
