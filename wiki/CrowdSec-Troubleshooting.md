@@ -40,9 +40,11 @@ AppSec also answers 401 when it cannot check the key with its LAPI (CrowdSec 1.6
 
 ## A path with `..` answers with 400
 
-NPMpro refuses a request whose path has a `..` segment (for example `/files/../list`) when AppSec checks the request and the switch **Disable bot detection** is off for the host or location. This also applies when bot detection is not set up in CrowdSec. Percent-encoded forms, a backslash instead of the slash and a `;` after the dots count too. Browsers resolve a plain `..` before they send the request, so normal visitors do not see this. A `..` inside a name (`a..b`) or after the `?` is not affected. nginx logs `refused a request with a .. path segment` for each one; a 400 without that line has another reason.
+NPMpro refuses a request whose path has a `..` segment (for example `/files/../list`) when AppSec checks the request and the switch **Disable bot detection** is off for the host. This also applies when bot detection is not set up in CrowdSec. Percent-encoded forms, a backslash instead of the slash and a `;` after the dots count too. Browsers resolve a plain `..` before they send the request, so normal visitors do not see this. A `..` inside a name (`a..b`) or after the `?` is not affected. nginx logs `refused a request with a .. path segment` for each one; a 400 without that line has another reason, for example the rule for custom locations below.
 
-**What to do:** if an app really sends such paths, [turn off bot detection](CrowdSec-Bot-detection#turn-it-off-for-one-host) for its host or location. The admin UI has no such switch; there the check runs only when **Admin UI and CrowdSec** is set to **Checked like every host**.
+**What to do:** if an app really sends such paths, [turn off bot detection](CrowdSec-Bot-detection#turn-it-off-for-one-host) for its host. The admin UI has no such switch; there the check runs only when **Admin UI and CrowdSec** is set to **Checked like every host**.
+
+On a proxy host with custom locations the switch does not help: such a host refuses these paths also without CrowdSec, see [Paths that are refused](Host-options#paths-that-are-refused).
 
 ## The bouncer does not connect
 
