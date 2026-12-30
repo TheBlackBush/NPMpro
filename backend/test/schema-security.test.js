@@ -4,6 +4,11 @@ import { SESSION_ONLY as REGISTRY } from "../lib/value-registry.js";
 import { getCompiledSchema } from "../schema/index.js";
 
 const SESSION_ONLY = new Set([
+	"get /migration",
+	"post /migration/upload",
+	"post /migration/folder",
+	"post /migration/{token}/apply",
+	"delete /migration/{token}",
 	"post /settings/acme/replace",
 	"delete /settings/acme/accounts/{accountID}",
 	"get /tokens",

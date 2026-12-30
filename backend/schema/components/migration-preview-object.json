@@ -1,0 +1,268 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"required": [
+		"token",
+		"preview"
+	],
+	"properties": {
+		"token": {
+			"type": "string",
+			"description": "The takeover session, for the apply and cancel calls. It ends after 30 minutes."
+		},
+		"preview": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": [
+				"project",
+				"counts",
+				"items",
+				"users",
+				"notes",
+				"server_refusals",
+				"skipped_links"
+			],
+			"properties": {
+				"project": {
+					"type": "string",
+					"enum": [
+						"npm",
+						"plus"
+					],
+					"description": "The project the data comes from: npm is nginx-proxy-manager, plus is its fork."
+				},
+				"counts": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"proxy_hosts",
+						"redirection_hosts",
+						"dead_hosts",
+						"streams",
+						"certificates",
+						"access_lists",
+						"dns_credentials",
+						"users",
+						"custom_nginx"
+					],
+					"properties": {
+						"proxy_hosts": {
+							"type": "integer",
+							"minimum": 0,
+							"description": "Proxy hosts"
+						},
+						"redirection_hosts": {
+							"type": "integer",
+							"minimum": 0,
+							"description": "Redirection hosts"
+						},
+						"dead_hosts": {
+							"type": "integer",
+							"minimum": 0,
+							"description": "404 hosts"
+						},
+						"streams": {
+							"type": "integer",
+							"minimum": 0,
+							"description": "Streams"
+						},
+						"certificates": {
+							"type": "integer",
+							"minimum": 0,
+							"description": "Certificates"
+						},
+						"access_lists": {
+							"type": "integer",
+							"minimum": 0,
+							"description": "Access lists"
+						},
+						"dns_credentials": {
+							"type": "integer",
+							"minimum": 0,
+							"description": "DNS credentials"
+						},
+						"users": {
+							"type": "integer",
+							"minimum": 0,
+							"description": "Users"
+						},
+						"custom_nginx": {
+							"type": "integer",
+							"minimum": 0,
+							"description": "Custom nginx files"
+						}
+					},
+					"description": "What would be taken over"
+				},
+				"items": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"proxy_hosts",
+						"redirection_hosts",
+						"dead_hosts",
+						"streams",
+						"certificates",
+						"access_lists",
+						"dns_credentials",
+						"custom_nginx"
+					],
+					"properties": {
+						"proxy_hosts": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "Proxy hosts, by name"
+						},
+						"redirection_hosts": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "Redirection hosts, by name"
+						},
+						"dead_hosts": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "404 hosts, by name"
+						},
+						"streams": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "Streams, by name"
+						},
+						"certificates": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "Certificates, by name"
+						},
+						"access_lists": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "Access lists, by name"
+						},
+						"dns_credentials": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "DNS credentials, by name"
+						},
+						"custom_nginx": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "Custom nginx files, by name"
+						}
+					},
+					"description": "The names, at most 200 per kind"
+				},
+				"users": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"name",
+							"email",
+							"is_admin",
+							"is_disabled",
+							"is_you"
+						],
+						"properties": {
+							"name": {
+								"type": "string",
+								"description": "Full name"
+							},
+							"email": {
+								"type": "string",
+								"description": "Email address"
+							},
+							"is_admin": {
+								"type": "boolean",
+								"description": "Whether the user is an administrator"
+							},
+							"is_disabled": {
+								"type": "boolean",
+								"description": "Whether the user is disabled"
+							},
+							"is_you": {
+								"type": "boolean",
+								"description": "Whether the user has the email address of the signed-in administrator and becomes part of that account"
+							}
+						}
+					},
+					"description": "The users, at most 200"
+				},
+				"notes": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"code",
+							"count",
+							"names"
+						],
+						"properties": {
+							"code": {
+								"type": "string",
+								"enum": [
+									"cache-assets",
+									"block-exploits",
+									"websockets",
+									"provider-changed",
+									"provider-check",
+									"provider-other",
+									"provider-missing",
+									"certificate-files",
+									"certificate-renewal",
+									"certificate-expired",
+									"custom-config",
+									"auth-request"
+								],
+								"description": "What is different after the takeover"
+							},
+							"count": {
+								"type": "integer",
+								"minimum": 0,
+								"description": "How many items"
+							},
+							"names": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								},
+								"description": "Their names, at most 200"
+							}
+						}
+					},
+					"description": "What changes or needs attention"
+				},
+				"server_refusals": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"description": "Columns (table.column) with a value that MySQL, MariaDB or PostgreSQL would refuse"
+				},
+				"skipped_links": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Links in the archive, which are not taken over"
+				}
+			},
+			"description": "What the takeover would bring"
+		}
+	}
+}

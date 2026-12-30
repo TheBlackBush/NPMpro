@@ -432,6 +432,15 @@ const USER_WHY = "an account and its sign-in belong to the person at the keyboar
 const SESSION_ONLY = freezeAll([
 	sessionOnlyAt("api-tokens.js", "ALL /api-tokens", "lists every token with its owner; a token cannot manage tokens"),
 	sessionOnlyAt("api-tokens.js", "ALL /api-tokens/:token_id", "a token cannot manage tokens"),
+	...[
+		"GET /migration",
+		"POST /migration/upload",
+		"POST /migration/folder",
+		"POST /migration/:token/apply",
+		"DELETE /migration/:token",
+	].map((route) =>
+		sessionOnlyAt("migration.js", route, "a takeover replaces the users and every item of the instance"),
+	),
 	sessionOnlyAt("settings-oidc.js", "PUT /settings/oidc", "it decides who can sign in"),
 	sessionOnlyAt(
 		"settings-oidc.js",

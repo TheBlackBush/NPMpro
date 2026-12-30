@@ -1,0 +1,263 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { chmod, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { after, before, beforeEach, it } from "node:test";
+import { adminToken } from "./support/admin-token.js";
+import { startApi } from "./support/api.js";
+import { ACCOUNT, OLD_PASSWORD, oldInstall } from "./support/old-install.js";
+
+const A_SECRET = /made-up-token|list-password|\$2[aby]\$/u;
+const AUTOMATIC = /-auto\.npmpro$/u;
+const HOOK = /hook/u;
+const CERTIFICATE = /BEGIN CERTIFICATE/u;
+const OLD_PAGE = /old/u;
+const UNREADABLE_KEY = /custom_ssl\/npm-2\/privkey\.pem/u;
+
+// /migration: the takeover of an older installation through the real app, by upload and by folder
+
+const HIDDEN = Object.fromEntries(
+	["proxy_hosts", "redirection_hosts", "dead_hosts", "streams", "access_lists", "certificates"].map((name) => [
+		name,
+		"hidden",
+	]),
+);
+HIDDEN.visibility = "user";
+const OCTET = { "content-type": "application/octet-stream" };
+let api;
+let admin;
+const data = (...parts) => path.join(api.root, "data", ...parts);
+const upload = (bytes, session = admin) => session.send("POST", "/migration/upload", { form: bytes, headers: OCTET });
+const stages = async () => (await readdir(data("backups"))).filter((name) => name.startsWith("."));
+const TABLES = [
+	"proxy_host",
+	"redirection_host",
+	"dead_host",
+	"stream",
+	"certificate",
+	"access_list_auth",
+	"access_list",
+	"npmpro_dns_credential",
+];
+
+before(async () => {
+	api = await startApi();
+	admin = await api.admin();
+});
+beforeEach(async () => {
+	for (const table of ["npmpro_location", "npmpro_proxy_host_access_list", ...TABLES]) await api.db(table).del();
+	for (const table of ["auth", "user_permission"]) await api.db(table).whereNot("user_id", 1).del();
+	await api.db("user").whereNot("id", 1).del();
+	await rm(path.join(api.root, "import"), { recursive: true, force: true });
+	await rm(data("custom_nginx"), { recursive: true, force: true });
+	await mkdir(data("custom_nginx"), { recursive: true });
+	await writeFile(data("custom_nginx/stream.conf"), "");
+});
+after(async () => {
+	await api?.stop();
+});
+
+const withInstall = async (options, run) => {
+	const old = await oldInstall(options);
+	try {
+		return await run(old);
+	} finally {
+		await old.cleanup();
+	}
+};
+const apply = (token, body = {}) =>
+	admin.post(`/migration/${token}/apply`, { users: true, custom_nginx: true, confirm: true, ...body });
+
+for (const kind of ["npm-2.9.0", "npm-2.17.1", "plus"]) {
+	// biome-ignore lint/suspicious/noLoopFunc: api and admin are set once, before the tests run
+	it(`takes over ${kind} from an upload`, async () => {
+		await withInstall({ kind }, async (old) => {
+			const opened = await upload(await old.archive());
+			assert.equal(opened.status, 200, opened.text);
+			const { token, preview } = opened.body;
+			assert.equal(preview.project, kind === "plus" ? "plus" : "npm");
+			assert.equal(preview.counts.proxy_hosts, 1);
+			assert.equal(preview.counts.users, 2);
+			assert.deepEqual(preview.items.proxy_hosts, ["app.example.com"]);
+			assert.doesNotMatch(opened.text, A_SECRET);
+			// nothing changed yet
+			assert.equal((await admin.get("/nginx/proxy-hosts")).body.length, 0);
+
+			const done = await apply(token);
+			assert.equal(done.status, 200, done.text);
+			assert.deepEqual(done.body.offline_hosts, []);
+			assert.match(done.body.automatic_backup, AUTOMATIC);
+			const [host] = (await admin.get("/nginx/proxy-hosts?expand=owner")).body;
+			assert.deepEqual(host.domain_names, ["app.example.com"]);
+			assert.equal(host.owner.email, "john.doe@example.com");
+			const conf = await readFile(data("tls/certbot/renewal/npm-1.conf"), "utf8");
+			assert.doesNotMatch(conf, HOOK);
+			assert.match(conf, new RegExp(`account = ${ACCOUNT}`, "u"));
+			assert.equal(existsSync(data("tls/certbot/live/npm-1/fullchain.pem")), true);
+			assert.match(await readFile(data("tls/custom/npm-2/chain.pem"), "utf8"), CERTIFICATE);
+			assert.equal(await readFile(data("custom_nginx/http.conf"), "utf8"), "# from the old installation\n");
+			assert.equal(existsSync(data("custom_nginx/stream.conf")), true);
+			// the oldest one was saved without a default site: this instance keeps its own setting and page
+			const page = await readFile(data("public/html/index.html"), "utf8").catch(() => "");
+			assert.equal(OLD_PAGE.test(page), kind !== "npm-2.9.0");
+			const session = api.client();
+			const signedIn = await session.post("/tokens", { identity: "john.doe@example.com", secret: OLD_PASSWORD });
+			assert.equal(signedIn.status, 200, signedIn.text);
+			assert.deepEqual(await stages(), []);
+			const [entry] = (await admin.get("/audit-log")).body;
+			assert.equal(`${entry.action} ${entry.object_type}`, "imported migration");
+			assert.equal((await admin.get("/migration")).body.available, false);
+		});
+	});
+}
+
+it("names what is lost, and the old account with the administrator's address becomes part of this one", async () => {
+	const alter = async (knex) => {
+		await knex("user").where("id", 1).update({ email: "Admin@Example.com" });
+		await knex("dead_host").update({ advanced_config: "add_header X-Old 1;" });
+	};
+	await withInstall({ alter, provider: "route53", credentials: "aws_access_key_id = made-up" }, async (old) => {
+		const { token, preview } = (await upload(await old.archive())).body;
+		assert.deepEqual(
+			preview.notes.map(({ code }) => code),
+			[
+				"cache-assets",
+				"block-exploits",
+				"provider-missing",
+				"certificate-renewal",
+				"certificate-expired",
+				"custom-config",
+			],
+		);
+		assert.deepEqual(
+			preview.users.map((user) => user.is_you),
+			[true, false],
+		);
+		const done = await apply(token);
+		assert.equal(done.status, 200, done.text);
+		assert.equal((await admin.get("/users")).body.length, 2);
+		assert.equal((await admin.get("/users/me")).status, 200);
+		const [certificate] = await api.db("certificate").orderBy("id");
+		assert.equal(certificate.owner_user_id, 1);
+	});
+});
+
+it("names a host whose forward authentication got its address from the old container", async () => {
+	const alter = (knex) => knex("proxy_host").update({ npmplus_auth_request: "authelia" });
+	await withInstall({ kind: "plus", alter }, async (old) => {
+		const { token, preview } = (await upload(await old.archive())).body;
+		const note = preview.notes.find(({ code }) => code === "auth-request");
+		assert.deepEqual(note, { code: "auth-request", count: 1, names: ["app.example.com"] });
+		await admin.delete(`/migration/${token}`);
+	});
+});
+
+it("runs one takeover at a time and forgets a cancelled one", async () => {
+	await withInstall({}, async (old) => {
+		const bytes = await old.archive();
+		const answers = await Promise.all([upload(bytes), upload(bytes)]);
+		assert.deepEqual(
+			answers.map(({ status }) => status).toSorted((a, b) => a - b),
+			[200, 409],
+		);
+		const { token } = answers.find(({ status }) => status === 200).body;
+		assert.equal((await admin.delete(`/migration/${token}`)).body, true);
+		assert.equal((await apply(token)).status, 410);
+	});
+});
+
+it("takes over the develop image's database", async () => {
+	await withInstall({ kind: "plus-develop" }, async (old) => {
+		const opened = await upload(await old.archive());
+		assert.equal(opened.status, 200, opened.text);
+		assert.ok(opened.body.preview.counts.proxy_hosts > 0);
+		await admin.delete(`/migration/${opened.body.token}`);
+		assert.deepEqual(await stages(), []);
+	});
+});
+
+it("without the old users everything belongs to the administrator", async () => {
+	await withInstall({}, async (old) => {
+		const { token } = (await upload(await old.archive())).body;
+		assert.equal((await apply(token, { users: false })).status, 200);
+		assert.equal((await admin.get("/users")).body.length, 1);
+		assert.equal((await admin.get("/nginx/proxy-hosts")).body[0].owner_user_id, 1);
+	});
+});
+
+const mountFolder = async (old) => {
+	await cp(old.dataDir, path.join(api.root, "import/data"), { recursive: true });
+	await cp(path.join(old.dir, "etc/letsencrypt"), path.join(api.root, "import/letsencrypt"), { recursive: true });
+};
+
+it("reads a mounted folder", async () => {
+	await withInstall({}, async (old) => {
+		await mountFolder(old);
+		assert.equal((await admin.get("/migration")).body.folder, true);
+		const opened = await admin.post("/migration/folder");
+		assert.equal(opened.status, 200, opened.text);
+		assert.equal(opened.body.preview.counts.certificates, 2);
+		await admin.delete(`/migration/${opened.body.token}`);
+	});
+});
+
+// root reads every file, so the refusal can only be seen as another user
+it("names a file of the folder that it cannot read", { skip: process.getuid() === 0 }, async () => {
+	await withInstall({}, async (old) => {
+		await mountFolder(old);
+		await chmod(path.join(api.root, "import/data/custom_ssl/npm-2/privkey.pem"), 0o000);
+		const refused = await admin.post("/migration/folder");
+		assert.equal(refused.body.error.message_i18n, "migration.error.unreadable");
+		assert.match(refused.text, UNREADABLE_KEY);
+		assert.deepEqual(await stages(), []);
+	});
+});
+
+it("a failed nginx test leaves the instance as it was and the preview usable without the custom files", async () => {
+	await withInstall({}, async (old) => {
+		const { token } = (await upload(await old.archive())).body;
+		const custom = data("custom_nginx/http.conf");
+		await writeFile(
+			path.join(api.root, "fake/nginx.hook"),
+			`#!/bin/sh\nif grep -q "old installation" "${custom}" 2>/dev/null; then echo "unknown directive in ${custom}" >&2; exit 1; fi\n`,
+			{ mode: 0o755 },
+		);
+		try {
+			const failed = await apply(token);
+			assert.equal(failed.status, 400, failed.text);
+			assert.equal(failed.body.error.message_i18n, "backup.error.nginx-failed");
+			assert.equal((await admin.get("/nginx/proxy-hosts")).body.length, 0);
+			assert.equal((await admin.get("/users")).body.length, 1);
+			assert.equal(existsSync(custom), false);
+			const again = await apply(token, { custom_nginx: false });
+			assert.equal(again.status, 200, again.text);
+			assert.equal((await admin.get("/nginx/proxy-hosts")).body.length, 1);
+		} finally {
+			await rm(path.join(api.root, "fake/nginx.hook"), { force: true });
+		}
+	});
+});
+
+it("refuses a used instance, a limited user and an API token", async () => {
+	const limited = await api.limited(HIDDEN);
+	assert.equal((await limited.get("/migration")).status, 403);
+	const status = await admin.get("/migration");
+	const token = await adminToken(api);
+	for (const [method, url] of [
+		["get", "/migration"],
+		["post", "/migration/upload"],
+		["post", "/migration/folder"],
+		["post", "/migration/some-token/apply"],
+		["delete", "/migration/some-token"],
+	]) {
+		assert.equal((await token[method](url)).status, 403, `${method} ${url}`);
+		assert.equal((await api.client()[method](url)).status, 401, `${method} ${url}`);
+	}
+	assert.deepEqual([status.body.available, status.body.reasons], [false, ["users"]]);
+	await withInstall({}, async (old) => {
+		const refused = await upload(await old.archive());
+		assert.equal(refused.status, 409);
+		assert.equal(refused.body.error.message_i18n, "migration.error.not-empty");
+		assert.deepEqual(await stages(), []);
+	});
+});
