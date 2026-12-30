@@ -55,3 +55,9 @@ it("a rebuilt renewal conf names this version's plugin and keeps the propagation
 	assert.equal(authenticatorFor("standalone", null), null);
 	assert.equal(authenticatorFor("dns-powerdns", adaptCredential("powerdns", "dns_powerdns_api_url = a")), null);
 });
+
+it("a credential with a key the plugin does not have is named for a look, and keeps its renewal", () => {
+	const adapted = adaptCredential("cloudflare", "dns_cloudflare_api_token = a\nsomething_else = b");
+	assert.equal(adapted.state, "check");
+	assert.equal(authenticatorFor("dns-cloudflare", adapted), "dns-cloudflare");
+});

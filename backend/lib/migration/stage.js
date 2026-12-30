@@ -126,7 +126,10 @@ const adaptCertificates = async ({ stageDir, instanceDir, credentials }) => {
 		} else if (row.provider === "other") {
 			const folder = path.join(files, `tls/custom/npm-${row.id}`);
 			await splitChain(folder);
-			if ((await readOrNull(path.join(folder, "privkey.pem"))) === null) names.files.push(labelOf(row));
+			const pems = await Promise.all(
+				["privkey.pem", "fullchain.pem"].map((name) => readOrNull(path.join(folder, name))),
+			);
+			if (pems.includes(null)) names.files.push(labelOf(row));
 		}
 	}
 	await rm(oldRenewalDir, { recursive: true, force: true });
@@ -155,7 +158,8 @@ const rebuildFor = (conf, { row, accounts, credential }) => {
  * @param   {string}  options.instanceDir  the instance's data folder, read for its ACME account ids
  * @param   {string}  options.stageDir     an empty private folder
  * @param   {Object}  options.meta         of exportStage
- * @returns {Promise<{ manifest: Object, notes: Array<{ code: string, names: string[] }> }>}
+ * @returns {Promise<{ manifest: Object, notes: Array<{ code: string, names: string[] }> }>}  the manifest is
+ *          exportStage's: its file list is from before the certificates were adapted, and the takeover does not read it
  */
 const buildStage = async ({ knex, box, sourceDir, instanceDir, stageDir, meta }) => {
 	const { manifest } = await exportStage({

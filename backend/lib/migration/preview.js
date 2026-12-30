@@ -8,6 +8,8 @@ import { readData } from "./stage.js";
 const MAX_NAMES = 200;
 
 const hostName = (row) => (row.domain_names ?? []).join(", ");
+// said as a stream, so that the port is not read as a domain
+const streamName = (row) => `stream ${row.incoming_port}`;
 const ITEMS = {
 	proxy_hosts: ["proxy_host", hostName],
 	redirection_hosts: ["redirection_host", hostName],
@@ -16,6 +18,7 @@ const ITEMS = {
 	certificates: ["certificate", (row) => row.nice_name || hostName(row)],
 	access_lists: ["access_list", (row) => row.name],
 	dns_credentials: ["npmpro_dns_credential", (row) => row.name],
+	settings_default_site: ["setting", (row) => row.value],
 };
 
 const hasOwnConfig = (row) => Boolean(row.advanced_config?.trim());
@@ -32,6 +35,7 @@ const itemNotes = async (stageDir, now) => {
 		others.push(...(await readData(stageDir, typeId))[ITEMS[typeId][0]]);
 	}
 	const { certificate } = await readData(stageDir, "certificates");
+	const { stream } = await readData(stageDir, "streams");
 	return [
 		{
 			code: "certificate-expired",
@@ -39,9 +43,12 @@ const itemNotes = async (stageDir, now) => {
 		},
 		{
 			code: "custom-config",
-			names: [...hosts, ...others]
-				.filter((row) => hasOwnConfig(row) || row.locations?.some(hasOwnConfig))
-				.map(hostName),
+			names: [
+				...[...hosts, ...others]
+					.filter((row) => hasOwnConfig(row) || row.locations?.some(hasOwnConfig))
+					.map(hostName),
+				...stream.filter((row) => row.npmpro_advanced_config?.trim()).map(streamName),
+			],
 		},
 		{
 			// the address of the provider came from the environment of the old container
@@ -57,7 +64,14 @@ const itemNotes = async (stageDir, now) => {
 	].filter(({ names }) => names.length > 0);
 };
 
-const listNames = async (dir) => (await readdir(dir).catch(() => [])).sort((a, b) => (a < b ? -1 : 1));
+// every file below dir, by its path there
+const listNames = async (dir) => {
+	const found = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
+	return found
+		.filter((entry) => entry.isFile())
+		.map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)))
+		.sort((a, b) => (a < b ? -1 : 1));
+};
 
 /**
  * @param   {Object}  options

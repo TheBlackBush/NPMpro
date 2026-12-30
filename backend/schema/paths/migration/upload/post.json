@@ -45,7 +45,8 @@
 										"access_lists": 0,
 										"dns_credentials": 0,
 										"users": 1,
-										"custom_nginx": 0
+										"custom_nginx": 0,
+										"settings_default_site": 0
 									},
 									"items": {
 										"proxy_hosts": [
@@ -57,7 +58,8 @@
 										"certificates": [],
 										"access_lists": [],
 										"dns_credentials": [],
-										"custom_nginx": []
+										"custom_nginx": [],
+										"settings_default_site": []
 									},
 									"users": [
 										{

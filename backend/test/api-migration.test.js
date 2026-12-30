@@ -5,6 +5,7 @@ import path from "node:path";
 import { after, before, beforeEach, it } from "node:test";
 import { adminToken } from "./support/admin-token.js";
 import { startApi } from "./support/api.js";
+import { fillRow } from "./support/database.js";
 import { ACCOUNT, OLD_PASSWORD, oldInstall } from "./support/old-install.js";
 
 const A_SECRET = /made-up-token|list-password|\$2[aby]\$/u;
@@ -259,5 +260,62 @@ it("refuses a used instance, a limited user and an API token", async () => {
 		assert.equal(refused.status, 409);
 		assert.equal(refused.body.error.message_i18n, "migration.error.not-empty");
 		assert.deepEqual(await stages(), []);
+	});
+});
+
+const insert = async (knex, table, values) => {
+	const info = await knex(table).columnInfo();
+	const now = "2025-01-01 10:00:00";
+	const row = fillRow(info, { created_on: now, modified_on: now, is_deleted: 0, meta: "{}", ...values });
+	await knex(table).insert(Object.fromEntries(Object.entries(row).filter(([name]) => name in info)));
+};
+
+it("the preview names streams with their own config, a certificate without its chain and every custom file", async () => {
+	const alter = (knex) =>
+		insert(knex, "stream", {
+			owner_user_id: 1,
+			incoming_port: "5000",
+			forwarding_host: "10.0.0.3",
+			forwarding_port: "5001",
+			tcp_forwarding: 1,
+			udp_forwarding: 0,
+			enabled: 1,
+			npmplus_advanced_config: "proxy_timeout 1h;",
+		});
+	await withInstall({ kind: "plus", alter }, async (old) => {
+		await rm(path.join(old.dataDir, "tls/custom/npm-2/fullchain.pem"));
+		await mkdir(path.join(old.dataDir, "custom_nginx/sites"), { recursive: true });
+		await writeFile(path.join(old.dataDir, "custom_nginx/sites/a.conf"), "# a\n");
+		const { token, preview } = (await upload(await old.archive())).body;
+		const note = (wanted) => preview.notes.find(({ code }) => code === wanted)?.names;
+		assert.deepEqual(note("custom-config"), ["stream 5000"]);
+		assert.deepEqual(note("certificate-files"), ["Custom"]);
+		assert.deepEqual(preview.items.custom_nginx, ["http.conf", "sites/a.conf"]);
+		assert.equal(preview.counts.custom_nginx, 2);
+		assert.equal(preview.counts.settings_default_site, 1);
+		assert.deepEqual(preview.items.settings_default_site, ["html"]);
+		await admin.delete(`/migration/${token}`);
+	});
+});
+
+it("DNS credentials of two old owners never differ by the case of their name only", async () => {
+	const alter = (knex) =>
+		insert(knex, "certificate", {
+			owner_user_id: 2,
+			provider: "letsencrypt",
+			nice_name: "second.example.com",
+			domain_names: JSON.stringify(["second.example.com"]),
+			expires_on: "2025-01-01 10:00:00",
+			meta: JSON.stringify({
+				dns_challenge: true,
+				dns_provider: "MyDns",
+				dns_provider_credentials: "key = made-up-token",
+			}),
+		});
+	await withInstall({ alter, provider: "mydns" }, async (old) => {
+		const { token } = (await upload(await old.archive())).body;
+		assert.equal((await apply(token, { users: false })).status, 200);
+		const names = await api.db("npmpro_dns_credential").orderBy("id").pluck("name");
+		assert.deepEqual(names, ["mydns", "MyDns (2)"]);
 	});
 });

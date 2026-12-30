@@ -76,10 +76,10 @@ const adaptCredential = (provider, ini) => {
 	if (!Object.hasOwn(dnsPlugins, id)) return { provider, ini, state: "missing" };
 	const known = keysOf(dnsPlugins[id].credentials, { comments: true });
 	// a credential without keys (a JSON key file) says nothing about the plugin
-	if (known.length > 0 && keys.length > 0 && !keys.some((key) => known.includes(key))) {
-		return { provider: id, ini, state: "other" };
-	}
-	if (TO_CHECK.has(id)) return { provider: id, ini, state: "check" };
+	const foreign = known.length > 0 ? keys.filter((key) => !known.includes(key)).length : 0;
+	if (foreign > 0 && foreign === keys.length) return { provider: id, ini, state: "other" };
+	// some keys fit: the renewal is kept, but it may not work as it did
+	if (foreign > 0 || TO_CHECK.has(id)) return { provider: id, ini, state: "check" };
 	return { provider: id, ini, state: id === provider ? "same" : "changed" };
 };
 

@@ -1,5 +1,6 @@
 import { cp, mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
+import { freeName } from "../lib/backup/references.js";
 import { accountIds } from "../lib/backup/renewal-conf.js";
 import errs from "../lib/error.js";
 import {
@@ -139,10 +140,9 @@ const createMigrationService = ({
 				for (const row of rows) {
 					if ("owner_user_id" in row) row.owner_user_id = adminUserId;
 					if (table !== "npmpro_dns_credential") continue;
-					// two old owners may have used one name
-					const base = row.name;
-					for (let n = 2; names.has(row.name); n++) row.name = `${base} ${n}`;
-					names.add(row.name);
+					// two old owners may have used one name, and MySQL does not tell names apart by their case
+					row.name = freeName(row.name, names);
+					names.add(row.name.toLowerCase());
 				}
 			}
 			await writeData(stageDir, typeId, data);

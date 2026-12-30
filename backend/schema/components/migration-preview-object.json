@@ -43,7 +43,8 @@
 						"access_lists",
 						"dns_credentials",
 						"users",
-						"custom_nginx"
+						"custom_nginx",
+						"settings_default_site"
 					],
 					"properties": {
 						"proxy_hosts": {
@@ -90,6 +91,11 @@
 							"type": "integer",
 							"minimum": 0,
 							"description": "Custom nginx files"
+						},
+						"settings_default_site": {
+							"type": "integer",
+							"minimum": 0,
+							"description": "1 when the default site is taken over"
 						}
 					},
 					"description": "What would be taken over"
@@ -105,7 +111,8 @@
 						"certificates",
 						"access_lists",
 						"dns_credentials",
-						"custom_nginx"
+						"custom_nginx",
+						"settings_default_site"
 					],
 					"properties": {
 						"proxy_hosts": {
@@ -162,7 +169,14 @@
 							"items": {
 								"type": "string"
 							},
-							"description": "Custom nginx files, by name"
+							"description": "Custom nginx files, by their path in the folder"
+						},
+						"settings_default_site": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "The choice of the default site"
 						}
 					},
 					"description": "The names, at most 200 per kind"
