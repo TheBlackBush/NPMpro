@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { it } from "node:test";
+import { PASSED, REFUSED } from "./support/parent-segment-paths.js";
 
 // A request path with a ".." segment is answered 400 where the AppSec checks the request and the bot detection
 // switch is not set: patched Allow, with a pure function that reads the path.
@@ -16,41 +17,6 @@ const PURE_FUNCTION = /^function csmod\.HasParentSegment\(uri\)\n.*?^end$/msu;
 const lines = PATCH.split("\n");
 const added = lines.filter((line) => line.startsWith("+") && !line.startsWith("+++")).map((line) => line.slice(1));
 const code = added.join("\n");
-
-const REFUSED = [
-	"/a/../x",
-	"/a/%2e%2e/x",
-	"/a/.%2E/x",
-	"/a%2f..%2fx",
-	"/a/..%2fx",
-	"/a\\..\\x",
-	"/a/..%5cx",
-	"/a/..;/x",
-	"/a/..;a=b/x",
-	"/a/..%3b/x",
-	"/..",
-	"/../x",
-	"/x/..",
-	"/x/..?p=1",
-	"/x/..#y",
-	"/x#/../y",
-	"http://host.example.com/../x",
-];
-const PASSED = [
-	"/a..b",
-	"/x/.../y",
-	"/x/..txt",
-	"/x/y..;z",
-	"/x?p=/../y",
-	"/x/%252e%252e/y",
-	"/x/..%23",
-	"/x/./y",
-	"/",
-	"",
-	"/%zz",
-	"/%",
-	"/x/%2",
-];
 
 const interpreter = ["lua", "lua5.1", "luajit"].find((name) => !spawnSync(name, ["-v"]).error);
 

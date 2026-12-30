@@ -9,6 +9,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer, request as plainRequest } from "node:http";
+import { request as secureRequest } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -686,6 +687,8 @@ const appsecRequests = [];
 let appsecStatus = 200;
 // what the LAPI stand-in answers: 200, or 401 when it refuses the API key
 let lapiStatus = 200;
+// the paths the echo upstream got, as they were sent to it
+const echoPaths = [];
 const echo = createServer((req, res) => {
 	// a LAPI stand-in for the bouncer and the backend during the AppSec check below: no decision for anyone
 	if (req.url.startsWith("/v1/")) {
@@ -724,6 +727,7 @@ const echo = createServer((req, res) => {
 		res.end();
 		return;
 	}
+	echoPaths.push(req.url);
 	res.writeHead(200, { "content-type": "application/json" });
 	res.end(JSON.stringify(req.headers));
 });
@@ -748,6 +752,19 @@ function plainGet(host, path, headers = {}) {
 			},
 		);
 		req.on("timeout", () => req.destroy(new Error(`GET http://${host}${path} timed out`)));
+		req.on("error", reject);
+		req.end();
+	});
+}
+// the same over https to nginx's HTTPS port, with the host's name in the TLS handshake (the certificate is not checked)
+function tlsGet(host, path) {
+	return new Promise((resolve, reject) => {
+		const options = { host: "127.0.0.1", port: 443, path, servername: host, headers: { host }, timeout: 10_000 };
+		const req = secureRequest({ ...options, rejectUnauthorized: false }, (res) => {
+			res.resume();
+			res.on("end", () => resolve({ status: res.statusCode }));
+		});
+		req.on("timeout", () => req.destroy(new Error(`GET https://${host}${path} timed out`)));
 		req.on("error", reject);
 		req.end();
 	});
@@ -909,6 +926,96 @@ try {
 	}
 	console.log("checked: oauth2-proxy query");
 
+	// A ".." segment in the path (the condition in proxy_host.conf): a host with a custom location answers 400 ahead
+	// of its other rules, a host without one passes it on. Asked over http and https
+	const [HOST_A, HOST_B, HOST_NONE] = ["a", "b", "none"].map((name) => `paths-${name}.check.example.com`);
+	for (const body of [
+		{
+			...echoTarget,
+			domain_names: [HOST_A],
+			certificate_id: certificateId,
+			locations: [{ ...echoTarget, path: "/a" }],
+		},
+		{
+			...echoTarget,
+			domain_names: [HOST_B],
+			certificate_id: certificateId,
+			locations: [{ ...echoTarget, path: "/b", location_type: "= " }],
+		},
+		{ ...echoTarget, domain_names: [HOST_NONE], certificate_id: certificateId },
+	]) {
+		const made = await must("POST", "/nginx/proxy-hosts", body);
+		echoHosts.push(made.id);
+		const state = await stateOf("proxy-hosts", made.id);
+		if (state.npmpro_nginx_online !== true) {
+			failures.push(`paths host ${body.domain_names[0]}: ${state.npmpro_nginx_err}`);
+		}
+		for (let attempt = 0; attempt < 20; attempt += 1) {
+			const { status } = await plainGet(body.domain_names[0], "/a/ready");
+			if (status === 200) break;
+			await sleep(500);
+		}
+	}
+	// the status of each request, and whether the upstream got its path unchanged
+	const refused = [
+		"/a/../b",
+		"/a/%2e%2e/b",
+		"/a/.%2E/b",
+		"/a/..",
+		"/a/..?p=1",
+		"/..%2fa",
+		"/a%2f..%2fb",
+		"/a//../b",
+		"/a;x=%2f..%2fb",
+		"/a;%2F%2E%2E%2Fb",
+		"/a/x%2f..%2f..%2fb",
+		"/a/..;/b",
+		"/a/%2e%2e;x=1/b",
+		"/a/..\\b",
+		"/a/..%5cb",
+		"/a%5c..%5cb",
+		"/a/..#b",
+		"/a#/../b",
+		`/${"a/".repeat(4000)}../b`,
+	];
+	const passed = [
+		"/",
+		"/a..b",
+		"/a/..b",
+		"/a/b..",
+		"/a/.../b",
+		"/a/x..;/b",
+		"/a..;b",
+		"/a?p=/../b",
+		"/a/%252e%252e/b",
+		"/a/./b",
+		"/a//b",
+		"/a;x=1/b",
+		"/a%5cb",
+		"/a/..%23b",
+	];
+	const rows = [
+		[HOST_A, `http://${HOST_A}/a/../b`, 400],
+		...[HOST_A, HOST_B].flatMap((host) => refused.map((path) => [host, path, 400])),
+		...[HOST_A, HOST_B].flatMap((host) => passed.map((path) => [host, path, 200])),
+		...["/a/../b", "/a/%2e%2e/b", "/a/..;/b", "/a/..%5cb"].map((path) => [HOST_NONE, path, 200]),
+	];
+	for (const [scheme, get] of [
+		["http", plainGet],
+		["https", tlsGet],
+	]) {
+		for (const [host, path, want] of rows) {
+			echoPaths.length = 0;
+			const { status } = await get(host, path);
+			const got = echoPaths.join(" ");
+			if (status !== want || got !== (want === 200 ? path : "")) {
+				const shown = `${scheme}://${host} ${path.slice(0, 100)}`;
+				failures.push(`${shown}: ${status}, the upstream got "${got.slice(0, 100)}", not ${want}`);
+			}
+		}
+	}
+	console.log('checked: a ".." segment is refused on hosts with custom locations');
+
 	// a trusted proxy keeps its X-Forwarded-Proto (http or https only); the saved list is put back afterwards
 	await must("PUT", "/settings/runtime/network", { trusted_ips: ["127.0.0.1"] });
 	let proto = "";
@@ -1009,18 +1116,31 @@ try {
 		console.log("checked: the AppSec is told to leave out bot detection only where the switch is on");
 
 		// a ".." segment in the path (patches/lua-cs-bouncer-dot-segments.patch): 400 and no AppSec request where the
-		// bot detection switch is not set, passed to the AppSec where it is
+		// bot detection switch is not set, passed to the AppSec where it is. Hosts without custom locations: with one,
+		// proxy_host.conf refuses such a path before the bouncer
+		const PLAIN_HOSTS = ["bot-plain.check.example.com", "bot-plain-off.check.example.com"];
+		for (const [index, domain] of PLAIN_HOSTS.entries()) {
+			const made = await must("POST", "/nginx/proxy-hosts", {
+				...echoTarget,
+				domain_names: [domain],
+				npmpro_crowdsec_bot_detection_off: index === 1,
+			});
+			echoHosts.push(made.id);
+			const state = await stateOf("proxy-hosts", made.id);
+			if (state.npmpro_nginx_online !== true) failures.push(`bot detection host ${domain}: ${state.npmpro_nginx_err}`);
+			await echoed(domain, {});
+		}
 		for (const [host, path, want] of [
-			[BOT_HOSTS[1], "/a/%2e%2e/b", 400],
-			[BOT_HOSTS[1], "/a%2f..%2fb", 400],
-			[BOT_HOSTS[1], "/a\\..\\b", 400],
-			[BOT_HOSTS[1], "/a/..;/b", 400],
-			[BOT_HOSTS[1], "/a/..%3b/b", 400],
-			[BOT_HOSTS[1], "/a/b/..", 400],
-			[BOT_HOSTS[1], "/a/..#b", 400],
-			[BOT_HOSTS[1], `http://${BOT_HOSTS[1]}/a/%2e%2e/b`, 400],
-			[BOT_HOSTS[1], "/a..b/%252e%252e?p=/../c", 200],
-			[BOT_HOSTS[0], "/a/%2e%2e/b", 200],
+			[PLAIN_HOSTS[0], "/a/%2e%2e/b", 400],
+			[PLAIN_HOSTS[0], "/a%2f..%2fb", 400],
+			[PLAIN_HOSTS[0], "/a\\..\\b", 400],
+			[PLAIN_HOSTS[0], "/a/..;/b", 400],
+			[PLAIN_HOSTS[0], "/a/..%3b/b", 400],
+			[PLAIN_HOSTS[0], "/a/b/..", 400],
+			[PLAIN_HOSTS[0], "/a/..#b", 400],
+			[PLAIN_HOSTS[0], `http://${PLAIN_HOSTS[0]}/a/%2e%2e/b`, 400],
+			[PLAIN_HOSTS[0], "/a..b/%252e%252e?p=/../c", 200],
+			[PLAIN_HOSTS[1], "/a/%2e%2e/b", 200],
 		]) {
 			appsecRequests.length = 0;
 			const done = await plainGet(host, path);
@@ -1235,6 +1355,27 @@ for (const [host, path, headers, want] of [
 	if (got !== want) failures.push(`GET http://${host}${path} from ${headers["x-forwarded-for"]}: ${got}, not ${want}`);
 }
 console.log("checked: country rules before the Force HTTPS redirect");
+
+// The refusal of a ".." segment comes before maintenance mode, the country rules and the Force HTTPS redirect. The
+// maintenance host answers 503 to any other path over https
+for (const [path, want] of [
+	["/", 503],
+	["/app/x", 503],
+	["/app/../x", 400],
+	["/app/..;/x", 400],
+]) {
+	const { status } = await tlsGet("pages.check.example.com", path);
+	if (status !== want) failures.push(`GET https://pages.check.example.com${path}: ${status}, not ${want}`);
+}
+for (const [host, path, headers, want] of [
+	["pages.check.example.com", "/app/../x", {}, "400"],
+	["geo-early.check.example.com", "/app/../x", FROM_SE, "400"],
+	["geo-late.check.example.com", "/open/../x", FROM_GB, "400"],
+]) {
+	const got = await answerOf(host, path, headers);
+	if (got !== want) failures.push(`GET http://${host}${path}: ${got}, not ${want}`);
+}
+console.log('checked: a ".." segment is refused before the other rules');
 
 // Settings, Network, Redirect all HTTP to HTTPS: while it is on, a host with a certificate and without Force HTTPS
 // redirects plain http to its https address with path and query; a host without a certificate, the HTTP-01 challenge,

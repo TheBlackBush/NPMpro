@@ -1178,7 +1178,7 @@ it("oauth2-proxy: the auth check sets $args from $npmpro_oauth2proxy_query, the 
 
 const NO_GRPC_AUTHORIZATION = /grpc_set_header Authorization \$authentik_auth;/u;
 const NO_GRPC_IDENTITY = /grpc_set_header (?:X-|Remote-|Authorization)/u;
-const TV_LINE = /^TV="40"$/mu;
+const TV_LINE = /^TV="41"$/mu;
 const GRPC_HEADERS = {
 	tinyauth: [
 		"grpc_set_header Remote-User $tinyauth_remote_user;",
