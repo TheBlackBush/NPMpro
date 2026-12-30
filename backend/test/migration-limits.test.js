@@ -21,8 +21,15 @@ const QUIET = { info: () => {}, warn: () => {}, error: () => {} };
 const MIB = 1024 ** 2;
 const MAX_GAP = 1000;
 const NOW = "2025-01-01 10:00:00";
-// the migrations name every upstream group and access list
-before(() => mock.method(console, "log", () => {}));
+// The migrations name every upstream group and access list. A real log is not free, and each line about a group takes a
+// moment here, so that a report without a pause is over the limit on any machine
+const LINE_MS = 0.05;
+const writeLine = (...parts) => {
+	if (!parts.join(" ").includes("upstream group")) return;
+	const end = performance.now() + LINE_MS;
+	while (performance.now() < end);
+};
+before(() => mock.method(console, "log", writeLine));
 after(async () => {
 	mock.restoreAll();
 	await rm(root, { recursive: true, force: true });
