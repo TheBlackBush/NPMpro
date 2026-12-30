@@ -1449,6 +1449,7 @@
 	"migration.note.certificate-files": "Certificaten zonder hun bestanden: vraag ze opnieuw aan of upload ze opnieuw ({count})",
 	"migration.note.certificate-renewal": "Certificaten die niet vanzelf worden vernieuwd: ze werken tot ze verlopen, vraag ze dan opnieuw aan ({count})",
 	"migration.note.custom-config": "Hosts en streams met een eigen nginx-configuratie: controleer of ze nog werken ({count})",
+	"migration.note.custom-files-skipped": "Eigen nginx-bestanden die zijn weggelaten omdat hun namen of mappen niet worden geaccepteerd: voeg ze zelf toe ({count})",
 	"migration.note.older-files": "Oudere kopieën in de bestanden die zijn weggelaten ({count})",
 	"migration.note.other-databases": "Andere databases die zijn gevonden en weggelaten ({count})",
 	"migration.note.provider-changed": "DNS-inloggegevens aangepast aan de plugin die hier wordt gebruikt ({count})",

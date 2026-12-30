@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 import { entries } from "tar";
 import { GZIP_MAGIC, plainTar } from "../backup/archive.js";
 import { MigrationError } from "./errors.js";
-import { findLayout, plainPath, selectFiles, targetOf } from "./old-layout.js";
+import { findLayout, plainPath, selectFiles, skippedCustom, targetOf } from "./old-layout.js";
 import { createListing, createTaker, ensureSpace, LIMITS } from "./take-files.js";
 
 const TRAILING_SLASH = /\/$/u;
@@ -92,7 +92,7 @@ const walk = async (file, { onFile, onSpecial = () => {} }, limits) => {
 			} else if (entry.type !== "Directory") links += 1;
 		}
 		await tar.finish();
-		return { links };
+		return { links, left: listing.left };
 	} catch (error) {
 		if (error instanceof MigrationError) throw error;
 		// a failing disk is not the archive's fault
@@ -107,8 +107,9 @@ const walk = async (file, { onFile, onSpecial = () => {} }, limits) => {
  * Takes the files of an older installation out of an uploaded archive into stageDir: db/... and data/... . The archive
  * is read twice, first for the names: the folder it starts with is not known before.
  *
- * @returns {Promise<{ project: string, skippedLinks: number, older: string[], others: string[] }>}  the wanted files that a
- *          newer one replaces, and the databases that are not the installation's
+ * @returns {Promise<{ project: string, skippedLinks: number, older: string[], others: string[],
+ *          skippedCustom: string[] }>}  the wanted files that a newer one replaces, the databases that are not the
+ *          installation's, and its custom nginx files that are not taken
  */
 const readArchive = async ({ file, stageDir, limits = LIMITS, free }) => {
 	const sizes = new Map();
@@ -118,7 +119,7 @@ const readArchive = async ({ file, stageDir, limits = LIMITS, free }) => {
 		if (sizes.has(rel)) repeated.add(rel);
 		sizes.set(rel, entry.size ?? 0);
 	};
-	await walk(file, { onFile, onSpecial: (rel) => special.add(rel) }, limits);
+	const { left } = await walk(file, { onFile, onSpecial: (rel) => special.add(rel) }, limits);
 	const layout = findLayout([...sizes.keys(), ...special]);
 	const unreadable = [...special].filter((rel) => targetOf(layout, rel) !== null);
 	if (unreadable.length > 0) {
@@ -146,7 +147,13 @@ const readArchive = async ({ file, stageDir, limits = LIMITS, free }) => {
 		},
 		limits,
 	);
-	return { project: layout.project, skippedLinks: links, older, others: layout.others };
+	return {
+		project: layout.project,
+		skippedLinks: links,
+		older,
+		others: layout.others,
+		skippedCustom: skippedCustom(layout, [...sizes.keys()], left),
+	};
 };
 
 export { readArchive };

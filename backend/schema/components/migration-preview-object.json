@@ -235,6 +235,7 @@
 									"switched-off",
 									"older-files",
 									"other-databases",
+									"custom-files-skipped",
 									"cache-assets",
 									"block-exploits",
 									"websockets",
@@ -248,7 +249,7 @@
 									"custom-config",
 									"auth-request"
 								],
-								"description": "What is different after the takeover, or was left out: other-databases names databases that do not belong to the installation, by their path in the archive or folder"
+								"description": "What is different after the takeover, or was left out: other-databases names databases that do not belong to the installation, by their path in the archive or folder, custom-files-skipped custom nginx files below the data folder whose names or folders are not accepted (a folder ends with a slash)"
 							},
 							"count": {
 								"type": "integer",

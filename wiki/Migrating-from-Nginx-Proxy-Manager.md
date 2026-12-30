@@ -31,7 +31,7 @@ Not taken over: logs, statistics, the audit log, sessions, environment values, p
 
 With **Users** on, the old users sign in with their old passwords. An old account with the email address of the new administrator becomes part of the new account: the new password stays and the old two-factor sign-in is dropped.
 
-The preview names certificates whose files are missing and those that will not renew by themselves.
+The preview names certificates whose files are missing and those that will not renew by themselves. It also names custom nginx files that are left out: names and folders may have letters, digits, `.`, `_` and `-` only, and a file may be at most 13 folders below `custom_nginx` (fewer in an archive with folders above `data`).
 
 If the takeover is interrupted (power loss, container killed), open Settings, Backup and restore. Restore the newest **Automatic** backup under Stored backups, with **Replace** and all parts. Then start the takeover again.
 

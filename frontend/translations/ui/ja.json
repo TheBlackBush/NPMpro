@@ -1449,6 +1449,7 @@
 	"migration.note.certificate-files": "ファイルのない証明書: もう一度リクエストするかアップロードしてください（{count}）",
 	"migration.note.certificate-renewal": "自動では更新されない証明書: 期限まで使用できます。期限が切れたらもう一度リクエストしてください（{count}）",
 	"migration.note.custom-config": "独自の nginx 設定を持つホストとストリーム: 引き続き動作するか確認してください（{count}）",
+	"migration.note.custom-files-skipped": "除外されたカスタム nginx ファイル（名前またはフォルダーが受け付けられません）。ご自身で追加してください（{count}）",
 	"migration.note.older-files": "ファイル内にあり、除外された古いコピー（{count}）",
 	"migration.note.other-databases": "見つかったものの除外された、ほかのデータベース（{count}）",
 	"migration.note.provider-changed": "ここで使うプラグインに合わせて調整した DNS 認証情報（{count}）",

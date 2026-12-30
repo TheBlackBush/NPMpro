@@ -81,7 +81,7 @@ const createMigrationService = ({
 		let stageDir = null;
 		let staged = null;
 		try {
-			const { project, skippedLinks, older, others } = await read(work);
+			const { project, skippedLinks, older, others, skippedCustom } = await read(work);
 			const file = path.join(work, "db", DATABASE);
 			await checkDatabase(file);
 			staged = await openStaged(file, { log });
@@ -109,6 +109,7 @@ const createMigrationService = ({
 			const leftOut = [
 				{ code: "older-files", names: older },
 				{ code: "other-databases", names: others },
+				{ code: "custom-files-skipped", names: skippedCustom },
 			].filter(({ names }) => names.length > 0);
 			const preview = await buildPreview({
 				stageDir,

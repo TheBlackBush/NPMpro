@@ -1449,6 +1449,7 @@
 	"migration.note.certificate-files": "Zertifikate ohne ihre Dateien: Fordern Sie sie neu an oder laden Sie sie erneut hoch ({count})",
 	"migration.note.certificate-renewal": "Zertifikate, die sich nicht von selbst erneuern: Sie gelten bis zum Ablauf. Fordern Sie sie danach neu an ({count})",
 	"migration.note.custom-config": "Hosts und Streams mit eigener nginx-Konfiguration: Prüfen Sie, ob sie noch funktionieren ({count})",
+	"migration.note.custom-files-skipped": "Ausgelassene eigene nginx-Dateien, deren Namen oder Ordner nicht akzeptiert werden: fügen Sie sie selbst hinzu ({count})",
 	"migration.note.older-files": "Ältere Kopien in den Dateien, die ausgelassen wurden ({count})",
 	"migration.note.other-databases": "Weitere Datenbanken, die gefunden und ausgelassen wurden ({count})",
 	"migration.note.provider-changed": "An das hier verwendete Plugin angepasste DNS-Zugangsdaten ({count})",

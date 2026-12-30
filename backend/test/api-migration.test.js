@@ -370,6 +370,22 @@ it("the preview names the old files a newer one replaces", async () => {
 	});
 });
 
+it("the preview names the custom nginx files that are left out, by upload and by folder", async () => {
+	await withInstall({}, async (old) => {
+		await mkdir(path.join(old.dataDir, "custom_nginx"));
+		await writeFile(path.join(old.dataDir, "custom_nginx/my site.conf"), "# left out\n");
+		const note = { code: "custom-files-skipped", count: 1, names: ["custom_nginx/my site.conf"] };
+		await mountFolder(old);
+		for (const opened of [await upload(await old.archive()), await admin.post("/migration/folder")]) {
+			assert.deepEqual(
+				opened.body.preview.notes.find(({ code }) => code === note.code),
+				note,
+			);
+			await admin.delete(`/migration/${opened.body.token}`);
+		}
+	});
+});
+
 it("DNS credentials of two old owners never differ by the case of their name only", async () => {
 	const alter = (knex) =>
 		insert(knex, "certificate", {

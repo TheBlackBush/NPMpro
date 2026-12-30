@@ -69,6 +69,8 @@ const run = async (bytes, options = {}) => {
 	};
 };
 const code = (wanted) => (error) => error.code === wanted;
+// the order of sort() without one
+const byName = (a, b) => (a < b ? -1 : 1);
 const DB = entry("data/database.sqlite", "db");
 
 it("takes the known files only, from a plain and a gzip tar, whatever folder it starts with", async () => {
@@ -88,7 +90,7 @@ it("takes the known files only, from a plain and a gzip tar, whatever folder it 
 		);
 		for (const bytes of [tar, gzipSync(tar)]) {
 			const { result, files } = await run(bytes);
-			assert.deepEqual(result, { project: "npm", skippedLinks: 1, older: [], others: [] });
+			assert.deepEqual(result, { project: "npm", skippedLinks: 1, older: [], others: [], skippedCustom: [] });
 			assert.deepEqual(files, [
 				"data/custom_nginx/http.conf",
 				"data/tls/certbot/archive/npm-1/cert1.pem",
@@ -157,6 +159,7 @@ it("a mounted folder: links are not followed, logs are not listed", async () => 
 		skippedLinks: 2,
 		older: [],
 		others: [],
+		skippedCustom: [],
 	});
 	const files = (await readdir(stageDir, { recursive: true })).filter((name) => path.extname(name) !== "").sort();
 	assert.deepEqual(files, ["data/tls/certbot/renewal/npm-1.conf", "db/database.sqlite"]);
@@ -246,9 +249,9 @@ it("leaves a path with too many folders out, before anything is made of it", asy
 	const { importDir, stageDir } = await mounted({ [deep(16)]: "x", [deep(17)]: "x", [deep(18, DB_NAME)]: "x" });
 	await readFolder({ importDir, stageDir });
 	assert.equal((await staged(stageDir)).length, 2);
-	// data, custom_nginx and the 13 folders, the two files, and the 16th folder that is not entered
+	// data, custom_nginx and the 13 folders, the two files, and what the 16th folder holds, for the names
 	const entered = { importDir, stageDir: await mkdtemp(path.join(dir, "mounted-stage-")) };
-	await readFolder({ ...entered, limits: { ...LIMITS, entries: 17 } });
+	await readFolder({ ...entered, limits: { ...LIMITS, entries: 20 } });
 });
 
 const SITE_DB = "html/shop/database/database.sqlite";
@@ -340,6 +343,69 @@ it("takes certbot's folder of the chosen installation only", () => {
 	}
 	// beside the data folder comes before a copy in it
 	assert.equal(certbot("srv/npm/data/letsencrypt", "srv/npm/letsencrypt"), "srv/npm/letsencrypt");
+});
+
+it("names the custom nginx files of the installation that stay out, from an archive and a folder", async () => {
+	// data/custom_nginx/<13 folders>/<file> is the deepest path that is taken
+	const at = (folders, name) => `data/custom_nginx/${"a/".repeat(folders)}${name}`;
+	const taken = ["data/custom_nginx/.gitkeep", "data/custom_nginx/x.disabled", at(13, "f.conf")];
+	const left = [
+		at(14, "f.conf"),
+		"data/custom_nginx/my dir/keys.json",
+		"data/custom_nginx/my site.conf",
+		"data/custom_nginx/n\u0007w.conf",
+		"data/custom_nginx/x.conf~",
+		"data/nginx/custom/my proxy.conf",
+		"data/nginx/custom/sub/a.conf",
+	];
+	// not a configuration, a copy, a website
+	const unrelated = [
+		"data/nginx/custom/my script.sh",
+		"data/backup/custom_nginx/my copy.conf",
+		"data/html/shop/nginx/custom/my shop.conf",
+	];
+	const names = [
+		`custom_nginx/${"a/".repeat(14)}f.conf`,
+		"custom_nginx/my dir/keys.json",
+		"custom_nginx/my site.conf",
+		"custom_nginx/n\uFFFDw.conf",
+		"custom_nginx/x.conf~",
+		"nginx/custom/my proxy.conf",
+		"nginx/custom/sub/a.conf",
+	];
+	const paths = [...taken, ...left, ...unrelated];
+	const archive = await run(tarOf(DB, ...paths.map((rel) => entry(rel, "x"))));
+	const { importDir, stageDir } = await mounted(Object.fromEntries(paths.map((rel) => [rel, "x"])));
+	for (const result of [archive.result, await readFolder({ importDir, stageDir })]) {
+		assert.deepEqual(result.skippedCustom, names);
+	}
+	const wanted = [...taken, "db/database.sqlite"].sort(byName);
+	const mountedFiles = (await staged(stageDir)).map((item) =>
+		path.relative(stageDir, path.join(item.parentPath, item.name)),
+	);
+	assert.deepEqual(archive.files, wanted);
+	assert.deepEqual(mountedFiles.sort(byName), wanted);
+});
+
+it("holds the path limit for the names of custom nginx files that stay out", async () => {
+	const rel = `data/custom_nginx/${"b ".repeat(30)}.conf`;
+	const limits = { ...LIMITS, paths: 60 };
+	await assert.rejects(run(tarOf(DB, entry(rel, "x")), { limits }), code("invalid-archive"));
+	await assert.rejects(readFolder({ ...(await mounted({ [rel]: "x" })), limits }), code("too-large"));
+	// folders below the deepest one are held while their files are named
+	const folders = await mounted({ [`data/custom_nginx/${"a/".repeat(16)}f`]: "x" });
+	await assert.rejects(readFolder({ ...folders, limits }), code("too-large"));
+});
+
+it("names a closed folder that is too deep and does not refuse for it", { skip: process.getuid() === 0 }, async () => {
+	const closed = `data/custom_nginx/${"a/".repeat(14)}`;
+	const { importDir, stageDir } = await mounted({ [`${closed}f.conf`]: "x" });
+	await chmod(path.join(importDir, closed), 0o000);
+	try {
+		assert.deepEqual((await readFolder({ importDir, stageDir })).skippedCustom, [closed.slice("data/".length)]);
+	} finally {
+		await chmod(path.join(importDir, closed), 0o700);
+	}
 });
 
 it("keeps only the paths something can be done with: a website next to them costs nothing", async () => {

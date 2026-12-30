@@ -1449,6 +1449,7 @@
 	"migration.note.certificate-files": "Сертифікати без файлів: запросіть або вивантажте їх знову ({count})",
 	"migration.note.certificate-renewal": "Сертифікати, які не поновляться самі: вони працюють до закінчення терміну дії, потім запросіть їх знову ({count})",
 	"migration.note.custom-config": "Хости й потоки з власною конфігурацією nginx: перевірте, що вони досі працюють ({count})",
+	"migration.note.custom-files-skipped": "Власні файли nginx, які не взято, бо їхні назви чи папки не приймаються: додайте їх самостійно ({count})",
 	"migration.note.older-files": "Старі копії у файлах, які не було взято ({count})",
 	"migration.note.other-databases": "Інші бази даних, які знайдено й не взято ({count})",
 	"migration.note.provider-changed": "Облікові дані DNS, пристосовані до плагіна, що використовується тут ({count})",

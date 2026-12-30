@@ -1449,6 +1449,7 @@
 	"migration.note.certificate-files": "缺少文件的证书：请重新申请或重新上传（{count}）",
 	"migration.note.certificate-renewal": "不会自动续期的证书：它们在到期前可正常使用，到期后请重新申请（{count}）",
 	"migration.note.custom-config": "带有自定义 nginx 配置的主机和流：请检查它们是否仍然正常工作（{count}）",
+	"migration.note.custom-files-skipped": "被排除的自定义 nginx 文件，其名称或文件夹不被接受：请自行添加（{count}）",
 	"migration.note.older-files": "文件中被排除的旧副本（{count}）",
 	"migration.note.other-databases": "找到但被排除的其他数据库（{count}）",
 	"migration.note.provider-changed": "已按此处使用的插件调整的 DNS 凭据（{count}）",

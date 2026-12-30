@@ -1449,6 +1449,7 @@
 	"migration.note.certificate-files": "Certificats sans leurs fichiers : demandez-les ou envoyez-les à nouveau ({count})",
 	"migration.note.certificate-renewal": "Certificats qui ne se renouvelleront pas d'eux-mêmes : ils fonctionnent jusqu'à leur expiration, puis demandez-les à nouveau ({count})",
 	"migration.note.custom-config": "Hôtes et streams avec leur propre configuration nginx : vérifiez qu'ils fonctionnent toujours ({count})",
+	"migration.note.custom-files-skipped": "Fichiers nginx personnalisés laissés de côté, leurs noms ou dossiers ne sont pas acceptés : ajoutez-les vous-même ({count})",
 	"migration.note.older-files": "Anciennes copies présentes dans les fichiers et laissées de côté ({count})",
 	"migration.note.other-databases": "Autres bases de données trouvées et laissées de côté ({count})",
 	"migration.note.provider-changed": "Identifiants DNS adaptés au plugin utilisé ici ({count})",
