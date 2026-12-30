@@ -6,6 +6,10 @@ import { readData } from "./stage.js";
 // What the wizard shows before anything is applied: names only, no credential, password or key
 
 const MAX_NAMES = 200;
+const MAX_LENGTH = 1000;
+// the first of the names, and none at any length: they come from the old data
+const cut = (name) => String(name ?? "").slice(0, MAX_LENGTH);
+const shown = (names) => names.slice(0, MAX_NAMES).map(cut);
 
 const hostName = (row) => (row.domain_names ?? []).join(", ");
 // said as a stream, so that the port is not read as a domain
@@ -26,10 +30,8 @@ const hasOwnConfig = (row) => Boolean(row.advanced_config?.trim());
 /** What works on but wants a look here: [{ code, names }] */
 const itemNotes = async (stageDir, now) => {
 	const { proxy_host: proxies, npmpro_location: locations } = await readData(stageDir, "proxy_hosts");
-	const hosts = proxies.map((row) => ({
-		...row,
-		locations: locations.filter((location) => location.proxy_host_id === row.id),
-	}));
+	const byHost = Map.groupBy(locations, (location) => location.proxy_host_id);
+	const hosts = proxies.map((row) => ({ ...row, locations: byHost.get(row.id) ?? [] }));
 	const others = [];
 	for (const typeId of ["redirection_hosts", "dead_hosts"]) {
 		others.push(...(await readData(stageDir, typeId))[ITEMS[typeId][0]]);
@@ -90,12 +92,12 @@ const buildPreview = async ({ stageDir, project, dropped, notes, refusals, skipp
 	for (const [typeId, [table, name]] of Object.entries(ITEMS)) {
 		const rows = (await readData(stageDir, typeId))[table];
 		counts[typeId] = rows.length;
-		items[typeId] = rows.slice(0, MAX_NAMES).map(name);
+		items[typeId] = shown(rows.slice(0, MAX_NAMES).map(name));
 	}
 	const { user } = await readData(stageDir, "users");
 	const users = user.slice(0, MAX_NAMES).map((row) => ({
-		name: row.name,
-		email: row.email,
+		name: cut(row.name),
+		email: cut(row.email),
 		is_admin: (row.roles ?? []).includes("admin"),
 		is_disabled: Boolean(row.is_disabled),
 		is_you: String(row.email).toLowerCase() === adminEmail.toLowerCase(),
@@ -109,7 +111,7 @@ const buildPreview = async ({ stageDir, project, dropped, notes, refusals, skipp
 		notes: [...dropped, ...notes, ...(await itemNotes(stageDir, now))].map(({ code, names }) => ({
 			code,
 			count: names.length,
-			names: names.slice(0, MAX_NAMES),
+			names: shown(names),
 		})),
 		server_refusals: refusals,
 		skipped_links: skippedLinks,

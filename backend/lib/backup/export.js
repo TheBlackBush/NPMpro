@@ -70,6 +70,21 @@ const withoutForeignSecrets = (rowsByTable, ownerId) =>
 		]),
 	);
 
+const ROWS_AT_ONCE = 1000;
+// JSON.stringify(rowsByTable) in parts: the backend answers other requests between them
+const jsonParts = function* (rowsByTable) {
+	let before = "{";
+	for (const [table, rows] of Object.entries(rowsByTable)) {
+		yield `${before}${JSON.stringify(table)}:[`;
+		for (let at = 0; at < rows.length; at += ROWS_AT_ONCE) {
+			yield `${at === 0 ? "" : ","}${JSON.stringify(rows.slice(at, at + ROWS_AT_ONCE)).slice(1, -1)}`;
+		}
+		yield "]";
+		before = ",";
+	}
+	yield "}";
+};
+
 const writeData = async ({ knex, box, stageDir, types, secrets, items, customUrls, ownerId }) => {
 	const counts = {};
 	await knex.transaction(async (trx) => {
@@ -83,7 +98,7 @@ const writeData = async ({ knex, box, stageDir, types, secrets, items, customUrl
 			if (customUrls === false) rowsByTable = withoutForeignSecrets(rowsByTable, ownerId);
 			rowsByTable = secrets ? type.secrets.export(rowsByTable, box) : type.secrets.strip(rowsByTable);
 			counts[typeId] = rowsByTable[type.tables[0].table].length;
-			await writeFile(path.join(stageDir, "data", `${typeId}.json`), JSON.stringify(rowsByTable), {
+			await writeFile(path.join(stageDir, "data", `${typeId}.json`), jsonParts(rowsByTable), {
 				mode: 0o600,
 			});
 		}

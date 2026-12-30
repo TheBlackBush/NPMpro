@@ -1,4 +1,5 @@
 import { open } from "node:fs/promises";
+import { setImmediate as turn } from "node:timers/promises";
 import Database from "better-sqlite3";
 import knexFactory from "knex";
 import { detachedConfig } from "../database/detached-migrations.js";
@@ -21,8 +22,12 @@ const INDEX_STATEMENT = /^CREATE (?:UNIQUE )?INDEX /u;
 const RESERVED = /^(?:sqlite|pragma)_/iu;
 const INTERNAL_TABLES = new Set(["sqlite_sequence", "sqlite_stat1", "sqlite_stat4"]);
 const AUTOMATIC_INDEX = /^sqlite_autoindex_/u;
-// far above any real one, which has about a hundred objects
-const MAX_OBJECTS = 5000;
+// far above any real schema, which has about 30 objects and 14 KB: SQLite reads all of it again after every change of a
+// table
+const MAX_OBJECTS = 500;
+const MAX_SCHEMA = 256 * 1024;
+// one statement; the longest real one has about 2000 bytes, and knex parses it in more than linear time
+const MAX_STATEMENT = 8192;
 // what SQLite's parser skips or takes as a name or text; a CHECK outside of these is a constraint, the word is reserved
 const QUOTED_OR_COMMENT =
 	/--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'[^']*(?:''[^']*)*'|"[^"]*(?:""[^"]*)*"|`[^`]*(?:``[^`]*)*`|\[[^\]]*\]/gu;
@@ -39,6 +44,18 @@ const FAILED_MIGRATION = /^migration file "(?<name>[\w.-]+)" failed$/u;
 const STACK_LINE = /^\s+at /u;
 const MAX_VALUE = 4 * 1024 ** 2;
 const MAX_ROWS = 100_000;
+// all values together: the conversion and the stage hold them in memory and copy them again and again
+const MAX_VALUES = 128 * 1024 ** 2;
+// all values of one of these columns: their lists are parsed for all hosts in one step
+const LISTS = ["domain_names", "locations"];
+const MAX_LISTS = 32 * 1024 ** 2;
+// the brackets that open an object or a list, in one column: a short text can become very many objects
+const MAX_NESTED = 200_000;
+// the longest time a conversion may take: rows that refer to each other can multiply without an end
+const MAX_TIME = 10 * 60 * 1000;
+// ms of the check without a pause
+const MAX_STEP = 50;
+const TIME_IS_UP = "CONVERSION_TIME";
 // the rows that are left behind anyway, by far the most of an old database
 const EMPTIED = ["audit_log"];
 // how the preview names the hosts of each table
@@ -116,18 +133,19 @@ const foreignObjects = (db) => {
 	return { foreign, tables };
 };
 
+const tooLarge = (message, details) => new MigrationError("too-large", message, { status: 413, details });
+
 const refuseHugeSchema = (db) => {
 	const { objects, bytes } = db
 		.prepare(
 			"select count(*) as objects, total(octet_length(type) + octet_length(name) + coalesce(octet_length(sql), 0)) as bytes from sqlite_master",
 		)
 		.get();
-	if (objects > MAX_OBJECTS || bytes > MAX_VALUE) {
-		throw new MigrationError("too-large", "The database has too large a schema", {
-			status: 413,
-			details: ["sqlite_schema"],
-		});
+	if (objects > MAX_OBJECTS || bytes > MAX_SCHEMA) {
+		throw tooLarge("The database has too large a schema", ["sqlite_schema"]);
 	}
+	const long = db.prepare("select name from sqlite_master where octet_length(sql) > ?").pluck().all(MAX_STATEMENT);
+	if (long.length > 0) throw tooLarge("The database has too large a schema", long);
 };
 
 const refuseCode = (db) => {
@@ -176,22 +194,41 @@ const distrust = (db) => {
 	db.pragma("cell_size_check = ON");
 };
 
-const refuseHugeContent = (db, tables) => {
+// SQLite measures: nothing is loaded before all of it is known to be small enough
+const refuseHugeContent = async (db, tables) => {
+	let sum = 0;
 	for (const table of tables) {
 		if (EMPTIED.includes(table)) continue;
-		const { rows } = db.prepare(`select count(*) as rows from ${quoted(table)}`).get();
-		if (rows > MAX_ROWS)
-			throw new MigrationError("too-large", "A table has too many rows", { status: 413, details: [table] });
-		for (const { name } of db.prepare("select name from pragma_table_info(?)").all(table)) {
+		const from = `from ${quoted(table)}`;
+		if (db.prepare(`select count(*) ${from}`).pluck().get() > MAX_ROWS) {
+			throw tooLarge("A table has too many rows", [table]);
+		}
+		for (const name of db.prepare("select name from pragma_table_info(?)").pluck().all(table)) {
 			const column = quoted(name);
-			const found = db
-				.prepare(`select 1 from ${quoted(table)} where octet_length(${column}) > ? limit 1`)
-				.get(MAX_VALUE);
-			if (found) {
-				throw new MigrationError("too-large", "A stored value is too large", {
-					status: 413,
-					details: [`${table}.${name}`],
-				});
+			const place = [`${table}.${name}`];
+			const { longest, bytes } = db
+				.prepare(
+					`select max(octet_length(${column})) as longest, total(octet_length(${column})) as bytes ${from}`,
+				)
+				.get();
+			if (longest > MAX_VALUE) throw tooLarge("A stored value is too large", place);
+			if (sum + bytes > MAX_VALUES || (LISTS.includes(name) && bytes > MAX_LISTS)) {
+				throw tooLarge("The stored values are too large together", place);
+			}
+			// the stage holds the values as JSON, where a control character has six bytes
+			const rows = db.prepare(
+				`select octet_length(json_quote(text)) as written, octet_length(text) - octet_length(replace(replace(text, '{', ''), '[', '')) as nested from (select cast(${column} as text) as text ${from} where octet_length(${column}) > 0)`,
+			);
+			let nested = 0;
+			let paused = performance.now();
+			for (const row of rows.iterate()) {
+				sum += row.written;
+				nested += row.nested;
+				if (sum > MAX_VALUES) throw tooLarge("The stored values are too large together", place);
+				if (nested > MAX_NESTED) throw tooLarge("The stored values hold too many objects", place);
+				if (performance.now() - paused < MAX_STEP) continue;
+				await turn();
+				paused = performance.now();
 			}
 		}
 	}
@@ -207,6 +244,10 @@ const checkDatabase = async (file) => {
 		distrust(db);
 		// first: the integrity check evaluates what the schema says
 		const tables = refuseCode(db);
+		await refuseHugeContent(db, tables);
+		// before the integrity check, which would read all of it
+		for (const table of EMPTIED) if (tables.includes(table)) db.prepare(`delete from ${quoted(table)}`).run();
+		await turn();
 		if (db.pragma("integrity_check(1)", { simple: true }) !== "ok") throw damaged();
 		const missing = NEEDED.filter((table) => !tables.includes(table));
 		if (missing.length > 0) {
@@ -214,9 +255,7 @@ const checkDatabase = async (file) => {
 				details: missing,
 			});
 		}
-		refuseHugeContent(db, tables);
 		refuseOddIds(db, tables);
-		for (const table of EMPTIED) if (tables.includes(table)) db.prepare(`delete from ${quoted(table)}`).run();
 	} catch (error) {
 		if (error instanceof MigrationError) throw error;
 		throw isDiskFull(error) ? noSpace({ cause: error }) : damaged({ cause: error });
@@ -243,11 +282,32 @@ const describeFailure = (error) =>
 		`${error?.name ?? "Error"}${error?.code ? ` ${error.code}` : ""}`,
 		...String(error?.stack ?? "")
 			.split("\n")
+			.slice(-Error.stackTraceLimit)
 			.filter((line) => STACK_LINE.test(line) && !String(error.message).includes(line)),
 	].join("\n");
 
+// better-sqlite3 answers at once and knex goes on in the same turn of the event loop: without a pause a whole conversion
+// is one turn, in which the backend answers nobody. A transaction makes its client from the class, so the class is
+// replaced, not the method of the one client.
+const pauseBetweenQueries = ({ client }, maxTime) => {
+	const end = performance.now() + maxTime;
+	class PausingClient extends client.constructor {
+		async _query(...args) {
+			await turn();
+			if (performance.now() > end) {
+				throw Object.assign(new Error("the conversion takes too long"), { code: TIME_IS_UP });
+			}
+			const answer = await super._query(...args);
+			// what is made of the rows is a step of its own
+			await turn();
+			return answer;
+		}
+	}
+	Object.setPrototypeOf(client, PausingClient.prototype);
+};
+
 /** The staged copy: thrown away after use, so no write waits for the disk */
-const openStaged = async (file, { log = console } = {}) => {
+const openStaged = async (file, { log = console, maxTime = MAX_TIME } = {}) => {
 	const config = knexConfigOf({ engine: "sqlite", file }, { log: knexLogOf(log) });
 	const { afterCreate } = config.pool;
 	const knex = knexFactory({
@@ -269,6 +329,7 @@ const openStaged = async (file, { log = console } = {}) => {
 	});
 	try {
 		await knex.raw("select 1");
+		pauseBetweenQueries(knex, maxTime);
 	} catch (error) {
 		await knex.destroy();
 		throw error;
@@ -286,9 +347,13 @@ const nameOf = (host) => {
 
 const droppedSwitches = async (knex) => {
 	const info = await knex("proxy_host").columnInfo();
-	const hosts = await knex("proxy_host").where("is_deleted", 0).orderBy("id");
+	const switches = ["caching_enabled", "block_exploits", "allow_websocket_upgrade"].filter((name) => name in info);
+	const hosts = await knex("proxy_host")
+		.where("is_deleted", 0)
+		.orderBy("id")
+		.select("id", "domain_names", ...switches);
 	const without = (column, value) =>
-		column in info ? hosts.filter((host) => Number(host[column]) === value).map(nameOf) : [];
+		switches.includes(column) ? hosts.filter((host) => Number(host[column]) === value).map(nameOf) : [];
 	return [
 		{ code: "cache-assets", names: without("caching_enabled", 1) },
 		{ code: "block-exploits", names: without("block_exploits", 0) },
@@ -348,6 +413,7 @@ const convertDatabase = async (knex, { root, log }) => {
 	} catch (error) {
 		// no cause here and below: its message holds the statement with its values
 		if (isDiskFull(error)) throw noSpace();
+		if (error.code === TIME_IS_UP) throw tooLarge("The conversion of the database takes too long");
 		if (error instanceof errs.UnknownMigrationsError) {
 			throw new MigrationError(
 				"newer-database",

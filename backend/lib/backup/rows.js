@@ -1,3 +1,4 @@
+import { setImmediate as turn } from "node:timers/promises";
 import { canonicalIpList } from "../ip-entry.js";
 import { pad, parseJson } from "../plain-helpers.js";
 
@@ -35,6 +36,7 @@ const NAIVE_DATE =
 	/^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2}) (?<hour>\d{2}):(?<minute>\d{2}):(?<second>\d{2})(?:\.\d+)?$/u;
 const DATE_TYPE = /date|time/iu;
 const BOOL_TYPE = /bool/iu;
+const ROWS_AT_ONCE = 1000;
 const SQLITE_CLIENTS = new Set(["sqlite3", "better-sqlite3"]);
 
 /**
@@ -57,7 +59,10 @@ const exportRows = async (knex, table, where) => {
 				.filter(([, column]) => DATE_TYPE.test(String(column.type ?? "")))
 				.map(([name]) => name)
 		: [];
-	return (await query).map((row) => {
+	const rows = [];
+	for (const [index, row] of (await query).entries()) {
+		// the backend answers other requests in between
+		if (index % ROWS_AT_ONCE === ROWS_AT_ONCE - 1) await turn();
 		const out = {};
 		for (const [key, value] of Object.entries(row)) {
 			if (Buffer.isBuffer(value)) throw new Error(`${table}.${key} holds binary data`);
@@ -65,8 +70,9 @@ const exportRows = async (knex, table, where) => {
 			else if (dateColumns.includes(key) && typeof value === "string") out[key] = localToIso(value);
 			else out[key] = jsonColumns.includes(key) ? parseJson(value) : value;
 		}
-		return out;
-	});
+		rows.push(out);
+	}
+	return rows;
 };
 
 const localToIso = (value) => {
