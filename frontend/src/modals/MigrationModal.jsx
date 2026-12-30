@@ -363,7 +363,7 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 	return (
 		<AppModal show={visible} onHide={close} size="xl" backdrop="static" keyboard={!running}>
 			<AppModal.Header closeButton={!running}>
-				<AppModal.Title ref={titleRef} tabIndex={-1} className="flex items-center gap-2">
+				<AppModal.Title ref={titleRef} tabIndex={-1} className="flex items-center gap-2 outline-none">
 					<PackageOpen className="size-5 shrink-0" aria-hidden="true" />
 					<T id="migration.title" />
 					{at === -1 ? null : (

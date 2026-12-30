@@ -157,6 +157,18 @@ export const moveAsApiError = (error) => ({
 // the step a failed move stopped at
 export const failedStepOf = (move) => move?.error?.step ?? move?.step ?? null;
 
+/**
+ * Whether the server's database has to be emptied before the next try: a move leaves the tables it made there
+ *
+ * @param   {{ move?: Object, error?: unknown }} failed  the move that failed, or the answer that refused it; neither
+ *          when NPMpro restarted in the middle of it
+ * @returns {boolean}
+ */
+export const needsEmptyTarget = ({ move, error }) => {
+	if (error) return error.payload?.error?.message_i18n === "database.error.not-empty";
+	return !move || MOVE_STEPS.indexOf(failedStepOf(move)) >= MOVE_STEPS.indexOf("schema");
+};
+
 // progress polls that failed this long in a row (since the last answer) start the resolution
 const STALL_MS = 10_000;
 

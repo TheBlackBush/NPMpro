@@ -13,6 +13,7 @@ import {
 	moveHint,
 	moveLost,
 	moveView,
+	needsEmptyTarget,
 	payloadKey,
 	pollStalled,
 	readTablesOpen,
@@ -361,4 +362,14 @@ it("tablesSummary passes the table count and the total rows", () => {
 	});
 	assert.equal(text, "x");
 	assert.deepEqual(seen, [["settings.database.tables.total", { tables: 2, rows: 15 }]]);
+});
+
+it("a move that got as far as its tables, or was interrupted, needs an emptied target", () => {
+	const failedAt = (step) => ({ move: { state: "failed", step, error: null } });
+	for (const step of ["schema", "copy", "verify", "switch"]) assert.equal(needsEmptyTarget(failedAt(step)), true);
+	for (const step of ["maintenance", "backup"]) assert.equal(needsEmptyTarget(failedAt(step)), false);
+	const refused = (id) => ({ error: { payload: { error: { message_i18n: id } } } });
+	assert.equal(needsEmptyTarget(refused("database.error.not-empty")), true);
+	assert.equal(needsEmptyTarget(refused("database.error.connect")), false);
+	assert.equal(needsEmptyTarget({}), true);
 });

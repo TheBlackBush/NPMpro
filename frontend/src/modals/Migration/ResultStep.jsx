@@ -1,7 +1,7 @@
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import { ApiErrorContent, Button, ErrorAlert } from "src/components";
 import { intl, T } from "src/locale";
-import { failedStepOf, moveAsApiError, stepName } from "src/modules/DatabaseMove";
+import { failedStepOf, moveAsApiError, needsEmptyTarget, stepName } from "src/modules/DatabaseMove";
 import { lockedListItems } from "src/modules/LockedLists";
 import { resultKinds, splitNotes } from "src/modules/Migration";
 import { StatusAlert } from "src/pages/Settings/StatusAlert";
@@ -56,6 +56,11 @@ function MoveResult({ move, busy, onRetry, onOpenDatabase }) {
 					<T id="migration.move.interrupted" />
 				</div>
 			)}
+			{needsEmptyTarget(move) ? (
+				<div>
+					<T id="migration.move.empty-first" />
+				</div>
+			) : null}
 			<div className="flex flex-wrap gap-2">
 				<Button className="mt-2" size="sm" onClick={onRetry} isLoading={busy}>
 					<T id="migration.move.retry" />
