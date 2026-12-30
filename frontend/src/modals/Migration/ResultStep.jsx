@@ -81,8 +81,9 @@ function MoveResult({ move, busy, onRetry, onOpenDatabase }) {
  * @param {boolean}  props.busy     a move is being started or runs
  * @param {Function} props.onRetryMove
  * @param {Function} props.onOpenDatabase
+ * @param {Function} props.onUsernamesSaved
  */
-function ResultStep({ result, preview, choices, move, busy, onRetryMove, onOpenDatabase }) {
+function ResultStep({ result, preview, choices, move, busy, onRetryMove, onOpenDatabase, onUsernamesSaved }) {
 	const offline = result.offlineHosts ?? [];
 	const locked = lockedListItems(result.lockedAccessLists ?? []);
 	return (
@@ -165,7 +166,7 @@ function ResultStep({ result, preview, choices, move, busy, onRetryMove, onOpenD
 					<T id="settings.backup.restore.runtime-failed" data={{ groups: result.runtimeFailed.join(", ") }} />
 				</StatusAlert>
 			) : null}
-			{offersUsernames(move, busy) ? <Usernames /> : null}
+			{offersUsernames(move, busy) ? <Usernames onSaved={onUsernamesSaved} /> : null}
 			<Notes titleId="migration.preview.attention" notes={splitNotes(preview.notes).attention} />
 		</>
 	);

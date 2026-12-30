@@ -139,7 +139,7 @@ const UserModal = EasyModal.create(({ id, visible, remove }) => {
 							autoCorrect="off"
 							spellCheck={false}
 						/>
-						<UsernameSuggestion />
+						<UsernameSuggestion userId={data.id} />
 						{inviteShown ? (
 							<FormSection legend={<T id="user.invite" />} hideLegend>
 								<SwitchList>

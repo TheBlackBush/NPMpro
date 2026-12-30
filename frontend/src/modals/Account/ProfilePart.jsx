@@ -117,7 +117,7 @@ export function ProfilePart({ userId = "me" }) {
 							autoCorrect="off"
 							spellCheck={false}
 						/>
-						<UsernameSuggestion />
+						<UsernameSuggestion userId={data.id} />
 						{self ? null : (
 							<FormSection legend={<T id="options" />} className="mb-0">
 								<SwitchList>

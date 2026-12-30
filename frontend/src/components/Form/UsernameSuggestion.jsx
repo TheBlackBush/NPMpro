@@ -2,7 +2,7 @@ import { useFormContext, useWatch } from "react-hook-form";
 import { Button } from "src/components/Button";
 import { useIsAdmin, useUsers } from "src/hooks";
 import { T } from "src/locale";
-import { suggestUsername } from "src/modules/UsernameSuggestion";
+import { suggestUsername, takenUsernames } from "src/modules/UsernameSuggestion";
 
 /**
  * "Use john" under an empty username field, from the email address of the same form. Renders nothing when there is
@@ -34,14 +34,19 @@ function Suggestion({ taken }) {
 }
 
 // an administrator reads the list, so a name in use is not offered
-function CheckedSuggestion() {
+function CheckedSuggestion({ userId }) {
 	const { data } = useUsers();
-	return data ? <Suggestion taken={data.map((user) => user.npmproUsername).filter(Boolean)} /> : null;
+	return data ? <Suggestion taken={takenUsernames(data, userId)} /> : null;
 }
 
-/** The suggestion for a signed-in user; the setup window, without users, takes Suggestion */
-function UsernameSuggestion() {
-	return useIsAdmin() ? <CheckedSuggestion /> : <Suggestion />;
+/**
+ * The suggestion for a signed-in user; the setup window, without users, takes Suggestion
+ *
+ * @param {Object} props
+ * @param {number} props.userId  the user being edited, 0 for a new one
+ */
+function UsernameSuggestion({ userId }) {
+	return useIsAdmin() ? <CheckedSuggestion userId={userId} /> : <Suggestion />;
 }
 
 export { Suggestion, UsernameSuggestion };

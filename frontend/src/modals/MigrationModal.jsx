@@ -349,6 +349,7 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 				busy={running}
 				onRetryMove={runMove}
 				onOpenDatabase={() => goTo("/settings/database")}
+				onUsernamesSaved={() => titleRef.current?.focus()}
 			/>
 		);
 		footer = (
