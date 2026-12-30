@@ -1,6 +1,7 @@
 import { useFormContext, useWatch } from "react-hook-form";
 import { Button } from "src/components/Button";
 import { useIsAdmin, useUsers } from "src/hooks";
+import { cn } from "src/lib/utils";
 import { T } from "src/locale";
 import { suggestUsername, takenUsernames } from "src/modules/UsernameSuggestion";
 
@@ -10,8 +11,9 @@ import { suggestUsername, takenUsernames } from "src/modules/UsernameSuggestion"
  *
  * @param {Object}   props
  * @param {string[]} [props.taken]  usernames in use, when the user may list them
+ * @param {string}   [props.className]  the space below, where the form has none between its fields
  */
-function Suggestion({ taken }) {
+function Suggestion({ taken, className }) {
 	const { setValue, setFocus } = useFormContext();
 	const [email, username] = useWatch({ name: ["email", "npmproUsername"] });
 	const suggestion = username ? null : suggestUsername(email, taken);
@@ -24,7 +26,7 @@ function Suggestion({ taken }) {
 	return (
 		<Button
 			variant="link"
-			className="h-auto justify-start p-0 text-sm"
+			className={cn("h-auto justify-start p-0 text-sm", className)}
 			onClick={use}
 			data-testid="username-suggestion"
 		>
@@ -36,7 +38,7 @@ function Suggestion({ taken }) {
 // an administrator reads the list, so a name in use is not offered
 function CheckedSuggestion({ userId }) {
 	const { data } = useUsers();
-	return data ? <Suggestion taken={takenUsernames(data, userId)} /> : null;
+	return data ? <Suggestion taken={takenUsernames(data, userId)} className="mb-3" /> : null;
 }
 
 /**
@@ -46,7 +48,7 @@ function CheckedSuggestion({ userId }) {
  * @param {number} props.userId  the user being edited, 0 for a new one
  */
 function UsernameSuggestion({ userId }) {
-	return useIsAdmin() ? <CheckedSuggestion userId={userId} /> : <Suggestion />;
+	return useIsAdmin() ? <CheckedSuggestion userId={userId} /> : <Suggestion className="mb-3" />;
 }
 
 export { Suggestion, UsernameSuggestion };
