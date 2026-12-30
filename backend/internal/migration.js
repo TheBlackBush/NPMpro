@@ -81,7 +81,7 @@ const createMigrationService = ({
 		let stageDir = null;
 		let staged = null;
 		try {
-			const { project, skippedLinks, older } = await read(work);
+			const { project, skippedLinks, older, others } = await read(work);
 			const file = path.join(work, "db", DATABASE);
 			await checkDatabase(file);
 			staged = await openStaged(file, { log });
@@ -106,11 +106,14 @@ const createMigrationService = ({
 				},
 			});
 			const { email } = await knex("user").where("id", adminUserId).first("email");
-			const olderFiles = older.length > 0 ? [{ code: "older-files", names: older }] : [];
+			const leftOut = [
+				{ code: "older-files", names: older },
+				{ code: "other-databases", names: others },
+			].filter(({ names }) => names.length > 0);
 			const preview = await buildPreview({
 				stageDir,
 				project,
-				dropped: [...switchedOff, ...olderFiles, ...dropped],
+				dropped: [...switchedOff, ...leftOut, ...dropped],
 				notes,
 				refusals,
 				skippedLinks,
@@ -281,4 +284,4 @@ const createMigrationService = ({
 	};
 };
 
-export { createMigrationService, KIND, MAX_UPLOAD };
+export { createMigrationService };

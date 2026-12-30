@@ -88,7 +88,7 @@ it("takes the known files only, from a plain and a gzip tar, whatever folder it 
 		);
 		for (const bytes of [tar, gzipSync(tar)]) {
 			const { result, files } = await run(bytes);
-			assert.deepEqual(result, { project: "npm", skippedLinks: 1, older: [] });
+			assert.deepEqual(result, { project: "npm", skippedLinks: 1, older: [], others: [] });
 			assert.deepEqual(files, [
 				"data/custom_nginx/http.conf",
 				"data/tls/certbot/archive/npm-1/cert1.pem",
@@ -152,7 +152,12 @@ it("a mounted folder: links are not followed, logs are not listed", async () => 
 	await writeFile(path.join(importDir, "letsencrypt/renewal/npm-1.conf"), "conf");
 	await symlink(outside, path.join(importDir, "data/custom_ssl/npm-1/privkey.pem"));
 	await symlink("/etc", path.join(importDir, "data/custom_nginx"));
-	assert.deepEqual(await readFolder({ importDir, stageDir }), { project: "npm", skippedLinks: 2, older: [] });
+	assert.deepEqual(await readFolder({ importDir, stageDir }), {
+		project: "npm",
+		skippedLinks: 2,
+		older: [],
+		others: [],
+	});
 	const files = (await readdir(stageDir, { recursive: true })).filter((name) => path.extname(name) !== "").sort();
 	assert.deepEqual(files, ["data/tls/certbot/renewal/npm-1.conf", "db/database.sqlite"]);
 });
@@ -164,6 +169,7 @@ it("tells the projects apart and says what else it found", () => {
 		dataRoot: "",
 		certbotRoot: null,
 		database: "database.sqlite",
+		others: [],
 	});
 	assert.equal(layout("a/npmplus/database.sqlite", "a/database.sqlite").project, "plus");
 	assert.equal(
@@ -234,15 +240,95 @@ it("leaves a path with too many folders out, before anything is made of it", asy
 	await readFolder({ ...entered, limits: { ...LIMITS, entries: 17 } });
 });
 
-it("a database of a website in the data folder is no second installation", () => {
-	for (const [own, root] of [
-		["data/npmplus/database.sqlite", "data"],
-		["data/database.sqlite", "data"],
-		["database.sqlite", ""],
-	]) {
-		const inside = path.posix.join(root, "html/shop/database/database.sqlite");
-		assert.equal(findLayout([inside, own]).database, own);
+const SITE_DB = "html/shop/database/database.sqlite";
+// { project, dataRoot, others } of the installation that is taken
+const chosen = (...paths) => {
+	const { project, dataRoot, others } = findLayout(paths);
+	return { project, dataRoot, others };
+};
+
+it("takes the one database whose folder looks like an installation, wherever the others lie", () => {
+	const npm = ["custom_ssl/npm-1/privkey.pem", "nginx/proxy_host/1.conf", "keys.json"];
+	for (const sign of npm) {
+		for (const [root, copy] of [
+			["data", "database.sqlite"],
+			["npm/data", "npm/database.sqlite"],
+			["npm/data", "npm/data/backup/database.sqlite"],
+			["npm/data", "npm-old/database.sqlite"],
+			["npm/data", `npm/data/${SITE_DB}`],
+			["npm/data", "npm/data/html/npmpro/database.sqlite"],
+		]) {
+			const own = `${root}/database.sqlite`;
+			for (const paths of [
+				[own, `${root}/${sign}`, copy],
+				[copy, `${root}/${sign}`, own],
+			]) {
+				assert.deepEqual(chosen(...paths), { project: "npm", dataRoot: root, others: [copy] });
+			}
+		}
 	}
+	// the folder of the fork is a sign by itself
+	for (const [root, copy] of [
+		["data", "database.sqlite"],
+		["data", "data/database.sqlite"],
+		["data", `data/${SITE_DB}`],
+		["data", "data/html/npmpro/database.sqlite"],
+		["", SITE_DB],
+	]) {
+		const own = path.posix.join(root, "npmplus/database.sqlite");
+		assert.deepEqual(chosen(copy, own), { project: "plus", dataRoot: root, others: [copy] });
+	}
+});
+
+it("refuses to choose between two installations, and between databases without any sign", () => {
+	const several = code("several-found");
+	assert.throws(() => chosen("a/npmplus/database.sqlite", "a/b/npmplus/database.sqlite"), several);
+	assert.throws(
+		() => chosen("data/database.sqlite", "data/keys.json", "data/backup/npmplus/database.sqlite"),
+		several,
+	);
+	assert.throws(() => chosen("a/database.sqlite", "a/keys.json", "a/b/database.sqlite", "a/b/keys.json"), several);
+	assert.throws(() => chosen("data/database.sqlite", `data/${SITE_DB}`), several);
+	assert.equal(chosen("data/database.sqlite").dataRoot, "data");
+});
+
+it("knows the data of an NPMpro from a folder of that name", () => {
+	const own = "data/npmpro/database.sqlite";
+	for (const paths of [
+		[own],
+		[own, "data/npmplus/database.sqlite", "data/npmpro/secret.key"],
+		[own, "data/npmplus.backup-1/database.sqlite", "data/npmplus.backup-1/keys.json", "data/npmpro/secret.key"],
+		[own, "data/npmplus/database.sqlite", "data/tls/certbot/renewal/npm-1.conf"],
+	]) {
+		assert.throws(() => findLayout(paths), code("npmpro-data"));
+	}
+});
+
+it("takes certbot's folder of the chosen installation only", () => {
+	const certbot = (...folders) =>
+		findLayout(["srv/npm/data/database.sqlite", ...folders.map((folder) => `${folder}/renewal/npm-1.conf`)])
+			.certbotRoot;
+	for (const folder of [
+		"srv/npm/data/tls/certbot",
+		"srv/npm/letsencrypt",
+		"srv/npm/etc/letsencrypt",
+		"srv/letsencrypt",
+		"etc/letsencrypt",
+		"letsencrypt",
+		"srv/npm/data/letsencrypt",
+	]) {
+		assert.equal(certbot("srv/npm/data/backup/letsencrypt", folder), folder);
+	}
+	for (const folder of [
+		"srv/npm/data/backup/letsencrypt",
+		"srv/npm/data/html/letsencrypt",
+		"srv/npm-old/letsencrypt",
+		"backup/letsencrypt",
+	]) {
+		assert.equal(certbot(folder), null, folder);
+	}
+	// beside the data folder comes before a copy in it
+	assert.equal(certbot("srv/npm/data/letsencrypt", "srv/npm/letsencrypt"), "srv/npm/letsencrypt");
 });
 
 it("keeps only the paths something can be done with: a website next to them costs nothing", async () => {
@@ -490,5 +576,21 @@ it("a mounted folder: names what cannot be read, only where something is taken",
 	} finally {
 		await chmod(path.join(importDir, "data/mysql"), 0o700);
 		await chmod(path.join(importDir, "data/custom_nginx"), 0o700);
+	}
+});
+
+it("does not take a renewal file or a certificate that is far too large to be one", async () => {
+	for (const [rel, max] of [
+		["letsencrypt/renewal/npm-1.conf", 64 * 1024],
+		["letsencrypt/archive/npm-1/privkey1.pem", 1024 ** 2],
+		["data/custom_ssl/npm-2/fullchain.pem", 1024 ** 2],
+		["data/tls/mtls/npm-3.pem", 1024 ** 2],
+	]) {
+		const target = targetOf(findLayout(["data/database.sqlite", rel]), rel);
+		assert.equal((await run(gzipSync(tarOf(DB, entry(rel, "x".repeat(max)))))).files.length, 2);
+		const large = "x".repeat(max + 1);
+		const refused = (error) => error.code === "too-large" && error.details === target;
+		await assert.rejects(run(gzipSync(tarOf(DB, entry(rel, large)))), refused);
+		await assert.rejects(readFolder(await mounted({ [rel]: large })), refused);
 	}
 });

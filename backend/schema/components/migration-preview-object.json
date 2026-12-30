@@ -179,7 +179,7 @@
 							"description": "The choice of the default site"
 						}
 					},
-					"description": "The names, at most 200 per kind"
+					"description": "The names, at most 200 per kind, each cut to 1000 characters"
 				},
 				"users": {
 					"type": "array",
@@ -234,6 +234,7 @@
 								"enum": [
 									"switched-off",
 									"older-files",
+									"other-databases",
 									"cache-assets",
 									"block-exploits",
 									"websockets",
@@ -247,7 +248,7 @@
 									"custom-config",
 									"auth-request"
 								],
-								"description": "What is different after the takeover"
+								"description": "What is different after the takeover, or was left out: other-databases names databases that do not belong to the installation, by their path in the archive or folder"
 							},
 							"count": {
 								"type": "integer",
@@ -275,7 +276,7 @@
 				"skipped_links": {
 					"type": "integer",
 					"minimum": 0,
-					"description": "Links in the archive, which are not taken over"
+					"description": "Links and special files (devices, pipes) that were left out"
 				}
 			},
 			"description": "What the takeover would bring"

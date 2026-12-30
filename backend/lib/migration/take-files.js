@@ -20,6 +20,9 @@ const LIMITS = {
 	paths: 32 * 1024 ** 2,
 	database: 1024 ** 3,
 	file: 16 * 1024 ** 2,
+	// what is parsed later; real ones have a few kilobytes
+	renewal: 64 * 1024,
+	pem: 1024 ** 2,
 	taken: 2 * 1024 ** 3,
 	// stays free on the volume of the data folder
 	reserve: 256 * 1024 ** 2,
@@ -60,6 +63,12 @@ const noSpace = (options) =>
 /** Whether a write failed for want of space, said by the system or by SQLite */
 const isDiskFull = (error) => error?.code === "ENOSPC" || error?.code === "SQLITE_FULL";
 
+const limitOf = (target, limits) => {
+	if (target.startsWith("db/")) return limits.database;
+	if (target.startsWith("data/tls/certbot/renewal/")) return limits.renewal;
+	return target.startsWith("data/tls/") && target.endsWith(".pem") ? limits.pem : limits.file;
+};
+
 const freeBytes = async (dir) => {
 	const info = await statfs(dir);
 	return info.bavail * info.bsize;
@@ -80,13 +89,11 @@ const createTaker = ({ stageDir, limits = LIMITS }) => {
 	let taken = 0;
 	const seen = new Set();
 	return {
-		seen,
-		bytes: () => taken,
 		write: async (target, readable) => {
 			if (seen.has(target))
 				throw new MigrationError("invalid-archive", "A file is there twice", { details: [target] });
 			seen.add(target);
-			const max = target.startsWith("db/") ? limits.database : limits.file;
+			const max = limitOf(target, limits);
 			let own = 0;
 			const count = new Transform({
 				transform(chunk, _encoding, done) {

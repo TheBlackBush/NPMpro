@@ -154,6 +154,22 @@ it("names a host whose forward authentication got its address from the old conta
 	});
 });
 
+it("takes the installation next to an old copy of its database, and names the copy", async () => {
+	const alter = (knex) => knex("proxy_host").update({ domain_names: '["new.example.com"]' });
+	await withInstall({ alter }, async (old) => {
+		await writeFile(path.join(old.dir, "database.sqlite"), "an old copy");
+		const opened = await upload(await old.archive(["database.sqlite", "data", "etc"]));
+		assert.equal(opened.status, 200, opened.text);
+		const { token, preview } = opened.body;
+		assert.deepEqual(preview.items.proxy_hosts, ["new.example.com"]);
+		assert.deepEqual(
+			preview.notes.find(({ code }) => code === "other-databases"),
+			{ code: "other-databases", count: 1, names: ["database.sqlite"] },
+		);
+		await admin.delete(`/migration/${token}`);
+	});
+});
+
 it("runs one takeover at a time and forgets a cancelled one", async () => {
 	await withInstall({}, async (old) => {
 		const bytes = await old.archive();

@@ -95,7 +95,7 @@ const openListed = async (importDir, realImportDir, rel) => {
 /**
  * Takes the files of an older installation out of the mounted folders into stageDir, like readArchive
  *
- * @returns {Promise<{ project: string, skippedLinks: number, older: string[] }>}
+ * @returns {Promise<{ project: string, skippedLinks: number, older: string[], others: string[] }>}
  */
 const readFolder = async ({ importDir, stageDir, limits = LIMITS, free }) => {
 	const { files, denied, links } = await listFolder(importDir, limits);
@@ -138,7 +138,7 @@ const readFolder = async ({ importDir, stageDir, limits = LIMITS, free }) => {
 		}
 	}
 	if (denied.length > 0) throw unreadable(denied);
-	return { project: layout.project, skippedLinks: links, older };
+	return { project: layout.project, skippedLinks: links, older, others: layout.others };
 };
 
 export { folderOffered, readFolder };

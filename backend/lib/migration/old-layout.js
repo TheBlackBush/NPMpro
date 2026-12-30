@@ -10,13 +10,16 @@ const PLUS_FOLDER = "npmplus";
 const OWN_FOLDER = "npmpro";
 // the log next to the database is part of it: without it the last changes are missing
 const SIDE_FILES = ["", "-wal", "-journal"];
-// folders and files an installation without a SQLite database still has
+// what every installation has in its data folder, also one without a SQLite database
 const DATA_MARKER =
-	/(?:^|\/)(?:custom_ssl|nginx\/(?:proxy_host|default_host|default_www)|tls\/certbot)\/|(?:^|\/)keys\.json$/u;
+	/(?<=^|\/)(?:(?:custom_ssl|nginx\/(?:proxy_host|default_host|default_www)|tls\/certbot)\/|keys\.json$)/u;
+const DATA_MARKERS = new RegExp(DATA_MARKER, "gu");
+// what NPMpro makes at its first start next to its database
+const OWN_KEY = /(?:^|\/)npmpro\/(?:secret\.key|secret-key\.check)$/u;
 const NUMBERED = "npm-\\d+";
 // the folders, as they are mounted below the import folder, that can hold a file that is taken
 const WANTED_FOLDERS = new RegExp(
-	`^(?:data(?:/(?:npmplus|npmpro|html|custom_nginx(?:/.*)?|custom_ssl(?:/${NUMBERED})?|nginx(?:/(?:custom|default_www))?|tls(?:/(?:mtls|custom(?:/${NUMBERED})?|certbot(?:/(?:renewal|accounts(?:/.*)?|archive(?:/${NUMBERED})?))?))?))?|letsencrypt(?:/(?:renewal|accounts(?:/.*)?|archive(?:/${NUMBERED})?))?)$`,
+	`^(?:data(?:/(?:npmplus|npmpro|html|custom_nginx(?:/.*)?|custom_ssl(?:/${NUMBERED})?|nginx(?:/(?:custom|default_www))?|tls(?:/(?:mtls|custom(?:/${NUMBERED})?|certbot(?:/(?:renewal|accounts(?:/.*)?|archive(?:/${NUMBERED})?))?))?))?|(?:data/)?letsencrypt(?:/(?:renewal|accounts(?:/.*)?|archive(?:/${NUMBERED})?))?)$`,
 	"u",
 );
 
@@ -34,79 +37,91 @@ const plainPath = (raw) => {
 	return parts.includes("..") ? null : parts.join("/");
 };
 
-const rootsOf = (paths) => {
-	const roots = { npm: new Set(), plus: new Set(), own: new Set() };
+const databasesOf = (paths) => {
+	const found = { npm: new Map(), plus: new Map(), own: new Map() };
 	for (const rel of paths) {
 		if (path.posix.basename(rel) !== DATABASE) continue;
 		const folder = folderOf(rel);
 		const name = path.posix.basename(folder);
-		if (name === PLUS_FOLDER) roots.plus.add(folderOf(folder));
-		else if (name === OWN_FOLDER) roots.own.add(folderOf(folder));
-		else roots.npm.add(folder);
+		if (name === PLUS_FOLDER) found.plus.set(folderOf(folder), rel);
+		else if (name === OWN_FOLDER) found.own.set(folderOf(folder), rel);
+		else found.npm.set(folder, rel);
 	}
-	return roots;
+	return found;
 };
 
-// the folder of certbot: inside the data folder, or a folder named letsencrypt anywhere (the shortest path), but not one
-// that holds the data folder itself
-const certbotRootOf = (paths, dataRoot) => {
-	const inside = below(dataRoot, "tls/certbot");
-	if (paths.some((rel) => rel.startsWith(`${inside}/`))) return inside;
+// the folders that hold what a data folder holds, whether there is a database in them or not
+const signedFolders = (paths) => {
 	const found = new Set();
 	for (const rel of paths) {
-		const parts = rel.split("/");
-		for (let at = parts.indexOf("letsencrypt"); at !== -1; at = parts.indexOf("letsencrypt", at + 1)) {
-			if (at === parts.length - 1) break;
-			const folder = parts.slice(0, at + 1).join("/");
-			if (dataRoot === folder || dataRoot.startsWith(`${folder}/`)) continue;
-			found.add(folder);
-			break;
-		}
+		for (const { index } of rel.matchAll(DATA_MARKERS)) found.add(rel.slice(0, Math.max(0, index - 1)));
 	}
-	return [...found].sort((a, b) => depthOf(a) - depthOf(b) || (a < b ? -1 : 1))[0] ?? null;
+	return found;
 };
 
-const isInside = (root, roots) => {
-	for (let folder = root; folder !== ""; ) {
+// certbot's folder of this installation: in the data folder, or next to it or to a folder above it. One that lies
+// anywhere else belongs to a copy or a website
+const certbotRootOf = (paths, dataRoot) => {
+	const places = [below(dataRoot, "tls/certbot")];
+	for (let folder = dataRoot; folder !== ""; ) {
 		folder = folderOf(folder);
-		if (roots.has(folder)) return true;
+		places.push(below(folder, "letsencrypt"), below(folder, "etc/letsencrypt"));
 	}
-	return false;
+	places.push(below(dataRoot, "letsencrypt"));
+	const holds = (place) =>
+		!(dataRoot === place || dataRoot.startsWith(`${place}/`)) && paths.some((rel) => rel.startsWith(`${place}/`));
+	return places.find(holds) ?? null;
 };
 
 /**
- * The installation these files belong to, wherever its folder starts
+ * The installation these files belong to, wherever its folder starts. Not every database is one: a data folder holds
+ * websites, and copies lie around. The one whose folder looks like an installation is taken.
  *
  * @param   {string[]}  paths  plain relative file paths
- * @returns {{ project: "npm" | "plus", dataRoot: string, certbotRoot: ?string, database: string }}
+ * @returns {{ project: "npm" | "plus", dataRoot: string, certbotRoot: ?string, database: string, others: string[] }}
+ *          others: the databases that are left out
  */
 const findLayout = (paths) => {
-	const roots = rootsOf(paths);
-	if (roots.own.size > 0) {
+	const { npm, plus, own } = databasesOf(paths);
+	const signed = signedFolders(paths);
+	const all = [
+		// the folder of the fork is a sign by itself
+		...[...plus].map(([dataRoot, database]) => ({ project: "plus", dataRoot, database, isSigned: true })),
+		// a data folder that was used with both holds the fork's folder: the database next to it is a leftover
+		...[...npm].map(([dataRoot, database]) => ({
+			project: "npm",
+			dataRoot,
+			database,
+			isSigned: signed.has(dataRoot) && !plus.has(dataRoot),
+		})),
+	];
+	const installations = all.filter(({ isSigned }) => isSigned);
+	const keyed = new Set(paths.filter((rel) => OWN_KEY.test(rel)).map(folderOf));
+	const looksOwn = ([root, rel]) => signed.has(root) || keyed.has(folderOf(rel));
+	if (installations.length === 0 ? own.size > 0 : [...own].some(looksOwn)) {
 		throw new MigrationError("npmpro-data", "This is the data of an NPMpro, restore a backup of it instead");
 	}
-	// a data folder that was used with both holds the newer one's folder: the old file next to it is a leftover
-	const found = [
-		...[...roots.plus].map((root) => ({ project: "plus", dataRoot: root })),
-		...[...roots.npm].filter((root) => !roots.plus.has(root)).map((root) => ({ project: "npm", dataRoot: root })),
-	];
-	// a database inside the data folder of another one belongs to a website or is a copy
-	const dataRoots = new Set(found.map((item) => item.dataRoot));
-	const all = found.filter((item) => !isInside(item.dataRoot, dataRoots));
-	if (all.length === 0) {
-		if (paths.some((rel) => DATA_MARKER.test(rel))) {
+	const found = installations.length > 0 ? installations : all;
+	if (found.length === 0) {
+		if (signed.size > 0) {
 			throw new MigrationError("no-sqlite", "The installation has no SQLite database: it uses a database server");
 		}
 		throw new MigrationError("nothing-found", "No installation was found in these files");
 	}
-	if (all.length > 1) {
+	if (found.length > 1) {
 		throw new MigrationError("several-found", "More than one installation was found", {
-			details: all.map(({ dataRoot: root }) => root || "/"),
+			details: found.map(({ dataRoot: root }) => root || "/"),
 		});
 	}
-	const [{ project, dataRoot }] = all;
-	const database = below(dataRoot, project === "plus" ? `${PLUS_FOLDER}/${DATABASE}` : DATABASE);
-	return { project, dataRoot, certbotRoot: certbotRootOf(paths, dataRoot), database };
+	const [taken] = found;
+	const others = [...npm.values(), ...plus.values(), ...own.values()].filter((rel) => rel !== taken.database);
+	return {
+		project: taken.project,
+		dataRoot: taken.dataRoot,
+		certbotRoot: certbotRootOf(paths, taken.dataRoot),
+		database: taken.database,
+		others: others.sort((a, b) => (a < b ? -1 : 1)),
+	};
 };
 
 // [old path below the data folder, NPMpro's path, whether it is the older name]; both projects are asked with every
@@ -130,6 +145,7 @@ const CERTBOT_FILES = [
 const USEFUL = [
 	/(?:^|\/)database\.sqlite(?:-wal|-journal)?$/u,
 	DATA_MARKER,
+	OWN_KEY,
 	/(?:^|\/)letsencrypt\//u,
 	...DATA_FILES.map(([pattern]) => new RegExp(pattern.source.replace("^", "(?:^|\\/)"), "u")),
 ];

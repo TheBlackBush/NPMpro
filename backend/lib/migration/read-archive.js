@@ -65,9 +65,9 @@ const openTar = async (file, limits) => {
 };
 
 /**
- * Reads every entry of a tar or tar.gz once; onFile gets the plain path and the body of each regular file that can be of
- * use, onSpecial the path of one that is stored in a way that is not read; links and devices are only counted. A path that leaves the
- * archive, too many or too long paths, or too many unpacked bytes refuse it.
+ * Reads every entry of a tar or tar.gz once. onFile gets the plain path and the body of each regular file that can be of
+ * use, onSpecial the path of one that is stored in a way that is not read; links and devices are only counted. The
+ * archive is refused for a path that leaves it, too many or too long paths, or too many unpacked bytes.
  */
 const walk = async (file, { onFile, onSpecial = () => {} }, limits) => {
 	const tar = await openTar(file, limits);
@@ -107,7 +107,8 @@ const walk = async (file, { onFile, onSpecial = () => {} }, limits) => {
  * Takes the files of an older installation out of an uploaded archive into stageDir: db/... and data/... . The archive
  * is read twice, first for the names: the folder it starts with is not known before.
  *
- * @returns {Promise<{ project: string, skippedLinks: number, older: string[] }>}
+ * @returns {Promise<{ project: string, skippedLinks: number, older: string[], others: string[] }>}  the wanted files that a
+ *          newer one replaces, and the databases that are not the installation's
  */
 const readArchive = async ({ file, stageDir, limits = LIMITS, free }) => {
 	const sizes = new Map();
@@ -145,7 +146,7 @@ const readArchive = async ({ file, stageDir, limits = LIMITS, free }) => {
 		},
 		limits,
 	);
-	return { project: layout.project, skippedLinks: links, older };
+	return { project: layout.project, skippedLinks: links, older, others: layout.others };
 };
 
 export { readArchive };
