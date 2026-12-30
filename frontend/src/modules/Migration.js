@@ -1,0 +1,70 @@
+// The takeover of an installation of nginx-proxy-manager or NPMplus: what the wizard shows, without React. The only
+// frontend file that names the two projects; the translations get the names as {project} and {projects}.
+
+export const PROJECTS = {
+	npm: {
+		name: "nginx-proxy-manager",
+		file: "npm-export.tar.gz",
+		command:
+			"docker stop npm\n(umask 077; docker run --rm --volumes-from npm:ro alpine tar -C / -cz --exclude=data/logs data etc/letsencrypt > npm-export.tar.gz)",
+	},
+	plus: {
+		name: "NPMplus",
+		file: "npmplus-export.tar.gz",
+		command:
+			"docker stop npmplus\n(umask 077; docker run --rm --volumes-from npmplus:ro alpine tar -C / -cz --exclude=data/nginx/logs --exclude='data/nginx/*.log*' --exclude=data/goaccess data > npmplus-export.tar.gz)",
+	},
+};
+
+export const STEPS = ["source", "preview", "database", "result"];
+/** The kinds of the preview in the order of the menu, with their label ids */
+export const KINDS = [
+	["proxyHosts", "proxy-hosts"],
+	["redirectionHosts", "redirection-hosts"],
+	["deadHosts", "dead-hosts"],
+	["streams", "streams"],
+	["certificates", "certificates"],
+	["accessLists", "access-lists"],
+	["dnsCredentials", "dns-credentials"],
+	["users", "users"],
+	["customNginx", "migration.custom-nginx"],
+	["settingsDefaultSite", "settings.backup.type.settings_default_site"],
+];
+/** The reasons an instance is in use, as text; each reason is the id of its label: label(id) */
+export const reasonText = (reasons, label) => reasons.map(label).join(", ");
+
+// a note that only informs; every other one needs something from the user
+const CHANGED = new Set(["cache-assets", "block-exploits", "websockets", "provider-changed"]);
+
+/** Only an instance on its default SQLite file is asked: a server that is in use already is filled directly */
+export const asksForDatabase = (database) => database?.source === "default";
+
+export const stepsFor = (database) => STEPS.filter((step) => step !== "database" || asksForDatabase(database));
+
+// the default site has raw setting values as its items, not names: those stay out of the list
+const namesOf = (preview, key) => (key === "settingsDefaultSite" ? [] : (preview.items[key] ?? []));
+
+/**
+ * @param   {Object}   preview
+ * @param   {Object}   choices  { users, customNginx }
+ * @returns {Array<{ key: string, labelId: string, count: number, names: string[] }>}  what comes over, empty kinds out
+ */
+export const takenKinds = (preview, { users, customNginx }) =>
+	KINDS.filter(([key]) => (key !== "users" || users) && (key !== "customNginx" || customNginx))
+		.map(([key, labelId]) => ({ key, labelId, count: preview.counts[key], names: namesOf(preview, key) }))
+		.filter(({ count }) => count > 0);
+
+export const splitNotes = (notes) => ({
+	changed: notes.filter(({ code }) => CHANGED.has(code)),
+	attention: notes.filter(({ code }) => !CHANGED.has(code)),
+});
+
+/** Whether a failed takeover can be tried again without the custom nginx files */
+export const canRetryWithoutCustom = (error, { customNginx }, preview) =>
+	customNginx &&
+	preview.counts.customNginx > 0 &&
+	error?.payload?.error?.message_i18n === "backup.error.nginx-failed";
+
+/** Whether the preview is gone (30 minutes, a restart): the files have to be chosen again */
+export const isExpired = (error) =>
+	["backup.error.token-expired", "migration.error.session-expired"].includes(error?.payload?.error?.message_i18n);
