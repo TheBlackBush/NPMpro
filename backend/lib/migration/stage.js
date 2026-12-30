@@ -3,6 +3,7 @@ import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/
 import path from "node:path";
 import { exportStage } from "../backup/export.js";
 import { accountIds, parseRenewalConf, rebuildRenewalConf } from "../backup/renewal-conf.js";
+import { MigrationError } from "./errors.js";
 import { adaptCredential, authenticatorFor } from "./providers.js";
 
 // From the converted database and the taken files to a stage in the format of a backup, which the restore applies
@@ -34,6 +35,14 @@ const writeData = (stageDir, typeId, rows) =>
 	writeFile(dataFile(stageDir, typeId), JSON.stringify(rows), { mode: 0o600 });
 
 const labelOf = (row) => row.nice_name || (row.domain_names ?? []).join(", ") || `#${row.id}`;
+
+// checkDatabase refuses such a row; asked again here, where the id becomes a path
+const assertNumbered = (rows) => {
+	if (rows.every((row) => Number.isSafeInteger(row.id) && row.id > 0)) return;
+	throw new MigrationError("database-unexpected", "The database holds objects that neither project creates", {
+		details: ["certificate.id"],
+	});
+};
 
 // nginx-proxy-manager keeps a custom certificate as fullchain.pem and privkey.pem only
 const splitChain = async (folder) => {
@@ -93,6 +102,7 @@ const adaptCredentials = async (stageDir) => {
 const adaptCertificates = async ({ stageDir, instanceDir, credentials }) => {
 	const files = path.join(stageDir, "files");
 	const data = await readData(stageDir, "certificates");
+	assertNumbered(data.certificate);
 	const accounts = new Set([...(await accountIds(files)), ...(await accountIds(instanceDir))]);
 	const renewalDir = path.join(files, "tls/certbot/renewal");
 	const oldRenewalDir = path.join(stageDir, "old-renewal");

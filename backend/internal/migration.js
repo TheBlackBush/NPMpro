@@ -2,7 +2,14 @@ import { cp, mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { accountIds } from "../lib/backup/renewal-conf.js";
 import errs from "../lib/error.js";
-import { checkDatabase, convertDatabase, openStaged, readDropped, serverRefusals } from "../lib/migration/database.js";
+import {
+	checkDatabase,
+	convertDatabase,
+	describeFailure,
+	openStaged,
+	readDropped,
+	serverRefusals,
+} from "../lib/migration/database.js";
 import { MigrationError } from "../lib/migration/errors.js";
 import { DATABASE } from "../lib/migration/old-layout.js";
 import { buildPreview } from "../lib/migration/preview.js";
@@ -72,7 +79,7 @@ const createMigrationService = ({
 			const { project, skippedLinks, older } = await read(work);
 			const file = path.join(work, "db", DATABASE);
 			await checkDatabase(file);
-			staged = await openStaged(file);
+			staged = await openStaged(file, { log });
 			const dropped = await readDropped(staged, project);
 			await convertDatabase(staged, { root: path.join(work, "root"), log });
 			const refusals = await serverRefusals(staged);
@@ -108,7 +115,14 @@ const createMigrationService = ({
 			return { token, preview };
 		} catch (error) {
 			await withoutStage(stageDir);
-			throw error;
+			// an answer of our own, or a failing disk; anything else comes from data the steps did not expect, and its
+			// message can quote it
+			if (error.public || error.syscall) throw error;
+			log.error(`The old installation could not be converted: ${describeFailure(error)}`);
+			throw new MigrationError(
+				"conversion-failed",
+				"The database of the old installation could not be converted",
+			);
 		} finally {
 			await staged?.destroy();
 			await withoutStage(work);

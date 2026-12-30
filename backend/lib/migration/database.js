@@ -12,7 +12,20 @@ import { MigrationError } from "./errors.js";
 
 const MAGIC = "SQLite format 3\0";
 const NEEDED = ["migrations", "user", "auth", "user_permission", "proxy_host", "certificate", "access_list", "setting"];
-const VIRTUAL_TABLE = /^\s*create\s+virtual\b/iu;
+// what SQLite's parser skips or takes as a name or text; a CHECK outside of these is a constraint, the word is reserved
+const QUOTED_OR_COMMENT =
+	/--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'[^']*(?:''[^']*)*'|"[^"]*(?:""[^"]*)*"|`[^`]*(?:``[^`]*)*`|\[[^\]]*\]/gu;
+const CHECK = /\bcheck\b/iu;
+// a DEFAULT that is a value and no expression
+const LITERAL =
+	/^\s*(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|0x[\da-f]+|x?'[^']*(?:''[^']*)*'|"[^"]*(?:""[^"]*)*"|null|true|false|current_(?:time|date|timestamp))\s*$/iu;
+// these tables name their rows with a text
+const TEXT_IDS = /^setting$|_session$/u;
+// the last bytes of a journal that names a super-journal: SQLite would delete the file it names
+const JOURNAL_MAGIC = Buffer.from([0xd9, 0xd5, 0x05, 0xf9, 0x20, 0xa1, 0x63, 0xd7]);
+const PLACE = /^(?:location \d+ of )?proxy host \d+(?=:)/u;
+const FAILED_MIGRATION = /^migration file "(?<name>[\w.-]+)" failed$/u;
+const STACK_LINE = /^\s+at /u;
 const MAX_VALUE = 4 * 1024 ** 2;
 const MAX_ROWS = 100_000;
 // the rows that are left behind anyway, by far the most of an old database
@@ -40,25 +53,83 @@ const isSqlite = async (file) => {
 	}
 };
 
-// neither project creates a trigger, a view, a virtual table or a generated column; each could run SQL of the file's
-// author during the migrations
-const refuseCode = (db) => {
+// What neither project creates and could run SQL of the file's author, during a check or a migration: triggers, views,
+// virtual and shadow tables, generated columns, CHECK, DEFAULT expressions, indexes on an expression or with a WHERE
+const foreignObjects = (db) => {
 	const objects = db.prepare("select type, name, sql from sqlite_master").all();
-	const foreign = objects.filter(
-		({ type, sql }) => type === "trigger" || type === "view" || (type === "table" && VIRTUAL_TABLE.test(sql ?? "")),
-	);
-	if (foreign.length > 0) throw unexpected(foreign.map(({ type, name }) => `${type} ${name}`));
+	const kinds = db.prepare("select type, name from pragma_table_list where schema = 'main'").all();
+	// SQLite says what a table is: the stored text can spell it in many ways
+	const foreign = [
+		...objects.filter(({ type }) => type === "trigger" || type === "view").map((o) => `${o.type} ${o.name}`),
+		...kinds.filter(({ type }) => type !== "table" && type !== "view").map((o) => `${o.type} table ${o.name}`),
+	];
+	if (foreign.length > 0) return { foreign, tables: [] };
 	const tables = objects
 		.filter(({ type, name }) => type === "table" && !name.startsWith("sqlite_"))
 		.map(({ name }) => name);
-	const generated = tables.flatMap((table) =>
-		db
-			.prepare("select name from pragma_table_xinfo(?) where hidden <> 0")
-			.all(table)
-			.map(({ name }) => `column ${table}.${name}`),
-	);
-	if (generated.length > 0) throw unexpected(generated);
+	for (const { type, name, sql } of objects) {
+		if (type === "table" && CHECK.test(String(sql ?? "").replace(QUOTED_OR_COMMENT, " "))) {
+			foreign.push(`check ${name}`);
+		}
+	}
+	for (const table of tables) {
+		for (const column of db.prepare("select name, hidden, dflt_value from pragma_table_xinfo(?)").all(table)) {
+			if (column.hidden !== 0) foreign.push(`column ${table}.${column.name}`);
+			if (column.dflt_value !== null && !LITERAL.test(column.dflt_value)) {
+				foreign.push(`default ${table}.${column.name}`);
+			}
+		}
+		for (const index of db.prepare("select name, partial from pragma_index_list(?)").all(table)) {
+			const expression = db.prepare("select 1 from pragma_index_xinfo(?) where cid = -2").get(index.name);
+			if (index.partial || expression) foreign.push(`index ${index.name}`);
+		}
+	}
+	return { foreign, tables };
+};
+
+const refuseCode = (db) => {
+	const { foreign, tables } = foreignObjects(db);
+	if (foreign.length > 0) throw unexpected(foreign);
 	return tables;
+};
+
+// ids become folder and file names: only the numbers both projects count with
+const refuseOddIds = (db, tables) => {
+	const odd = tables.filter(
+		(table) =>
+			!TEXT_IDS.test(table) &&
+			db.prepare("select 1 from pragma_table_info(?) where lower(name) = 'id'").get(table) &&
+			db.prepare(`select 1 from ${quoted(table)} where typeof(id) <> 'integer' or id < 1 limit 1`).get(),
+	);
+	if (odd.length > 0) throw unexpected(odd.map((table) => `${table}.id`));
+};
+
+const refuseSuperJournal = async (file) => {
+	const handle = await open(`${file}-journal`, "r").catch((error) => {
+		if (error.code !== "ENOENT") throw error;
+		return null;
+	});
+	if (!handle) return;
+	try {
+		const { size } = await handle.stat();
+		if (size < JOURNAL_MAGIC.length) return;
+		const { buffer } = await handle.read(Buffer.alloc(8), 0, 8, size - 8);
+		if (buffer.equals(JOURNAL_MAGIC)) {
+			throw new MigrationError(
+				"database-journal",
+				"The database was copied in the middle of a change: stop the old container cleanly, then take its files again",
+			);
+		}
+	} finally {
+		await handle.close();
+	}
+};
+
+// for the file's own connections: nothing its schema says is run
+const distrust = (db) => {
+	db.pragma("trusted_schema = OFF");
+	db.pragma("ignore_check_constraints = ON");
+	db.pragma("cell_size_check = ON");
 };
 
 const refuseHugeContent = (db, tables) => {
@@ -85,14 +156,14 @@ const refuseHugeContent = (db, tables) => {
 /** Refuses a file that is no intact database of one of the two projects, and empties the tables that stay behind */
 const checkDatabase = async (file) => {
 	if (!(await isSqlite(file))) throw damaged();
+	await refuseSuperJournal(file);
 	let db;
 	try {
 		db = new Database(file);
-		db.pragma("trusted_schema = OFF");
-		db.pragma("cell_size_check = ON");
-		// first: reading a damaged schema can fail anywhere
-		if (db.pragma("integrity_check(1)", { simple: true }) !== "ok") throw damaged();
+		distrust(db);
+		// first: the integrity check evaluates what the schema says
 		const tables = refuseCode(db);
+		if (db.pragma("integrity_check(1)", { simple: true }) !== "ok") throw damaged();
 		const missing = NEEDED.filter((table) => !tables.includes(table));
 		if (missing.length > 0) {
 			throw new MigrationError("database-unknown", "This is not a database of one of the two projects", {
@@ -100,6 +171,7 @@ const checkDatabase = async (file) => {
 			});
 		}
 		refuseHugeContent(db, tables);
+		refuseOddIds(db, tables);
 		for (const table of EMPTIED) if (tables.includes(table)) db.prepare(`delete from ${quoted(table)}`).run();
 	} catch (error) {
 		throw error instanceof MigrationError ? error : damaged({ cause: error });
@@ -108,20 +180,58 @@ const checkDatabase = async (file) => {
 	}
 };
 
+// knex logs the message of a failed statement or migration, which can quote a stored value: only the name of the
+// migration goes on
+const knexLogOf = (log) => ({
+	warn: (message) => {
+		const name = FAILED_MIGRATION.exec(String(message))?.groups.name;
+		if (name) log.error(`The migration ${name} of the old database failed`);
+	},
+	error: () => {},
+	deprecate: () => {},
+	debug: () => {},
+});
+
+/** What may be logged of an error: its class, code and where it was thrown, never its message */
+const describeFailure = (error) =>
+	[
+		`${error?.name ?? "Error"}${error?.code ? ` ${error.code}` : ""}`,
+		...String(error?.stack ?? "")
+			.split("\n")
+			.filter((line) => STACK_LINE.test(line)),
+	].join("\n");
+
 /** The staged copy: thrown away after use, so no write waits for the disk */
-const openStaged = async (file) => {
-	const knex = knexFactory(knexConfigOf({ engine: "sqlite", file }));
-	await knex.raw("pragma synchronous = off");
+const openStaged = async (file, { log = console } = {}) => {
+	const config = knexConfigOf({ engine: "sqlite", file }, { log: knexLogOf(log) });
+	const { afterCreate } = config.pool;
+	const knex = knexFactory({
+		...config,
+		pool: {
+			...config.pool,
+			// every connection of the pool, also a later one
+			afterCreate: (conn, done) =>
+				afterCreate(conn, (error) => {
+					try {
+						distrust(conn);
+						conn.pragma("synchronous = OFF");
+						done(error, conn);
+					} catch (failure) {
+						done(failure, conn);
+					}
+				}),
+		},
+	});
+	try {
+		await knex.raw("select 1");
+	} catch (error) {
+		await knex.destroy();
+		throw error;
+	}
 	return knex;
 };
 
-/**
- * What the migrations drop without a trace: the per host switches that this version does not have
- *
- * @returns {Promise<Array<{ code: string, names: string[] }>>}
- */
-const readDropped = async (knex, project) => {
-	if (project !== "npm") return [];
+const droppedSwitches = async (knex) => {
 	const info = await knex("proxy_host").columnInfo();
 	const hosts = await knex("proxy_host").where("is_deleted", 0).orderBy("id");
 	const nameOf = (host) => {
@@ -138,6 +248,23 @@ const readDropped = async (knex, project) => {
 		{ code: "block-exploits", names: without("block_exploits", 0) },
 		{ code: "websockets", names: without("allow_websocket_upgrade", 0) },
 	].filter(({ names }) => names.length > 0);
+};
+
+/**
+ * What the migrations drop without a trace: the per host switches that this version does not have
+ *
+ * @returns {Promise<Array<{ code: string, names: string[] }>>}
+ */
+const readDropped = async (knex, project) => {
+	if (project !== "npm") return [];
+	try {
+		return await droppedSwitches(knex);
+	} catch (error) {
+		throw new MigrationError("database-unknown", "This is not a database of one of the two projects", {
+			details: ["proxy_host"],
+			cause: error,
+		});
+	}
 };
 
 /**
@@ -160,12 +287,16 @@ const convertDatabase = async (knex, { root, log }) => {
 			);
 		}
 		if (error instanceof errs.UnknownAuthRequestError) {
-			throw new MigrationError("unknown-auth-request", error.message, { cause: error });
+			// the hosts, not the values: the message of the error holds them
+			throw new MigrationError(
+				"unknown-auth-request",
+				"A proxy host uses a forward authentication value this NPMpro does not know",
+				{ details: error.places.map((place) => PLACE.exec(place)?.[0] ?? "a proxy host") },
+			);
 		}
-		log.error(`The database of the old installation could not be converted: ${error.message}`);
-		throw new MigrationError("conversion-failed", "The database of the old installation could not be converted", {
-			cause: error,
-		});
+		// no message and no cause: a JSON error quotes what it could not read
+		log.error(`The database of the old installation could not be converted: ${describeFailure(error)}`);
+		throw new MigrationError("conversion-failed", "The database of the old installation could not be converted");
 	}
 };
 
@@ -188,4 +319,4 @@ const serverRefusals = async (knex) => {
 	return out;
 };
 
-export { checkDatabase, convertDatabase, openStaged, readDropped, serverRefusals };
+export { checkDatabase, convertDatabase, describeFailure, openStaged, readDropped, serverRefusals };
