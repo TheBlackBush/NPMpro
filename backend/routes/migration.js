@@ -12,10 +12,13 @@ const router = express.Router({ caseSensitive: true, strict: true, mergeParams: 
 
 const DIGITS = /^\d{1,15}$/u;
 
-// a client that left while the files were read has no token to give up: it goes at once, with its stage
+// a client that left while the files were read has no token to give up: it goes at once, with its stage. The response is
+// ended all the same, until then the request counts as a running write and a database move waits for it
 const sendOpened = (res, opened) => {
-	if (res.destroyed) internalMigration.cancel(res.locals.access, opened.token);
-	else res.status(200).send(opened);
+	if (res.destroyed) {
+		internalMigration.cancel(res.locals.access, opened.token);
+		res.end();
+	} else res.status(200).send(opened);
 };
 
 /**

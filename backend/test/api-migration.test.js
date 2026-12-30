@@ -4,6 +4,7 @@ import { chmod, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/prom
 import path from "node:path";
 import { after, before, beforeEach, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+import { maintenance } from "../lib/database/maintenance.js";
 import { adminToken } from "./support/admin-token.js";
 import { startApi } from "./support/api.js";
 import { fillRow } from "./support/database.js";
@@ -260,6 +261,8 @@ it("drops the opened files of a client that left before the answer", async () =>
 			gone.abort();
 			assert.equal(await request, "gone");
 			await until(async () => (await stages()).length === 0);
+			// the request no longer counts as a running write: a database move would wait for it until the next restart
+			await maintenance.idle({ timeoutMs: 2000 });
 		}
 	});
 });
