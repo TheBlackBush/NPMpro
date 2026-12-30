@@ -42,6 +42,7 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 	const applyMigration = useApplyMigration();
 	const startMove = useStartDatabaseMove();
 	const [step, setStep] = useState("source");
+	const [project, setProject] = useState("npm");
 	const [progress, setProgress] = useState(null);
 	const [error, setError] = useState(null);
 	const [opened, setOpened] = useState(null);
@@ -235,6 +236,8 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 	} else if (step === "source") {
 		body = (
 			<SourceStep
+				project={project}
+				onProject={setProject}
 				folder={status.data.folder}
 				progress={progress}
 				busy={openMigration.isPending}
@@ -260,12 +263,11 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 		footer = (
 			<>
 				{cancelButton}
-				<Button
-					key="next"
-					color="primary"
-					className="ms-auto"
-					onClick={() => (asks ? setStep("database") : apply(null))}
-				>
+				{/* for a wrong file: the opened files are dropped, the chosen project stays */}
+				<Button key="back" className="ms-auto" onClick={startAgain}>
+					<T id="migration.back" />
+				</Button>
+				<Button key="next" color="primary" onClick={() => (asks ? setStep("database") : apply(null))}>
 					<T id={asks ? "migration.next" : "migration.apply"} />
 				</Button>
 			</>

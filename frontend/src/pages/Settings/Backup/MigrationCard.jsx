@@ -1,39 +1,30 @@
 import { PackageOpen } from "lucide-react";
-import { Button, ErrorAlert } from "src/components";
+import { Button } from "src/components";
 import { useMigrationStatus } from "src/hooks";
 import { intl, T } from "src/locale";
-import { openMigration, PROJECTS, reasonText } from "src/modules/Migration";
+import { openMigration, PROJECTS } from "src/modules/Migration";
 import { showError } from "src/notifications";
 import { SettingsCard } from "../SettingsCard";
 
-const label = (id) => intl.formatMessage({ id });
+const start = () => openMigration().catch(() => showError(intl.formatMessage({ id: "error.chunk.text" })));
 
-const start = () => openMigration().catch(() => showError(label("error.chunk.text")));
-
-/** The takeover of an older installation, or why this instance cannot do it */
+/** The takeover of an older installation; nothing while this instance cannot do one */
 function MigrationCard() {
-	const { data, error } = useMigrationStatus();
+	const { data } = useMigrationStatus();
+	if (!data?.available) return null;
 	return (
 		<SettingsCard
 			id="migration"
 			title={<T id="migration.card" data={{ npm: PROJECTS.npm.name, plus: PROJECTS.plus.name }} />}
 			info={<T id="migration.card.info" />}
 			actions={
-				data?.available ? (
-					<Button onClick={start}>
-						<PackageOpen aria-hidden="true" />
-						<T id="migration.card.start" />
-					</Button>
-				) : null
+				<Button onClick={start}>
+					<PackageOpen aria-hidden="true" />
+					<T id="migration.card.start" />
+				</Button>
 			}
 		>
-			{error ? <ErrorAlert error={error} /> : null}
-			{data?.available ? <T id="migration.card.ready" /> : null}
-			{data && !data.available ? (
-				<div data-testid="migration-not-available">
-					<T id="migration.not-available" data={{ reasons: reasonText(data.reasons, label) }} />
-				</div>
-			) : null}
+			<T id="migration.card.ready" />
 		</SettingsCard>
 	);
 }

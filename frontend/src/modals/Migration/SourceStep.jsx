@@ -1,5 +1,5 @@
 import { FolderInput, Upload } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { Button, ErrorAlert, FormField } from "src/components";
 import { AppSelect } from "src/components/AppSelect";
 import { CodeBox } from "src/components/CodeBox";
@@ -7,19 +7,23 @@ import { Progress } from "src/components/ui/progress";
 import { intl, T } from "src/locale";
 import { PROJECTS } from "src/modules/Migration";
 
+// a part of the command inside a sentence: it never breaks over two lines
+const inline = (text) => <code className="font-mono whitespace-nowrap">{text}</code>;
+
 /**
  * The first step: the command that packs the old installation, the upload, and the mounted folder when there is one
  *
  * @param {Object}    props
+ * @param {string}    props.project   key of PROJECTS, kept by the window so that Back returns to it
+ * @param {Function}  props.onProject (key) => void
  * @param {boolean}   props.folder    whether /import/data is mounted
  * @param {?number}   props.progress  0 to 1 while the file is sent, null otherwise
  * @param {boolean}   props.busy
  * @param {unknown}   props.error
  * @param {Function}  props.onOpen    (file or undefined) => void, without a file the folder is read
  */
-function SourceStep({ folder, progress, busy, error, onOpen }) {
+function SourceStep({ project, onProject, folder, progress, busy, error, onOpen }) {
 	const baseId = useId();
-	const [project, setProject] = useState("npm");
 	const input = useRef(null);
 	const { command, file } = PROJECTS[project];
 	const onFile = (event) => {
@@ -58,13 +62,16 @@ function SourceStep({ folder, progress, busy, error, onOpen }) {
 					<AppSelect
 						{...control}
 						value={project}
-						onValueChange={setProject}
+						onValueChange={onProject}
 						options={Object.entries(PROJECTS).map(([value, { name }]) => ({ value, label: name }))}
 					/>
 				)}
 			</FormField>
 			<p className="mb-2 text-sm text-muted-foreground">
-				<T id="migration.source.command" data={{ file }} />
+				<T
+					id="migration.source.command"
+					data={{ file, stop: inline("docker stop"), volumes: inline("--volumes-from") }}
+				/>
 			</p>
 			<CodeBox
 				text={command}

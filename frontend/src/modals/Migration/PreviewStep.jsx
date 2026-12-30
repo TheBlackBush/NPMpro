@@ -32,6 +32,11 @@ function Users({ users }) {
 							<T id="migration.preview.is-you" />
 						</Badge>
 					) : null}
+					{user.isYou ? (
+						<p className="w-full text-muted-foreground">
+							<T id="migration.preview.is-you.hint" />
+						</p>
+					) : null}
 				</li>
 			))}
 		</ul>
