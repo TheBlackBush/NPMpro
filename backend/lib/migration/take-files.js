@@ -1,0 +1,75 @@
+import { constants, createWriteStream } from "node:fs";
+import { mkdir, open, statfs } from "node:fs/promises";
+import path from "node:path";
+import { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { MigrationError } from "./errors.js";
+
+// Writing the files that are taken over into the private stage folder, with the limits both sources share.
+
+const LIMITS = {
+	entries: 200_000,
+	// what an archive may claim to unpack to, the skipped files included
+	unpacked: 8 * 1024 ** 3,
+	database: 1024 ** 3,
+	file: 16 * 1024 ** 2,
+	taken: 2 * 1024 ** 3,
+	// stays free on the volume of the data folder
+	reserve: 256 * 1024 ** 2,
+};
+
+const tooLarge = (rel) =>
+	new MigrationError("too-large", "A file is larger than this takes over", { status: 413, details: [rel] });
+
+const freeBytes = async (dir) => {
+	const info = await statfs(dir);
+	return info.bavail * info.bsize;
+};
+
+/** Refuses work that would leave less than the reserve on the volume of dir */
+const ensureSpace = async (dir, bytes, { limits = LIMITS, free = freeBytes } = {}) => {
+	if ((await free(dir)) < bytes + limits.reserve) {
+		throw new MigrationError("no-space", "There is not enough free space in the data folder", { status: 507 });
+	}
+};
+
+/**
+ * A writer into stageDir: write(target, size, readable) takes one file, never over another and never more bytes than
+ * the limits, whatever size the source named
+ */
+const createTaker = ({ stageDir, limits = LIMITS }) => {
+	let taken = 0;
+	const seen = new Set();
+	return {
+		seen,
+		bytes: () => taken,
+		write: async (target, readable) => {
+			if (seen.has(target))
+				throw new MigrationError("invalid-archive", "A file is there twice", { details: [target] });
+			seen.add(target);
+			const max = target.startsWith("db/") ? limits.database : limits.file;
+			let own = 0;
+			const count = new Transform({
+				transform(chunk, _encoding, done) {
+					own += chunk.length;
+					taken += chunk.length;
+					done(own > max || taken > limits.taken ? tooLarge(target) : null, chunk);
+				},
+			});
+			const file = path.join(stageDir, target);
+			await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+			await pipeline(readable, count, createWriteStream(file, { flags: "wx", mode: 0o600 }));
+		},
+	};
+};
+
+/** Opens a regular file without following a link in its last part */
+const openRegular = async (file) => {
+	// biome-ignore lint/suspicious/noBitwiseOperators: open(2) flags
+	const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+	if ((await handle.stat()).isFile()) return handle;
+	await handle.close();
+	return null;
+};
+
+export { createTaker, ensureSpace, freeBytes, LIMITS, openRegular };

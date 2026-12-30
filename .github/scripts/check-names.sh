@@ -5,6 +5,7 @@
 # name, and scripts/crowdsec-npmpro.sh switches acquisition files of the old log type.
 # The converter of older develop image databases (backend/lib/database/legacy-develop*.js, their tests and fixtures) reads
 # the old column names, like the migrations.
+# The takeover of an older installation (backend/lib/migration/old-layout.js, the test installations) knows its folders.
 set -u
 
 RENAME_MIGRATION="20261023180000_rename_to_npmpro.js"
@@ -19,6 +20,7 @@ hits="$(git grep -n -i npmplus -- . \
     ':!backend/test/legacy-develop*.test.js' \
     ':!backend/test/support/legacy-develop.js' \
     ':!backend/test/fixtures/develop-structure.json' \
+    ':!backend/lib/migration/old-layout.js' ':!backend/test/support/old-install.js' \
     ':!backend/test/migrate-data-folder.test.sh' \
     ':!rootfs/usr/local/bin/migrate-data-folder.sh' \
     ':!.github/scripts/check-names.sh' ':!scripts/crowdsec-npmpro.sh' \

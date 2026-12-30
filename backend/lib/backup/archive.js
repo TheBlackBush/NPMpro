@@ -198,4 +198,4 @@ const extractTo = async ({ source, dir, allow, limits = LIMITS }) => {
 	return { entries: count, bytes };
 };
 
-export { extractTo, packStage };
+export { extractTo, GZIP_MAGIC, packStage, plainTar };
