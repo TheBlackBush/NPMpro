@@ -367,7 +367,7 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 					<PackageOpen className="size-5 shrink-0" aria-hidden="true" />
 					<T id="migration.title" />
 					{at === -1 ? null : (
-						<span className="text-sm font-normal text-muted-foreground">
+						<span className="text-sm font-normal whitespace-nowrap text-muted-foreground">
 							<T id="migration.step" data={{ step: at + 1, steps: steps.length }} />
 						</span>
 					)}
