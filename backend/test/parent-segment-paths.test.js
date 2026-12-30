@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { startApi } from "./support/api.js";
-import { PASSED, REFUSED } from "./support/parent-segment-paths.js";
+import { PASSED, REFUSED, SEMICOLON_PASSED, SEMICOLON_REFUSED } from "./support/parent-segment-paths.js";
 
 let api;
 let internalNginx;
@@ -47,17 +47,17 @@ describe("the server block of a proxy host", () => {
 	});
 });
 
-describe('the expression for a ".." segment', () => {
-	it("matches the paths of the shared table, with the beautifier and without", async () => {
+describe("the expression of the condition", () => {
+	it("matches the paths of the tables, with the beautifier and without", async () => {
 		const { effectiveEnv } = await import("../lib/runtime-config.js");
 		for (const off of ["true", "false"]) {
 			const match = await expression({ ...effectiveEnv(), DISABLE_NGINX_BEAUTIFIER: off });
 			assert.deepEqual(
-				REFUSED.filter((uri) => !match.test(uri)),
+				[...REFUSED, ...SEMICOLON_REFUSED].filter((uri) => !match.test(uri)),
 				[],
 			);
 			assert.deepEqual(
-				PASSED.filter((uri) => match.test(uri)),
+				[...PASSED, ...SEMICOLON_PASSED].filter((uri) => !SEMICOLON_REFUSED.includes(uri) && match.test(uri)),
 				[],
 			);
 		}
@@ -65,10 +65,34 @@ describe('the expression for a ".." segment', () => {
 
 	it("stays fast on a long path", async () => {
 		const match = await expression();
+		const long = (part) => part.repeat(8192 / part.length);
+		const parts = [
+			"a",
+			"/",
+			"/a",
+			"/.",
+			"\\.",
+			"#.",
+			"..a",
+			"%2e",
+			"%5c.",
+			"/..a",
+			";",
+			"a;",
+			"/%3b",
+			"%2f%3b",
+			"#a;",
+		];
+		const passed = [
+			...parts.map((part) => `/${long(part)}x`),
+			`/;${long("a")}`,
+			`${long("/a")}/;x`,
+			`/;${long(";")}`,
+		];
+		const refused = ["/;", "/;a", ";/", "/.;", "/.;a"].map((part) => `/${long(part)}x`);
 		const started = performance.now();
-		for (const part of ["a", "/", "/a", "/.", "\\.", "#.", "..a", "%2e", "%5c.", "/..a"]) {
-			assert.ok(!match.test(`/${part.repeat(8192 / part.length)}x`), part);
-		}
+		for (const uri of passed) assert.ok(!match.test(uri), uri.slice(0, 20));
+		for (const uri of refused) assert.ok(match.test(uri), uri.slice(0, 20));
 		assert.ok(performance.now() - started < 250);
 	});
 });
