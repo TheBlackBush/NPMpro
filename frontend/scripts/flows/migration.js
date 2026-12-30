@@ -15,7 +15,7 @@ const PREVIEW = {
 		custom_nginx: ["http.conf"],
 		settings_default_site: ["congratulations"],
 	},
-	users: [{ name: "Old", email: "old@example.com", is_admin: true, is_disabled: false, is_you: false }],
+	users: [{ name: "Old", email: "old@example.com", is_admin: true, is_disabled: false, is_you: true }],
 	notes: [
 		{ code: "cache-assets", count: 1, names: ["flow-old.example.com"] },
 		{ code: "certificate-renewal", count: 1, names: ["flow-cert"] },
@@ -23,10 +23,10 @@ const PREVIEW = {
 	server_refusals: [],
 	skipped_links: 0,
 };
-const refusal = (key) => ({ error: { code: 400, message: "refused", message_i18n: `backup.error.${key}` } });
+const refusal = (id, code) => ({ error: { code, message: "refused", message_i18n: id } });
 const RESULT = {
 	counts: { proxy_hosts: 1, users: 1, settings_default_site: 1 },
-	skipped_users: [],
+	skipped_users: [{ email: "old@example.com" }],
 	offline_hosts: [{ type: "proxy_host", id: 1, domain: "flow-old.example.com", error: "flow nginx error" }],
 	locked_access_lists: [],
 	runtime_failed: [],
@@ -41,14 +41,26 @@ async function usedInstance({ admin }) {
 	if (available || !reasons.includes("users")) throw new Error(`the used instance answers ${reasons}`);
 	await page.getByRole("heading", { name: "Stored backups" }).waitFor();
 	const offers = page.getByText(CARD).or(page.getByRole("button", { name: "Take over…" }));
-	if ((await offers.count()) > 0) throw new Error("a used instance offers the takeover");
+	// the page draws a card only after the answer: a second is enough to see one
+	const offered = await offers
+		.first()
+		.waitFor({ timeout: 1000 })
+		.then(
+			() => true,
+			() => false,
+		);
+	if (offered) throw new Error("a used instance offers the takeover");
 }
 
 async function wizard({ admin }) {
 	const { page } = admin;
 	const sent = [];
 	const answer = (body, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
-	const applied = [answer(refusal("token-expired"), 400), answer(refusal("nginx-failed"), 400), answer(RESULT)];
+	const applied = [
+		answer(refusal("migration.error.session-expired", 410), 410),
+		answer(refusal("backup.error.nginx-failed", 400), 400),
+		answer(RESULT),
+	];
 	let dropped = 0;
 	const routes = {
 		"**/api/migration": answer({ available: true, reasons: [], folder: true, max_upload: 1000 }),
@@ -83,6 +95,11 @@ async function wizard({ admin }) {
 		await dialog.getByText(DEFAULT_SITE).waitFor();
 		if ((await dialog.getByText("congratulations").count()) > 0)
 			throw new Error("the preview shows the value of the default site");
+		// a wrong file: Back drops the opened files and offers the choice again
+		await dialog.getByRole("button", { name: "Back", exact: true }).click();
+		await dialog.locator("input[type=file]").setInputFiles({ ...file, buffer: Buffer.alloc(10) });
+		await dialog.getByText("Users").first().click();
+		await dialog.getByText("Your account", { exact: true }).waitFor();
 		await dialog.getByRole("switch", { name: "Users", exact: true }).click();
 		await dialog.getByRole("button", { name: "Next", exact: true }).click();
 
@@ -101,16 +118,21 @@ async function wizard({ admin }) {
 		// expired files: they are dropped and chosen again, with the switches back on
 		await dialog.getByRole("button", { name: "Choose the files again" }).click();
 		await dialog.locator("input[type=file]").setInputFiles({ ...file, buffer: Buffer.alloc(10) });
-		await dialog.getByRole("switch", { name: "Users", exact: true }).click();
 		await dialog.getByRole("button", { name: "Next", exact: true }).click();
 		await dialog.getByRole("button", { name: "Take over now" }).click();
 
 		await dialog.getByRole("button", { name: "Take over without them" }).click();
 		await dialog.getByText("flow nginx error").waitFor();
 		await dialog.getByText("flow-auto.npmpro").waitFor();
+		await dialog.getByText("it became your account").waitFor();
 		await dialog.getByText(DEFAULT_SITE).waitFor();
-		if (dropped !== 1) throw new Error(`the expired files were dropped ${dropped} times`);
-		const wanted = [true, true, false].map((custom_nginx) => ({ users: false, custom_nginx, confirm: true }));
+		if (dropped !== 2)
+			throw new Error(`opened files were dropped ${dropped} times, not for Back and for the expired ones`);
+		const wanted = [
+			{ users: false, custom_nginx: true, confirm: true },
+			{ users: true, custom_nginx: true, confirm: true },
+			{ users: true, custom_nginx: false, confirm: true },
+		];
 		if (JSON.stringify(sent) !== JSON.stringify(wanted)) throw new Error(`the wizard sent ${JSON.stringify(sent)}`);
 		await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
 		await dialog.waitFor({ state: "hidden" });

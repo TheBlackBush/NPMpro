@@ -3096,7 +3096,7 @@
 	"setup.create-account": "계정 만들기",
 	"setup.preamble": "관리자 계정을 만들어 시작하세요.",
 	"setup.take-over": "기존 {npm} 또는 {plus} 가져오기",
-	"setup.take-over.hint": "계정을 만든 후에 열립니다. 나중에는 이 NPMpro에 호스트와 다른 사용자가 없는 동안에만 설정의 백업 및 복원에서 할 수 있습니다.",
+	"setup.take-over.hint": "계정을 만든 후에 열립니다. 나중에는 이 NPMpro가 아직 비어 있는 동안에만 설정의 백업 및 복원에서 할 수 있습니다.",
 	"setup.title": "환영합니다!",
 	"sign-in": "로그인",
 	"ssl-certificate": "TLS 인증서",

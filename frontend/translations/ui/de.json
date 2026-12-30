@@ -3096,7 +3096,7 @@
 	"setup.create-account": "Konto erstellen",
 	"setup.preamble": "Beginnen Sie mit der Erstellung Ihres Administratorkontos.",
 	"setup.take-over": "Bestehende Installation von {npm} oder {plus} übernehmen",
-	"setup.take-over.hint": "Öffnet sich, nachdem Ihr Konto erstellt wurde. Später geht es nur, solange dieses NPMpro keine Hosts und keine weiteren Benutzer hat, unter Einstellungen, Sichern und Wiederherstellen.",
+	"setup.take-over.hint": "Öffnet sich, nachdem Ihr Konto erstellt wurde. Später geht es nur, solange dieses NPMpro noch leer ist, unter Einstellungen, Sichern und Wiederherstellen.",
 	"setup.title": "Willkommen!",
 	"sign-in": "Anmelden",
 	"ssl-certificate": "TLS-Zertifikate",

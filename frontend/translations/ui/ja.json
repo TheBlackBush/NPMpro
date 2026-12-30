@@ -3096,7 +3096,7 @@
 	"setup.create-account": "アカウントを作成",
 	"setup.preamble": "管理者アカウントを作成して始めましょう",
 	"setup.take-over": "既存の {npm} または {plus} を引き継ぐ",
-	"setup.take-over.hint": "アカウントの作成後に開きます。後で実行できるのは、この NPMpro にホストも他のユーザーもない間だけで、「設定」の「バックアップと復元」から行います。",
+	"setup.take-over.hint": "アカウントの作成後に開きます。後で実行できるのは、この NPMpro がまだ空の間だけで、「設定」の「バックアップと復元」から行います。",
 	"setup.title": "ようこそ!",
 	"sign-in": "サインイン",
 	"ssl-certificate": "TLS証明書",

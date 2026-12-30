@@ -3096,7 +3096,7 @@
 	"setup.create-account": "Crea account",
 	"setup.preamble": "Inizia creando il tuo account amministratore.",
 	"setup.take-over": "Importa un {npm} o {plus} esistente",
-	"setup.take-over.hint": "Si apre dopo la creazione del tuo account. Più tardi è possibile solo finché questo NPMpro non ha host né altri utenti, in Impostazioni, Backup e ripristino.",
+	"setup.take-over.hint": "Si apre dopo la creazione del tuo account. Più tardi è possibile solo finché questo NPMpro è ancora vuoto, in Impostazioni, Backup e ripristino.",
 	"setup.title": "Benvenuto!",
 	"sign-in": "Accedi",
 	"ssl-certificate": "Certificato TLS",

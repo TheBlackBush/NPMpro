@@ -3096,7 +3096,7 @@
 	"setup.create-account": "Account aanmaken",
 	"setup.preamble": "Begin met het aanmaken van jouw beheerderaccount.",
 	"setup.take-over": "Een bestaande {npm} of {plus} overnemen",
-	"setup.take-over.hint": "Wordt geopend nadat je account is aangemaakt. Later kan het alleen zolang deze NPMpro geen hosts en geen andere gebruikers heeft, bij Instellingen, Back-up en herstel.",
+	"setup.take-over.hint": "Wordt geopend nadat je account is aangemaakt. Later kan het alleen zolang deze NPMpro nog leeg is, bij Instellingen, Back-up en herstel.",
 	"setup.title": "Welkom!",
 	"sign-in": "Inloggen",
 	"ssl-certificate": "TLS-certificaat",

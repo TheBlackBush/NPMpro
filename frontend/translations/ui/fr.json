@@ -3096,7 +3096,7 @@
 	"setup.create-account": "Créer un compte",
 	"setup.preamble": "Commencez par créer votre compte administrateur.",
 	"setup.take-over": "Reprendre un {npm} ou {plus} existant",
-	"setup.take-over.hint": "S'ouvre après la création de votre compte. Plus tard, c'est possible seulement tant que ce NPMpro n'a ni hôtes ni autres utilisateurs, dans Paramètres, Sauvegarde et restauration.",
+	"setup.take-over.hint": "S'ouvre après la création de votre compte. Plus tard, c'est possible seulement tant que ce NPMpro est encore vide, dans Paramètres, Sauvegarde et restauration.",
 	"setup.title": "Bienvenue !",
 	"sign-in": "Se connecter",
 	"ssl-certificate": "Certificat TLS",
