@@ -60,6 +60,8 @@ function Usernames({ onSaved }) {
 								id={`${baseId}-${user.id}`}
 								checked={chosen.includes(user.id)}
 								disabled={saving}
+								aria-invalid={Boolean(error)}
+								aria-describedby={error ? `${baseId}-${user.id}-error` : undefined}
 								onCheckedChange={(on) => toggle(user.id, on === true)}
 							/>
 							<label htmlFor={`${baseId}-${user.id}`} className="min-w-0 cursor-pointer wrap-anywhere">
@@ -69,7 +71,9 @@ function Usernames({ onSaved }) {
 						</div>
 						{error ? (
 							<ErrorAlert className="mt-2">
-								<ApiErrorContent error={error} />
+								<div id={`${baseId}-${user.id}-error`}>
+									<ApiErrorContent error={error} />
+								</div>
 							</ErrorAlert>
 						) : null}
 					</li>
