@@ -160,6 +160,30 @@ const createBackupService = ({
 		applyWithRollback,
 	});
 
+	// the pauses around a replace, inside the backup lock; the stage is removed at the end
+	const applyStage = async ({ access, adminUserId, entry, types, audited }) => {
+		try {
+			// outside the runtime queue: a running renewal queues its stapling recovery there and must be able
+			// to finish before the pause returns
+			await renewals.pause();
+			// the dynamic DNS cycle is awaited too; resumed first, in reverse order of the pauses
+			await ddns.pause();
+			try {
+				return await withNotifyPaused(
+					notify,
+					log,
+					() => exclusive(() => runRestore({ access, adminUserId, entry, types, audited })),
+					{ replaced: types },
+				);
+			} finally {
+				ddns.resume();
+			}
+		} finally {
+			renewals.resume();
+			await withoutStage(entry.stageDir);
+		}
+	};
+
 	const pages = createBackupPages({
 		knex,
 		store,
@@ -393,6 +417,8 @@ const createBackupService = ({
 		check: async (access, token, { types }) => {
 			const adminUserId = adminOf(access);
 			const entry = store.takeToken(token, { owner: adminUserId });
+			// the stage of a takeover is not complete yet: its own apply adapts it
+			if (entry.kind === "migration") throw expired();
 			const chosen = chosenTypes(types, entry.manifest.types);
 			const data = await loadStageData(entry.stageDir, chosen);
 			assertKnownResponseBuffering(data);
@@ -445,26 +471,43 @@ const createBackupService = ({
 				}
 				const chosen = chosenTypes(types, opened.manifest.types);
 				const entry = store.takeToken(token, { keep: false, owner: adminUserId });
-				try {
-					// outside the runtime queue: a running renewal queues its stapling recovery there and must be able
-					// to finish before the pause returns
-					await renewals.pause();
-					// the dynamic DNS cycle is awaited too; resumed first, in reverse order of the pauses
-					await ddns.pause();
-					try {
-						return await withNotifyPaused(
-							notify,
-							log,
-							() => exclusive(() => runRestore({ access, adminUserId, entry, types: chosen })),
-							{ replaced: chosen },
-						);
-					} finally {
-						ddns.resume();
-					}
-				} finally {
-					renewals.resume();
-					await withoutStage(entry.stageDir);
-				}
+				return await applyStage({ access, adminUserId, entry, types: chosen });
+			});
+		},
+
+		/**
+		 * Replaces the instance's items with a prepared stage (the takeover of another installation), like a restore:
+		 * automatic backup, nginx test, rollback. A session only.
+		 *
+		 * @param   {Access}    access
+		 * @param   {Object}    options
+		 * @param   {Function}  options.prepare  () => Promise<{ stageDir, types, project }>, runs inside the backup lock; the
+		 *                                       stage folder is removed afterwards
+		 * @returns {Promise<Object>}  the answer of a replace restore
+		 */
+		takeOver: async (access, { prepare }) => {
+			const adminUserId = adminOf(access);
+			if (access.apiToken) throw new errs.PermissionError();
+			return await store.withLock(async () => {
+				const { stageDir, types, project } = await prepare();
+				return await applyStage({
+					access,
+					adminUserId,
+					entry: { stageDir, file: project },
+					types,
+					audited: ({ result, autoName, offline }) => ({
+						action: "imported",
+						object_type: "migration",
+						object_id: 0,
+						meta: {
+							name: project,
+							types,
+							counts: result.counts,
+							offline_hosts: offline.length,
+							automatic_backup: autoName,
+						},
+					}),
+				});
 			});
 		},
 
@@ -484,4 +527,4 @@ const createBackupService = ({
 	};
 };
 
-export { createBackupService };
+export { createBackupService, receive };

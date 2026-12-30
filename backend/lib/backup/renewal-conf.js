@@ -13,9 +13,7 @@ const WORK_DIR = "/tmp/certbot-work";
 const LOGS_DIR = "/tmp/certbot-log";
 const ACCOUNTS = "tls/certbot/accounts";
 const ACCOUNT_ID = /^[0-9a-f]{32}$/u;
-const SECTION = /^\[\s*(?<name>[^[\]]+?)\s*\]$/u;
-const SUBSECTION = /^\[\[\s*(?<name>[^[\]]+?)\s*\]\]$/u;
-const LINE = /^(?<name>[^=]+?)\s*=\s*(?<value>.*)$/u;
+const BRACKET = /[[\]]/u;
 const VERSION = /^\d+(?:\.\d+)*$/u;
 const DOMAIN = /^(?:\*\.)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*$|^\[?[0-9A-Fa-f:.]+\]?$/u;
 const BOOLEAN = /^(?:true|false)$/iu;
@@ -44,6 +42,13 @@ const authenticators = () =>
 const refused = (label, reason) =>
 	new BackupError("invalid-item", `The renewal settings of the certificate ${label} cannot be imported: ${reason}`);
 
+// the name between the brackets, null for a line that is no such heading; the line can have any length
+const headingOf = (line, open, close) => {
+	if (!(line.startsWith(open) && line.endsWith(close)) || line.length <= open.length + close.length) return null;
+	const name = line.slice(open.length, -close.length);
+	return BRACKET.test(name) ? null : name.trim();
+};
+
 /**
  * The renewal conf as { top: Map, params: Map, webrootMap: Map }; comments, unknown sections and lines that are no
  * key = value are left out
@@ -58,19 +63,21 @@ const parseRenewalConf = (text) => {
 	for (const raw of String(text).split("\n")) {
 		const line = raw.trim();
 		if (line === "" || line.startsWith("#")) continue;
-		const sub = SUBSECTION.exec(line);
-		if (sub) {
-			section = inParams && sub.groups.name === "webroot_map" ? out.webrootMap : null;
+		const sub = headingOf(line, "[[", "]]");
+		if (sub !== null) {
+			section = inParams && sub === "webroot_map" ? out.webrootMap : null;
 			continue;
 		}
-		const head = SECTION.exec(line);
-		if (head) {
-			inParams = head.groups.name === "renewalparams";
+		const head = headingOf(line, "[", "]");
+		if (head !== null) {
+			inParams = head === "renewalparams";
 			section = inParams ? out.params : null;
 			continue;
 		}
-		const pair = LINE.exec(line);
-		if (section && pair && !section.has(pair.groups.name)) section.set(pair.groups.name, pair.groups.value.trim());
+		const at = line.indexOf("=");
+		if (!section || at < 1) continue;
+		const name = line.slice(0, at).trimEnd();
+		if (!section.has(name)) section.set(name, line.slice(at + 1).trim());
 	}
 	return out;
 };
@@ -82,11 +89,14 @@ const parseRenewalConf = (text) => {
  * @param   {string}       options.dataDir   the data folder (/data)
  * @param   {Set<string>}  options.accounts  the ACME account ids the instance has (after the merge)
  * @param   {string}       [options.label]   names the certificate in an error
+ * @param   {string}       [options.authenticator]  the authenticator to write in place of the conf's own (the provider
+ *                                                  has another plugin here)
  * @returns {string}       rejects with BackupError("invalid-item") when the conf has no known authenticator
  */
-const rebuildRenewalConf = (text, { id, dataDir, accounts, label = `#${id}` }) => {
+const rebuildRenewalConf = (text, { id, dataDir, accounts, label = `#${id}`, authenticator: wanted }) => {
 	const { top, params, webrootMap } = parseRenewalConf(text);
-	const authenticator = params.get("authenticator");
+	const written = params.get("authenticator");
+	const authenticator = wanted ?? written;
 	if (!authenticator) throw refused(label, "it names no authenticator");
 	if (!authenticators().has(authenticator)) throw refused(label, `the authenticator ${authenticator} is unknown`);
 	const certbotDir = path.posix.join(dataDir, "tls/certbot");
@@ -127,7 +137,7 @@ const rebuildRenewalConf = (text, { id, dataDir, accounts, label = `#${id}` }) =
 		if (domains.length > 0) lines.push("[[webroot_map]]", ...domains.map((domain) => `${domain} = ${webroot}`));
 	} else {
 		lines.push(`${prefix}_credentials = ${CREDENTIALS_DIR}/credentials-${id}`);
-		const seconds = params.get(`${prefix}_propagation_seconds`);
+		const seconds = params.get(`${(written ?? authenticator).replaceAll("-", "_")}_propagation_seconds`);
 		if (PROPAGATION.test(seconds ?? "")) lines.push(`${prefix}_propagation_seconds = ${seconds}`);
 	}
 	return `${lines.join("\n")}\n`;

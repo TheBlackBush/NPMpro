@@ -9,6 +9,10 @@ release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **API:** a new NPMpro can take over an installation of nginx-proxy-manager or its fork through `/api/migration` (upload or a folder mounted at `/import`), with a preview, an automatic backup and a rollback. Administrators with a session only. The web UI for it follows.
+
 ## [2026.12.2] - 2026-12-29
 
 ### Added

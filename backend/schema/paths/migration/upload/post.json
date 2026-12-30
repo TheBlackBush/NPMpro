@@ -1,0 +1,92 @@
+{
+	"operationId": "uploadMigration",
+	"summary": "Read an archive of an older installation",
+	"description": "The raw .tar or .tar.gz file is the request body (application/octet-stream, streamed, at most 500 MB); there is no JSON body. Only known files are read out of it, links are skipped, and nothing changes: the answer is a preview with a token for the apply call. Errors carry a migration.error.<code> message id: not-empty (409), too-large (413: the file, a file or value in it, the rows, the schema or all values of the database, or a conversion that takes longer than 10 minutes; the details name the place), no-space (507), invalid-archive, unsupported-entry (a wanted file is packed as a sparse or contiguous entry), nothing-found, several-found, npmpro-data, no-sqlite, database-damaged, database-journal (copied in the middle of a change), database-unexpected, database-unknown, newer-database, unknown-auth-request, conversion-failed. 409 backup.error.busy while a backup, restore or takeover runs.\n\nNeeds: a signed-in session of an administrator (API tokens are refused)",
+	"tags": [
+		"migration"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		}
+	],
+	"requestBody": {
+		"required": true,
+		"description": "The archive, as raw bytes",
+		"content": {
+			"application/octet-stream": {
+				"schema": {
+					"type": "string",
+					"format": "binary"
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "The preview",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../components/migration-preview-object.json"
+					},
+					"examples": {
+						"default": {
+							"value": {
+								"token": "q3Zk0mE1xT8vB2nYpL5sWc7uRj4hGd9a",
+								"preview": {
+									"project": "npm",
+									"counts": {
+										"proxy_hosts": 1,
+										"redirection_hosts": 0,
+										"dead_hosts": 0,
+										"streams": 0,
+										"certificates": 0,
+										"access_lists": 0,
+										"dns_credentials": 0,
+										"users": 1,
+										"custom_nginx": 0,
+										"settings_default_site": 0
+									},
+									"items": {
+										"proxy_hosts": [
+											"app.example.com"
+										],
+										"redirection_hosts": [],
+										"dead_hosts": [],
+										"streams": [],
+										"certificates": [],
+										"access_lists": [],
+										"dns_credentials": [],
+										"custom_nginx": [],
+										"settings_default_site": []
+									},
+									"users": [
+										{
+											"name": "Administrator",
+											"email": "admin@example.com",
+											"is_admin": true,
+											"is_disabled": false,
+											"is_you": true
+										}
+									],
+									"notes": [
+										{
+											"code": "cache-assets",
+											"count": 1,
+											"names": [
+												"app.example.com"
+											]
+										}
+									],
+									"server_refusals": [],
+									"skipped_links": 4
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

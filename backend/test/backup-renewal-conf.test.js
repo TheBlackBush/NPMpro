@@ -3,7 +3,13 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { it } from "node:test";
-import { accountIds, checkStagedRenewals, namedAccounts, rebuildRenewalConf } from "../lib/backup/renewal-conf.js";
+import {
+	accountIds,
+	checkStagedRenewals,
+	namedAccounts,
+	parseRenewalConf,
+	rebuildRenewalConf,
+} from "../lib/backup/renewal-conf.js";
 
 const ACCOUNT = "a".repeat(32);
 const options = { id: 7, dataDir: "/data", accounts: new Set([ACCOUNT]) };
@@ -133,4 +139,50 @@ it("rebuilds the renewal conf of a removed or replaced plugin with its old name,
 	assert.throws(() => rebuildRenewalConf("[renewalparams]\nauthenticator = dns-nobody\n", options), {
 		code: "invalid-item",
 	});
+});
+
+it("reads sections, values and what is neither, however they are spaced", () => {
+	const { top, params, webrootMap } = parseRenewalConf(
+		[
+			"version = 2.9.0",
+			"  empty =",
+			"= no name",
+			"no value",
+			"# version = 1",
+			"[ renewalparams ]\r",
+			"\tauthenticator=webroot  ",
+			"server = https://ca.lan/?a=b",
+			"server = https://second.lan/",
+			"[not] a section",
+			"[a[b]",
+			"[]",
+			"key = kept",
+			"[[ webroot_map ]]",
+			"a.example.com = /x",
+			"[[other]]",
+			"b.example.com = /x",
+			"[ ]",
+			"late = 1",
+		].join("\n"),
+	);
+	assert.deepEqual(Object.fromEntries(top), { version: "2.9.0", empty: "" });
+	assert.deepEqual(Object.fromEntries(params), {
+		authenticator: "webroot",
+		server: "https://ca.lan/?a=b",
+		key: "kept",
+	});
+	assert.deepEqual(Object.fromEntries(webrootMap), { "a.example.com": "/x" });
+});
+
+it("reads a line of any length in time that grows with its length only", () => {
+	const spaces = " ".repeat(1500);
+	const long = " ".repeat(1024 ** 2);
+	// the short one first: with a pattern that tries every split it takes seconds, for the long one years
+	for (const space of [spaces, long]) {
+		const started = performance.now();
+		for (const line of [`[${space}x`, `[[${space}x`, `[${space}[x]`, `a${space}b`, `a${space}=${space}b`]) {
+			parseRenewalConf(`[renewalparams]\n${line}\n`);
+		}
+		assert.ok(performance.now() - started < 1000, `${space.length} spaces took too long`);
+	}
 });

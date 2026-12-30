@@ -15,7 +15,10 @@ const list = (value) => {
 const upstreamsOf = async (knex, kind) => {
 	const table = `npmplus_${kind}_upstream`;
 	if (!((await knex.schema.hasTable(table)) && (await knex.schema.hasTable(`${table}_server`)))) return [];
-	const servers = await knex(`${table}_server`).orderBy(["upstream_id", "position", "id"]);
+	const servers = Map.groupBy(
+		await knex(`${table}_server`).orderBy(["upstream_id", "position", "id"]),
+		(server) => server.upstream_id,
+	);
 	return (await knex(table).orderBy("id")).map((row) => ({
 		id: row.id,
 		name: row.name,
@@ -23,19 +26,17 @@ const upstreamsOf = async (knex, kind) => {
 		hash_key: row.hash_key,
 		random_two: Boolean(row.random_two),
 		sticky: Boolean(row.sticky_cookie),
-		servers: servers
-			.filter((server) => server.upstream_id === row.id)
-			.map((server) => ({
-				host: server.host,
-				port: server.port,
-				service: server.service,
-				weight: server.weight,
-				max_fails: server.max_fails,
-				fail_timeout: server.fail_timeout,
-				backup: Boolean(server.backup),
-				down: Boolean(server.down),
-				drain: Boolean(server.drain),
-			})),
+		servers: (servers.get(row.id) ?? []).map((server) => ({
+			host: server.host,
+			port: server.port,
+			service: server.service,
+			weight: server.weight,
+			max_fails: server.max_fails,
+			fail_timeout: server.fail_timeout,
+			backup: Boolean(server.backup),
+			down: Boolean(server.down),
+			drain: Boolean(server.drain),
+		})),
 	}));
 };
 

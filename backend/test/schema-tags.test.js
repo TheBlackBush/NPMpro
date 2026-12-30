@@ -20,6 +20,7 @@ const TAG_ORDER = [
 	"settings",
 	"backups",
 	"database",
+	"migration",
 	"users",
 	"audit-log",
 	"api-tokens",

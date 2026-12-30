@@ -366,7 +366,7 @@ const createRestore = (
 			// the apply itself succeeded
 			log.error(`Could not write the audit log entry of the ${what}: ${error.message}`);
 		}
-		return { result, runtimeFailed, offline };
+		return { result, runtimeFailed, offline, autoName };
 	};
 
 	// the restored hosts replace the checked ones: no cached host check survives, and none in flight is stored
@@ -389,10 +389,28 @@ const createRestore = (
 		}
 	};
 
-	const runRestore = async ({ access, adminUserId, entry, types }) => {
+	const restoredEntry = ({ result: replaced, autoName, offline: rejected, file, types }) => ({
+		action: "restored",
+		object_type: "backup",
+		object_id: 0,
+		meta: {
+			name: file,
+			types,
+			counts: replaced.counts,
+			references: replaced.references.length,
+			changed_host_lists: replaced.changedHostLists,
+			skipped_users: replaced.skippedUsers.map((user) => user.email),
+			dropped_usernames: replaced.droppedUsernames.length,
+			offline_hosts: rejected.length,
+			automatic_backup: autoName,
+		},
+	});
+
+	// audited: (restored) => audit entry, in place of the one of a restore
+	const runRestore = async ({ access, adminUserId, entry, types, audited }) => {
 		const data = await loadStageData(entry.stageDir, types);
 		assertKnownResponseBuffering(data);
-		const { result, runtimeFailed, offline } = await applyWithRollback({
+		const { result, runtimeFailed, offline, autoName } = await applyWithRollback({
 			what: "restore",
 			access,
 			userId: adminUserId,
@@ -414,22 +432,7 @@ const createRestore = (
 				return swap;
 			},
 			gravatarIds: (replaced) => replaced.users?.ids ?? [],
-			auditEntry: ({ result: replaced, autoName, offline: rejected }) => ({
-				action: "restored",
-				object_type: "backup",
-				object_id: 0,
-				meta: {
-					name: entry.file,
-					types,
-					counts: replaced.counts,
-					references: replaced.references.length,
-					changed_host_lists: replaced.changedHostLists,
-					skipped_users: replaced.skippedUsers.map((user) => user.email),
-					dropped_usernames: replaced.droppedUsernames.length,
-					offline_hosts: rejected.length,
-					automatic_backup: autoName,
-				},
-			}),
+			auditEntry: (restored) => audited?.(restored) ?? restoredEntry({ ...restored, file: entry.file, types }),
 		});
 		// the tokens a users restore deleted are revoked ones: one entry each, like a revoke by hand
 		for (const token of result.revokedTokens ?? []) {
@@ -465,6 +468,7 @@ const createRestore = (
 			restartNeeded: needsRestart(types, data),
 			runtimeFailed,
 			offlineHosts: offline,
+			automaticBackup: autoName,
 		};
 	};
 

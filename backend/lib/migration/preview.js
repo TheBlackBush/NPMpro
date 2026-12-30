@@ -1,0 +1,121 @@
+import { readdir } from "node:fs/promises";
+import path from "node:path";
+import { AUTH_REQUEST_PROVIDERS, ownUpstream, usesProvider } from "../forward-auth.js";
+import { readData } from "./stage.js";
+
+// What the wizard shows before anything is applied: names only, no credential, password or key
+
+const MAX_NAMES = 200;
+const MAX_LENGTH = 1000;
+// the first of the names, and none at any length: they come from the old data
+const cut = (name) => String(name ?? "").slice(0, MAX_LENGTH);
+const shown = (names) => names.slice(0, MAX_NAMES).map(cut);
+
+const hostName = (row) => (row.domain_names ?? []).join(", ");
+// said as a stream, so that the port is not read as a domain
+const streamName = (row) => `stream ${row.incoming_port}`;
+const ITEMS = {
+	proxy_hosts: ["proxy_host", hostName],
+	redirection_hosts: ["redirection_host", hostName],
+	dead_hosts: ["dead_host", hostName],
+	streams: ["stream", (row) => String(row.incoming_port)],
+	certificates: ["certificate", (row) => row.nice_name || hostName(row)],
+	access_lists: ["access_list", (row) => row.name],
+	dns_credentials: ["npmpro_dns_credential", (row) => row.name],
+	settings_default_site: ["setting", (row) => row.value],
+};
+
+const hasOwnConfig = (row) => Boolean(row.advanced_config?.trim());
+
+/** What works on but wants a look here: [{ code, names }] */
+const itemNotes = async (stageDir, now) => {
+	const { proxy_host: proxies, npmpro_location: locations } = await readData(stageDir, "proxy_hosts");
+	const byHost = Map.groupBy(locations, (location) => location.proxy_host_id);
+	const hosts = proxies.map((row) => ({ ...row, locations: byHost.get(row.id) ?? [] }));
+	const others = [];
+	for (const typeId of ["redirection_hosts", "dead_hosts"]) {
+		others.push(...(await readData(stageDir, typeId))[ITEMS[typeId][0]]);
+	}
+	const { certificate } = await readData(stageDir, "certificates");
+	const { stream } = await readData(stageDir, "streams");
+	return [
+		{
+			code: "certificate-expired",
+			names: certificate.filter((row) => Date.parse(row.expires_on) < now).map(ITEMS.certificates[1]),
+		},
+		{
+			code: "custom-config",
+			names: [
+				...[...hosts, ...others]
+					.filter((row) => hasOwnConfig(row) || row.locations?.some(hasOwnConfig))
+					.map(hostName),
+				...stream.filter((row) => row.npmpro_advanced_config?.trim()).map(streamName),
+			],
+		},
+		{
+			// the address of the provider came from the environment of the old container
+			code: "auth-request",
+			names: hosts
+				.filter((host) =>
+					AUTH_REQUEST_PROVIDERS.some(
+						(provider) => usesProvider(host, provider) && !ownUpstream(host, provider),
+					),
+				)
+				.map(hostName),
+		},
+	].filter(({ names }) => names.length > 0);
+};
+
+// every file below dir, by its path there
+const listNames = async (dir) => {
+	const found = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
+	return found
+		.filter((entry) => entry.isFile())
+		.map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)))
+		.sort((a, b) => (a < b ? -1 : 1));
+};
+
+/**
+ * @param   {Object}  options
+ * @param   {string}  options.stageDir
+ * @param   {string}  options.project
+ * @param   {Array}   options.dropped    from readDropped
+ * @param   {Array}   options.notes      from buildStage
+ * @param   {string[]} options.refusals  from serverRefusals
+ * @param   {number}  options.skippedLinks
+ * @param   {string}  options.adminEmail the signed-in administrator's address
+ * @param   {number}  options.now        ms
+ */
+const buildPreview = async ({ stageDir, project, dropped, notes, refusals, skippedLinks, adminEmail, now }) => {
+	const items = {};
+	const counts = {};
+	for (const [typeId, [table, name]] of Object.entries(ITEMS)) {
+		const rows = (await readData(stageDir, typeId))[table];
+		counts[typeId] = rows.length;
+		items[typeId] = shown(rows.slice(0, MAX_NAMES).map(name));
+	}
+	const { user } = await readData(stageDir, "users");
+	const users = user.slice(0, MAX_NAMES).map((row) => ({
+		name: cut(row.name),
+		email: cut(row.email),
+		is_admin: (row.roles ?? []).includes("admin"),
+		is_disabled: Boolean(row.is_disabled),
+		is_you: String(row.email).toLowerCase() === adminEmail.toLowerCase(),
+	}));
+	const customFiles = await listNames(path.join(stageDir, "files/custom_nginx"));
+	return {
+		project,
+		counts: { ...counts, users: user.length, custom_nginx: customFiles.length },
+		items: { ...items, custom_nginx: customFiles },
+		users,
+		notes: [...dropped, ...notes, ...(await itemNotes(stageDir, now))].map(({ code, names }) => ({
+			code,
+			count: names.length,
+			names: shown(names),
+		})),
+		server_refusals: refusals,
+		skipped_links: skippedLinks,
+	};
+};
+
+export { buildPreview };

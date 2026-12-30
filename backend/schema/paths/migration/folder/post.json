@@ -1,0 +1,80 @@
+{
+	"operationId": "openMigrationFolder",
+	"summary": "Read the mounted folder of an older installation",
+	"description": "Reads the folders mounted at /import/data and /import/letsencrypt, never writes to them, and answers like the upload. Errors carry a migration.error.<code> message id: those of the upload, no-folder (404), unreadable, which names the files, and folder-changed (a file changed or was replaced while it was read).\n\nNeeds: a signed-in session of an administrator (API tokens are refused)",
+	"tags": [
+		"migration"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "The preview",
+			"content": {
+				"application/json": {
+					"schema": {
+						"$ref": "../../../components/migration-preview-object.json"
+					},
+					"examples": {
+						"default": {
+							"value": {
+								"token": "q3Zk0mE1xT8vB2nYpL5sWc7uRj4hGd9a",
+								"preview": {
+									"project": "npm",
+									"counts": {
+										"proxy_hosts": 1,
+										"redirection_hosts": 0,
+										"dead_hosts": 0,
+										"streams": 0,
+										"certificates": 0,
+										"access_lists": 0,
+										"dns_credentials": 0,
+										"users": 1,
+										"custom_nginx": 0,
+										"settings_default_site": 0
+									},
+									"items": {
+										"proxy_hosts": [
+											"app.example.com"
+										],
+										"redirection_hosts": [],
+										"dead_hosts": [],
+										"streams": [],
+										"certificates": [],
+										"access_lists": [],
+										"dns_credentials": [],
+										"custom_nginx": [],
+										"settings_default_site": []
+									},
+									"users": [
+										{
+											"name": "Administrator",
+											"email": "admin@example.com",
+											"is_admin": true,
+											"is_disabled": false,
+											"is_you": true
+										}
+									],
+									"notes": [
+										{
+											"code": "cache-assets",
+											"count": 1,
+											"names": [
+												"app.example.com"
+											]
+										}
+									],
+									"server_refusals": [],
+									"skipped_links": 4
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

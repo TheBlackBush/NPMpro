@@ -312,10 +312,13 @@ const countryRules = async (knex, lists) => {
 	const relations = await knex("npmpro_proxy_host_access_list")
 		.whereIn("access_list_id", allowLists)
 		.select("proxy_host_id", "location_id");
-	const owners = relations.map((row) => `${row.proxy_host_id}/${row.location_id}`);
-	const doubled = new Set(
-		relations.filter((_, index) => owners.indexOf(owners[index]) !== index).map((row) => row.proxy_host_id),
-	);
+	const owners = new Set();
+	const doubled = new Set();
+	for (const { proxy_host_id, location_id } of relations) {
+		const owner = `${proxy_host_id}/${location_id}`;
+		if (owners.has(owner)) doubled.add(proxy_host_id);
+		owners.add(owner);
+	}
 	if (doubled.size > 0) {
 		logger.warn(
 			`[${migrateName}] proxy host ${[...doubled].join(", ")} uses several lists that allow countries: a visitor has to pass each of them here, so put the countries into one list`,
