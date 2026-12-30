@@ -194,6 +194,15 @@ const distrust = (db) => {
 	db.pragma("cell_size_check = ON");
 };
 
+// KiB; the largest accepted content fits, together with the copy SQLite makes of a table it changes
+const CACHE = 256 * 1024;
+// the staged copy is thrown away after use: no change of it waits for the disk
+const keepInMemory = (db) => {
+	db.pragma("synchronous = OFF");
+	db.pragma("journal_mode = MEMORY");
+	db.pragma(`cache_size = -${CACHE}`);
+};
+
 // SQLite measures: nothing is loaded before all of it is known to be small enough
 const refuseHugeContent = async (db, tables) => {
 	let sum = 0;
@@ -245,6 +254,7 @@ const checkDatabase = async (file) => {
 		// first: the integrity check evaluates what the schema says
 		const tables = refuseCode(db);
 		await refuseHugeContent(db, tables);
+		keepInMemory(db);
 		// before the integrity check, which would read all of it
 		for (const table of EMPTIED) if (tables.includes(table)) db.prepare(`delete from ${quoted(table)}`).run();
 		await turn();
@@ -306,7 +316,7 @@ const pauseBetweenQueries = ({ client }, maxTime) => {
 	Object.setPrototypeOf(client, PausingClient.prototype);
 };
 
-/** The staged copy: thrown away after use, so no write waits for the disk */
+/** The staged copy as a knex connection */
 const openStaged = async (file, { log = console, maxTime = MAX_TIME } = {}) => {
 	const config = knexConfigOf({ engine: "sqlite", file }, { log: knexLogOf(log) });
 	const { afterCreate } = config.pool;
@@ -319,7 +329,7 @@ const openStaged = async (file, { log = console, maxTime = MAX_TIME } = {}) => {
 				afterCreate(conn, (error) => {
 					try {
 						distrust(conn);
-						conn.pragma("synchronous = OFF");
+						keepInMemory(conn);
 						done(error, conn);
 					} catch (failure) {
 						done(failure, conn);

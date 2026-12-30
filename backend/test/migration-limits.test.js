@@ -184,6 +184,23 @@ it("takes every host over, also more than are written in one step", async () => 
 	);
 });
 
+it("keeps the journal of the copy in memory, so that no change waits for the disk", async () => {
+	await withInstall(
+		{},
+		(db) => db.pragma("journal_mode = WAL"),
+		async ({ database }) => {
+			await checkDatabase(database);
+			const knex = await openStaged(database);
+			try {
+				assert.deepEqual(await knex.raw("pragma journal_mode"), [{ journal_mode: "memory" }]);
+				assert.deepEqual(await knex.raw("pragma synchronous"), [{ synchronous: 0 }]);
+			} finally {
+				await knex.destroy();
+			}
+		},
+	);
+});
+
 it("ends a conversion that takes far too long", async () => {
 	await withInstall({}, QUIET.info, async ({ dir, database }) => {
 		const knex = await openStaged(database, { maxTime: 1 });

@@ -70,19 +70,23 @@ const withoutForeignSecrets = (rowsByTable, ownerId) =>
 		]),
 	);
 
-const ROWS_AT_ONCE = 1000;
+// characters
+const PART = 1024 ** 2;
 // JSON.stringify(rowsByTable) in parts: the backend answers other requests between them
 const jsonParts = function* (rowsByTable) {
 	let before = "{";
 	for (const [table, rows] of Object.entries(rowsByTable)) {
-		yield `${before}${JSON.stringify(table)}:[`;
-		for (let at = 0; at < rows.length; at += ROWS_AT_ONCE) {
-			yield `${at === 0 ? "" : ","}${JSON.stringify(rows.slice(at, at + ROWS_AT_ONCE)).slice(1, -1)}`;
+		let part = `${before}${JSON.stringify(table)}:[`;
+		for (const [index, row] of rows.entries()) {
+			part += `${index === 0 ? "" : ","}${JSON.stringify(row)}`;
+			if (part.length < PART) continue;
+			yield part;
+			part = "";
 		}
-		yield "]";
+		yield `${part}]`;
 		before = ",";
 	}
-	yield "}";
+	yield before === "{" ? "{}" : "}";
 };
 
 const writeData = async ({ knex, box, stageDir, types, secrets, items, customUrls, ownerId }) => {
@@ -250,4 +254,4 @@ const verifyStage = async (stageDir, manifest) => {
 	}
 };
 
-export { exportStage, verifyStage };
+export { exportStage, jsonParts, verifyStage };
