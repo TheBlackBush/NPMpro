@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, it } from "node:test";
@@ -8,6 +8,7 @@ import { after, it } from "node:test";
 const root = await mkdtemp(path.join(os.tmpdir(), "migration-service-"));
 process.env.NPMPRO_TEST_ROOT = root;
 const { createMigrationService } = await import("../internal/migration.js");
+const { oldInstall } = await import("./support/old-install.js");
 after(() => rm(root, { recursive: true, force: true }));
 
 // the service alone: a small upload limit, and a store whose session ends while the stage is copied
@@ -57,4 +58,30 @@ it("an upload that breaks off leaves no file behind", async () => {
 	});
 	await assert.rejects(service.upload(access, null, { size: 100 }), { message: "aborted" });
 	assert.equal(existsSync(temp), false);
+});
+
+it("a disk that is full while the stage is made is named as one", async () => {
+	const old = await oldInstall();
+	const temp = path.join(root, "full-upload");
+	const work = path.join(root, "work");
+	let made = 0;
+	const createStageDir = async () => {
+		made += 1;
+		if (made > 1) throw Object.assign(new Error("no space left"), { code: "ENOSPC", syscall: "mkdir" });
+		await mkdir(work);
+		return work;
+	};
+	try {
+		const bytes = await old.archive();
+		const service = createMigrationService({
+			knex: unused,
+			store: { withLock: (run) => run(), tempPath: () => temp, createStageDir },
+			receive: (_readable, file) => writeFile(file, bytes),
+			log: { info: () => {}, warn: () => {}, error: () => {} },
+		});
+		await assert.rejects(service.upload(access, null, { size: bytes.length }), { code: "no-space" });
+		assert.equal(existsSync(work), false);
+	} finally {
+		await old.cleanup();
+	}
 });

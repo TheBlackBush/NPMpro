@@ -8,7 +8,7 @@ import Database from "better-sqlite3";
 // the conversion seals the DNS credentials with the instance key, which is made below this root
 const root = await mkdtemp(path.join(os.tmpdir(), "migration-database-"));
 process.env.NPMPRO_TEST_ROOT = root;
-const { checkDatabase, convertDatabase, openStaged, readDropped, serverRefusals } = await import(
+const { checkDatabase, convertDatabase, describeFailure, openStaged, readDropped, serverRefusals } = await import(
 	"../lib/migration/database.js"
 );
 const { buildStage } = await import("../lib/migration/stage.js");
@@ -29,6 +29,9 @@ const CHECK_ZZ = /check zz/u;
 const DEFAULT_ZZ = /default zz\.a/u;
 const INDEX_I = /index i/u;
 const SECRET = /SUPERSE/u;
+const REFUSED = { name: "MigrationError", code: /^database-(?:unexpected|damaged)$/u };
+const SCHEMA = /^sqlite_schema$/u;
+const THIS_FILE = /migration-database\.test\.js/u;
 const FAILED = /The migration 2\d+_\w+\.js of the old database failed/u;
 const NAMED_ERROR = /could not be converted: SyntaxError/u;
 after(() => rm(root, { recursive: true, force: true }));
@@ -197,6 +200,177 @@ it("asks SQLite what a table is, not its text", async () => {
 		).run();
 	});
 	await withFile(hidden, (file) => assert.rejects(checkDatabase(file), code("database-unexpected", VIRTUAL)));
+});
+
+// the schema as a hostile author can store it: its rows say something else than what SQLite makes of them
+const forged = (statement, ...updates) =>
+	unsafe((db) => {
+		db.exec(statement);
+		db.pragma("writable_schema = ON");
+		for (const update of updates) {
+			if (db.prepare(update).run().changes === 0) throw new Error(`nothing changed: ${update}`);
+		}
+	});
+const typed = (type, name) => `update sqlite_master set type = ${type} where name = '${name}'`;
+const renamed = (from, to) =>
+	`update sqlite_master set name = replace(name, '${from}', '${to}'), tbl_name = replace(tbl_name, '${from}', '${to}'), sql = replace(sql, '${from}', '${to}') where tbl_name = '${from}'`;
+
+it("takes tables and indexes only, whatever the schema calls the rest", async () => {
+	const trigger = "create trigger tt after update on user begin select 1; end";
+	const indexed =
+		"create table evilzz (a); insert into evilzz values (1), (2), (3); create index ix on evilzz (hex(a))";
+	const cases = {
+		...Object.fromEntries(
+			["'TRIGGER'", "'Trigger'", "'trigger '", "'table'", "'index'", "'x'", "null", "cast('table' as blob)"].map(
+				(type) => [`trigger typed ${type}`, forged(trigger, typed(type, "tt"))],
+			),
+		),
+		"trigger named and typed as a table": forged(
+			"create trigger user after update on user begin select 1; end",
+			"update sqlite_master set type = 'table' where type = 'trigger'",
+		),
+		...Object.fromEntries(
+			["'VIEW'", "'View'", "'table'"].map((type) => [
+				`view typed ${type}`,
+				forged("create view vv as select 1 a", typed(type, "vv")),
+			]),
+		),
+		"virtual table typed TABLE": forged("create virtual table vv using fts5(x)", typed("'TABLE'", "vv")),
+		"table typed Table": forged(indexed, typed("'Table'", "evilzz")),
+		"index typed INDEX": forged(indexed, typed("'INDEX'", "ix")),
+		"index of a table with another name": forged(
+			indexed,
+			"update sqlite_master set name = 'harmless', tbl_name = 'harmless' where name = 'evilzz'",
+		),
+		"table named sqlite_": forged(indexed, renamed("evilzz", "sqlite_evilzz")),
+		"table named SQLITE_": forged(indexed, renamed("evilzz", "SQLITE_evilzz")),
+		"table named sqlite_stat1x": forged("create table evilzz (a)", renamed("evilzz", "sqlite_stat1x")),
+		"table named sqlite_autoindex_": forged("create table evilzz (a)", renamed("evilzz", "sqlite_autoindex_x")),
+		"generated column in a table named sqlite_": forged(
+			"create table evilzz (a, b generated always as (hex(a)) stored)",
+			renamed("evilzz", "sqlite_evilzz"),
+		),
+		"index on an internal table": forged(
+			"analyze; create table evilzz (tbl, idx, stat); create index ix on evilzz (hex(tbl))",
+			"update sqlite_master set tbl_name = 'sqlite_stat1', sql = replace(sql, 'evilzz', 'sqlite_stat1') where name = 'ix'",
+		),
+		"quoted names": sql(`create table "ev'il""zz" (a default (1 + 1))`),
+		"text after the end SQLite reads": forged(
+			"create table evilzz (a)",
+			"update sqlite_master set sql = sql || char(0) || '[[[[' where name = 'evilzz'",
+		),
+	};
+	const accepted = [];
+	for (const [name, change] of Object.entries(cases)) {
+		await withFile(change, async (file) => {
+			// SQLite itself calls some of them damaged
+			await assert.rejects(checkDatabase(file), REFUSED, name).catch(() => accepted.push(name));
+		});
+	}
+	assert.deepEqual(accepted, []);
+});
+
+it("a table cannot take the place of what the check asks", async () => {
+	for (const name of ["pragma_table_list", "PRAGMA_table_xinfo", "pragma_index_list"]) {
+		const statement = `create table ${name} (schema, type, name); insert into ${name} select 'main', 'table', name from sqlite_master where type = 'table'; create table evilzz (a, b generated always as (hex(a)))`;
+		await withFile(sql(statement), (file) =>
+			assert.rejects(checkDatabase(file), code("database-unexpected", new RegExp(name, "u")), name),
+		);
+	}
+});
+
+it("takes the tables SQLite itself keeps", async () => {
+	await withFile(sql("analyze"), async (file) => {
+		await checkDatabase(file);
+		const db = new Database(file, { readonly: true });
+		const names = db.prepare("select name from sqlite_master where name like 'sqlite%'").pluck().all();
+		db.close();
+		for (const name of ["sqlite_sequence", "sqlite_stat1"]) assert.ok(names.includes(name), name);
+	});
+});
+
+it("refuses a schema too large to look at", async () => {
+	const comment = "/* a */".repeat(700_000);
+	await withFile(sql(`create table zz (a ${comment})`), (file) =>
+		assert.rejects(checkDatabase(file), code("too-large", SCHEMA)),
+	);
+	const many = Array.from({ length: 5001 }, (_, n) => `create table zz${n} (a);`).join("");
+	await withFile(sql(`begin; ${many} commit`), (file) =>
+		assert.rejects(checkDatabase(file), code("too-large", SCHEMA)),
+	);
+});
+
+it("looks at the schema first, with nothing of it trusted", async () => {
+	// the integrity check would find that the index does not hold what its expression says
+	const change = forged(
+		"create index i on proxy_host (length(domain_names))",
+		"update sqlite_master set sql = replace(sql, 'length(domain_names)', 'length(domain_names) + 1') where name = 'i'",
+	);
+	await withFile(change, (file) => assert.rejects(checkDatabase(file), code("database-unexpected", INDEX_I)));
+	await withFile(sql(""), async (file) => {
+		const asked = [];
+		const { pragma } = Database.prototype;
+		const spy = mock.method(Database.prototype, "pragma", function record(text, ...rest) {
+			asked.push(text);
+			return pragma.call(this, text, ...rest);
+		});
+		try {
+			await checkDatabase(file);
+		} finally {
+			spy.mock.restore();
+		}
+		assert.deepEqual(asked.slice(0, 2), ["trusted_schema = OFF", "ignore_check_constraints = ON"]);
+	});
+});
+
+it("a full disk during the check or the conversion is named as one", async () => {
+	await withFile(sql(""), async (file, { dir }) => {
+		await staged(file, async (knex) => {
+			const [{ page_count: pages }] = await knex.raw("pragma page_count");
+			await knex.raw(`pragma max_page_count = ${pages}`);
+			await assert.rejects(convertDatabase(knex, { root: dir, log: QUIET }), code("no-space"));
+		});
+	});
+});
+
+it("logs the place of an error, not the lines of its message", () => {
+	const error = new SyntaxError("Unexpected token\n    at SUPERSECRET\n    at x (SUPERSECRET:1:1)");
+	const told = describeFailure(error);
+	assert.doesNotMatch(told, SECRET);
+	assert.match(told, THIS_FILE);
+	// knex puts the statement in front of the message, the stack keeps the first one
+	error.message = `insert - ${error.message}`;
+	assert.doesNotMatch(describeFailure(error), SECRET);
+});
+
+const hostNote = async (options) => {
+	const old = await oldInstall(options);
+	try {
+		await checkDatabase(old.database);
+		return await staged(old.database, (knex) => convertDatabase(knex, { root: old.dir, log: QUIET }));
+	} finally {
+		await old.cleanup();
+	}
+};
+
+it("names the hosts the conversion switches off, of every type", async () => {
+	const alter = async (knex) => {
+		// 0 is the dummy certificate of that image, null is none
+		for (const table of ["redirection_host", "dead_host", "stream"])
+			await knex(table).update({ certificate_id: 0 });
+		await knex("proxy_host").whereIn("id", [2, 3]).update({ certificate_id: 0 });
+		await knex("stream").update({ incoming_port: "5000" });
+		// off before: nothing changes for it
+		await knex("proxy_host").where("id", 3).update({ enabled: 0 });
+	};
+	assert.deepEqual(await hostNote({ kind: "plus-develop", alter }), [
+		{
+			code: "switched-off",
+			names: ["two.develop.test", "redirect.develop.test", "dead.develop.test", "stream 5000"],
+		},
+	]);
+	assert.deepEqual(await hostNote({ kind: "plus-develop" }), []);
+	for (const kind of ["npm-2.9.0", "npm-2.17.1", "plus"]) assert.deepEqual(await hostNote({ kind }), [], kind);
 });
 
 it("refuses every expression of the file before anything of it runs", async () => {

@@ -7,11 +7,22 @@ import { prepareMigrations } from "../database/legacy-develop.js";
 import { dataTables, runMigrations } from "../database/schema.js";
 import errs from "../error.js";
 import { MigrationError } from "./errors.js";
+import { isDiskFull, noSpace } from "./take-files.js";
 
 // The database of an older installation: checked before anything of it runs, then brought to this version in the stage
 
 const MAGIC = "SQLite format 3\0";
 const NEEDED = ["migrations", "user", "auth", "user_permission", "proxy_host", "certificate", "access_list", "setting"];
+// SQLite stores a statement with these words in front, however it was written, and runs what the text says, not what the
+// type column of its row says
+const TABLE_STATEMENT = /^CREATE TABLE /u;
+const INDEX_STATEMENT = /^CREATE (?:UNIQUE )?INDEX /u;
+// names SQLite keeps for itself, or looks up before its own pragma functions
+const RESERVED = /^(?:sqlite|pragma)_/iu;
+const INTERNAL_TABLES = new Set(["sqlite_sequence", "sqlite_stat1", "sqlite_stat4"]);
+const AUTOMATIC_INDEX = /^sqlite_autoindex_/u;
+// far above any real one, which has about a hundred objects
+const MAX_OBJECTS = 5000;
 // what SQLite's parser skips or takes as a name or text; a CHECK outside of these is a constraint, the word is reserved
 const QUOTED_OR_COMMENT =
 	/--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'[^']*(?:''[^']*)*'|"[^"]*(?:""[^"]*)*"|`[^`]*(?:``[^`]*)*`|\[[^\]]*\]/gu;
@@ -30,6 +41,13 @@ const MAX_VALUE = 4 * 1024 ** 2;
 const MAX_ROWS = 100_000;
 // the rows that are left behind anyway, by far the most of an old database
 const EMPTIED = ["audit_log"];
+// how the preview names the hosts of each table
+const HOST_NAMES = {
+	proxy_host: (row) => nameOf(row),
+	redirection_host: (row) => nameOf(row),
+	dead_host: (row) => nameOf(row),
+	stream: (row) => `stream ${row.incoming_port}`,
+};
 const MYSQL_TEXT = 65_535;
 const VARCHAR = /char/iu;
 const TEXT = /^text$/iu;
@@ -53,22 +71,33 @@ const isSqlite = async (file) => {
 	}
 };
 
-// What neither project creates and could run SQL of the file's author, during a check or a migration: triggers, views,
-// virtual and shadow tables, generated columns, CHECK, DEFAULT expressions, indexes on an expression or with a WHERE
+// SQLite reads a stored statement up to the first zero character only
+const isStatement = (text, pattern) => typeof text === "string" && pattern.test(text) && !text.includes("\0");
+const isTableName = (name) => INTERNAL_TABLES.has(name) || !RESERVED.test(name);
+const isPlainObject = ({ type, name, sql }) => {
+	if (type === "table") return isStatement(sql, TABLE_STATEMENT) && isTableName(name);
+	if (type !== "index") return false;
+	// the index of a PRIMARY KEY or UNIQUE has no statement
+	return sql === null ? AUTOMATIC_INDEX.test(name) : isStatement(sql, INDEX_STATEMENT) && !RESERVED.test(name);
+};
+
+// Only plain tables and indexes pass. Everything else neither project creates, and it could run SQL of the file's author
+// during a check or a migration: triggers, views, virtual and shadow tables, and in a table generated columns, CHECK,
+// DEFAULT expressions, indexes on an expression or with a WHERE
 const foreignObjects = (db) => {
 	const objects = db.prepare("select type, name, sql from sqlite_master").all();
-	const kinds = db.prepare("select type, name from pragma_table_list where schema = 'main'").all();
-	// SQLite says what a table is: the stored text can spell it in many ways
+	// the statement, not the function of that name: a table of the file could stand in for the function
+	const listed = db.pragma("main.table_list").filter(({ name }) => name !== "sqlite_schema");
 	const foreign = [
-		...objects.filter(({ type }) => type === "trigger" || type === "view").map((o) => `${o.type} ${o.name}`),
-		...kinds.filter(({ type }) => type !== "table" && type !== "view").map((o) => `${o.type} table ${o.name}`),
+		...objects.filter((object) => !isPlainObject(object)).map(({ type, name }) => `${type} ${name}`),
+		...listed
+			.filter(({ type, name }) => type !== "table" || !isTableName(name))
+			.map(({ type, name }) => `${type} table ${name}`),
 	];
 	if (foreign.length > 0) return { foreign, tables: [] };
-	const tables = objects
-		.filter(({ type, name }) => type === "table" && !name.startsWith("sqlite_"))
-		.map(({ name }) => name);
+	const tables = listed.map(({ name }) => name);
 	for (const { type, name, sql } of objects) {
-		if (type === "table" && CHECK.test(String(sql ?? "").replace(QUOTED_OR_COMMENT, " "))) {
+		if (type === "table" && CHECK.test(sql.replace(QUOTED_OR_COMMENT, " "))) {
 			foreign.push(`check ${name}`);
 		}
 	}
@@ -87,7 +116,22 @@ const foreignObjects = (db) => {
 	return { foreign, tables };
 };
 
+const refuseHugeSchema = (db) => {
+	const { objects, bytes } = db
+		.prepare(
+			"select count(*) as objects, total(octet_length(type) + octet_length(name) + coalesce(octet_length(sql), 0)) as bytes from sqlite_master",
+		)
+		.get();
+	if (objects > MAX_OBJECTS || bytes > MAX_VALUE) {
+		throw new MigrationError("too-large", "The database has too large a schema", {
+			status: 413,
+			details: ["sqlite_schema"],
+		});
+	}
+};
+
 const refuseCode = (db) => {
+	refuseHugeSchema(db);
 	const { foreign, tables } = foreignObjects(db);
 	if (foreign.length > 0) throw unexpected(foreign);
 	return tables;
@@ -174,7 +218,8 @@ const checkDatabase = async (file) => {
 		refuseOddIds(db, tables);
 		for (const table of EMPTIED) if (tables.includes(table)) db.prepare(`delete from ${quoted(table)}`).run();
 	} catch (error) {
-		throw error instanceof MigrationError ? error : damaged({ cause: error });
+		if (error instanceof MigrationError) throw error;
+		throw isDiskFull(error) ? noSpace({ cause: error }) : damaged({ cause: error });
 	} finally {
 		db?.close();
 	}
@@ -192,13 +237,13 @@ const knexLogOf = (log) => ({
 	debug: () => {},
 });
 
-/** What may be logged of an error: its class, code and where it was thrown, never its message */
+/** What may be logged of an error: its class, code and where it was thrown, never a line of its message */
 const describeFailure = (error) =>
 	[
 		`${error?.name ?? "Error"}${error?.code ? ` ${error.code}` : ""}`,
 		...String(error?.stack ?? "")
 			.split("\n")
-			.filter((line) => STACK_LINE.test(line)),
+			.filter((line) => STACK_LINE.test(line) && !String(error.message).includes(line)),
 	].join("\n");
 
 /** The staged copy: thrown away after use, so no write waits for the disk */
@@ -231,16 +276,17 @@ const openStaged = async (file, { log = console } = {}) => {
 	return knex;
 };
 
+const nameOf = (host) => {
+	try {
+		return JSON.parse(host.domain_names).join(", ");
+	} catch {
+		return `#${host.id}`;
+	}
+};
+
 const droppedSwitches = async (knex) => {
 	const info = await knex("proxy_host").columnInfo();
 	const hosts = await knex("proxy_host").where("is_deleted", 0).orderBy("id");
-	const nameOf = (host) => {
-		try {
-			return JSON.parse(host.domain_names).join(", ");
-		} catch {
-			return `#${host.id}`;
-		}
-	};
 	const without = (column, value) =>
 		column in info ? hosts.filter((host) => Number(host[column]) === value).map(nameOf) : [];
 	return [
@@ -267,15 +313,41 @@ const readDropped = async (knex, project) => {
 	}
 };
 
+/** The ids of the hosts that are on, by table */
+const enabledHosts = async (knex) => {
+	const out = new Map();
+	for (const table of Object.keys(HOST_NAMES)) {
+		const known = "enabled" in (await knex(table).columnInfo());
+		out.set(table, new Set(known ? await knex(table).whereNot("enabled", 0).pluck("id") : []));
+	}
+	return out;
+};
+
+const switchedOff = async (knex, before) => {
+	const names = [];
+	for (const [table, ids] of before) {
+		for (const row of await knex(table).where("enabled", 0).orderBy("id")) {
+			if (ids.has(row.id)) names.push(HOST_NAMES[table](row));
+		}
+	}
+	return names.length > 0 ? [{ code: "switched-off", names }] : [];
+};
+
 /**
  * Brings the staged database to this version, like the first start with an old data folder, without touching the
  * instance's files or the network
+ *
+ * @returns {Promise<Array<{ code: string, names: string[] }>>}  the hosts that were on and are off now, as a note
  */
 const convertDatabase = async (knex, { root, log }) => {
 	try {
+		const before = await enabledHosts(knex);
 		await prepareMigrations(knex, { log, backup: async () => {} });
 		await runMigrations(knex, detachedConfig(root));
+		return await switchedOff(knex, before);
 	} catch (error) {
+		// no cause here and below: its message holds the statement with its values
+		if (isDiskFull(error)) throw noSpace();
 		if (error instanceof errs.UnknownMigrationsError) {
 			throw new MigrationError(
 				"newer-database",

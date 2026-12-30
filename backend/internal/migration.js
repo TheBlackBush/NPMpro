@@ -18,7 +18,7 @@ import { buildPreview } from "../lib/migration/preview.js";
 import { readArchive } from "../lib/migration/read-archive.js";
 import { folderOffered, readFolder } from "../lib/migration/read-folder.js";
 import { buildStage, readData, TYPES_TAKEN, writeData } from "../lib/migration/stage.js";
-import { ensureSpace } from "../lib/migration/take-files.js";
+import { ensureSpace, isDiskFull, noSpace } from "../lib/migration/take-files.js";
 import { withoutStage } from "./backup-shared.js";
 
 // Taking over an installation of nginx-proxy-manager or its fork into an instance without hosts. The old files are only
@@ -86,7 +86,7 @@ const createMigrationService = ({
 			await checkDatabase(file);
 			staged = await openStaged(file, { log });
 			const dropped = await readDropped(staged, project);
-			await convertDatabase(staged, { root: path.join(work, "root"), log });
+			const switchedOff = await convertDatabase(staged, { root: path.join(work, "root"), log });
 			const refusals = await serverRefusals(staged);
 			stageDir = await store.createStageDir("restore");
 			const sourceDir = path.join(work, "data");
@@ -106,10 +106,11 @@ const createMigrationService = ({
 				},
 			});
 			const { email } = await knex("user").where("id", adminUserId).first("email");
+			const olderFiles = older.length > 0 ? [{ code: "older-files", names: older }] : [];
 			const preview = await buildPreview({
 				stageDir,
 				project,
-				dropped: older.length > 0 ? [{ code: "older-files", names: older }, ...dropped] : dropped,
+				dropped: [...switchedOff, ...olderFiles, ...dropped],
 				notes,
 				refusals,
 				skippedLinks,
@@ -122,7 +123,9 @@ const createMigrationService = ({
 			await withoutStage(stageDir);
 			// an answer of our own, or a failing disk; anything else comes from data the steps did not expect, and its
 			// message can quote it
-			if (error.public || error.syscall) throw error;
+			if (error.public) throw error;
+			if (isDiskFull(error)) throw noSpace();
+			if (error.syscall) throw error;
 			log.error(`The old installation could not be converted: ${describeFailure(error)}`);
 			throw new MigrationError(
 				"conversion-failed",

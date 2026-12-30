@@ -50,6 +50,9 @@ const tooLarge = (rel) =>
 const noSpace = (options) =>
 	new MigrationError("no-space", "There is not enough free space in the data folder", { status: 507, ...options });
 
+/** Whether a write failed for want of space, said by the system or by SQLite */
+const isDiskFull = (error) => error?.code === "ENOSPC" || error?.code === "SQLITE_FULL";
+
 const freeBytes = async (dir) => {
 	const info = await statfs(dir);
 	return info.bavail * info.bsize;
@@ -90,7 +93,7 @@ const createTaker = ({ stageDir, limits = LIMITS }) => {
 				await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
 				await pipeline(readable, count, createWriteStream(file, { flags: "wx", mode: 0o600 }));
 			} catch (error) {
-				throw error.code === "ENOSPC" ? noSpace({ cause: error }) : error;
+				throw isDiskFull(error) ? noSpace({ cause: error }) : error;
 			}
 		},
 	};
@@ -105,4 +108,4 @@ const openRegular = async (file) => {
 	return null;
 };
 
-export { createListing, createTaker, ensureSpace, freeBytes, LIMITS, openRegular };
+export { createListing, createTaker, ensureSpace, freeBytes, isDiskFull, LIMITS, noSpace, openRegular };

@@ -168,11 +168,20 @@ it("runs one takeover at a time and forgets a cancelled one", async () => {
 	});
 });
 
-it("takes over the develop image's database", async () => {
-	await withInstall({ kind: "plus-develop" }, async (old) => {
+it("takes over the develop image's database, and names the hosts that are off afterwards", async () => {
+	const alter = async (knex) => {
+		await knex("proxy_host").where("id", 2).update({ certificate_id: 0 });
+		await knex("redirection_host").update({ certificate_id: 0 });
+	};
+	await withInstall({ kind: "plus-develop", alter }, async (old) => {
 		const opened = await upload(await old.archive());
 		assert.equal(opened.status, 200, opened.text);
 		assert.ok(opened.body.preview.counts.proxy_hosts > 0);
+		assert.deepEqual(opened.body.preview.notes[0], {
+			code: "switched-off",
+			count: 2,
+			names: ["two.develop.test", "redirect.develop.test"],
+		});
 		await admin.delete(`/migration/${opened.body.token}`);
 		assert.deepEqual(await stages(), []);
 	});
@@ -295,6 +304,16 @@ it("the preview names streams with their own config, a certificate without its c
 		assert.equal(preview.counts.custom_nginx, 2);
 		assert.equal(preview.counts.settings_default_site, 1);
 		assert.deepEqual(preview.items.settings_default_site, ["html"]);
+		await admin.delete(`/migration/${token}`);
+	});
+});
+
+it("the preview names the old files a newer one replaces", async () => {
+	await withInstall({}, async (old) => {
+		await mkdir(path.join(old.dataDir, "custom_nginx"));
+		await writeFile(path.join(old.dataDir, "custom_nginx/http.conf"), "# newer\n");
+		const { token, preview } = (await upload(await old.archive())).body;
+		assert.deepEqual(preview.notes[0], { code: "older-files", count: 1, names: ["nginx/custom/http.conf"] });
 		await admin.delete(`/migration/${token}`);
 	});
 });
