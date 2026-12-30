@@ -22,7 +22,7 @@ Do not use the wizard when the old installation uses MySQL, MariaDB or PostgreSQ
 5. Upload the file (up to 500 MB). You can also [mount the old folders](#mount-the-old-folders-instead-of-an-upload) instead.
 6. Check the preview: what comes over, what changes and what needs your attention. Two switches leave out the old users or the custom nginx files.
 7. Choose the database: SQLite is recommended. For MySQL, MariaDB or PostgreSQL enter an empty database and test the connection. The data is taken over first and moved to the server afterwards, with one restart (see [Database](Database)).
-8. Select **Take over now**. NPMpro makes a backup first and tests the configuration with nginx. If nginx refuses the custom nginx files, everything is put back and you can choose **Take over without them**. A single host that nginx rejects stays offline, and the result names it.
+8. Select **Take over now**. NPMpro makes a backup first and tests the configuration with nginx. If nginx refuses the custom nginx files, everything is put back and you can choose **Take over without them**. A single host that nginx rejects stays offline, and the result names it. The result then offers usernames for the users that came over, taken from their email addresses: choose who gets one and save, and they can also sign in with it.
 9. Remove the port variables of step 2, run `docker compose up -d` and check your hosts. The web UI is on port 81 again. Keep the old container stopped, also after a reboot: `docker update --restart=no npm`. Delete the export file: it holds private keys and passwords.
 
 The takeover is offered only while NPMpro has no hosts, streams, certificates, access lists, DNS credentials or other users. After that the card in Settings is gone.
