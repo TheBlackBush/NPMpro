@@ -7,11 +7,13 @@ import {
 	answerLost,
 	asksForDatabase,
 	canRetryWithoutCustom,
+	findLostMove,
 	isExpired,
 	KINDS,
 	keyed,
 	lostMoveAnswer,
 	needsServerGuide,
+	offersUsernames,
 	openMigration,
 	PROJECTS,
 	reasonText,
@@ -151,6 +153,85 @@ it("a move request without an answer: follows the running move, else says done o
 		{ engine: "sqlite", move: { ...move, state: "failed" } },
 	]) {
 		assert.deepEqual(lostMoveAnswer(database, "postgres"), { result: "unknown" });
+	}
+});
+
+// answers one read after another; the pause between them is over at once, the limit only when the test says so
+const lostRead = (script) => {
+	const calls = { reads: 0, pauses: [] };
+	let expire;
+	return {
+		calls,
+		expire: () => expire(),
+		options: {
+			engine: "postgres",
+			read: () => {
+				const answer = script[Math.min(calls.reads, script.length - 1)];
+				calls.reads += 1;
+				return answer();
+			},
+			wait: (ms) => {
+				if (ms === 30_000) {
+					return new Promise((resolve) => {
+						expire = resolve;
+					});
+				}
+				calls.pauses.push(ms);
+				return new Promise((resolve) => setImmediate(resolve));
+			},
+			stopped: () => false,
+		},
+	};
+};
+const running = { id: "m1", state: "running", target: { engine: "postgres" } };
+const answers = (database) => () => Promise.resolve(database);
+const down = () => Promise.reject(networkError());
+
+it("asks again until the lost move shows up: a failed read and no move yet prove nothing", async () => {
+	const database = { engine: "sqlite", move: running };
+	const lost = lostRead([down, answers({ engine: "sqlite", move: null }), answers(database)]);
+	assert.deepEqual(await findLostMove(lost.options), { moveId: "m1", database });
+	assert.deepEqual(lost.calls, { reads: 3, pauses: [1000, 1000] });
+	const done = lostRead([down, answers({ engine: "postgres", move: null })]);
+	assert.equal((await findLostMove(done.options)).result, "restarted");
+	assert.equal(done.calls.reads, 2);
+});
+
+it("gives a lost move up after 30 seconds, also while a read hangs, and asks no more", async () => {
+	for (const answer of [answers({ engine: "sqlite", move: null }), down, () => new Promise(() => undefined)]) {
+		const lost = lostRead([answer]);
+		const found = findLostMove(lost.options);
+		// biome-ignore lint/performance/noAwaitInLoops: one case after another
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		lost.expire();
+		assert.deepEqual(await found, { result: "unknown" });
+		const { reads } = lost.calls;
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		assert.equal(lost.calls.reads, reads);
+	}
+});
+
+it("stops asking once the window is gone", async () => {
+	const lost = lostRead([down]);
+	let gone = false;
+	const found = findLostMove({ ...lost.options, stopped: () => gone });
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	gone = true;
+	assert.equal(await found, null);
+	const { reads } = lost.calls;
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	assert.equal(lost.calls.reads, reads);
+});
+
+it("usernames are offered once no move can change the database any more", () => {
+	assert.equal(offersUsernames(null, false), true);
+	assert.equal(offersUsernames({ result: "restarted" }, false), true);
+	// a move runs, or is about to
+	assert.equal(offersUsernames(null, true), false);
+	assert.equal(offersUsernames({ result: "failed" }, true), false);
+	// it can be tried again, or may still run: a name saved now could stay in the database that is left
+	for (const result of ["failed", "timeout", "unknown"]) {
+		assert.equal(offersUsernames({ result }, false), false, result);
 	}
 });
 

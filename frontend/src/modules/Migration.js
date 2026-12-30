@@ -126,6 +126,51 @@ export const lostMoveAnswer = (database, engine) => {
 	return { result: database?.engine === engine ? "restarted" : "unknown" };
 };
 
+const MOVE_SEARCH_MS = 30_000;
+const MOVE_SEARCH_PAUSE_MS = 1000;
+
+/**
+ * Looks for the move whose request got no answer. One read is not enough: it can fail with the request before it, or
+ * reach the backend before the move does. So GET /database is asked again until the move shows up, running or finished,
+ * for at most 30 seconds, also when a read never answers
+ *
+ * @param   {Object}   options
+ * @param   {string}   options.engine   the target's
+ * @param   {Function} options.read     () => Promise: GET /database
+ * @param   {Function} options.wait     (ms) => Promise
+ * @param   {Function} options.stopped  () => boolean: nobody waits for the answer any more
+ * @returns {Promise<?{ moveId?: string, database?: Object, result?: "restarted" | "unknown" }>} lostMoveAnswer of the
+ *          read that found the move, with that read; "unknown" after the 30 seconds; null when stopped
+ */
+export const findLostMove = async ({ engine, read, wait, stopped }) => {
+	let expired = false;
+	const limit = wait(MOVE_SEARCH_MS).then(() => {
+		expired = true;
+		return { result: "unknown" };
+	});
+	const search = async () => {
+		while (!(expired || stopped())) {
+			// biome-ignore lint/performance/noAwaitInLoops: a poll, each read waits for the answer before the next
+			const database = await read().catch(() => null);
+			const found = lostMoveAnswer(database, engine);
+			if (found.result !== "unknown") return stopped() ? null : { ...found, database };
+			await wait(MOVE_SEARCH_PAUSE_MS);
+		}
+		return null;
+	};
+	const found = await Promise.race([search(), limit]);
+	return stopped() ? null : found;
+};
+
+/**
+ * Whether the result may offer to save usernames: with no move, or after a finished one. While a move runs, or can be
+ * tried again, or may still run, a name saved now would land in the database that is being left
+ *
+ * @param   {?Object} move  { result }, null when no move has ended
+ * @param   {boolean} busy  a move is being started or runs
+ */
+export const offersUsernames = (move, busy) => !busy && (move === null || move.result === "restarted");
+
 /**
  * What came over, in the order of the menu. Custom nginx files have no rows, so the answer does not count them: their
  * number is the preview's

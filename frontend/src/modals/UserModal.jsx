@@ -15,6 +15,7 @@ import {
 	TextField,
 	useAppForm,
 } from "src/components";
+import { UsernameSuggestion } from "src/components/Form/UsernameSuggestion";
 import { DirtyTracker, useHealth, useInvitationsOffered, useSetUser, useUnsavedChangesGuard, useUser } from "src/hooks";
 import { intl, T } from "src/locale";
 import { userValidate } from "src/modules/AccountForms";
@@ -138,6 +139,7 @@ const UserModal = EasyModal.create(({ id, visible, remove }) => {
 							autoCorrect="off"
 							spellCheck={false}
 						/>
+						<UsernameSuggestion userId={data.id} />
 						{inviteShown ? (
 							<FormSection legend={<T id="user.invite" />} hideLegend>
 								<SwitchList>

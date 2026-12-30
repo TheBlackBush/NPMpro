@@ -25,6 +25,7 @@ A username is an extra beside the email address, which stays required and always
 - No two users can have the same one, disabled users included.
 - Everyone sets, changes or removes their own in the user menu (Account window, **Profile** part). Administrators do it for others in Settings, Users. An empty field means no username.
 - A changed username does not end the user's sessions. The change is in the audit log.
+- Under an empty username field NPMpro offers the part of the email address before the `@`, when it is a valid username. Administrators are not offered a name that is in use; for other users the save refuses it.
 
 ## If you are locked out
 

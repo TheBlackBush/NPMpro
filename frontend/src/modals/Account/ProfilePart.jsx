@@ -13,6 +13,7 @@ import {
 	useAppForm,
 } from "src/components";
 import { AvatarRow } from "src/components/AvatarRow";
+import { UsernameSuggestion } from "src/components/Form/UsernameSuggestion";
 import { useSetUser, useUser } from "src/hooks";
 import { T } from "src/locale";
 import { userValidate } from "src/modules/AccountForms";
@@ -116,6 +117,7 @@ export function ProfilePart({ userId = "me" }) {
 							autoCorrect="off"
 							spellCheck={false}
 						/>
+						<UsernameSuggestion userId={data.id} />
 						{self ? null : (
 							<FormSection legend={<T id="options" />} className="mb-0">
 								<SwitchList>

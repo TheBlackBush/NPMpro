@@ -1,7 +1,10 @@
 // The takeover of an older installation (Settings, Backup and restore). This instance is in use, so its Settings must not
 // offer one; the wizard itself runs with canned answers of the API: the upload, the preview with its
 // switches, the database step with a test, opened files that have expired, a takeover that nginx refuses, the second
-// try without the custom files, and the result. No request of the wizard reaches the backend.
+// try without the custom files, the result and its usernames, one of them refused at first. No request of the wizard
+// reaches the backend.
+import { withToast } from "./lib.js";
+
 const CARD = "Take over nginx-proxy-manager";
 // the count of the default site, not the sentence of the preview that names it too
 const DEFAULT_SITE = /^Default site/u;
@@ -70,9 +73,34 @@ async function wizard({ admin }) {
 		"**/api/database/test": answer({ error: { code: 400, message: "flow refused" } }, 400),
 	};
 	for (const [url, response] of Object.entries(routes)) {
-		// biome-ignore lint/performance/noAwaitInLoops: four short calls
+		// biome-ignore lint/performance/noAwaitInLoops: a few short calls
 		await page.route(url, (route) => route.fulfill(response));
 	}
+	// two users without a username: the result offers the ones of their addresses
+	const users = ["one", "two"].map((name, index) => ({
+		id: index + 2,
+		name: `Flow ${name}`,
+		email: `flow-${name}@example.com`,
+		npmpro_username: null,
+	}));
+	await page.route("**/api/users", (route) => route.fulfill(answer(users)));
+	// the first save of flow-one is refused: the name belongs to a user that the list did not hold yet
+	const saves = [];
+	let refuse = true;
+	await page.route("**/api/users/*", (route) => {
+		if (route.request().method() !== "PUT") return route.fallback();
+		const id = Number(new URL(route.request().url()).pathname.split("/").pop());
+		const body = route.request().postDataJSON();
+		saves.push([id, body]);
+		if (id === 2 && refuse) {
+			refuse = false;
+			users.push({ id: 4, name: "Flow other", email: "other@example.com", npmpro_username: "flow-one" });
+			return route.fulfill(answer(refusal("error.username-in-use", 400), 400));
+		}
+		const user = users.find((other) => other.id === id);
+		Object.assign(user, body);
+		return route.fulfill(answer(user));
+	});
 	await page.route("**/api/migration/flow-token", (route) => {
 		dropped += 1;
 		return route.fulfill(answer(true));
@@ -137,6 +165,82 @@ async function wizard({ admin }) {
 			{ users: true, custom_nginx: false, confirm: true },
 		];
 		if (JSON.stringify(sent) !== JSON.stringify(wanted)) throw new Error(`the wizard sent ${JSON.stringify(sent)}`);
+		// no username is chosen for the user
+		const boxes = dialog.getByRole("checkbox");
+		await dialog.getByRole("checkbox", { name: "flow-two" }).waitFor();
+		if ((await boxes.count()) !== 2 || (await dialog.getByRole("checkbox", { checked: true }).count()) !== 0)
+			throw new Error("the usernames are not offered unchecked");
+		const save = dialog.getByRole("button", { name: "Save usernames" });
+		if (!(await save.isDisabled())) throw new Error("usernames can be saved although none is chosen");
+		await dialog.getByRole("checkbox", { name: "flow-one" }).click();
+		await dialog.getByRole("checkbox", { name: "flow-two" }).click();
+		await withToast(page, "User has been saved", () => save.click());
+		// the refused row stays with its error although its name counts as taken now, the saved one leaves
+		await dialog.getByText("This username is already in use").waitFor();
+		await dialog.getByRole("checkbox", { name: "flow-two" }).waitFor({ state: "detached" });
+		await dialog.getByRole("checkbox", { name: "flow-one", checked: true }).waitFor();
+		await withToast(page, "User has been saved", () => save.click());
+		await save.waitFor({ state: "detached" });
+		// the button is gone: the focus is on the window's title
+		await page.waitForFunction(() => document.activeElement?.closest("[role=dialog] h2") !== null);
+		const names = [
+			[2, "flow-one"],
+			[3, "flow-two"],
+			[2, "flow-one"],
+		].map(([id, name]) => [id, { npmpro_username: name }]);
+		if (JSON.stringify(saves) !== JSON.stringify(names)) throw new Error(`the saves were ${JSON.stringify(saves)}`);
+		await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+		await dialog.waitFor({ state: "hidden" });
+	} finally {
+		await page.unrouteAll({ behavior: "wait" });
+	}
+}
+
+// The move to a server whose request gets no answer: the next read of the database fails and the one after it does
+// not know the move yet, then it has ended. Every answer is canned, so no database server is needed.
+async function lostMove({ admin }) {
+	const { page } = admin;
+	const answer = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+	const inUse = (engine) => answer({ source: "default", engine, tables: [], move: null });
+	const routes = {
+		"**/api/migration": answer({ available: true, reasons: [], folder: true, max_upload: 1000 }),
+		"**/api/migration/folder": answer({ token: "flow-token", preview: PREVIEW }),
+		"**/api/migration/flow-token": answer(true),
+		"**/api/migration/flow-token/apply": answer(RESULT),
+		"**/api/database/test": answer({ ok: true, version: "17.0" }),
+		"**/api/users": answer([{ id: 2, name: "Flow one", email: "flow-one@example.com", npmpro_username: null }]),
+	};
+	for (const [url, response] of Object.entries(routes)) {
+		// biome-ignore lint/performance/noAwaitInLoops: a few short calls
+		await page.route(url, (route) => route.fulfill(response));
+	}
+	let moves = 0;
+	let reads = 0;
+	await page.route("**/api/database/move", (route) => {
+		if (route.request().method() !== "POST") return route.fallback();
+		moves += 1;
+		return route.abort();
+	});
+	await page.route("**/api/database", (route) => {
+		if (moves === 0) return route.fulfill(inUse("sqlite"));
+		reads += 1;
+		if (reads === 1) return route.abort();
+		return route.fulfill(inUse(reads === 2 ? "sqlite" : "postgres"));
+	});
+	try {
+		await page.goto("/settings/backup");
+		await page.getByRole("button", { name: "Take over…" }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByRole("button", { name: "Use the mounted folder" }).click();
+		await dialog.getByRole("button", { name: "Next", exact: true }).click();
+		await dialog.getByRole("combobox").click();
+		await page.getByRole("option", { name: "PostgreSQL" }).click();
+		await dialog.locator("input[name=host]").fill("db.example.com");
+		await dialog.getByRole("button", { name: "Test connection" }).click();
+		await dialog.getByRole("button", { name: "Take over now" }).click();
+		await dialog.getByText("NPMpro now uses the PostgreSQL database.").waitFor();
+		await dialog.getByRole("checkbox", { name: "flow-one" }).waitFor();
+		if (moves !== 1 || reads < 3) throw new Error(`${moves} move requests and ${reads} reads after them`);
 		await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
 		await dialog.waitFor({ state: "hidden" });
 	} finally {
@@ -147,4 +251,5 @@ async function wizard({ admin }) {
 export const migrationFlows = [
 	{ name: "takeover on a used instance", run: usedInstance },
 	{ name: "takeover wizard", run: wizard },
+	{ name: "takeover move without an answer", run: lostMove },
 ];
