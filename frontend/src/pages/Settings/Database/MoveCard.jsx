@@ -1,27 +1,20 @@
-import { ArrowLeftRight, CircleCheck, Info, PlugZap } from "lucide-react";
+import { ArrowLeftRight, CircleCheck, PlugZap } from "lucide-react";
 import { useId, useState } from "react";
-import { useFormContext, useFormState, useWatch } from "react-hook-form";
+import { useFormState, useWatch } from "react-hook-form";
 import {
 	ApiErrorContent,
 	Button,
 	ErrorAlert,
 	FormErrorNote,
 	HookForm,
-	PasswordField,
-	SelectField,
 	SettingLineNote,
-	SwitchField,
-	TextField,
 	useAppForm,
 	useFocusFirstError,
-	useRecheckDependent,
 } from "src/components";
 import { useTestDatabase } from "src/hooks";
 import { intl, T } from "src/locale";
 import { showDatabaseMoveModal } from "src/modals";
 import {
-	changeEngine,
-	ENGINES,
 	failedStepOf,
 	initialTarget,
 	moveAsApiError,
@@ -29,20 +22,14 @@ import {
 	canMove as passed,
 	payloadKey,
 	stepName,
-	targetErrors,
 	testOfValues,
 	toPayload,
 } from "src/modules/DatabaseMove";
-import { numberInputValue } from "src/modules/FormFields";
-import { errorPaths, translateErrors } from "src/modules/HookForm";
+import { errorPaths } from "src/modules/HookForm";
 import { openOnRefusedSave } from "src/modules/SettingLayout";
 import { SettingsCard } from "../SettingsCard";
 import { StatusAlert } from "../StatusAlert";
-
-// every field of the target, for the test result that belongs to exactly these values
-const TARGET_FIELDS = Object.keys(initialTarget());
-// the fields with rules, hidden for SQLite (their messages go with them)
-const SERVER_FIELDS = ["host", "port", "name", "user"];
+import { TARGET_FIELDS, TargetFields, validateTarget } from "./TargetFields";
 
 /**
  * The last move failed (kept in memory until the backend restarts): its step and error, so a failure nobody watched
@@ -66,100 +53,14 @@ function LastFailedMove({ move }) {
 	);
 }
 
-// a field of the target on the form layer's TextField (its error shows once the field was left or a test was tried)
-function InputField({ name, id, labelId, line = "inline", required, registerOptions, ...inputProps }) {
-	return (
-		<TextField
-			{...inputProps}
-			name={name}
-			id={id}
-			label={<T id={labelId} />}
-			required={required}
-			line={line}
-			registerOptions={registerOptions}
-		/>
-	);
-}
-
-function SwitchRow({ name, id, labelId }) {
-	const { register } = useFormContext();
-	return <SwitchField line {...register(name)} id={id} label={<T id={labelId} />} />;
-}
-
-function ServerFields({ baseId }) {
-	const [engine, sslEnabled] = useWatch({ name: ["engine", "sslEnabled"] });
-	return (
-		<>
-			<InputField
-				name="host"
-				id={`${baseId}-host`}
-				labelId="settings.database.host"
-				required
-				autoComplete="off"
-				spellCheck={false}
-			/>
-			<InputField
-				name="port"
-				id={`${baseId}-port`}
-				labelId="settings.database.port"
-				// a number, as changeEngine compares it with the engines' default ports
-				registerOptions={{ setValueAs: numberInputValue }}
-				type="number"
-				min={1}
-				max={65_535}
-			/>
-			<InputField
-				name="name"
-				id={`${baseId}-name`}
-				labelId="settings.database.name"
-				required
-				autoComplete="off"
-				spellCheck={false}
-			/>
-			<InputField
-				name="user"
-				id={`${baseId}-user`}
-				labelId="settings.database.user"
-				required
-				autoComplete="off"
-				spellCheck={false}
-			/>
-			<PasswordField
-				line="block"
-				name="password"
-				id={`${baseId}-password`}
-				label={<T id="settings.database.password" />}
-				autoComplete="new-password"
-			/>
-			<SwitchRow name="sslEnabled" id={`${baseId}-ssl`} labelId="settings.database.ssl" />
-			{engine === "mysql" && sslEnabled ? (
-				<SwitchRow
-					name="sslRejectUnauthorized"
-					id={`${baseId}-ssl-reject`}
-					labelId="settings.database.ssl.reject-unauthorized"
-				/>
-			) : null}
-			{engine === "mysql" && sslEnabled ? (
-				<SwitchRow
-					name="sslVerifyIdentity"
-					id={`${baseId}-ssl-identity`}
-					labelId="settings.database.ssl.verify-identity"
-				/>
-			) : null}
-		</>
-	);
-}
-
 /**
  * @param {Object} props
  * @param {?{ key: string, result?: Object, error?: unknown }} props.tested  the last test and the values it used
  * @param {Object} props.status  GET /database, for the move window's summary
  */
 function MoveForm({ tested, status }) {
-	const { getValues, setValue, clearErrors } = useFormContext();
 	const { isSubmitting, errors, submitCount } = useFormState();
 	const focusFirstError = useFocusFirstError();
-	const recheckPort = useRecheckDependent("port");
 	const list = useWatch({ name: TARGET_FIELDS });
 	const values = Object.fromEntries(TARGET_FIELDS.map((name, index) => [name, list[index]]));
 	const baseId = useId();
@@ -187,16 +88,6 @@ function MoveForm({ tested, status }) {
 	if (nextCard.open !== card.open || nextCard.seenSubmits !== card.seenSubmits || nextCard.shown !== card.shown) {
 		setCard(nextCard);
 	}
-
-	// the port follows the engine while it is still the old engine's default; SQLite hides the server fields
-	const onEngine = (event) => {
-		const engine = event.target.value;
-		setValue("port", changeEngine({ engine: values.engine, port: getValues("port") }, engine).port, {
-			shouldDirty: true,
-		});
-		recheckPort();
-		if (engine === "sqlite") clearErrors(SERVER_FIELDS);
-	};
 
 	return (
 		<SettingsCard
@@ -271,32 +162,10 @@ function MoveForm({ tested, status }) {
 			<SettingLineNote className="text-sm text-muted-foreground">
 				<T id="settings.database.move.intro" />
 			</SettingLineNote>
-			<SelectField
-				line="inline"
-				name="engine"
-				id={`${baseId}-engine`}
-				label={<T id="settings.database.engine" />}
-				registerOptions={{ onChange: onEngine }}
-			>
-				{ENGINES.map((engine) => (
-					<option key={engine} value={engine}>
-						{intl.formatMessage({ id: `settings.database.engine.${engine}` })}
-					</option>
-				))}
-			</SelectField>
-			{values.engine === "sqlite" ? (
-				<SettingLineNote>
-					<StatusAlert variant="info" icon={Info} id="settings.database.move.sqlite-note" />
-				</SettingLineNote>
-			) : (
-				<ServerFields baseId={baseId} />
-			)}
+			<TargetFields baseId={baseId} />
 		</SettingsCard>
 	);
 }
-
-// field errors as translated text
-const validate = (values) => translateErrors(targetErrors(values), intl);
 
 /**
  * Move to another database: the target's engine and connection, "Test connection", and "Move", which needs a passing
@@ -309,7 +178,7 @@ function MoveCard({ status }) {
 	const testDatabase = useTestDatabase();
 	const [tested, setTested] = useState(null);
 	const [defaultValues] = useState(() => initialTarget());
-	const methods = useAppForm({ defaultValues, validate });
+	const methods = useAppForm({ defaultValues, validate: validateTarget });
 
 	// Enter in a field and "Test connection" both submit the form, which tests the connection
 	const onSubmit = async (values) => {
