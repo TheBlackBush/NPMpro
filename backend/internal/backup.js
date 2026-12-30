@@ -417,6 +417,8 @@ const createBackupService = ({
 		check: async (access, token, { types }) => {
 			const adminUserId = adminOf(access);
 			const entry = store.takeToken(token, { owner: adminUserId });
+			// the stage of a takeover is not complete yet: its own apply adapts it
+			if (entry.kind === "migration") throw expired();
 			const chosen = chosenTypes(types, entry.manifest.types);
 			const data = await loadStageData(entry.stageDir, chosen);
 			assertKnownResponseBuffering(data);

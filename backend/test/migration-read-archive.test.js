@@ -290,11 +290,10 @@ it("a folder called letsencrypt above the data does not hide the custom certific
 	];
 	const layout = findLayout(paths);
 	assert.equal(layout.certbotRoot, "letsencrypt/letsencrypt");
-	assert.deepEqual([...selectFiles(layout, paths).targets.values()].sort(), [
-		"data/tls/certbot/renewal/npm-2.conf",
-		"data/tls/custom/npm-1/privkey.pem",
-		"db/database.sqlite",
-	]);
+	assert.deepEqual(
+		[...selectFiles(layout, paths).targets.values()].sort((a, b) => a.localeCompare(b)),
+		["data/tls/certbot/renewal/npm-2.conf", "data/tls/custom/npm-1/privkey.pem", "db/database.sqlite"],
+	);
 	assert.equal(targetOf(layout, paths[1]), "data/tls/custom/npm-1/privkey.pem");
 });
 

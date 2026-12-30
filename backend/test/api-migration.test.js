@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { chmod, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, beforeEach, it } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { adminToken } from "./support/admin-token.js";
 import { startApi } from "./support/api.js";
 import { fillRow } from "./support/database.js";
@@ -317,5 +318,126 @@ it("DNS credentials of two old owners never differ by the case of their name onl
 		assert.equal((await apply(token, { users: false })).status, 200);
 		const names = await api.db("npmpro_dns_credential").orderBy("id").pluck("name");
 		assert.deepEqual(names, ["mydns", "MyDns (2)"]);
+	});
+});
+
+const automaticBackups = async () => (await readdir(data("backups"))).filter((name) => AUTOMATIC.test(name)).length;
+const addHost = (knex) =>
+	insert(knex, "proxy_host", {
+		owner_user_id: 1,
+		domain_names: JSON.stringify(["mine.example.com"]),
+		forward_scheme: "http",
+		forward_host: "10.0.0.9",
+		forward_port: 80,
+		enabled: 0,
+		locations: "[]",
+		npmpro_nginx_err: "",
+	});
+
+it("an instance that was used after the preview is not replaced", async () => {
+	await withInstall({}, async (old) => {
+		const bytes = await old.archive();
+		const changes = [
+			["proxy_host", () => addHost(api.db)],
+			["user", () => api.limited(HIDDEN)],
+		];
+		for (const [table, change] of changes) {
+			const { token } = (await upload(bytes)).body;
+			await change();
+			const rows = await api.db(table).orderBy("id");
+			const backups = await automaticBackups();
+			const refused = await apply(token);
+			assert.equal(refused.status, 409, refused.text);
+			assert.equal(refused.body.error.message_i18n, "migration.error.not-empty");
+			assert.deepEqual(await api.db(table).orderBy("id"), rows);
+			assert.equal(await automaticBackups(), backups);
+			// only the preview's own stage is left
+			assert.equal((await stages()).length, 1);
+			await admin.delete(`/migration/${token}`);
+			await api.db("proxy_host").del();
+		}
+	});
+});
+
+it("every table that holds an item, and a second user, count as in use", async () => {
+	const rows = {
+		"proxy-hosts": ["proxy_host"],
+		"redirection-hosts": ["redirection_host"],
+		"dead-hosts": ["dead_host"],
+		streams: ["stream"],
+		certificates: ["certificate"],
+		"access-lists": ["access_list"],
+		"dns-credentials": ["npmpro_dns_credential"],
+		users: ["user", { id: 99, email: "second@example.com" }],
+	};
+	for (const [reason, [table, values]] of Object.entries(rows)) {
+		await insert(api.db, table, { owner_user_id: 1, ...values });
+		const status = (await admin.get("/migration")).body;
+		assert.deepEqual([status.available, status.reasons], [false, [reason]], table);
+		await (table === "user" ? api.db(table).where("id", 99).del() : api.db(table).del());
+	}
+	assert.equal((await admin.get("/migration")).body.available, true);
+});
+
+it("cancel waits for an apply that runs", async () => {
+	await withInstall({}, async (old) => {
+		const { token } = (await upload(await old.archive())).body;
+		const mark = path.join(api.root, "fake/apply-runs");
+		await writeFile(path.join(api.root, "fake/nginx.hook"), `#!/bin/sh\ntouch "${mark}"\nsleep 1\n`, {
+			mode: 0o755,
+		});
+		try {
+			const running = apply(token);
+			const done = running.then((answer) => answer);
+			while (!existsSync(mark)) await sleep(20);
+			const cancelled = await admin.delete(`/migration/${token}`);
+			assert.equal(cancelled.status, 409, cancelled.text);
+			assert.equal(cancelled.body.error.message_i18n, "backup.error.busy");
+			assert.equal((await done).status, 200);
+		} finally {
+			await rm(path.join(api.root, "fake/nginx.hook"), { force: true });
+			await rm(mark, { force: true });
+		}
+	});
+});
+
+it("the restore preview does not open a takeover", async () => {
+	await withInstall({}, async (old) => {
+		const { token } = (await upload(await old.archive())).body;
+		const checked = await admin.post(`/backups/restore/${token}/check`, { types: ["proxy_hosts"] });
+		assert.equal(checked.status, 410, checked.text);
+		await admin.delete(`/migration/${token}`);
+	});
+});
+
+it("old data of an unexpected shape is a failed conversion, not an internal error", async () => {
+	const alter = (knex) => knex("proxy_host").update({ domain_names: '"app.example.com"' });
+	await withInstall({ alter }, async (old) => {
+		const refused = await upload(await old.archive());
+		assert.equal(refused.status, 400, refused.text);
+		assert.equal(refused.body.error.message_i18n, "migration.error.conversion-failed");
+		assert.deepEqual(await stages(), []);
+	});
+});
+
+it("a limited user reaches no part, and a token is its owner's for 30 minutes", async () => {
+	await withInstall({}, async (old) => {
+		const bytes = await old.archive();
+		const { token } = (await upload(bytes)).body;
+		const limited = await api.limited(HIDDEN);
+		for (const [method, url] of [
+			["post", "/migration/upload"],
+			["post", "/migration/folder"],
+			["delete", `/migration/${token}`],
+		]) {
+			assert.equal((await limited[method](url)).status, 403, url);
+		}
+		const choices = { users: true, custom_nginx: true, confirm: true };
+		assert.equal((await limited.post(`/migration/${token}/apply`, choices)).status, 403);
+		await api.db("user_permission").whereNot("user_id", 1).del();
+		await api.db("auth").whereNot("user_id", 1).del();
+		await api.db("user").whereNot("id", 1).del();
+		// the preview is still there for its owner
+		assert.equal((await apply(token)).status, 200);
 	});
 });

@@ -1,7 +1,7 @@
 {
 	"operationId": "cancelMigration",
 	"summary": "Cancel a takeover",
-	"description": "Drops the session and its files. A session that has already ended is not an error.\n\nNeeds: a signed-in session of an administrator (API tokens are refused)",
+	"description": "Drops the session and its files. A session that has already ended is not an error; while its apply runs the answer is 409 backup.error.busy.\n\nNeeds: a signed-in session of an administrator (API tokens are refused)",
 	"tags": [
 		"migration"
 	],

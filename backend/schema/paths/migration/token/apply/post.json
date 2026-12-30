@@ -1,7 +1,7 @@
 {
 	"operationId": "applyMigration",
 	"summary": "Take over an older installation",
-	"description": "Replaces the items of this NPMpro with those of the preview: an automatic backup, the takeover, an nginx test, and a rollback when it fails. The signed-in administrator stays; an old user with the same email address becomes part of that account. A failed call keeps the token, so it can be repeated with other choices. Errors: migration.error.not-empty (409), backup.error.nginx-failed (often a custom nginx file), backup.error.restore-failed, backup.error.token-expired (410), backup.error.busy (409).\n\nNeeds: a signed-in session of an administrator (API tokens are refused)",
+	"description": "Replaces the items of this NPMpro with those of the preview: an automatic backup, the takeover, an nginx test, and a rollback when it fails. The signed-in administrator stays; an old user with the same email address becomes part of that account. A failed call keeps the token, so it can be repeated with other choices. Errors: migration.error.not-empty (409), backup.error.nginx-failed (often a custom nginx file), backup.error.restore-failed, backup.error.token-expired (410), migration.error.session-expired (410: the token is not of a takeover), backup.error.busy (409).\n\nNeeds: a signed-in session of an administrator (API tokens are refused)",
 	"tags": [
 		"migration"
 	],

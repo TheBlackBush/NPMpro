@@ -1,5 +1,6 @@
 import { cp, mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
+import { BackupError } from "../lib/backup/format.js";
 import { freeName } from "../lib/backup/references.js";
 import { accountIds } from "../lib/backup/renewal-conf.js";
 import errs from "../lib/error.js";
@@ -50,6 +51,9 @@ const createMigrationService = ({
 	clock = Date,
 	log = console,
 }) => {
+	// the tokens whose apply runs: their stage is being read
+	const applying = new Set();
+
 	const adminOf = (access) => {
 		access.canAdmin();
 		if (access.apiToken) throw new errs.PermissionError();
@@ -192,7 +196,11 @@ const createMigrationService = ({
 				try {
 					await mkdir(path.dirname(temp), { recursive: true, mode: 0o700 });
 					await ensureSpace(path.dirname(temp), size ?? maxUpload);
-					await receive(readable, temp, maxUpload, "The file is larger than 500 MB");
+					await receive(readable, temp, maxUpload, "The file is larger than 500 MB").catch((error) => {
+						// the same answer as for a file that said its size
+						if (error.code !== "too-large") throw error;
+						throw new MigrationError("too-large", "The file is larger than 500 MB", { status: 413 });
+					});
 					return await open(adminUserId, (stageDir) => readArchive({ file: temp, stageDir }));
 				} finally {
 					await rm(temp, { force: true });
@@ -218,30 +226,40 @@ const createMigrationService = ({
 		 */
 		apply: async (access, token, { users, customNginx }) => {
 			const adminUserId = adminOf(access);
-			const result = await backup.takeOver(access, {
-				prepare: async () => {
-					await assertEmpty(adminUserId);
-					const entry = store.takeToken(token, { owner: adminUserId });
-					if (entry.kind !== KIND)
-						throw new MigrationError("session-expired", "Choose the files again", { status: 410 });
+			// whether this call is the one that runs: a second one is refused by the lock
+			let running = false;
+			const prepare = async () => {
+				applying.add(token);
+				running = true;
+				await assertEmpty(adminUserId);
+				const entry = store.takeToken(token, { owner: adminUserId });
+				if (entry.kind !== KIND)
+					throw new MigrationError("session-expired", "Choose the files again", { status: 410 });
+				let stageDir = null;
+				try {
 					// without a stored default site the instance keeps its own: every start needs that row
 					const defaultSite = (await readData(entry.stageDir, "settings_default_site")).setting.length > 0;
 					const taken = { users, custom_nginx: customNginx, settings_default_site: defaultSite };
 					const types = TYPES_TAKEN.filter((typeId) => taken[typeId] ?? true);
-					const stageDir = await store.createStageDir("restore");
-					try {
-						await cp(entry.stageDir, stageDir, { recursive: true, verbatimSymlinks: true });
-						if (!users) await giveAllTo(stageDir, adminUserId);
-						await keepOwnFiles(stageDir, types);
-						return { stageDir, types, project: entry.file };
-					} catch (error) {
-						await withoutStage(stageDir);
-						throw error;
-					}
-				},
-			});
-			store.dropToken(token);
-			return result;
+					stageDir = await store.createStageDir("restore");
+					await cp(entry.stageDir, stageDir, { recursive: true, verbatimSymlinks: true });
+					if (!users) await giveAllTo(stageDir, adminUserId);
+					await keepOwnFiles(stageDir, types);
+					return { stageDir, types, project: entry.file };
+				} catch (error) {
+					await withoutStage(stageDir);
+					// the 30 minutes can end while the stage is copied: this then says the session has expired
+					if (error.code === "ENOENT") store.takeToken(token, { owner: adminUserId });
+					throw error;
+				}
+			};
+			try {
+				const result = await backup.takeOver(access, { prepare });
+				store.dropToken(token);
+				return result;
+			} finally {
+				if (running) applying.delete(token);
+			}
 		},
 
 		cancel: (access, token) => {
@@ -251,6 +269,9 @@ const createMigrationService = ({
 			} catch (error) {
 				if (error.code === "token-expired") return;
 				throw error;
+			}
+			if (applying.has(token)) {
+				throw Object.assign(new BackupError("busy", "The takeover is running"), { status: 409 });
 			}
 			store.dropToken(token);
 		},
