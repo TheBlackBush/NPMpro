@@ -18,6 +18,12 @@ export const PROJECTS = {
 	},
 };
 
+/** Opens the window. A chunk of its own: few instances ever need it, so it stays out of the startup files */
+export const openMigration = async () => {
+	const { showMigrationModal } = await import("src/modals/MigrationModal");
+	showMigrationModal();
+};
+
 export const STEPS = ["source", "preview", "database", "result"];
 /** The kinds of the preview in the order of the menu, with their label ids */
 export const KINDS = [
