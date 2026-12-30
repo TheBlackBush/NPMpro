@@ -24,15 +24,13 @@ const below = (root, rel) => (root === "" ? rel : `${root}/${rel}`);
 const depthOf = (rel) => rel.split("/").length;
 const folderOf = (rel) => (rel.includes("/") ? path.posix.dirname(rel) : "");
 
-const partsOf = (raw) => raw.split("/").filter((part) => part !== "" && part !== ".");
-
 /**
  * @param   {string}  raw  the path of an archive entry
  * @returns {?string}  the plain relative path, null for one that leaves the archive
  */
 const plainPath = (raw) => {
 	if (raw.includes("\0")) return null;
-	const parts = partsOf(raw);
+	const parts = raw.split("/").filter((part) => part !== "" && part !== ".");
 	return parts.includes("..") ? null : parts.join("/");
 };
 
@@ -68,6 +66,14 @@ const certbotRootOf = (paths, dataRoot) => {
 	return [...found].sort((a, b) => depthOf(a) - depthOf(b) || (a < b ? -1 : 1))[0] ?? null;
 };
 
+const isInside = (root, roots) => {
+	for (let folder = root; folder !== ""; ) {
+		folder = folderOf(folder);
+		if (roots.has(folder)) return true;
+	}
+	return false;
+};
+
 /**
  * The installation these files belong to, wherever its folder starts
  *
@@ -80,10 +86,13 @@ const findLayout = (paths) => {
 		throw new MigrationError("npmpro-data", "This is the data of an NPMpro, restore a backup of it instead");
 	}
 	// a data folder that was used with both holds the newer one's folder: the old file next to it is a leftover
-	const all = [
+	const found = [
 		...[...roots.plus].map((root) => ({ project: "plus", dataRoot: root })),
 		...[...roots.npm].filter((root) => !roots.plus.has(root)).map((root) => ({ project: "npm", dataRoot: root })),
 	];
+	// a database inside the data folder of another one belongs to a website or is a copy
+	const dataRoots = new Set(found.map((item) => item.dataRoot));
+	const all = found.filter((item) => !isInside(item.dataRoot, dataRoots));
 	if (all.length === 0) {
 		if (paths.some((rel) => DATA_MARKER.test(rel))) {
 			throw new MigrationError("no-sqlite", "The installation has no SQLite database: it uses a database server");
@@ -92,7 +101,7 @@ const findLayout = (paths) => {
 	}
 	if (all.length > 1) {
 		throw new MigrationError("several-found", "More than one installation was found", {
-			details: all.map((found) => found.dataRoot || "/"),
+			details: all.map(({ dataRoot: root }) => root || "/"),
 		});
 	}
 	const [{ project, dataRoot }] = all;
@@ -116,6 +125,16 @@ const CERTBOT_FILES = [
 	new RegExp(`^renewal/${NUMBERED}\\.conf$`, "u"),
 	/^accounts\/.+$/u,
 ];
+
+// every pattern findLayout and selectFiles look for, wherever the data folder starts
+const USEFUL = [
+	/(?:^|\/)database\.sqlite(?:-wal|-journal)?$/u,
+	DATA_MARKER,
+	/(?:^|\/)letsencrypt\//u,
+	...DATA_FILES.map(([pattern]) => new RegExp(pattern.source.replace("^", "(?:^|\\/)"), "u")),
+];
+/** Whether the search for the installation or for its files can do anything with a path */
+const isUseful = (rel) => USEFUL.some((pattern) => pattern.test(rel));
 
 // { target, slot, older, name }: name is the path below the data folder; what has one slot never comes from two places:
 // a custom certificate is one folder, and an older file cannot stand where a newer folder is
@@ -176,4 +195,4 @@ const selectFiles = (layout, paths) => {
 /** Whether a folder of the mounted import folder can hold a file that is taken */
 const mayHold = (folder) => WANTED_FOLDERS.test(folder);
 
-export { DATABASE, findLayout, mayHold, partsOf, plainPath, selectFiles, targetOf };
+export { DATABASE, depthOf, findLayout, isUseful, mayHold, plainPath, selectFiles, targetOf };

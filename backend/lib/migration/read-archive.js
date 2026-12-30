@@ -65,27 +65,31 @@ const openTar = async (file, limits) => {
 };
 
 /**
- * Reads every entry of a tar or tar.gz once; onFile gets the plain path and the body of each regular file, onSpecial the
- * path of a file that is stored in a way that is not read; links and devices are only counted. A path that leaves the
+ * Reads every entry of a tar or tar.gz once; onFile gets the plain path and the body of each regular file that can be of
+ * use, onSpecial the path of one that is stored in a way that is not read; links and devices are only counted. A path that leaves the
  * archive, too many or too long paths, or too many unpacked bytes refuse it.
  */
 const walk = async (file, { onFile, onSpecial = () => {} }, limits) => {
 	const tar = await openTar(file, limits);
-	const refusalOf = createListing(limits);
+	const listing = createListing(limits, (reason) => {
+		throw invalidArchive(reason);
+	});
 	let bytes = 0;
 	let links = 0;
 	try {
 		// tar itself refuses a long name or pax header above 1 MiB
 		for await (const entry of entries(tar.tarInput, { strict: true })) {
-			const refusal = refusalOf(entry.path);
-			if (refusal !== null) throw invalidArchive(refusal);
+			listing.count(entry.path);
 			bytes += entry.size ?? 0;
 			if (bytes > limits.unpacked) throw invalidArchive("its content is too large");
 			const rel = plainPath(entry.path.replace(TRAILING_SLASH, ""));
 			if (rel === null) throw invalidArchive("a path leaves the archive");
-			if (entry.type === "File") await onFile(rel, entry);
-			else if (SPECIAL.has(entry.type)) onSpecial(rel.replace(SPARSE_FOLDER, ""));
-			else if (entry.type !== "Directory") links += 1;
+			if (entry.type === "File") {
+				if (listing.keeps(rel)) await onFile(rel, entry);
+			} else if (SPECIAL.has(entry.type)) {
+				const name = rel.replace(SPARSE_FOLDER, "");
+				if (listing.keeps(name)) onSpecial(name);
+			} else if (entry.type !== "Directory") links += 1;
 		}
 		await tar.finish();
 		return { links };

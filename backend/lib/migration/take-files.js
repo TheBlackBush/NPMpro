@@ -4,7 +4,7 @@ import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { MigrationError } from "./errors.js";
-import { partsOf } from "./old-layout.js";
+import { depthOf, isUseful } from "./old-layout.js";
 
 // Writing the files that are taken over into the private stage folder, with the limits both sources share.
 
@@ -14,7 +14,7 @@ const LIMITS = {
 	unpacked: 8 * 1024 ** 3,
 	// and what it may really unpack to, with headers, padding and whatever no entry declares
 	plain: 9 * 1024 ** 3,
-	// one path in bytes and in parts, and all paths together: they are held in memory
+	// one path in bytes, the parts of one that can be taken, and all paths that are kept: they are held in memory
 	path: 4096,
 	parts: 16,
 	paths: 32 * 1024 ** 2,
@@ -28,19 +28,26 @@ const LIMITS = {
 /**
  * What both sources ask for every entry they list, before anything is made of its path
  *
- * @returns {Function}  (path) => why the listing is refused, or null
+ * @param   {Object}    limits
+ * @param   {Function}  refuse  (reason) throws the error of the source
+ * @returns {{ count: Function, keeps: Function }}  count(path) is asked for every entry as it is named, keeps(rel) for
+ *          the plain path of a file: whether it is worth keeping. Others are skipped, a data folder can hold websites
  */
-const createListing = (limits) => {
+const createListing = (limits, refuse) => {
 	let entries = 0;
 	let bytes = 0;
-	return (raw) => {
-		const length = Buffer.byteLength(raw);
-		entries += 1;
-		bytes += length;
-		if (entries > limits.entries) return "too many entries";
-		if (length > limits.path) return "a path is too long";
-		if (partsOf(raw).length > limits.parts) return "a path has too many folders";
-		return bytes > limits.paths ? "its file names are too large" : null;
+	return {
+		count: (raw) => {
+			entries += 1;
+			if (entries > limits.entries) refuse("too many entries");
+			if (Buffer.byteLength(raw) > limits.path) refuse("a path is too long");
+		},
+		keeps: (rel) => {
+			if (depthOf(rel) > limits.parts || !isUseful(rel)) return false;
+			bytes += Buffer.byteLength(rel);
+			if (bytes > limits.paths) refuse("its file names are too large");
+			return true;
+		},
 	};
 };
 

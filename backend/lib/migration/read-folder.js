@@ -1,7 +1,7 @@
 import { lstat, opendir, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import { MigrationError } from "./errors.js";
-import { findLayout, mayHold, selectFiles } from "./old-layout.js";
+import { depthOf, findLayout, mayHold, selectFiles } from "./old-layout.js";
 import { createListing, createTaker, ensureSpace, LIMITS, openRegular } from "./take-files.js";
 
 // The folders of the old installation mounted into the container: <import>/data and, for nginx-proxy-manager,
@@ -29,7 +29,9 @@ const folderOffered = async (importDir) =>
 const listFolder = async (importDir, limits) => {
 	const files = [];
 	const denied = [];
-	const refusalOf = createListing(limits);
+	const listing = createListing(limits, (reason) => {
+		throw new MigrationError("too-large", `The folder cannot be taken over: ${reason}`, { status: 413 });
+	});
 	let links = 0;
 	const refuse = (error, rel) => {
 		if (error.code === "ENOENT") return;
@@ -47,15 +49,13 @@ const listFolder = async (importDir, limits) => {
 		}
 		for await (const entry of folder) {
 			const below = `${rel}/${entry.name}`;
-			const refusal = refusalOf(below);
-			if (refusal !== null) {
-				throw new MigrationError("too-large", `The folder cannot be taken over: ${refusal}`, { status: 413 });
-			}
+			listing.count(below);
 			// a link is not followed: a folder is only entered when the listing calls it one
 			if (entry.isDirectory()) {
-				if (!SKIPPED.has(below)) await visit(below);
-			} else if (entry.isFile()) files.push(below);
-			else links += 1;
+				// everything in one with the full number of parts is too deep to be taken
+				if (!SKIPPED.has(below) && depthOf(below) < limits.parts) await visit(below);
+			} else if (!entry.isFile()) links += 1;
+			else if (listing.keeps(below)) files.push(below);
 		}
 	};
 	for (const root of ["data", "letsencrypt"]) {

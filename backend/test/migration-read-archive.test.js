@@ -180,6 +180,7 @@ it("tells the projects apart and says what else it found", () => {
 });
 
 const INSTANCE = /INSTANCE/u;
+const DB_NAME = "database.sqlite";
 const eof = (bytes) => bytes.subarray(0, bytes.length - 1024);
 const longName = (name) => entry("././@LongLink", `${name}\0`, { type: "L" });
 
@@ -189,7 +190,7 @@ it("refuses long names and too many bytes of names", async () => {
 	await assert.rejects(run(long(4100)), code("invalid-archive"));
 	await assert.rejects(run(long(70_000)), code("invalid-archive"));
 	await assert.rejects(
-		run(tarOf(DB, entry("data/logs/a", "x")), { limits: { ...LIMITS, paths: 30 } }),
+		run(tarOf(DB, entry("data/html/index.html", "x")), { limits: { ...LIMITS, paths: 30 } }),
 		code("invalid-archive"),
 	);
 });
@@ -208,23 +209,50 @@ it("refuses a repeated path before anything is written, and a plain tar without 
 	await assert.rejects(run(gzipSync(cut)), code("invalid-archive"));
 });
 
-it("refuses a path with too many folders, taken or not, before anything is made of it", async () => {
-	const deep = (parts) => `data/custom_nginx/${"a/".repeat(parts - 3)}f`;
-	const { files } = await run(tarOf(DB, entry(deep(16), "x")));
-	assert.ok(files.includes(deep(16)));
+it("leaves a path with too many folders out, before anything is made of it", async () => {
+	const deep = (parts, name = "f") => `data/custom_nginx/${"a/".repeat(parts - 3)}${name}`;
 	// a few kilobytes of upload that would be a thousand times as much once every folder has a string of its own
 	const many = Array.from({ length: 600 }, (_, n) => [
 		longName(`data/custom_nginx/${n}/${"a/".repeat(2000)}f`),
 		entry("x", "1"),
 	]).flat();
-	await assert.rejects(run(gzipSync(tarOf(DB, ...many))), code("invalid-archive"));
-	for (const type of ["0", "2", "5", "7"]) {
-		await assert.rejects(run(tarOf(DB, entry(`logs/${"a/".repeat(15)}f`, "", { type }))), code("invalid-archive"));
-	}
-	const { importDir, stageDir } = await mounted({ [deep(16)]: "x" });
+	const others = ["0", "2", "5", "7"].map((type) =>
+		entry(`data/html/${"b/".repeat(20)}f`, "", { type, link: type === "2" ? "x" : "" }),
+	);
+	const wanted = entry(deep(16), "x");
+	const tar = gzipSync(tarOf(DB, wanted, entry(deep(17), "x"), entry(deep(17, DB_NAME), "x"), ...others, ...many));
+	assert.deepEqual((await run(tar)).files, [deep(16), "db/database.sqlite"]);
+	// it counts, and what is refused at any depth still is
+	await assert.rejects(run(tar, { limits: { ...LIMITS, entries: 500 } }), code("invalid-archive"));
+	await assert.rejects(run(tarOf(DB, entry(`${"a/".repeat(17)}../x`, "x"))), code("invalid-archive"));
+
+	const { importDir, stageDir } = await mounted({ [deep(16)]: "x", [deep(17)]: "x", [deep(18, DB_NAME)]: "x" });
 	await readFolder({ importDir, stageDir });
-	const tooDeep = await mounted({ [deep(17)]: "x" });
-	await assert.rejects(readFolder(tooDeep), code("too-large"));
+	assert.equal((await staged(stageDir)).length, 2);
+	// data, custom_nginx and the 13 folders, the two files, and the 16th folder that is not entered
+	const entered = { importDir, stageDir: await mkdtemp(path.join(dir, "mounted-stage-")) };
+	await readFolder({ ...entered, limits: { ...LIMITS, entries: 17 } });
+});
+
+it("a database of a website in the data folder is no second installation", () => {
+	for (const [own, root] of [
+		["data/npmplus/database.sqlite", "data"],
+		["data/database.sqlite", "data"],
+		["database.sqlite", ""],
+	]) {
+		const inside = path.posix.join(root, "html/shop/database/database.sqlite");
+		assert.equal(findLayout([inside, own]).database, own);
+	}
+});
+
+it("keeps only the paths something can be done with: a website next to them costs nothing", async () => {
+	const site = Array.from({ length: 50 }, (_, n) => `data/html/shop/node_modules/package-${n}/index.js`);
+	const limits = { ...LIMITS, paths: 60 };
+	const { files } = await run(tarOf(DB, entry("data/html/index.html", "x"), ...site.map((rel) => entry(rel, "x"))), {
+		limits,
+	});
+	assert.deepEqual(files, ["data/public/html/index.html", "db/database.sqlite"]);
+	await readFolder({ ...(await mounted(Object.fromEntries(site.map((rel) => [rel, "x"])))), limits });
 });
 
 it("a mounted folder holds the limits of the paths too", async () => {
