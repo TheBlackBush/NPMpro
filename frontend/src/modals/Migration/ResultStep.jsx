@@ -95,6 +95,12 @@ function ResultStep({ result, preview, choices, move, busy, onRetryMove, onOpenD
 						</li>
 					))}
 				</ul>
+				{/* the old account with the administrator's address is skipped: the counts are one short of the preview */}
+				{result.skippedUsers?.length > 0 ? (
+					<div className="mt-1">
+						<T id="migration.result.is-you" />
+					</div>
+				) : null}
 				<div className="mt-1 wrap-anywhere">
 					<T id="migration.result.backup" data={{ name: result.automaticBackup }} />
 				</div>
