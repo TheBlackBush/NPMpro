@@ -13,6 +13,10 @@ release notes.
 
 - **API:** a new NPMpro can take over an installation of nginx-proxy-manager or its fork through `/api/migration` (upload or a folder mounted at `/import`), with a preview, an automatic backup and a rollback. Administrators with a session only. The web UI for it follows.
 
+### Fixed
+
+- **CrowdSec:** a request path with a `..` segment is refused with 400 where AppSec checks the request, unless **Disable bot detection** is on for the host or location. Browsers resolve `..` in an address before they send it, so normal visitors do not notice. See [Troubleshooting](https://github.com/TheBlackBush/NPMpro/wiki/CrowdSec-Troubleshooting#a-path-with--answers-with-400).
+
 ## [2026.12.2] - 2026-12-29
 
 ### Added
