@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test as it } from "node:test";
+import { networkError } from "./ApiError.js";
 import {
+	answerLost,
 	asksForDatabase,
 	canRetryWithoutCustom,
 	isExpired,
@@ -119,4 +121,13 @@ it("every error and note of the backend has a text, and every such text a code",
 	const notes = codesOf(/\bcode: "(?<code>[a-z-]+)"/gu);
 	assert.deepEqual(inOrder(textsOf("migration.error.")), inOrder(errors));
 	assert.deepEqual(inOrder(textsOf("migration.note.")), inOrder(notes));
+});
+
+it("an apply without an answer of the backend leaves the outcome open", () => {
+	// fetch without an answer, the upload path's own error, and the 502 or 504 page of nginx (base.js, readPayload)
+	for (const error of [new TypeError("Failed to fetch"), networkError(), { payload: {}, status: 504 }]) {
+		assert.equal(answerLost(error), true);
+	}
+	assert.equal(answerLost(failure("backup.error.nginx-failed")), false);
+	assert.equal(answerLost({ payload: { error: { message: "Internal Error" } } }), false);
 });

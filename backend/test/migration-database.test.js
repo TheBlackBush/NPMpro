@@ -454,6 +454,22 @@ it("refuses a journal that names another journal, and maps what the dropped swit
 	});
 });
 
+// NPMpro has no filter for common exploits: only a host that had it on loses something
+it("names the hosts that had Block Common Exploits on, not those that had it off", async () => {
+	for (const [value, expected] of [
+		[1, ["app.example.com"]],
+		[0, undefined],
+	]) {
+		await withFile(sql(`update proxy_host set block_exploits = ${value}`), async (file) => {
+			await checkDatabase(file);
+			await staged(file, async (knex) => {
+				const note = (await readDropped(knex, "npm")).find((entry) => entry.code === "block-exploits");
+				assert.deepEqual(note?.names, expected);
+			});
+		});
+	}
+});
+
 it("takes all four kinds, and the changes that are still in the log next to the database", async () => {
 	for (const kind of ["npm-2.9.0", "npm-2.17.1", "plus", "plus-develop"]) {
 		await withFile(

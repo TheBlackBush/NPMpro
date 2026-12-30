@@ -6,7 +6,14 @@ import { Progress } from "src/components/ui/progress";
 import { useApplyMigration, useDatabase, useMigrationStatus, useOpenMigration, useStartDatabaseMove } from "src/hooks";
 import { intl, T } from "src/locale";
 import EasyModal from "src/modules/easyModal";
-import { asksForDatabase, canRetryWithoutCustom, isExpired, reasonText, stepsFor } from "src/modules/Migration";
+import {
+	answerLost,
+	asksForDatabase,
+	canRetryWithoutCustom,
+	isExpired,
+	reasonText,
+	stepsFor,
+} from "src/modules/Migration";
 import { showDatabaseMoveModal } from "./DatabaseMoveModal";
 import { DatabaseStep } from "./Migration/DatabaseStep";
 import { PreviewStep } from "./Migration/PreviewStep";
@@ -214,6 +221,23 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 			</div>
 		);
 		footer = null;
+	} else if (step === "failed" && answerLost(error)) {
+		body = (
+			<ErrorAlert>
+				<T id="migration.failed.answer-lost" />
+			</ErrorAlert>
+		);
+		// no way back: a second takeover could run over the first one
+		footer = (
+			<>
+				<Button variant="ghost" onClick={close}>
+					<T id="action.close" />
+				</Button>
+				<Button color="primary" className="ms-auto" onClick={() => window.location.reload()}>
+					<T id="settings.database.move.reload" />
+				</Button>
+			</>
+		);
 	} else if (step === "failed") {
 		const withoutCustom = canRetryWithoutCustom(error, choices, opened.preview);
 		body = (

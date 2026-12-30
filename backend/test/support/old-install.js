@@ -170,7 +170,7 @@ const insertRows = async (knex, { provider, credentials, defaultSite }) => {
 		forward_port: 8080,
 		access_list_id: 1,
 		caching_enabled: 1,
-		block_exploits: 0,
+		block_exploits: 1,
 		allow_websocket_upgrade: 1,
 		locations: json([
 			{ path: "/api", forward_scheme: "http", forward_host: "10.0.0.2", forward_port: 81, advanced_config: "" },

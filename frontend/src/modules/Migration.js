@@ -86,3 +86,12 @@ export const canRetryWithoutCustom = (error, { customNginx }, preview) =>
 /** Whether the preview is gone (30 minutes, a restart): the files have to be chosen again */
 export const isExpired = (error) =>
 	["backup.error.token-expired", "migration.error.session-expired"].includes(error?.payload?.error?.message_i18n);
+
+/**
+ * Whether the apply got no answer of the backend (the network, or an error page of nginx): the takeover may have
+ * finished or still run, so it is not offered again
+ */
+export const answerLost = (error) => {
+	const answer = error?.payload?.error;
+	return !answer || answer.message_i18n === "error.network";
+};

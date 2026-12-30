@@ -362,12 +362,12 @@ const droppedSwitches = async (knex) => {
 		.where("is_deleted", 0)
 		.orderBy("id")
 		.select("id", "domain_names", ...switches);
-	const without = (column, value) =>
+	const hostsWith = (column, value) =>
 		switches.includes(column) ? hosts.filter((host) => Number(host[column]) === value).map(nameOf) : [];
 	return [
-		{ code: "cache-assets", names: without("caching_enabled", 1) },
-		{ code: "block-exploits", names: without("block_exploits", 0) },
-		{ code: "websockets", names: without("allow_websocket_upgrade", 0) },
+		{ code: "cache-assets", names: hostsWith("caching_enabled", 1) },
+		{ code: "block-exploits", names: hostsWith("block_exploits", 1) },
+		{ code: "websockets", names: hostsWith("allow_websocket_upgrade", 0) },
 	].filter(({ names }) => names.length > 0);
 };
 
