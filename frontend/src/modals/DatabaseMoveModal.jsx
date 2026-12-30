@@ -19,6 +19,7 @@ import {
 	moveView,
 	pollStalled,
 	resolveMoveEnd,
+	restartedOn,
 	stepName,
 	stepState,
 	totals,
@@ -32,8 +33,9 @@ import { StatusAlert } from "src/pages/Settings/StatusAlert";
  * @param {Object}  props.status  GET /database: the database in use and its tables
  * @param {Object}  props.target  the target payload (toPayload) of the tested form values
  * @param {string}  [props.moveId]  a running move to follow: the window opens on its progress
- * @param {Function} [props.onEnd]  ({ result: "restarted" | "failed" | "timeout", move }) => void: the window that
- *                                  opened this one goes on, so the page is not reloaded after the restart
+ * @param {Function} [props.onEnd]  ({ result: "restarted" | "failed" | "timeout", move? }) => void: the window that
+ *                                  opened this one goes on, so the page is not reloaded after the restart. Needs
+ *                                  moveId. "failed" without a move: the restart left the old database in use
  */
 const showDatabaseMoveModal = (props) => {
 	EasyModal.show(DatabaseMoveModal, props);
@@ -215,7 +217,7 @@ const DatabaseMoveModal = EasyModal.create(({ status, target, moveId: followed, 
 				remove();
 				// every answer the page holds came from the process before the restart
 				await queryClient.invalidateQueries();
-				onEnd({ result: "restarted" });
+				onEnd({ result: restartedOn(end, engine) });
 				return;
 			}
 			if (end.result === "restarted") {
@@ -238,7 +240,7 @@ const DatabaseMoveModal = EasyModal.create(({ status, target, moveId: followed, 
 			setPhase(null);
 		};
 		void resolve();
-	}, [view, moveId, phase, resolved, stalled, lost, onEnd, remove, queryClient]);
+	}, [view, moveId, phase, resolved, stalled, lost, engine, onEnd, remove, queryClient]);
 
 	const close = () => {
 		if (!closable) return;

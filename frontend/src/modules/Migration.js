@@ -1,5 +1,5 @@
 // The takeover of an installation of nginx-proxy-manager or NPMplus: what the wizard shows, without React. The only
-// frontend file that names the two projects; the translations get the names as {project} and {projects}.
+// frontend file that names the two projects; the translations get the names as arguments: {npm}, {plus} and {project}.
 
 export const PROJECTS = {
 	npm: {

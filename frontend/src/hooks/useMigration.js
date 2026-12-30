@@ -17,7 +17,10 @@ const useApplyMigration = () => {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: ({ token, ...choices }) => applyMigration(token, choices),
-		onSuccess: () => queryClient.invalidateQueries(),
+		// not returned: the result, and the move after it, do not wait for every query to be fetched again
+		onSuccess: () => {
+			void queryClient.invalidateQueries();
+		},
 	});
 };
 

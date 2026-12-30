@@ -40,7 +40,13 @@ function MoveResult({ move, busy, onRetry }) {
 					<T id="settings.database.move.failed" data={{ step: stepLabel(move.move) }} />
 				</div>
 			) : null}
-			<ApiErrorContent error={move.error ?? moveAsApiError(move.move?.error)} />
+			{move.error || move.move ? (
+				<ApiErrorContent error={move.error ?? moveAsApiError(move.move.error)} />
+			) : (
+				<div>
+					<T id="migration.move.interrupted" />
+				</div>
+			)}
 			<Button className="mt-2" size="sm" onClick={onRetry} isLoading={busy}>
 				<T id="migration.move.retry" />
 			</Button>

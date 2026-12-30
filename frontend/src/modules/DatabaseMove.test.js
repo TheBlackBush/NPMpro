@@ -17,6 +17,7 @@ import {
 	pollStalled,
 	readTablesOpen,
 	resolveMoveEnd,
+	restartedOn,
 	sourceBadge,
 	stepName,
 	stepState,
@@ -267,6 +268,25 @@ it("reloads when the restarted backend has no move or another one", async () => 
 			...fakeClock(),
 		});
 		assert.equal(result, "restarted");
+	}
+});
+
+// the move is kept in the backend's memory only: a crash before the switch ends like a finished move
+it("tells a finished move from a restart in the middle of it by the engine in use", async () => {
+	for (const [engine, expected] of [
+		["postgres", "restarted"],
+		["sqlite", "failed"],
+	]) {
+		// biome-ignore lint/performance/noAwaitInLoops: one case after the other
+		const end = await resolveMoveEnd({
+			moveId: "a",
+			expectRestart: false,
+			fetchHealth: async () => ({ status: "OK" }),
+			fetchDatabase: async () => ({ engine, move: null }),
+			...fakeClock(),
+		});
+		assert.deepEqual(end, { result: "restarted", engine });
+		assert.equal(restartedOn(end, "postgres"), expected);
 	}
 });
 

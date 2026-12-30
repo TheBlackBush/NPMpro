@@ -1429,6 +1429,7 @@
 	"migration.failed.without-custom": "Take over without them",
 	"migration.move.done": "NPMpro now uses the {engine} database.",
 	"migration.move.failed": "The move to {engine} failed. Everything was taken over and stays in SQLite. You can try again here or later in Settings, Database.",
+	"migration.move.interrupted": "NPMpro restarted before the move was finished.",
 	"migration.move.retry": "Try the move again",
 	"migration.next": "Next",
 	"migration.not-available": "Only a new NPMpro can take over an older installation. This one already has: {reasons}. Items of another NPMpro come in with a backup and Merge.",
