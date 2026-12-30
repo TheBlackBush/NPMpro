@@ -11,8 +11,8 @@ import {
 	answerLost,
 	asksForDatabase,
 	canRetryWithoutCustom,
+	findLostMove,
 	isExpired,
-	lostMoveAnswer,
 	reasonText,
 	stepsFor,
 	takeoverError,
@@ -24,6 +24,7 @@ import { ResultStep } from "./Migration/ResultStep";
 import { SourceStep } from "./Migration/SourceStep";
 
 const label = (id) => intl.formatMessage({ id });
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const showMigrationModal = () => {
 	EasyModal.show(MigrationModal);
@@ -62,6 +63,7 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 	const target = useRef(null);
 	const token = useRef(null);
 	const closed = useRef(false);
+	const unmounted = useRef(false);
 	const abort = useRef(null);
 
 	// the password must not stay behind: the variables of the move request hold it too
@@ -74,12 +76,13 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 		if (token.current) cancelMigration(token.current).catch(() => undefined);
 		token.current = null;
 	};
-	useEffect(
-		() => () => {
+	useEffect(() => {
+		unmounted.current = false;
+		return () => {
+			unmounted.current = true;
 			target.current = null;
-		},
-		[],
-	);
+		};
+	}, []);
 	// a new step is announced by the focus on the title; the error of a failed one takes it itself
 	useEffect(() => {
 		if (focused.current === step) return;
@@ -145,10 +148,10 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 
 	// the move may run, or be done, although its request got no answer
 	const findMove = async (engine) => {
-		const inUse = await getDatabase().catch(() => null);
-		const found = lostMoveAnswer(inUse, engine);
+		const found = await findLostMove({ engine, read: getDatabase, wait: sleep, stopped: () => unmounted.current });
+		if (!found) return;
 		if (found.moveId) {
-			queryClient.setQueryData(["database-move"], { move: inUse.move });
+			queryClient.setQueryData(["database-move"], { move: found.database.move });
 			followMove(engine, found.moveId);
 			return;
 		}

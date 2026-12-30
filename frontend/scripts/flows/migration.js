@@ -196,7 +196,60 @@ async function wizard({ admin }) {
 	}
 }
 
+// The move to a server whose request gets no answer: the next read of the database fails and the one after it does
+// not know the move yet, then it has ended. Every answer is canned, so no database server is needed.
+async function lostMove({ admin }) {
+	const { page } = admin;
+	const answer = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+	const inUse = (engine) => answer({ source: "default", engine, tables: [], move: null });
+	const routes = {
+		"**/api/migration": answer({ available: true, reasons: [], folder: true, max_upload: 1000 }),
+		"**/api/migration/folder": answer({ token: "flow-token", preview: PREVIEW }),
+		"**/api/migration/flow-token": answer(true),
+		"**/api/migration/flow-token/apply": answer(RESULT),
+		"**/api/database/test": answer({ ok: true, version: "17.0" }),
+		"**/api/users": answer([{ id: 2, name: "Flow one", email: "flow-one@example.com", npmpro_username: null }]),
+	};
+	for (const [url, response] of Object.entries(routes)) {
+		// biome-ignore lint/performance/noAwaitInLoops: a few short calls
+		await page.route(url, (route) => route.fulfill(response));
+	}
+	let moves = 0;
+	let reads = 0;
+	await page.route("**/api/database/move", (route) => {
+		if (route.request().method() !== "POST") return route.fallback();
+		moves += 1;
+		return route.abort();
+	});
+	await page.route("**/api/database", (route) => {
+		if (moves === 0) return route.fulfill(inUse("sqlite"));
+		reads += 1;
+		if (reads === 1) return route.abort();
+		return route.fulfill(inUse(reads === 2 ? "sqlite" : "postgres"));
+	});
+	try {
+		await page.goto("/settings/backup");
+		await page.getByRole("button", { name: "Take over…" }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByRole("button", { name: "Use the mounted folder" }).click();
+		await dialog.getByRole("button", { name: "Next", exact: true }).click();
+		await dialog.getByRole("combobox").click();
+		await page.getByRole("option", { name: "PostgreSQL" }).click();
+		await dialog.locator("input[name=host]").fill("db.example.com");
+		await dialog.getByRole("button", { name: "Test connection" }).click();
+		await dialog.getByRole("button", { name: "Take over now" }).click();
+		await dialog.getByText("NPMpro now uses the PostgreSQL database.").waitFor();
+		await dialog.getByRole("checkbox", { name: "flow-one" }).waitFor();
+		if (moves !== 1 || reads < 3) throw new Error(`${moves} move requests and ${reads} reads after them`);
+		await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+		await dialog.waitFor({ state: "hidden" });
+	} finally {
+		await page.unrouteAll({ behavior: "wait" });
+	}
+}
+
 export const migrationFlows = [
 	{ name: "takeover on a used instance", run: usedInstance },
 	{ name: "takeover wizard", run: wizard },
+	{ name: "takeover move without an answer", run: lostMove },
 ];
