@@ -1,4 +1,4 @@
-import { T } from "src/locale";
+import { intl, T } from "src/locale";
 import { unlisted } from "src/modules/Migration";
 
 /**
@@ -15,7 +15,12 @@ function Notes({ titleId, notes }) {
 			<h3 className="mb-1 text-sm font-bold">
 				<T id={titleId} />
 			</h3>
-			<ul className="mb-0 max-h-64 list-disc overflow-auto rounded-lg border py-2 pr-3 pl-8 text-sm">
+			<ul
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region needs the focus for keyboard scrolling
+				tabIndex={0}
+				aria-label={intl.formatMessage({ id: titleId })}
+				className="mb-0 max-h-64 list-disc overflow-auto rounded-lg border py-2 pr-3 pl-8 text-sm"
+			>
 				{notes.map(({ code, count, names }) => (
 					<li key={code} className="mb-1 wrap-anywhere">
 						<T id={`migration.note.${code}`} data={{ count }} />

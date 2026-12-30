@@ -1,14 +1,19 @@
 import { TriangleAlert } from "lucide-react";
 import { SwitchField, SwitchList } from "src/components";
 import { Badge } from "src/components/ui/badge";
-import { T } from "src/locale";
+import { intl, T } from "src/locale";
 import { keyed, PROJECTS, splitNotes, takenKinds, unlisted } from "src/modules/Migration";
 import { StatusAlert } from "src/pages/Settings/StatusAlert";
 import { Notes } from "./Notes";
 
 function Users({ users }) {
 	return (
-		<ul className="mt-1 max-h-48 space-y-1 overflow-auto">
+		<ul
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region needs the focus for keyboard scrolling
+			tabIndex={0}
+			aria-label={intl.formatMessage({ id: "users" })}
+			className="mt-1 max-h-48 space-y-1 overflow-auto"
+		>
 			{keyed(users, (user) => user.email).map(({ key, item: user }) => (
 				<li key={key} className="flex flex-wrap items-center gap-2 wrap-anywhere">
 					<span>{`${user.name} (${user.email})`}</span>
@@ -50,7 +55,12 @@ function Kind({ labelId, count, names, users }) {
 			{users ? (
 				<Users users={users} />
 			) : (
-				<ul className="mt-1 max-h-48 list-disc overflow-auto pl-5 wrap-anywhere">
+				<ul
+					// biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region needs the focus for keyboard scrolling
+					tabIndex={0}
+					aria-label={intl.formatMessage({ id: labelId })}
+					className="mt-1 max-h-48 list-disc overflow-auto pl-5 wrap-anywhere"
+				>
 					{keyed(names).map(({ key, item }) => (
 						<li key={key}>{item}</li>
 					))}

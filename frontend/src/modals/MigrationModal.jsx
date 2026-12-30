@@ -1,6 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { PackageOpen } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { cancelMigration } from "src/api/backend";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { cancelMigration, getDatabase } from "src/api/backend";
 import { AppModal, Button, ErrorAlert, Loading } from "src/components";
 import { Progress } from "src/components/ui/progress";
 import { useApplyMigration, useDatabase, useMigrationStatus, useOpenMigration, useStartDatabaseMove } from "src/hooks";
@@ -11,8 +12,10 @@ import {
 	asksForDatabase,
 	canRetryWithoutCustom,
 	isExpired,
+	lostMoveAnswer,
 	reasonText,
 	stepsFor,
+	takeoverError,
 } from "src/modules/Migration";
 import { showDatabaseMoveModal } from "./DatabaseMoveModal";
 import { DatabaseStep } from "./Migration/DatabaseStep";
@@ -21,8 +24,6 @@ import { ResultStep } from "./Migration/ResultStep";
 import { SourceStep } from "./Migration/SourceStep";
 
 const label = (id) => intl.formatMessage({ id });
-// the backend words a lost preview as that of a backup
-const EXPIRED = new Error("migration.error.session-expired");
 
 const showMigrationModal = () => {
 	EasyModal.show(MigrationModal);
@@ -33,6 +34,7 @@ const showMigrationModal = () => {
  * started; closing the window before that removes the uploaded files from the server.
  */
 const MigrationModal = EasyModal.create(({ visible, remove }) => {
+	const queryClient = useQueryClient();
 	const status = useMigrationStatus();
 	// fetched once: after the takeover and the move the steps must not change under the result
 	const database = useDatabase({ staleTime: Number.POSITIVE_INFINITY });
@@ -47,6 +49,11 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 	const [result, setResult] = useState(null);
 	const [move, setMove] = useState(null);
 	const [running, setRunning] = useState(false);
+	// a server was chosen and the takeover got no answer: nothing was moved to it
+	const [unmoved, setUnmoved] = useState(false);
+	const shownError = useMemo(() => takeoverError(error), [error]);
+	const titleRef = useRef(null);
+	const focused = useRef(step);
 	// what the first answer said: a later one describes the instance after the takeover
 	const [before, setBefore] = useState(null);
 	if (before === null && database.data) setBefore(database.data);
@@ -72,13 +79,26 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 		},
 		[],
 	);
+	// a new step is announced by the focus on the title; the error of a failed one takes it itself
+	useEffect(() => {
+		if (focused.current === step) return;
+		focused.current = step;
+		if (step !== "failed") titleRef.current?.focus();
+	}, [step]);
 	const close = () => {
 		if (running) return;
 		closed.current = true;
 		forgetTarget();
 		abort.current?.abort();
 		release();
+		// the takeover may have run without an answer: the pages behind the window are read again
+		if (step === "failed" && answerLost(error)) void queryClient.invalidateQueries();
 		remove();
+	};
+	// this window is outside the router: the page is loaded
+	const goTo = (path) => {
+		close();
+		window.location.assign(path);
 	};
 
 	const open = async (file) => {
@@ -108,26 +128,47 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 		}
 	};
 
+	const followMove = (engine, moveId) =>
+		showDatabaseMoveModal({
+			status: before,
+			// the window follows a started move and needs no more than the engine
+			target: { engine },
+			moveId,
+			onEnd: (end) => {
+				// only a failed move is offered again
+				if (end.result !== "failed") target.current = null;
+				setMove({ ...end, engine });
+				setRunning(false);
+			},
+		});
+
+	// the move may run, or be done, although its request got no answer
+	const findMove = async (engine) => {
+		const inUse = await getDatabase().catch(() => null);
+		const found = lostMoveAnswer(inUse, engine);
+		if (found.moveId) {
+			queryClient.setQueryData(["database-move"], { move: inUse.move });
+			followMove(engine, found.moveId);
+			return;
+		}
+		target.current = null;
+		setMove({ result: found.result, engine });
+		setRunning(false);
+	};
+
 	const runMove = async () => {
 		const { engine } = target.current;
 		setRunning(true);
 		try {
 			const { id } = await startMove.mutateAsync(target.current);
 			startMove.reset();
-			showDatabaseMoveModal({
-				status: before,
-				// the window follows a started move and needs no more than the engine
-				target: { engine },
-				moveId: id,
-				onEnd: (end) => {
-					// only a failed move is offered again
-					if (end.result !== "failed") target.current = null;
-					setMove({ ...end, engine });
-					setRunning(false);
-				},
-			});
+			followMove(engine, id);
 		} catch (err) {
 			startMove.reset();
+			if (answerLost(err)) {
+				await findMove(engine);
+				return;
+			}
 			setMove({ result: "failed", engine, error: err });
 			setRunning(false);
 		}
@@ -142,6 +183,10 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 		try {
 			setResult(await applyMigration.mutateAsync({ token: token.current, ...chosen }));
 		} catch (err) {
+			if (answerLost(err)) {
+				setUnmoved(Boolean(wanted));
+				forgetTarget();
+			}
 			setError(err);
 			setStep("failed");
 			setRunning(false);
@@ -167,7 +212,7 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 	};
 
 	const cancelButton = (
-		<Button variant="ghost" onClick={close}>
+		<Button key="cancel" variant="ghost" onClick={close}>
 			<T id="cancel" />
 		</Button>
 	);
@@ -177,14 +222,23 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 	if (loadError && step === "source") body = <ErrorAlert error={loadError} />;
 	else if (step === "source" && !(status.data && before)) body = <Loading noLogo />;
 	else if (step === "source" && !status.data.available) {
-		body = <T id="migration.not-available" data={{ reasons: reasonText(status.data.reasons, label) }} />;
+		body = (
+			<>
+				<p className="mb-3">
+					<T id="migration.not-available" data={{ reasons: reasonText(status.data.reasons, label) }} />
+				</p>
+				<Button onClick={() => goTo("/settings/backup")}>
+					<T id="migration.link.backup" />
+				</Button>
+			</>
+		);
 	} else if (step === "source") {
 		body = (
 			<SourceStep
 				folder={status.data.folder}
 				progress={progress}
 				busy={openMigration.isPending}
-				error={error}
+				error={shownError}
 				onOpen={open}
 			/>
 		);
@@ -206,7 +260,12 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 		footer = (
 			<>
 				{cancelButton}
-				<Button color="primary" className="ms-auto" onClick={() => (asks ? setStep("database") : apply(null))}>
+				<Button
+					key="next"
+					color="primary"
+					className="ms-auto"
+					onClick={() => (asks ? setStep("database") : apply(null))}
+				>
 					<T id={asks ? "migration.next" : "migration.apply"} />
 				</Button>
 			</>
@@ -225,15 +284,20 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 		body = (
 			<ErrorAlert>
 				<T id="migration.failed.answer-lost" />
+				{unmoved ? (
+					<div className="mt-1">
+						<T id="migration.failed.not-moved" />
+					</div>
+				) : null}
 			</ErrorAlert>
 		);
 		// no way back: a second takeover could run over the first one
 		footer = (
 			<>
-				<Button variant="ghost" onClick={close}>
+				<Button key="close" variant="ghost" onClick={close}>
 					<T id="action.close" />
 				</Button>
-				<Button color="primary" className="ms-auto" onClick={() => window.location.reload()}>
+				<Button key="reload" color="primary" className="ms-auto" onClick={() => window.location.reload()}>
 					<T id="settings.database.move.reload" />
 				</Button>
 			</>
@@ -242,7 +306,7 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 		const withoutCustom = canRetryWithoutCustom(error, choices, opened.preview);
 		body = (
 			<>
-				<ErrorAlert error={isExpired(error) ? EXPIRED : error} />
+				<ErrorAlert error={shownError} />
 				{withoutCustom ? (
 					<p className="mt-3">
 						<T id="migration.failed.custom-nginx" />
@@ -254,25 +318,39 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 			<>
 				{cancelButton}
 				{isExpired(error) ? (
-					<Button className="ms-auto" onClick={startAgain}>
+					<Button key="again" className="ms-auto" onClick={startAgain}>
 						<T id="migration.choose-again" />
 					</Button>
 				) : (
-					<Button className="ms-auto" onClick={backToPreview}>
+					<Button key="back" className="ms-auto" onClick={backToPreview}>
 						<T id="migration.back" />
 					</Button>
 				)}
 				{withoutCustom ? (
-					<Button color="primary" onClick={() => apply(target.current, { ...choices, customNginx: false })}>
+					<Button
+						key="without"
+						color="primary"
+						onClick={() => apply(target.current, { ...choices, customNginx: false })}
+					>
 						<T id="migration.failed.without-custom" />
 					</Button>
 				) : null}
 			</>
 		);
 	} else if (step === "result") {
-		body = <ResultStep result={result} preview={opened.preview} move={move} busy={running} onRetryMove={runMove} />;
+		body = (
+			<ResultStep
+				result={result}
+				preview={opened.preview}
+				choices={choices}
+				move={move}
+				busy={running}
+				onRetryMove={runMove}
+				onOpenDatabase={() => goTo("/settings/database")}
+			/>
+		);
 		footer = (
-			<Button color="primary" className="ms-auto" onClick={close} disabled={running}>
+			<Button key="done" color="primary" className="ms-auto" onClick={close} disabled={running}>
 				<T id="action.close" />
 			</Button>
 		);
@@ -283,7 +361,7 @@ const MigrationModal = EasyModal.create(({ visible, remove }) => {
 	return (
 		<AppModal show={visible} onHide={close} size="xl" backdrop="static" keyboard={!running}>
 			<AppModal.Header closeButton={!running}>
-				<AppModal.Title className="flex items-center gap-2">
+				<AppModal.Title ref={titleRef} tabIndex={-1} className="flex items-center gap-2">
 					<PackageOpen className="size-5 shrink-0" aria-hidden="true" />
 					<T id="migration.title" />
 					{at === -1 ? null : (

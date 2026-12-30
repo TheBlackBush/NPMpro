@@ -37,7 +37,12 @@ import { StatusAlert } from "src/pages/Settings/StatusAlert";
  *                                  opened this one goes on, so the page is not reloaded after the restart. Needs
  *                                  moveId. "failed" without a move: the restart left the old database in use
  */
+let isOpen = false;
+
 const showDatabaseMoveModal = (props) => {
+	// a second show replaces the arguments of the open window: one without onEnd (Settings, Database after a step back
+	// in the browser) would take the callback of the window that waits for the end
+	if (isOpen && !props.onEnd) return;
 	EasyModal.show(DatabaseMoveModal, props);
 };
 
@@ -133,6 +138,12 @@ const stepLabel = (step) => stepName(step, (id) => intl.formatMessage({ id }));
  * and the reload, or the failure. Leaving the page does not stop a move; the Database section opens it again.
  */
 const DatabaseMoveModal = EasyModal.create(({ status, target, moveId: followed, onEnd, visible, remove }) => {
+	useEffect(() => {
+		isOpen = true;
+		return () => {
+			isOpen = false;
+		};
+	}, []);
 	const queryClient = useQueryClient();
 	const startMove = useStartDatabaseMove();
 	const baseId = useId();
@@ -359,9 +370,12 @@ const DatabaseMoveModal = EasyModal.create(({ status, target, moveId: followed, 
 								<div className="font-medium">
 									<T id="settings.database.move.restarting" />
 								</div>
-								<div className="text-muted-foreground">
-									<T id="settings.database.move.sign-in" />
-								</div>
+								{/* with onEnd the page is not reloaded */}
+								{onEnd ? null : (
+									<div className="text-muted-foreground">
+										<T id="settings.database.move.sign-in" />
+									</div>
+								)}
 							</div>
 						</div>
 					) : null}

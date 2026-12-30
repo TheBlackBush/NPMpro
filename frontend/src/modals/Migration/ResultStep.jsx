@@ -3,7 +3,7 @@ import { ApiErrorContent, Button, ErrorAlert } from "src/components";
 import { intl, T } from "src/locale";
 import { failedStepOf, moveAsApiError, stepName } from "src/modules/DatabaseMove";
 import { lockedListItems } from "src/modules/LockedLists";
-import { KINDS, splitNotes } from "src/modules/Migration";
+import { resultKinds, splitNotes } from "src/modules/Migration";
 import { StatusAlert } from "src/pages/Settings/StatusAlert";
 import { Notes } from "./Notes";
 
@@ -11,7 +11,15 @@ const engineLabel = (engine) => intl.formatMessage({ id: `settings.database.engi
 const stepLabel = (move) => stepName(failedStepOf(move), (id) => intl.formatMessage({ id }));
 
 // the move to a server, apart from the takeover: a failed one leaves everything in SQLite
-function MoveResult({ move, busy, onRetry }) {
+function DatabaseLink({ busy, onClick }) {
+	return (
+		<Button className="mt-2" size="sm" onClick={onClick} disabled={busy}>
+			<T id="migration.link.database" />
+		</Button>
+	);
+}
+
+function MoveResult({ move, busy, onRetry, onOpenDatabase }) {
 	if (move === null) return null;
 	if (move.result === "restarted") {
 		return (
@@ -20,14 +28,15 @@ function MoveResult({ move, busy, onRetry }) {
 			</StatusAlert>
 		);
 	}
-	if (move.result === "timeout") {
+	if (move.result === "timeout" || move.result === "unknown") {
+		const id = move.result === "timeout" ? "settings.database.move.restart-timeout" : "migration.move.unknown";
 		return (
-			<StatusAlert
-				variant="warning"
-				icon={TriangleAlert}
-				className="mb-3"
-				id="settings.database.move.restart-timeout"
-			/>
+			<StatusAlert variant="warning" icon={TriangleAlert} className="mb-3">
+				<div>
+					<T id={id} />
+				</div>
+				<DatabaseLink busy={busy} onClick={onOpenDatabase} />
+			</StatusAlert>
 		);
 	}
 	return (
@@ -47,9 +56,12 @@ function MoveResult({ move, busy, onRetry }) {
 					<T id="migration.move.interrupted" />
 				</div>
 			)}
-			<Button className="mt-2" size="sm" onClick={onRetry} isLoading={busy}>
-				<T id="migration.move.retry" />
-			</Button>
+			<div className="flex flex-wrap gap-2">
+				<Button className="mt-2" size="sm" onClick={onRetry} isLoading={busy}>
+					<T id="migration.move.retry" />
+				</Button>
+				<DatabaseLink busy={busy} onClick={onOpenDatabase} />
+			</div>
 		</ErrorAlert>
 	);
 }
@@ -57,12 +69,14 @@ function MoveResult({ move, busy, onRetry }) {
 /**
  * @param {Object}   props
  * @param {Object}   props.result   the answer of the takeover
- * @param {Object}   props.preview  for the notes that need something from the user
+ * @param {Object}   props.preview  for the notes that need something from the user, and the custom files
+ * @param {Object}   props.choices  what was taken over
  * @param {?Object}  props.move     { result, engine, move?, error? }, null when the data stays where it is
  * @param {boolean}  props.busy     a move is being started or runs
  * @param {Function} props.onRetryMove
+ * @param {Function} props.onOpenDatabase
  */
-function ResultStep({ result, preview, move, busy, onRetryMove }) {
+function ResultStep({ result, preview, choices, move, busy, onRetryMove, onOpenDatabase }) {
 	const offline = result.offlineHosts ?? [];
 	const locked = lockedListItems(result.lockedAccessLists ?? []);
 	return (
@@ -72,11 +86,11 @@ function ResultStep({ result, preview, move, busy, onRetryMove }) {
 					<T id="migration.result.done" />
 				</div>
 				<ul className="mt-1 list-disc pl-5">
-					{KINDS.filter(([key]) => result.counts[key] > 0).map(([key, labelId]) => (
+					{resultKinds(result, preview, choices).map(({ key, labelId, count }) => (
 						<li key={key}>
 							<T
 								id="settings.backup.restore.count"
-								data={{ type: intl.formatMessage({ id: labelId }), count: result.counts[key] }}
+								data={{ type: intl.formatMessage({ id: labelId }), count }}
 							/>
 						</li>
 					))}
@@ -85,13 +99,21 @@ function ResultStep({ result, preview, move, busy, onRetryMove }) {
 					<T id="migration.result.backup" data={{ name: result.automaticBackup }} />
 				</div>
 			</StatusAlert>
-			<MoveResult move={move} busy={busy} onRetry={onRetryMove} />
+			<MoveResult move={move} busy={busy} onRetry={onRetryMove} onOpenDatabase={onOpenDatabase} />
 			{offline.length > 0 ? (
 				<StatusAlert variant="warning" icon={TriangleAlert} className="mb-3">
 					<div className="font-medium">
 						<T id="settings.backup.restore.offline-hosts" data={{ count: offline.length }} />
 					</div>
-					<ul className="max-h-64 list-disc overflow-auto pl-5">
+					<ul
+						// biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region needs the focus for keyboard scrolling
+						tabIndex={0}
+						aria-label={intl.formatMessage(
+							{ id: "settings.backup.restore.offline-hosts" },
+							{ count: offline.length },
+						)}
+						className="max-h-64 list-disc overflow-auto pl-5"
+					>
 						{offline.map((host) => (
 							<li key={`${host.type}-${host.id}`} className="mb-1">
 								<span className="font-medium wrap-anywhere">{host.domain}</span>
@@ -106,7 +128,15 @@ function ResultStep({ result, preview, move, busy, onRetryMove }) {
 			{locked.length > 0 ? (
 				<StatusAlert variant="warning" icon={TriangleAlert} className="mb-3">
 					<T id="settings.backup.restore.locked-lists.title" data={{ count: locked.length }} />
-					<ul className="max-h-64 list-disc overflow-auto pl-5 wrap-anywhere">
+					<ul
+						// biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region needs the focus for keyboard scrolling
+						tabIndex={0}
+						aria-label={intl.formatMessage(
+							{ id: "settings.backup.restore.locked-lists.title" },
+							{ count: locked.length },
+						)}
+						className="max-h-64 list-disc overflow-auto pl-5 wrap-anywhere"
+					>
 						{locked.map((list) => (
 							<li key={list.key}>
 								<T

@@ -1,6 +1,8 @@
 // The takeover of an installation of nginx-proxy-manager or NPMplus: what the wizard shows, without React. The only
 // frontend file that names the two projects; the translations get the names as arguments: {npm}, {plus} and {project}.
 
+import { isMoveActive } from "./DatabaseMove.js";
+
 export const PROJECTS = {
 	npm: {
 		name: "nginx-proxy-manager",
@@ -94,4 +96,46 @@ export const isExpired = (error) =>
 export const answerLost = (error) => {
 	const answer = error?.payload?.error;
 	return !answer || answer.message_i18n === "error.network";
+};
+
+/**
+ * What the request that starts the move left behind when its answer got lost: the running move to follow, the finished
+ * one, or nothing to go by (the backend may still be testing the target, so "no move yet" proves nothing)
+ *
+ * @param   {?Object} database  GET /database, null when it could not be read
+ * @param   {string}  engine    the target's
+ * @returns {{ moveId: string } | { result: "restarted" | "unknown" }}
+ */
+export const lostMoveAnswer = (database, engine) => {
+	const move = database?.move;
+	if (isMoveActive(move) && move.target?.engine === engine) return { moveId: move.id };
+	return { result: database?.engine === engine ? "restarted" : "unknown" };
+};
+
+/**
+ * What came over, in the order of the menu. Custom nginx files have no rows, so the answer does not count them: their
+ * number is the preview's
+ *
+ * @returns {Array<{ key: string, labelId: string, count: number }>}
+ */
+export const resultKinds = (result, preview, { customNginx }) =>
+	KINDS.map(([key, labelId]) => {
+		const custom = customNginx ? preview.counts.customNginx : 0;
+		return { key, labelId, count: key === "customNginx" ? custom : result.counts[key] };
+	}).filter(({ count }) => count > 0);
+
+// the takeover runs as a restore, whose texts speak of a backup
+const OWN_TEXTS = {
+	"backup.error.token-expired": "migration.error.session-expired",
+	"backup.error.nginx-failed": "migration.failed.nginx",
+	"backup.error.restore-failed": "migration.failed.restore",
+	"backup.error.rollback-failed": "migration.failed.rollback",
+	"backup.error.busy": "migration.failed.busy",
+};
+
+/** The error as the wizard shows it */
+export const takeoverError = (error) => {
+	const answer = error?.payload?.error;
+	const own = OWN_TEXTS[answer?.message_i18n];
+	return own ? { payload: { ...error.payload, error: { ...answer, message_i18n: own } } } : error;
 };

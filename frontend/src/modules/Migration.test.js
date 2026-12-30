@@ -9,11 +9,14 @@ import {
 	isExpired,
 	KINDS,
 	keyed,
+	lostMoveAnswer,
 	PROJECTS,
 	reasonText,
+	resultKinds,
 	splitNotes,
 	stepsFor,
 	takenKinds,
+	takeoverError,
 	unlisted,
 } from "./Migration.js";
 
@@ -130,4 +133,47 @@ it("an apply without an answer of the backend leaves the outcome open", () => {
 	}
 	assert.equal(answerLost(failure("backup.error.nginx-failed")), false);
 	assert.equal(answerLost({ payload: { error: { message: "Internal Error" } } }), false);
+});
+
+it("a move request without an answer: follows the running move, else says done or that it cannot tell", () => {
+	const move = { id: "m1", state: "running", target: { engine: "postgres" } };
+	assert.deepEqual(lostMoveAnswer({ engine: "sqlite", move }, "postgres"), { moveId: "m1" });
+	assert.deepEqual(lostMoveAnswer({ engine: "postgres", move: null }, "postgres"), { result: "restarted" });
+	// no move yet, another engine's move, a failed one: nothing to go by
+	for (const database of [
+		null,
+		{ engine: "sqlite", move: null },
+		{ engine: "sqlite", move: { ...move, target: { engine: "mysql" } } },
+		{ engine: "sqlite", move: { ...move, state: "failed" } },
+	]) {
+		assert.deepEqual(lostMoveAnswer(database, "postgres"), { result: "unknown" });
+	}
+});
+
+it("the result counts the custom files too: the answer of the takeover has no rows for them", () => {
+	const taken = { counts: { proxyHosts: 2, users: 0 } };
+	const found = (customNginx) =>
+		resultKinds(taken, { counts: { customNginx: 3 } }, { customNginx }).map(({ key, count }) => [key, count]);
+	assert.deepEqual(found(true), [
+		["proxyHosts", 2],
+		["customNginx", 3],
+	]);
+	assert.deepEqual(found(false), [["proxyHosts", 2]]);
+});
+
+it("words the errors of a restore as those of a takeover", () => {
+	const idOf = (error) => takeoverError(error)?.payload?.error?.message_i18n;
+	for (const [from, to] of [
+		["backup.error.token-expired", "migration.error.session-expired"],
+		["backup.error.nginx-failed", "migration.failed.nginx"],
+		["backup.error.restore-failed", "migration.failed.restore"],
+		["backup.error.rollback-failed", "migration.failed.rollback"],
+		["backup.error.busy", "migration.failed.busy"],
+		["migration.error.not-empty", "migration.error.not-empty"],
+	]) {
+		assert.equal(idOf(failure(from)), to);
+	}
+	const own = new Error("migration.error.too-large");
+	assert.equal(takeoverError(own), own);
+	assert.equal(takeoverError(null), null);
 });
