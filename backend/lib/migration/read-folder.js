@@ -1,13 +1,15 @@
 import { lstat, opendir, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import { MigrationError } from "./errors.js";
-import { depthOf, findLayout, mayHold, selectFiles } from "./old-layout.js";
+import { depthOf, findLayout, isCustomName, mayHold, selectFiles, skippedCustom } from "./old-layout.js";
 import { createListing, createTaker, ensureSpace, LIMITS, openRegular } from "./take-files.js";
 
 // The folders of the old installation mounted into the container: <import>/data and, for nginx-proxy-manager,
 // <import>/letsencrypt. They are only read, and no link in them is followed.
 
 const DENIED = new Set(["EACCES", "EPERM"]);
+// too deep to look into any further: only its names are asked for
+const NOT_OPENED = new Set([...DENIED, "ENOENT", "ENAMETOOLONG"]);
 // what reading a listed file says when it is no longer what the listing saw
 const CHANGED = new Set(["ENOENT", "ENOTDIR", "ELOOP"]);
 // large folders without anything to take
@@ -39,6 +41,28 @@ const listFolder = async (importDir, limits) => {
 		// a folder that nothing is taken from may be closed
 		if (mayHold(rel)) denied.push(`${rel}/`);
 	};
+	// a custom nginx folder with too many parts holds nothing that is taken, but its files are named. No recursion,
+	// so that no more than one folder is open however deep it goes
+	const nameBelow = async (top) => {
+		const pending = [top];
+		while (pending.length > 0) {
+			const rel = pending.pop();
+			try {
+				for await (const entry of await opendir(path.join(importDir, rel))) {
+					const below = `${rel}/${entry.name}`;
+					listing.count(below);
+					if (entry.isDirectory()) {
+						listing.hold(below);
+						pending.push(below);
+					} else if (entry.isFile()) listing.keeps(below);
+					else links += 1;
+				}
+			} catch (error) {
+				if (!NOT_OPENED.has(error.code)) throw error;
+				if (error.code !== "ENOENT") listing.leave(`${rel}/`);
+			}
+		}
+	};
 	const visit = async (rel) => {
 		let folder;
 		try {
@@ -53,7 +77,10 @@ const listFolder = async (importDir, limits) => {
 			// a link is not followed: a folder is only entered when the listing calls it one
 			if (entry.isDirectory()) {
 				// everything in one with the full number of parts is too deep to be taken
-				if (!SKIPPED.has(below) && depthOf(below) < limits.parts) await visit(below);
+				if (!SKIPPED.has(below)) {
+					if (depthOf(below) < limits.parts) await visit(below);
+					else if (isCustomName(`${below}/`)) await nameBelow(below);
+				}
 			} else if (!entry.isFile()) links += 1;
 			else if (listing.keeps(below)) files.push(below);
 		}
@@ -69,7 +96,7 @@ const listFolder = async (importDir, limits) => {
 		if (info.isSymbolicLink()) links += 1;
 		else if (info.isDirectory()) await visit(root);
 	}
-	return { files, denied, links };
+	return { files, denied, links, left: listing.left };
 };
 
 /**
@@ -95,10 +122,11 @@ const openListed = async (importDir, realImportDir, rel) => {
 /**
  * Takes the files of an older installation out of the mounted folders into stageDir, like readArchive
  *
- * @returns {Promise<{ project: string, skippedLinks: number, older: string[], others: string[] }>}
+ * @returns {Promise<{ project: string, skippedLinks: number, older: string[], others: string[],
+ *          skippedCustom: string[] }>}
  */
 const readFolder = async ({ importDir, stageDir, limits = LIMITS, free }) => {
-	const { files, denied, links } = await listFolder(importDir, limits);
+	const { files, denied, links, left } = await listFolder(importDir, limits);
 	if (denied.length > 0) throw unreadable(denied);
 	const layout = findLayout(files);
 	const { targets, older } = selectFiles(layout, files);
@@ -138,7 +166,13 @@ const readFolder = async ({ importDir, stageDir, limits = LIMITS, free }) => {
 		}
 	}
 	if (denied.length > 0) throw unreadable(denied);
-	return { project: layout.project, skippedLinks: links, older, others: layout.others };
+	return {
+		project: layout.project,
+		skippedLinks: links,
+		older,
+		others: layout.others,
+		skippedCustom: skippedCustom(layout, files, left),
+	};
 };
 
 export { folderOffered, readFolder };

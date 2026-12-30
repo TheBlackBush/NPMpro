@@ -155,6 +155,14 @@ const USEFUL = [
 /** Whether the search for the installation or for its files can do anything with a path */
 const isUseful = (rel) => USEFUL.some((pattern) => pattern.test(rel));
 
+// the folders of the user's own nginx configuration, under the old and the new name
+const CUSTOM_FOLDER = /(?:^|\/)(?:custom_nginx|nginx\/custom)\//u;
+// not printable as it is: control and format characters, line separators
+const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+
+// name is a path below the data folder, or one that ends anywhere in it; a folder ends with a slash
+const isCustomName = (rel) => CUSTOM_FOLDER.test(rel);
+
 // { target, slot, older, name }: name is the path below the data folder; what has one slot never comes from two places:
 // a custom certificate is one folder, and an older file cannot stand where a newer folder is
 const matchOf = (layout, rel) => {
@@ -211,7 +219,35 @@ const selectFiles = (layout, paths) => {
 	return { targets, older: older.sort((a, b) => (a < b ? -1 : 1)) };
 };
 
+/**
+ * The custom nginx files of the installation that are not taken: their names or folders are not accepted
+ *
+ * @param   {Object}    layout  from findLayout
+ * @param   {string[]}  listed  the file paths selectFiles is asked with
+ * @param   {Set}       left    the custom paths the listing did not keep, a folder with a slash at its end
+ * @returns {string[]}  below the data folder, safe to show
+ */
+const skippedCustom = (layout, listed, left) => {
+	const root = layout.dataRoot === "" ? "" : `${layout.dataRoot}/`;
+	const names = [...left, ...listed.filter((rel) => isCustomName(rel) && targetOf(layout, rel) === null)]
+		.filter((rel) => rel.startsWith(root))
+		.map((rel) => rel.slice(root.length))
+		.filter((name) => name.startsWith("custom_nginx/") || name.startsWith("nginx/custom/"));
+	return [...new Set(names)].sort((a, b) => (a < b ? -1 : 1)).map((name) => name.replace(UNPRINTABLE, "\uFFFD"));
+};
+
 /** Whether a folder of the mounted import folder can hold a file that is taken */
 const mayHold = (folder) => WANTED_FOLDERS.test(folder);
 
-export { DATABASE, depthOf, findLayout, isUseful, mayHold, plainPath, selectFiles, targetOf };
+export {
+	DATABASE,
+	depthOf,
+	findLayout,
+	isCustomName,
+	isUseful,
+	mayHold,
+	plainPath,
+	selectFiles,
+	skippedCustom,
+	targetOf,
+};

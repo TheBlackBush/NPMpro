@@ -4,7 +4,7 @@ import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { MigrationError } from "./errors.js";
-import { depthOf, isUseful } from "./old-layout.js";
+import { depthOf, isCustomName, isUseful } from "./old-layout.js";
 
 // Writing the files that are taken over into the private stage folder, with the limits both sources share.
 
@@ -33,23 +33,37 @@ const LIMITS = {
  *
  * @param   {Object}    limits
  * @param   {Function}  refuse  (reason) throws the error of the source
- * @returns {{ count: Function, keeps: Function }}  count(path) is asked for every entry as it is named, keeps(rel) for
- *          the plain path of a file: whether it is worth keeping. Others are skipped, a data folder can hold websites
+ * @returns {{ count: Function, keeps: Function, hold: Function, leave: Function, left: Set }}  count(path) is asked for
+ *          every entry as it is named, keeps(rel) for the plain path of a file: whether it is worth keeping. Others are
+ *          skipped, a data folder can hold websites. left: the skipped ones that are custom nginx files, to be named;
+ *          leave(rel) adds one. hold(rel) counts a path that stays in memory
  */
 const createListing = (limits, refuse) => {
 	let entries = 0;
 	let bytes = 0;
+	const left = new Set();
+	const hold = (rel) => {
+		bytes += Buffer.byteLength(rel);
+		if (bytes > limits.paths) refuse("its file names are too large");
+	};
+	const leave = (rel) => {
+		hold(rel);
+		left.add(rel);
+	};
 	return {
+		left,
+		hold,
+		leave,
 		count: (raw) => {
 			entries += 1;
 			if (entries > limits.entries) refuse("too many entries");
 			if (Buffer.byteLength(raw) > limits.path) refuse("a path is too long");
 		},
 		keeps: (rel) => {
-			if (depthOf(rel) > limits.parts || !isUseful(rel)) return false;
-			bytes += Buffer.byteLength(rel);
-			if (bytes > limits.paths) refuse("its file names are too large");
-			return true;
+			const kept = depthOf(rel) <= limits.parts && isUseful(rel);
+			if (kept) hold(rel);
+			else if (isCustomName(rel)) leave(rel);
+			return kept;
 		},
 	};
 };

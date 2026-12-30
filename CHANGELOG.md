@@ -11,7 +11,7 @@ release notes.
 
 ### Added
 
-- **API:** a new NPMpro can take over an installation of nginx-proxy-manager or its fork through `/api/migration` (upload or a folder mounted at `/import`), with a preview, an automatic backup and a rollback. Administrators with a session only. The web UI for it follows.
+- **Take over an older installation:** a new NPMpro brings over the hosts, certificates, access lists, DNS credentials and users of nginx-proxy-manager or its fork, from an uploaded archive or a read-only folder. A preview shows what comes over, what changes and what needs your attention; a backup and an nginx test protect the instance, and the old installation is only read. The data can go into MySQL, MariaDB or PostgreSQL in the same run. Turn it on at the setup or open it in Settings, Backup and restore. See [Migrating](https://github.com/TheBlackBush/NPMpro/wiki/Migrating-from-Nginx-Proxy-Manager#with-the-wizard).
 
 ## [2026.12.2] - 2026-12-29
 

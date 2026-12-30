@@ -15,6 +15,7 @@ export const AUDIT_OBJECT_TYPES = Object.freeze([
 	"backup-schedule",
 	"backup",
 	"database",
+	"migration",
 	"api-token",
 	"acme-account",
 	"webhook",

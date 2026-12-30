@@ -5,6 +5,7 @@ import {
 	Disc,
 	KeyRound,
 	Lock,
+	PackageOpen,
 	Settings,
 	Shield,
 	Shuffle,
@@ -16,6 +17,7 @@ import {
 import { Badge } from "src/components/ui/badge";
 import { cn } from "src/lib/utils";
 import { formatDateTime, T } from "src/locale";
+import { PROJECTS } from "src/modules/Migration";
 import { BreakableHost } from "./BreakableHost";
 
 const getEventValue = (event) => {
@@ -29,6 +31,8 @@ const getEventValue = (event) => {
 		case "user":
 		case "webhook":
 			return event.meta?.name;
+		case "migration":
+			return PROJECTS[event.meta?.name]?.name ?? event.meta?.name;
 		case "proxy-host":
 		case "redirection-host":
 		case "dead-host":
@@ -114,6 +118,9 @@ const getIcon = (row) => {
 			break;
 		case "database":
 			ico = <Database className={c} aria-hidden="true" />;
+			break;
+		case "migration":
+			ico = <PackageOpen className={c} aria-hidden="true" />;
 			break;
 		default:
 			break;

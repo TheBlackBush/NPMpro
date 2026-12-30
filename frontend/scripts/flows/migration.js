@@ -1,0 +1,150 @@
+// The takeover of an older installation (Settings, Backup and restore). This instance is in use, so its Settings must not
+// offer one; the wizard itself runs with canned answers of the API: the upload, the preview with its
+// switches, the database step with a test, opened files that have expired, a takeover that nginx refuses, the second
+// try without the custom files, and the result. No request of the wizard reaches the backend.
+const CARD = "Take over nginx-proxy-manager";
+// the count of the default site, not the sentence of the preview that names it too
+const DEFAULT_SITE = /^Default site/u;
+const kinds = ["proxy_hosts", "redirection_hosts", "dead_hosts", "streams", "certificates", "access_lists"];
+const NONE = Object.fromEntries([...kinds, "dns_credentials", "users", "custom_nginx"].map((kind) => [kind, 0]));
+const PREVIEW = {
+	project: "npm",
+	counts: { ...NONE, proxy_hosts: 1, users: 1, custom_nginx: 1, settings_default_site: 1 },
+	items: {
+		proxy_hosts: ["flow-old.example.com"],
+		custom_nginx: ["http.conf"],
+		settings_default_site: ["congratulations"],
+	},
+	users: [{ name: "Old", email: "old@example.com", is_admin: true, is_disabled: false, is_you: true }],
+	notes: [
+		{ code: "cache-assets", count: 1, names: ["flow-old.example.com"] },
+		{ code: "certificate-renewal", count: 1, names: ["flow-cert"] },
+	],
+	server_refusals: [],
+	skipped_links: 0,
+};
+const refusal = (id, code) => ({ error: { code, message: "refused", message_i18n: id } });
+const RESULT = {
+	counts: { proxy_hosts: 1, users: 1, settings_default_site: 1 },
+	skipped_users: [{ email: "old@example.com" }],
+	offline_hosts: [{ type: "proxy_host", id: 1, domain: "flow-old.example.com", error: "flow nginx error" }],
+	locked_access_lists: [],
+	runtime_failed: [],
+	automatic_backup: "flow-auto.npmpro",
+};
+
+async function usedInstance({ admin }) {
+	const { page } = admin;
+	const answered = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/migration");
+	await page.goto("/settings/backup");
+	const { available, reasons } = await (await answered).json();
+	if (available || !reasons.includes("users")) throw new Error(`the used instance answers ${reasons}`);
+	await page.getByRole("heading", { name: "Stored backups" }).waitFor();
+	const offers = page.getByText(CARD).or(page.getByRole("button", { name: "Take over…" }));
+	// the page draws a card only after the answer: a second is enough to see one
+	const offered = await offers
+		.first()
+		.waitFor({ timeout: 1000 })
+		.then(
+			() => true,
+			() => false,
+		);
+	if (offered) throw new Error("a used instance offers the takeover");
+}
+
+async function wizard({ admin }) {
+	const { page } = admin;
+	const sent = [];
+	const answer = (body, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+	const applied = [
+		answer(refusal("migration.error.session-expired", 410), 410),
+		answer(refusal("backup.error.nginx-failed", 400), 400),
+		answer(RESULT),
+	];
+	let dropped = 0;
+	const routes = {
+		"**/api/migration": answer({ available: true, reasons: [], folder: true, max_upload: 1000 }),
+		"**/api/migration/upload": answer({ token: "flow-token", preview: PREVIEW }),
+		"**/api/migration/folder": answer(refusal("migration.error.no-sqlite", 400), 400),
+		"**/api/database": answer({ source: "default", engine: "sqlite", tables: [], move: null }),
+		"**/api/database/test": answer({ error: { code: 400, message: "flow refused" } }, 400),
+	};
+	for (const [url, response] of Object.entries(routes)) {
+		// biome-ignore lint/performance/noAwaitInLoops: four short calls
+		await page.route(url, (route) => route.fulfill(response));
+	}
+	await page.route("**/api/migration/flow-token", (route) => {
+		dropped += 1;
+		return route.fulfill(answer(true));
+	});
+	await page.route("**/api/migration/flow-token/apply", (route) => {
+		sent.push(route.request().postDataJSON());
+		return route.fulfill(applied.shift());
+	});
+	try {
+		await page.goto("/settings/backup");
+		await page.getByRole("button", { name: "Take over…" }).click();
+		const dialog = page.getByRole("dialog");
+		await dialog.getByText("docker run --rm --volumes-from npm:ro").waitFor();
+		await dialog.getByRole("button", { name: "Use the mounted folder" }).waitFor();
+		const file = { name: "npm-export.tar.gz", mimeType: "application/gzip", buffer: Buffer.alloc(1001) };
+		await dialog.locator("input[type=file]").setInputFiles(file);
+		await dialog.getByRole("alert").filter({ hasText: "too large" }).waitFor();
+		await dialog.getByRole("button", { name: "Use the mounted folder" }).click();
+		await dialog.getByRole("link", { name: "Open this guide in the wiki" }).waitFor();
+		await dialog.locator("input[type=file]").setInputFiles({ ...file, buffer: Buffer.alloc(10) });
+		await dialog.getByRole("heading", { name: "Needs your attention" }).waitFor();
+		// the default site is a count only: its stored value is not a name
+		await dialog.getByText(DEFAULT_SITE).waitFor();
+		if ((await dialog.getByText("congratulations").count()) > 0)
+			throw new Error("the preview shows the value of the default site");
+		// a wrong file: Back drops the opened files and offers the choice again
+		await dialog.getByRole("button", { name: "Back", exact: true }).click();
+		await dialog.locator("input[type=file]").setInputFiles({ ...file, buffer: Buffer.alloc(10) });
+		await dialog.getByText("Users").first().click();
+		await dialog.getByText("Your account", { exact: true }).waitFor();
+		await dialog.getByRole("switch", { name: "Users", exact: true }).click();
+		await dialog.getByRole("button", { name: "Next", exact: true }).click();
+
+		// a server needs a test that passes; SQLite needs none
+		await dialog.getByRole("combobox").click();
+		await page.getByRole("option", { name: "PostgreSQL" }).click();
+		await dialog.locator("input[name=host]").fill("db.example.com");
+		await dialog.getByRole("button", { name: "Test connection" }).click();
+		await dialog.getByText("flow refused").waitFor();
+		if ((await dialog.getByRole("button", { name: "Take over now" }).count()) > 0)
+			throw new Error("the takeover starts without a passed test");
+		await dialog.getByRole("combobox").click();
+		await page.getByRole("option", { name: "SQLite" }).click();
+		await dialog.getByRole("button", { name: "Take over now" }).click();
+
+		// expired files: they are dropped and chosen again, with the switches back on
+		await dialog.getByRole("button", { name: "Choose the files again" }).click();
+		await dialog.locator("input[type=file]").setInputFiles({ ...file, buffer: Buffer.alloc(10) });
+		await dialog.getByRole("button", { name: "Next", exact: true }).click();
+		await dialog.getByRole("button", { name: "Take over now" }).click();
+
+		await dialog.getByRole("button", { name: "Take over without them" }).click();
+		await dialog.getByText("flow nginx error").waitFor();
+		await dialog.getByText("flow-auto.npmpro").waitFor();
+		await dialog.getByText("it became your account").waitFor();
+		await dialog.getByText(DEFAULT_SITE).waitFor();
+		if (dropped !== 2)
+			throw new Error(`opened files were dropped ${dropped} times, not for Back and for the expired ones`);
+		const wanted = [
+			{ users: false, custom_nginx: true, confirm: true },
+			{ users: true, custom_nginx: true, confirm: true },
+			{ users: true, custom_nginx: false, confirm: true },
+		];
+		if (JSON.stringify(sent) !== JSON.stringify(wanted)) throw new Error(`the wizard sent ${JSON.stringify(sent)}`);
+		await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+		await dialog.waitFor({ state: "hidden" });
+	} finally {
+		await page.unrouteAll({ behavior: "wait" });
+	}
+}
+
+export const migrationFlows = [
+	{ name: "takeover on a used instance", run: usedInstance },
+	{ name: "takeover wizard", run: wizard },
+];
