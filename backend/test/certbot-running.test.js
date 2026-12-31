@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, it } from "node:test";
+import { inspect } from "node:util";
 import { startApi } from "./support/api.js";
+
+const LEAK = /FAKE-leak/u;
 
 let api;
 let certbot;
@@ -46,4 +49,14 @@ it("counts a plugin install", async () => {
 	await letGo();
 	await install;
 	assert.equal(certbot.certbotRunning(), 0);
+});
+
+it("keeps a quoted credential line out of the error of a failing run", async () => {
+	const said = "Invalid line ('FAKE-leak-7f3c9a1e2b4d') (matched as neither section nor keyword) at line 2.";
+	await api.outside.hookCommand("certbot", `#!/bin/sh\necho "${said}" >&2\nexit 1\n`);
+	const error = await certbot.runCertbot(["certonly"]).catch((err) => err);
+	assert.equal(error.message, "Invalid line ([hidden]) (matched as neither section nor keyword) at line 2.");
+	assert.doesNotMatch(inspect(error, { depth: 5 }), LEAK);
+	await api.outside.hookCommand("certbot", `#!/bin/sh\necho "${said}"\n`);
+	assert.doesNotMatch(await certbot.runCertbot(["renew"]), LEAK);
 });

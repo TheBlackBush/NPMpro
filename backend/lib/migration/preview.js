@@ -25,19 +25,64 @@ const ITEMS = {
 	settings_default_site: ["setting", (row) => row.value],
 };
 
-const hasOwnConfig = (row) => Boolean(row.advanced_config?.trim());
+// raw nginx configuration, or a plain value that would end its own line in the host config
+const CONFIG_FIELDS = ["advanced_config", "npmpro_location_config", "npmpro_advanced_config"];
+// numbers too: SQLite keeps text in a number column
+const PLAIN_FIELDS = [
+	"forward_scheme",
+	"forward_host",
+	"forward_port",
+	"forward_http_code",
+	"forward_domain_name",
+	"incoming_port",
+	"forwarding_host",
+	"forwarding_port",
+	"certificate_id",
+	"npmpro_mtls_certificate_id",
+	"npmpro_auth_request_upstream",
+	"npmpro_lb_hash_key",
+	// of an extra server
+	"host",
+	// of an access list rule
+	"directive",
+	"address",
+];
+// a quote too: it would undo the quotes of the next value
+const ENDS_PLAIN = /[\s;{}"']/u;
+// with their space: without it the quote of the path would belong to the type
+const LOCATION_TYPES = new Set(["", "@", "= ", "~ ", "~* ", "^~ "]);
+// domain names and location paths are quoted, but the names are also in a comment at the top of the file
+const LINE_BREAK = /[\r\n]/u;
+const hasOwnConfig = (row) =>
+	CONFIG_FIELDS.some((field) => String(row[field] ?? "").trim() !== "") ||
+	PLAIN_FIELDS.some((field) => ENDS_PLAIN.test(row[field] ?? "")) ||
+	!LOCATION_TYPES.has(row.location_type ?? "") ||
+	(row.domain_names ?? []).some((name) => LINE_BREAK.test(name));
+
+// the ids of the rows whose child rows bring configuration
+const ownersOf = (children, key) => new Set(children.filter(hasOwnConfig).map((child) => String(child[key])));
 
 /** What works on but wants a look here: [{ code, names }] */
 const itemNotes = async (stageDir, now) => {
-	const { proxy_host: proxies, npmpro_location: locations } = await readData(stageDir, "proxy_hosts");
-	const byHost = Map.groupBy(locations, (location) => location.proxy_host_id);
-	const hosts = proxies.map((row) => ({ ...row, locations: byHost.get(row.id) ?? [] }));
+	const {
+		proxy_host: proxies,
+		npmpro_location: locations,
+		npmpro_proxy_host_server: hostServers = [],
+		npmpro_location_server: locationServers = [],
+	} = await readData(stageDir, "proxy_hosts");
+	const byHost = Map.groupBy(locations, (location) => String(location.proxy_host_id));
+	const hosts = proxies.map((row) => ({ ...row, locations: byHost.get(String(row.id)) ?? [] }));
+	const oddHosts = ownersOf(hostServers, "proxy_host_id");
+	const oddLocations = ownersOf(locationServers, "location_id");
 	const others = [];
 	for (const typeId of ["redirection_hosts", "dead_hosts"]) {
 		others.push(...(await readData(stageDir, typeId))[ITEMS[typeId][0]]);
 	}
 	const { certificate } = await readData(stageDir, "certificates");
-	const { stream } = await readData(stageDir, "streams");
+	const { stream, npmpro_stream_server: streamServers = [] } = await readData(stageDir, "streams");
+	const oddStreams = ownersOf(streamServers, "stream_id");
+	const { access_list: lists, access_list_client: clients = [] } = await readData(stageDir, "access_lists");
+	const oddLists = ownersOf(clients, "access_list_id");
 	return [
 		{
 			code: "certificate-expired",
@@ -46,10 +91,19 @@ const itemNotes = async (stageDir, now) => {
 		{
 			code: "custom-config",
 			names: [
-				...[...hosts, ...others]
-					.filter((row) => hasOwnConfig(row) || row.locations?.some(hasOwnConfig))
+				...hosts
+					.filter(
+						(row) =>
+							hasOwnConfig(row) ||
+							oddHosts.has(String(row.id)) ||
+							row.locations.some(
+								(location) => hasOwnConfig(location) || oddLocations.has(String(location.id)),
+							),
+					)
 					.map(hostName),
-				...stream.filter((row) => row.npmpro_advanced_config?.trim()).map(streamName),
+				...others.filter(hasOwnConfig).map(hostName),
+				...stream.filter((row) => hasOwnConfig(row) || oddStreams.has(String(row.id))).map(streamName),
+				...lists.filter((list) => oddLists.has(String(list.id))).map((list) => `access list ${list.name}`),
 			],
 		},
 		{
@@ -95,10 +149,12 @@ const buildPreview = async ({ stageDir, project, dropped, notes, refusals, skipp
 		items[typeId] = shown(rows.slice(0, MAX_NAMES).map(name));
 	}
 	const { user } = await readData(stageDir, "users");
-	const users = user.slice(0, MAX_NAMES).map((row) => ({
+	const isAdmin = (row) => (row.roles ?? []).includes("admin");
+	// the administrators first: their old passwords work here, so a long list must not hide one
+	const users = [...user.filter(isAdmin), ...user.filter((row) => !isAdmin(row))].slice(0, MAX_NAMES).map((row) => ({
 		name: cut(row.name),
 		email: cut(row.email),
-		is_admin: (row.roles ?? []).includes("admin"),
+		is_admin: isAdmin(row),
 		is_disabled: Boolean(row.is_disabled),
 		is_you: String(row.email).toLowerCase() === adminEmail.toLowerCase(),
 	}));

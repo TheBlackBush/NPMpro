@@ -27,9 +27,56 @@ A [takeover of an older installation](Migrating-from-Nginx-Proxy-Manager#with-th
 | PostgreSQL | 15 (tested with 19, the version in CI) |
 
 An older server is refused. Also needed:
-- An **empty** database on the server and a user that may create and drop tables in it. Create both first.
+- An **empty** database on the server and a user that may create and drop tables in it. Create both first: [Create the database and its user](#create-the-database-and-its-user).
 - The NPMpro container must reach the server. With `network_mode: host` that is the server's address as seen from the host.
 - For SQLite as the target nothing is needed: a move to SQLite creates a new file `/data/npmpro/database-<date>.sqlite`.
+
+## Create the database and its user
+
+Run these commands on the database server as its administrator. They create a database `npmpro` and a user `npmpro` that has rights on this database only. Replace `change-this-password` with a password of your own.
+
+### PostgreSQL
+
+Open the SQL prompt, for a server in Docker with `docker exec -it <container> psql -U postgres` (or the user set in `POSTGRES_USER`), and run:
+
+```sql
+CREATE USER npmpro WITH PASSWORD 'change-this-password';
+CREATE DATABASE npmpro OWNER npmpro;
+```
+
+The user must own the database: since PostgreSQL 15 a user that only has rights on the database cannot create tables in it.
+
+### MySQL and MariaDB
+
+Open the SQL prompt, for a server in Docker with `docker exec -it <container> mariadb -u root -p` (MySQL: `mysql` instead of `mariadb`), and run:
+
+```sql
+CREATE DATABASE npmpro CHARACTER SET utf8mb4;
+CREATE USER 'npmpro'@'%' IDENTIFIED BY 'change-this-password';
+GRANT ALL PRIVILEGES ON npmpro.* TO 'npmpro'@'%';
+```
+
+`'%'` lets the user connect from any address. To allow only your network, write for example `'npmpro'@'192.168.1.%'` in both lines.
+
+With MySQL 8 turn on **Use TLS** in the form. When the server uses its own certificate, as the official image does, turn off **Check the server certificate** and **Check the server name**.
+
+### Empty the database again
+
+After a failed move, delete the database and create it again. The user stays.
+
+PostgreSQL:
+
+```sql
+DROP DATABASE npmpro;
+CREATE DATABASE npmpro OWNER npmpro;
+```
+
+MySQL and MariaDB:
+
+```sql
+DROP DATABASE npmpro;
+CREATE DATABASE npmpro CHARACTER SET utf8mb4;
+```
 
 ## Moving to another database
 
@@ -52,9 +99,9 @@ The page reloads when NPMpro answers again, and you stay signed in. If NPMpro do
 
 If a step before the switch fails, NPMpro stays on the database it was using, changes are allowed again, the window names the step that stopped, and the audit log gets a "move failed" entry. `docker logs npmpro` has the details.
 
-- **"The target database is not empty":** a move only starts on an empty database. A failed move leaves its tables and rows on the target, so drop and recreate the target database before you try again.
+- **"The target database is not empty":** a move only starts on an empty database. A failed move leaves its tables and rows on the target, so [empty the database](#empty-the-database-again) before you try again.
 - **"The database server is too old":** NPMpro needs MySQL 8.0, MariaDB 10.6 or PostgreSQL 15 or newer.
-- **"The user cannot create and drop tables in the target database":** grant the user these rights.
+- **"The user cannot create and drop tables in the target database":** grant the user these rights, see [Create the database and its user](#create-the-database-and-its-user).
 - **"Could not connect to the target database"** or **"The database did not answer within 10 seconds":** check host, port, user, password and TLS, and that the server is reachable from the NPMpro container.
 - **"Changes that started before the database move are still running"** or **"A background task that writes to the database is still running":** try again a moment later.
 

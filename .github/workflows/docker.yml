@@ -53,10 +53,12 @@ jobs:
           echo "::add-mask::$password"
           echo "CHECK_PASSWORD=$password" >> "$GITHUB_ENV"
       - name: Start and Wait Until Healthy
+        # 80 and 443 only on 127.0.0.1: some runners have a proxy of GitHub on 127.0.0.2:443, which blocks 0.0.0.0:443 on
+        # the host network (actions/runner-images#14925)
         run: |
           mkdir -p "$RUNNER_TEMP/data"
           mkdir -p "$RUNNER_TEMP/data/goaccess/geoip" && cp backend/test/fixtures/GeoLite2-Country-Test.mmdb "$RUNNER_TEMP/data/goaccess/geoip/GeoLite2-Country.mmdb"
-          docker run -d --name npmpro --network host -e TZ=UTC -e SMTP_HOST=127.0.0.1 -e SMTP_FROM=flow@example.com -e ACME_EMAIL=flow-acme@example.com -e GEOIP_PROVIDER=maxmind -e NGINX_RESOLVER_HOSTS=true -e "DDNS_IPV4_SERVICES=https://127.0.0.1/ https://127.0.0.2/" -v "$RUNNER_TEMP/data:/data" npmpro:test
+          docker run -d --name npmpro --network host -e TZ=UTC -e IPV4_BINDING=127.0.0.1 -e SMTP_HOST=127.0.0.1 -e SMTP_FROM=flow@example.com -e ACME_EMAIL=flow-acme@example.com -e GEOIP_PROVIDER=maxmind -e NGINX_RESOLVER_HOSTS=true -e "DDNS_IPV4_SERVICES=https://127.0.0.1/ https://127.0.0.2/" -v "$RUNNER_TEMP/data:/data" npmpro:test
           for _ in $(seq 1 60); do
             if docker exec npmpro healthcheck.sh > /dev/null 2>&1; then
               curl -sSk https://127.0.0.1:81/api | tee /dev/stderr | jq -e '.status == "OK"' > /dev/null
