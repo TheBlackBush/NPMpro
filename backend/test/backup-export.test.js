@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { it } from "node:test";
 import knexFactory from "knex";
-import { exportStage, verifyStage } from "../lib/backup/export.js";
+import { exportStage, jsonParts, verifyStage } from "../lib/backup/export.js";
 import { up as createAcmeAccountTable } from "../migrations/20261119120000_acme_accounts.js";
 import { up as createDnsDomainTable } from "../migrations/20261123120000_dns_domains.js";
 
@@ -281,4 +281,14 @@ it("never exports the temporary folder of a Replace account", async () => {
 	assert.ok(!existsSync(path.join(paths.stageDir, "files/tls/certbot/.replace-abc")));
 	assert.ok(!existsSync(path.join(paths.stageDir, "files/tls/certbot/accounts/.replace-def")));
 	await knex.destroy();
+});
+
+it("writes the rows in parts of a bounded length, together the same JSON", () => {
+	const long = Array.from({ length: 5 }, (_, id) => ({ id, text: "x".repeat(2 * 1024 ** 2) }));
+	const rows = { long, short: Array.from({ length: 50_000 }, (_, id) => ({ id, name: 'a "name"' })), none: [] };
+	const parts = [...jsonParts(rows)];
+	assert.ok(parts.join("") === JSON.stringify(rows));
+	assert.ok(Math.max(...parts.map((part) => part.length)) < 3.1 * 1024 ** 2);
+	assert.ok(parts.length < 20, `${parts.length} parts`);
+	assert.equal([...jsonParts({})].join(""), "{}");
 });

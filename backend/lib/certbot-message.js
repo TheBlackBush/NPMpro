@@ -66,4 +66,13 @@ const cleanCertbotMessage = (output, { keepLines = false, max = MAX_CLEAN } = {}
 
 const REQUEST_MAX = 4000;
 
-export { cleanCertbotMessage, GENERIC, MAX_CLEAN, REQUEST_MAX };
+// certbot quotes a line of the credentials file it cannot read, which can be a bare token
+const QUOTED_LINE = /Invalid line \(.*\)(?= \(matched as neither)/gu;
+
+/**
+ * @param   {*}      output  certbot's output
+ * @returns {string}         without the content of a credential line
+ */
+const hideCredentialLine = (output) => String(output ?? "").replace(QUOTED_LINE, "Invalid line ([hidden])");
+
+export { cleanCertbotMessage, GENERIC, hideCredentialLine, MAX_CLEAN, REQUEST_MAX };

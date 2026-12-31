@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { ErrorBoundary, ErrorNotFound, LoadingPage, Starting, Unhealthy } from "src/components";
 import { useAuthState } from "src/context";
@@ -40,6 +40,17 @@ function MovedToSettings() {
 function Router() {
 	const { health, state } = useHealthState();
 	const { authenticated } = useAuthState();
+	// the setup page is taking over an older installation: it stays, although a user exists and the backend may restart
+	const [takingOver, setTakingOver] = useState(false);
+
+	const setupPage = (
+		<ErrorBoundary>
+			<Suspense fallback={<LoadingPage fullScreen />}>
+				<Setup onTakingOver={setTakingOver} />
+			</Suspense>
+		</ErrorBoundary>
+	);
+	if (takingOver) return setupPage;
 
 	// the first answer is awaited; a backend that is still starting has its own page, other faults show Unhealthy
 	if (state === "loading") {
@@ -54,15 +65,7 @@ function Router() {
 		return <Unhealthy />;
 	}
 
-	if (!health.data?.setup) {
-		return (
-			<ErrorBoundary>
-				<Suspense fallback={<LoadingPage fullScreen />}>
-					<Setup />
-				</Suspense>
-			</ErrorBoundary>
-		);
-	}
+	if (!health.data?.setup) return setupPage;
 
 	// the pages of the password reset need no session and none of the signed-in views: they render for anyone (a
 	// signed-in user keeps the page and its link), and they call no endpoint that needs a session

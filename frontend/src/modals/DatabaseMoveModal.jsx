@@ -19,6 +19,7 @@ import {
 	moveView,
 	pollStalled,
 	resolveMoveEnd,
+	restartedOn,
 	stepName,
 	stepState,
 	totals,
@@ -32,8 +33,16 @@ import { StatusAlert } from "src/pages/Settings/StatusAlert";
  * @param {Object}  props.status  GET /database: the database in use and its tables
  * @param {Object}  props.target  the target payload (toPayload) of the tested form values
  * @param {string}  [props.moveId]  a running move to follow: the window opens on its progress
+ * @param {Function} [props.onEnd]  ({ result: "restarted" | "failed" | "timeout", move? }) => void: the window that
+ *                                  opened this one goes on, so the page is not reloaded after the restart. Needs
+ *                                  moveId. "failed" without a move: the restart left the old database in use
  */
+let isOpen = false;
+
 const showDatabaseMoveModal = (props) => {
+	// a second show replaces the arguments of the open window: one without onEnd (Settings, Database after a step back
+	// in the browser) would take the callback of the window that waits for the end
+	if (isOpen && !props.onEnd) return;
 	EasyModal.show(DatabaseMoveModal, props);
 };
 
@@ -128,7 +137,13 @@ const stepLabel = (step) => stepName(step, (id) => intl.formatMessage({ id }));
  * The move window: the summary with a typed confirmation, then the steps with the copy progress, the restart wait
  * and the reload, or the failure. Leaving the page does not stop a move; the Database section opens it again.
  */
-const DatabaseMoveModal = EasyModal.create(({ status, target, moveId: followed, visible, remove }) => {
+const DatabaseMoveModal = EasyModal.create(({ status, target, moveId: followed, onEnd, visible, remove }) => {
+	useEffect(() => {
+		isOpen = true;
+		return () => {
+			isOpen = false;
+		};
+	}, []);
 	const queryClient = useQueryClient();
 	const startMove = useStartDatabaseMove();
 	const baseId = useId();
@@ -209,6 +224,13 @@ const DatabaseMoveModal = EasyModal.create(({ status, target, moveId: followed, 
 				sleep,
 				now: Date.now,
 			});
+			if (end.result === "restarted" && onEnd) {
+				remove();
+				// every answer the page holds came from the process before the restart
+				await queryClient.invalidateQueries();
+				onEnd({ result: restartedOn(end, engine) });
+				return;
+			}
 			if (end.result === "restarted") {
 				// the reload may show the login: a restart keeps the sessions only when the cookie secret could be kept
 				// (lib/cookie-secret.js)
@@ -229,7 +251,7 @@ const DatabaseMoveModal = EasyModal.create(({ status, target, moveId: followed, 
 			setPhase(null);
 		};
 		void resolve();
-	}, [view, moveId, phase, resolved, stalled, lost]);
+	}, [view, moveId, phase, resolved, stalled, lost, engine, onEnd, remove, queryClient]);
 
 	const close = () => {
 		if (!closable) return;
@@ -238,7 +260,8 @@ const DatabaseMoveModal = EasyModal.create(({ status, target, moveId: followed, 
 			for (const queryKey of [["database"], ["database-move"], ["health"]]) {
 				void queryClient.invalidateQueries({ queryKey });
 			}
-		}
+			onEnd?.({ result: "failed", move });
+		} else if (phase === "timeout") onEnd?.({ result: "timeout" });
 	};
 
 	const onStart = async (event) => {
@@ -347,9 +370,12 @@ const DatabaseMoveModal = EasyModal.create(({ status, target, moveId: followed, 
 								<div className="font-medium">
 									<T id="settings.database.move.restarting" />
 								</div>
-								<div className="text-muted-foreground">
-									<T id="settings.database.move.sign-in" />
-								</div>
+								{/* with onEnd the page is not reloaded */}
+								{onEnd ? null : (
+									<div className="text-muted-foreground">
+										<T id="settings.database.move.sign-in" />
+									</div>
+								)}
 							</div>
 						</div>
 					) : null}

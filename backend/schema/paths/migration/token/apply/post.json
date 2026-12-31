@@ -1,0 +1,192 @@
+{
+	"operationId": "applyMigration",
+	"summary": "Take over an older installation",
+	"description": "Replaces the items of this NPMpro with those of the preview: an automatic backup, the takeover, an nginx test, and a rollback when it fails. The signed-in administrator stays; an old user with the same email address becomes part of that account. A failed call keeps the token, so it can be repeated with other choices. Errors: migration.error.not-empty (409), backup.error.nginx-failed (often a custom nginx file), backup.error.restore-failed, backup.error.token-expired (410), migration.error.session-expired (410: the token is not of a takeover), backup.error.busy (409).\n\nNeeds: a signed-in session of an administrator (API tokens are refused)",
+	"tags": [
+		"migration"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "token",
+			"description": "The token of the preview",
+			"schema": {
+				"type": "string",
+				"pattern": "^[A-Za-z0-9_-]{1,128}$"
+			},
+			"required": true
+		}
+	],
+	"requestBody": {
+		"required": true,
+		"description": "The choices",
+		"content": {
+			"application/json": {
+				"schema": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"users",
+						"custom_nginx",
+						"confirm"
+					],
+					"properties": {
+						"users": {
+							"type": "boolean",
+							"description": "Take the users over; without them everything belongs to the signed-in administrator"
+						},
+						"custom_nginx": {
+							"type": "boolean",
+							"description": "Take the custom nginx files over"
+						},
+						"confirm": {
+							"type": "boolean",
+							"const": true,
+							"description": "Must be true"
+						}
+					}
+				},
+				"examples": {
+					"default": {
+						"value": {
+							"users": true,
+							"custom_nginx": true,
+							"confirm": true
+						}
+					}
+				}
+			}
+		}
+	},
+	"responses": {
+		"200": {
+			"description": "What was taken over",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"counts",
+							"skipped_users",
+							"offline_hosts",
+							"locked_access_lists",
+							"runtime_failed",
+							"automatic_backup"
+						],
+						"properties": {
+							"counts": {
+								"type": "object",
+								"additionalProperties": {
+									"type": "integer"
+								},
+								"description": "Rows taken over per part"
+							},
+							"skipped_users": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"additionalProperties": true
+								},
+								"description": "Users that became part of the signed-in administrator's account"
+							},
+							"offline_hosts": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"type",
+										"id",
+										"domain",
+										"error"
+									],
+									"properties": {
+										"type": {
+											"type": "string",
+											"description": "The host type: proxy, redirection, dead or stream."
+										},
+										"id": {
+											"type": "integer",
+											"description": "The host's id."
+										},
+										"domain": {
+											"type": "string",
+											"description": "What the host is called in lists: its domains, or its port for a stream."
+										},
+										"error": {
+											"type": "string",
+											"description": "The nginx error that took the host offline."
+										}
+									}
+								},
+								"description": "Hosts that nginx refused: they are offline and need fixing on their host page"
+							},
+							"locked_access_lists": {
+								"type": "array",
+								"description": "Access lists with a user without a password: their hosts answer 401 until one is set",
+								"items": {
+									"type": "object",
+									"additionalProperties": false,
+									"required": [
+										"id",
+										"name",
+										"users"
+									],
+									"properties": {
+										"id": {
+											"type": "integer",
+											"description": "The access list's id."
+										},
+										"name": {
+											"type": "string",
+											"description": "The access list's name."
+										},
+										"users": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											},
+											"description": "The usernames that have no password."
+										}
+									}
+								}
+							},
+							"runtime_failed": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								},
+								"description": "Settings groups that could not be applied"
+							},
+							"automatic_backup": {
+								"type": "string",
+								"description": "The name of the backup of this NPMpro made before the takeover"
+							}
+						}
+					},
+					"examples": {
+						"default": {
+							"value": {
+								"counts": {
+									"users": 2,
+									"proxy_hosts": 1
+								},
+								"skipped_users": [],
+								"offline_hosts": [],
+								"locked_access_lists": [],
+								"runtime_failed": [],
+								"automatic_backup": "npmpro-backup-npmpro-20261230-101500-auto.npmpro"
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

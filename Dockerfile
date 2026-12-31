@@ -13,13 +13,13 @@ ARG ORP_VER=1.31.11
 ARG ZNP_VER=1.30.0
 
 ARG NB_VER=3dd0596324054b7a601aa0cbeced70742886527a # master
-ARG NUB_VER=a09e2fe091c2729a0aee62a16d67d94f19c1ff86 # 1.1.0
-ARG ZNM_VER=33324b7e365b65a0b157973c07d48a12b69749de # 0.2.0
-ARG NHUZFM_VER=1dffe587aeb1346819a942367a961c4044df7f2c # 1.1.0
+ARG NUB_VER=099e28e2cb47d4dc49fe7b67b1535c403812093e # 1.1.1
+ARG ZNM_VER=0d628a42e9af717afc81d75f600ff5b4836a5cb6 # 0.2.1
+ARG NHUZFM_VER=ecbeec04a4f4aa09c4c505c345129d89fe02329d # 1.1.1
 ARG NF_VER=70311f239ec1e88ff79c669d126d08532ddb8554 # v0.6.0
 ARG HMNM_VER=e30b10e0bb1cfb042d76ba3a865410ff95d65660 # v0.42
 ARG NDK_VER=bd44d16302273052d6005d7bdb55f74e23813de3 # v0.3.4
-ARG LNM_VER=0b5ce7ed53591f212c73378a027dd65e7da3a932 # v0.10.32rc8
+ARG LNM_VER=95ef1f5ebeaed5d9191efd56532b26169cdfb49f # v0.10.32rc9
 
 ARG NJS_VER=d2dc8a98c2ada798a799b4c989f5bbd34a94db0f # 1.0.3
 ARG NAL_VER=2e525b8d81cc7a5745ab2412f36383fb9f5bcb10 # v1.4.1
@@ -217,7 +217,7 @@ FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c
 SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 ENV NODE_ENV=production
 ENV NODE_OPTIONS=--use-openssl-ca
-ARG LRC_VER=8c8091a829fc5209980821c3845f936851d5c5e5 # v0.1.35rc3
+ARG LRC_VER=f3fa980d5037915814e0037bfd52190f7fefa37b # v0.1.35rc4
 ARG LRL_VER=3ff6300e68b73ba20e909c7d16bd839aef2e5a4b # v0.15
 # rootfs/usr/local/share/lua/5.1/npmpro_pages.lua copies ban.apply and captcha.apply: compare them on an update
 ARG LCSB_VER=26314ef0930c5128d75a914e318c1ec19729dc25 # main
@@ -238,6 +238,7 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     --mount=type=bind,source=patches/lua-cs-bouncer-appsec-client-headers.patch,target=/tmp/lua-cs-bouncer-appsec-client-headers.patch \
     --mount=type=bind,source=patches/lua-cs-bouncer-appsec-key-refused.patch,target=/tmp/lua-cs-bouncer-appsec-key-refused.patch \
     --mount=type=bind,source=patches/lua-cs-bouncer-bot-detection.patch,target=/tmp/lua-cs-bouncer-bot-detection.patch \
+    --mount=type=bind,source=patches/lua-cs-bouncer-dot-segments.patch,target=/tmp/lua-cs-bouncer-dot-segments.patch \
     echo "Alpine packages of ${ALPINE_REFRESH:-any week}" && \
     apk upgrade --no-cache -a && \
     apk add --no-cache tzdata tini dinit llvm-libunwind libc++ \
@@ -287,6 +288,9 @@ RUN --mount=type=bind,source=rootfs/usr/local/bin/git-clone-commit.sh,target=/tm
     # a proxy host or location with bot detection turned off tells CrowdSec so in a header of the AppSec request, and a
     # client-sent one is removed (patches/lua-cs-bouncer-bot-detection.patch)
     git apply /tmp/lua-cs-bouncer-bot-detection.patch && \
+    # where the AppSec checks a request and the bot detection switch is not set, a path with a ".." segment gets a 400
+    # (patches/lua-cs-bouncer-dot-segments.patch)
+    git apply /tmp/lua-cs-bouncer-dot-segments.patch && \
     cd /app && \
     mv /src/lua-cs-bouncer/lib/* /usr/local/share/lua/5.1 && \
     mv /src/lua-cs-bouncer/templates/captcha.html /etc/captcha.html.original && \

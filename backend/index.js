@@ -90,8 +90,8 @@ async function appStart() {
 			});
 		});
 		// the default 300 s limit on receiving a request would cut off a backup upload (up to 2 GiB) on a slow link. A long
-		// limit is safe only because nginx buffers the body of every other route (at most 1m) and just the upload location
-		// streams it. The header timeout stays.
+		// limit is safe only because nginx buffers the body of every other route up to its limit and only the backup
+		// upload, the backup import and the upload of an older installation stream theirs. The header timeout stays.
 		server.requestTimeout = 3 * 60 * 60 * 1000;
 	} catch (err) {
 		// the first failure in full, then a short line every 30 s while it repeats (lib/retry-log.js)

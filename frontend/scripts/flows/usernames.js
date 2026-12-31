@@ -1,11 +1,22 @@
 // The username of a user: an administrator sets it in the user's Account window (a value that breaks the rule stays
 // unsaved, capitals are shown in lower case), the Users list shows it, the user signs in with it in any letter case,
 // changes and removes it in the own Account window, and signs in with the email address again (the removed name is
-// refused). Creates and removes the user USERNAME_EMAIL.
+// refused). Creates and removes the user USERNAME_EMAIL. A second flow checks that the setup page (shown with a canned
+// health answer) and the Account window of a limited user suggest a username without asking for the user list.
 import { randomBytes } from "node:crypto";
-import { cleanUp, rowAction, rowOf, rowShows, signIn, USERNAME_EMAIL, windowClosed, withToast } from "./lib.js";
+import {
+	cleanUp,
+	rowAction,
+	rowOf,
+	rowShows,
+	signIn,
+	USERNAME_EMAIL,
+	VIEWER_EMAIL,
+	windowClosed,
+	withToast,
+} from "./lib.js";
 
-const INVALID = "This username is not valid";
+const INVALID = "This username is not valid. Use 2 to 32 letters";
 const REFUSED = "Invalid email address, username or password";
 
 const profile = (page) => {
@@ -92,6 +103,9 @@ async function usernameSignIn({ admin, base, browser }) {
 		await listShows(page, null);
 		await rowAction(page, "Flow Username", "Edit");
 		const edit = profile(page);
+		// the part of the email address before the @, offered while the field is empty
+		await page.getByTestId("username-suggestion").click();
+		if ((await edit.field.inputValue()) !== USERNAME_EMAIL.split("@")[0]) throw new Error("no username suggested");
 		await edit.field.fill("flow user");
 		await edit.save.click();
 		await edit.error.filter({ hasText: INVALID }).waitFor();
@@ -138,4 +152,51 @@ async function usernameSignIn({ admin, base, browser }) {
 	}
 }
 
-export const usernameFlows = [{ name: "username sign-in", run: usernameSignIn }];
+// collects the requests for the user list; /api/users/me and the other /users/... requests are not the list
+function listRequests(page) {
+	const asked = [];
+	page.on("request", (request) => {
+		if (new URL(request.url()).pathname === "/api/users") asked.push(request.url());
+	});
+	return asked;
+}
+
+const suggestionOf = (page, name) => page.getByTestId("username-suggestion").filter({ hasText: name });
+
+async function suggestionWithoutList({ base, browser, viewerPassword }) {
+	// no session, and the instance says it has no user yet
+	const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-US", baseURL: base });
+	try {
+		const page = await context.newPage();
+		await page.route(
+			(url) => url.pathname === "/api/",
+			async (route) => {
+				const response = await route.fetch();
+				await route.fulfill({ response, json: { ...(await response.json()), setup: false } });
+			},
+		);
+		const asked = listRequests(page);
+		await page.goto("/");
+		await page.locator("#email").fill("flow-setup@example.com");
+		await suggestionOf(page, "flow-setup").waitFor();
+		if (asked.length > 0) throw new Error("the setup page asked for the user list");
+		await page.unrouteAll({ behavior: "wait" });
+	} finally {
+		await context.close();
+	}
+	const viewer = await signIn(browser, base, VIEWER_EMAIL, viewerPassword);
+	try {
+		const asked = listRequests(viewer.page);
+		await openOwnAccount(viewer.page, "");
+		await suggestionOf(viewer.page, VIEWER_EMAIL.split("@")[0]).waitFor();
+		if (asked.length > 0) throw new Error("a limited user's Account window asked for the user list");
+		if (viewer.errors.length > 0) throw new Error(`page error for the viewer: ${viewer.errors[0]}`);
+	} finally {
+		await viewer.context.close();
+	}
+}
+
+export const usernameFlows = [
+	{ name: "username sign-in", run: usernameSignIn },
+	{ name: "username suggestion without the user list", run: suggestionWithoutList },
+];

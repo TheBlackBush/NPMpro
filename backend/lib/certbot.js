@@ -1,6 +1,6 @@
 import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
 import { certbot as logger } from "../logger.js";
-import { cleanCertbotMessage } from "./certbot-message.js";
+import { cleanCertbotMessage, hideCredentialLine } from "./certbot-message.js";
 import errs from "./error.js";
 import utils from "./utils.js";
 
@@ -52,12 +52,23 @@ const counted = async (run) => {
 };
 
 /**
+ * Runs certbot. A credential line it quotes is hidden in its output and in the error, before anything logs or sends it.
+ *
  * @param   {String[]} args
  * @param   {Object} [options]  more execFile options (a timeout), spread after env
  * @returns {Promise<String>}
  */
 const runCertbot = (args, options = {}) =>
-	counted(() => utils.execFile("certbot", args, { env: certbotEnv(), ...options }));
+	counted(async () => {
+		try {
+			return hideCredentialLine(await utils.execFile("certbot", args, { env: certbotEnv(), ...options }));
+		} catch (error) {
+			const message = hideCredentialLine(error.message);
+			if (message === error.message) throw error;
+			// without its cause, which holds the raw output
+			throw new errs.CommandError(message);
+		}
+	});
 
 const pinOf = ({ package_name: name, version }) => `${name}==${version}`;
 const pipInstall = (...args) => ["install", "--no-cache-dir", "--constraint", CERTBOT_CONSTRAINTS, ...args];

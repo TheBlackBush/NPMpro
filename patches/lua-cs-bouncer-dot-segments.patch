@@ -1,0 +1,63 @@
+diff --git a/lib/crowdsec.lua b/lib/crowdsec.lua
+index bf5d274..19553c8 100644
+--- a/lib/crowdsec.lua
++++ b/lib/crowdsec.lua
+@@ -828,6 +828,23 @@ function csmod.AppSecCheck(ip)
+ 
+ end
+ 
++-- NPMpro: true when the path of a request URI has a ".." segment, also one followed by ";". Percent escapes are read
++-- once, "\" as "/", and a raw "#" ends a segment. Pure: backend/test/bouncer-dot-segments-patch.test.js runs it with a Lua
++function csmod.HasParentSegment(uri)
++  local path = string.match(uri or "", "^[^?]*")
++  path = string.gsub(path, "#", "/")
++  path = string.gsub(path, "%%(%x%x)", function(hex)
++    return string.char(tonumber(hex, 16))
++  end)
++  path = string.gsub(path, "\\", "/")
++  for segment in string.gmatch(path, "[^/]+") do
++    if segment == ".." or string.sub(segment, 1, 3) == "..;" then
++      return true
++    end
++  end
++  return false
++end
++
+ --- return if the IP is allowed or not
+ -- return if the IP is allowed, false otherwise
+ -- the function is called from nginx access_by_lua_block
+@@ -951,10 +968,23 @@ function csmod.Allow(ip)
+     end
+   end
+ 
++  -- NPMpro: where the AppSec would check the request and the bot detection switch is not set, a path with a ".."
++  -- segment is answered with nginx's own 400
++  local refuse_path = false
++  local function refuse()
++    ngx.log(ngx.WARN, "[Crowdsec] refused a request with a .. path segment")
++    ngx.exit(ngx.HTTP_BAD_REQUEST)
++  end
++
+   -- check with appSec if the remediation component doesn't have decisions for the IP
+   -- OR
+   -- that user configured the remediation component to always check on the appSec (even if there is a decision for the IP)
+   if is_appsec_enabled() and (ok == true or is_always_send_to_appsec())  then
++    -- NPMpro: with a decision for the IP its own answer stays, the path is refused only if the request would pass
++    refuse_path = ngx.var.crowdsec_disable_bot_detection ~= "1" and csmod.HasParentSegment(ngx.var.request_uri)
++    if refuse_path and ok == true then
++      return refuse()
++    end
+     local appsecOk, appsecRemediation, status_code, appsec_resp, err = csmod.AppSecCheck(ip)
+     if err ~= nil then
+       ngx.log(ngx.ERR, "AppSec check: " .. err)
+@@ -1029,6 +1059,10 @@ function csmod.Allow(ip)
+           end
+       end
+   end
++  -- NPMpro: reached with a decision for the IP that lets this request pass (a solved captcha)
++  if refuse_path then
++    return refuse()
++  end
+   ngx.exit(ngx.DECLINED)
+ end
+ 

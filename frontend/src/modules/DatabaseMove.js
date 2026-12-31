@@ -157,6 +157,18 @@ export const moveAsApiError = (error) => ({
 // the step a failed move stopped at
 export const failedStepOf = (move) => move?.error?.step ?? move?.step ?? null;
 
+/**
+ * Whether the server's database has to be emptied before the next try: a move leaves the tables it made there
+ *
+ * @param   {{ move?: Object, error?: unknown }} failed  the move that failed, or the answer that refused it; neither
+ *          when NPMpro restarted in the middle of it
+ * @returns {boolean}
+ */
+export const needsEmptyTarget = ({ move, error }) => {
+	if (error) return error.payload?.error?.message_i18n === "database.error.not-empty";
+	return !move || MOVE_STEPS.indexOf(failedStepOf(move)) >= MOVE_STEPS.indexOf("schema");
+};
+
 // progress polls that failed this long in a row (since the last answer) start the resolution
 const STALL_MS = 10_000;
 
@@ -174,10 +186,11 @@ export const moveLost = ({ seen, answered, move, moveId }) => Boolean(seen && an
  * How a move ended when the progress polls cannot tell: asks the health check, then GET /database
  * - health with maintenance: the old process still runs the move ("running"; while a restart is expected, wait on)
  * - health without maintenance: GET /database has the move as failed ("failed", with the move) or still running
- *   ("running"), else it is gone, another one or a finished one ("restarted")
+ *   ("running"), else it is gone, another one or a finished one ("restarted", with the engine now in use: the move is
+ *   only kept in the backend's memory, so a backend that crashed before the switch answers like one that moved)
  * - no health answer: wait, up to limitMs ("timeout")
  *
- * @returns {Promise<{ result: "running"|"failed"|"restarted"|"timeout", move?: Object }>}
+ * @returns {Promise<{ result: "running"|"failed"|"restarted"|"timeout", move?: Object, engine?: string }>}
  */
 export const resolveMoveEnd = async ({
 	moveId,
@@ -205,7 +218,7 @@ export const resolveMoveEnd = async ({
 				const move = database?.move;
 				if (move?.id === moveId && move.state === "failed") return { result: "failed", move };
 				if (move?.id === moveId && move.state === "running") return { result: "running" };
-				return { result: "restarted" };
+				return { result: "restarted", engine: database?.engine };
 			} catch {
 				// asked again after the interval (a 401 after the restart reloads the page by itself)
 			}
@@ -214,6 +227,9 @@ export const resolveMoveEnd = async ({
 	}
 	return { result: "timeout" };
 };
+
+// whether a restart finished a move to the engine: "failed" when the database in use is still another one
+export const restartedOn = (end, engine) => (end.engine === engine ? "restarted" : "failed");
 
 // the name of a step through formatMessage, or the raw step when the backend sends one this build does not know
 export const stepName = (step, formatMessage) =>

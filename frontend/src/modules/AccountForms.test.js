@@ -14,6 +14,7 @@ import {
 	pastedCodeValue,
 	resetPasswordValidate,
 	setPasswordValidate,
+	setupRequest,
 	setupValidate,
 	signInNameValidate,
 	userMatches,
@@ -138,7 +139,8 @@ it("setup: a name, an email address and a password of eight characters or more",
 });
 
 it("user and setup: the optional username follows the shared rule, empty is allowed", () => {
-	const message = "This username is not valid";
+	const message =
+		"This username is not valid. Use 2 to 32 letters (a to z), digits, dots, dashes or underscores, and start and end with a letter or digit.";
 	const user = { name: "Ann", email: "a@b" };
 	for (const [validate, values] of [
 		[userValidate(rules), user],
@@ -172,4 +174,18 @@ it("pastedCodeValue puts a partial paste at the caret and a complete code over t
 	assert.equal(pastedCodeValue("123456", "654 321", { start: 3, end: 3, length: 6 }), "654321");
 	assert.equal(pastedCodeValue("abcd1234", "WXYZ-9876", { start: 8, end: 8, length: 8 }), "WXYZ9876");
 	assert.equal(pastedCodeValue("", "98 76-54", { start: 0, end: 0, length: 6 }), "987654");
+});
+
+it("the setup request holds the new user only: the takeover switch stays in the page", () => {
+	const values = { name: "A", email: "a@example.com", npmproUsername: "", password: "long enough", takeOver: true };
+	assert.deepEqual(setupRequest(values), {
+		takeOver: true,
+		password: "long enough",
+		user: {
+			name: "A",
+			email: "a@example.com",
+			npmproUsername: "",
+			auth: { type: "password", secret: "long enough" },
+		},
+	});
 });

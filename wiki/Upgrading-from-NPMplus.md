@@ -2,6 +2,17 @@
 
 NPMpro can take over an existing NPMplus data volume. Paths like `/data/...` are paths inside the container; on the host, `/data` is the folder you mounted to it (for example `/opt/npmplus`).
 
+There are two ways. This page describes the upgrade in place. To keep the old installation as it is, start a new NPMpro and [take it over with the wizard](Migrating-from-Nginx-Proxy-Manager#with-the-wizard): it works the same for NPMplus, with this command:
+
+```sh
+docker stop npmplus
+(umask 077; docker run --rm --volumes-from npmplus:ro alpine tar -C / -cz --exclude=data/nginx/logs --exclude='data/nginx/*.log*' --exclude=data/goaccess data > npmplus-export.tar.gz)
+```
+
+Replace `npmplus` in both places when your container has another name.
+
+An installation with an external database can only be upgraded in place.
+
 ## Before you start
 
 - Make a backup of the data folder (`cp -a` of the stopped container's folder is enough).

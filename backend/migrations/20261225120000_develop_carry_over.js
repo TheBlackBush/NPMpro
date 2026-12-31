@@ -1,3 +1,4 @@
+import { setImmediate as turn } from "node:timers/promises";
 import { migrate as logger } from "../logger.js";
 
 const migrateName = "develop_carry_over";
@@ -17,6 +18,8 @@ const HASH_KEYS = new Map([
 ]);
 const NO_BACKUP = new Set(["ip_hash", "hash", "random_two"]);
 const PROXY_SCHEMES = new Set(["http", "https", "grpc", "grpcs"]);
+// ms of the report without a pause
+const MAX_STEP = 50;
 
 const isUnix = (server) => server.host.startsWith("unix:");
 const flag = (value) => (value ? 1 : 0);
@@ -241,19 +244,28 @@ const streamUpstreams = async (knex, upstreams) => {
 	return groups;
 };
 
-const reportGroups = (groups) => {
-	for (const { name, usedBy, changes } of groups.values()) {
-		if (usedBy.size === 0) {
-			logger.warn(`[${migrateName}] no host uses the upstream group "${name}" (any more), it is not kept`);
-			continue;
-		}
-		const users = [...usedBy].join(", ");
-		if (changes.size === 0) logger.info(`[${migrateName}] upstream group "${name}" is now part of ${users}`);
-		else {
-			logger.warn(
-				`[${migrateName}] upstream group "${name}" is now part of ${users}, check: ${[...changes].join("; ")}`,
-			);
-		}
+const reportGroup = ({ name, usedBy, changes }) => {
+	if (usedBy.size === 0) {
+		logger.warn(`[${migrateName}] no host uses the upstream group "${name}" (any more), it is not kept`);
+		return;
+	}
+	const users = [...usedBy].join(", ");
+	if (changes.size === 0) logger.info(`[${migrateName}] upstream group "${name}" is now part of ${users}`);
+	else {
+		logger.warn(
+			`[${migrateName}] upstream group "${name}" is now part of ${users}, check: ${[...changes].join("; ")}`,
+		);
+	}
+};
+
+// one log line per group, and each write can wait for its reader
+const reportGroups = async (groups) => {
+	let paused = performance.now();
+	for (const group of groups.values()) {
+		reportGroup(group);
+		if (performance.now() - paused < MAX_STEP) continue;
+		await turn();
+		paused = performance.now();
 	}
 };
 
@@ -312,10 +324,13 @@ const countryRules = async (knex, lists) => {
 	const relations = await knex("npmpro_proxy_host_access_list")
 		.whereIn("access_list_id", allowLists)
 		.select("proxy_host_id", "location_id");
-	const owners = relations.map((row) => `${row.proxy_host_id}/${row.location_id}`);
-	const doubled = new Set(
-		relations.filter((_, index) => owners.indexOf(owners[index]) !== index).map((row) => row.proxy_host_id),
-	);
+	const owners = new Set();
+	const doubled = new Set();
+	for (const { proxy_host_id, location_id } of relations) {
+		const owner = `${proxy_host_id}/${location_id}`;
+		if (owners.has(owner)) doubled.add(proxy_host_id);
+		owners.add(owner);
+	}
 	if (doubled.size > 0) {
 		logger.warn(
 			`[${migrateName}] proxy host ${[...doubled].join(", ")} uses several lists that allow countries: a visitor has to pass each of them here, so put the countries into one list`,
@@ -373,8 +388,8 @@ const up = async (knex) => {
 	if (!row) return;
 	const data = typeof row.meta === "string" ? JSON.parse(row.meta) : row.meta;
 	await dummyCertificates(knex, data.dummyCertificates);
-	reportGroups(await proxyUpstreams(knex, data.upstreams?.proxy));
-	reportGroups(await streamUpstreams(knex, data.upstreams?.stream));
+	await reportGroups(await proxyUpstreams(knex, data.upstreams?.proxy));
+	await reportGroups(await streamUpstreams(knex, data.upstreams?.stream));
 	await countryRules(knex, data.countries);
 	await notes(knex, data.notes);
 	await knex("setting").where("id", CARRY_ID).del();
