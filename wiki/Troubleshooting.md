@@ -17,7 +17,7 @@ Find your symptom in the table, then read that section or page.
 | The logs show the same IP for every visitor | [Wrong client IPs](#the-logs-show-the-wrong-client-ips) |
 | Visitors get 429 | [429 Too Many Requests](#visitors-get-429-too-many-requests) |
 | I am signed out after every restart | [Signed out after every restart](#signed-out-after-every-restart) |
-| OIDC sign-in shows an error code | [Authentication](Authentication#if-sign-in-fails) |
+| OIDC sign-in fails with a message | [Authentication](Authentication#if-sign-in-fails) |
 | I forgot a password or lost the second factor | [Authentication](Authentication#if-you-are-locked-out) |
 | Locked out of the admin UI, or every host answers 403, with CrowdSec on | [CrowdSec: Troubleshooting](CrowdSec-Troubleshooting#locked-out-of-the-admin-ui) |
 | CrowdSec says the API key is refused | [CrowdSec: Troubleshooting](CrowdSec-Troubleshooting#crowdsec-api-key-refused) |
