@@ -10,6 +10,9 @@ import { needsServerGuide, PROJECTS } from "src/modules/Migration";
 // a part of the command inside a sentence: it never breaks over two lines
 const inline = (text) => <code className="font-mono whitespace-nowrap">{text}</code>;
 
+// a long text in a narrow window breaks inside the button
+const WRAPS = "h-auto min-h-8 max-w-full py-1 whitespace-normal";
+
 /**
  * The first step: the command that packs the old installation, the upload, and the mounted folder when there is one
  *
@@ -89,12 +92,12 @@ function SourceStep({ project, onProject, folder, progress, busy, error, onOpen 
 				aria-label={intl.formatMessage({ id: "migration.source.command-label" })}
 			/>
 			<div className="mt-4 flex flex-wrap gap-2">
-				<Button color="primary" onClick={() => input.current?.click()}>
+				<Button color="primary" className={WRAPS} onClick={() => input.current?.click()}>
 					<Upload aria-hidden="true" />
 					<T id="migration.source.upload" />
 				</Button>
 				{folder ? (
-					<Button onClick={() => onOpen()}>
+					<Button className={WRAPS} onClick={() => onOpen()}>
 						<FolderInput aria-hidden="true" />
 						<T id="migration.source.folder" />
 					</Button>

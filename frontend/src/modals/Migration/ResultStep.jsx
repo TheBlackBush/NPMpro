@@ -77,21 +77,24 @@ function MoveResult({ move, busy, onRetry, onOpenDatabase }) {
  * @param {Object}   props.result   the answer of the takeover
  * @param {Object}   props.preview  for the notes that need something from the user, and the custom files
  * @param {Object}   props.choices  what was taken over
+ * @param {boolean}  props.headed   the frame's title says already that it is done
  * @param {?Object}  props.move     { result, engine, move?, error? }, null when the data stays where it is
  * @param {boolean}  props.busy     a move is being started or runs
  * @param {Function} props.onRetryMove
  * @param {Function} props.onOpenDatabase
  * @param {Function} props.onUsernamesSaved
  */
-function ResultStep({ result, preview, choices, move, busy, onRetryMove, onOpenDatabase, onUsernamesSaved }) {
+function ResultStep({ result, preview, choices, headed, move, busy, onRetryMove, onOpenDatabase, onUsernamesSaved }) {
 	const offline = result.offlineHosts ?? [];
 	const locked = lockedListItems(result.lockedAccessLists ?? []);
 	return (
 		<>
 			<StatusAlert variant="success" icon={CircleCheck} className="mb-3">
-				<div className="font-medium">
-					<T id="migration.result.done" />
-				</div>
+				{headed ? null : (
+					<div className="font-medium">
+						<T id="migration.result.done" />
+					</div>
+				)}
 				<ul className="mt-1 list-disc pl-5">
 					{resultKinds(result, preview, choices).map(({ key, labelId, count }) => (
 						<li key={key}>
