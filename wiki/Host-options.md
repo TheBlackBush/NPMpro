@@ -10,7 +10,7 @@ Notes on some options of proxy hosts, redirection hosts, 404 hosts and streams. 
   - A custom location serving a folder (a prefix location whose target ends in `/`) must itself end in `/`, for administrators too. A location saved earlier keeps saving.
 - **Forward Port (optional):** the port of the upstream. With the scheme `path`, a number above 0 is the PHP version whose PHP-FPM socket runs the PHP files, and 0 serves files only.
 
-When a custom location has a forward target with a path, nginx replaces the path of the location with the path of the target. Without a path in the target the request path is sent unchanged:
+When the forward target of a custom location has a path, that path replaces the path of the location. Otherwise the request path is sent unchanged:
 
 | Custom location | Forward to | Request | Reaches the upstream as |
 | --- | --- | --- | --- |
@@ -18,13 +18,13 @@ When a custom location has a forward target with a path, nginx replaces the path
 | `/cdf/` | `127.0.0.1/` | `/cdf/abc` | `/abc` |
 | `/cdf` | `127.0.0.1` | `/cdf/abc` | `/cdf/abc` |
 
-**To protect only a part of an app,** put the access list or forward authentication on the host and make only the locations public that must be open. Leave the other locations on the host's setting.
+**To protect only a part of an app,** put the access list or forward authentication on the host and make only the locations public that must be open. Leave the other locations on the host's setting. A location stricter than its host only works when the app reads every path like nginx, for example upper and lower case.
 
 ### Paths that are refused
 
 A proxy host with a custom location that is turned on answers 400 to:
 
-- **A `..` segment** (`/files/../list`), also percent-encoded, with a backslash for the slash or a `;` after the dots. Names such as `a..b` and a `..` after the `?` pass. Browsers resolve `..` before they send a request. Let a script or an API client do the same.
+- **A `..` segment** (`/files/../list`), also percent-encoded, with a backslash for the slash or a `;` after the dots. Names such as `a..b` and a `..` after the `?` pass. Browsers resolve `..` before they send a request; scripts and API clients must do the same.
 - **A segment that starts with `;`** in the middle of a path (`/files/;x/list`), also with a dot before the `;`. A `;` elsewhere passes.
 
 ### ACME challenges and custom locations
