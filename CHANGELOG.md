@@ -16,7 +16,7 @@ release notes.
 
 ### Changed
 
-- **Updates:** lua-nginx-module 0.10.32rc9 and lua-resty-core 0.1.35rc4, with memory safety and OCSP fixes for the module that runs the CrowdSec bouncer.
+- **Updates:** lua-nginx-module 0.10.32rc9 and lua-resty-core 0.1.35rc4, with memory safety and OCSP fixes for the module that runs the CrowdSec bouncer, and the zstd, unzstd and unbrotli modules, which fix stalled or cut responses.
 
 ### Fixed
 
