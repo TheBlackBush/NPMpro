@@ -49,13 +49,14 @@ const PLAIN_FIELDS = [
 ];
 // a quote too: it would undo the quotes of the next value
 const ENDS_PLAIN = /[\s;{}"']/u;
-const LOCATION_TYPES = new Set(["", "@", "=", "~", "~*", "^~"]);
+// with their space: without it the quote of the path would belong to the type
+const LOCATION_TYPES = new Set(["", "@", "= ", "~ ", "~* ", "^~ "]);
 // domain names and location paths are quoted, but the names are also in a comment at the top of the file
 const LINE_BREAK = /[\r\n]/u;
 const hasOwnConfig = (row) =>
 	CONFIG_FIELDS.some((field) => String(row[field] ?? "").trim() !== "") ||
 	PLAIN_FIELDS.some((field) => ENDS_PLAIN.test(row[field] ?? "")) ||
-	!LOCATION_TYPES.has(String(row.location_type ?? "").trimEnd()) ||
+	!LOCATION_TYPES.has(row.location_type ?? "") ||
 	(row.domain_names ?? []).some((name) => LINE_BREAK.test(name));
 
 // the ids of the rows whose child rows bring configuration

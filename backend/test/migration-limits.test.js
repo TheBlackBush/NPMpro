@@ -473,7 +473,7 @@ it("names what brings nginx configuration in a load balancing group", async () =
 it("names a host whose value would undo the quotes of the next one, and finds children by any form of id", async () => {
 	const host = (id, values) => ({ id, domain_names: [`p${id}.test`], forward_host: "10.0.0.9", ...values });
 	const location = (id, type) => ({ id, proxy_host_id: id, location_type: type, path: "^/api/\\d{3}$" });
-	const types = [null, "", "@", "=", "= ", "~ ", "~* ", "^~ ", '"/x', "/x #", "/x "];
+	const types = [null, "", "@", "= ", "~ ", "~* ", "^~ ", "=", "~", "~*", "^~", "=\u00A0", '"/x', "/x #", "/x "];
 	const stageDir = await writeStage("quotes", {
 		proxy_hosts: {
 			proxy_host: [
@@ -496,7 +496,25 @@ it("names a host whose value would undo the quotes of the next one, and finds ch
 	const { notes } = await previewOf(stageDir);
 	assert.deepEqual(
 		notes.map(({ code, names }) => [code, names]),
-		[["custom-config", ["p9.test", "p10.test", "p11.test", "p20.test", "p21.test", "p22.test", "p23.test"]]],
+		[
+			[
+				"custom-config",
+				[
+					"p8.test",
+					"p9.test",
+					"p10.test",
+					"p11.test",
+					"p12.test",
+					"p13.test",
+					"p14.test",
+					"p15.test",
+					"p20.test",
+					"p21.test",
+					"p22.test",
+					"p23.test",
+				],
+			],
+		],
 	);
 });
 
