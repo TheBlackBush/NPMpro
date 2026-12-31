@@ -27,14 +27,31 @@ const ITEMS = {
 
 // raw nginx configuration, or a plain value that would end its own line in the host config
 const CONFIG_FIELDS = ["advanced_config", "npmpro_location_config", "npmpro_advanced_config"];
-const TARGET_FIELDS = ["forward_host", "forward_domain_name", "forwarding_host"];
-const ENDS_TARGET = /[\s;{}]/u;
+// numbers too: SQLite keeps text in a number column
+const PLAIN_FIELDS = [
+	"forward_scheme",
+	"forward_host",
+	"forward_port",
+	"forward_http_code",
+	"forward_domain_name",
+	"incoming_port",
+	"forwarding_host",
+	"forwarding_port",
+	"certificate_id",
+	"npmpro_mtls_certificate_id",
+	"npmpro_auth_request_upstream",
+	"directive",
+	"address",
+];
+// these may hold a space
+const PATH_FIELDS = ["location_type", "path"];
+const ENDS_PLAIN = /[\s;{}]/u;
 const ENDS_PATH = /[;{}\n]/u;
 const hasOwnConfig = (row) =>
 	CONFIG_FIELDS.some((field) => String(row[field] ?? "").trim() !== "") ||
-	TARGET_FIELDS.some((field) => ENDS_TARGET.test(row[field] ?? "")) ||
-	ENDS_PATH.test(row.path ?? "") ||
-	(row.domain_names ?? []).some((name) => ENDS_TARGET.test(name));
+	PLAIN_FIELDS.some((field) => ENDS_PLAIN.test(row[field] ?? "")) ||
+	PATH_FIELDS.some((field) => ENDS_PATH.test(row[field] ?? "")) ||
+	(row.domain_names ?? []).some((name) => ENDS_PLAIN.test(name));
 
 /** What works on but wants a look here: [{ code, names }] */
 const itemNotes = async (stageDir, now) => {
@@ -47,6 +64,8 @@ const itemNotes = async (stageDir, now) => {
 	}
 	const { certificate } = await readData(stageDir, "certificates");
 	const { stream } = await readData(stageDir, "streams");
+	const { access_list: lists, access_list_client: clients = [] } = await readData(stageDir, "access_lists");
+	const oddLists = new Set(clients.filter(hasOwnConfig).map((client) => client.access_list_id));
 	return [
 		{
 			code: "certificate-expired",
@@ -59,6 +78,7 @@ const itemNotes = async (stageDir, now) => {
 					.filter((row) => hasOwnConfig(row) || row.locations?.some(hasOwnConfig))
 					.map(hostName),
 				...stream.filter(hasOwnConfig).map(streamName),
+				...lists.filter((list) => oddLists.has(list.id)).map((list) => `access list ${list.name}`),
 			],
 		},
 		{

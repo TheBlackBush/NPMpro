@@ -379,6 +379,55 @@ it("names every host that brings nginx configuration, also inside a plain value"
 	]);
 });
 
+it("names what brings nginx configuration inside a number, a scheme or an access list rule", async () => {
+	const end = "80; } location /x { return 200";
+	const host = (id, values) => ({ id, domain_names: [`p${id}.test`], forward_host: "10.0.0.9", ...values });
+	const stageDir = await writeStage("odd-fields", {
+		proxy_hosts: {
+			proxy_host: [
+				host(1, { forward_scheme: "http", forward_port: 80, certificate_id: 3 }),
+				host(2, { forward_port: end }),
+				host(3, { certificate_id: end }),
+				host(4, { npmpro_auth_request_upstream: `http://auth.lan:${end}` }),
+				host(5),
+				host(6),
+			],
+			npmpro_location: [
+				{ id: 1, proxy_host_id: 5, path: "/a", location_type: "^~ ", forward_port: 8080 },
+				{ id: 2, proxy_host_id: 6, path: "/a", location_type: "/b { return 200; } location " },
+			],
+		},
+		redirection_hosts: {
+			redirection_host: [
+				{ id: 1, domain_names: ["r1.test"], forward_http_code: 301, forward_scheme: "$scheme" },
+				{ id: 2, domain_names: ["r2.test"], forward_http_code: "200 x; } location /y { return 301" },
+				{ id: 3, domain_names: ["r3.test"], forward_http_code: 301, forward_scheme: "x; return 302 http" },
+			],
+		},
+		streams: { stream: [{ id: 1, incoming_port: 5000, forwarding_host: "10.0.0.9", forwarding_port: "1; }" }] },
+		access_lists: {
+			access_list: [
+				{ id: 1, name: "office" },
+				{ id: 2, name: "odd" },
+			],
+			access_list_client: [
+				{ id: 1, access_list_id: 1, directive: "allow", address: "10.0.0.0/8" },
+				{ id: 2, access_list_id: 2, directive: "allow", address: "all; } location /z { return 200" },
+			],
+		},
+	});
+	const { notes } = await previewOf(stageDir);
+	assert.deepEqual(
+		notes.map(({ code, names }) => [code, names]),
+		[
+			[
+				"custom-config",
+				["p2.test", "p3.test", "p4.test", "p6.test", "r2.test", "r3.test", "stream 5000", "access list odd"],
+			],
+		],
+	);
+});
+
 it("lists the administrators first, so that a long list of users never hides one", async () => {
 	const user = Array.from({ length: 230 }, (_, id) => ({
 		id,
