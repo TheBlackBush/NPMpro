@@ -248,7 +248,102 @@ async function lostMove({ admin }) {
 	}
 }
 
+// The setup page with canned answers, in a session of its own: without the switch NPMpro opens after the account, with
+// it the takeover is the second step of the same page, also while the backend does not answer.
+async function setupPage({ admin, browser, base }) {
+	const context = await browser.newContext({
+		ignoreHTTPSErrors: true,
+		locale: "en-US",
+		baseURL: base,
+		storageState: await admin.context.storageState(),
+	});
+	const page = await context.newPage();
+	const answer = (body, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+	const health = await admin.api("GET", "/");
+	let exists = false;
+	let away = false;
+	const created = [];
+	const routes = {
+		"**/api/tokens": () => answer({ expires: new Date(Date.now() + 3_600_000).toISOString() }),
+		"**/api/migration": () => answer({ available: true, reasons: [], folder: true, max_upload: 1000 }),
+		"**/api/migration/folder": () => answer({ token: "flow-token", preview: PREVIEW }),
+		"**/api/migration/flow-token": () => answer(true),
+		"**/api/migration/flow-token/apply": () => answer(RESULT),
+		"**/api/database": () => answer({ source: "default", engine: "sqlite", tables: [], move: null }),
+	};
+	for (const [url, response] of Object.entries(routes)) {
+		// biome-ignore lint/performance/noAwaitInLoops: a few short calls
+		await page.route(url, (route) => route.fulfill(response()));
+	}
+	await page.route(
+		(url) => url.pathname === "/api/",
+		(route) => route.fulfill(away ? answer({}, 502) : answer({ ...health, setup: exists })),
+	);
+	await page.route("**/api/users/setup", (route) => {
+		created.push(route.request().postDataJSON());
+		exists = true;
+		return route.fulfill(answer({ id: 1, email: "flow@example.com" }, 201));
+	});
+	const fill = async () => {
+		await page.goto("/");
+		await page.locator("#name").fill("Flow Setup");
+		await page.locator("#email").fill("flow@example.com");
+		await page.locator("#password").fill("flow-password");
+	};
+	const heading = (name) => page.getByRole("heading", { level: 1, name, exact: true });
+	const dashboard = () => page.locator("main").getByRole("heading", { name: "Dashboard" }).first();
+	const steps = page.getByRole("list", { name: "Setup steps" });
+	const takeOver = page.getByRole("switch", { name: "Take over an existing" });
+	try {
+		await fill();
+		if ((await steps.count()) > 0 || (await takeOver.isChecked())) throw new Error("the takeover is on by itself");
+		await page.getByRole("button", { name: "Create account", exact: true }).click();
+		await dashboard().waitFor();
+
+		exists = false;
+		await fill();
+		await takeOver.click();
+		await steps.waitFor();
+		await page.getByRole("button", { name: "Create account and continue" }).click();
+		await heading("Your old installation").waitFor();
+		if ((await page.getByRole("dialog").count()) > 0) throw new Error("the takeover opened in a window");
+		await page.waitForFunction(() => document.activeElement?.textContent === "Your old installation");
+		// a database move restarts the backend: the page stays
+		away = true;
+		// the first failed check is repeated once, the third comes after the page has shown what it makes of them
+		for (let failed = 0; failed < 3; failed += 1) {
+			// biome-ignore lint/performance/noAwaitInLoops: one check after the other
+			await page.waitForResponse((response) => response.status() === 502, { timeout: 25_000 });
+		}
+		await heading("Your old installation").waitFor({ timeout: 1000 });
+		away = false;
+		await page.getByRole("button", { name: "Use the mounted folder" }).click();
+		await heading("This is what comes over").waitFor();
+		await page.getByRole("button", { name: "Skip", exact: true }).waitFor();
+		await page.getByRole("button", { name: "Next", exact: true }).click();
+		await heading("Where should the data go?").waitFor();
+		await page.getByRole("button", { name: "Skip", exact: true }).waitFor();
+		await page.getByRole("button", { name: "Take over now" }).click();
+		await heading("The old installation was taken over.").waitFor();
+		await page.getByText("flow-auto.npmpro").waitFor();
+		await page.getByRole("button", { name: "Open NPMpro", exact: true }).click();
+		await dashboard().waitFor();
+
+		exists = false;
+		await fill();
+		await takeOver.click();
+		await page.getByRole("button", { name: "Create account and continue" }).click();
+		await page.getByRole("button", { name: "Skip and open NPMpro" }).click();
+		await dashboard().waitFor();
+		if (created.length !== 3 || created.some((user) => "take_over" in user))
+			throw new Error(`the setup sent ${JSON.stringify(created.map(Object.keys))}`);
+	} finally {
+		await context.close();
+	}
+}
+
 export const migrationFlows = [
+	{ name: "takeover on the setup page", run: setupPage },
 	{ name: "takeover on a used instance", run: usedInstance },
 	{ name: "takeover wizard", run: wizard },
 	{ name: "takeover move without an answer", run: lostMove },

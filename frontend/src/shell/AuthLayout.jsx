@@ -5,7 +5,7 @@ import { LanguageMenu } from "./LanguageMenu";
 import { MaintenanceBanner } from "./MaintenanceBanner";
 import { ThemeMenu } from "./ThemeMenu";
 
-const WIDTHS = { sm: "max-w-sm", md: "max-w-md" };
+const WIDTHS = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl" };
 
 /**
  * The frame of the pages shown without a session (Login, Setup, Unhealthy): the logo, the language and theme menus
@@ -13,7 +13,8 @@ const WIDTHS = { sm: "max-w-sm", md: "max-w-md" };
  * router or session.
  *
  * @param {Object} props
- * @param {"sm"|"md"} [props.width]  the column width: sm for sign-in, md for the longer setup form
+ * @param {"sm"|"md"|"lg"} [props.width]  the column width: sm for sign-in, md for the longer setup form, lg for
+ *        the takeover after it
  */
 export function AuthLayout({ width = "sm", children }) {
 	return (
