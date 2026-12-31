@@ -5,6 +5,8 @@ import { after, before, it } from "node:test";
 import { inspect } from "node:util";
 import { startApi } from "./support/api.js";
 
+const LEAK = /FAKE-leak/u;
+
 let api;
 let certbot;
 
@@ -54,7 +56,7 @@ it("keeps a quoted credential line out of the error of a failing run", async () 
 	await api.outside.hookCommand("certbot", `#!/bin/sh\necho "${said}" >&2\nexit 1\n`);
 	const error = await certbot.runCertbot(["certonly"]).catch((err) => err);
 	assert.equal(error.message, "Invalid line ([hidden]) (matched as neither section nor keyword) at line 2.");
-	assert.doesNotMatch(inspect(error, { depth: 5 }), /FAKE-leak/u);
+	assert.doesNotMatch(inspect(error, { depth: 5 }), LEAK);
 	await api.outside.hookCommand("certbot", `#!/bin/sh\necho "${said}"\n`);
-	assert.doesNotMatch(await certbot.runCertbot(["renew"]), /FAKE-leak/u);
+	assert.doesNotMatch(await certbot.runCertbot(["renew"]), LEAK);
 });
