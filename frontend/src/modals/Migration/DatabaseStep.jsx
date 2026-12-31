@@ -1,15 +1,16 @@
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { useFormState, useWatch } from "react-hook-form";
-import { AppModal, Button, ErrorAlert, HookForm, useAppForm, useFocusFirstError } from "src/components";
+import { Button, ErrorAlert, HookForm, useAppForm, useFocusFirstError } from "src/components";
 import { useTestDatabase } from "src/hooks";
+import { cn } from "src/lib/utils";
 import { T } from "src/locale";
 import { canMove, initialTarget, moveHint, payloadKey, testOfValues, toPayload } from "src/modules/DatabaseMove";
 import { errorPaths } from "src/modules/HookForm";
 import { TARGET_FIELDS, TargetFields, validateTarget } from "src/pages/Settings/Database/TargetFields";
 import { StatusAlert } from "src/pages/Settings/StatusAlert";
 
-function Fields({ tested, refusals, onBack }) {
+function Fields({ frame: { Body, Footer }, tested, refusals, onBack, onSkip }) {
 	const { isSubmitting, errors } = useFormState();
 	const focusFirstError = useFocusFirstError();
 	const hintId = useId();
@@ -22,7 +23,7 @@ function Fields({ tested, refusals, onBack }) {
 	const blocked = errorPaths(errors).length > 0;
 	return (
 		<>
-			<AppModal.Body>
+			<Body>
 				<p className="mb-3">
 					<T id="migration.database.intro" />
 				</p>
@@ -42,12 +43,23 @@ function Fields({ tested, refusals, onBack }) {
 						<T id="migration.database.refusals" data={{ columns: refusals.join(", ") }} />
 					</StatusAlert>
 				) : null}
-			</AppModal.Body>
-			<AppModal.Footer>
+			</Body>
+			<Footer>
+				{onSkip ? (
+					<Button variant="ghost" onClick={onSkip} disabled={isSubmitting}>
+						<T id="migration.skip" />
+					</Button>
+				) : null}
 				<Button variant="ghost" onClick={onBack} disabled={isSubmitting}>
 					<T id="migration.back" />
 				</Button>
-				<div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+				{/* with Skip as a third button the group takes a line of its own where the three do not fit */}
+				<div
+					className={cn(
+						"flex flex-wrap items-center justify-end gap-2",
+						onSkip ? "ms-auto max-w-full" : "min-w-0 flex-1",
+					)}
+				>
 					{hint ? (
 						<span id={hintId} className="text-right text-sm text-muted-foreground">
 							<T id={hint} />
@@ -66,7 +78,7 @@ function Fields({ tested, refusals, onBack }) {
 						<T id={ready ? "migration.apply" : "settings.database.test"} />
 					</Button>
 				</div>
-			</AppModal.Footer>
+			</Footer>
 		</>
 	);
 }
@@ -75,11 +87,13 @@ function Fields({ tested, refusals, onBack }) {
  * Where the data goes: SQLite, or a server that passed the connection test
  *
  * @param {Object}   props
+ * @param {Object}   props.frame     of the wizard
  * @param {string[]} props.refusals  the columns with a value that a server would refuse
  * @param {Function} props.onBack
+ * @param {?Function} props.onSkip   leaves the wizard, null without such a button
  * @param {Function} props.onApply   (target payload, or null for SQLite) => void
  */
-function DatabaseStep({ refusals, onBack, onApply }) {
+function DatabaseStep({ frame, refusals, onBack, onSkip, onApply }) {
 	const testDatabase = useTestDatabase();
 	const [tested, setTested] = useState(null);
 	const [defaultValues] = useState(() => initialTarget("sqlite"));
@@ -102,8 +116,8 @@ function DatabaseStep({ refusals, onBack, onApply }) {
 		}
 	};
 	return (
-		<HookForm methods={methods} onSubmit={onSubmit}>
-			<Fields tested={tested} refusals={refusals} onBack={onBack} />
+		<HookForm methods={methods} onSubmit={onSubmit} className={frame.page ? "contents" : undefined}>
+			<Fields frame={frame} tested={tested} refusals={refusals} onBack={onBack} onSkip={onSkip} />
 		</HookForm>
 	);
 }

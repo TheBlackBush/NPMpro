@@ -16,7 +16,7 @@ import {
 	withToast,
 } from "./lib.js";
 
-const INVALID = "This username is not valid";
+const INVALID = "This username is not valid. Use 2 to 32 letters";
 const REFUSED = "Invalid email address, username or password";
 
 const profile = (page) => {
