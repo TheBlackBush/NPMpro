@@ -25,7 +25,16 @@ const ITEMS = {
 	settings_default_site: ["setting", (row) => row.value],
 };
 
-const hasOwnConfig = (row) => Boolean(row.advanced_config?.trim());
+// raw nginx configuration, or a plain value that would end its own line in the host config
+const CONFIG_FIELDS = ["advanced_config", "npmpro_location_config", "npmpro_advanced_config"];
+const TARGET_FIELDS = ["forward_host", "forward_domain_name", "forwarding_host"];
+const ENDS_TARGET = /[\s;{}]/u;
+const ENDS_PATH = /[;{}\n]/u;
+const hasOwnConfig = (row) =>
+	CONFIG_FIELDS.some((field) => String(row[field] ?? "").trim() !== "") ||
+	TARGET_FIELDS.some((field) => ENDS_TARGET.test(row[field] ?? "")) ||
+	ENDS_PATH.test(row.path ?? "") ||
+	(row.domain_names ?? []).some((name) => ENDS_TARGET.test(name));
 
 /** What works on but wants a look here: [{ code, names }] */
 const itemNotes = async (stageDir, now) => {
@@ -49,7 +58,7 @@ const itemNotes = async (stageDir, now) => {
 				...[...hosts, ...others]
 					.filter((row) => hasOwnConfig(row) || row.locations?.some(hasOwnConfig))
 					.map(hostName),
-				...stream.filter((row) => row.npmpro_advanced_config?.trim()).map(streamName),
+				...stream.filter(hasOwnConfig).map(streamName),
 			],
 		},
 		{
@@ -95,10 +104,12 @@ const buildPreview = async ({ stageDir, project, dropped, notes, refusals, skipp
 		items[typeId] = shown(rows.slice(0, MAX_NAMES).map(name));
 	}
 	const { user } = await readData(stageDir, "users");
-	const users = user.slice(0, MAX_NAMES).map((row) => ({
+	const isAdmin = (row) => (row.roles ?? []).includes("admin");
+	// the administrators first: their old passwords work here, so a long list must not hide one
+	const users = [...user.filter(isAdmin), ...user.filter((row) => !isAdmin(row))].slice(0, MAX_NAMES).map((row) => ({
 		name: cut(row.name),
 		email: cut(row.email),
-		is_admin: (row.roles ?? []).includes("admin"),
+		is_admin: isAdmin(row),
 		is_disabled: Boolean(row.is_disabled),
 		is_you: String(row.email).toLowerCase() === adminEmail.toLowerCase(),
 	}));

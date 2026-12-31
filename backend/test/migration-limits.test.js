@@ -307,3 +307,90 @@ it("answers while many locations are looked through, and shortens the names it s
 	]);
 	assert.equal(preview.items.proxy_hosts[0].length, 1000);
 });
+
+const writeStage = async (name, rows) => {
+	const stageDir = path.join(root, name);
+	const files = {
+		proxy_hosts: { proxy_host: [], npmpro_location: [] },
+		redirection_hosts: { redirection_host: [] },
+		dead_hosts: { dead_host: [] },
+		streams: { stream: [] },
+		certificates: { certificate: [] },
+		access_lists: { access_list: [] },
+		dns_credentials: { npmpro_dns_credential: [] },
+		settings_default_site: { setting: [] },
+		users: { user: [] },
+		...rows,
+	};
+	await mkdir(path.join(stageDir, "data"), { recursive: true });
+	for (const [type, data] of Object.entries(files))
+		await writeFile(path.join(stageDir, "data", `${type}.json`), JSON.stringify(data));
+	return stageDir;
+};
+
+it("names every host that brings nginx configuration, also inside a plain value", async () => {
+	const inject = "10.0.0.9; } location /x { root /data";
+	const host = (id, name, values) => ({ id, domain_names: [name], forward_host: "10.0.0.9", ...values });
+	const stageDir = await writeStage("own-config", {
+		proxy_hosts: {
+			proxy_host: [
+				host(1, "plain.test", { forward_host: "app.lan" }),
+				host(2, "main-location.test", { npmpro_location_config: "add_header X-A 1;" }),
+				host(3, "target.test", { forward_host: inject }),
+				host(4, "location-target.test"),
+				host(5, "location-path.test"),
+				host(6, "ipv6-regex.test", { forward_host: "[2001:db8::1]" }),
+				host(7, "blank.test", { npmpro_location_config: " " }),
+			],
+			npmpro_location: [
+				{ id: 1, proxy_host_id: 4, path: "/a", forward_host: inject },
+				{ id: 2, proxy_host_id: 5, path: "/a { return 200; } location /b", forward_host: "10.0.0.9" },
+				{ id: 3, proxy_host_id: 6, path: "\\.(php|html)$", forward_host: "$upstream" },
+			],
+		},
+		redirection_hosts: {
+			redirection_host: [
+				{ id: 1, domain_names: ["redirect.test"], forward_domain_name: "a.test; } location /y {" },
+			],
+		},
+		dead_hosts: { dead_host: [{ id: 1, domain_names: ["dead.test; } server {"] }] },
+		streams: {
+			stream: [
+				{ id: 1, incoming_port: 5000, forwarding_host: "10.0.0.9" },
+				{ id: 2, incoming_port: 5001, forwarding_host: "10.0.0.9; }" },
+			],
+		},
+	});
+	const { notes } = await previewOf(stageDir);
+	assert.deepEqual(notes, [
+		{
+			code: "custom-config",
+			count: 7,
+			names: [
+				"main-location.test",
+				"target.test",
+				"location-target.test",
+				"location-path.test",
+				"redirect.test",
+				"dead.test; } server {",
+				"stream 5001",
+			],
+		},
+	]);
+});
+
+it("lists the administrators first, so that a long list of users never hides one", async () => {
+	const user = Array.from({ length: 230 }, (_, id) => ({
+		id,
+		name: `u${id}`,
+		email: `u${id}@example.com`,
+		roles: id === 0 || id === 229 ? ["admin"] : [],
+	}));
+	const { users, counts } = await previewOf(await writeStage("many-users", { users: { user } }));
+	assert.equal(counts.users, 230);
+	assert.equal(users.length, 200);
+	assert.deepEqual(
+		users.slice(0, 3).map(({ name }) => name),
+		["u0", "u229", "u1"],
+	);
+});
