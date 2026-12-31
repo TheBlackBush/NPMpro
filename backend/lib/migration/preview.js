@@ -47,19 +47,19 @@ const PLAIN_FIELDS = [
 	"directive",
 	"address",
 ];
-const ENDS_PLAIN = /[\s;{}]/u;
-// may hold a space
-const ENDS_LOCATION_TYPE = /[;{}\n]/u;
+// a quote too: it would undo the quotes of the next value
+const ENDS_PLAIN = /[\s;{}"']/u;
+const LOCATION_TYPES = new Set(["", "@", "=", "~", "~*", "^~"]);
 // domain names and location paths are quoted, but the names are also in a comment at the top of the file
 const LINE_BREAK = /[\r\n]/u;
 const hasOwnConfig = (row) =>
 	CONFIG_FIELDS.some((field) => String(row[field] ?? "").trim() !== "") ||
 	PLAIN_FIELDS.some((field) => ENDS_PLAIN.test(row[field] ?? "")) ||
-	ENDS_LOCATION_TYPE.test(row.location_type ?? "") ||
+	!LOCATION_TYPES.has(String(row.location_type ?? "").trimEnd()) ||
 	(row.domain_names ?? []).some((name) => LINE_BREAK.test(name));
 
 // the ids of the rows whose child rows bring configuration
-const ownersOf = (children, key) => new Set(children.filter(hasOwnConfig).map((child) => child[key]));
+const ownersOf = (children, key) => new Set(children.filter(hasOwnConfig).map((child) => String(child[key])));
 
 /** What works on but wants a look here: [{ code, names }] */
 const itemNotes = async (stageDir, now) => {
@@ -69,8 +69,8 @@ const itemNotes = async (stageDir, now) => {
 		npmpro_proxy_host_server: hostServers = [],
 		npmpro_location_server: locationServers = [],
 	} = await readData(stageDir, "proxy_hosts");
-	const byHost = Map.groupBy(locations, (location) => location.proxy_host_id);
-	const hosts = proxies.map((row) => ({ ...row, locations: byHost.get(row.id) ?? [] }));
+	const byHost = Map.groupBy(locations, (location) => String(location.proxy_host_id));
+	const hosts = proxies.map((row) => ({ ...row, locations: byHost.get(String(row.id)) ?? [] }));
 	const oddHosts = ownersOf(hostServers, "proxy_host_id");
 	const oddLocations = ownersOf(locationServers, "location_id");
 	const others = [];
@@ -94,13 +94,15 @@ const itemNotes = async (stageDir, now) => {
 					.filter(
 						(row) =>
 							hasOwnConfig(row) ||
-							oddHosts.has(row.id) ||
-							row.locations.some((location) => hasOwnConfig(location) || oddLocations.has(location.id)),
+							oddHosts.has(String(row.id)) ||
+							row.locations.some(
+								(location) => hasOwnConfig(location) || oddLocations.has(String(location.id)),
+							),
 					)
 					.map(hostName),
 				...others.filter(hasOwnConfig).map(hostName),
-				...stream.filter((row) => hasOwnConfig(row) || oddStreams.has(row.id)).map(streamName),
-				...lists.filter((list) => oddLists.has(list.id)).map((list) => `access list ${list.name}`),
+				...stream.filter((row) => hasOwnConfig(row) || oddStreams.has(String(row.id))).map(streamName),
+				...lists.filter((list) => oddLists.has(String(list.id))).map((list) => `access list ${list.name}`),
 			],
 		},
 		{

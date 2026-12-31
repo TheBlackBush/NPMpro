@@ -470,6 +470,36 @@ it("names what brings nginx configuration in a load balancing group", async () =
 	);
 });
 
+it("names a host whose value would undo the quotes of the next one, and finds children by any form of id", async () => {
+	const host = (id, values) => ({ id, domain_names: [`p${id}.test`], forward_host: "10.0.0.9", ...values });
+	const location = (id, type) => ({ id, proxy_host_id: id, location_type: type, path: "^/api/\\d{3}$" });
+	const types = [null, "", "@", "=", "= ", "~ ", "~* ", "^~ ", '"/x', "/x #", "/x "];
+	const stageDir = await writeStage("quotes", {
+		proxy_hosts: {
+			proxy_host: [
+				...types.map((_, index) => host(index + 1)),
+				host(20, { npmpro_lb_hash_key: '"' }),
+				host(21, { forward_host: "'app" }),
+				host(22),
+				host(23),
+			],
+			npmpro_location: [
+				...types.map((type, index) => location(index + 1, type)),
+				{ id: 30, proxy_host_id: "22", path: "/a", forward_host: "a;" },
+			],
+			npmpro_proxy_host_server: [{ id: 1, proxy_host_id: "23", host: "a;" }],
+		},
+		redirection_hosts: {
+			redirection_host: [{ id: 1, domain_names: ["r.test"], forward_domain_name: "example.com/#/x" }],
+		},
+	});
+	const { notes } = await previewOf(stageDir);
+	assert.deepEqual(
+		notes.map(({ code, names }) => [code, names]),
+		[["custom-config", ["p9.test", "p10.test", "p11.test", "p20.test", "p21.test", "p22.test", "p23.test"]]],
+	);
+});
+
 it("lists the administrators first, so that a long list of users never hides one", async () => {
 	const user = Array.from({ length: 230 }, (_, id) => ({
 		id,
