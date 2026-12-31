@@ -40,32 +40,48 @@ const PLAIN_FIELDS = [
 	"certificate_id",
 	"npmpro_mtls_certificate_id",
 	"npmpro_auth_request_upstream",
+	"npmpro_lb_hash_key",
+	// of an extra server
+	"host",
+	// of an access list rule
 	"directive",
 	"address",
 ];
-// these may hold a space
-const PATH_FIELDS = ["location_type", "path"];
 const ENDS_PLAIN = /[\s;{}]/u;
-const ENDS_PATH = /[;{}\n]/u;
+// may hold a space
+const ENDS_LOCATION_TYPE = /[;{}\n]/u;
+// domain names and location paths are quoted, but the names are also in a comment at the top of the file
+const LINE_BREAK = /[\r\n]/u;
 const hasOwnConfig = (row) =>
 	CONFIG_FIELDS.some((field) => String(row[field] ?? "").trim() !== "") ||
 	PLAIN_FIELDS.some((field) => ENDS_PLAIN.test(row[field] ?? "")) ||
-	PATH_FIELDS.some((field) => ENDS_PATH.test(row[field] ?? "")) ||
-	(row.domain_names ?? []).some((name) => ENDS_PLAIN.test(name));
+	ENDS_LOCATION_TYPE.test(row.location_type ?? "") ||
+	(row.domain_names ?? []).some((name) => LINE_BREAK.test(name));
+
+// the ids of the rows whose child rows bring configuration
+const ownersOf = (children, key) => new Set(children.filter(hasOwnConfig).map((child) => child[key]));
 
 /** What works on but wants a look here: [{ code, names }] */
 const itemNotes = async (stageDir, now) => {
-	const { proxy_host: proxies, npmpro_location: locations } = await readData(stageDir, "proxy_hosts");
+	const {
+		proxy_host: proxies,
+		npmpro_location: locations,
+		npmpro_proxy_host_server: hostServers = [],
+		npmpro_location_server: locationServers = [],
+	} = await readData(stageDir, "proxy_hosts");
 	const byHost = Map.groupBy(locations, (location) => location.proxy_host_id);
 	const hosts = proxies.map((row) => ({ ...row, locations: byHost.get(row.id) ?? [] }));
+	const oddHosts = ownersOf(hostServers, "proxy_host_id");
+	const oddLocations = ownersOf(locationServers, "location_id");
 	const others = [];
 	for (const typeId of ["redirection_hosts", "dead_hosts"]) {
 		others.push(...(await readData(stageDir, typeId))[ITEMS[typeId][0]]);
 	}
 	const { certificate } = await readData(stageDir, "certificates");
-	const { stream } = await readData(stageDir, "streams");
+	const { stream, npmpro_stream_server: streamServers = [] } = await readData(stageDir, "streams");
+	const oddStreams = ownersOf(streamServers, "stream_id");
 	const { access_list: lists, access_list_client: clients = [] } = await readData(stageDir, "access_lists");
-	const oddLists = new Set(clients.filter(hasOwnConfig).map((client) => client.access_list_id));
+	const oddLists = ownersOf(clients, "access_list_id");
 	return [
 		{
 			code: "certificate-expired",
@@ -74,10 +90,16 @@ const itemNotes = async (stageDir, now) => {
 		{
 			code: "custom-config",
 			names: [
-				...[...hosts, ...others]
-					.filter((row) => hasOwnConfig(row) || row.locations?.some(hasOwnConfig))
+				...hosts
+					.filter(
+						(row) =>
+							hasOwnConfig(row) ||
+							oddHosts.has(row.id) ||
+							row.locations.some((location) => hasOwnConfig(location) || oddLocations.has(location.id)),
+					)
 					.map(hostName),
-				...stream.filter(hasOwnConfig).map(streamName),
+				...others.filter(hasOwnConfig).map(hostName),
+				...stream.filter((row) => hasOwnConfig(row) || oddStreams.has(row.id)).map(streamName),
 				...lists.filter((list) => oddLists.has(list.id)).map((list) => `access list ${list.name}`),
 			],
 		},

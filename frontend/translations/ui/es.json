@@ -1450,7 +1450,7 @@
 	"migration.note.certificate-expired": "Certificados caducados ({count})",
 	"migration.note.certificate-files": "Certificados sin sus archivos: vuelve a solicitarlos o a subirlos ({count})",
 	"migration.note.certificate-renewal": "Certificados que no se renovarán solos: funcionan hasta que caduquen y entonces tendrás que volver a solicitarlos ({count})",
-	"migration.note.custom-config": "Hosts y streams con su propia configuración de nginx: comprueba que sigan funcionando ({count})",
+	"migration.note.custom-config": "Hosts, streams y listas de acceso con su propia configuración de nginx: comprueba que sigan funcionando ({count})",
 	"migration.note.custom-files-skipped": "Archivos nginx personalizados que se dejan fuera porque sus nombres o carpetas no se aceptan: añádelos tú mismo ({count})",
 	"migration.note.older-files": "Copias antiguas presentes en los archivos que se dejaron fuera ({count})",
 	"migration.note.other-databases": "Otras bases de datos encontradas y dejadas fuera ({count})",

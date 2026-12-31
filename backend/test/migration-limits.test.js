@@ -338,7 +338,7 @@ it("names every host that brings nginx configuration, also inside a plain value"
 				host(2, "main-location.test", { npmpro_location_config: "add_header X-A 1;" }),
 				host(3, "target.test", { forward_host: inject }),
 				host(4, "location-target.test"),
-				host(5, "location-path.test"),
+				host(5, "quoted-path.test"),
 				host(6, "ipv6-regex.test", { forward_host: "[2001:db8::1]" }),
 				host(7, "blank.test", { npmpro_location_config: " " }),
 			],
@@ -353,7 +353,12 @@ it("names every host that brings nginx configuration, also inside a plain value"
 				{ id: 1, domain_names: ["redirect.test"], forward_domain_name: "a.test; } location /y {" },
 			],
 		},
-		dead_hosts: { dead_host: [{ id: 1, domain_names: ["dead.test; } server {"] }] },
+		dead_hosts: {
+			dead_host: [
+				{ id: 1, domain_names: ["dead.test\n} server {"] },
+				{ id: 2, domain_names: ["~^(?<n>\\w{2,5})\\.dead\\.test$"] },
+			],
+		},
 		streams: {
 			stream: [
 				{ id: 1, incoming_port: 5000, forwarding_host: "10.0.0.9" },
@@ -365,14 +370,13 @@ it("names every host that brings nginx configuration, also inside a plain value"
 	assert.deepEqual(notes, [
 		{
 			code: "custom-config",
-			count: 7,
+			count: 6,
 			names: [
 				"main-location.test",
 				"target.test",
 				"location-target.test",
-				"location-path.test",
 				"redirect.test",
-				"dead.test; } server {",
+				"dead.test\n} server {",
 				"stream 5001",
 			],
 		},
@@ -425,6 +429,44 @@ it("names what brings nginx configuration inside a number, a scheme or an access
 				["p2.test", "p3.test", "p4.test", "p6.test", "r2.test", "r3.test", "stream 5000", "access list odd"],
 			],
 		],
+	);
+});
+
+it("names what brings nginx configuration in a load balancing group", async () => {
+	const inject = "10.0.0.7; } server { listen 8099";
+	const host = (id, values) => ({ id, domain_names: [`p${id}.test`], forward_host: "10.0.0.9", ...values });
+	const stream = (id) => ({ id, incoming_port: 5000 + id, forwarding_host: "10.0.0.9" });
+	const stageDir = await writeStage("groups", {
+		proxy_hosts: {
+			proxy_host: [
+				host(1, { npmpro_lb_hash_key: "$remote_addr" }),
+				host(2, { npmpro_lb_hash_key: "$host; } server { listen 8099" }),
+				host(3),
+				host(4),
+				host(5),
+			],
+			npmpro_location: [
+				{ id: 7, proxy_host_id: 4, path: "/a", forward_host: "10.0.0.9" },
+				{ id: 8, proxy_host_id: 5, path: "/a", npmpro_lb_hash_key: "$host; }" },
+			],
+			npmpro_proxy_host_server: [
+				{ id: 1, proxy_host_id: 1, host: "app-2.lan" },
+				{ id: 2, proxy_host_id: 3, host: inject },
+			],
+			npmpro_location_server: [{ id: 1, location_id: 7, host: inject }],
+		},
+		streams: {
+			stream: [stream(1), stream(2)],
+			npmpro_stream_server: [
+				{ id: 1, stream_id: 1, host: "[2001:db8::1]" },
+				{ id: 2, stream_id: 2, host: inject },
+			],
+		},
+	});
+	const { notes } = await previewOf(stageDir);
+	assert.deepEqual(
+		notes.map(({ code, names }) => [code, names]),
+		[["custom-config", ["p2.test", "p3.test", "p4.test", "p5.test", "stream 5002"]]],
 	);
 });
 

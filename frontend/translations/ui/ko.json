@@ -1450,7 +1450,7 @@
 	"migration.note.certificate-expired": "만료된 인증서({count})",
 	"migration.note.certificate-files": "파일이 없는 인증서: 다시 요청하거나 업로드하세요({count})",
 	"migration.note.certificate-renewal": "자동으로 갱신되지 않는 인증서: 만료될 때까지 작동하며, 만료되면 다시 요청하세요({count})",
-	"migration.note.custom-config": "자체 nginx 설정이 있는 호스트와 스트림: 계속 작동하는지 확인하세요({count})",
+	"migration.note.custom-config": "자체 nginx 설정이 있는 호스트, 스트림, 접근 정책: 계속 작동하는지 확인하세요({count})",
 	"migration.note.custom-files-skipped": "이름이나 폴더가 허용되지 않아 제외한 사용자 지정 nginx 파일입니다. 직접 추가하세요({count})",
 	"migration.note.older-files": "파일에 있었지만 제외한 이전 사본({count})",
 	"migration.note.other-databases": "발견했지만 제외한 다른 데이터베이스({count})",

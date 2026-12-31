@@ -1450,7 +1450,7 @@
 	"migration.note.certificate-expired": "Wygasłe certyfikaty ({count})",
 	"migration.note.certificate-files": "Certyfikaty bez plików: zamów je ponownie lub prześlij jeszcze raz ({count})",
 	"migration.note.certificate-renewal": "Certyfikaty, które nie odnowią się same: działają do wygaśnięcia, potem zamów je ponownie ({count})",
-	"migration.note.custom-config": "Hosty i strumienie z własną konfiguracją nginx: sprawdź, czy nadal działają ({count})",
+	"migration.note.custom-config": "Hosty, strumienie i listy dostępu z własną konfiguracją nginx: sprawdź, czy nadal działają ({count})",
 	"migration.note.custom-files-skipped": "Pominięte własne pliki nginx, których nazwy lub foldery nie są akceptowane: dodaj je samodzielnie ({count})",
 	"migration.note.older-files": "Starsze kopie w plikach, które pominięto ({count})",
 	"migration.note.other-databases": "Inne znalezione i pominięte bazy danych ({count})",

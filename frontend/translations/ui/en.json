@@ -1450,7 +1450,7 @@
 	"migration.note.certificate-expired": "Expired certificates ({count})",
 	"migration.note.certificate-files": "Certificates without their files: request or upload them again ({count})",
 	"migration.note.certificate-renewal": "Certificates that will not renew by themselves: they work until they expire, then request them again ({count})",
-	"migration.note.custom-config": "Hosts and streams with their own nginx configuration: check that they still work ({count})",
+	"migration.note.custom-config": "Hosts, streams and access lists with their own nginx configuration: check that they still work ({count})",
 	"migration.note.custom-files-skipped": "Custom nginx files that are left out, their names or folders are not accepted: add them yourself ({count})",
 	"migration.note.older-files": "Older copies in the files that were left out ({count})",
 	"migration.note.other-databases": "Other databases that were found and left out ({count})",
