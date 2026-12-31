@@ -1,3 +1,4 @@
+import { keepFieldFocus } from "src/components/AppModal";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "src/components/ui/card";
 import { T } from "src/locale";
 import { MigrationWizard } from "src/modals/Migration/MigrationWizard";
@@ -14,8 +15,11 @@ const TITLES = {
 function Page({ step, titleRef, children }) {
 	return (
 		<Card>
+			<h1 className="sr-only">
+				<T id="migration.title" />
+			</h1>
 			<CardHeader>
-				<CardTitle ref={titleRef} tabIndex={-1} role="heading" aria-level={1} className="text-xl outline-none">
+				<CardTitle ref={titleRef} tabIndex={-1} role="heading" aria-level={2} className="text-xl outline-none">
 					<T id={TITLES[step] ?? "migration.title"} />
 				</CardTitle>
 				{step === "source" ? (
@@ -29,9 +33,16 @@ function Page({ step, titleRef, children }) {
 	);
 }
 
-const PageFooter = ({ children }) => <CardFooter className="flex-wrap gap-2">{children}</CardFooter>;
+// data-window-body: an error alert inside takes the focus when it appears
+const PageBody = ({ children }) => <CardContent data-window-body="">{children}</CardContent>;
 
-const PAGE = { Frame: Page, Body: CardContent, Footer: PageFooter, page: true };
+const PageFooter = ({ children }) => (
+	<CardFooter className="flex-wrap gap-2" onMouseDownCapture={keepFieldFocus}>
+		{children}
+	</CardFooter>
+);
+
+const PAGE = { Frame: Page, Body: PageBody, Footer: PageFooter, page: true };
 
 /** The second step of the setup: the takeover wizard as a card of the page */
 export function TakeoverStep({ onClose }) {

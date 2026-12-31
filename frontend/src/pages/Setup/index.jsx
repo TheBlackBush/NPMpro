@@ -118,7 +118,8 @@ export default function Setup({ onTakingOver }) {
 
 	if (Takeover) {
 		return (
-			<AuthLayout width="lg">
+			// no language menu: its reload would end a running takeover before the move to a database server
+			<AuthLayout width="lg" languages={false}>
 				<SetupSteps current={2} />
 				<Takeover onClose={() => onTakingOver(false)} />
 			</AuthLayout>
@@ -193,7 +194,7 @@ export default function Setup({ onTakingOver }) {
 					<CardFooter className="flex-col">
 						<FormSubmit
 							stacked
-							className="w-full"
+							className="w-full [&_button]:h-auto [&_button]:min-h-9 [&_button]:py-1.5 [&_button]:whitespace-normal"
 							messageId="form.fix-fields.continue"
 							color="primary"
 							size="lg"

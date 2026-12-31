@@ -15,15 +15,16 @@ const WIDTHS = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl" };
  * @param {Object} props
  * @param {"sm"|"md"|"lg"} [props.width]  the column width: sm for sign-in, md for the longer setup form, lg for
  *        the takeover after it
+ * @param {boolean} [props.languages]  false hides the language menu: a choice reloads the page
  */
-export function AuthLayout({ width = "sm", children }) {
+export function AuthLayout({ width = "sm", languages = true, children }) {
 	return (
 		<div className="flex min-h-svh flex-col bg-muted/40">
 			<main className="flex flex-1 flex-col items-center justify-center px-4 pt-6 pb-6">
 				<div className={cn("flex w-full flex-col gap-6", WIDTHS[width] ?? WIDTHS.sm)}>
 					<BrandMark variant="stacked" size={120} alt="NPMpro" className="mx-auto" />
 					<div className="-my-4 flex justify-end gap-1">
-						<LanguageMenu />
+						{languages ? <LanguageMenu /> : null}
 						<ThemeMenu />
 					</div>
 					<MaintenanceBanner className="mb-0" />

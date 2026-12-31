@@ -262,12 +262,17 @@ async function setupPage({ admin, browser, base }) {
 	const health = await admin.api("GET", "/");
 	let exists = false;
 	let away = false;
+	let dropped = 0;
 	const created = [];
+	const folder = [answer(refusal("migration.error.nothing-found", 400), 400)];
 	const routes = {
 		"**/api/tokens": () => answer({ expires: new Date(Date.now() + 3_600_000).toISOString() }),
 		"**/api/migration": () => answer({ available: true, reasons: [], folder: true, max_upload: 1000 }),
-		"**/api/migration/folder": () => answer({ token: "flow-token", preview: PREVIEW }),
-		"**/api/migration/flow-token": () => answer(true),
+		"**/api/migration/folder": () => folder.shift() ?? answer({ token: "flow-token", preview: PREVIEW }),
+		"**/api/migration/flow-token": () => {
+			dropped += 1;
+			return answer(true);
+		},
 		"**/api/migration/flow-token/apply": () => answer(RESULT),
 		"**/api/database": () => answer({ source: "default", engine: "sqlite", tables: [], move: null }),
 	};
@@ -290,7 +295,7 @@ async function setupPage({ admin, browser, base }) {
 		await page.locator("#email").fill("flow@example.com");
 		await page.locator("#password").fill("flow-password");
 	};
-	const heading = (name) => page.getByRole("heading", { level: 1, name, exact: true });
+	const heading = (name) => page.getByRole("heading", { level: 2, name, exact: true });
 	const dashboard = () => page.locator("main").getByRole("heading", { name: "Dashboard" }).first();
 	const steps = page.getByRole("list", { name: "Setup steps" });
 	const takeOver = page.getByRole("switch", { name: "Take over an existing" });
@@ -308,7 +313,7 @@ async function setupPage({ admin, browser, base }) {
 		await heading("Your old installation").waitFor();
 		if ((await page.getByRole("dialog").count()) > 0) throw new Error("the takeover opened in a window");
 		await page.waitForFunction(() => document.activeElement?.textContent === "Your old installation");
-		// a database move restarts the backend: the page stays
+		// the page also stays while the backend does not answer, as after the restart of a database move
 		away = true;
 		// the first failed check is repeated once, the third comes after the page has shown what it makes of them
 		for (let failed = 0; failed < 3; failed += 1) {
@@ -317,6 +322,12 @@ async function setupPage({ admin, browser, base }) {
 		}
 		await heading("Your old installation").waitFor({ timeout: 1000 });
 		away = false;
+		if ((await page.getByRole("button", { name: "Select language" }).count()) > 0)
+			throw new Error("the language menu could reload the page during a takeover");
+		// a refused folder: the error takes the focus
+		await page.getByRole("button", { name: "Use the mounted folder" }).click();
+		await page.getByRole("alert").filter({ hasText: "No older installation was found" }).waitFor();
+		await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "alert");
 		await page.getByRole("button", { name: "Use the mounted folder" }).click();
 		await heading("This is what comes over").waitFor();
 		await page.getByRole("button", { name: "Skip", exact: true }).waitFor();
@@ -333,8 +344,11 @@ async function setupPage({ admin, browser, base }) {
 		await fill();
 		await takeOver.click();
 		await page.getByRole("button", { name: "Create account and continue" }).click();
-		await page.getByRole("button", { name: "Skip and open NPMpro" }).click();
+		await page.getByRole("button", { name: "Skip and open NPMpro" }).waitFor();
+		await page.getByRole("button", { name: "Use the mounted folder" }).click();
+		await page.getByRole("button", { name: "Skip", exact: true }).click();
 		await dashboard().waitFor();
+		if (dropped !== 1) throw new Error(`Skip dropped the opened files ${dropped} times`);
 		if (created.length !== 3 || created.some((user) => "take_over" in user))
 			throw new Error(`the setup sent ${JSON.stringify(created.map(Object.keys))}`);
 	} finally {

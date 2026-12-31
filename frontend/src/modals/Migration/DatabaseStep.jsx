@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { useFormState, useWatch } from "react-hook-form";
 import { Button, ErrorAlert, HookForm, useAppForm, useFocusFirstError } from "src/components";
 import { useTestDatabase } from "src/hooks";
+import { cn } from "src/lib/utils";
 import { T } from "src/locale";
 import { canMove, initialTarget, moveHint, payloadKey, testOfValues, toPayload } from "src/modules/DatabaseMove";
 import { errorPaths } from "src/modules/HookForm";
@@ -52,7 +53,13 @@ function Fields({ frame: { Body, Footer }, tested, refusals, onBack, onSkip }) {
 				<Button variant="ghost" onClick={onBack} disabled={isSubmitting}>
 					<T id="migration.back" />
 				</Button>
-				<div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+				{/* with Skip as a third button the group takes a line of its own where the three do not fit */}
+				<div
+					className={cn(
+						"flex flex-wrap items-center justify-end gap-2",
+						onSkip ? "ms-auto max-w-full" : "min-w-0 flex-1",
+					)}
+				>
 					{hint ? (
 						<span id={hintId} className="text-right text-sm text-muted-foreground">
 							<T id={hint} />

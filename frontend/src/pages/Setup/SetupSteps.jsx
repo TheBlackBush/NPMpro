@@ -33,6 +33,11 @@ export function SetupSteps({ current }) {
 							{number < current ? <Check className="size-3.5" aria-hidden="true" /> : number}
 						</span>
 						<T id={labelId} />
+						{number < current ? (
+							<span className="sr-only">
+								(<T id="settings.backup.done" />)
+							</span>
+						) : null}
 					</li>
 				);
 			})}

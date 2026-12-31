@@ -231,9 +231,11 @@ function MigrationWizard({ frame, show, onClose }) {
 	if (page && step === "source") {
 		footer = (
 			<>
-				<span className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">
-					<T id="migration.later" />
-				</span>
+				{status.data?.available ? (
+					<span className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">
+						<T id="migration.later" />
+					</span>
+				) : null}
 				<Button key="skip" onClick={close}>
 					<T id="migration.skip.open" />
 				</Button>
