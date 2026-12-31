@@ -1,0 +1,43 @@
+{
+	"operationId": "cancelMigration",
+	"summary": "Cancel a takeover",
+	"description": "Drops the session and its files. A session that has already ended is not an error; while its apply runs the answer is 409 backup.error.busy.\n\nNeeds: a signed-in session of an administrator (API tokens are refused)",
+	"tags": [
+		"migration"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		}
+	],
+	"parameters": [
+		{
+			"in": "path",
+			"name": "token",
+			"description": "The token of the preview",
+			"schema": {
+				"type": "string",
+				"pattern": "^[A-Za-z0-9_-]{1,128}$"
+			},
+			"required": true
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "true when the session is gone",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "boolean",
+						"example": true
+					},
+					"examples": {
+						"default": {
+							"value": true
+						}
+					}
+				}
+			}
+		}
+	}
+}

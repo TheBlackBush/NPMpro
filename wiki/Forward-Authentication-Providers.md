@@ -125,8 +125,8 @@ NPMpro reserves `/internal/authelia/authz` on the protected host. It passes `Rem
 
 [authentik](https://goauthentik.io) is an identity provider with users, flows, two-factor authentication and proxy providers. NPMpro talks to the **embedded outpost** of the authentik server; other outposts are not supported, so the upstream must point to the authentik server, not to an outpost container. Run authentik as described in its documentation and publish its https port on the host, for example `127.0.0.1:9443:9443`. In authentik:
 
-1. Create a **Proxy Provider** in the mode **Forward auth (single application)** (not Proxy or Forward auth (domain level)), with the address of the protected host as **External host** (`https://app.example.com`, scheme and domain exactly as the protected host).
-2. Create an **Application** that uses this provider.
+1. Create a **Proxy Provider** in the mode **Forward auth (single application)** (not Proxy or Forward auth (domain level)), with the address of the protected host as **External host** (`https://app.example.com`, scheme and domain exactly as the protected host). An **Authorization Flow** is required, for example `default-provider-authorization-implicit-consent`.
+2. Create an **Application** that uses this provider: open the arrow beside **New Application** and choose **with Existing Provider...**, because the button itself creates a new provider.
 3. Add the application to the **authentik Embedded Outpost** (Applications, Outposts).
 
 In NPMpro, create the proxy host for the authentik web interface as described in [Providers that need their own domain](#providers-that-need-their-own-domain) (scheme `https`, port `9443`), then:

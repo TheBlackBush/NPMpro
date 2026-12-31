@@ -380,7 +380,8 @@ const createBackupStore = ({
 		for (const [token, session] of sessions) {
 			if (session.entry.owner === owner) dropToken(token);
 		}
-		// a Settings session (an admin's) never goes for the cap, the oldest page session does
+		// a session of a restore in Settings never goes for the cap, the oldest of the others does: a page import or a
+		// takeover of an older installation
 		while (sessions.size >= MAX_SESSIONS) {
 			const oldest = [...sessions].find(([, session]) => session.entry.kind !== null);
 			if (!oldest) break;

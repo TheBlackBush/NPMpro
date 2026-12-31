@@ -61,6 +61,10 @@
 			"description": "The database in use and a move of NPMpro to another database (SQLite, MySQL or PostgreSQL). Administrators only."
 		},
 		{
+			"name": "migration",
+			"description": "Taking over an installation of nginx-proxy-manager or its fork into a new NPMpro. Administrators only."
+		},
+		{
 			"name": "users",
 			"description": "User accounts, their permissions, MFA and sign-in links. Managing users needs a signed-in session: no API token can create, list, change or delete users."
 		},
@@ -1042,6 +1046,31 @@
 			},
 			"post": {
 				"$ref": "./paths/database/move/post.json"
+			}
+		},
+		"/migration": {
+			"get": {
+				"$ref": "./paths/migration/get.json"
+			}
+		},
+		"/migration/upload": {
+			"post": {
+				"$ref": "./paths/migration/upload/post.json"
+			}
+		},
+		"/migration/folder": {
+			"post": {
+				"$ref": "./paths/migration/folder/post.json"
+			}
+		},
+		"/migration/{token}/apply": {
+			"post": {
+				"$ref": "./paths/migration/token/apply/post.json"
+			}
+		},
+		"/migration/{token}": {
+			"delete": {
+				"$ref": "./paths/migration/token/delete.json"
 			}
 		},
 		"/backups/types": {

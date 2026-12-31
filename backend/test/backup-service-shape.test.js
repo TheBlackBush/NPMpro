@@ -23,6 +23,7 @@ const SERVICE_KEYS = [
 	"remove",
 	"restore",
 	"scheduledBackup",
+	"takeOver",
 	"takePending",
 	"types",
 	"upload",

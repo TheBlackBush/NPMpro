@@ -70,7 +70,7 @@ function requestFailed(status, message_i18n) {
  * Parses an XMLHttpRequest response like processResponse. A non-2xx answer that is not JSON (for example the
  * 413 page of nginx) becomes an error with a translation id, so the caller never sees a JSON.parse failure.
  */
-function processXhr(xhr, reload = true) {
+function processXhr(xhr, reload = true, tooLargeId = "backup.error.too-large") {
 	let payload = null;
 	try {
 		payload = JSON.parse(xhr.responseText);
@@ -87,7 +87,7 @@ function processXhr(xhr, reload = true) {
 		error = new Error(payload.error.message_i18n ?? payload.error.message ?? `HTTP ${xhr.status}`);
 		error.payload = payload;
 	} else {
-		error = requestFailed(xhr.status, xhr.status === 413 ? "backup.error.too-large" : "error.request-failed");
+		error = requestFailed(xhr.status, xhr.status === 413 ? tooLargeId : "error.request-failed");
 	}
 	throw error;
 }
@@ -96,7 +96,7 @@ function processXhr(xhr, reload = true) {
  * POSTs a file as the raw body (application/octet-stream) and reports the upload progress as a fraction 0..1.
  * There is no size check on the client: the server limit applies.
  */
-export function upload({ url, params, file, onProgress, reload }, abortController) {
+export function upload({ url, params, file, onProgress, reload, tooLargeId }, abortController) {
 	return new Promise((resolve, reject) => {
 		const xhr = new XMLHttpRequest();
 		xhr.open("POST", buildUrl({ url, params }));
@@ -109,7 +109,7 @@ export function upload({ url, params, file, onProgress, reload }, abortControlle
 		}
 		xhr.addEventListener("load", () => {
 			try {
-				resolve(processXhr(xhr, reload));
+				resolve(processXhr(xhr, reload, tooLargeId));
 			} catch (err) {
 				reject(err);
 			}

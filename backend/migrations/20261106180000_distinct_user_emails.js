@@ -53,11 +53,7 @@ const up = async (knex) => {
 	logger.info(`[${migrateName}] Migrating Up...`);
 
 	const users = await knex("user").select("id", "email", "is_disabled").orderBy("id");
-	const groups = new Map();
-	for (const user of users) {
-		const key = normalize(user.email);
-		groups.set(key, [...(groups.get(key) ?? []), user]);
-	}
+	const groups = Map.groupBy(users, (user) => normalize(user.email));
 	const taken = new Set(groups.keys());
 
 	const changed = [];

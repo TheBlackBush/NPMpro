@@ -60,7 +60,7 @@ One host has one upstream per provider: a save that sets two different upstreams
 
 ### Things to know for every provider
 
-- **Access lists and Satisfy Any:** an access list on the same host still applies: the visitor needs to pass both. If the first access list uses Satisfy Any, a matching rule or a valid user skips the Auth Request too. The host dialog warns about this.
+- **Access lists and Satisfy Any:** an access list on the same host still applies: the visitor needs to pass both. If the first access list uses Satisfy Any, a matching rule or a valid user skips the Auth Request too. The host dialog warns about this. An access list **with users** and without Satisfy Any does not work together with an Auth Request: the browser never asks for the user and password, so visitors cannot get in. Use only addresses or countries in that list.
 - **mTLS:** on the **TLS** tab, with an mTLS certificate and **Make mTLS Optional**, the switch **mTLS bypass Auth Request** lets clients with a valid client certificate skip the forward authentication. Clients without one get the normal login.
 - **Headers from clients:** a client's own copies of the identity headers are removed on every host, so your service only sees the values NPMpro sets (list: [Headers from clients](Security-Network-and-TLS#headers-from-clients)).
 - **Helper paths:** NPMpro adds the paths that the provider needs to the protected host (named in each provider's section). They take precedence over your service, so your service cannot use them.

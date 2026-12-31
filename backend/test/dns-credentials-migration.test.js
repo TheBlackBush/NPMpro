@@ -72,6 +72,26 @@ it("groups certificates per owner, provider and credentials text", async () => {
 	await knex.destroy();
 });
 
+it("numbers very many credentials of one name without starting over for each", async () => {
+	const knex = await setup();
+	const count = 10_000;
+	await knex.raw("pragma synchronous = off");
+	await knex.raw("pragma journal_mode = memory");
+	await knex.raw(
+		"with recursive n(i) as (select 1 union all select i + 1 from n where i < ?) insert into certificate (owner_user_id, npmplus_dns_challenge, npmplus_dns_provider, npmplus_dns_provider_credentials) select 1, 1, 'cloudflare', 'token=' || i from n",
+		[count],
+	);
+	const started = performance.now();
+	await up(knex, { encrypt });
+	const took = performance.now() - started;
+	const names = await knex("npmplus_dns_credential").orderBy("id").pluck("name");
+	assert.deepEqual(names.slice(0, 3), ["Cloudflare", "Cloudflare 2", "Cloudflare 3"]);
+	assert.equal(names.at(-1), `Cloudflare ${count}`);
+	await knex.destroy();
+	// one search from the start for each takes more than ten seconds
+	assert.ok(took < 8000, `${Math.round(took)} ms`);
+});
+
 it("works with no DNS certificates", async () => {
 	const knex = await setup();
 	await up(knex, { encrypt });

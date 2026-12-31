@@ -70,6 +70,25 @@ const withoutForeignSecrets = (rowsByTable, ownerId) =>
 		]),
 	);
 
+// characters
+const PART = 1024 ** 2;
+// JSON.stringify(rowsByTable) in parts: the backend answers other requests between them
+const jsonParts = function* (rowsByTable) {
+	let before = "{";
+	for (const [table, rows] of Object.entries(rowsByTable)) {
+		let part = `${before}${JSON.stringify(table)}:[`;
+		for (const [index, row] of rows.entries()) {
+			part += `${index === 0 ? "" : ","}${JSON.stringify(row)}`;
+			if (part.length < PART) continue;
+			yield part;
+			part = "";
+		}
+		yield `${part}]`;
+		before = ",";
+	}
+	yield before === "{" ? "{}" : "}";
+};
+
 const writeData = async ({ knex, box, stageDir, types, secrets, items, customUrls, ownerId }) => {
 	const counts = {};
 	await knex.transaction(async (trx) => {
@@ -83,7 +102,7 @@ const writeData = async ({ knex, box, stageDir, types, secrets, items, customUrl
 			if (customUrls === false) rowsByTable = withoutForeignSecrets(rowsByTable, ownerId);
 			rowsByTable = secrets ? type.secrets.export(rowsByTable, box) : type.secrets.strip(rowsByTable);
 			counts[typeId] = rowsByTable[type.tables[0].table].length;
-			await writeFile(path.join(stageDir, "data", `${typeId}.json`), JSON.stringify(rowsByTable), {
+			await writeFile(path.join(stageDir, "data", `${typeId}.json`), jsonParts(rowsByTable), {
 				mode: 0o600,
 			});
 		}
@@ -235,4 +254,4 @@ const verifyStage = async (stageDir, manifest) => {
 	}
 };
 
-export { exportStage, verifyStage };
+export { exportStage, jsonParts, verifyStage };

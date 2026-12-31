@@ -1,31 +1,12 @@
-import { readdir } from "node:fs/promises";
+import { detachedConfig, migrationNames as listMigrations } from "../../lib/database/detached-migrations.js";
 import { engineOf } from "../../lib/database/engine.js";
-import { dataTables, MIGRATIONS } from "../../lib/database/schema.js";
+import { dataTables } from "../../lib/database/schema.js";
 
-// recache_gravatars fetches avatars from the network and hard_delete removes avatar files below /data. Knex cannot pass
-// them options, so the test source gives them a stand-in fetch and a throwaway root (db.dir).
-// biome-ignore lint/security/noSecrets: a migration file name
-const GRAVATARS = "20260913183435_recache_gravatars.js";
-const HARD_DELETE = "20261010135653_hard_delete.js";
+const migrationNames = () => listMigrations();
 
-const migrationNames = async () => (await readdir(MIGRATIONS.directory)).filter((name) => name.endsWith(".js")).sort();
-
-const sourceFor = (db) => ({
-	getMigrations: migrationNames,
-	getMigrationName: (name) => name,
-	getMigration: async (name) => {
-		const migration = await import(`${MIGRATIONS.directory}/${name}`);
-		if (name === HARD_DELETE) return { ...migration, up: (knex) => migration.up(knex, { root: db.dir }) };
-		if (name !== GRAVATARS) return migration;
-		const fetchGravatar = () => "/images/default-avatar.jpg";
-		return { ...migration, up: (knex) => migration.up(knex, { fetchGravatar }) };
-	},
-});
-
-const configFor = (db) => ({
-	tableName: MIGRATIONS.tableName,
-	migrationSource: sourceFor(db),
-});
+// db: the tempSqlite the knex belongs to, its folder stands in for the container's root; only a chain that reaches
+// hard_delete needs it
+const configFor = (db) => detachedConfig(db?.dir);
 
 /**
  * Builds a database of a given age: the migrations in knex's order, up to and including one file

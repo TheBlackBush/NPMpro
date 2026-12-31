@@ -13,10 +13,12 @@ import {
 	moveHint,
 	moveLost,
 	moveView,
+	needsEmptyTarget,
 	payloadKey,
 	pollStalled,
 	readTablesOpen,
 	resolveMoveEnd,
+	restartedOn,
 	sourceBadge,
 	stepName,
 	stepState,
@@ -259,6 +261,7 @@ it("shows the failure when the health check has no maintenance and the move fail
 
 it("reloads when the restarted backend has no move or another one", async () => {
 	for (const database of [{ move: null }, { move: { id: "b", state: "failed" } }]) {
+		// biome-ignore lint/performance/noAwaitInLoops: one case after the other
 		const { result } = await resolveMoveEnd({
 			moveId: "a",
 			expectRestart: true,
@@ -270,16 +273,34 @@ it("reloads when the restarted backend has no move or another one", async () => 
 	}
 });
 
+// the move is kept in the backend's memory only: a crash before the switch ends like a finished move
+it("tells a finished move from a restart in the middle of it by the engine in use", async () => {
+	for (const [engine, expected] of [
+		["postgres", "restarted"],
+		["sqlite", "failed"],
+	]) {
+		// biome-ignore lint/performance/noAwaitInLoops: one case after the other
+		const end = await resolveMoveEnd({
+			moveId: "a",
+			expectRestart: false,
+			fetchHealth: async () => ({ status: "OK" }),
+			fetchDatabase: async () => ({ engine, move: null }),
+			...fakeClock(),
+		});
+		assert.deepEqual(end, { result: "restarted", engine });
+		assert.equal(restartedOn(end, "postgres"), expected);
+	}
+});
+
 it("waits through maintenance and failed health checks while a restart is expected, up to the limit", async () => {
 	const answers = [new Error("502"), { status: "OK", maintenance: "database-move" }, { status: "OK" }];
 	let asked = 0;
 	const { result } = await resolveMoveEnd({
 		moveId: "a",
 		expectRestart: true,
-		fetchHealth: async () => {
+		fetchHealth: () => {
 			const answer = answers[asked++];
-			if (answer instanceof Error) throw answer;
-			return answer;
+			return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
 		},
 		fetchDatabase: async () => ({ move: null }),
 		...fakeClock(),
@@ -341,4 +362,14 @@ it("tablesSummary passes the table count and the total rows", () => {
 	});
 	assert.equal(text, "x");
 	assert.deepEqual(seen, [["settings.database.tables.total", { tables: 2, rows: 15 }]]);
+});
+
+it("a move that got as far as its tables, or was interrupted, needs an emptied target", () => {
+	const failedAt = (step) => ({ move: { state: "failed", step, error: null } });
+	for (const step of ["schema", "copy", "verify", "switch"]) assert.equal(needsEmptyTarget(failedAt(step)), true);
+	for (const step of ["maintenance", "backup"]) assert.equal(needsEmptyTarget(failedAt(step)), false);
+	const refused = (id) => ({ error: { payload: { error: { message_i18n: id } } } });
+	assert.equal(needsEmptyTarget(refused("database.error.not-empty")), true);
+	assert.equal(needsEmptyTarget(refused("database.error.connect")), false);
+	assert.equal(needsEmptyTarget({}), true);
 });

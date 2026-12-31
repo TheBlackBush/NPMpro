@@ -77,6 +77,8 @@ const up = async (knex, { encrypt = defaultSecretBox.encrypt } = {}) => {
 			),
 		);
 
+		// where the search for a free name goes on: the numbers below are taken
+		const nextNumbers = new Map();
 		for (const cert of certificates) {
 			// one key written in different ways (spacing, quotes, comments, key order) is one credential
 			const pairs = keyPairs(cert.npmplus_dns_provider_credentials);
@@ -88,9 +90,12 @@ const up = async (knex, { encrypt = defaultSecretBox.encrypt } = {}) => {
 			if (!groups.has(groupKey)) {
 				const baseName = dnsPlugins[cert.npmplus_dns_provider]?.name ?? cert.npmplus_dns_provider;
 				let name = baseName;
-				for (let n = 2; takenNames.has(JSON.stringify([cert.owner_user_id, name])); n++) {
+				const numberKey = JSON.stringify([cert.owner_user_id, baseName]);
+				let n = nextNumbers.get(numberKey) ?? 2;
+				for (; takenNames.has(JSON.stringify([cert.owner_user_id, name])); n++) {
 					name = `${baseName} ${n}`;
 				}
+				nextNumbers.set(numberKey, n);
 				takenNames.add(JSON.stringify([cert.owner_user_id, name]));
 				const [inserted] = await knex("npmplus_dns_credential").insert(
 					{

@@ -45,6 +45,7 @@ const errs = {
 			super(
 				`The database uses forward authentication values this NPMpro version does not know: ${places.join("; ")}. Without them these hosts would be open to everyone. No data was changed. Use a newer NPMpro, or go back to the image that wrote them (first put its data folder back if NPMpro moved it, see the upgrade page of the wiki) and choose another Auth Request there.`,
 			);
+			this.places = places;
 		}
 	},
 

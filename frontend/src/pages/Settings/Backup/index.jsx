@@ -1,6 +1,7 @@
 import { SettingsHeading } from "../SettingsHeading";
 import { SettingsLead } from "../SettingsLead";
 import { CreateCard } from "./CreateCard";
+import { MigrationCard } from "./MigrationCard";
 import { SchedulesCard } from "./SchedulesCard";
 import { StoredTable } from "./StoredTable";
 
@@ -12,6 +13,7 @@ export default function Backup() {
 			<CreateCard />
 			<SchedulesCard />
 			<StoredTable />
+			<MigrationCard />
 		</div>
 	);
 }

@@ -1,0 +1,74 @@
+{
+	"operationId": "getMigration",
+	"summary": "Whether an older installation can be taken over",
+	"description": "A takeover is possible while this NPMpro has no host, stream, certificate, access list or DNS credential and no user besides the signed-in administrator.\n\nNeeds: a signed-in session of an administrator (API tokens are refused)",
+	"tags": [
+		"migration"
+	],
+	"security": [
+		{
+			"cookieAuth": []
+		}
+	],
+	"responses": {
+		"200": {
+			"description": "Whether and from where",
+			"content": {
+				"application/json": {
+					"schema": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"available",
+							"reasons",
+							"folder",
+							"max_upload"
+						],
+						"properties": {
+							"available": {
+								"type": "boolean",
+								"description": "Whether a takeover is possible"
+							},
+							"reasons": {
+								"type": "array",
+								"items": {
+									"type": "string",
+									"enum": [
+										"proxy-hosts",
+										"redirection-hosts",
+										"dead-hosts",
+										"streams",
+										"certificates",
+										"access-lists",
+										"dns-credentials",
+										"users"
+									]
+								},
+								"description": "What this NPMpro already has; empty when a takeover is possible"
+							},
+							"folder": {
+								"type": "boolean",
+								"description": "Whether a folder is mounted at /import/data"
+							},
+							"max_upload": {
+								"type": "integer",
+								"minimum": 0,
+								"description": "The largest archive in bytes"
+							}
+						}
+					},
+					"examples": {
+						"default": {
+							"value": {
+								"available": true,
+								"reasons": [],
+								"folder": false,
+								"max_upload": 524288000
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

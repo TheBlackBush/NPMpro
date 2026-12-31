@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { cleanCertbotMessage, GENERIC, MAX_CLEAN, REQUEST_MAX } from "../lib/certbot-message.js";
+import { cleanCertbotMessage, GENERIC, hideCredentialLine, MAX_CLEAN, REQUEST_MAX } from "../lib/certbot-message.js";
 
 const WARNING = [
 	"/opt/certbot/lib/python3.12/site-packages/urllib3/connectionpool.py:1097: InsecureRequestWarning: Unverified HTTPS request is being made to host 'pebble'. Adding certificate verification is strongly advised.",
@@ -158,4 +158,15 @@ it("drops certbot's Renewing an existing certificate lead line", () => {
 		"Certbot failed to authenticate some domains (authenticator: webroot).\nDomain: b15.example.org",
 	);
 	assert.ok(!cleanCertbotMessage(output).includes("Renewing"));
+});
+
+it("hides the credential line that certbot quotes when it cannot read it", () => {
+	const said = (line) =>
+		`Error parsing credentials configuration '/tmp/a.ini': Invalid line (${line}) (matched as neither section nor keyword) at line 2.`;
+	const hidden = said("[hidden]");
+	assert.equal(hideCredentialLine(said("'FAKE-leak-7f3c9a1e2b4d'")), hidden);
+	assert.equal(hideCredentialLine(said(`"it's') (a) FAKE"`)), hidden);
+	assert.equal(hideCredentialLine(`${said("'FAKE-1'")}\n${said("'FAKE-2'")}`), `${hidden}\n${hidden}`);
+	assert.equal(hideCredentialLine("Some challenges have failed."), "Some challenges have failed.");
+	assert.equal(hideCredentialLine(undefined), "");
 });

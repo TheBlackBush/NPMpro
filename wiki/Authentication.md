@@ -25,6 +25,7 @@ A username is an extra beside the email address, which stays required and always
 - No two users can have the same one, disabled users included.
 - Everyone sets, changes or removes their own in the user menu (Account window, **Profile** part). Administrators do it for others in Settings, Users. An empty field means no username.
 - A changed username does not end the user's sessions. The change is in the audit log.
+- Under an empty username field NPMpro offers the part of the email address before the `@`, when it is a valid username. Administrators are not offered a name that is in use; for other users the save refuses it.
 
 ## If you are locked out
 
@@ -50,7 +51,7 @@ It is offered only when all of these are true:
 - The switch is on.
 - Password sign-in is not turned off by OIDC (see [OIDC login](#oidc-login)).
 
-Then the sign-in page shows **Forgot password?**. It always answers that a mail is on its way if an account exists, so it does not reveal which addresses have accounts (see [Security](Security-Feature-notes#password-reset-by-mail)).
+Then the sign-in page shows **Forgot password?**. The answer is always the same, so it does not reveal which addresses have accounts (see [Security](Security-Feature-notes#password-reset-by-mail)).
 
 What the user sees:
 - The mail holds a link to `/reset-password`. It works once and for 30 minutes.
@@ -67,41 +68,43 @@ Security details:
 ## OIDC login
 
 Administrators set up OIDC under Settings, Authentication: enter the issuer URL, client ID, client secret and redirect domain, register the shown callback URL at your provider, then enable it. The sign-in page then shows a button with the name, colour and icon you choose.
+- The issuer URL must match the provider's exactly, including a slash at the end (in authentik: **OpenID Configuration Issuer** on the provider page).
 - Start the OIDC sign-in on the Redirect domain. When it is opened on another address, NPMpro sends the browser there first.
-- Each `OIDC_*` variable overrides its field, which then shows "Set by environment" (list: [Configuration](Configuration-Settings-table)). With all four connection variables set (issuer URL, client ID, client secret, redirect domain), OIDC is active without enabling it in the UI. The client ID and secret can come from files, see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files).
+- Each `OIDC_*` variable overrides its field, which then shows "Set by environment" (list: [Configuration](Configuration-Settings-table)). With all four connection variables set, OIDC is active without enabling it in the UI. The client ID and secret can come from files, see [Secrets from files](Configuration-Secrets-from-files#secrets-from-files).
 - Scopes default to `openid email profile`. A provider that allows fewer may need `openid email`.
 - Disable password login: only OIDC can then sign in. Turn it on from a session that signed in with OIDC. A session that signed in with a password cannot save a change that would switch it on in effect (for example enabling OIDC while it is still set).
 - To undo it, set `OIDC_DISABLE_PASSWORD=false` and recreate the container (`docker compose up -d`).
-- Require a verified email (default on) refuses unverified addresses. Skip two-factor after OIDC (default off) trusts the provider's multi-factor check.
-- Create users on their first sign-in (default off): a person without an account gets one with the default permissions set on the page. The provider's username (`preferred_username`) becomes the [username](#usernames) when it is valid and free; otherwise the user is created without one. NPMpro never changes the username of a user who already exists. Allowed email domains limit this (comma separated, empty allows any; dotted host names such as `example.com`). Enabled users can always sign in. New users are never administrators; the default permissions must keep access lists visible while proxy hosts are, and certificates visible while any host type is.
+- Require a verified email (default on) refuses unverified addresses. authentik reports every address as unverified by default (since 2025.10). Turn the option off only if you control the addresses there, because the first sign-in finds the account by its email address. Otherwise [verify them in authentik](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/verify-email-address/).
+- Skip two-factor after OIDC (default off) trusts the provider's multi-factor check.
+- Create users on their first sign-in (default off): a person without an account gets one with the default permissions on the page. The provider's username (`preferred_username`) becomes the [username](#usernames) when it is valid and free; otherwise the user has none. A sign-in never changes an existing username. Allowed email domains limit this (comma separated, empty allows any; dotted host names such as `example.com`). Enabled users can always sign in. New users are never administrators; the default permissions must keep access lists visible while proxy hosts are, and certificates visible while any host type is.
 - Warning: with an empty domain list and Require a verified email off, anyone your provider authenticates gets an account, under any address they can set there.
 - Button icon: a built-in icon, an uploaded file or one downloaded from a URL. PNG, JPEG, WebP and SVG are accepted, up to 256 KB. An SVG with scripts, event handlers or references to other files is refused.
 
 ### Linked identities
 
 The first OIDC sign-in of a user links the account to the provider's identity (issuer and subject). With two-factor authentication the link is made once the code is verified; a mismatching identity is refused before the code is asked for.
-- A later sign-in for the same email address with another identity at the same provider is refused (`identity_mismatch`), and so is an identity that is already linked to another user. The audit log shows the refusal. An administrator fixes it with **Unlink OIDC** (row menu, or the **Sign-in** part of Edit under Settings, Users). The next sign-in links the account again.
+- A later sign-in for the same email address with another identity at the same provider is refused, and so is an identity that is already linked to another user. The audit log shows the refusal. An administrator fixes it with **Unlink OIDC** (row menu, or the **Sign-in** part of Edit under Settings, Users). The next sign-in links the account again.
 - Another issuer URL links each user to the new provider at their next sign-in. A changed email address keeps the link.
 - A backup merge clears the links of the users it adds or replaces; they link again at their next OIDC sign-in.
 
 ## If sign-in fails
 
-The sign-in page shows an error code when OIDC sign-in fails.
+When OIDC sign-in fails, the sign-in page says why:
 
-| Code | Meaning | What to do |
-|---|---|---|
-| `not_configured` | OIDC is not fully set up or not enabled | Complete and enable it under Settings, Authentication |
-| `provider_error` | the provider returned an error or could not be reached | Check the issuer URL, the client secret and that the callback URL shown in Settings, Authentication is registered at the provider; `docker logs npmpro` names the cause |
-| `no_email` | the provider sent no email address | Allow the `email` scope and give the account an address at the provider |
-| `email_not_verified` | the provider has not verified the address and Require a verified email is on | Verify the address at the provider, or turn the option off |
-| `no_user` | no account with this email, and Create users on their first sign-in is off | Create the user, or turn the option on |
-| `domain_not_allowed` | the email domain is not in the allowed domains | Add the domain to Allowed email domains |
-| `user_disabled` | the account is disabled | Enable the user under Settings, Users |
-| `identity_mismatch` | the account is linked to another identity at the provider | Unlink it, see [Linked identities](#linked-identities) |
-| `maintenance` | a database move is running, new accounts cannot be created | Try again when the move is done |
-| `wrong_address` | the sign-in started on another address than the Redirect domain, or took too long and its cookie expired | Open NPMpro on the Redirect domain and sign in again |
+| Message starts with | What to do |
+|---|---|
+| Sign in with OIDC is not set up. | Complete and enable it under Settings, Authentication |
+| The sign-in provider could not be reached or refused the sign-in. | Check the issuer URL, the client secret and that the callback URL shown in Settings, Authentication is registered at the provider; `docker logs npmpro` names the cause |
+| The sign-in provider did not send an email address. | Allow the `email` scope and give the account an address at the provider |
+| Your email address is not verified at the sign-in provider. | Verify the address at the provider, or turn off Require a verified email (see [OIDC login](#oidc-login)) |
+| There is no account for this email address. | Create the user, or turn on Create users on their first sign-in |
+| Accounts for this email domain are not created automatically. | Add the domain to Allowed email domains |
+| This account is disabled. | Enable the user under Settings, Users |
+| This account is linked to another account at the sign-in provider. | Unlink it, see [Linked identities](#linked-identities) |
+| A database move is in progress, new accounts cannot be created now. | Try again when it is done |
+| Sign-in has to start on the address set as Redirect domain. | Sign in again on that address. Also shown when the sign-in took too long |
 
-If the issuer uses a self-signed certificate, `NODE_TLS_REJECT_UNAUTHORIZED=0` turns off certificate checks for every request of the backend, so use it only if there is no other way.
+If the issuer uses a self-signed certificate, `NODE_TLS_REJECT_UNAUTHORIZED=0` turns off certificate checks for every backend request: a last resort.
 
 ## Scripts and AI assistants
 

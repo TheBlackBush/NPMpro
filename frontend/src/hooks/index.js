@@ -32,6 +32,7 @@ export * from "./useLandingPages";
 export * from "./useLanguageSync";
 export * from "./useLeaveGuard";
 export * from "./useListFilters";
+export * from "./useMigration";
 export * from "./useMonitoring";
 export * from "./useNotificationSettings";
 export * from "./useOidcSettings";

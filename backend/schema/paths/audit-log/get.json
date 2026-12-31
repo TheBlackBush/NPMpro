@@ -74,6 +74,7 @@
 					"backup-schedule",
 					"backup",
 					"database",
+					"migration",
 					"api-token",
 					"webhook"
 				]
