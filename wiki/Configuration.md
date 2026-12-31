@@ -37,6 +37,8 @@ The saved value is kept and applies again when you remove the variable and resta
 
 When nginx reloads, the old workers keep their open connections (websockets, downloads, streams) for `NGINX_WORKER_SHUTDOWN_TIMEOUT` (default `1h`). After that time nginx closes them and the clients reconnect.
 
+HTTP/3 connections can fail for a moment while old workers are still running, because nginx may hand their packets to the wrong worker. If HTTP/3 is unreliable after changes, set a shorter time (for example `60s`), or turn on `NGINX_QUIC_BPF` with the capabilities named in [Troubleshooting](Troubleshooting).
+
 - **Longer:** websockets survive more host saves, but old workers stay in memory longer.
 - **Shorter:** connections of a disabled host end sooner and old workers go away sooner.
 - **Reloads follow real changes:** a save that changes the nginx config reloads nginx. The certificate check (every `CERTBOT_RUN_INTERVAL` hours, default 3) reloads it only when a certificate in use or an OCSP response changed. With ECH on, the key rotation reloads it every `ECH_ROTATION_INTERVAL` hours.
