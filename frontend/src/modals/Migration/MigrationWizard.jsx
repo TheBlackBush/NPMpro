@@ -236,7 +236,7 @@ function MigrationWizard({ frame, show, onClose }) {
 						<T id="migration.later" />
 					</span>
 				) : null}
-				<Button key="skip" onClick={close}>
+				<Button key="skip" className="ms-auto" onClick={close}>
 					<T id="migration.skip.open" />
 				</Button>
 			</>
