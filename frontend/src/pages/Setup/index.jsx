@@ -181,13 +181,17 @@ export default function Setup({ onTakingOver }) {
 							<SwitchField
 								{...register("takeOver")}
 								id="takeOver"
-								label={
-									<T
-										id="setup.take-over"
-										data={{ npm: PROJECTS.npm.name, plus: PROJECTS.plus.name }}
-									/>
+								label={<T id="migration.title" />}
+								hint={
+									wantsTakeover ? (
+										<T id="setup.take-over.hint.on" />
+									) : (
+										<T
+											id="setup.take-over.hint"
+											data={{ npm: PROJECTS.npm.name, plus: PROJECTS.plus.name }}
+										/>
+									)
 								}
-								hint={<T id={wantsTakeover ? "setup.take-over.hint.on" : "setup.take-over.hint"} />}
 							/>
 						)}
 					</CardContent>

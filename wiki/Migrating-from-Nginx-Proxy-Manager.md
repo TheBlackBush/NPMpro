@@ -10,7 +10,7 @@ Do not use the wizard when the old installation uses MySQL, MariaDB or PostgreSQ
 
 1. Read [Compatibility](Compatibility) first.
 2. Install NPMpro with a new, empty data folder (see [Installation](Installation)). While the old container runs, set `HTTP_PORT=8080`, `HTTPS_PORT=8443` and `NPM_PORT=82` in `compose.yaml`, or other free ports.
-3. Open the web UI, at `https://<server-ip>:82` with the ports of step 2. On the setup page fill in the administrator, turn on **Take over an existing nginx-proxy-manager or NPMplus** and select **Create account and continue**: the takeover follows as the second step on the same page. Without the switch, or after **Skip**, use **Take over…** in Settings, Backup and restore, while NPMpro is still empty.
+3. Open the web UI, at `https://<server-ip>:82` with the ports of step 2. On the setup page fill in the administrator, turn on **Take over an old installation** and select **Create account and continue**: the takeover follows as the second step on the same page. Without the switch, or after **Skip**, use **Take over…** in Settings, Backup and restore, while NPMpro is still empty.
 4. Choose your project under **Old installation** and run the command the wizard shows on the machine with the old container. It stops the container, so your sites are offline until step 9, and packs its files:
 
    ```sh

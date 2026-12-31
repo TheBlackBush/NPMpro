@@ -298,7 +298,7 @@ async function setupPage({ admin, browser, base }) {
 	const heading = (name) => page.getByRole("heading", { level: 2, name, exact: true });
 	const dashboard = () => page.locator("main").getByRole("heading", { name: "Dashboard" }).first();
 	const steps = page.getByRole("list", { name: "Setup steps" });
-	const takeOver = page.getByRole("switch", { name: "Take over an existing" });
+	const takeOver = page.getByRole("switch", { name: "Take over an old installation" });
 	try {
 		await fill();
 		if ((await steps.count()) > 0 || (await takeOver.isChecked())) throw new Error("the takeover is on by itself");
