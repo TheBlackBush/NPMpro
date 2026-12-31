@@ -37,3 +37,21 @@ it("lowers the cost under the tests' root, and verify reads the cost each hash c
 	assert.equal(await verify("secret", strong), true);
 	assert.equal(await verify("other", strong), false);
 });
+
+it("takes only the cost from a stored hash, within limits", async () => {
+	const stored = JSON.parse(await hash("secret", true));
+	assert.equal(await verify("secret", JSON.stringify(stored)), true);
+	// a message in the stored value must not stand in for the typed password
+	const planted = JSON.stringify({ ...stored, message: "secret" });
+	assert.equal(await verify("other", planted), false);
+	assert.equal(await verify("secret", planted), true);
+	for (const cost of [
+		{ memory: 262_145 },
+		{ passes: 11 },
+		{ parallelism: 17 },
+		{ memory: "19456" },
+		{ passes: null },
+	]) {
+		assert.equal(await verify("secret", JSON.stringify({ ...stored, ...cost })), false);
+	}
+});

@@ -1450,7 +1450,7 @@
 	"migration.note.certificate-expired": "Просроченные сертификаты ({count})",
 	"migration.note.certificate-files": "Сертификаты без файлов: запросите или загрузите их заново ({count})",
 	"migration.note.certificate-renewal": "Сертификаты, которые не продлятся сами: они действуют до окончания срока, затем запросите их заново ({count})",
-	"migration.note.custom-config": "Хосты и потоки с собственной конфигурацией nginx: проверьте, что они по-прежнему работают ({count})",
+	"migration.note.custom-config": "Хосты, потоки и списки доступа с собственной конфигурацией nginx: проверьте, что они по-прежнему работают ({count})",
 	"migration.note.custom-files-skipped": "Пользовательские файлы nginx, которые не взяты, так как их имена или папки не принимаются: добавьте их самостоятельно ({count})",
 	"migration.note.older-files": "Старые копии в файлах, которые не были взяты ({count})",
 	"migration.note.other-databases": "Другие базы данных, найденные и не взятые ({count})",
