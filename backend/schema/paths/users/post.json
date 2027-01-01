@@ -57,7 +57,7 @@
 									"type": "string",
 									"minLength": 8,
 									"maxLength": 255,
-									"description": "The password, 8 to 255 characters"
+									"description": "The password, 8 to 255 characters. Not the email address, the part of it before the @ or the username (in any case)"
 								}
 							},
 							"example": {
