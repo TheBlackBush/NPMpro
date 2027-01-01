@@ -88,6 +88,11 @@ const ALLOWED = [
 		reason: "fixed text and an error name, no value",
 	},
 	{
+		file: "setup.js",
+		snippet: "The password of the first administrator is not safe",
+		reason: "fixed advice text, no password value",
+	},
+	{
 		file: "lib/api-token-auth.js",
 		snippet: "expiry audit failed",
 		reason: "fixed text plus the error message, no token value",
