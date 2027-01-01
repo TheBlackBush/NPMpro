@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { isSignInName, isWeak, needsChange } from "../lib/password-rules.js";
+import { isSignInName, isWeak, needsChange, ownWords } from "../lib/password-rules.js";
 
 // shared with the frontend tests
 const cases = JSON.parse(await readFile(path.join(import.meta.dirname, "fixtures", "sign-in-name-cases.json"), "utf8"));
@@ -13,6 +13,23 @@ describe("the sign-in name rule", () => {
 	}
 });
 
+describe("ownWords", () => {
+	it("holds the account's words and their parts, each once, like the strength bar of the web UI", () => {
+		assert.deepEqual(ownWords({ email: "jane.doe@example.com", username: "operator-7", name: "Jane Doe" }), [
+			"jane.doe@example.com",
+			"jane.doe",
+			"operator-7",
+			"Jane Doe",
+			"JaneDoe",
+			"Jane",
+			"Doe",
+			"operator",
+			"npmpro",
+		]);
+		assert.deepEqual(ownWords({ email: null }), ["npmpro"]);
+	});
+});
+
 describe("isWeak", () => {
 	const account = { email: "jane.doe@example.com", username: "operator-7", name: "Jane Doe" };
 
@@ -20,6 +37,11 @@ describe("isWeak", () => {
 		for (const password of ["password", "12345678", "qwertyuiop", "npmpro123"]) {
 			assert.equal(await isWeak(password, account), true);
 		}
+	});
+
+	it("is true for a password made of a part of the name", async () => {
+		assert.equal(await isWeak("janedoe1990", account), true);
+		assert.equal(await isWeak("blackwood1", { ...account, name: "Jonathan Blackwood" }), true);
 	});
 
 	it("is false for a long unrelated password", async () => {

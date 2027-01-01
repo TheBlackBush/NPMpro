@@ -16,6 +16,8 @@ Signing in to the NPMpro web UI: passwords, two-factor authentication and OIDC. 
 
 Every user signs in with an email address, or a [username](#usernames) if they have one, and a password. Two-factor authentication (TOTP, with one-time backup codes) is turned on per account in the user menu (Account window, **MFA** part).
 
+A new password has 8 to 255 characters. It cannot be the email address, the part before the `@` or the username. A bar below the field rates it in the browser and gives a tip; that is advice, a weak password is accepted too.
+
 ### Usernames
 
 A username is an extra beside the email address, which stays required and always works for signing in. **Forgot password?** and `password-reset.js` need the email address; a username does not work there.
@@ -35,7 +37,7 @@ Reset the password or turn off two-factor authentication from the command line:
 docker exec -it npmpro password-reset.js USER_EMAIL [--disable-mfa]
 ```
 
-- The new password (8 to 255 characters) is read from stdin. Leave it empty to keep the current one.
+- The new password (8 to 255 characters) is read from stdin. Leave it empty to keep the current one. An unsafe one is set too, with a warning.
 - `--disable-mfa` turns off two-factor authentication and deletes the backup codes of the user.
 - A new password ends the user's sessions and voids reset links that are still out.
 - It changes the database NPMpro uses: the MySQL, MariaDB or PostgreSQL server of the `DB_*` variables, the connection a [database move](Database) saved, or the default SQLite file. It reads the same environment as NPMpro (`/data/.env`, `_FILE` secrets, the instance key) and names the engine in its answer, for example `Password for user a@b.c has been reset (PostgreSQL).`
@@ -51,7 +53,7 @@ It is offered only when all of these are true:
 - The switch is on.
 - Password sign-in is not turned off by OIDC (see [OIDC login](#oidc-login)).
 
-Then the sign-in page shows **Forgot password?**. The answer is always the same, so it does not reveal which addresses have accounts (see [Security](Security-Feature-notes#password-reset-by-mail)).
+Then the sign-in page shows **Forgot password?**. The answer never reveals which addresses have accounts (see [Security](Security-Feature-notes#password-reset-by-mail)).
 
 What the user sees:
 - The mail holds a link to `/reset-password`. It works once and for 30 minutes.
@@ -60,10 +62,10 @@ What the user sees:
 - Every user can reset by mail, administrators included. A user without a password (OIDC only) and a disabled user get no mail.
 
 Security details:
-- The token is in the part of the link after `#`, so it is not sent to the server with the page address or written to the logs. Only a hash is stored.
+- The token is after the `#` of the link, so it does not reach the logs. Only a hash is stored.
 - A newer request, a password change, a change of the email address, disabling the user or turning the reset off voids an older link.
 - Limits: 5 requests per 15 minutes from one IP address (an IPv6 address counts per /48) and at most 3 mails per hour to one address. A request over the IP limit gets 429 (Too many requests), the same for every address. A request over the address limit gets the usual answer and no mail.
-- If the mail cannot be sent, the user sees the same answer and the audit log gets a line.
+- A mail that cannot be sent leaves a line in the audit log.
 
 ## OIDC login
 
