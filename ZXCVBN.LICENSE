@@ -1,8 +1,10 @@
 The password strength check of NPMpro uses @zxcvbn-ts/core and @zxcvbn-ts/language-common
-(https://github.com/zxcvbn-ts/zxcvbn).
+(https://github.com/zxcvbn-ts/zxcvbn), and through them fastest-levenshtein
+(https://github.com/ka-weihe/fastest-levenshtein), under the same MIT terms.
 
 Copyright (c) 2012-2016 Dan Wheeler and Dropbox, Inc.
 Copyright (c) 2021 @zxcvbn-ts
+Copyright (c) 2020 Kasper Unn Weihe (fastest-levenshtein)
 
 Permission is hereby granted, free of charge, to any person obtaining
 a copy of this software and associated documentation files (the
