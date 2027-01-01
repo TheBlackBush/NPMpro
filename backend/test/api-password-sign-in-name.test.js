@@ -51,6 +51,20 @@ const tokenOf = (raw) =>
 		.replace(/[=](?<hex>[0-9A-F]{2})/gu, (_, ...rest) => String.fromCharCode(Number.parseInt(rest.at(-1).hex, 16)))
 		.match(LINK)?.groups.token;
 const mailedTo = (email) => smtp.messages.filter((raw) => raw.includes(`To: ${email}`));
+// sends each password in turn: the answers, the audit rows they wrote and the passwords their log lines hold
+const refuse = async (secrets, send) => {
+	const audit = await count("audit_log");
+	const from = logs.length;
+	const answers = [];
+	for (const secret of secrets) answers.push(refusal(await send(secret), secret));
+	const text = logs.slice(from).join("\n").toLowerCase();
+	return {
+		answers,
+		audited: (await count("audit_log")) - audit,
+		logged: secrets.filter((secret) => text.includes(secret.toLowerCase())),
+	};
+};
+const refusedAll = (secrets) => ({ answers: secrets.map(() => REFUSAL), audited: 0, logged: [] });
 
 before(async () => {
 	api = await startApi({ env: { NPMPRO_TEST_SMTP: "loopback" } });
@@ -72,12 +86,9 @@ after(async () => {
 
 // the tests run in order: the setup ones need a database without users
 it("setup refuses a sign-in name as the password and creates nothing", async () => {
-	for (const secret of ["first.person@example.com", "FIRST.PERSON", "First-Boss"]) {
-		assert.deepEqual(
-			refusal(await api.client("10.0.0.1").post("/users/setup", { ...FIRST, auth: auth(secret) }), secret),
-			REFUSAL,
-		);
-	}
+	const secrets = ["first.person@example.com", "FIRST.PERSON", "First-Boss"];
+	const send = (secret) => api.client("10.0.0.1").post("/users/setup", { ...FIRST, auth: auth(secret) });
+	assert.deepEqual(await refuse(secrets, send), refusedAll(secrets));
 	for (const table of ["user", "auth", "user_permission", "audit_log"]) assert.equal(await count(table), 0, table);
 });
 
@@ -102,8 +113,8 @@ it("a new user with a sign-in name as the password is refused and not created, n
 	);
 	const counts = [await count("user"), await count("auth"), await count("audit_log")];
 	const { body, names } = account();
-	for (const secret of names)
-		assert.deepEqual(refusal(await admin.post("/users", { ...body, auth: auth(secret) }), secret), REFUSAL);
+	const send = (secret) => admin.post("/users", { ...body, auth: auth(secret) });
+	assert.deepEqual(await refuse(names, send), refusedAll(names));
 	const forced = await admin.post("/users", { ...body, auth: auth(names[1]), allowSignInName: true });
 	assert.equal(forced.status, 400);
 	assert.deepEqual([await count("user"), await count("auth"), await count("audit_log")], counts);
@@ -115,8 +126,8 @@ it("an administrator cannot set a sign-in name of the other user as their passwo
 	const { body, names } = account();
 	const user = must(await admin.post("/users", { ...body, auth: auth(PASSWORD) }), 201).body;
 	const hash = await secretOf(user.id);
-	for (const secret of names)
-		assert.deepEqual(refusal(await admin.put(`/users/${user.id}/auth`, auth(secret)), secret), REFUSAL);
+	const send = (secret) => admin.put(`/users/${user.id}/auth`, auth(secret));
+	assert.deepEqual(await refuse(names, send), refusedAll(names));
 	assert.equal(await secretOf(user.id), hash);
 	// the administrator's own names are no sign-in names of this user
 	must(await admin.put(`/users/${user.id}/auth`, auth("admin@example.com")));
@@ -131,11 +142,8 @@ it("the own password is refused after the current password is checked", async ()
 	const hash = await secretOf(user.id);
 	const wrong = await own.put("/users/me/auth", { ...auth(names[0]), current: "not-my-password-1" });
 	assert.equal(wrong.status, 403);
-	for (const secret of names)
-		assert.deepEqual(
-			refusal(await own.put("/users/me/auth", { ...auth(secret), current: PASSWORD }), secret),
-			REFUSAL,
-		);
+	const send = (secret) => own.put("/users/me/auth", { ...auth(secret), current: PASSWORD });
+	assert.deepEqual(await refuse(names, send), refusedAll(names));
 	assert.equal(await secretOf(user.id), hash);
 });
 
@@ -147,9 +155,8 @@ it("a refused reset link stays usable", async () => {
 	await internalPasswordReset.settled();
 	const token = tokenOf(mailedTo(body.email).at(-1));
 	const client = api.client();
-	for (const password of names) {
-		assert.deepEqual(refusal(await client.post("/password-reset/confirm", { token, password }), password), REFUSAL);
-	}
+	const send = (password) => client.post("/password-reset/confirm", { token, password });
+	assert.deepEqual(await refuse(names, send), refusedAll(names));
 	assert.equal(await secretOf(user.id), hash);
 	assert.equal((await api.db("npmpro_password_token").where({ user_id: user.id }).first()).used_on, null);
 	must(await client.post("/password-reset/confirm", { token, password: "a-brand-new-password-7" }));
@@ -161,9 +168,8 @@ it("a refused invitation link stays usable", async () => {
 	const user = must(await admin.post("/users", { ...body, invite: true }), 201).body;
 	const token = tokenOf(mailedTo(body.email).at(-1));
 	const client = api.client();
-	for (const password of names) {
-		assert.deepEqual(refusal(await client.post("/password-reset/confirm", { token, password }), password), REFUSAL);
-	}
+	const send = (password) => client.post("/password-reset/confirm", { token, password });
+	assert.deepEqual(await refuse(names, send), refusedAll(names));
 	assert.equal(await secretOf(user.id), undefined);
 	must(await client.post("/password-reset/confirm", { token, password: "a-brand-new-password-7" }));
 	assert.ok(await secretOf(user.id));
@@ -182,7 +188,13 @@ it("an existing password that is a sign-in name keeps working, also through the 
 	must(await api.client().post("/tokens", { identity: body.email, secret: names[2] }));
 });
 
-it("no refused password reached the log", () => {
+it("no username used as a password reached the log at any time", () => {
 	const text = logs.join("\n").toLowerCase();
-	for (const name of ["first-boss", "operator-1", "operator-2"]) assert.equal(text.includes(name), false, name);
+	// the capture works: the lines above would else prove nothing
+	assert.notEqual(text, "");
+	const names = Array.from({ length: counter }, (_, index) => `operator-${index + 1}`);
+	assert.deepEqual(
+		["first-boss", ...names].filter((name) => text.includes(name)),
+		[],
+	);
 });
