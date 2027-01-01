@@ -3251,7 +3251,7 @@
 	"user.invited": "Eingeladen",
 	"user.logout": "Ausloggen",
 	"user.logout-everywhere": "Überall ausloggen",
-	"user.new-password": "Neues Password",
+	"user.new-password": "Neues Passwort",
 	"user.no-password-note": "Dieser Benutzer kann sich erst anmelden, wenn Sie ein Passwort setzen: wählen Sie nach dem Speichern „Passwort setzen“ im Zeilenmenü des Benutzers.",
 	"user.reset-mfa": "MFA zurücksetzen",
 	"user.reset-mfa.content": "Dadurch wird MFA für dieses Konto ohne Wiederherstellungscode deaktiviert. Es kann danach erneut eingerichtet werden. Fortfahren?",

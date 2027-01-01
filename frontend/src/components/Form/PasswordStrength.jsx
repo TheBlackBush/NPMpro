@@ -5,7 +5,13 @@ import { importOptional } from "src/modules/ChunkReload";
 import { createStrengthMeter, ownWords } from "src/modules/PasswordStrength";
 
 const SEGMENTS = [1, 2, 3, 4];
-const COLORS = { weak: "bg-destructive", fair: "bg-warning", good: "bg-success", strong: "bg-success" };
+// the light warning colour is a dark brown made for text: the bar takes an amber there
+const COLORS = {
+	weak: "bg-destructive",
+	fair: "bg-amber-500 dark:bg-warning",
+	good: "bg-success",
+	strong: "bg-success",
+};
 // how long after the last key a screen reader is told
 const SETTLE_MS = 1000;
 
@@ -69,7 +75,7 @@ function PasswordStrength({ password, email, username, name }) {
 								key={segment}
 								className={cn(
 									"h-1.5 rounded-full",
-									segment <= shown.bars ? COLORS[shown.strength] : "bg-muted",
+									segment <= shown.bars ? COLORS[shown.strength] : "bg-foreground/15",
 								)}
 							/>
 						))}
