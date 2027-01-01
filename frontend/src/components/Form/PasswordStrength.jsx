@@ -5,11 +5,11 @@ import { importOptional } from "src/modules/ChunkReload";
 import { createStrengthMeter, ownWords } from "src/modules/PasswordStrength";
 
 const SEGMENTS = [1, 2, 3, 4];
-// the light warning colour is a dark brown made for text: the bar takes an amber there
+// red, amber, lime, green; the light warning colour is a dark brown made for text, so the bar takes an amber there
 const COLORS = {
 	weak: "bg-destructive",
 	fair: "bg-amber-500 dark:bg-warning",
-	good: "bg-success",
+	good: "bg-lime-500 dark:bg-lime-400",
 	strong: "bg-success",
 };
 // how long after the last key a screen reader is told
