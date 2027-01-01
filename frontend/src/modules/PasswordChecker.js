@@ -10,6 +10,6 @@ const factory = new ZxcvbnFactory({ graphs: adjacencyGraphs, dictionary });
 /**
  * @param   {string}   password
  * @param   {string[]} words  the account's own words
- * @returns {{ score: number, feedback: Object }}
+ * @returns {{ score: number, feedback: Object, sequence: Object[] }}
  */
 export const check = (password, words) => factory.check(password, words);

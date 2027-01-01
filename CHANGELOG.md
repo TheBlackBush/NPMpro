@@ -11,7 +11,7 @@ release notes.
 
 ### Added
 
-- **Password strength:** a bar under a new password shows how strong it is, with a short tip. It is advice: you decide. The password is rated in the browser and is not sent anywhere for it. See [Authentication](https://github.com/TheBlackBush/NPMpro/wiki/Authentication#passwords-and-two-factor-authentication).
+- **Password strength:** a bar under a new password shows how strong it is, with a short tip. A password with your own name, username or email address in it is rated Fair at most. It is advice: you decide. The password is rated in the browser and is not sent anywhere for it. See [Authentication](https://github.com/TheBlackBush/NPMpro/wiki/Authentication#passwords-and-two-factor-authentication).
 
 ### Changed
 

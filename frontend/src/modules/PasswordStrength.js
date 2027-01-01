@@ -9,6 +9,8 @@ const STRENGTHS = [
 	{ strength: "good", bars: 3, labelId: "password-strength.good" },
 	{ strength: "strong", bars: 4, labelId: "password-strength.strong" },
 ];
+// the library's score for the second of them
+const FAIR = 2;
 
 const COMMON = "password-strength.tip.common";
 const PERSONAL = "password-strength.tip.personal";
@@ -108,14 +110,20 @@ export const tipOf = (score, { warning, suggestions }) => {
 	return WARNING_TIPS[warning] ?? SUGGESTION_TIPS[suggested] ?? LONGER;
 };
 
+// the library still rates such a password by its length; a word under 3 characters can be there by chance
+const hasOwnWord = (sequence) =>
+	sequence.some(({ dictionaryName, token }) => dictionaryName === "userInputs" && [...token].length >= MIN_PART);
+
 /**
- * @param   {{ score: number, feedback: Object }} checked  the library's answer
+ * The word, the bars and the tip. A password with one of the account's own words in it is fair at most.
+ *
+ * @param   {{ score: number, feedback: Object, sequence?: Object[] }} checked  the library's answer
  * @returns {{ strength: string, bars: number, labelId: string, tipId: string|null }}
  */
-export const describeStrength = ({ score, feedback }) => ({
-	...STRENGTHS[Math.max(score - 1, 0)],
-	tipId: tipOf(score, feedback),
-});
+export const describeStrength = ({ score, feedback, sequence = [] }) =>
+	score >= FAIR && hasOwnWord(sequence)
+		? { ...STRENGTHS[FAIR - 1], tipId: PERSONAL }
+		: { ...STRENGTHS[Math.max(score - 1, 0)], tipId: tipOf(score, feedback) };
 
 /**
  * Measures one field's password as it is typed. The checker is loaded at the first character; an answer for text that

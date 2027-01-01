@@ -102,6 +102,22 @@ it("the checker: a password built from the account's words is weak or fair, with
 	}
 });
 
+it("the checker: a password with one of the account's words is fair at most, with the personal tip", () => {
+	const account = { email: "jane.doe@example.com", username: "operator-7", name: "Jane Doe" };
+	const of = (password, who = account) => describeStrength(checker.check(password, ownWords(who)));
+	const passwords = ["npmpro-admin-2027", "janedoe-admin", "J4ne-orbits-tractor-42", "Blue-tractor-operator-42!"];
+	for (const password of passwords) {
+		assert.ok(checker.check(password, ownWords(account)).score >= 3, password);
+		const { strength, bars, tipId } = of(password);
+		assert.deepEqual([strength, bars, tipId], ["fair", 2, tip("personal")], password);
+	}
+	// a weak one stays weak
+	assert.equal(of("npmpro123").strength, "weak");
+	// inside another word, or too short to tell
+	assert.equal(of("blue-channel-orbits-42", { name: "Ann Li" }).strength, "strong");
+	assert.equal(of("Blue-tractor-orbits-42-quietly!", { username: "or" }).strength, "strong");
+});
+
 it("the checker: the account's words leave an unrelated good password its score", () => {
 	const account = { email: "jane.doe@example.com", username: "operator-7", name: "Jane Doe" };
 	for (const password of ["correct horse battery staple", "vT9#qL2m!xR4", "marble-otter-lantern"]) {
