@@ -12,18 +12,20 @@ const SETTLE_MS = 1000;
 // the scoring library is a chunk of its own, and the form works without it
 const loadChecker = () => importOptional(() => import("src/modules/PasswordChecker"));
 
-// the text once typing has paused; emptied at once
-function useSettled(text, typed) {
-	const [settled, setSettled] = useState("");
+const SILENT = { label: "", tip: "" };
+
+// the word and tip once typing has paused; emptied at once
+function useSettled(label, tip, typed) {
+	const [settled, setSettled] = useState(SILENT);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each key starts the pause again
 	useEffect(() => {
-		if (!text) {
-			setSettled("");
+		if (!label) {
+			setSettled(SILENT);
 			return;
 		}
-		const timer = setTimeout(() => setSettled(text), SETTLE_MS);
+		const timer = setTimeout(() => setSettled({ label, tip }), SETTLE_MS);
 		return () => clearTimeout(timer);
-	}, [text, typed]);
+	}, [label, tip, typed]);
 	return settled;
 }
 
@@ -50,7 +52,7 @@ function PasswordStrength({ password, email, username, name }) {
 		? intl.formatMessage({ id: "password-strength.label" }, { strength: intl.formatMessage({ id: shown.labelId }) })
 		: "";
 	const tip = shown?.tipId ? intl.formatMessage({ id: shown.tipId }) : "";
-	const spoken = useSettled([label, tip].filter(Boolean).join(". "), password);
+	const spoken = useSettled(label, tip, password);
 
 	return (
 		<>
@@ -80,9 +82,10 @@ function PasswordStrength({ password, email, username, name }) {
 				</div>
 			) : null}
 			{/* always there: a region added together with its text is often not announced */}
-			<span className="sr-only" aria-live="polite">
-				{spoken}
-			</span>
+			<div className="sr-only" aria-live="polite" aria-atomic="true">
+				{spoken.label ? <p>{spoken.label}</p> : null}
+				{spoken.tip ? <p>{spoken.tip}</p> : null}
+			</div>
 		</>
 	);
 }

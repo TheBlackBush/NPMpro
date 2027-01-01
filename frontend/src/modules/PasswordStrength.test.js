@@ -62,16 +62,51 @@ it("one tip from the warning, then from the suggestions, otherwise longer", () =
 	assert.equal(tipOf(4, feedback(null)), null);
 });
 
-it("own words: the email address, the part before the @, the username, the name and the product", () => {
+it("own words: whole and in parts, the name without spaces and the product, each once", () => {
 	assert.deepEqual(ownWords({ email: " jane.doe@example.com ", username: "operator-7", name: "Jane Doe" }), [
 		"jane.doe@example.com",
 		"jane.doe",
 		"operator-7",
 		"Jane Doe",
+		"JaneDoe",
+		"Jane",
+		"Doe",
+		"operator",
+		"npmpro",
+	]);
+	// parts under 3 characters are left out; letters of any script, with their marks, stay together
+	assert.deepEqual(ownWords({ name: "Bo de Łukasz-Жанна Zoe\u0301" }), [
+		"Bo de Łukasz-Жанна Zoe\u0301",
+		"Bode\u0141ukasz-ЖаннаZoe\u0301",
+		"Łukasz",
+		"Жанна",
+		"Zoe\u0301",
 		"npmpro",
 	]);
 	assert.deepEqual(ownWords(), ["npmpro"]);
 	assert.deepEqual(ownWords({ email: "jane", username: null, name: "" }), ["jane", "npmpro"]);
+});
+
+it("the checker: a password built from the account's words is weak or fair, with the personal tip", () => {
+	const built = [
+		[{ name: "Jane Doe" }, "janedoe1990"],
+		[{ name: "Jonathan Blackwood" }, "blackwood1"],
+		[{ email: "m.vandenberg@example.com" }, "Vandenberg!1"],
+		[{ username: "harbor_ops" }, "harbor2024"],
+		[{}, "npmpro123"],
+	];
+	for (const [account, password] of built) {
+		const { strength, tipId } = describeStrength(checker.check(password, ownWords(account)));
+		assert.ok(["weak", "fair"].includes(strength), `${password}: ${strength}`);
+		assert.equal(tipId, tip("personal"), password);
+	}
+});
+
+it("the checker: the account's words leave an unrelated good password its score", () => {
+	const account = { email: "jane.doe@example.com", username: "operator-7", name: "Jane Doe" };
+	for (const password of ["correct horse battery staple", "vT9#qL2m!xR4", "marble-otter-lantern"]) {
+		assert.equal(checker.check(password, ownWords(account)).score, checker.check(password, []).score, password);
+	}
 });
 
 it("the checker: advice from the library, long input included", () => {

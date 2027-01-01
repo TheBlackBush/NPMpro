@@ -57,16 +57,42 @@ export const isSignInName = (password, { email, username } = {}) => {
 	return [address, address.slice(0, Math.max(at, 0)), (username ?? "").toLowerCase()].includes(typed);
 };
 
+// a part ends at anything that is not a letter (with its marks) or a digit; shorter parts would match too much
+const PART_BREAK = /[^\p{L}\p{M}\p{N}]+/u;
+const MIN_PART = 3;
+const partsOf = (word) => word.split(PART_BREAK).filter((part) => [...part].length >= MIN_PART);
+
 /**
- * The words a password of this account should not be built from
+ * The words a password of this account should not be built from: the email address, the part before the @, the
+ * username and the name; the name without its spaces; the parts of the name, of the part before the @ and of the
+ * username; the product. Each once, in any case, in this order (the library ranks them by it). The backend has the
+ * same rule for its warnings.
  *
  * @param   {{ email?: string|null, username?: string|null, name?: string|null }} [account]
  * @returns {string[]}
  */
 export const ownWords = ({ email, username, name } = {}) => {
 	const address = (email ?? "").trim();
-	const at = address.lastIndexOf("@");
-	return [address, address.slice(0, Math.max(at, 0)), username?.trim(), name?.trim(), "npmpro"].filter(Boolean);
+	const local = address.slice(0, Math.max(address.lastIndexOf("@"), 0));
+	const user = (username ?? "").trim();
+	const full = (name ?? "").trim();
+	const words = [
+		address,
+		local,
+		user,
+		full,
+		full.replace(/\s+/gu, ""),
+		...partsOf(full),
+		...partsOf(local),
+		...partsOf(user),
+		"npmpro",
+	];
+	const unique = new Map();
+	for (const word of words) {
+		const key = word.toLowerCase();
+		if (word && !unique.has(key)) unique.set(key, word);
+	}
+	return [...unique.values()];
 };
 
 /**

@@ -1769,7 +1769,7 @@
 	"password-strength.tip.date": "避免使用日期和年份。",
 	"password-strength.tip.keys": "避免使用键盘上相邻的按键和 1234 之类的序列。",
 	"password-strength.tip.longer": "越长越好，例如把几个单词连在一起。",
-	"password-strength.tip.personal": "密码包含您的姓名、邮箱地址或用户名。",
+	"password-strength.tip.personal": "避免使用该账户的姓名、邮箱地址或用户名，以及 NPMpro 一词。",
 	"password-strength.tip.repeat": "避免使用重复字符。",
 	"password-strength.weak": "弱",
 	"password.toggle-visibility": "显示或隐藏密码",

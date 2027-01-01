@@ -1769,7 +1769,7 @@
 	"password-strength.tip.date": "Vermijd datums en jaartallen.",
 	"password-strength.tip.keys": "Vermijd aangrenzende toetsen en reeksen zoals 1234.",
 	"password-strength.tip.longer": "Langer is beter, bijvoorbeeld een paar woorden achter elkaar.",
-	"password-strength.tip.personal": "Het bevat je naam, e-mailadres of gebruikersnaam.",
+	"password-strength.tip.personal": "Vermijd de naam, het e-mailadres of de gebruikersnaam van het account en het woord NPMpro.",
 	"password-strength.tip.repeat": "Vermijd herhaalde tekens.",
 	"password-strength.weak": "Zwak",
 	"password.toggle-visibility": "Wachtwoord tonen of verbergen",

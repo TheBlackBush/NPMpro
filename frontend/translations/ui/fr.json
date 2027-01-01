@@ -1769,7 +1769,7 @@
 	"password-strength.tip.date": "Évitez les dates et les années.",
 	"password-strength.tip.keys": "Évitez les touches voisines et les suites comme 1234.",
 	"password-strength.tip.longer": "Plus long, c'est mieux, par exemple quelques mots à la suite.",
-	"password-strength.tip.personal": "Il contient votre nom, votre adresse e-mail ou votre nom d'utilisateur.",
+	"password-strength.tip.personal": "Évitez le nom, l'adresse e-mail ou le nom d'utilisateur du compte, ainsi que le mot NPMpro.",
 	"password-strength.tip.repeat": "Évitez les caractères répétés.",
 	"password-strength.weak": "Faible",
 	"password.toggle-visibility": "Afficher ou masquer le mot de passe",

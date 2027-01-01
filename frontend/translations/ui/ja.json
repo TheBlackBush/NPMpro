@@ -1769,7 +1769,7 @@
 	"password-strength.tip.date": "日付や西暦は避けてください。",
 	"password-strength.tip.keys": "隣り合うキーや 1234 のような連続した文字は避けてください。",
 	"password-strength.tip.longer": "長いほど安全です。たとえば単語をいくつか並べます。",
-	"password-strength.tip.personal": "名前、メールアドレス、またはユーザー名が含まれています。",
+	"password-strength.tip.personal": "アカウントの名前、メールアドレス、ユーザー名、および「NPMpro」という語は避けてください。",
 	"password-strength.tip.repeat": "同じ文字の繰り返しは避けてください。",
 	"password-strength.weak": "弱い",
 	"password.toggle-visibility": "パスワードの表示/非表示",
