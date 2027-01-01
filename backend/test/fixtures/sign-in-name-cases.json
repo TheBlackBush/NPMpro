@@ -1,0 +1,15 @@
+[
+	{ "name": "the email address", "password": "jane.doe@example.com", "email": "jane.doe@example.com", "username": null, "refused": true },
+	{ "name": "the email address in another case", "password": "Jane.Doe@Example.COM", "email": "jane.doe@example.com", "username": null, "refused": true },
+	{ "name": "an email address stored in another case", "password": "jane.doe@example.com", "email": "Jane.Doe@example.com", "username": "", "refused": true },
+	{ "name": "the part before the @", "password": "jane.doe", "email": "jane.doe@example.com", "username": null, "refused": true },
+	{ "name": "the part before the @ in another case", "password": "JANE.DOE", "email": "jane.doe@example.com", "username": null, "refused": true },
+	{ "name": "the username", "password": "operator-7", "email": "jane.doe@example.com", "username": "operator-7", "refused": true },
+	{ "name": "the username in another case", "password": "Operator-7", "email": "jane.doe@example.com", "username": "operator-7", "refused": true },
+	{ "name": "the part before the @ with digits after it", "password": "jane.doe2027", "email": "jane.doe@example.com", "username": null, "refused": false },
+	{ "name": "the domain of the address", "password": "example.com", "email": "jane.doe@example.com", "username": null, "refused": false },
+	{ "name": "a space after the name is part of the password", "password": "jane.doe ", "email": "jane.doe@example.com", "username": null, "refused": false },
+	{ "name": "a common password is advice only", "password": "password", "email": "jane.doe@example.com", "username": "operator-7", "refused": false },
+	{ "name": "no account known", "password": "jane.doe", "email": "", "username": "", "refused": false },
+	{ "name": "an empty password", "password": "", "email": "", "username": "", "refused": false }
+]
