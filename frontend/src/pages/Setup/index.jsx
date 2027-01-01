@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useWatch } from "react-hook-form";
 import { createSetupUser } from "src/api/backend";
 import { ApiErrorContent, ErrorAlert, FormSubmit, HookForm, SwitchField, useAppForm } from "src/components";
-import { PasswordInput } from "src/components/Form";
+import { PasswordInput, PasswordStrength, useRecheckDependent } from "src/components/Form";
 import { FieldMessage } from "src/components/Form/FieldMessage";
 import { Suggestion } from "src/components/Form/UsernameSuggestion";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "src/components/ui/card";
@@ -48,6 +48,18 @@ function TextField({ id, type = "text", labelId, hintId, required = true, regist
 			) : null}
 		</Field>
 	);
+}
+
+// under the password: its strength against the form's own words. A changed email address or username, typed or
+// suggested, checks the password again (the sign-in name rule).
+function SetupStrength() {
+	const [password, email, username, name] = useWatch({ name: ["password", "email", "npmproUsername", "name"] });
+	const recheckPassword = useRecheckDependent("password");
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs for a change of the two, not for a new function
+	useEffect(() => {
+		recheckPassword();
+	}, [email, username]);
+	return <PasswordStrength password={password} email={email} username={username} name={name} />;
 }
 
 /**
@@ -175,6 +187,7 @@ export default function Setup({ onTakingOver }) {
 							autoComplete="new-password"
 							required
 							error={errors.password?.message ?? null}
+							below={<SetupStrength />}
 							placeholder={intl.formatMessage({ id: "user.new-password" })}
 						/>
 						{health.data?.password === false ? null : (

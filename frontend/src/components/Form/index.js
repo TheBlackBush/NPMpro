@@ -30,6 +30,7 @@ export * from "./ModalTabs";
 export * from "./NginxConfigField";
 export * from "./PageChoiceField";
 export * from "./PasswordInput";
+export * from "./PasswordStrength";
 export * from "./ProxyOptionsFields";
 export * from "./RateLimitFields";
 export * from "./ServerOptionsMenu";

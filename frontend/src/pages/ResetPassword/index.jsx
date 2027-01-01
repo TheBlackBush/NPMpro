@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useWatch } from "react-hook-form";
 import { checkResetToken, confirmPasswordReset } from "src/api/backend";
 import {
 	ApiErrorContent,
@@ -10,7 +11,7 @@ import {
 	NoticeAlert,
 	useAppForm,
 } from "src/components";
-import { PasswordInput } from "src/components/Form";
+import { PasswordInput, PasswordStrength } from "src/components/Form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "src/components/ui/card";
 import { intl, T } from "src/locale";
 import { resetPasswordValidate } from "src/modules/AccountForms";
@@ -58,6 +59,12 @@ function InvalidLink() {
 	);
 }
 
+// the page does not know the account: no own words, and only the server refuses a sign-in name
+function Strength() {
+	const password = useWatch({ name: "new" });
+	return <PasswordStrength password={password} />;
+}
+
 function NewPasswordForm({ token, purpose, onDone, onInvalid }) {
 	const [error, setError] = useState(null);
 	const methods = useAppForm({ defaultValues: { new: "", confirm: "" }, validate });
@@ -92,6 +99,7 @@ function NewPasswordForm({ token, purpose, onDone, onInvalid }) {
 					required
 					autoFocus
 					error={errors.new?.message ?? null}
+					below={<Strength />}
 					placeholder={intl.formatMessage({ id: "user.new-password" })}
 				/>
 				<PasswordInput

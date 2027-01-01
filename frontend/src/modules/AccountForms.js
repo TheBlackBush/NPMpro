@@ -3,6 +3,7 @@
  * React Hook Form's resolver
  */
 import { fieldsValidate } from "./HookForm.js";
+import { isSignInName } from "./PasswordStrength.js";
 import { USERNAME_PATTERN } from "./Username.js";
 
 const SIX_DIGITS = /^\d{6}$/u;
@@ -79,9 +80,16 @@ export const codeComplete = (values) =>
 export const codeModeChanges = (useBackup) =>
 	useBackup ? { useBackup: true, backupCode: "" } : { useBackup: false, code: "" };
 
+// a new password: 8 to 255 characters, untrimmed, and not the account's own sign-in name (no account: not known)
+const passwordRule = (rules, account) => {
+	const length = rules.validateString(8, 255, false);
+	return (value) =>
+		length(value) ?? (isSignInName(value, account) ? rules.message("error.password-is-sign-in-name") : undefined);
+};
+
 // new and repeat: 8 to 255 characters, untrimmed
-const newPasswordRules = (rules) => ({
-	new: rules.validateString(8, 255, false),
+const newPasswordRules = (rules, account) => ({
+	new: passwordRule(rules, account),
 	confirm: rules.validateString(8, 255, false),
 });
 
@@ -94,13 +102,14 @@ const passwordsMatch = (rules) => (values) =>
  * new one, and that message wins over the repeat's length message
  *
  * @param   {Object} rules  createValidations(intl)
+ * @param   {{ email?: string, username?: string|null }} [account]  the signed-in user, once loaded
  * @returns {Function}
  */
-export const changePasswordValidate = (rules) =>
+export const changePasswordValidate = (rules, account) =>
 	fieldsValidate(
 		{
 			current: rules.validateString(1, 255, false),
-			...newPasswordRules(rules),
+			...newPasswordRules(rules, account),
 		},
 		passwordsMatch(rules),
 	);
@@ -114,9 +123,10 @@ export const changePasswordValidate = (rules) =>
 export const resetPasswordValidate = (rules) => fieldsValidate(newPasswordRules(rules), passwordsMatch(rules));
 
 /**
- * Set password (an admin for another user): the new password, 8 to 255 characters, untrimmed
+ * Set password (an admin for another user): the new password, 8 to 255 characters, untrimmed, not that user's sign-in
+ * name
  */
-export const setPasswordValidate = (rules) => fieldsValidate({ new: rules.validateString(8, 255, false) });
+export const setPasswordValidate = (rules, account) => fieldsValidate({ new: passwordRule(rules, account) });
 
 /**
  * The code of a two-factor step: the app's six digits; turning it off ("disable") also takes a backup code once
@@ -186,15 +196,16 @@ export const userMatches = (user, query) => {
 
 /**
  * Setup, the first user: full name 1 to 255 characters (trimmed), an email address, an optional username and a
- * password of 8 to 255 characters (untrimmed)
+ * password of 8 to 255 characters (untrimmed) that is not the email address or username of the form
  */
 export const setupValidate = (rules) =>
-	fieldsValidate({
+	fieldsValidate((values) => ({
 		name: rules.validateString(1, 255),
 		email: rules.validateEmail(),
 		npmproUsername: optionalUsername(rules),
-		password: rules.validateString(8, 255, false),
-	});
+		// the username trimmed, as the server stores it
+		password: passwordRule(rules, { email: values.email, username: values.npmproUsername?.trim() }),
+	}));
 
 /**
  * What the setup form sends, and what stays in the page: the takeover switch is no field of the new user

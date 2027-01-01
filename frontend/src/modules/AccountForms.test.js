@@ -189,3 +189,23 @@ it("the setup request holds the new user only: the takeover switch stays in the 
 		},
 	});
 });
+
+it("a password that is the sign-in name is refused at the password field", () => {
+	const refused = "The password cannot be the email address, the part before the @ or the username";
+	const account = { email: "jane.doe@example.com", username: "operator-7" };
+	const change = (password, who) =>
+		changePasswordValidate(rules, who)({ current: "x", new: password, confirm: password });
+	assert.deepEqual(change("Jane.Doe", account), { new: refused });
+	assert.deepEqual(change("jane.doe2027", account), {});
+	// not loaded yet: the server refuses
+	assert.deepEqual(change("jane.doe", undefined), {});
+	assert.deepEqual(setPasswordValidate(rules, account)({ new: "operator-7" }), { new: refused });
+	// the length message comes first
+	assert.deepEqual(setPasswordValidate(rules, { username: "bob" })({ new: "bob" }), {
+		new: "Minimum length is 8 characters",
+	});
+	const setup = { name: "Jane", email: "jane.doe@example.com", npmproUsername: " operator-7 " };
+	assert.deepEqual(setupValidate(rules)({ ...setup, password: "jane.doe@example.com" }), { password: refused });
+	assert.deepEqual(setupValidate(rules)({ ...setup, password: "OPERATOR-7" }), { password: refused });
+	assert.deepEqual(setupValidate(rules)({ ...setup, password: "long enough" }), {});
+});

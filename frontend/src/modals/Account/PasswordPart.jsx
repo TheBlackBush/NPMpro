@@ -1,17 +1,29 @@
 import { Lock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useWatch } from "react-hook-form";
 import { updateAuth } from "src/api/backend";
 import { ApiErrorContent, ErrorAlert, FormSubmit, NoticeAlert } from "src/components";
-import { HookForm, PasswordField, useAppForm, useRecheckDependent } from "src/components/Form";
-import { useHealth } from "src/hooks";
+import { HookForm, PasswordField, PasswordStrength, useAppForm, useRecheckDependent } from "src/components/Form";
+import { useHealth, useUser } from "src/hooks";
 import { T } from "src/locale";
 import { changePasswordValidate } from "src/modules/AccountForms";
 import { validations } from "src/modules/Validations";
 import { showObjectSuccess } from "src/notifications";
 import { AccountPart, PartFormReport } from "./AccountPart";
 
-const validate = changePasswordValidate(validations);
 const EMPTY = { current: "", new: "", confirm: "" };
+
+// the signed-in user's own words, once loaded
+function useOwnAccount() {
+	const { data } = useUser("me");
+	return { email: data?.email, username: data?.npmproUsername, name: data?.name };
+}
+
+function Strength() {
+	const password = useWatch({ name: "new" });
+	const account = useOwnAccount();
+	return <PasswordStrength password={password} {...account} />;
+}
 
 // a change re-checks the repeat once its message may show (useRecheckDependent reads the form around it)
 function NewPasswordField() {
@@ -23,6 +35,7 @@ function NewPasswordField() {
 			autoComplete="new-password"
 			required
 			registerOptions={{ onChange: recheckConfirm }}
+			below={<Strength />}
 		/>
 	);
 }
@@ -37,7 +50,8 @@ function PasswordForm({ onSaved, focusHeading }) {
 		if (focusHeading) heading.current?.focus({ preventScroll: true });
 	}, [focusHeading]);
 	const [error, setError] = useState(null);
-	const methods = useAppForm({ defaultValues: EMPTY, validate });
+	const account = useOwnAccount();
+	const methods = useAppForm({ defaultValues: EMPTY, validate: changePasswordValidate(validations, account) });
 	const { isSubmitting } = methods.formState;
 	const onSubmit = async (values) => {
 		setError(null);

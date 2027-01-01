@@ -1,29 +1,34 @@
 import { Users } from "lucide-react";
 import { useState } from "react";
+import { useWatch } from "react-hook-form";
 import { updateAuth } from "src/api/backend";
 import { ApiErrorContent, AppModal, Button, ErrorAlert, FormSubmit, NoticeAlert } from "src/components";
-import { HookForm, PasswordField, useAppForm } from "src/components/Form";
+import { HookForm, PasswordField, PasswordStrength, useAppForm } from "src/components/Form";
 import { T } from "src/locale";
 import { setPasswordValidate } from "src/modules/AccountForms";
 import EasyModal from "src/modules/easyModal";
 import { validations } from "src/modules/Validations";
 import { showObjectSuccess } from "src/notifications";
 
-const showSetPasswordModal = (id) => {
-	EasyModal.show(SetPasswordModal, { id });
+const showSetPasswordModal = (user) => {
+	EasyModal.show(SetPasswordModal, { user });
 };
 
-const validate = setPasswordValidate(validations);
+function Strength({ account }) {
+	const password = useWatch({ name: "new" });
+	return <PasswordStrength password={password} {...account} />;
+}
 
-const SetPasswordModal = EasyModal.create(({ id, visible, remove }) => {
+const SetPasswordModal = EasyModal.create(({ user, visible, remove }) => {
 	const [error, setError] = useState(null);
-	const methods = useAppForm({ defaultValues: { new: "" }, validate });
+	const account = { email: user.email, username: user.npmproUsername, name: user.name };
+	const methods = useAppForm({ defaultValues: { new: "" }, validate: setPasswordValidate(validations, account) });
 	const { isSubmitting } = methods.formState;
 
 	const onSubmit = async (values) => {
 		setError(null);
 		try {
-			await updateAuth(id, values.new);
+			await updateAuth(user.id, values.new);
 			showObjectSuccess("user", "updated");
 			remove();
 		} catch (err) {
@@ -50,6 +55,7 @@ const SetPasswordModal = EasyModal.create(({ id, visible, remove }) => {
 						label={<T id="user.new-password" />}
 						autoComplete="new-password"
 						required
+						below={<Strength account={account} />}
 					/>
 				</AppModal.Body>
 				<AppModal.Footer>
