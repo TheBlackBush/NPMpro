@@ -21,7 +21,7 @@ const confirmFor = (user, { titleId, contentId, request, done, invalidations }) 
 // The administrator's sign-in actions for another user, shared by the Users row menu and the Sign-in part of the
 // user's window. Which of them a user offers is signInActions (modules/AccountWindow.js).
 const ACTIONS = {
-	"set-password": (user) => showSetPasswordModal(user.id),
+	"set-password": (user) => showSetPasswordModal(user),
 	"reset-mfa": (user) =>
 		confirmFor(user, {
 			titleId: "user.reset-mfa",
@@ -57,7 +57,7 @@ const ACTIONS = {
  * Nothing opens without a user (its row went away with a refetch while its menu was open).
  *
  * @param {"set-password"|"reset-mfa"|"revoke-sessions"|"unlink-oidc"} action
- * @param {{ id: number, name: string, email: string }|null|undefined} user
+ * @param {{ id: number, name: string, email: string, npmproUsername?: string|null }|null|undefined} user
  */
 export const showUserSignInAction = (action, user) => {
 	if (!user) return;

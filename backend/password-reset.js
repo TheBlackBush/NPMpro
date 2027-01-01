@@ -9,6 +9,7 @@ import { parseArgs } from "node:util";
 import db from "./db.js";
 import { hash } from "./lib/argon2.js";
 import { configGet } from "./lib/config.js";
+import { needsChange } from "./lib/password-rules.js";
 
 const ENGINE_NAMES = { sqlite: "SQLite", mysql: "MySQL or MariaDB", postgres: "PostgreSQL" };
 
@@ -86,7 +87,8 @@ const engine = ENGINE_NAMES[connection.engine] ?? "the database";
 const now = knex.raw(connection.engine === "sqlite" ? "datetime('now','localtime')" : "NOW()");
 
 try {
-	const user = await knex("user").where({ email: EMAIL }).first("id");
+	// every column: this may run before the migrations, on a database without the username column
+	const user = await knex("user").where({ email: EMAIL }).first();
 
 	if (user) {
 		if (PASSWORD) {
@@ -112,6 +114,9 @@ try {
 				await knex("npmpro_password_token").where({ user_id: user.id }).delete();
 			}
 			console.log(`Password for user ${EMAIL} has been ${changes ? "reset" : "set"} (${engine}).`);
+			if (await needsChange(PASSWORD, { email: EMAIL, username: user.npmpro_username, name: user.name })) {
+				console.log("Warning: this password is not safe, set another one.");
+			}
 		}
 
 		if (DISABLE_MFA) {

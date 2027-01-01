@@ -29,7 +29,7 @@
 							"minLength": 8,
 							"maxLength": 255,
 							"example": "your-new-password",
-							"description": "The new password, 8 to 255 characters"
+							"description": "The new password, 8 to 255 characters. Not the email address, the part of it before the @ or the username (in any case)"
 						}
 					}
 				},
@@ -61,7 +61,7 @@
 			}
 		},
 		"400": {
-			"description": "The link is invalid or has expired, or the password is not valid"
+			"description": "The link is invalid or has expired, or the password is not valid. A password that is a sign-in name answers `error.password-is-sign-in-name` and the link stays usable"
 		},
 		"429": {
 			"description": "Too many requests from this address"

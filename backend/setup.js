@@ -15,6 +15,7 @@ import internalUser from "./internal/user.js";
 import Access from "./lib/access.js";
 import { aioHost } from "./lib/aio-host.js";
 import { missingUpstreams } from "./lib/forward-auth.js";
+import { needsChange } from "./lib/password-rules.js";
 import { rooted } from "./lib/paths.js";
 import { effectiveEnv } from "./lib/runtime-config.js";
 import { normalizeUsername } from "./lib/username.js";
@@ -54,7 +55,7 @@ const setupDefaultUser = async () => {
 			);
 		}
 
-		const user = await internalUser.create(access, {
+		const account = {
 			email: initialAdminEmail,
 			npmpro_username: username,
 			name: "Administrator",
@@ -63,8 +64,14 @@ const setupDefaultUser = async () => {
 				type: "password",
 				secret: initialAdminPassword,
 			},
-		});
+		};
+		// an automated install has nobody to ask for another password: it is always created
+		const user = await internalUser.create(access, account, { allowSignInName: true });
 		logger.info(`Created the first administrator (user ${user.id})`);
+		const names = { email: user.email, username: user.npmpro_username, name: user.name };
+		if (await needsChange(initialAdminPassword, names)) {
+			logger.warn("The password of the first administrator is not safe: change it in the account settings");
+		}
 	}
 };
 

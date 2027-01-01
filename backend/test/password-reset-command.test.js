@@ -20,6 +20,7 @@ const RE_HASH = /nonce|"tag"|argon2/u;
 const RE_SQL = /update|secret/iu;
 const RE_TRIGGER_FAILED = /^Password reset failed: SQLITE_CONSTRAINT_TRIGGER: blocked by a test trigger$/u;
 const NEW_PASSWORD = "brand-new-password-9";
+const RE_UNSAFE = /^Warning: this password is not safe, set another one\.$/gmu;
 const MOVED = "database-20261201-000000.sqlite";
 
 // the tool must write to the database the backend opens: here the one database.json names, not database.sqlite
@@ -57,6 +58,38 @@ describe("password-reset.js", () => {
 		assert.equal(await stillOld(ctx.dbs["database.sqlite"]), true);
 	});
 
+	it("warns about no strong password", () => {
+		const out = runReset({ root: ctx.root, input: `${NEW_PASSWORD}\n` });
+		assert.equal(out.status, 0, out.stdout + out.stderr);
+		assert.doesNotMatch(out.stdout + out.stderr, RE_UNSAFE);
+	});
+
+	// what a run with this password did
+	const run = async (password) => {
+		const out = runReset({ root: ctx.root, input: `${password}\n` });
+		// the email address is printed in the line about the reset, as before
+		const rest = (out.stdout + out.stderr).replaceAll(EMAIL, "").toLowerCase();
+		return {
+			status: out.status,
+			warnings: out.stdout.match(RE_UNSAFE)?.length ?? 0,
+			echoed: rest.includes(password.toLowerCase()),
+			stored: await verify(password, await secretOf(ctx.dbs[MOVED])),
+		};
+	};
+	const WARNED = { status: 0, warnings: 1, echoed: false, stored: true };
+
+	it("sets a sign-in name or a weak password and warns once", async () => {
+		// a strong password by itself: only the name of the account makes it a poor one
+		const name = ["Xq7v", "Rm2k", "Lw9t"].join("");
+		await ctx.dbs[MOVED]("user").where({ email: EMAIL }).update({
+			name,
+			npmpro_username: "zk4-pvn8-rty3",
+		});
+		for (const password of [EMAIL.toUpperCase(), "ZK4-pvn8-rty3", name, "qwertyuiop"]) {
+			assert.deepEqual(await run(password), WARNED);
+		}
+	});
+
 	it("turns off two-factor authentication there", async () => {
 		const knex = ctx.dbs[MOVED];
 		const { id } = await knex("user").where({ email: EMAIL }).first();
@@ -91,6 +124,18 @@ describe("password-reset.js", () => {
 		assert.doesNotMatch(out.stdout, RE_PROMPT);
 		await assert.rejects(access(path.join(root, "data", "npmpro", "database.sqlite")));
 		await rm(root, { recursive: true, force: true });
+	});
+
+	it("works on a database from before the username column", async () => {
+		const knex = ctx.dbs[MOVED];
+		await knex.schema.alterTable("user", (table) => {
+			table.dropUnique(["npmpro_username"], "user_npmpro_username_uq");
+		});
+		await knex.schema.alterTable("user", (table) => {
+			table.dropColumn("npmpro_username");
+		});
+		assert.equal(await knex.schema.hasColumn("user", "npmpro_username"), false);
+		assert.deepEqual(await run("qwertyuiop"), WARNED);
 	});
 
 	it("prints the driver code and message, never the SQL or its values", async () => {

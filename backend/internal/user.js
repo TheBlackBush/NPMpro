@@ -6,6 +6,7 @@ import errs from "../lib/error.js";
 import { avatarExt, AVATAR_EXTS as avatarExts, fetchGravatar } from "../lib/gravatar.js";
 import { MAIL_LANGUAGES, normalizePublicUrl } from "../lib/mail/settings-rules.js";
 import { validateDefaultPermissions } from "../lib/oidc-rules.js";
+import { refuseSignInName } from "../lib/password-rules.js";
 import { rooted } from "../lib/paths.js";
 import { withPasswordFlag } from "../lib/user-json.js";
 import { normalizeUsername } from "../lib/username.js";
@@ -134,9 +135,11 @@ const internalUser = {
 	 *
 	 * @param   {Access}  access
 	 * @param   {Object}  data
+	 * @param   {Object}  [options]  for internal callers only, never from a request
+	 * @param   {boolean} [options.allowSignInName]  the first administrator of an automated install is always created
 	 * @returns {Promise<Object>}  the user; with invite also `invited: true` and `invitation` (sendInvitation's answer)
 	 */
-	create: async (access, data) => {
+	create: async (access, data, { allowSignInName = false } = {}) => {
 		const auth = data.auth || null;
 		delete data.auth;
 		const invite = data.invite === true;
@@ -153,6 +156,9 @@ const internalUser = {
 		if (invite) {
 			if (auth || data.is_disabled) throw notAllowed();
 			if (!(await invitationsOffered())) throw notOffered();
+		}
+		if (auth && !allowSignInName) {
+			refuseSignInName(auth.secret, { email: data.email, username: data.npmpro_username });
 		}
 
 		if (!(await internalUser.isEmailAvailable(data.email))) {
@@ -482,10 +488,14 @@ const internalUser = {
 	 * @param  {Object}  [trx]  the open transaction; without it the write has its own
 	 * @return {Promise<void>}
 	 */
-	setPasswordByReset: (userId, secret, trx) =>
-		trx
-			? writePassword(trx, userId, "password", secret)
-			: userModel.transaction((own) => writePassword(own, userId, "password", secret)),
+	setPasswordByReset: (userId, secret, trx) => {
+		const write = async (open) => {
+			const account = await userModel.query(open).findById(userId);
+			refuseSignInName(secret, { email: account.email, username: account.npmpro_username });
+			await writePassword(open, userId, "password", secret);
+		};
+		return trx ? write(trx) : userModel.transaction(write);
+	},
 
 	/**
 	 * Sets the password of a user; every older session and open reset or invitation link ends. Setting one's own needs
@@ -510,6 +520,7 @@ const internalUser = {
 
 			await internalToken.verifyPasswordOf(user.id, data.current);
 		}
+		refuseSignInName(data.secret, { email: user.email, username: user.npmpro_username });
 
 		await userModel.transaction((trx) => writePassword(trx, user.id, data.type, data.secret));
 

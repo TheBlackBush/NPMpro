@@ -339,6 +339,7 @@ COPY --from=backend  /app      /app
 COPY rootfs  /
 COPY MIT.LICENSE /MIT.LICENSE
 COPY SHADCN.LICENSE /SHADCN.LICENSE
+COPY ZXCVBN.LICENSE /ZXCVBN.LICENSE
 COPY LICENSE /LICENSE
 COPY --from=frontend /app/dist /app/frontend
 

@@ -41,9 +41,10 @@ function PasswordControl({ invalid = false, className, ...inputProps }) {
 }
 
 /**
- * A labelled password input with its error under it (login and setup); forms on the layer use PasswordField.
+ * A labelled password input with its error under it (login and setup); forms on the layer use PasswordField. below
+ * goes under the error.
  */
-function PasswordInput({ id, label, error, ...inputProps }) {
+function PasswordInput({ id, label, error, below, ...inputProps }) {
 	return (
 		<Field data-invalid={error ? true : undefined}>
 			{label ? <FieldLabel htmlFor={id}>{label}</FieldLabel> : null}
@@ -54,6 +55,7 @@ function PasswordInput({ id, label, error, ...inputProps }) {
 				aria-describedby={joinIds(error ? `${id}-error` : null, inputProps["aria-describedby"])}
 			/>
 			{error ? <FieldMessage id={`${id}-error`}>{error}</FieldMessage> : null}
+			{below}
 		</Field>
 	);
 }

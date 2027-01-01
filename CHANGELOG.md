@@ -9,6 +9,14 @@ release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Password strength:** a bar under a new password shows how strong it is, with a short tip. A password with your own name, username or email address in it is rated Fair at most. It is advice: you decide. The password is rated in the browser and is not sent anywhere for it. See [Authentication](https://github.com/TheBlackBush/NPMpro/wiki/Authentication#passwords-and-two-factor-authentication).
+
+### Changed
+
+- **New passwords:** the email address, the part of it before the `@` and the username are refused as a password, in the web UI and the API. Passwords you already have keep working. `INITIAL_ADMIN_PASSWORD` and `password-reset.js` still accept every password of 8 to 255 characters and print a warning when it is easy to guess.
+
 ## [2027.1.0] - 2027-01-01
 
 ### Added

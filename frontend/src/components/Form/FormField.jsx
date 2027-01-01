@@ -35,6 +35,7 @@ import { useBadgesFit } from "./useBadgesFit";
  *                                           under the name (block); without it the stacked field
  * @param {*}           [props.aside]        beside the control of a line
  * @param {*}           [props.labelAction]  a control at the end of the label row (a stacked field with no badges)
+ * @param {*}           [props.below]        under the error of a stacked field
  * @param {Function}    props.children       (control) => the control, with control = { id, aria-invalid,
  *                                           aria-describedby, aria-required } to spread on it
  */
@@ -51,6 +52,7 @@ function FormField({
 	line,
 	aside,
 	labelAction,
+	below,
 	children,
 }) {
 	const hasBadges = Children.toArray(badges).length > 0;
@@ -128,6 +130,7 @@ function FormField({
 			)}
 			{control}
 			{error ? <FieldMessage id={aria.errorId}>{error}</FieldMessage> : null}
+			{below}
 			{hint ? <FieldDescription id={aria.hintId}>{hint}</FieldDescription> : null}
 			{inline ? null : badgesRow}
 		</Field>
@@ -267,6 +270,7 @@ function PasswordField({
 	className,
 	line,
 	aside,
+	below,
 	registerOptions,
 	...inputProps
 }) {
@@ -284,6 +288,7 @@ function PasswordField({
 			className={className}
 			line={line}
 			aside={aside}
+			below={below}
 		>
 			{(control) => (
 				<PasswordControl

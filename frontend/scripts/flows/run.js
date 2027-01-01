@@ -1,10 +1,10 @@
 // The browser flows of the image smoke test (.github/workflows/docker.yml), run after the CSP check on the same
 // container: the four host lists and their windows, the View window of a limited user, a proxy host with a location
 // and an access list, a save nginx refuses and its re-save, the unsaved-changes question, a settings save, the phone
-// list, the MFA and help windows, the Users sign-in column, a username set, used and removed, a refused save that opens
-// a collapsed card, the response buffering select and the bot detection switch of a host and a location, a page chunk
-// that cannot load, the takeover of an older installation, the header search and the language switch. Flows create their
-// data and remove it (names flow-...).
+// list, the MFA and help windows, the Users sign-in column, a username set, used and removed, the strength of a new
+// password, a refused save that opens a collapsed card, the response buffering select and the bot detection switch of a
+// host and a location, a page chunk that cannot load, the takeover of an older installation, the header search and the
+// language switch. Flows create their data and remove it (names flow-...).
 // A flow that fails runs once more (its data removed first, FLOWS_RERUN=1 for that try): a pass prints a GitHub warning
 // annotation, a second failure fails the run. Every failure prints where it happened and the pages open at that moment,
 // and saves a screenshot of each in FLOWS_SHOTS (default flow-failures; the smoke test uploads it when the job fails).
@@ -31,6 +31,7 @@ import { menuFlows } from "./menu.js";
 import { migrationFlows } from "./migration.js";
 import { monitoringFlows } from "./monitoring.js";
 import { notificationsFlows } from "./notifications.js";
+import { passwordFlows } from "./passwords.js";
 import { rateLimitFlows } from "./ratelimit.js";
 import { firstScriptFrame, NoRetryError, rerunWarning, shotName, shouldRetry, trackContexts } from "./runner.js";
 import { searchFlows } from "./search.js";
@@ -75,6 +76,7 @@ const flows = [
 	...botDetectionFlows,
 	...shadowedFlows,
 	...usernameFlows,
+	...passwordFlows,
 	...settingsJumpFlows,
 	...httpsRedirectFlows,
 	...searchFlows,
