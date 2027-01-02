@@ -6,7 +6,7 @@ For administrators who save the provider keys NPMpro uses for the DNS challenge 
 
 Write each value as `name = value`. A save refuses new text with a line that has no name, and gives the line number.
 
-Empty lines, `#` comments, `[section]` lines and values in triple quotes are accepted. A JSON credential, such as a Google service account, and the credentials of Spaceship and Oracle Cloud, which use another format, are not checked this way. Saved text that you do not change stays.
+Empty lines, comments that start with `#` (not `;`), `[section]` lines and values in triple quotes are accepted. A JSON credential, such as a Google service account, and the credentials of Spaceship and Oracle Cloud, which use another format, are not checked this way. Saved text that you do not change stays.
 
 ## Domains from the provider
 
