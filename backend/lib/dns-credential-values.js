@@ -5,6 +5,9 @@ const controlCharPattern = /[\p{Cc}\u2028\u2029]/u;
 const lineBreakPattern = /\r?\n/u;
 const needsQuotePattern = /[#,"']|^\s|\s$/u;
 const sectionPattern = /^\[.+\]\s*(?:#.*)?$/u;
+const iniLineEndPattern = /\r\n|\r|\n/u;
+// their plugins read the file with Python's configparser: it also takes ; comments, "name: value" and continued lines
+const configParserProviders = new Set(["oci", "spaceship"]);
 const tripleQuotes = ['"""', "'''"];
 
 /**
@@ -120,7 +123,7 @@ const openQuote = (value) =>
  */
 const checkIniLines = (ini) => {
 	let quote = null;
-	for (const [index, raw] of ini.split(lineBreakPattern).entries()) {
+	for (const [index, raw] of ini.split(iniLineEndPattern).entries()) {
 		if (quote !== null) {
 			if (raw.includes(quote)) quote = null;
 			continue;
@@ -157,7 +160,8 @@ const buildValues = (provider, input, previous) => {
 		const ini = input.ini.trim();
 		if (ini !== "") {
 			// saved text is not checked again; JSON (a Google service account) has no "name = value" lines
-			if (ini !== previous?.ini?.trim() && !ini.startsWith("{")) checkIniLines(input.ini);
+			const isChecked = !(configParserProviders.has(provider) || ini.startsWith("{"));
+			if (isChecked && ini !== previous?.ini?.trim()) checkIniLines(input.ini);
 			return { ini };
 		}
 		if (previous?.ini) return { ini: previous.ini };

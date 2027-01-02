@@ -354,3 +354,20 @@ it("the saved text is kept and not checked again", () => {
 	assert.deepEqual(iniOf("", previous), previous);
 	assert.throws(() => iniOf("k = w\nbare", previous), namelessLine(2));
 });
+
+it("leaves the text of the providers that read it with configparser unchecked", () => {
+	for (const ini of [
+		"[spaceship]\n; my keys\napi_key=a\napi_secret=b",
+		"[spaceship]\napi_key: a\napi_secret: b",
+		"[x]\na = b\n  c",
+	]) {
+		for (const provider of ["spaceship", "oci"]) assert.deepEqual(buildValues(provider, { ini }, null), { ini });
+	}
+});
+
+it("counts a lone carriage return as a line end", () => {
+	assert.throws(() => buildValues("acmedns", { ini: "k = v\rbare" }, null), {
+		message_i18n: "error.dns-credential-line",
+		message_values: { line: 2 },
+	});
+});
