@@ -32,7 +32,7 @@ Security notes about a feature live in [Security: Feature notes](Security-Featur
 
 More facts:
 
-- Users who are not administrators cannot set raw nginx config, a `$` or `unix:` forward target, files outside `/var/www` or a regular expression (a name starting with `~`) as a domain name. Values an administrator stored stay.
+- Users who are not administrators cannot set raw nginx config, a `$` or `unix:` forward target, a `$` in a redirect target, files outside `/var/www` or a regular expression (a name starting with `~`) as a domain name. Values an administrator stored stay.
 - A sign-in for an unknown or passwordless account takes as long as a wrong password, so the answer time does not tell which email addresses or usernames exist.
 - If you turned on HSTS for a domain, add the domain to the [HSTS preload list](https://hstspreload.org).
 

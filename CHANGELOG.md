@@ -16,6 +16,7 @@ release notes.
 ### Changed
 
 - **New passwords:** the email address, the part of it before the `@` and the username are refused as a password, in the web UI and the API. Passwords you already have keep working. `INITIAL_ADMIN_PASSWORD` and `password-reset.js` still accept every password of 8 to 255 characters and print a warning when it is easy to guess.
+- **Stricter checks when saving:** invisible control characters in domain names, forward targets, location paths and Auth Request upstreams are refused on a save. Only administrators can set a redirect target with an nginx variable such as `$host`. A DNS credential line without a name is refused with its line number. What is already saved keeps working and keeps saving. A merge of a backup checks the control characters and the redirect target too.
 
 ## [2027.1.0] - 2027-01-01
 
