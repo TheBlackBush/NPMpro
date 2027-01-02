@@ -108,3 +108,32 @@ it("creates a redirection host with a new certificate, and stores the certificat
 	assert.equal(added.length, 1);
 	assert.equal(host.certificate_id, added[0]);
 });
+
+it("refuses a new value with a control character, and saves a host that already has it", async () => {
+	const bad = { forward_domain_name: "a\u0001b" };
+	const refusal = await ctx.admin.post(URL, body(bad));
+	assert.equal(refusal.status, 400, refusal.text);
+	assert.equal(refusal.body.error.message_i18n, "error.host-control-characters");
+	assert.equal(refusal.body.error.field, undefined);
+	const host = await created(await ctx.admin.post(URL, body()), "create");
+	await ctx.api.db("redirection_host").where({ id: host.id }).update(bad);
+	const kept = await ctx.admin.put(`${URL}/${host.id}`, bad);
+	assert.equal(kept.status, 200, kept.text);
+});
+
+it("takes a variable in the redirect target from an administrator, and from a user only as the saved value", async () => {
+	const user = await ctx.api.limited({ visibility: "all", redirection_hosts: "manage", certificates: "view" });
+	const refusal = await user.post(URL, body({ forward_domain_name: "$host.example.org" }));
+	assert.equal(refusal.status, 400, refusal.text);
+	assert.equal(refusal.body.error.message_i18n, "error.redirect-variable-admin-only");
+	const own = await created(await user.post(URL, body()), "user create");
+	const changed = await user.put(`${URL}/${own.id}`, { forward_domain_name: "$host" });
+	assert.equal(changed.body.error.message_i18n, "error.redirect-variable-admin-only", changed.text);
+	const set = await ctx.admin.put(`${URL}/${own.id}`, { forward_domain_name: "$host.example.org" });
+	assert.equal(set.status, 200, set.text);
+	const kept = await user.put(`${URL}/${own.id}`, {
+		forward_domain_name: "$host.example.org",
+		forward_http_code: 302,
+	});
+	assert.equal(kept.status, 200, kept.text);
+});

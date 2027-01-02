@@ -1,6 +1,7 @@
-import { after, before } from "node:test";
+import assert from "node:assert/strict";
+import { after, before, it } from "node:test";
 import { startApi } from "./support/api.js";
-import { checkFields, hostTests } from "./support/hosts.js";
+import { checkFields, created, hostTests } from "./support/hosts.js";
 
 // /nginx/dead-hosts, the 404 hosts (schema/paths/nginx/dead-hosts). The shared tests of every host type are in
 // support/hosts.js.
@@ -51,4 +52,19 @@ hostTests(ctx, {
 	adminOnly: { advanced_config: "add_header X-Admin yes;" },
 	advanced: /error_page 404[\s\S]*add_header X-Admin yes;[\s\S]*include \/data\/custom_nginx\/server_dead\.conf;/u,
 	domains: true,
+});
+
+it("refuses a new value with a control character, and saves a host that already has it", async () => {
+	const bad = { domain_names: ["a\u0001b.example.com"] };
+	const refusal = await ctx.admin.post(URL, body(bad));
+	assert.equal(refusal.status, 400, refusal.text);
+	assert.equal(refusal.body.error.message_i18n, "error.host-control-characters");
+	assert.equal(refusal.body.error.field, undefined);
+	const host = await created(await ctx.admin.post(URL, body()), "create");
+	await ctx.api
+		.db("dead_host")
+		.where({ id: host.id })
+		.update({ domain_names: JSON.stringify(bad.domain_names) });
+	const kept = await ctx.admin.put(`${URL}/${host.id}`, bad);
+	assert.equal(kept.status, 200, kept.text);
 });

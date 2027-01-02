@@ -46,6 +46,12 @@ const unixSocketError = () =>
 		"error.unix-upstream-admin-only",
 	);
 
+const redirectVariableError = () =>
+	new errs.ValidationError(
+		"Only administrators can use a variable ($) in the redirect target.",
+		"error.redirect-variable-admin-only",
+	);
+
 // anything but printable ASCII (whitespace, control and non-ASCII characters) and what nginx treats specially
 const UNSAFE_PATH_CHARS = /[^\x21-\x7e]|[$;{}"'\\#]/u;
 
@@ -75,6 +81,74 @@ const isInsideWebroot = (value) => {
 	if (value.split("/").includes("..")) return false;
 	const normalized = path.posix.normalize(value);
 	return normalized === WEBROOT || normalized.startsWith(`${WEBROOT}/`);
+};
+
+const CONTROL_CHARS = /\p{Cc}/gu;
+const LOCATION_INDEX = /\[\d+\]/u;
+
+// the control picture of a C0 character or DEL, else the replacement character
+const visibleSign = (character) => {
+	const code = character.codePointAt(0);
+	if (code < 0x20) return String.fromCodePoint(0x2400 + code);
+	return code === 0x7f ? "\u2421" : "\ufffd";
+};
+
+const controlCharacterError = (field, value) => {
+	const shown = value.replace(CONTROL_CHARS, visibleSign);
+	const error = new errs.ValidationError(
+		`${field} contains an invisible control character: "${shown}". Delete the value and type it again.`,
+		"error.host-control-characters",
+		{ values: { value: shown } },
+	);
+	// read by the merge of a backup, not part of the API answer
+	error.field = field;
+	return error;
+};
+
+const listOf = (value) => (Array.isArray(value) ? value : []);
+
+/**
+ * The address fields of a host payload or stored row as [field, value] pairs, text values only.
+ *
+ * @param   {Object}     [data]
+ * @returns {String[][]}
+ */
+const addressValues = (data) => {
+	const pairs = [];
+	const add = (field, value) => {
+		if (typeof value === "string") pairs.push([field, value]);
+	};
+	const addOwner = (owner, prefix) => {
+		for (const field of ["forward_host", "npmpro_auth_request_upstream"]) add(`${prefix}${field}`, owner?.[field]);
+		for (const server of listOf(owner?.npmpro_servers)) add(`${prefix}npmpro_servers`, server?.host);
+	};
+	for (const name of listOf(data?.domain_names)) add("domain_names", name);
+	for (const field of ["forwarding_host", "forward_domain_name"]) add(field, data?.[field]);
+	addOwner(data, "");
+	for (const [index, location] of listOf(data?.locations).entries()) {
+		add(`locations[${index}].path`, location?.path);
+		addOwner(location, `locations[${index}].`);
+	}
+	return pairs;
+};
+
+// any stored location's value counts: a changed type or order of the locations keeps it
+const keptKey = (field, value) => `${field.replace(LOCATION_INDEX, "")}\u0000${value}`;
+
+/**
+ * No address field takes a new value with a control character, from anyone. A value the stored host has in the same
+ * field stays.
+ *
+ * @param {Object} data      the create or update payload
+ * @param {Object} [stored]  the stored row on update
+ */
+const assertNoControlCharacters = (data, stored) => {
+	const kept = new Set(addressValues(stored).map(([field, value]) => keptKey(field, value)));
+	for (const [field, value] of addressValues(data)) {
+		if (value.search(CONTROL_CHARS) !== -1 && !kept.has(keptKey(field, value))) {
+			throw controlCharacterError(field, value);
+		}
+	}
 };
 
 /**
@@ -120,6 +194,20 @@ const assertForwardHostPlain = (isAdmin, item, stored, field = "forward_host") =
 	if (isAdmin || typeof item[field] !== "string" || !item[field].includes("$")) return;
 	if (item[field] === stored?.[field]) return;
 	throw forwardHostVariableError();
+};
+
+/**
+ * nginx evaluates a `$` in the redirect target per request: non-admins are refused unless the value is the stored one.
+ *
+ * @param {Boolean} isAdmin
+ * @param {Object}  data      the create or update payload
+ * @param {Object}  [stored]  the stored row on update
+ */
+const assertRedirectTargetPlain = (isAdmin, data, stored) => {
+	const target = data.forward_domain_name;
+	if (isAdmin || typeof target !== "string" || !target.includes("$")) return;
+	if (target === stored?.forward_domain_name) return;
+	throw redirectVariableError();
 };
 
 // nginx reads the unix: prefix of an address without regard to case
@@ -252,6 +340,7 @@ const assertUniqueLocations = (locations) => {
  */
 const assertHostConfig = (access, hostType, data, stored) => {
 	const isAdmin = access.isAdmin === true;
+	assertNoControlCharacters(data, stored);
 	assertConfigFields(isAdmin, data, stored, CONFIG_FIELDS[hostType]);
 	if (hostType !== "stream") assertNoRegexDomain(isAdmin, data, stored);
 	if (hostType === "proxy_host") {
@@ -262,7 +351,10 @@ const assertHostConfig = (access, hostType, data, stored) => {
 		assertServersPlain(isAdmin, data.npmpro_servers, stored?.npmpro_servers);
 		assertLocations(isAdmin, data.locations, stored?.locations);
 	}
-	if (hostType === "redirection_host") assertNoUnixSocket(isAdmin, data, stored, "forward_domain_name");
+	if (hostType === "redirection_host") {
+		assertNoUnixSocket(isAdmin, data, stored, "forward_domain_name");
+		assertRedirectTargetPlain(isAdmin, data, stored);
+	}
 	if (hostType === "stream") {
 		assertForwardHostPlain(isAdmin, data, stored, "forwarding_host");
 		assertNoUnixSocket(isAdmin, data, stored, "forwarding_host");
@@ -274,6 +366,7 @@ export {
 	assertConfigFields,
 	assertHostConfig,
 	assertLocations,
+	assertNoControlCharacters,
 	assertServersPlain,
 	assertUniqueLocations,
 	CONFIG_FIELDS,

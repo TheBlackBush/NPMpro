@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { assertHostConfig, isInsideWebroot, sameConfig } from "../lib/host-config-guard.js";
+import { assertHostConfig, assertNoControlCharacters, isInsideWebroot, sameConfig } from "../lib/host-config-guard.js";
 
 const admin = { isAdmin: true };
 const user = { isAdmin: false };
@@ -421,4 +421,113 @@ it("non-admin location servers are checked against the matched location only", (
 		);
 	assert.doesNotThrow(() => send("/a"));
 	assert.throws(() => send("/b"), UNIX_REFUSED);
+});
+
+const CONTROL = "error.host-control-characters";
+const BAD = "a\u0001b";
+const location = (extra) => ({ path: "/x", forward_host: "app", ...extra });
+
+const controlFields = [
+	["proxy_host", "domain_names", { domain_names: ["a.test", BAD] }],
+	["redirection_host", "domain_names", { domain_names: [BAD] }],
+	["dead_host", "domain_names", { domain_names: [BAD] }],
+	["proxy_host", "forward_host", { forward_host: BAD }],
+	["stream", "forwarding_host", { forwarding_host: BAD }],
+	["redirection_host", "forward_domain_name", { forward_domain_name: BAD }],
+	["proxy_host", "npmpro_servers", { npmpro_servers: [{ host: "ok" }, { host: BAD }] }],
+	["stream", "npmpro_servers", { npmpro_servers: [{ host: BAD }] }],
+	["proxy_host", "npmpro_auth_request_upstream", { npmpro_auth_request_upstream: BAD }],
+	["proxy_host", "locations[0].path", { locations: [location({ path: BAD })] }],
+	["proxy_host", "locations[0].forward_host", { locations: [location({ forward_host: BAD })] }],
+	["proxy_host", "locations[0].npmpro_servers", { locations: [location({ npmpro_servers: [{ host: BAD }] })] }],
+	[
+		"proxy_host",
+		"locations[0].npmpro_auth_request_upstream",
+		{ locations: [location({ npmpro_auth_request_upstream: BAD })] },
+	],
+];
+
+it("refuses a control character in every address field, from administrators too, and keeps a stored value", () => {
+	for (const [hostType, field, data] of controlFields) {
+		for (const access of [admin, user]) {
+			assert.throws(
+				() => assertHostConfig(access, hostType, structuredClone(data)),
+				(error) => {
+					assert.equal(error.status, 400, field);
+					assert.equal(error.message_i18n, CONTROL, field);
+					assert.deepEqual(error.message_values, { value: "a\u2401b" }, field);
+					assert.equal(error.field, field);
+					assert.equal(
+						error.message,
+						`${field} contains an invisible control character: "a\u2401b". Delete the value and type it again.`,
+					);
+					return true;
+				},
+				field,
+			);
+		}
+		assert.doesNotThrow(
+			() => assertHostConfig(user, hostType, structuredClone(data), structuredClone(data)),
+			field,
+		);
+	}
+});
+
+it("shows every control character as a visible sign", () => {
+	assert.throws(() => assertNoControlCharacters({ forward_host: "\u0000\u001f\u007f\u0085\u009f" }), {
+		message_values: { value: "\u2400\u241f\u2421\ufffd\ufffd" },
+	});
+});
+
+it("keeps one of several stored values while a new one is refused, and only in the same field", () => {
+	const stored = { domain_names: [BAD, "b.test"], forward_host: "c\u0002d" };
+	assert.doesNotThrow(() => assertHostConfig(admin, "proxy_host", { domain_names: [BAD, "new.test"] }, stored));
+	assert.throws(() => assertHostConfig(admin, "proxy_host", { domain_names: [BAD, "e\u0003f"] }, stored), {
+		message_values: { value: "e\u2403f" },
+	});
+	assert.throws(() => assertHostConfig(admin, "proxy_host", { forward_host: BAD }, stored), {
+		message_i18n: CONTROL,
+	});
+});
+
+it("keeps a stored location value when the type or the order of the location changes", () => {
+	const stored = { locations: [location({ path: "/a" }), location({ location_type: "", path: BAD })] };
+	assert.doesNotThrow(() =>
+		assertHostConfig(
+			admin,
+			"proxy_host",
+			{ locations: [location({ location_type: "~ ", path: BAD }), location({ path: "/a" })] },
+			stored,
+		),
+	);
+	assert.throws(
+		() => assertHostConfig(admin, "proxy_host", { locations: [location({ forward_host: BAD })] }, stored),
+		{ message_i18n: CONTROL },
+	);
+});
+
+it("ignores values that are not text, and accepts Unicode domain names", () => {
+	assert.doesNotThrow(() =>
+		assertNoControlCharacters({
+			domain_names: [1, null, "b\u00fccher.example", "\u05d3\u05d5\u05d2\u05de\u05d4.test", "\u4f8b\u3048.jp"],
+			forward_host: 5,
+			npmpro_servers: "x",
+			locations: [null, { path: 3, npmpro_servers: [null] }],
+		}),
+	);
+	assert.doesNotThrow(() => assertNoControlCharacters({ domain_names: "a.test", locations: "x" }));
+});
+
+const VARIABLE_REFUSED = { status: 400, message_i18n: "error.redirect-variable-admin-only" };
+
+it("a variable in the redirect target is for administrators, a stored value stays", () => {
+	const data = { forward_domain_name: "$host.example.com" };
+	assert.throws(() => assertHostConfig(user, "redirection_host", { ...data }), VARIABLE_REFUSED);
+	assert.doesNotThrow(() => assertHostConfig(admin, "redirection_host", { ...data }));
+	assert.doesNotThrow(() => assertHostConfig(user, "redirection_host", { ...data }, data));
+	assert.throws(
+		() => assertHostConfig(user, "redirection_host", { forward_domain_name: "a.$host" }, data),
+		VARIABLE_REFUSED,
+	);
+	assert.doesNotThrow(() => assertHostConfig(user, "redirection_host", {}, data));
 });

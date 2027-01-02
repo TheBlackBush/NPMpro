@@ -291,3 +291,15 @@ it("lists the reloads of its own writes in the audit log with the host as the me
 	assert.deepEqual(JSON.parse(entry.meta).domain_names, host.domain_names);
 	assert.ok(reloads(ctx.api) > 0);
 });
+
+it("refuses a new value with a control character, and saves a host that already has it", async () => {
+	const bad = { forward_host: "a\u0001b" };
+	const refusal = await ctx.admin.post(URL, body(bad));
+	assert.equal(refusal.status, 400, refusal.text);
+	assert.equal(refusal.body.error.message_i18n, "error.host-control-characters");
+	assert.equal(refusal.body.error.field, undefined);
+	const host = await created(await ctx.admin.post(URL, body()), "create");
+	await ctx.api.db("proxy_host").where({ id: host.id }).update(bad);
+	const kept = await ctx.admin.put(`${URL}/${host.id}`, bad);
+	assert.equal(kept.status, 200, kept.text);
+});

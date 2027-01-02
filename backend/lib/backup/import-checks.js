@@ -15,6 +15,7 @@ import {
 	assertConfigFields,
 	assertHostConfig,
 	assertLocations,
+	assertNoControlCharacters,
 	assertServersPlain,
 	assertUniqueLocations,
 	CONFIG_FIELDS,
@@ -83,6 +84,7 @@ const GUARD_FIELDS = {
 	"error.unix-upstream-admin-only": "target",
 	"error.forward-host-variable-admin-only": "target",
 	"error.regex-domain-admin-only": "domain_names",
+	"error.redirect-variable-admin-only": "target",
 };
 const guardField = (error, target) => {
 	const field = GUARD_FIELDS[error.message_i18n];
@@ -283,6 +285,21 @@ const checkDdnsRecord = (row) => {
 	} else if (hasTarget) throw new FieldError("target");
 };
 
+// the control character rule of a save; a merged row has no stored value to keep
+const checkControlCharacters = ({ typeId, row, data }, locations) => {
+	let payload = { ...row, locations };
+	if (typeId === "proxy_hosts") {
+		const owners = withServers(data, row, locations);
+		payload = { ...owners.host, locations: owners.locations };
+	}
+	if (typeId === "streams") payload = streamWithServers(data, row);
+	try {
+		assertNoControlCharacters({ ...payload, domain_names: parseList(row.domain_names) });
+	} catch (error) {
+		throw new FieldError(error.field);
+	}
+};
+
 // the values of one row as the API schemas take them from anyone, administrators too
 const checkRowValues = ({ typeId, row, data }) => {
 	if (Object.hasOwn(HOSTS, typeId)) {
@@ -293,6 +310,7 @@ const checkRowValues = ({ typeId, row, data }) => {
 				properties: LOCATION_SCHEMA.properties,
 				prefix: `locations[${index}].`,
 			});
+		checkControlCharacters({ typeId, row, data }, locations);
 		// raw config fields hold text or nothing, which the guard and the templates read
 		for (const field of CONFIG_FIELDS[HOSTS[typeId].guard]) {
 			if (row[field] !== undefined && row[field] !== null && typeof row[field] !== "string") {
@@ -467,7 +485,7 @@ const checkWrittenRows = async ({ knex, plan, data, values, adminOnly }) => {
  * Refuses a merge (Settings merge or page import, by anyone) whose plan adds or replaces a row with a value the API
  * would refuse everyone: a schema violation, raw config that is no text, two locations with the same path, a stream
  * port range wider than 1000 ports or an enabled stream on a port NPMpro listens on, a certificate domain or access
- * list entry outside its rule.
+ * list entry outside its rule, a control character in an address field of a host.
  *
  * @param   {Object}    options
  * @param   {Object}    options.plan
@@ -478,7 +496,7 @@ const checkItemValues = ({ plan, data }) => checkWrittenRows({ plan, data, value
 
 /**
  * Refuses a non-admin page import whose plan adds or replaces a row with what only an administrator may set: raw nginx
- * config, file serving outside /var/www, a unix: or $ forward target or a regex domain name (the host config guard).
+ * config, file serving outside /var/www, a unix: or $ forward or redirect target or a regex domain name (the host config guard).
  *
  * @param   {Object}    options
  * @param   {Object}    options.knex  reads the rows a replace overwrites
