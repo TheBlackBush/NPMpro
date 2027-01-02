@@ -645,3 +645,25 @@ it("refuses a variable in the redirect target of a merge by a user who is no adm
 		await knex.destroy();
 	}
 });
+
+it("lets a replace keep the stored redirect target with a variable but not change it", async () => {
+	const knex = await database();
+	try {
+		await knex.schema.alterTable("redirection_host", (t) => {
+			t.string("forward_domain_name").notNull().defaultTo("");
+		});
+		await knex("redirection_host").insert({
+			id: 9,
+			domain_names: '["a.example.com"]',
+			forward_domain_name: "$host.example.com",
+		});
+		const replace = item("redirection_hosts", 1, "replace", { type: "redirection_hosts", id: 9 });
+		const data = (target) => ({
+			redirection_hosts: { redirection_host: [{ id: 1, forward_domain_name: target }] },
+		});
+		await check(knex, [replace], data("$host.example.com"));
+		await assert.rejects(check(knex, [replace], data("$host.example.org")), refuses("forward_domain_name"));
+	} finally {
+		await knex.destroy();
+	}
+});

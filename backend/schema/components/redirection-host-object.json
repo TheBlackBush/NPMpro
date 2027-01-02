@@ -78,7 +78,7 @@
 			"description": "Scheme of the address visitors are sent to: `$scheme` keeps the scheme of the request, `http` and `https` force one."
 		},
 		"forward_domain_name": {
-			"description": "Domain name visitors are sent to, without scheme or path.",
+			"description": "Domain name visitors are sent to, without scheme or path. Only administrators can set or change it to a value with a variable (`$`).",
 			"type": "string",
 			"minLength": 1,
 			"maxLength": 253,

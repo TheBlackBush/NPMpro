@@ -496,7 +496,8 @@ const checkItemValues = ({ plan, data }) => checkWrittenRows({ plan, data, value
 
 /**
  * Refuses a non-admin page import whose plan adds or replaces a row with what only an administrator may set: raw nginx
- * config, file serving outside /var/www, a unix: or $ forward or redirect target or a regex domain name (the host config guard).
+ * config, file serving outside /var/www, a unix: or $ forward or redirect target or a regex domain name (the host
+ * config guard).
  *
  * @param   {Object}    options
  * @param   {Object}    options.knex  reads the rows a replace overwrites
