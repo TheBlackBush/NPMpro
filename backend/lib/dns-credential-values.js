@@ -4,6 +4,8 @@ import errs from "./error.js";
 const controlCharPattern = /[\p{Cc}\u2028\u2029]/u;
 const lineBreakPattern = /\r?\n/u;
 const needsQuotePattern = /[#,"']|^\s|\s$/u;
+const sectionPattern = /^\[.+\]\s*(?:#.*)?$/u;
+const tripleQuotes = ['"""', "'''"];
 
 /**
  * Quotes a value the way certbot's ConfigObj parser expects it, or returns null when it cannot be stored.
@@ -107,6 +109,37 @@ const buildFields = (provider, def, input, previous) => {
 	);
 };
 
+/** The quotes of a value that opens with triple quotes and goes on to later lines, or null. */
+const openQuote = (value) =>
+	tripleQuotes.find((quote) => value.startsWith(quote) && !value.includes(quote, quote.length)) ?? null;
+
+/**
+ * Refuses a line certbot cannot read as "name = value". The error holds the line number only: the text may be a secret.
+ *
+ * @param   {String}  ini  the text as typed
+ */
+const checkIniLines = (ini) => {
+	let quote = null;
+	for (const [index, raw] of ini.split(lineBreakPattern).entries()) {
+		if (quote !== null) {
+			if (raw.includes(quote)) quote = null;
+			continue;
+		}
+		const text = raw.trim();
+		if (text === "" || text.startsWith("#") || sectionPattern.test(text)) continue;
+		const at = text.indexOf("=");
+		if (at < 1) {
+			const line = index + 1;
+			throw new errs.ValidationError(
+				`Line ${line} has no name. Write it as name = value.`,
+				"error.dns-credential-line",
+				{ values: { line } },
+			);
+		}
+		quote = openQuote(text.slice(at + 1).trim());
+	}
+};
+
 /**
  * Builds the values to store from the API input. Secrets left empty keep the previous value of the same provider.
  *
@@ -122,7 +155,11 @@ const buildValues = (provider, input, previous) => {
 
 	if (hasIni) {
 		const ini = input.ini.trim();
-		if (ini !== "") return { ini };
+		if (ini !== "") {
+			// saved text is not checked again; JSON (a Google service account) has no "name = value" lines
+			if (ini !== previous?.ini?.trim() && !ini.startsWith("{")) checkIniLines(input.ini);
+			return { ini };
+		}
 		if (previous?.ini) return { ini: previous.ini };
 		throw new errs.ValidationError("DNS provider credentials are required");
 	}

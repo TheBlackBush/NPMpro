@@ -761,3 +761,34 @@ it("lets an administrator edit another owner's domains under that owner's one-do
 	assert.equal(clash.body.error.message_i18n, "error.dns-domain-taken");
 	assert.equal((await domainRows(spare.id)).length, 0);
 });
+
+it("refuses a credential line without a name on create, update, test and domain loading, without the line's text", async () => {
+	const secret = "LINE-SECRET-1234567890";
+	const saved = await create({ name: name(), provider: "acmedns", ini: "dns_acmedns_api_url = https://a.example" });
+	const savedValues = await stored(saved.id);
+	const ini = `\ndns_acmedns_api_url = https://a.example\n${secret}`;
+	const rows = await countRows(api, "npmpro_dns_credential");
+	const calls = [
+		() => admin.post(BASE, { name: name(), provider: "acmedns", ini }),
+		() => admin.put(`${BASE}/${saved.id}`, { ini }),
+		() => admin.post(`${BASE}/test`, { id: saved.id, provider: "acmedns", ini }),
+		() => admin.post(`${BASE}/provider-domains`, { provider: "acmedns", ini }),
+	];
+	const real = { log: console.log, warn: console.warn, error: console.error };
+	const logs = [];
+	for (const method of Object.keys(real)) console[method] = (...args) => logs.push(args.join(" "));
+	try {
+		for (const call of calls) {
+			const res = await call();
+			assert.equal(res.status, 400, res.text);
+			assert.equal(res.body.error.message_i18n, "error.dns-credential-line");
+			assert.deepEqual(res.body.error.message_values, { line: 3 });
+			assert.equal(res.text.includes(secret), false);
+		}
+	} finally {
+		Object.assign(console, real);
+	}
+	assert.equal(logs.join("\n").includes(secret), false);
+	assert.equal(await countRows(api, "npmpro_dns_credential"), rows);
+	assert.equal((await stored(saved.id)).raw, savedValues.raw);
+});
