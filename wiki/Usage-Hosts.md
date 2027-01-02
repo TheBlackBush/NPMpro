@@ -7,7 +7,7 @@ For anyone who adds hosts and access lists. Part of [Usage](Usage).
 Domain Names fields suggest your DNS domains and the names already in use; see [DNS](DNS).
 
 - **Proxy hosts** forward a domain to a service (`http`, `https`, `grpc`, `grpcs`, or `path` to serve files or PHP from a folder). The Details tab holds the per-host switches under Options, such as forward authentication (Auth Request, see [Forward authentication](Forward-Authentication)) and Disable Crowdsec Appsec (see [CrowdSec](CrowdSec-Protection#appsec-and-your-hosts)). The Advanced tab holds custom nginx config, which only administrators can change. Custom locations forward sub paths elsewhere. A proxy host or a location can forward to several servers with a balancing method (**Add server** on the Details tab, see [Load balancing](Load-balancing)).
-- **Redirection hosts** send visitors of a domain to another address with the HTTP code you choose.
+- **Redirection hosts** send visitors of a domain to another address with the HTTP code you choose. Only administrators can put a variable (`$`), such as `$host`, in the target. A saved target stays.
 - **404 hosts** answer a domain with a 404 page.
 - **Streams** forward TCP or UDP ports (for example a game server or SSH), optionally with TLS from an NPMpro certificate. A new certificate requested from the stream form needs the DNS challenge. A stream can forward to several servers (**Add server** in the stream window, see [Load balancing](Load-balancing#streams)).
 - Hosts can be put into groups. Every host type can have a one-line description, shown under the domain names and found by the search, and up to 10 tags. Click a tag, or use the Tags filter, to show the hosts that have all the picked tags.

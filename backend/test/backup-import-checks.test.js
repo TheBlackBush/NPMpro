@@ -579,3 +579,91 @@ it("keeps a stored certificate propagation time up to the old maximum of 7200 se
 		await assert.rejects(run(seconds), refuses("npmpro_propagation_seconds"), String(seconds));
 	}
 });
+
+it("refuses a control character in an address field from everyone, and names the field", async () => {
+	const knex = await database();
+	try {
+		const host = { id: 1, domain_names: '["a.example.com"]', forward_host: "app", forward_port: 80 };
+		const location = { id: 5, proxy_host_id: 1, path: "/x", forward_host: "app" };
+		const proxy = ({ row = {}, locations = [location], ...children }) => [
+			item("proxy_hosts", 1),
+			{
+				proxy_hosts: {
+					proxy_host: [{ ...host, ...row }],
+					npmpro_location: locations,
+					...children,
+				},
+			},
+		];
+		const server = { position: 1, host: "b\u0001", port: 80 };
+		const cases = [
+			["domain_names", proxy({ row: { domain_names: '["a\\u0001.example.com"]' } })],
+			["forward_host", proxy({ row: { forward_host: "a\u0001" } })],
+			["npmpro_auth_request_upstream", proxy({ row: { npmpro_auth_request_upstream: "http://a\u0001:80" } })],
+			["npmpro_servers", proxy({ npmpro_proxy_host_server: [{ ...server, proxy_host_id: 1 }] })],
+			["locations[0].path", proxy({ locations: [{ ...location, path: "/x\u0001" }] })],
+			["locations[0].forward_host", proxy({ locations: [{ ...location, forward_host: "a\u0001" }] })],
+			["locations[0].npmpro_servers", proxy({ npmpro_location_server: [{ ...server, location_id: 5 }] })],
+			["forwarding_host", [item("streams", 1), { streams: { stream: [{ id: 1, forwarding_host: "a\u0001" }] } }]],
+			[
+				"forward_domain_name",
+				[
+					item("redirection_hosts", 1),
+					{ redirection_hosts: { redirection_host: [{ id: 1, forward_domain_name: "a\u0001" }] } },
+				],
+			],
+			[
+				"domain_names",
+				[item("dead_hosts", 1), { dead_hosts: { dead_host: [{ id: 1, domain_names: ["a\u007f.test"] }] } }],
+			],
+		];
+		for (const [field, [planned, data]] of cases) {
+			await assert.rejects(
+				checkItemValues({ plan: { items: [planned] }, data }),
+				refuses(`its ${field} `),
+				field,
+			);
+		}
+	} finally {
+		await knex.destroy();
+	}
+});
+
+it("refuses a variable in the redirect target of a merge by a user who is no administrator", async () => {
+	const knex = await database();
+	try {
+		const items = [item("redirection_hosts", 1)];
+		const data = {
+			redirection_hosts: { redirection_host: [{ id: 1, forward_domain_name: "$host.example.com" }] },
+		};
+		await checkItemValues({ plan: { items }, data });
+		await assert.rejects(
+			checkAdminOnly({ knex, plan: { items }, data }),
+			(error) => refuses("its forward_domain_name ")(error) && error.message.includes("no administrator"),
+		);
+	} finally {
+		await knex.destroy();
+	}
+});
+
+it("lets a replace keep the stored redirect target with a variable but not change it", async () => {
+	const knex = await database();
+	try {
+		await knex.schema.alterTable("redirection_host", (t) => {
+			t.string("forward_domain_name").notNull().defaultTo("");
+		});
+		await knex("redirection_host").insert({
+			id: 9,
+			domain_names: '["a.example.com"]',
+			forward_domain_name: "$host.example.com",
+		});
+		const replace = item("redirection_hosts", 1, "replace", { type: "redirection_hosts", id: 9 });
+		const data = (target) => ({
+			redirection_hosts: { redirection_host: [{ id: 1, forward_domain_name: target }] },
+		});
+		await check(knex, [replace], data("$host.example.com"));
+		await assert.rejects(check(knex, [replace], data("$host.example.org")), refuses("forward_domain_name"));
+	} finally {
+		await knex.destroy();
+	}
+});

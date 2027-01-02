@@ -2,6 +2,12 @@
 
 For administrators who save the provider keys NPMpro uses for the DNS challenge and for dynamic DNS. Part of [DNS](DNS).
 
+## Write the credential lines
+
+Write each value as `name = value`. A save refuses new text with a line that has no name, and gives the line number.
+
+Empty lines, comments that start with `#` (not `;`), `[section]` lines and values in triple quotes are accepted. A JSON credential, such as a Google service account, and the credentials of Spaceship and Oracle Cloud, which use another format, are not checked this way. Saved text that you do not change stays.
+
 ## Domains from the provider
 
 In the DNS credential window, **Load domains** (beside the Domains label) asks the provider once for its zones. It uses the values in the window, also before the credential is saved, and stores nothing until you press Save.

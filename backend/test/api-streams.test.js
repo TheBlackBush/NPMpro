@@ -426,3 +426,15 @@ it("refuses 0 and 100001 connections on create and on update, and accepts 1 and 
 		assert.equal(post.status, 201, `post ${value}: ${post.text}`);
 	}
 });
+
+it("refuses a new value with a control character, and saves a host that already has it", async () => {
+	const bad = { forwarding_host: "a\u0001b" };
+	const refusal = await ctx.admin.post(URL, body(bad));
+	assert.equal(refusal.status, 400, refusal.text);
+	assert.equal(refusal.body.error.message_i18n, "error.host-control-characters");
+	assert.equal(refusal.body.error.field, undefined);
+	const host = await created(await ctx.admin.post(URL, body()), "create");
+	await ctx.api.db("stream").where({ id: host.id }).update(bad);
+	const kept = await ctx.admin.put(`${URL}/${host.id}`, bad);
+	assert.equal(kept.status, 200, kept.text);
+});

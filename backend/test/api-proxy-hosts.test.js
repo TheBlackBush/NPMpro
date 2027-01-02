@@ -291,3 +291,40 @@ it("lists the reloads of its own writes in the audit log with the host as the me
 	assert.deepEqual(JSON.parse(entry.meta).domain_names, host.domain_names);
 	assert.ok(reloads(ctx.api) > 0);
 });
+
+it("refuses a new value with a control character, and saves a host that already has it", async () => {
+	const bad = { forward_host: "a\u0001b" };
+	const refusal = await ctx.admin.post(URL, body(bad));
+	assert.equal(refusal.status, 400, refusal.text);
+	assert.equal(refusal.body.error.message_i18n, "error.host-control-characters");
+	assert.equal(refusal.body.error.field, undefined);
+	const host = await created(await ctx.admin.post(URL, body()), "create");
+	await ctx.api.db("proxy_host").where({ id: host.id }).update(bad);
+	const kept = await ctx.admin.put(`${URL}/${host.id}`, bad);
+	assert.equal(kept.status, 200, kept.text);
+});
+
+it("saves a location that already has a control character, and refuses a new one in it", async () => {
+	const location = { path: "/a", forward_scheme: "http", forward_host: "app", forward_port: 80 };
+	const host = await created(await ctx.admin.post(URL, body({ locations: [location] })), "create");
+	const old = {
+		path: "/a\u0001",
+		forward_host: "b\u0001c",
+		npmpro_auth_request_upstream: "http://d\u0001e:80",
+	};
+	await ctx.api.db("npmpro_location").where({ proxy_host_id: host.id }).update(old);
+	const kept = await ctx.admin.put(`${URL}/${host.id}`, { locations: [{ ...location, ...old }] });
+	assert.equal(kept.status, 200, kept.text);
+	for (const [field, value] of [
+		["path", "/f\u0002"],
+		["forward_host", "g\u0002h"],
+		["npmpro_auth_request_upstream", "http://i\u0002j:80"],
+	]) {
+		await ctx.api.db("npmpro_location").where({ proxy_host_id: host.id }).update(old);
+		const refusal = await ctx.admin.put(`${URL}/${host.id}`, {
+			locations: [{ ...location, ...old, [field]: value }],
+		});
+		assert.equal(refusal.status, 400, refusal.text);
+		assert.equal(refusal.body.error.message_i18n, "error.host-control-characters", field);
+	}
+});

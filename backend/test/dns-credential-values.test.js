@@ -23,6 +23,7 @@ const noDefinitionError = /no field definition/u;
 const eitherError = /either/u;
 const secretValue = /secret"/u;
 const cannotStoreError = /cannot be stored/u;
+const templateLineBreak = /\r?\n/u;
 
 const f = (pairs) => Object.entries(pairs).map(([key, value]) => ({ key, value }));
 
@@ -285,4 +286,88 @@ it("credentialKey is the sorted pairs of credentialFields, equal for any spellin
 	assert.equal(credentialKey({ ini: 'a = "#1"\na = 3' }), "a=3");
 	assert.equal(credentialKey({ ini: "# only a comment" }), null);
 	assert.equal(credentialKey({ fields: {} }), null);
+});
+
+const iniOf = (ini, previous = null) => buildValues("acmedns", { ini }, previous);
+const namelessLine = (line) => ({
+	message: `Line ${line} has no name. Write it as name = value.`,
+	message_i18n: "error.dns-credential-line",
+	message_values: { line },
+});
+
+it("the template of every provider passes the line check", () => {
+	const providers = Object.entries(dnsPlugins);
+	assert.ok(providers.length >= 90, `${providers.length} providers`);
+	for (const [provider, { credentials }] of providers) {
+		assert.doesNotThrow(() => buildValues(provider, { ini: credentials }, null), provider);
+		const crlf = credentials.split(templateLineBreak).join("\r\n");
+		assert.doesNotThrow(() => buildValues(provider, { ini: crlf }, null), provider);
+	}
+});
+
+it("comments, sections and JSON text are accepted", () => {
+	const json = '\n  {\n\t"type": "service_account",\n\t"private_key": "abc"\n}\n';
+	assert.deepEqual(iniOf(json), { ini: json.trim() });
+	for (const ini of [
+		"# a note without a name\n\n  # indented\nk = v",
+		"[default]\nk = v\n[[nested]] # a note\nk = v\n [ spaced ] \nk = v",
+		"k =\r\n\r\n# c\r\nother=v",
+	]) {
+		assert.deepEqual(iniOf(ini), { ini });
+	}
+});
+
+it("the lines of a triple quoted value need no name", () => {
+	for (const quote of ['"""', "'''"]) {
+		const ini = `k = ${quote}first\nsecond\n\nlast${quote} # note\nother = v`;
+		assert.deepEqual(iniOf(ini), { ini });
+		assert.throws(() => iniOf(`k = ${quote}v${quote}\nbare`), namelessLine(2));
+		assert.throws(() => iniOf(`k = ${quote}\nfirst\n${quote}\nbare`), namelessLine(4));
+		// never closed: certbot reports that itself
+		assert.doesNotThrow(() => iniOf(`k = ${quote}\nfirst\nsecond`));
+	}
+});
+
+it("a line without a name is refused with its number only", () => {
+	for (const line of ["TOKEN-SECRET", "= TOKEN-SECRET", "  =TOKEN-SECRET", "; TOKEN-SECRET", "[TOKEN-SECRET"]) {
+		assert.throws(
+			() => iniOf(`k = v\n${line}\n`),
+			(err) => {
+				assert.deepEqual(
+					{ message: err.message, message_i18n: err.message_i18n, message_values: err.message_values },
+					namelessLine(2),
+				);
+				assert.equal(`${err.stack}${JSON.stringify(err)}`.includes("TOKEN-SECRET"), false);
+				return true;
+			},
+		);
+	}
+});
+
+it("the line number counts the text as typed, leading blank lines included", () => {
+	assert.throws(() => iniOf("\n\r\n  \nbare"), namelessLine(4));
+});
+
+it("the saved text is kept and not checked again", () => {
+	const previous = { ini: "k = v\nbare\n" };
+	assert.deepEqual(iniOf("k = v\nbare", previous), { ini: "k = v\nbare" });
+	assert.deepEqual(iniOf("", previous), previous);
+	assert.throws(() => iniOf("k = w\nbare", previous), namelessLine(2));
+});
+
+it("leaves the text of the providers that read it with configparser unchecked", () => {
+	for (const ini of [
+		"[spaceship]\n; my keys\napi_key=a\napi_secret=b",
+		"[spaceship]\napi_key: a\napi_secret: b",
+		"[x]\na = b\n  c",
+	]) {
+		for (const provider of ["spaceship", "oci"]) assert.deepEqual(buildValues(provider, { ini }, null), { ini });
+	}
+});
+
+it("counts a lone carriage return as a line end", () => {
+	assert.throws(() => buildValues("acmedns", { ini: "k = v\rbare" }, null), {
+		message_i18n: "error.dns-credential-line",
+		message_values: { line: 2 },
+	});
 });
